@@ -7,6 +7,223 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Going to another page while the current one still loads keeps the new address.** With a
+  dialog open on a page that was still loading, tapping another page closed the dialog, and
+  the browser's step back for that dialog landed after the new page's address: the new page was
+  drawn under the old address, and Back led somewhere unexpected. The new page now waits for
+  that step before it writes its address (#3161).
+- **A reminders sync that cannot read its waiting local deletions and edits stops instead of
+  undoing them.** When the list of tasks and shopping items deleted or edited here but not yet
+  sent to the CalDAV server could not be read, the sync treated it as empty: it could bring a
+  deleted task back or overwrite a local edit with the server's copy. That account's sync now
+  stops before it writes anything for the list, logs the error, and tries again on the next
+  run (#3154).
+
+## [2.99.0] - 2026-12-07
+
+### Added
+- **Calendar and task lists show a bell when a reminder of yours will notify for an entry**
+  (#2687). Until now a reminder only showed at the bottom of the edit form and in the detail
+  view, so a list did not tell which appointments and tasks would notify you. The bell stands
+  before the title in the agenda, in the day list under the month, in search results and in the
+  day view, and next to the recurrence mark on task rows and Kanban cards. The month and week
+  grids leave it out, because every mark there costs the title characters. It shows your own
+  reminders only. On a series it marks the one occurrence the reminder belongs to, the first
+  that starts at or after it, and the detail view of the other occurrences no longer lists a
+  reminder that stays silent there. Done and archived tasks carry no bell. API answers for
+  tasks and events carry the same information as `has_reminder`.
+- **Deleting a calendar asks whether its events go with it or move** (#2570). The confirmation
+  now names the number of events and offers a choice: delete them too, or move them to another
+  calendar (the default calendar preselected). With no events, it stays the plain confirmation
+  it was before. Moving never pushes a synced event anywhere - a local calendar move isn't a
+  change to what the event looks like at Google, CalDAV or iCloud - and only deleting the events,
+  or moving them to a calendar other than the default, stops the "also uploads to iCloud" note
+  from applying. Deleting takes only the events you could delete one by one; another member's
+  private event, or one you may not edit, moves to the default calendar instead. Existing API
+  callers that send no body keep today's behavior unchanged.
+- **Serbian dinar (RSD) as a currency.** A household in Serbia can now keep its budget, accounts,
+  subscriptions and split expenses in RSD instead of converting every amount by hand (D#3136).
+
+### Fixed
+- **A hidden birthday layer hides every birthday of a day.** With the birthday layer switched
+  off, a day with two or more birthdays still showed all of them except the first in the month,
+  week and day views. Now none of them shows until the layer is switched on again.
+- **Switching off a reminder list no longer empties it in Yuvomi.** With a second list
+  of the same account still syncing into Tasks or Shopping, the next sync deleted every task or
+  item of a list that was switched off or had disappeared from the server. A sync now removes
+  only entries of the lists it has just read; a list that is switched off keeps its entries,
+  as it already did when it was the only list.
+- **A newer iOS app keeps working against an older server.** The API description no longer
+  marks `familyStatuses` in the dashboard response as required; the server still sends it.
+  A field added to a response the app uses now always stays optional, so an app built against
+  a newer server version does not fail to read an older server's dashboard.
+
+### Security
+- **The container image runs Node.js 24.23.0.** The image was still pinned to Node.js 24.22.2,
+  which misses the HTTP/2 and TLS fixes of Node.js 24.22.3 (#2859). Both stages of the
+  `Dockerfile` now pin the current `node:24-slim` digest.
+
+## [2.98.0] - 2026-12-02
+
+### Added
+- **Family members can share their own availability** (#1591). Tap your row on the family
+  tile to set a status - available, busy, do not disturb or away - with an optional note and
+  an expiry (1 hour, 4 hours, until midnight, until tomorrow 8am, or 1 week). Everyone in the
+  household sees the status and note on your row instead of your next appointment or shift
+  while it is active; it clears itself once it expires, no manual reset needed. Only your own
+  status is editable from your own row. New endpoints: `GET/PUT/DELETE /api/v1/availability`.
+- **Live folders can use local tag-filter views.** Create further views from selected Paperless tags, matching all or any of them, without creating a saved view in Paperless. Administrators can also choose which metadata fields appear beside document titles in the Live-folder overview.
+- **Live-folder settings centrally control available tags and DMS authentication.** Administrators can choose allowed tags per Paperless connection and use either the shared connection token or personal tokens. Users save and remove their own write-only tokens in Documents settings. Personal mode never falls back to the shared token, and existing folder visibility still applies. Tags outside the allowed selection are preserved when editing Live-folder documents.
+- **Saved Paperless views can be opened as live document folders.** Connect a
+  view in Documents, keep it private or explicitly share its current and future
+  matches with selected members or the family. Source filters, ordering and pagination are read on
+  demand; preview and download recheck membership. Disconnecting only removes
+  the binding.
+- **Paperless document tags are visible and editable.** Administrators with Documents write access can assign existing tags on linked documents and saved-view members, with stale-edit detection and paginated tag selection. Family readers can view assigned tags.
+- **Live-folder credentials end when their user leaves.** Deactivation clears personal Paperless tokens and received folder grants. Deleting an otherwise empty account also clears its tokens and grants.
+- **Live-folder tags show names and IDs in settings and document dialogs.** The central catalogue also loads in all-tags mode. Assigned tag names are resolved across source pages with a targeted detail fallback for incomplete batch responses; unpaginated and nested tag catalogues are normalized. Missing Paperless tag-read permissions are explained in settings and tag dialogs.
+
+### Changed
+- **Extension stylesheets load into their own cascade layer.** A third-party module's CSS is imported with `layer(extensions)` and now overrides the app's normal rules regardless of specificity. An `!important` in extension CSS now loses to an `!important` of the app, because importance reverses the layer order; module authors who relied on `!important` to beat an app `!important` should use a more specific normal rule instead. The app's own stylesheets sit in one layer order declared in `tokens.css`; nothing visible changes (Phase 4, D1).
+- **After adding, editing or deleting a quick link, the focus stays on that tile in the manager.** Until now the manager came back with the focus on its close button (after a delete on its title), and keyboard and screen-reader users started again at the top of the dialog. Now the focus returns to the edited or added tile, after a delete to the tile that took its place (then the one before it, then "Add"), as the WAI-ARIA dialog pattern asks for a dialog that closes.
+- **The API documentation names the allowed values of 31 query parameters again** (#3035). Since the
+  request check moved into the schema (#2810), parameters the server reads leniently, such as the
+  dashboard filters, `lang`, `limit`/`offset` of split expenses or the `from`/`to` days of waste and
+  schedule, were documented as plain text or numbers. Clients generated from `/api/v1/openapi.json`
+  and the MCP bridge get their enums, bounds and `format: date` back. The server accepts exactly what
+  it accepted before; what it takes beyond the documented values now stands in `x-accepts` next to
+  the parameter.
+- **The availability routes check every request against the published API description.** This
+  is about your own API clients; the app sends nothing that is refused now. Under
+  `/api/v1/availability`, `PUT` with a `state` outside `available`/`busy`/`do_not_disturb`/`away`,
+  a `note` longer than 200 characters or not text, or an `expires_at` missing or not an
+  ISO-8601 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`) still answers 400, now with `reason: validation`
+  and `fields` instead of its own sentence. `expires_at` being in the future and within 30 days is
+  still checked by the route itself and keeps its own sentence (`"expires_at must be in the
+  future."`, `"expires_at must be within 30 days from now."`), since that depends on when the
+  request is made, not on its shape.
+
+### Fixed
+- **Setting your availability status from the family tile keeps your note, and tells you when it fails.** Opening the dialog from your own row cleared the note field even when one was set, so saving silently erased it. "Until midnight" and "until tomorrow 8am" now target the household's time zone instead of the device's. A save or clear that is refused or fails now shows a message instead of looking like it worked.
+- **A quick-link save that finishes after you moved on no longer reopens the manager.** Saving a tile and then leaving the overview, opening another dialog or closing the form before the answer came opened the manager again on top of whatever you were doing. The overview still updates with the saved tile.
+- **Deleting a cared-for member also removes the prevention reminders their caregivers inherited.** The inherited reminder lost its link to that member and looked like the caregiver's own, pointing at a deleted record; until the next minute's sync it could show up in the caregiver's bell without a title. It now goes together with the account.
+- **Two API error messages are English like all others.** A weekly meal whose repeat end lies before its date was refused with a German sentence, and an invalid color on a calendar subscription named the field "Farbe". Both now answer in English (`repeat_until must not be before date.`, `color must be a valid HEX color (#RRGGBB).`); the lint rule GERMAN-TEXT that found them now has no exception left.
+- **Linking Home Assistant no longer brings back a session that was just signed out.** When "Sign out other devices", a password change or a deactivation ended the session while the link was starting, saving the link step wrote the ended session back. Home Assistant now runs the same check right before saving as the OIDC link, through one shared step for both.
+- **Completing a recurring task carries its reminder over to the next occurrence.** The next task got its title, due date, tags and subtasks, but no reminder, so "15 minutes before" had to be set again after every completion. The reminder keeps its distance to the due time in the household time zone, also across a daylight saving change. Thanks to @orshih6 for the fix (#2971).
+- **The wall on a paired display shows waste pickups, expiring pantry items and a housekeeper
+  who is in** (#2753). Since #1903 the dashboard delivers them to the
+  display, but its wall dropped the rows: a display inherits a locked widget from every module
+  it cannot open, and the wall still checked the widget right for these sources. On a display
+  the wall now lets them through, as it already did for the module right. A module switched
+  off for the household stays off, and the display's normal overview is unchanged. Thanks to @duntik for the fix.
+- **Backup rotation deletes old WebDAV backups on servers with a base path.** With a WebDAV
+  address that has a path of its own (Nextcloud, for example `.../remote.php/dav/files/<user>/`),
+  rotation resolved each old backup against the wrong address: the server answered 404, the
+  backup stayed, and the rotation still counted it as removed. Old backups are now deleted at
+  their real address, a backup name with a space works whether the server lists it with a path
+  or a full URL, and only a successful answer counts as rotated; a backup that is already gone
+  is logged as a warning. Thanks to @orshih6 for the fix (#2929).
+- **A task reminder without a lead time says so, at the lead time.** With the reminder switched on
+  and "None" chosen as lead time, saving the task said "Set a due date to enable task reminders.",
+  even when a date was set, and the line stood at the bottom of the dialog. The message now names
+  the missing lead time and stands under that field, which the dialog moves to. Thanks to @chris-david-scholz for the fix (#2705).
+- **Testing a notification channel whose host name resolves into your LAN says which switch
+  allows it** (#2837). A webhook, Gotify or ntfy channel with a public-looking name that your
+  DNS resolves to a private address (such as `192.168.x.x`) is saved, but its test was answered
+  with a 500 `"Internal server error."` and an "Unhandled error" in the log, and the settings
+  page said only that the channel could not be updated. The test now answers 400 with
+  `reason: notifications_private_network` and the sentence the save already gave for an IP
+  literal, which names `NOTIFICATION_ALLOW_PRIVATE_NETWORK=true`; the channel's `lastError`
+  says the same. The save carries the reason too, and the page shows both in your language.
+  Nothing changes about what is allowed: private targets still need the switch. Thanks to @duntik for the fix.
+- **Notifications show the Yuvomi mark in the Android status bar, not a white square.** Android
+  keeps only the shape of a notification's badge and paints it in one colour, and the badge was the
+  coloured app icon, so the status bar showed its tile as a plain white square. The badge is now
+  its own picture, `badge-96.png`: the three circles of the mark, white on transparent. The
+  notification itself keeps the coloured icon. Thanks to @chris-david-scholz for the fix (#2979).
+- **CalDAV: a calendar address that points at one calendar is honoured.** Point an account's
+  CalDAV address directly at a specific calendar collection - a public or shared calendar
+  outside your own folder, for example `.../dav/calendars/public/FamilyCalendar/` on
+  Grommunio or Nextcloud - and the account now lists, reads and writes that calendar.
+  Before, synchronization followed the sign-in discovery to the user's own root folder and
+  silently used that instead: the configured calendar never appeared in the selection, and
+  one that was selected was switched off as if it had vanished. Thanks to @CloudCorpRecords for the fix (#2529).
+- **A done or archived task no longer reminds.** Ticking a task off or archiving it did not stop
+  its reminders: the toast and the bell in the app (`GET /reminders/pending`) and the push
+  notification and channel delivery still sent them, while the notifications the apps schedule
+  ahead of time (`GET /reminders/upcoming`) already left such tasks out. All three now do. A
+  reminder that came due while the task was done or archived counts as missed: reopening the task
+  later does not send it. A reminder that is not due yet comes back when the task is reopened
+  before its time. Thanks to @chris-david-scholz for the fix (#2721).
+- **Two API routes check their gates before the request schema, like all others.** During a
+  restore, `GET /api/v1/subscriptions` with a query the schema refuses answered 400 instead of
+  503, and `DELETE /api/v1/auth/passkeys/:id` with a malformed id told a session without a fresh
+  identity proof 400 instead of 403 `passkey_reauth_required`. Both now refuse at the gate first
+  (#3028, #3025).
+- **The status bar no longer shows a blurred strip beside the Dynamic Island on iOS 26 (PWA).**
+  It now has a solid background instead of the translucent one iOS 26's Liquid Glass material
+  turned into a frosted smear around the pill, in the colour of the current light or dark theme.
+  The installed app now ends exactly at the bottom edge with this status bar, so the tab bar is
+  fully visible without scrolling. Thanks to @nomi25home for the fix. (#2390)
+
+## [2.97.0] - 2026-11-30
+
+### Added
+- **Sign in with Home Assistant.** Home Assistant speaks OAuth but not OpenID Connect, so it could
+  not be used as an SSO provider. With `HOMEASSISTANT_URL` set, the sign-in button reads "Sign in
+  with Home Assistant", and everything that applies to SSO applies here too: linking under
+  Settings > Account, `OIDC_ALLOW_SIGNUP`, SSO-only accounts and `AUTH_ALLOW_PASSWORD_LOGIN`.
+  Yuvomi only asks Home Assistant who signed in and revokes the token right away. A configured
+  OIDC provider still takes precedence. Home Assistant sends no email address, so an administrator
+  can bind a member to a Home Assistant user ID in the member dialog, also for an account without a
+  password. New accounts take the Home Assistant display name as username and always start as
+  members: a Home Assistant administrator is not automatically a household administrator. The web
+  installer asks for both addresses under single sign-on. `GET /api/v1/auth/oidc/config` also
+  reports `provider` (`oidc`, `homeassistant` or `null`); nothing was removed from the API.
+- **Household members can sign in with passkeys without an external identity provider.** Add a
+  passkey in account settings and sign in with your device. Accounts with two-factor
+  authentication enabled still ask for a code, including when confirming passkey changes.
+  Changing your password removes your passkeys. Removing a passkey signs out other devices.
+
+### Fixed
+- **Uploading a document larger than 1 MB behind Nginx works with the example configuration, and a rejected upload says that it was too large.** `nginx.conf.example` set no `client_max_body_size`, so Nginx accepted only 1 MB and rejected larger documents before they reached Yuvomi, with nothing in the Yuvomi log. The example now allows 140 MB, enough for the highest `MAX_UPLOAD_MB`, and the installation guide explains the limit. A request rejected as too large, by Yuvomi or by a proxy in front of it, now shows its own message instead of "Unknown error". Thanks to @SourceControlDown for the report (#2973).
+- **A database restore that fails on the server no longer answers with the raw error text.** An error of the file system or of SQLite went out as 400 with its own text, including absolute paths. It is now a 500 with the fixed sentence of the error handler, and the text goes to the log; refusals with a reason (wrong key, damaged or foreign backup, restore busy) keep their sentence and status (#2692).
+- **Switching tasks from List to Kanban in Firefox no longer leaves the details column open.** The board kept the empty details column on the right and squeezed its columns into the rest until the page was reloaded. Firefox does not re-evaluate the width rule of the list and details layout when the page leaves it; a rule tied to the view now closes the column in every browser. Thanks @Kyrodan for the report (#2874).
+- **Editing a contact shows the birthday of its linked Birthdays entry.** A contact without a date of its own, such as a member's contact from setup, showed the date of its Birthdays entry in the detail view but an empty field when edited. The form now shows that date with a link to Birthdays, where it is changed, and saving no longer touches it. Thanks @speci-man for the report (#2773).
+- **A Mealie mirror keeps an ingredient's note, the name of a linked recipe and the headings of the steps.** An ingredient that points to another Mealie recipe showed only its amount ("500 Gramm") and now carries that recipe's name; a note such as "red, small" follows the name in brackets, in the recipe and on the shopping list; in the notes, a step's section stands on its own line and its heading before the text. Mirrored recipes are fetched again once at the next sync. Thanks @unroasted-byte and @darkr3sq-maker for the reports (#2822, #2823, #2875).
+- **Deleting many selected contacts and importing a large vCard file no longer run into the request limit.** Both sent one request per contact, so around 300 contacts the server answered "Too many requests", the rest failed, and other pages failed with it for a minute. Deleting now sends the selection in batches of up to 500 and importing in batches of up to 200 (`DELETE /api/v1/contacts`, `POST /api/v1/contacts/import`); an entry the import refuses is reported as before and can be retried. Thanks @arosler and @thenebu for the reports (#2981, #2906).
+- **An administrator who loses the role or is deactivated while a member's new password is hashed no longer changes that member.** Editing a member checked the right when the request arrived and wrote after the hash; it now asks again at the write and answers like a request sent after the change (403, or 401 for a deactivated account). The same check now stops a sign-in from opening a session when the password changes while it is verified, and stops the SSO link from writing back a session that was signed out meanwhile. Thanks @nikitabhagat2307-prog for the report and the first fix (#2639).
+- **SSO no longer creates the first account.** Before setup, an SSO sign-in that would create an
+  account goes to the setup page instead. Before, an SSO member could become the first account,
+  which locked setup and left the household without an administrator.
+
+## [2.96.0] - 2026-11-26
+
+### Foundation
+- **Each migration is its own file, and a new installation starts from a schema baseline.** The
+  284 database migrations lived in one `server/db.js` of almost 14,000 lines. Each is now its
+  own file under `server/migrations/`, and a test holds every one of them byte for byte to what
+  existing installations have already applied. A new database is created from one generated
+  baseline instead of replaying all migrations; a test checks on both SQLite drivers that the
+  baseline plus any later migration gives the same schema and the same rows as replaying them
+  from the first. `server/db.js` is down to about 1,200 lines; the migration runner, backup,
+  restore and the baseline live under `server/db/`.
+- **Every database transaction runs through one function.** Transactions were opened in about
+  25 places, each in its own way. They now all go through `withTx` in `server/db/tx.ts`, which
+  only accepts synchronous work, and a lint rule refuses a transaction opened any other way.
+  Where the server waits for something before it saves (a file upload, a feed, a connection
+  test, a password hash), it now reads again what it checked, and the rights of whoever sent
+  the request, in the same step as the write; the corrections this brought to light are listed
+  under "Fixed".
+- **One migration, so the way back is the backup.** Unlike the earlier foundation releases,
+  this one brings a migration (284, search index, see "Fixed"). Once 2.96.0 has opened a
+  database, 2.95.0 refuses to start on it, as described in the installation guide ("Going
+  back"): going back means the previous image with the backup taken before the update. Before
+  the tag, a database from 2.95.0 was updated by this build, a backup taken on 2.95.0 before the
+  update was restored on 2.95.0 afterwards, and this build started on a new database created
+  from the baseline and again on it after a restart.
+
 ### Changed
 - **The pantry has a wider overview with combined status and storage-location filters.**
   Products stay grouped by category, with two columns where space allows. Status chips keep
@@ -23,6 +240,88 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   start falls back to the migrations and says so in the log.
 
 ### Fixed
+- **A save that collides with a change made at the same moment now says so.** When a series or
+  a CalDAV account is changed elsewhere while it is being saved, the app now shows "changed
+  elsewhere, please save again" instead of a general error.
+- **Changes made while the app waits for a server or an upload are no longer lost or
+  overruled.** Several actions check something, wait for a server or a file upload, and only then
+  save; a change made in that moment was not seen. A document shared with someone, or about
+  someone, who leaves the household during the upload is now refused like before the upload, and
+  nothing is stored. A calendar import from a link no longer assigns people who left the household
+  while the feed was loading, and if the chosen calendar is deleted meanwhile, the import says so
+  (`400`, reason `calendar_selected_calendar_not_found`) instead of claiming the feed could not be
+  fetched. Refreshing the calendars, reminder lists or address books of an account that is
+  deleted meanwhile now answers "not found" instead of an error, and an account moved to another
+  server meanwhile keeps nothing from the old one. Changing the server or user of a CalDAV
+  account checks again against the account as it is after the connection test, so a password
+  saved for another server in the meantime is never sent to the old one; if the account changes
+  during each of three connection tests, the change stops with a conflict (`409`, reason
+  `caldav_account_changed`), nothing is saved, and it can be sent again. A task or shopping item
+  is no longer uploaded to a reminder list that was switched off while the list was fetched.
+  Rights now count at the moment of saving, not only when the request arrived: an administrator
+  demoted while a new member's or housekeeper's password is being prepared gets "admin access
+  required" and no account is created, and whoever loses write access to documents while an
+  event attachment uploads gets the refusal for attachments, with no attachment, copy or change
+  to the document's sharing left behind. The same holds for the right to change other people's
+  events, for read or write access to a module (calendar, documents) and for the administrator
+  role behind the CalDAV and CardDAV settings: whoever loses one of them while an attachment, a
+  document, a calendar feed or a connection test is on its way gets the same refusal as before
+  it, and nothing is saved. An account that is deactivated during that wait gets "not signed in"
+  (`401`), the answer it would get when it next opened the app, and the app signs out.
+- **Saving a series with an attachment no longer fails when the series changes at the same
+  moment.** When a change to a recurring event left single changed dates on their own, each of
+  them first got its own copy of the attachment, and only then was the series saved. If the
+  series was changed in the meantime - its repetition removed, or one changed date replaced by
+  another - the save could be refused with a wrong message or end in an error. Now the save
+  follows the series as it is after the copies, and a changed date that needs a copy gets one.
+  If the series keeps changing while the copies are made, the save stops after three tries with a
+  conflict (`409`, reason `calendar_series_changed`) instead of an error: nothing is saved, the
+  copies are removed, and the change can be sent again. This also applies to changing "this and
+  following" dates of a series. If the attached document is deleted while the copies are made,
+  the changed dates are saved without a copy of it. Changing a single date or "this and
+  following" dates with an attachment now checks the series again after the upload: if it was
+  deleted or made private in the meantime, the answer is the same "not found" as before the
+  upload and nothing is saved. A new event with an attachment likewise checks again that the
+  chosen people and the chosen CalDAV calendar are still available. A save that is refused after an attachment upload now also says why with what was checked,
+  not with what happened while the upload was being removed.
+- **Changing the document storage no longer cuts off documents stored at the same moment.** The
+  WebDAV settings and the Google Drive connection check that existing documents stay reachable,
+  but they checked before testing the new connection over the network and saved afterwards. A
+  first document stored during that test ended up behind a WebDAV connection or a Google account
+  that could not reach it, and two WebDAV changes saved at the same time could combine into a
+  connection that was never tested. Now the check is repeated on the documents and settings as
+  they are when saving; if they changed in the meantime, the change is refused and can be made
+  again. The same holds the other way round: a document or calendar attachment uploaded while the
+  storage settings are changed is no longer saved behind the old connection; the upload is
+  refused with a note to send it again, and the file is removed from where it was put.
+- **Outlook and CardDAV syncs of one account no longer get in each other's way.** When the
+  regular sync and "Sync now" (or, for Outlook, connecting the account) ran at the same time, an
+  event could be created twice in Outlook, and the extra copy stayed there for good; a CardDAV
+  sync could delete a contact the other sync had just imported, which then came back later as a
+  new contact without what was attached to it. Now only one sync runs at a time; a second one
+  waits for it and then runs once. An event made private, deleted, given another calendar or
+  left out of the automatic sync while an Outlook sync is running is no longer sent by that
+  sync, and an address book switched off during a CardDAV sync is no longer imported. An
+  Outlook account removed while its sync is creating an event no longer leaves that new copy
+  behind in Outlook: the sync deletes it again and does not report the account as synced.
+- **A reminder is no longer sent twice when a push or a channel answers slowly.** Reminders go
+  out once a minute; when sending them took longer than that (a slow push service or an ntfy,
+  Gotify, webhook or e-mail channel that answers late), the next run started anyway and sent the
+  reminders the first one had not finished yet a second time. Now a new run starts only once the
+  previous one is done, and a reminder that is being sent is never sent again in the meantime.
+  A reminder also goes out only if it is still due when its turn comes: one deleted, dismissed or
+  moved to a later time, or whose module was switched off or taken away while earlier reminders
+  were being sent, no longer goes out, and a channel switched off, deleted or made a household
+  channel in that time no longer hears it.
+- **A recipe provider sync no longer deletes a recipe another sync just imported.** When the
+  hourly sync and "Sync now" ran for the same Mealie or Tandoor account at the same time, one of
+  them could delete a recipe the other had just imported, so the meal plan lost its link to it,
+  or both tried to add the same recipe and the sync ended with an error, skipping the remaining
+  accounts. Now only one sync runs per account at a time; a second one waits for it and then
+  runs once, with the account's address and token as they are when it starts. An account that
+  is deleted meanwhile is skipped and the other accounts are still synced ("Sync now" answers
+  that the account was not found); an account switched off meanwhile is left out of the sync of
+  all accounts.
 - **A calendar chosen for an event while its changes are being sent is kept.** When several
   events waited to go out to Google Calendar or a CalDAV server, a calendar picked for one of
   them while an earlier one was still being sent could be dropped, and the event stayed where it

@@ -12,9 +12,13 @@ import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import * as nodeAssert from 'node:assert/strict';
 import { openSchemaDb } from './helpers/schema-db.js';
-import { addLocalDays, toLocalDateKey } from '../public/utils/date.js';
-import { withoutBlockComments } from './source-text.js';
+import { addLocalDays, toLocalDateKey } from '../public/shared/date.js';
 import { eachRule } from './css-rules.js';
+import { elementOf, px, select, sheet, token } from './css-cascade.js';
+import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+const DASH = sheet('dashboard.css'); // die Kaskade der Uebersicht; die breite Buehne der Sitzungsfaelle (drei Spalten im Raster):
+const OVERVIEW_STAGE = { width: 1440, computed: () => ({ display: 'flex', gridTemplateColumns: '300px 300px 300px' }) };
 
 // Dynamisch geladen, weil beide Module inzwischen server/db.js in ihren
 // Import-Graphen ziehen: statische Imports laufen vor der DB_PATH-Zuweisung
@@ -24,10 +28,39 @@ const { hydrateBirthday, syncBirthdayArtifacts } = await import('../server/servi
 const { getUpcomingEvents } = await import('../server/services/calendar-event-reader.js');
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
 
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewMember} OverviewMember */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewEvent} OverviewEvent */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewTask} OverviewTask */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewMeal} OverviewMeal */
+/** @typedef {import('../public/pages/dashboard/state.ts').OverviewData} OverviewData */
+/** @typedef {import('../public/pages/dashboard/wall/program.ts').WallData} WallData */
+/** @typedef {import('../public/pages/dashboard/widgets.ts').DashboardUser} DashboardUser */
+/** @typedef {import('../public/pages/dashboard/widgets.ts').WidgetConfig} WidgetConfig */
+/** @typedef {import('../public/pages/dashboard/weather.ts').WeatherData} WeatherData */
+/** @typedef {import('../public/pages/dashboard/weather.ts').WeatherDay} WeatherDay */
+/** @typedef {import('../public/pages/dashboard/tiles/notes.ts').Note} Note */
+/** @typedef {import('../public/pages/dashboard/tiles/meals.ts').MealEntry} MealEntry */
+/** @typedef {import('../public/pages/dashboard/tiles/tasks.ts').Task} Task */
+/** @typedef {import('../public/pages/dashboard/session/types.ts').SessionUser} SessionUser */
+
 register('./test-browser-loader.mjs', import.meta.url);
+// Der Anpassen-Modus (session/customize.ts) oeffnet den Optionen-Dialog und laedt
+// SortableJS; beides braucht einen Browser. Nur fuer diesen einen Importeur steht
+// davor eine Weiche: ohne gesetzten Stub (`__openWidgetOptionsStub`,
+// `__makeSortableStub`) ruft sie das Echte. Vor dem ersten Fall registriert -
+// die Faelle laufen an jedem `await` oben in der Datei schon los.
+register(`data:text/javascript,${encodeURIComponent(`
+  const options = ${JSON.stringify(new URL('../public/pages/dashboard/dialogs/widget-options.ts', import.meta.url).href)};
+  export async function resolve(spec, ctx, next) {
+    if (!ctx.parentURL?.endsWith('/pages/dashboard/session/customize.ts')) return next(spec, ctx);
+    if (spec === '../dialogs/widget-options.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('import * as real from ' + JSON.stringify(options) + '; export const openWidgetOptions = (...a) => (globalThis.__openWidgetOptionsStub ?? real.openWidgetOptions)(...a);') };
+    if (spec === '/utils/sortable.js') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const makeSortable = async (...a) => (globalThis.__makeSortableStub ?? (await import("/utils/sortable.js")).makeSortable)(...a);') };
+    return next(spec, ctx);
+  }`)}`);
 
 let passed = 0;
 let failed = 0;
+/** @type {Promise<void>[]} */
 const pendingTests = [];
 
 function test(name, fn) {
@@ -46,6 +79,7 @@ function test(name, fn) {
 function assert(condition, msg) {
   if (!condition) throw new Error(msg || 'Assertion fehlgeschlagen');
 }
+
 
 // --------------------------------------------------------
 // DB aufbauen
@@ -141,17 +175,17 @@ test('Der Speed-Dial bietet nur an, was der Betrachter anlegen darf (#1208)', as
   // „Notiz anlegen" angeboten und lief in ein 403. Aufgefallen ist es am
   // Wandtablett, wo ALLE vier Eintraege ins Leere fuehren - dessen Module stehen
   // samt und sonders auf `read`.
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 
   setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {} });
-  const voll = __test.renderFab();
+  const voll = markupOf(__test.renderFab());
   assert(voll.includes('data-route="/tasks"'), 'ohne Einschraenkung stehen alle vier da');
   assert(voll.includes('data-route="/notes"'));
 
   // Ein eingeschraenktes Mitglied: Notizen weg, der Rest bleibt.
   setPermissions({ admin: false, modules: { notes: 'none' }, widgets: {}, capabilities: {} });
-  const teilweise = __test.renderFab();
+  const teilweise = markupOf(__test.renderFab());
   assert(!teilweise.includes('data-route="/notes"'), 'ein gesperrtes Modul wird nicht angeboten');
   assert(teilweise.includes('data-route="/tasks"'), 'die uebrigen bleiben');
 
@@ -163,13 +197,13 @@ test('Der Speed-Dial bietet nur an, was der Betrachter anlegen darf (#1208)', as
     modules: { tasks: 'read', calendar: 'read', shopping: 'none', notes: 'none' },
     widgets: {}, capabilities: {},
   });
-  assert(__test.renderFab() === '', 'nur Lesezugriff heisst kein Anlege-Knopf');
+  assert(markupOf(__test.renderFab()) === '', 'nur Lesezugriff heisst kein Anlege-Knopf');
 
   clearPermissions();
 });
 
 test('Notes widget options stay unchanged when the category catalog cannot load', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const current = { categories: [7, 8] };
 
   const result = await __test.openWidgetOptions('notes', current, {
@@ -180,15 +214,15 @@ test('Notes widget options stay unchanged when the category catalog cannot load'
 });
 
 test('Today-Highlights priorisieren dringende Aufgaben und nächsten Termin', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const result = __test.buildTodayHighlights({
     tasks: [
       { id: 1, title: 'Low task', priority: 'low' },
       { id: 2, title: 'Pay bill', priority: 'urgent' },
     ],
-    events: [{ id: 3, title: 'Dentist' }],
+    events: /** @type {OverviewEvent[]} */ ([{ id: 3, title: 'Dentist' }]),
     shopping: { items: [{ is_checked: false }, { is_checked: true }] },
-    meals: { dinner: { title: 'Soup' } },
+    meals: /** @type {OverviewMeal[]} */ (/** @type {unknown} */ ({ dinner: { title: 'Soup' } })),
   });
 
   assert(result.urgentTask.title === 'Pay bill', 'Urgent Task sollte priorisiert werden');
@@ -198,7 +232,7 @@ test('Today-Highlights priorisieren dringende Aufgaben und nächsten Termin', as
 });
 
 test('Today-Highlights wählt die Mahlzeit passend zur Tageszeit', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const RealDate = Date;
   const withHour = (hour, fn) => {
     class FakeDate extends RealDate {
@@ -210,11 +244,11 @@ test('Today-Highlights wählt die Mahlzeit passend zur Tageszeit', async () => {
     globalThis.Date = FakeDate;
     try { return fn(); } finally { globalThis.Date = RealDate; }
   };
-  const meals = [
+  const meals = /** @type {OverviewMeal[]} */ ([
     { meal_type: 'breakfast', title: 'Eier' },
     { meal_type: 'lunch', title: 'Salat' },
     { meal_type: 'dinner', title: 'Suppe' },
-  ];
+  ]);
 
   const morning = withHour(8, () => __test.buildTodayHighlights({ meals }));
   assert(morning.mealType === 'breakfast' && morning.meal.title === 'Eier', 'Morgens sollte Frühstück gezeigt werden');
@@ -239,8 +273,8 @@ test('Today-Highlights wählt die Mahlzeit passend zur Tageszeit', async () => {
  * Zone und Uhr stehen still (Europe/Berlin, Juli = UTC+2), ohne `await`
  * zwischen Stellen und Zuruecksetzen - die Tests laufen verschraenkt. */
 test('Today-Highlights: ein geplanter Snack erscheint (#2206)', async () => {
-  const tz = await import('/utils/timezone.js');
-  const { __test } = await import('../public/pages/dashboard.js');
+  const tz = await import('/shared/timezone.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
 
   // Ab hier synchron.
   const RealDate = Date;
@@ -254,9 +288,9 @@ test('Today-Highlights: ein geplanter Snack erscheint (#2206)', async () => {
     fixedMs = RealDate.UTC(2026, 6, 3, hour - 2, 0);
     return fn();
   };
-  const snack = { id: 41, meal_type: 'snack', title: 'Apfelschnitze' };
-  const lunch = { id: 42, meal_type: 'lunch', title: 'Salat' };
-  const dinner = { id: 43, meal_type: 'dinner', title: 'Suppe' };
+  const snack = /** @type {OverviewMeal} */ ({ id: 41, meal_type: 'snack', title: 'Apfelschnitze' });
+  const lunch = /** @type {OverviewMeal} */ ({ id: 42, meal_type: 'lunch', title: 'Salat' });
+  const dinner = /** @type {OverviewMeal} */ ({ id: 43, meal_type: 'dinner', title: 'Suppe' });
 
   try {
     globalThis.Date = FrozenDate;
@@ -276,7 +310,7 @@ test('Today-Highlights: ein geplanter Snack erscheint (#2206)', async () => {
     const lunchFirst = atBerlin(13, () => __test.buildTodayHighlights({ todayMeals: [snack, lunch] }));
     nodeAssert.equal(lunchFirst.meal?.id, 42, 'mittags mit Mittagessen bleibt es beim Mittagessen');
 
-    const objectShape = atBerlin(13, () => __test.buildTodayHighlights({ meals: { snack: { id: 41, title: 'Apfelschnitze' } } }));
+    const objectShape = atBerlin(13, () => __test.buildTodayHighlights({ meals: /** @type {OverviewMeal[]} */ (/** @type {unknown} */ ({ snack: { id: 41, title: 'Apfelschnitze' } })) }));
     nodeAssert.equal(objectShape.meal?.id, 41, 'auch die Objektform kennt den Snack');
 
     // Nach dem Abendessen-Schwellwert ist der Snack vorbei - wie das Fruehstueck.
@@ -298,7 +332,7 @@ test('Today-Highlights: ein geplanter Snack erscheint (#2206)', async () => {
 });
 
 test('Today-Highlights filtert Termine auf den heutigen Tag', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
   const tomorrowStr = addLocalDays(todayStr, 1);
 
@@ -314,10 +348,10 @@ test('Today-Highlights filtert Termine auf den heutigen Tag', async () => {
 });
 
 test('Tagesprogramm: Termin, Aufgabe und Mahlzeit mischen sich chronologisch', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
 
-  const result = __test.buildTodayProgram({
+  const result = __test.buildTodayProgram(/** @type {OverviewData} */ ({
     upcomingEvents: [{ id: 11, title: 'Zahnarzt', start_datetime: `${todayStr}T14:00:00` }],
     urgentTasks: [{ id: 22, title: 'Zettel abgeben', due_date: todayStr, due_time: '09:30:00', status: 'open' }],
     // Nur dinner geplant: selectTodayMeal fällt zu jeder Tageszeit auf dinner
@@ -325,7 +359,7 @@ test('Tagesprogramm: Termin, Aufgabe und Mahlzeit mischen sich chronologisch', a
     todayMeals: [{ id: 33, meal_type: 'dinner', title: 'Pasta' }],
   // Feste Uhr: seit #1449 verlaesst ein beendeter Termin das Programm, und
   // der um 14:00 waere am Nachmittag sonst schon vorbei.
-  }, { now: todayAt(8) });
+  }), { now: todayAt(8) });
 
   const kinds = result.rows.map((r) => r.kind);
   nodeAssert.deepEqual(kinds, ['task', 'event', 'meal'], 'Aufgabe 09:30 → Termin 14:00 → Abendessen (nominal 18:30)');
@@ -336,17 +370,17 @@ test('Tagesprogramm: Termin, Aufgabe und Mahlzeit mischen sich chronologisch', a
 });
 
 test('Tagesprogramm: Überfälliges zuerst, Ganztägiges vor zeitlosen Aufgaben', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
   const yesterdayStr = addLocalDays(todayStr, -1);
 
-  const result = __test.buildTodayProgram({
+  const result = __test.buildTodayProgram(/** @type {OverviewData} */ ({
     upcomingEvents: [{ id: 1, title: 'Ferienbeginn', start_datetime: todayStr, all_day: 1 }],
     urgentTasks: [
       { id: 2, title: 'Ohne Uhrzeit', due_date: todayStr, status: 'open' },
       { id: 3, title: 'Längst fällig', due_date: yesterdayStr, status: 'open' },
     ],
-  });
+  }));
 
   nodeAssert.deepEqual(
     result.rows.map((r) => r.title),
@@ -357,7 +391,7 @@ test('Tagesprogramm: Überfälliges zuerst, Ganztägiges vor zeitlosen Aufgaben'
 });
 
 test('formatDueDate: „Morgen fällig" erfindet ohne due_time keine Uhrzeit', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const tomorrowStr = addLocalDays(toLocalDateKey(new Date()), 1);
   // Ohne due_time ist 23:59:59 nur die interne Sortier-Krücke - sie darf nie
   // als „Morgen fällig – 23:59" im UI landen.
@@ -378,12 +412,12 @@ test('formatDueDate: „Morgen fällig" erfindet ohne due_time keine Uhrzeit', a
  * ueber "heute"/"morgen".
  *
  * Der Test setzt die Zone ueber DENSELBEN Spezifizierer, den dashboard.js
- * benutzt (`/utils/timezone.js`) - ueber den Repo-Pfad importiert waere es eine
+ * benutzt (`/shared/timezone.js`) - ueber den Repo-Pfad importiert waere es eine
  * zweite Modulinstanz mit eigenem Zonen-Cache, und der Test liefe an seinem
  * eigenen Gegenstand vorbei. */
 test('formatDueDate liest due_date/due_time in der Anzeigezone, nicht im Browser', async () => {
-  const tz = await import('/utils/timezone.js');
-  const { __test } = await import('../public/pages/dashboard.js');
+  const tz = await import('/shared/timezone.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const p2 = (n) => String(n).padStart(2, '0');
   const stamp = (f) => `${f.year}-${p2(f.month)}-${p2(f.day)}`;
 
@@ -468,8 +502,8 @@ test('formatDueDate liest due_date/due_time in der Anzeigezone, nicht im Browser
  * uebergaebe einer anderen Probe eine gestellte Uhr und eine fremde Zone.
  */
 test('formatDueDate: die Faelligkeitsgrenze haelt an jeder Minute des Tages', async () => {
-  const tz = await import('/utils/timezone.js');
-  const { __test } = await import('../public/pages/dashboard.js');
+  const tz = await import('/shared/timezone.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
 
   // Ab hier synchron.
   const RealDate = Date;
@@ -549,7 +583,7 @@ test('formatDueDate: die Faelligkeitsgrenze haelt an jeder Minute des Tages', as
  * also ein Instant mit eigener Zone: ein Geraet in einer anderen Zone nannte
  * denselben Termin „Heute", waehrend er im Haushalt morgen liegt. Anders als bei
  * `formatDueDate` wird hier wirklich UMGERECHNET, denn ein Instant traegt seine
- * Zone selbst - das ist der Unterschied, den utils/timezone.js fuehrt.
+ * Zone selbst - das ist der Unterschied, den shared/timezone.js fuehrt.
  *
  * Geprueft wird die EIGENSCHAFT ueber ein Raster, nicht ein konstruierter
  * Einzelfall: „das Label heisst genau dann heute, wenn der Tag des Zeitpunkts in
@@ -558,8 +592,8 @@ test('formatDueDate: die Faelligkeitsgrenze haelt an jeder Minute des Tages', as
  * heute, also unterschied er die Fassungen nicht. Ein Raster ueber zwei Tage
  * trifft die Abweichung zwangslaeufig, sobald die Zonen auseinanderliegen. */
 test('relativeDateLabel benennt einen Zeitpunkt in der Anzeigezone', async () => {
-  const tz = await import('/utils/timezone.js');
-  const { __test } = await import('../public/pages/dashboard.js');
+  const tz = await import('/shared/timezone.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const shiftDay = (key, days) => {
     const [y, m, d] = key.split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, d) + days * 86400000).toISOString().slice(0, 10);
@@ -617,8 +651,8 @@ test('relativeDateLabel benennt einen Zeitpunkt in der Anzeigezone', async () =>
  * gab), sondern an den Stellen, die vorher ein Date daraus bauten. Ein Test auf
  * die Funktion allein waere gruen und blind gewesen - gemessen, nicht vermutet. */
 test('die Termin-Auswahl "heute" folgt der Anzeigezone, nicht dem Browser', async () => {
-  const tz = await import('/utils/timezone.js');
-  const { __test } = await import('../public/pages/dashboard.js');
+  const tz = await import('/shared/timezone.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   try {
     for (const zone of ['Pacific/Honolulu', 'Pacific/Kiritimati']) {
       tz.setDisplayTimeZone(zone);
@@ -646,8 +680,8 @@ test('die Termin-Auswahl "heute" folgt der Anzeigezone, nicht dem Browser', asyn
 });
 
 test('relativeDateLabel benennt einen Datums-Key ohne ihn umzurechnen', async () => {
-  const tz = await import('/utils/timezone.js');
-  const { __test } = await import('../public/pages/dashboard.js');
+  const tz = await import('/shared/timezone.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   try {
     for (const zone of ['Pacific/Honolulu', 'Pacific/Kiritimati']) {
       tz.setDisplayTimeZone(zone);
@@ -669,34 +703,34 @@ test('relativeDateLabel benennt einen Datums-Key ohne ihn umzurechnen', async ()
 });
 
 test('Tagesprogramm: Ausblick kennt die nächste fällige Aufgabe über heute hinaus', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
   const tomorrowStr = addLocalDays(todayStr, 1);
-  const result = __test.buildTodayProgram({
+  const result = __test.buildTodayProgram(/** @type {OverviewData} */ ({
     urgentTasks: [{ id: 5, title: 'Zettel abgeben', due_date: tomorrowStr, status: 'open' }],
-  });
+  }));
   nodeAssert.equal(result.rows.length, 0, 'morgen Fälliges erzeugt keine Heute-Zeile');
   nodeAssert.equal(result.nextDueTask?.id, 5, 'die nächste Frist steht als Ausblick bereit');
 });
 
 test('Cockpit-Coda nennt die morgen fällige Aufgabe statt falscher Entwarnung', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
   const tomorrowStr = addLocalDays(todayStr, 1);
   const prevWindow = global.window;
   global.window = { yuvomi: null };
   try {
     // Programm hat eine Heute-Zeile UND morgen ist etwas fällig → Coda-Variante.
-    const withTomorrow = __test.renderTodayCockpit({
+    const withTomorrow = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({
       upcomingEvents: [{ id: 1, title: 'Heute Abend', start_datetime: `${todayStr}T20:00:00` }],
       urgentTasks: [{ id: 5, title: 'Zettel abgeben', due_date: tomorrowStr, status: 'open' }],
     // Feste Uhr (#1449): nach 20 Uhr waere der Termin vorbei und die Zeile weg.
-    }, [], false, { now: todayAt(9) });
+    }), [], false, { now: todayAt(9) }));
     nodeAssert.match(withTomorrow, /todayNothingElseTomorrow/, 'Coda warnt vor der Morgen-Frist');
     // Leerer Tag, nur die Morgen-Aufgabe → Zustandszeile trägt sie als Ausblick.
-    const stateRow = __test.renderTodayCockpit({
+    const stateRow = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({
       urgentTasks: [{ id: 5, title: 'Zettel abgeben', due_date: tomorrowStr, status: 'open' }],
-    }, []);
+    }), []));
     nodeAssert.match(stateRow, /todayFree/, 'leerer Tag zeigt die Zustandszeile');
     nodeAssert.match(stateRow, /todayNextUp/, 'der Ausblick nennt die Morgen-Aufgabe');
   } finally {
@@ -705,24 +739,24 @@ test('Cockpit-Coda nennt die morgen fällige Aufgabe statt falscher Entwarnung',
 });
 
 test('"Heute frei"/"Fuer heute alles erledigt" entfaellt neben einer sichtbaren Schichtplan-Kachel (S-18)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const prevWindow = global.window;
   global.window = { yuvomi: null };
   try {
     // Ohne Schedule-Kachel (Vorgabe): der leere Tag darf "Heute frei" sagen.
-    const withoutWidget = __test.renderTodayCockpit({}, []);
+    const withoutWidget = markupOf(__test.renderTodayCockpit({}, []));
     nodeAssert.match(withoutWidget, /todayFree/, 'ohne sichtbare Schichtplan-Kachel bleibt die alte Zustandszeile');
     // Mit sichtbarer Schedule-Kachel: dieselbe leere Aufgaben/Termin-Lage darf
     // NICHT mehr "Heute frei" behaupten - die Kachel daneben koennte etwas
     // ganz anderes zeigen (der urspruengliche Befund: eine echte Schicht).
-    const withWidget = __test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]);
+    const withWidget = markupOf(__test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]));
     nodeAssert.ok(!/todayFree/.test(withWidget), 'eine sichtbare Schichtplan-Kachel darf nicht neben "Heute frei" widersprochen werden');
     // Dieselbe Regel fuer die "alles erledigt"-Variante (erledigte Aufgaben,
     // sonst nichts): auch sie ist neben der Kachel eine unvollstaendige Story.
-    const allDoneWithWidget = __test.renderTodayCockpit(
-      { urgentTasks: [{ id: 1, title: 'x', due_date: toLocalDateKey(new Date()), status: 'done' }] },
+    const allDoneWithWidget = markupOf(__test.renderTodayCockpit(
+      /** @type {OverviewData} */ ({ urgentTasks: [{ id: 1, title: 'x', due_date: toLocalDateKey(new Date()), status: 'done' }] }),
       [{ id: 'schedule', visible: true }],
-    );
+    ));
     nodeAssert.ok(!/todayAllDone/.test(allDoneWithWidget), '"alles erledigt" entfaellt ebenso neben einer sichtbaren Schichtplan-Kachel');
   } finally {
     global.window = prevWindow;
@@ -735,7 +769,7 @@ test('"Heute frei"/"Fuer heute alles erledigt" entfaellt neben einer sichtbaren 
 // laufende Karte behaelt "Heute frei". Setzen und Zuruecksetzen des Speichers
 // stehen in EINEM synchronen Block: die Tests dieser Datei laufen verschraenkt.
 test('R24: ein neuer Haushalt sagt "Noch nichts geplant" statt "Heute frei"', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const tomorrowStr = addLocalDays(toLocalDateKey(new Date()), 1);
   const store = new Map([['yuvomi-first-steps', JSON.stringify({ active: true, dismissed: false, done: {} })]]);
   const prevLs = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -747,12 +781,12 @@ test('R24: ein neuer Haushalt sagt "Noch nichts geplant" statt "Heute frei"', as
   });
   global.window = { yuvomi: null };
   try {
-    fresh = __test.renderTodayCockpit({}, []);
-    withOutlook = __test.renderTodayCockpit({ urgentTasks: [{ id: 5, title: 'Zettel abgeben', due_date: tomorrowStr, status: 'open' }] }, []);
+    fresh = markupOf(__test.renderTodayCockpit({}, []));
+    withOutlook = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({ urgentTasks: [{ id: 5, title: 'Zettel abgeben', due_date: tomorrowStr, status: 'open' }] }), []));
     store.set('yuvomi-first-steps', JSON.stringify({ active: false, dismissed: true, done: {} }));
-    dismissed = __test.renderTodayCockpit({}, []);
+    dismissed = markupOf(__test.renderTodayCockpit({}, []));
     store.clear();
-    noCard = __test.renderTodayCockpit({}, []);
+    noCard = markupOf(__test.renderTodayCockpit({}, []));
   } finally {
     if (prevLs) Object.defineProperty(globalThis, 'localStorage', prevLs);
     else delete globalThis.localStorage;
@@ -775,19 +809,19 @@ test('R24: ein neuer Haushalt sagt "Noch nichts geplant" statt "Heute frei"', as
 // silently suppress "Heute frei"/"Fuer heute alles erledigt" forever, even
 // though no Schedule tile is actually rendering anything anymore.
 test('a disabled Schedule module cannot suppress "Heute frei" via a stale widget-layout entry (#1099 finding 11)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const prevWindow = global.window;
   try {
     // Modul aktiv + Kachel sichtbar (Ausgangslage von S-18 oben): weiterhin
     // unterdrueckt.
-    global.window = { yuvomi: { isModuleDisabled: () => false } };
-    const enabledWithWidget = __test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]);
+    global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: () => false } }));
+    const enabledWithWidget = markupOf(__test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]));
     nodeAssert.ok(!/todayFree/.test(enabledWithWidget), 'bei aktivem Modul mit sichtbarer Kachel bleibt die Unterdrueckung');
 
     // Modul deaktiviert, Layout traegt aber noch die alte `visible: true`-Zeile:
     // die Kachel zeigt nichts mehr, "Heute frei" darf wieder erscheinen.
-    global.window = { yuvomi: { isModuleDisabled: (m) => m === 'schedule' } };
-    const disabledWithStaleWidget = __test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]);
+    global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: (m) => m === 'schedule' } }));
+    const disabledWithStaleWidget = markupOf(__test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]));
     nodeAssert.match(disabledWithStaleWidget, /todayFree/, 'ein abgeschaltetes Modul darf "Heute frei" nicht ueber eine stehengebliebene Layout-Zeile unterdruecken');
   } finally {
     global.window = prevWindow;
@@ -806,11 +840,14 @@ function todayAt(hour, minute = 0) {
   return now;
 }
 
+/**
+ * @param {{ perms?: { admin?: boolean, modules?: Record<string, string>, widgets?: Record<string, string>, capabilities?: Record<string, string> }, disabled?: string[] } | undefined} options
+ */
 async function withSheetEnv({ perms = { admin: true }, disabled = [] } = {}, fn) {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
   const prevWindow = global.window;
-  global.window = { yuvomi: { isModuleDisabled: (m) => disabled.includes(m) } };
+  global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: (m) => disabled.includes(m) } }));
   setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {}, ...perms });
   try {
     return fn(__test);
@@ -895,14 +932,14 @@ test('Freigaben: die Zahl steht an genau einer Stelle - Widget > Heute-Blatt > K
   await withSheetEnv({ perms: { admin: true } }, (__test) => {
     const sheet = __test.buildTodayCockpitModel(data, metricsOnly, { now: todayAt(9) });
     nodeAssert.ok(sheetKinds(sheet).includes('approval'), 'ohne Belohnungen-Widget traegt das Blatt die Freigabe');
-    const withSheet = __test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false });
+    const withSheet = markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false }));
     nodeAssert.ok(!pendingTile(withSheet), 'neben dem Blatt nennt die Kennzahlkachel die Freigaben nicht noch einmal');
-    const withoutSheet = __test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true });
+    const withoutSheet = markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true }));
     nodeAssert.ok(pendingTile(withoutSheet), 'ist das Blatt ausgeblendet, traegt die Kachel die Zahl');
     const withWidget = [...metricsOnly, { id: 'rewards', visible: true, size: '1x2' }];
     const sheetBesideWidget = __test.buildTodayCockpitModel(data, withWidget, { now: todayAt(9) });
     nodeAssert.ok(!sheetKinds(sheetBesideWidget).includes('approval'), 'neben dem Widget schweigt das Blatt');
-    const layout = __test.renderDashboardLayout(withWidget, data, null, 'EUR', { glanceHidden: false });
+    const layout = markupOf(__test.renderDashboardLayout(withWidget, data, null, 'EUR', { glanceHidden: false }));
     nodeAssert.ok(!pendingTile(layout.replace(/<div class="widget widget--rewards[^]*$/, '')),
       'neben dem Widget schweigt die Kachel');
   });
@@ -923,12 +960,12 @@ test('Dosen: die Zahl offener Dosen steht nicht in Blatt UND Kennzahlkachel', as
   await withSheetEnv({ perms: { admin: true } }, (__test) => {
     nodeAssert.ok(sheetKinds(__test.buildTodayCockpitModel(data, metricsOnly, { now: todayAt(7) })).includes('dose'),
       'Vorbedingung: das Blatt nennt die Dosen');
-    nodeAssert.ok(!healthTile(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false })),
+    nodeAssert.ok(!healthTile(markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false }))),
       'neben dem Blatt keine zweite Dosen-Zahl');
-    nodeAssert.ok(healthTile(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true })),
+    nodeAssert.ok(healthTile(markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true }))),
       'ohne Blatt traegt die Kachel sie');
     const refill = { ...data, health: { ...data.health, lowStockCount: 1 } };
-    nodeAssert.match(__test.renderDashboardLayout(metricsOnly, refill, null, 'EUR', { glanceHidden: false }), /healthRefill/,
+    nodeAssert.match(markupOf(__test.renderDashboardLayout(metricsOnly, refill, null, 'EUR', { glanceHidden: false })), /healthRefill/,
       'eine Nachbestellung sagt das Blatt nicht - die Kachel bleibt');
   });
 });
@@ -981,7 +1018,7 @@ test('Heute-Blatt: die Coda faellt, wenn alles Offene erledigt ist', () => withS
  * sondern davor. Die Zone ist hier fest auf Honolulu gestellt, damit der Fall
  * auch in einer CI in UTC rot werden kann. */
 test('Heute-Blatt: die Haushaltshilfe sortiert nach der Haushaltsuhr, nicht nach UTC', async () => {
-  const tz = await import('/utils/timezone.js');
+  const tz = await import('/shared/timezone.js');
   await withSheetEnv({}, (__test) => {
     tz.setDisplayTimeZone('Pacific/Honolulu');
     try {
@@ -1087,13 +1124,13 @@ test('Heute-Blatt: unter dem Deckel bleibt, was offen ist', () => withSheetEnv({
 
 test('Wand: dieselben Quellen, dieselbe Coda-Regel wie das Cockpit', () => withSheetEnv({}, (__test) => {
   const data = { upcomingEvents: [eveningEvent()], health: openDoses(), users: [] };
-  const html = __test.renderWallSurface(data, null, { now: todayAt(9) });
+  const html = markupOf(__test.renderWallSurface(data, null, { now: todayAt(9) }));
   nodeAssert.match(html, /wall-row--health/, 'die Dosis steht auch an der Wand');
   nodeAssert.ok(!/todayNothingElse/.test(html), 'und die Wand gibt keine falsche Entwarnung');
-  const done = __test.renderWallSurface(
+  const done = markupOf(__test.renderWallSurface(
     { upcomingEvents: [eveningEvent()], health: { ...openDoses(), dosesTaken: 2, nextDose: null }, users: [] },
     null, { now: todayAt(9) },
-  );
+  ));
   nodeAssert.match(done, /todayNothingElse/, 'alles genommen: die Wand schliesst mit der Coda');
 }));
 
@@ -1123,7 +1160,7 @@ test('Termin-Kachel: beendete Termine treten zurueck, das Limit zaehlt nur Komme
     id: 10 + i, title: `Vorbei ${i}`,
     start_datetime: `${today}T0${i + 1}:00:00`, end_datetime: `${today}T0${i + 1}:30:00`,
   }));
-  const html = __test.renderUpcomingEvents([...ended, eveningEvent()], { now: todayAt(19, 28) });
+  const html = markupOf(__test.renderUpcomingEvents([...ended, eveningEvent()], { now: todayAt(19, 28) }));
   nodeAssert.match(html, /Elternabend/, 'der kommende Abendtermin steht in der Kachel');
   const endedRows = html.match(/event-item--ended/g) ?? [];
   nodeAssert.equal(endedRows.length, 2, 'die zwei juengsten beendeten stehen zurueckgetreten darueber');
@@ -1133,50 +1170,50 @@ test('Termin-Kachel: beendete Termine treten zurueck, das Limit zaehlt nur Komme
 }));
 
 test('Notiz-Widget: nur der Auszug landet im DOM, nie der Volltext (Paket 3)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   // line-clamp kürzt rein visuell - Screenreader lasen die komplette Notiz vor.
   const secret = 'GEHEIMES-WLAN-PASSWORT-AM-ENDE';
   const long = `${'Wort '.repeat(60)}${secret}`;
-  const html = __test.renderPinnedNotes([{ title: 'WLAN', content: long, color: '#FFEB3B', pinned: 1 }]);
+  const html = markupOf(/** @type {(notes: Note[]) => unknown} */ (__test.renderPinnedNotes)(/** @type {Note[]} */ (/** @type {unknown} */ ([{ title: 'WLAN', content: long, color: '#FFEB3B', pinned: 1 }]))));
   nodeAssert.ok(!html.includes(secret), 'der Volltext (inkl. Ende) steht nicht im DOM');
   nodeAssert.match(html, /…/, 'der Auszug endet mit einer Ellipse');
 });
 
 test('Notiz-Widget: die Zeilenzahl kommt aus der Kachelgroesse, nicht aus einer festen Drei (#928)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   // Fuenf angepinnte Notizen - der Vorrat, den die Route seit #928 liefert.
-  const notes = ['A', 'B', 'C', 'D', 'E'].map((titel, i) => ({
+  const notes = /** @type {Note[]} */ (/** @type {unknown} */ (['A', 'B', 'C', 'D', 'E'].map((titel, i) => ({
     id: i + 1, title: `Notiz ${titel}`, content: titel, pinned: 1,
-  }));
+  }))));
   // Was ohne Streckung steht: Zusatzzeilen (U14, `data-fill-row`) zeigt erst applyRowFill.
   const zeilen = (html) => (html.match(/<div class="note-item"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
 
   // Die Standardgroesse der Kachel ist 1x2, also hoch: dort passen fuenf.
   // Genau hier stand der Fehler - die Kachel hatte den Platz und bekam drei.
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '1x2')), 5,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '1x2'))), 5,
     'die hohe Kachel zeigt nicht alle fuenf');
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '2x2')), 5,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '2x2'))), 5,
     'die grosse Kachel zeigt nicht alle fuenf');
   // Gegenprobe: die flache Kachel deckelt weiterhin, sonst quillt sie ueber.
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '1x1')), 3,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '1x1'))), 3,
     'die flache Kachel deckelt nicht mehr');
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '2x1')), 3,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '2x1'))), 3,
     'die breite flache Kachel deckelt nicht mehr');
   // Ohne Groesse (aeltere Aufrufer, __test-Tor) bleibt es beim flachen Wert -
   // die Kachel darf nicht ins Unbegrenzte kippen, nur weil niemand fragt.
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes)), 3,
+  nodeAssert.equal(zeilen(markupOf(/** @type {(notes: Note[]) => unknown} */ (__test.renderPinnedNotes)(notes))), 3,
     'ohne Groesse wird nicht gedeckelt');
 });
 
 test('Tagesprogramm: Aufgaben-Zeile trägt den Quick-Action-Anker (Paket 2)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
   const prevWindow = global.window;
   global.window = { yuvomi: null };
   try {
-    const html = __test.renderTodayCockpit({
+    const html = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({
       urgentTasks: [{ id: 7, title: 'Zettel abgeben', due_date: todayStr, status: 'open' }],
-    }, []);
+    }), []));
     nodeAssert.match(html, /data-object-kind="task"/, 'Zeile deklariert ihre Objektart');
     nodeAssert.match(html, /data-object-id="7"/, 'Zeile trägt die Aufgaben-ID für das Quick-Action-Modal');
   } finally {
@@ -1185,15 +1222,15 @@ test('Tagesprogramm: Aufgaben-Zeile trägt den Quick-Action-Anker (Paket 2)', as
 });
 
 test('Tagesprogramm: leerer Tag liefert Ausblick (nextUpcoming) und Erledigt-Zähler', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
   const tomorrowStr = addLocalDays(todayStr, 1);
 
-  const result = __test.buildTodayProgram({
+  const result = __test.buildTodayProgram(/** @type {OverviewData} */ ({
     upcomingEvents: [{ id: 9, title: 'Elternabend', start_datetime: `${tomorrowStr}T19:00:00` }],
     urgentTasks: [{ id: 4, title: 'Erst übermorgen', due_date: addLocalDays(todayStr, 2), status: 'open' }],
     tasksDoneToday: 2,
-  });
+  }));
 
   nodeAssert.equal(result.rows.length, 0, 'keine Programmzeilen an einem leeren Tag');
   nodeAssert.equal(result.nextUpcoming?.id, 9, 'der nächste kommende Termin ist der Ausblick');
@@ -1201,14 +1238,14 @@ test('Tagesprogramm: leerer Tag liefert Ausblick (nextUpcoming) und Erledigt-Zä
 });
 
 test('Tagesprogramm: eine begonnene Aufgabe sagt es in der Unterzeile (#1251)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
-  const result = __test.buildTodayProgram({
+  const result = __test.buildTodayProgram(/** @type {OverviewData} */ ({
     urgentTasks: [
       { id: 1, title: 'Offen', due_date: todayStr, due_time: '09:00:00', status: 'open' },
       { id: 2, title: 'Angefangen', due_date: todayStr, due_time: '10:00:00', status: 'in_progress' },
     ],
-  });
+  }));
   const sub = Object.fromEntries(result.rows.map((r) => [r.title, r.sub]));
   nodeAssert.equal(sub.Offen, 'dashboard.todayTask', 'eine offene Aufgabe bleibt bei "Aufgabe"');
   nodeAssert.equal(sub.Angefangen, 'dashboard.todayTaskStarted', 'eine begonnene Aufgabe heisst "Aufgabe · begonnen"');
@@ -1217,7 +1254,7 @@ test('Tagesprogramm: eine begonnene Aufgabe sagt es in der Unterzeile (#1251)', 
   const prevWindow = global.window;
   global.window = { yuvomi: null };
   try {
-    const html = __test.renderTodayCockpit({ urgentTasks: [{ id: 2, title: 'Angefangen', due_date: todayStr, status: 'in_progress' }] }, []);
+    const html = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({ urgentTasks: [{ id: 2, title: 'Angefangen', due_date: todayStr, status: 'in_progress' }] }), []));
     nodeAssert.match(html, /<span class="today-cockpit-card__sub">dashboard\.todayTaskStarted<\/span>/,
       'die Unterzeile traegt das Wort als Text');
   } finally {
@@ -1226,12 +1263,12 @@ test('Tagesprogramm: eine begonnene Aufgabe sagt es in der Unterzeile (#1251)', 
 });
 
 test('Aufgaben-Kachel: begonnene Aufgabe traegt das Zeichen der Aufgabenliste, samt Wort (#1251)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
-  const html = __test.renderUrgentTasks([
+  const html = markupOf(__test.renderUrgentTasks([
     { id: 1, title: 'Offen', priority: 'none', due_date: todayStr, status: 'open' },
     { id: 2, title: 'Angefangen', priority: 'none', due_date: todayStr, status: 'in_progress' },
-  ]);
+  ]));
   const rows = html.split('class="list-row task-item"').slice(1);
   nodeAssert.equal(rows.length, 2);
   const [offen, angefangen] = rows;
@@ -1243,33 +1280,34 @@ test('Aufgaben-Kachel: begonnene Aufgabe traegt das Zeichen der Aufgabenliste, s
     'eine offene Aufgabe bekommt kein viertes Zeichen');
 
   // Die Kachel laeuft auf `/`, wo tasks.css nicht geladen ist: ohne eigene Regel
-  // in dashboard.css waere das Zeichen dort unsichtbar.
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  nodeAssert.match(css, /\.task-item \.task-status-btn--in_progress::after\s*\{[^}]*--color-warning/,
-    'dashboard.css zeichnet den Ring in der Farbe der Aufgabenliste');
+  // in dashboard.css waere das Zeichen dort unsichtbar. Der Ring traegt die
+  // Warnfarbe der Aufgabenliste, auf dem Telefon wie auf dem Desktop.
+  const tile = overviewMarkup(html);
+  const mark = elementOf(tile, '.task-item .task-status-btn--in_progress');
+  for (const width of [390, 1440]) {
+    const ring = DASH.value(mark, 'border', { env: { viewport: width }, pseudo: 'after' }) ?? '';
+    nodeAssert.ok(ring.includes(token('--color-warning')),
+      `${width}px: dashboard.css zeichnet den Ring in der Warnfarbe (${ring || 'kein Rand'})`);
+    nodeAssert.ok(px(ring.split(' ')[0]) > 0, `${width}px: der Ring hat eine Strichstaerke (${ring})`);
 
-  // Oeffnet man eine Aufgabe aus der Kachel, haengt `ensureTaskStyles()` tasks.css
-  // fuer den Rest der Sitzung an - und dessen `.task-status-btn` hat die
-  // Trefflaeche (44px) samt negativem Rand. Die Regel hier muss die Masse selbst
-  // festlegen, sonst waechst der Ring in der Kachel mit (Review zu #1400).
-  const ringBox = [...eachRule(css)].find((rule) => rule.at.length === 0
-    && rule.selector.trim() === '.task-item .task-status-btn--in_progress');
-  nodeAssert.ok(ringBox, 'die Kachel hat eine eigene Regel fuer das Zeichen');
-  const declarations = new Map(ringBox.body.split(';')
-    .map((decl) => decl.split(':').map((part) => part.trim()))
-    .filter(([prop, value]) => prop && value !== undefined));
-  for (const [prop, value] of [['width', 'var(--space-5)'], ['height', 'var(--space-5)'], ['margin-top', '0']]) {
-    nodeAssert.equal(declarations.get(prop), value,
-      `${prop}: ${value} - sonst uebernimmt tasks.css die Trefflaeche, sobald es geladen ist`);
+    // Oeffnet man eine Aufgabe aus der Kachel, haengt `ensureTaskStyles()` tasks.css
+    // fuer den Rest der Sitzung an - und dessen `.task-status-btn` hat die
+    // Trefflaeche (44px) samt negativem Rand. Die Regel hier muss die Masse selbst
+    // festlegen, sonst waechst der Ring in der Kachel mit (Review zu #1400).
+    for (const prop of ['width', 'height']) {
+      nodeAssert.equal(px(DASH.value(mark, prop, { env: { viewport: width } })), px(token('--space-5')),
+        `${width}px: ${prop} des Zeichens ist --space-5 - sonst uebernimmt tasks.css die Trefflaeche, sobald es geladen ist`);
+    }
+    nodeAssert.equal(px(DASH.value(mark, 'margin-top', { env: { viewport: width } })), 0, `${width}px: kein Rand oben - sonst zieht der negative Rand aus tasks.css das Zeichen`);
   }
 });
 
 test('eventStartDate: ganztägige Termine (date-only) landen auf dem lokalen Kalendertag (Issue #466)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   // Google speichert ganztägige Termine als reines Datum "2026-07-10". `new Date()`
   // parst das als UTC-Mitternacht und verschiebt den Tag westlich von UTC um einen
   // Tag zurück. eventStartDate muss stattdessen den lokalen Kalendertag liefern.
-  const d = __test.eventStartDate({ start_datetime: '2026-07-10', all_day: 1 });
+  const d = __test.eventStartDate(/** @type {OverviewEvent} */ ({ start_datetime: '2026-07-10', all_day: 1 }));
   assert(d.getFullYear() === 2026, `Erwartet Jahr 2026, erhalten ${d.getFullYear()}`);
   assert(d.getMonth() === 6, `Erwartet Monat Juli (6), erhalten ${d.getMonth()}`);
   assert(d.getDate() === 10, `Erwartet Tag 10, erhalten ${d.getDate()}`);
@@ -1277,7 +1315,7 @@ test('eventStartDate: ganztägige Termine (date-only) landen auf dem lokalen Kal
 });
 
 test('Today-Highlights zählt ganztägigen Termin von heute (date-only, Issue #466)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
 
   const result = __test.buildTodayHighlights({
@@ -1291,12 +1329,12 @@ test('Today-Highlights zählt ganztägigen Termin von heute (date-only, Issue #4
 });
 
 test('Today-Meals-Widget rendert nur sichtbare Mahlzeit-Typen', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
-  const html = __test.renderTodayMeals([
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const html = markupOf(__test.renderTodayMeals(/** @type {MealEntry[]} */ ([
     { meal_type: 'breakfast', title: 'Haferbrei' },
     { meal_type: 'dinner', title: 'Pasta' },
     { meal_type: 'snack', title: 'Apfel' },
-  ], ['dinner', 'snack']);
+  ]), ['dinner', 'snack']));
 
   nodeAssert.ok(html.includes('data-type="dinner"'));
   nodeAssert.ok(html.includes('data-type="snack"'));
@@ -2172,7 +2210,7 @@ test('getUpcomingEvents: wiederkehrender Termin mit Vergangenheits-Start erschei
 });
 
 test('calendarEventRoute: Dashboard-Link enthält die expandierte Instanz-Datumskomponente', async () => {
-  const { __test: dashboardHelpers } = await import('../public/pages/dashboard.js');
+  const { __test: dashboardHelpers } = await import('../public/pages/dashboard/index.ts');
   const events = getUpcomingEvents(cdb, { userId: cuTheo, limit: 10 });
   const sofia = events.find((e) => e.title === 'Sofia Field Trip');
   const route = dashboardHelpers.calendarEventRoute(sofia);
@@ -2184,8 +2222,8 @@ test('calendarEventRoute: Dashboard-Link enthält die expandierte Instanz-Datums
 });
 
 test('calendarEventRoute: ungültige oder fehlende Startdaten erzeugen keinen kaputten date-Parameter', async () => {
-  const { __test: dashboardHelpers } = await import('../public/pages/dashboard.js');
-  const route = dashboardHelpers.calendarEventRoute({ id: 123, start_datetime: 'not-a-date' });
+  const { __test: dashboardHelpers } = await import('../public/pages/dashboard/index.ts');
+  const route = dashboardHelpers.calendarEventRoute(/** @type {OverviewEvent} */ ({ id: 123, start_datetime: 'not-a-date' }));
   const params = new URLSearchParams(route.split('?')[1]);
   assert(params.get('open') === '123', 'Event-ID bleibt erhalten');
   assert(params.has('date') === false, 'Ungültiges Datum darf nicht in die Kalender-Query');
@@ -2544,11 +2582,11 @@ test('getUpcomingEvents: ganztägiger Termin in der Zukunft erscheint (Issue #36
 // Tests: maybeUpdateAutoLocation (Per-User-Wetter-Standort)
 // --------------------------------------------------------
 test('maybeUpdateAutoLocation writes weather_user and ignores role', async () => {
-  const { maybeUpdateAutoLocation } = await import('../public/pages/dashboard.js');
+  const { maybeUpdateAutoLocation } = await import('../public/pages/dashboard/index.ts');
   const calls = [];
-  const geolocation = {
+  const geolocation = /** @type {Geolocation} */ (/** @type {unknown} */ ({
     getCurrentPosition: (resolve) => resolve({ coords: { latitude: 52.5200, longitude: 13.4100 } }),
-  };
+  }));
   const ok = await maybeUpdateAutoLocation({
     autoLocateEnabled: true,
     geolocation,
@@ -2560,10 +2598,10 @@ test('maybeUpdateAutoLocation writes weather_user and ignores role', async () =>
 });
 
 test('maybeUpdateAutoLocation skips when disabled', async () => {
-  const { maybeUpdateAutoLocation } = await import('../public/pages/dashboard.js');
+  const { maybeUpdateAutoLocation } = await import('../public/pages/dashboard/index.ts');
   const ok = await maybeUpdateAutoLocation({
     autoLocateEnabled: false,
-    geolocation: { getCurrentPosition: () => { throw new Error('should not be called'); } },
+    geolocation: /** @type {Geolocation} */ (/** @type {unknown} */ ({ getCurrentPosition: () => { throw new Error('should not be called'); } })),
     putPreferences: () => { throw new Error('should not be called'); },
   });
   nodeAssert.equal(ok, false);
@@ -2573,7 +2611,11 @@ test('maybeUpdateAutoLocation skips when disabled', async () => {
 // Wand-Modus (Block D)
 // --------------------------------------------------------
 
-/** Programmzeilen für einen vollen Tag: N fällige Aufgaben mit Uhrzeit. */
+/**
+ * Programmzeilen für einen vollen Tag: N fällige Aufgaben mit Uhrzeit.
+ * @param {number} count
+ * @param {{ assignTo?: ((i: number) => { id: number, display_name: string, avatar_color: string }) | null, from?: number }} [options]
+ */
 function wallTasks(count, { assignTo = null, from = 8 } = {}) {
   const todayStr = toLocalDateKey(new Date());
   return Array.from({ length: count }, (_, i) => ({
@@ -2598,9 +2640,9 @@ async function withWallWindow(fn) {
 }
 
 test('Wand-Modus: die Programmzeilen sind reine Anzeige - kein Link, kein Button', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const html = __test.renderWallSurface({ urgentTasks: wallTasks(3), users: [] }, null, {});
+    const html = markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(3)), users: [] }), null, {}));
     const list = html.slice(html.indexOf('wall-program__list'), html.indexOf('</ol>'));
     // Reichweite zuerst: ein Selektor, der nichts findet, meldet sonst
     // fehlerfrei „keine Verstöße".
@@ -2614,13 +2656,13 @@ test('Wand-Modus: die Programmzeilen sind reine Anzeige - kein Link, kein Button
 });
 
 test('Wand-Modus: der Ausstieg steht in JEDEM Zustand im DOM', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     const states = {
-      laden:  __test.renderWallSurface(null, null, { loading: true }),
-      fehler: __test.renderWallSurface(null, null, { failed: true }),
-      normal: __test.renderWallSurface({ urgentTasks: wallTasks(1), users: [] }, null, {}),
-      leer:   __test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, null, {}),
+      laden:  markupOf(__test.renderWallSurface(null, null, { loading: true })),
+      fehler: markupOf(__test.renderWallSurface(null, null, { failed: true })),
+      normal: markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, {})),
+      leer:   markupOf(__test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, null, {})),
     };
     const ohne = Object.entries(states).filter(([, html]) => !/id="wall-exit"/.test(html)).map(([k]) => k);
     nodeAssert.equal(Object.keys(states).length, 4, 'vier Zustände geprüft');
@@ -2629,14 +2671,14 @@ test('Wand-Modus: der Ausstieg steht in JEDEM Zustand im DOM', async () => {
 });
 
 test('Wand-Modus: Einstieg und Ausstieg sind Gegenstücke auf derselben Seite (#915)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     // Der Modus wurde nur unter Einstellungen -> Persönlich -> Darstellung
     // eingeschaltet und hier verlassen: man ging dort hinaus, wo man nicht
     // hineinkam. Geprüft wird deshalb das PAAR, nicht der neue Knopf allein -
     // verschwindet eine der beiden Hälften, ist die Einbahnstraße zurück.
-    const uebersicht = __test.renderDashboardOverview({ display_name: 'Ulas' }, false);
-    const wand = __test.renderWallSurface({ urgentTasks: wallTasks(1), users: [] }, null, {});
+    const uebersicht = markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Ulas' }), false));
+    const wand = markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, {}));
 
     nodeAssert.match(uebersicht, /id="dashboard-wall-enter"/, 'die Übersicht trägt den Einstieg');
     nodeAssert.match(wand, /id="wall-exit"/, 'die Wand trägt den Ausstieg');
@@ -2649,20 +2691,20 @@ test('Wand-Modus: Einstieg und Ausstieg sind Gegenstücke auf derselben Seite (#
 });
 
 test('Wand-Modus: der Einstieg fällt im Anpassen-Modus weg', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     // Dort geht es um die Anordnung der Kacheln; ein Moduswechsel mittendrin
     // würfe eine ungespeicherte Bearbeitung weg.
-    const editing = __test.renderDashboardOverview({ display_name: 'Ulas' }, true);
+    const editing = markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Ulas' }), true));
     nodeAssert.ok(!/id="dashboard-wall-enter"/.test(editing), 'kein Einstieg im Anpassen-Modus');
     nodeAssert.match(editing, /id="dashboard-customize-save"/, 'Reichweite: es IST der Anpassen-Modus');
   });
 });
 
 test('Wand-Modus: der Fehlerzustand trägt keinen Retry-Knopf, aber die Uhr', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const html = __test.renderWallSurface(null, null, { failed: true });
+    const html = markupOf(__test.renderWallSurface(null, null, { failed: true }));
     nodeAssert.match(html, /wall__error-title/, 'der Fehler spricht als eigener Zustand');
     // Am Wandtablet drückt niemand „erneut versuchen" - geheilt wird von selbst.
     nodeAssert.ok(!/dashboard-retry|widget-retry/.test(html), 'kein Retry-Knopf auf zwei Metern');
@@ -2676,13 +2718,13 @@ test('Wand-Modus: der Fehlerzustand trägt keinen Retry-Knopf, aber die Uhr', as
  * Zeilen der Uhr (nicht an ihrem Rahmen, der so breit ist wie die Flaeche) und
  * am Fuss. Der Name kommt aus dem Modul, das ihn liest, nicht aus dem Test. */
 test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Kachel-Uhr nicht (#1917)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const { KEEPOUT_SELECTOR } = await import('../public/utils/toast-placement.js');
   const attr = KEEPOUT_SELECTOR.replace(/^\[|\]$/g, '');
   nodeAssert.match(attr, /^data-[\w-]+$/, 'Reichweite: die Lage liest ein Attribut');
   await withWallWindow(() => {
     for (const options of [{}, { failed: true }, { loading: true }]) {
-      const html = __test.renderWallSurface({ urgentTasks: wallTasks(1), users: [] }, null, options);
+      const html = markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, options));
       const marked = [...html.matchAll(/<(\w+)\b[^>]*>/g)].map((m) => m[0])
         .filter((tag) => new RegExp(`\\s${attr}(?=[\\s>])`).test(tag))
         .map((tag) => tag.match(/class="([^"]+)"/)?.[1] ?? '');
@@ -2691,7 +2733,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
     }
     // Ausserhalb der Wand steht die Uhr als Kachel im Raster; dort laege eine
     // Sperrzone mitten im Inhalt und bewegte jede Meldung der Uebersicht.
-    const tile = __test.renderDashboardLayout([{ id: 'clock', visible: true, size: '1x1' }], {}, null, 'EUR');
+    const tile = markupOf(__test.renderDashboardLayout([{ id: 'clock', visible: true, size: '1x1' }], {}, null, 'EUR'));
     nodeAssert.match(tile, /id="clock-widget-time"/, 'Reichweite: die Uhr steht als Kachel im Raster');
     nodeAssert.ok(!tile.includes(attr), 'die Kachel-Uhr traegt keine Sperrzone');
   });
@@ -2704,7 +2746,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
  * unter den Bildrand einer Flaeche, die nicht scrollt. Solange der Timer steht,
  * zeigt das Programm eine Zeile weniger, und „+N weitere" zaehlt sie mit. */
 test('Wand-Modus: ein laufender Timer nimmt dem Programm eine Zeile', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const { startWallTimer, clearWallTimer } = await import('../public/components/wall-timer.js');
   const store = new Map();
   const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -2714,15 +2756,15 @@ test('Wand-Modus: ein laufender Timer nimmt dem Programm eine Zeile', async () =
   });
   try {
     await withWallWindow(() => {
-      const data = { urgentTasks: wallTasks(9), users: [] };
+      const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(9)), users: [] });
       const rows = (html) => (html.match(/class="wall-row /g) ?? []).length;
-      nodeAssert.equal(rows(__test.renderWallSurface(data, null, {})), __test.WALL_ROW_CAP, 'Vorbedingung: ohne Timer der volle Deckel');
+      nodeAssert.equal(rows(markupOf(__test.renderWallSurface(data, null, {}))), __test.WALL_ROW_CAP, 'Vorbedingung: ohne Timer der volle Deckel');
       startWallTimer(5);
-      const running = __test.renderWallSurface(data, null, {});
+      const running = markupOf(__test.renderWallSurface(data, null, {}));
       nodeAssert.match(running, /wall__timer-value/, 'Vorbedingung: die Timer-Anzeige steht');
       nodeAssert.equal(rows(running), __test.WALL_ROW_CAP - 1, 'mit laufendem Timer eine Zeile weniger');
       clearWallTimer();
-      nodeAssert.equal(rows(__test.renderWallSurface(data, null, {})), __test.WALL_ROW_CAP, 'nach dem Timer wieder der volle Deckel');
+      nodeAssert.equal(rows(markupOf(__test.renderWallSurface(data, null, {}))), __test.WALL_ROW_CAP, 'nach dem Timer wieder der volle Deckel');
     });
   } finally {
     if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
@@ -2731,10 +2773,10 @@ test('Wand-Modus: ein laufender Timer nimmt dem Programm eine Zeile', async () =
 });
 
 test('Wand-Modus: der Deckel greift, und der Überlauf sagt die Wahrheit', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const data = { urgentTasks: wallTasks(9), users: [] };
-    const html = __test.renderWallSurface(data, null, {});
+    const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(9)), users: [] });
+    const html = markupOf(__test.renderWallSurface(data, null, {}));
     const rows = html.match(/class="wall-row /g) ?? [];
     nodeAssert.ok(rows.length > 0, 'Reichweite: Zeilen wurden überhaupt gelesen');
     nodeAssert.equal(rows.length, __test.WALL_ROW_CAP, 'der Wand-Deckel greift');
@@ -2753,7 +2795,7 @@ test('Wand-Modus: der Deckel greift, und der Überlauf sagt die Wahrheit', async
 });
 
 test('Wand-Modus: „Wer heute dran ist" zählt den ganzen Tag, nicht nur die sichtbaren Zeilen', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     // Mia hat GENAU EINEN Termin, und der liegt hinter dem Deckel. Zählte der
     // Abschnitt nur die gezeigten Zeilen, verschwände sie aus der Antwort.
@@ -2771,7 +2813,7 @@ test('Wand-Modus: „Wer heute dran ist" zählt den ganzen Tag, nicht nur die si
       all_day: 0,
       assigned_users: i === 7 ? [spaet] : [],
     }));
-    const html = __test.renderWallSurface({ upcomingEvents: events, urgentTasks: [], users: [spaet] }, null, { now: new Date(`${day}T06:00:00`) });
+    const html = markupOf(__test.renderWallSurface({ upcomingEvents: /** @type {OverviewEvent[]} */ (events), urgentTasks: [], users: /** @type {OverviewMember[]} */ ([spaet]) }, null, { now: new Date(`${day}T06:00:00`) }));
     // Nur das Programm zaehlt fuer die Vorbedingung: unter Mias Gesicht steht
     // der Termin seit R23 beim Namen (die Zahl ist die Liste).
     nodeAssert.ok(!html.split('wall__who')[0].includes('Termin 8'), 'Vorbedingung: Mias Termin steht NICHT unter den gezeigten Zeilen');
@@ -2782,21 +2824,21 @@ test('Wand-Modus: „Wer heute dran ist" zählt den ganzen Tag, nicht nur die si
 });
 
 test('Wand-Modus: „Wer heute dran ist" entfällt im Solo-Haushalt', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
   const prevDocument = global.document;
   global.document = { documentElement: { classList: { toggle() {}, add() {}, remove() {} } } };
   try {
     await withWallWindow(() => {
       const alleine = { id: 1, display_name: 'Miriam Solo', avatar_color: '#6C3AED' };
-      const data = { urgentTasks: wallTasks(2, { assignTo: () => alleine }), users: [alleine] };
+      const data = /** @type {WallData} */ ({ urgentTasks: wallTasks(2, { assignTo: () => alleine }), users: [alleine] });
 
       setHouseholdSize(2);
-      nodeAssert.match(__test.renderWallSurface(data, null, {}), /wall-who__member/,
+      nodeAssert.match(markupOf(__test.renderWallSurface(data, null, {})), /wall-who__member/,
         'Reichweite: im Mehrpersonen-Haushalt steht der Abschnitt da');
 
       setHouseholdSize(1);
-      nodeAssert.ok(!/wall__who/.test(__test.renderWallSurface(data, null, {})),
+      nodeAssert.ok(!/wall__who/.test(markupOf(__test.renderWallSurface(data, null, {}))),
         'was nur eine sinnvolle Belegung hat, wird nicht gezeigt');
     });
   } finally {
@@ -2806,21 +2848,21 @@ test('Wand-Modus: „Wer heute dran ist" entfällt im Solo-Haushalt', async () =
 });
 
 test('Wand-Modus: leerer Tag spricht, statt zu verschwinden', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const html = __test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, null, {});
+    const html = markupOf(__test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, null, {}));
     // Eine leere Fläche liest sich aus zwei Metern wie ein Defekt.
     nodeAssert.match(html, /wall-row--state/, 'der leere Tag bekommt seine eigene Zeile');
   });
 });
 
 test('Wand-Modus und Cockpit erzählen denselben Tag (ein Modell, zwei Formen)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const data = { urgentTasks: wallTasks(3), users: [] };
+    const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(3)), users: [] });
     const titles = (html) => (html.match(/Aufgabe \d+/g) ?? []);
-    const wand = titles(__test.renderWallSurface(data, null, {}));
-    const cockpit = titles(__test.renderTodayCockpit(data, []));
+    const wand = titles(markupOf(__test.renderWallSurface(data, null, {})));
+    const cockpit = titles(markupOf(__test.renderTodayCockpit(data, [])));
     nodeAssert.equal(wand.length, 3, 'Reichweite: die Wand hat drei Zeilen gelesen');
     nodeAssert.deepEqual(wand, cockpit.slice(0, wand.length),
       'dieselben Zeilen in derselben Reihenfolge - keine zweite Wahrheit');
@@ -2861,7 +2903,7 @@ test('Wand-Modus: das Nachtfenster läuft über Mitternacht (22:00 bis 06:00)', 
  */
 test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', async () => {
   const wall = await import('../public/utils/wall-mode.js');
-  const tz = await import('/utils/timezone.js');
+  const tz = await import('/shared/timezone.js');
   const themeInit = readFileSync(new URL('../public/theme-init.js', import.meta.url), 'utf8');
 
   function makeStorage(entries) {
@@ -2922,10 +2964,10 @@ test('Wand-Modus: nach einem Reload in der Nacht ist die Wand dunkel (#1453)', a
     const prev = { document: globalThis.document, location: globalThis.location, window: globalThis.window };
     const prevStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
     try {
-      globalThis.document = { documentElement: root, querySelectorAll: () => [] };
+      globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ documentElement: root, querySelectorAll: () => [] }));
       Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true });
-      globalThis.location = { pathname: '/' };
-      globalThis.window = { yuvomi: { restoreThemeColor: () => {} } };
+      globalThis.location = /** @type {Location} */ (/** @type {unknown} */ ({ pathname: '/' }));
+      globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { restoreThemeColor: () => {} } }));
       tz.setDisplayTimeZone('Europe/Berlin');
       // 1. theme-init.js, das echte Skript
       new Function('localStorage', 'sessionStorage', 'document', 'location', 'Date', themeInit)(
@@ -3392,22 +3434,22 @@ const filledOf = (tiles) => tiles.filter((t) => 'rowFill' in t.dataset || 'colFi
  * im Seitenwechsel). Ein frisches Raster wird ganz vorab gelesen; ein schon
  * gefuelltes setzt erst zurueck und kommt zum selben Ergebnis. */
 test('DW-P2-4: applyRowFill liest alles, bevor es schreibt - und ein gefuelltes Raster fuellt gleich', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const log = [];
   const { grid, tiles, style } = stubGrid(GRID_SEED, { log });
   const vorher = globalThis.getComputedStyle;
-  globalThis.getComputedStyle = style;
+  /** @type {any} */ (globalThis).getComputedStyle = style;
   try {
-    __test.applyRowFill(grid);
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (grid)));
     const firstWrite = log.indexOf('write');
     nodeAssert.ok(firstWrite > 0, 'Vorbedingung: es wird gefuellt');
     nodeAssert.equal(log.slice(firstWrite).filter((e) => e === 'read').length, 0, 'kein Lesen nach dem ersten Schreiben');
     const once = filledOf(tiles);
     // Neue Spaltenzahl (ResizeObserver): dasselbe Raster noch einmal.
-    __test.applyRowFill(grid);
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (grid)));
     nodeAssert.deepEqual(filledOf(tiles), once, 'ein schon gefuelltes Raster liest die gewaehlten Spannen, nicht die gefuellten');
   } finally {
-    globalThis.getComputedStyle = vorher;
+    /** @type {any} */ (globalThis).getComputedStyle = vorher;
   }
 });
 
@@ -3415,13 +3457,13 @@ test('DW-P2-4: applyRowFill liest alles, bevor es schreibt - und ein gefuelltes 
  * Wachstum zurueck - das Raster dort war ein anderes als danach. Jetzt fuellt
  * er wie der Normalmodus und markiert die Hoehe, die nur Platz ist, als Geist. */
 test('U1 b: applyRowFill fuellt im Normal- und im Anpassen-Modus gleich - dort steht die Fuellung als Geist', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   nodeAssert.equal(typeof __test.applyRowFill, 'function', 'applyRowFill fehlt im __test-Export');
   const { grid, tiles, style } = stubGrid(GRID_SEED);
   const vorher = globalThis.getComputedStyle;
-  globalThis.getComputedStyle = style;
+  /** @type {any} */ (globalThis).getComputedStyle = style;
   try {
-    __test.applyRowFill(grid);
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (grid)));
     const normal = filledOf(tiles);
     // Der Demo-Haushalt, drei Spalten (F9): das Wetter beginnt in Spalte 1 und
     // zeigt ueber alle drei Tage, Kennzahlen und Notizen schliessen den Rest
@@ -3430,7 +3472,7 @@ test('U1 b: applyRowFill fuellt im Normal- und im Anpassen-Modus gleich - dort s
     nodeAssert.deepEqual(normal.find(([id]) => id === 'notes'), ['notes', '3', null, '1']);
     nodeAssert.ok(normal.some(([id, , rows]) => id === 'rewards' && Number(rows) > GRID_SEED.rewards[1]), 'Belohnungen schliesst das Loch');
     nodeAssert.equal(tiles.filter((t) => 'ghostBlock' in t.dataset).length, 0, 'ausserhalb des Anpassens kein Geist');
-    __test.applyRowFill(grid, { editing: true });
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (grid)), { editing: true });
     nodeAssert.deepEqual(filledOf(tiles), normal, 'im Anpassen-Modus dasselbe Raster');
     const ghost = tiles.find((t) => t.dataset.widgetId === 'rewards');
     nodeAssert.ok('ghostBlock' in ghost.dataset, 'die Fuellhoehe der Belohnungen steht als Geist');
@@ -3438,7 +3480,7 @@ test('U1 b: applyRowFill fuellt im Normal- und im Anpassen-Modus gleich - dort s
     // F9: kein Geist fuer Breite - Kennzahlen und Notizen laufen ueber die ganze Breite.
     nodeAssert.ok(tiles.every((t) => !('ghostInline' in t.dataset) && !t.style.props.has('--tile-ghost-cols')), 'kein Breiten-Geist ueber dem Inhalt');
   } finally {
-    globalThis.getComputedStyle = vorher;
+    /** @type {any} */ (globalThis).getComputedStyle = vorher;
   }
 });
 
@@ -3447,19 +3489,19 @@ test('U1 b: applyRowFill fuellt im Normal- und im Anpassen-Modus gleich - dort s
  * 588px leer. Jetzt wachsen beide nach links - ihre Spalte beginnt dort, und
  * die Belohnungen schliessen das Loch darueber (im Anpassen-Modus als Geist). */
 test('F9: applyRowFill - wer nach links waechst, beginnt dort', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const { grid, tiles, style } = stubGrid(Object.fromEntries(DEMO_KIND.map((it) => [it.id, [it.cols, it.rows]])));
   const vorher = globalThis.getComputedStyle;
-  globalThis.getComputedStyle = style;
+  /** @type {any} */ (globalThis).getComputedStyle = style;
   try {
-    __test.applyRowFill(grid, { editing: true });
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (grid)), { editing: true });
     const filled = filledOf(tiles);
     nodeAssert.deepEqual(filled.find(([id]) => id === 'weather'), ['weather', '3', null, '1']);
     nodeAssert.deepEqual(filled.find(([id]) => id === 'notes'), ['notes', '3', null, '1']);
     const rewards = tiles.find((t) => t.dataset.widgetId === 'rewards');
     nodeAssert.ok('ghostBlock' in rewards.dataset, 'die Belohnungen schliessen das Loch ueber dem Wetter');
   } finally {
-    globalThis.getComputedStyle = vorher;
+    /** @type {any} */ (globalThis).getComputedStyle = vorher;
   }
 });
 
@@ -3474,7 +3516,7 @@ test('F9: applyRowFill - wer nach links waechst, beginnt dort', async () => {
  * und `data-col-lock`; Hoehe aus den Daten plus Abstand, ueberstimmt von
  * `data-col-fill`. */
 test('p10: der Lueckenhinweis sieht das Loch, das die Fuellung im Anpassen-Modus schliesst', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   nodeAssert.equal(typeof __test.gridHoleSuggestion, 'function', 'gridHoleSuggestion fehlt im __test-Export');
   const GAP = 5;
   const sizes = {
@@ -3521,41 +3563,147 @@ test('p10: der Lueckenhinweis sieht das Loch, das die Fuellung im Anpassen-Modus
     return { display: 'flex', gridColumnStart: 'auto', gridColumnEnd: `span ${cols}`, gridRowStart: 'auto', gridRowEnd: `span ${rows}` };
   };
   const vorher = globalThis.getComputedStyle;
-  globalThis.getComputedStyle = style;
+  /** @type {any} */ (globalThis).getComputedStyle = style;
   try {
-    __test.applyRowFill(grid, { editing: true });
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (grid)), { editing: true });
     const clock = tiles.find((t) => t.dataset.widgetId === 'clock');
     nodeAssert.ok('colFill' in clock.dataset && 'ghostBlock' in clock.dataset, 'Vorbedingung: die Uhr schliesst das Loch, im Anpassen-Modus als Geist');
-    nodeAssert.deepEqual(__test.gridHoleSuggestion(grid), { id: 'birthdays', size: '2x1' }, 'der Hinweis schlaegt die Groesse vor, nach der kein Loch entsteht');
+    nodeAssert.deepEqual(__test.gridHoleSuggestion(/** @type {HTMLElement} */ (/** @type {unknown} */ (grid))), { id: 'birthdays', size: '2x1' }, 'der Hinweis schlaegt die Groesse vor, nach der kein Loch entsteht');
     nodeAssert.ok('colFill' in clock.dataset && 'ghostBlock' in clock.dataset, 'die Probe nimmt die Fuellung zurueck, wie sie war');
     nodeAssert.equal([...clock.classList].filter((c) => c.startsWith('widget-size--')).join(), 'widget-size--1x1', 'und die Groessenklasse');
   } finally {
-    globalThis.getComputedStyle = vorher;
+    /** @type {any} */ (globalThis).getComputedStyle = vorher;
   }
 });
 
-test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft es direkt nach dem Zeichnen, eine Geste ohne Auslegung', () => {
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const regel = (sel) => [...eachRule(css)].find((r) => r.selector.trim() === sel);
-  for (const [sel, body] of [
-    ['.dashboard__grid > [data-row-fill]', /grid-column:\s*span var\(--widget-fill-span\)/],
-    ['.dashboard__grid > [data-col-fill]', /grid-row:\s*span var\(--widget-fill-rows\)/],
-    ['.dashboard__grid > [data-col-lock]', /grid-column:\s*var\(--tile-col\) \/ span var\(--tile-span-cols\)/],
-    ['.dashboard__grid > [data-col-lock][data-row-fill]', /grid-column-end:\s*span var\(--widget-fill-span\)/],
-  ]) {
-    const r = regel(sel);
-    nodeAssert.ok(r, `keine Regel fuer ${sel} in dashboard.css`);
-    nodeAssert.match(r.body, body, sel);
-    nodeAssert.ok(r.at.some((a) => /min-width:\s*768px/.test(a)), `${sel}: nur ab zwei Spalten`);
+
+/* DAS FUELLEN IST VERDRAHTET (U1 b, DW-P2-4, DW-P2-9).
+ * Was `applyRowFill` an eine Kachel schreibt (Attribut und Spanne), setzt erst
+ * das Stylesheet ins Raster um, und nur ab zwei Spalten. Der Aufbau fuellt
+ * direkt nach dem Zeichnen, solange das Layout sauber ist, genau einmal - im
+ * Anpassen-Modus wie ausserhalb (WYSIWYG, dort als Geist). Und eine Geste fuellt
+ * neu ohne Neuaufbau und ohne Auslegung: mit der Spaltenzahl der letzten. */
+const beforeFillWiring = pendingTests.slice();
+test('das Fuellen ist verdrahtet: CSS liest Spannen und Spalte, der Aufbau ruft es direkt nach dem Zeichnen, eine Geste ohne Auslegung', async () => {
+  await Promise.allSettled(beforeFillWiring);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const widgetIds = Object.keys(GRID_SEED);
+  const cfg = widgetIds.map((id, order) => ({ id, visible: true, order, size: `${GRID_SEED[id][0]}x1` }));
+
+  // 1. Was applyRowFill schreibt, rechnet dashboard.css in Rasterspannen um -
+  //    ab zwei Spalten (768px), einspaltig nicht.
+  const plain = stubGrid(GRID_SEED);
+  await withGlobals({ getComputedStyle: plain.style }, () => __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (plain.grid))));
+  const placed = { rowFill: 0, colFill: 0, colLock: 0 };
+  // Jede Kachel so, wie applyRowFill sie hinterlaesst: Attribute und Inline-Stil.
+  const attrs = { rowFill: 'data-row-fill', colFill: 'data-col-fill', colLock: 'data-col-lock' };
+  const tree = overviewMarkup(plain.tiles.map((tile) => {
+    const flags = Object.entries(attrs).filter(([key]) => key in tile.dataset).map(([, name]) => ` ${name}`).join('');
+    const style = [...tile.style.props].map(([k, v]) => `${k}: ${v}`).join('; ');
+    return `<div class="widget-wrapper" data-widget-id="${tile.dataset.widgetId}"${flags} style="${style}"></div>`;
+  }).join(''));
+  for (const tile of plain.tiles) {
+    const el = elementOf(tree, `[data-widget-id="${tile.dataset.widgetId}"]`);
+    const vars = Object.fromEntries(tile.style.props);
+    for (const width of [768, 1440]) {
+      const value = (/** @type {string} */ prop) => DASH.value(el, prop, { env: { viewport: width } });
+      if ('colLock' in tile.dataset) {
+        placed.colLock += 1;
+        nodeAssert.equal(value('grid-column'), `${vars['--tile-col']} / span ${vars['--tile-span-cols']}`,
+          `${tile.dataset.widgetId} (${width}px): die feste Spalte steht im Raster`);
+      }
+      if ('rowFill' in tile.dataset) {
+        placed.rowFill += 1;
+        // Die Langform gewinnt ueber die feste Spalte (spezifischer); ohne sie gilt die Kurzform.
+        const end = value('grid-column-end') ?? value('grid-column')?.split('/').at(-1)?.trim();
+        nodeAssert.equal(end, `span ${vars['--widget-fill-span']}`, `${tile.dataset.widgetId} (${width}px): die Breite der Fuellung steht im Raster`);
+      }
+      if ('colFill' in tile.dataset) {
+        placed.colFill += 1;
+        nodeAssert.equal(value('grid-row'), `span ${vars['--widget-fill-rows']}`, `${tile.dataset.widgetId} (${width}px): die Hoehe der Fuellung steht im Raster`);
+      }
+    }
+    for (const prop of ['grid-column', 'grid-column-end', 'grid-row']) {
+      nodeAssert.equal(DASH.value(el, prop, { env: { viewport: 390 } }), null, `${tile.dataset.widgetId}: einspaltig (390px) streckt nichts (${prop})`);
+    }
   }
-  const src = withoutBlockComments(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
-  // Seit DW-P2-4 direkt nach dem Zeichnen: dort ist das Layout noch sauber,
-  // und die Packung liest, bevor eine Verdrahtung schreibt.
-  nodeAssert.match(src, /\}, \{ animate: fromSkeleton \}\);\s*(?:\/\/[^\n]*\n\s*)*wireRowFill\(\);/, 'rebuildDashboard ruft wireRowFill() direkt nach dem Zeichnen');
-  nodeAssert.equal(src.match(/\bwireRowFill\(\);/g)?.length, 1, 'genau ein Aufruf je Aufbau');
-  nodeAssert.match(src, /applyRowFill\(grid, \{ editing: isCustomizing \}\)/, 'wireRowFill fuellt im Anpassen-Modus wie ausserhalb');
-  // Eine Geste fuellt neu, mit der Spaltenzahl der letzten Auslegung (kein Layout-Lesen).
-  nodeAssert.match(src, /applyRowFill\(grid, \{ editing: true, columns: seenGridColumns\.get\(grid\) \}\)/, 'patchCustomize fuellt ohne Neuaufbau');
+  nodeAssert.ok(placed.colLock && placed.colFill, `Reichweite: der Demo-Haushalt fuellt in Breite und Hoehe (${JSON.stringify(placed)})`);
+
+  await withStage(OVERVIEW_STAGE, async () => {
+    // 2. Der Aufbau fuellt direkt nach dem Zeichnen, einmal, vor der Verdrahtung des Anpassens.
+    const grid = stubGrid(GRID_SEED);
+    Object.assign(grid.grid, { querySelectorAll: () => [], childElementCount: grid.tiles.length });
+    const { ses, log } = await overviewSession({ grid: grid.grid, widgetConfig: cfg });
+    const wireRowFill = ses.wireRowFill;
+    ses.wireRowFill = () => { log.push('fill'); wireRowFill(); };
+    ses.wireDashboardEditMode = () => log.push('edit-wiring');
+    /** @type {any} */ (globalThis).getComputedStyle = grid.style;
+    ses.rebuildDashboard(cfg);
+    nodeAssert.deepEqual(log.filter((e, i) => e !== 'draw' || log[i - 1] !== 'draw'), ['draw', 'fill', 'edit-wiring'],
+      'gezeichnet, dann gefuellt, dann verdrahtet');
+    nodeAssert.deepEqual(filledOf(grid.tiles), filledOf(plain.tiles), 'und gefuellt wie das Raster oben');
+    nodeAssert.equal(grid.tiles.filter((t) => 'ghostBlock' in t.dataset).length, 0, 'ausserhalb des Anpassens kein Geist');
+    log.length = 0;
+    ses.rebuildDashboard(cfg);
+    nodeAssert.equal(log.filter((e) => e === 'fill').length, 1, 'genau ein Fuellen je Aufbau');
+
+    // 3. Im Anpassen-Modus fuellt derselbe Schritt dasselbe Raster, die Fuellhoehe als Geist.
+    ses.isCustomizing = true;
+    wireRowFill();
+    nodeAssert.deepEqual(filledOf(grid.tiles), filledOf(plain.tiles), 'im Anpassen-Modus dasselbe Raster');
+    nodeAssert.ok(grid.tiles.some((t) => 'ghostBlock' in t.dataset), 'die Fuellhoehe steht als Geist');
+
+    // 4. Eine Geste fuellt neu, ohne Neuaufbau und ohne die Spalten zu lesen:
+    //    zeigte das Raster jetzt zwei Spalten, faende die Geste das nicht heraus.
+    //    (Kacheln, die ohne Daten stehen - eine, die nicht steht, nimmt der Patch heraus.)
+    const PATCH_SEED = { birthdays: [1, 98], clock: [1, 47], tasks: [1, 98], notes: [2, 56], rewards: [1, 67] };
+    const patchCfg = Object.entries(PATCH_SEED).map(([id, [cols]], order) => ({ id, visible: true, order, size: `${cols}x1` }));
+    /** @param {number} columns @param {any} target */
+    const fillAt = (columns, target) => {
+      const style = target.style;
+      return (/** @type {any} */ el) => (el === target.grid ? { gridTemplateColumns: Array(columns).fill('300px').join(' ') } : style(el));
+    };
+    const drei = stubGrid(PATCH_SEED);
+    const zwei = stubGrid(PATCH_SEED);
+    /** @type {any} */ (globalThis).getComputedStyle = fillAt(3, drei);
+    __test.applyRowFill(/** @type {any} */ (drei.grid), { editing: true });
+    /** @type {any} */ (globalThis).getComputedStyle = fillAt(2, zwei);
+    __test.applyRowFill(/** @type {any} */ (zwei.grid), { editing: true });
+    nodeAssert.notDeepEqual(filledOf(drei.tiles), filledOf(zwei.tiles), 'Vorbedingung: zwei und drei Spalten fuellen verschieden');
+
+    const patched = stubGrid(PATCH_SEED);
+    for (const tile of patched.tiles) {
+      Object.assign(tile, { classList: element().classList, children: [], matches: () => false, isConnected: true, remove() { log.push(`gone ${tile.dataset.widgetId}`); } });
+    }
+    Object.assign(patched.grid, {
+      before() {}, isConnected: true, childElementCount: patched.tiles.length,
+      /** @param {string} sel */ querySelectorAll: (sel) => (sel.includes('.widget-wrapper[data-widget-id]') ? patched.tiles : []),
+      /** @param {any} node @param {any} ref */ insertBefore(node, ref) { const c = patched.grid.children; c.splice(c.indexOf(node), 1); c.splice(ref ? c.indexOf(ref) : c.length, 0, node); },
+    });
+    const gesture = await overviewSession({ grid: patched.grid, widgetConfig: patchCfg, isCustomizing: true, glanceVisible: true, steps: ['grid', 'customize'] });
+    // Der Aufbau im Anpassen-Modus hat das Raster bei drei Spalten gefuellt.
+    /** @type {any} */ (globalThis).getComputedStyle = fillAt(3, patched);
+    gesture.ses.wireRowFill();
+    gesture.ses.rebuildDashboard = () => gesture.log.push('rebuild');
+    gesture.ses.planGridHint = () => null;
+    gesture.ses.applyGridHintAfterPaint = () => {};
+    gesture.ses.drawnTiles = patchCfg;
+    gesture.ses.drawnBodies = new Map(patchCfg.map((w) => [w.id, '<div class="widget"></div>']));
+    // Was die Geste aendert, nimmt die Fuellung mit: sie muss neu fuellen, nicht stehen lassen.
+    for (const tile of patched.tiles) {
+      for (const key of ['rowFill', 'colFill', 'colLock', 'ghostBlock']) delete /** @type {Record<string, string>} */ (tile.dataset)[key];
+      tile.style.props.clear();
+    }
+    nodeAssert.deepEqual(filledOf(patched.tiles), [], 'Vorbedingung: vor der Geste ist nichts gefuellt');
+    let gridReads = 0;
+    const layoutNow = fillAt(2, patched);
+    /** @type {any} */ (globalThis).getComputedStyle = (/** @type {any} */ el) => { if (el === patched.grid) gridReads += 1; return layoutNow(el); };
+    gesture.ses.patchCustomize();
+    nodeAssert.deepEqual(gesture.log.filter((e) => e === 'rebuild' || e === 'draw' || String(e).startsWith('gone')), [], `die Geste baut die Flaeche nicht neu (${gesture.log.join(', ')})`);
+    nodeAssert.equal(gridReads, 0, 'die Geste liest die Spaltenzahl nicht aus dem Layout');
+    nodeAssert.deepEqual(filledOf(patched.tiles), filledOf(drei.tiles), 'sie fuellt neu, mit der Spaltenzahl der letzten Auslegung (drei)');
+    gesture.abort();
+  });
 });
 
 // --------------------------------------------------------
@@ -3604,36 +3752,44 @@ test('U1 b: contentSpanRows - Zeilen aus den Daten, die Groesse ist die Obergren
 
 /* Dieselben Masse wie das Stylesheet - sonst rechnete die Kachel eine andere
  * Hoehe, als der Browser zeichnet, und die Spuren waechsen nach. */
-test('U1 b: TILE_GEOMETRY sind die Masse aus dashboard.css und tokens.css', () => {
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const tokens = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  const tok = (name) => Number(new RegExp(`--${name}:\\s*([\\d.]+)px`).exec(tokens)?.[1]);
-  const rules = [...eachRule(css)];
+test('U1 b: TILE_GEOMETRY sind die Masse aus dashboard.css und tokens.css', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const g = widgets.TILE_GEOMETRY;
-  const grid = rules.find((r) => r.selector.trim() === '.dashboard__grid' && /--dashboard-row-unit/.test(r.body));
-  nodeAssert.ok(grid, 'das Raster hat eine Spur (--dashboard-row-unit)');
-  nodeAssert.match(grid.body, /--dashboard-row-unit:\s*var\(--space-1\)/);
-  nodeAssert.equal(g.unit, tok('space-1'), 'eine Spur ist --space-1');
-  nodeAssert.match(grid.body, /grid-auto-rows:\s*minmax\(var\(--dashboard-row-unit\),\s*auto\)/, 'eine Spur waechst mit, statt Inhalt ragen zu lassen');
-  nodeAssert.match(grid.body, /row-gap:\s*0/);
-  nodeAssert.equal(Number(/--tile-gap-rows:\s*(\d+)/.exec(grid.body)?.[1]) * g.unit, tok('space-4'), 'ab 768px: 16px Abstand');
-  const wide = rules.find((r) => r.selector.trim() === '.dashboard__grid' && /--tile-gap-rows:\s*5/.test(r.body));
-  nodeAssert.ok(wide?.at.some((a) => /min-width:\s*1024px/.test(a)) && 5 * g.unit === tok('space-5'), 'ab 1024px: 20px Abstand');
-  const wrapper = rules.find((r) => r.selector.trim() === '.dashboard__grid > .widget-wrapper' && /grid-row-end/.test(r.body));
-  nodeAssert.match(wrapper?.body ?? '', /grid-row-end:\s*span calc\(var\(--tile-rows, var\(--tile-size-rows\)\) \+ var\(--tile-gap-rows\)\)/);
-  nodeAssert.match(wrapper.body, /margin-block-end:\s*var\(--dashboard-grid-gap\)/, 'den Abstand traegt der Rahmen');
-  const row = rules.find((r) => r.selector.includes('.widget__rows > .list-row:not(') && /block-size/.test(r.body));
-  nodeAssert.match(row?.body ?? '', /block-size:\s*calc\(var\(--target-lg\) \+ var\(--space-1h\)\)/);
-  nodeAssert.equal(g.row, tok('target-lg') + tok('space-1h'), 'Zeilenhoehe');
-  const body = rules.find((r) => r.selector.trim() === '.dashboard .widget > .widget__body--rows');
-  nodeAssert.match(body?.body ?? '', /padding-block:\s*var\(--space-2\) var\(--space-3\)/);
-  nodeAssert.equal(g.rowsPad, tok('space-2') + tok('space-3'), 'Polster der Zeilenkachel');
+  // Eine echte Listenkachel im Raster: Rahmen, Karte, Zeilenkoerper, Zeilen.
+  const tasks = Array.from({ length: 3 }, (_, i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', assigned_users: [] }));
+  const w = /** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 0, size: '1x2' });
+  const wrapperHtml = markupOf(__test.renderWidgetWrapper(w, __test.renderUrgentTasks(/** @type {Task[]} */ (tasks), 3, '1x2'), {}));
+  const tree = overviewMarkup(wrapperHtml);
+  const grid = elementOf(tree, '.dashboard__grid');
+  const wrapper = elementOf(tree, '.widget-wrapper');
+  const row = elementOf(tree, '.widget__rows > .list-row');
+  const body = elementOf(tree, '.widget__body--rows');
+  const tileRows = Number(/--tile-rows: (\d+)/.exec(wrapperHtml)?.[1]);
+  nodeAssert.ok(tileRows > 0, 'Reichweite: der Rahmen meldet seine Hoehe (--tile-rows)');
+  for (const width of [768, 1024, 1440]) {
+    const at = { env: { viewport: width } };
+    // Eine Spur ist so hoch, wie die Rechnung annimmt, und waechst mit, statt Inhalt ragen zu lassen.
+    nodeAssert.equal(DASH.value(grid, 'grid-auto-rows', at), `minmax(${g.unit}px, auto)`, `${width}px: eine Spur ist ${g.unit}px und waechst mit`);
+    nodeAssert.equal(px(DASH.value(grid, 'row-gap', at)), 0, `${width}px: den Abstand tragen die Spuren, nicht das Raster`);
+    // Der Abstand zwischen zwei Kacheln in Spuren ist die Rasterluecke - unten wie zur Seite.
+    const gap = px(DASH.value(grid, '--dashboard-grid-gap', at));
+    const gapRows = Number(DASH.value(wrapper, '--tile-gap-rows', at));
+    nodeAssert.equal(gapRows * g.unit, gap, `${width}px: ${gapRows} Spuren Abstand = ${gap}px Rasterluecke`);
+    // Die Kachel spannt die Spuren, die sie meldet, plus den Abstand - und den Abstand traegt ihr Rahmen.
+    const span = /^span (.+)$/.exec(DASH.value(wrapper, 'grid-row-end', at) ?? '')?.[1];
+    nodeAssert.equal(span && px(span), tileRows + gapRows, `${width}px: --tile-rows ${tileRows} spannt ${tileRows} Spuren plus Abstand`);
+    nodeAssert.equal(px(DASH.value(wrapper, 'margin-block-end', at)), gap, `${width}px: den Abstand traegt der Rahmen`);
+    // Zeile und Polster der Zeilenkachel sind die, mit denen contentSpanRows rechnet.
+    nodeAssert.equal(px(DASH.value(row, 'block-size', at)), g.row, `${width}px: Zeilenhoehe`);
+    nodeAssert.equal(px(DASH.value(body, 'padding-block-start', at)) + px(DASH.value(body, 'padding-block-end', at)), g.rowsPad, `${width}px: Polster der Zeilenkachel`);
+  }
+  nodeAssert.equal(DASH.value(wrapper, 'grid-row-end', { env: { viewport: 390 } }), null, 'einspaltig (390px) rechnet niemand Spuren');
 });
 
 /* Die Spanne jeder Listenkachel ist die ihrer gezeichneten Zeilen - gezaehlt
  * im Markup, nicht behauptet. */
 test('U1 b: jede Listenkachel meldet die Spuren ihrer gezeichneten Zeilen (data-span-rows)', async () => {
-  const dash = await import('../public/pages/dashboard.js');
+  const dash = await import('../public/pages/dashboard/index.ts');
   const { __test } = dash;
   const g = widgets.TILE_GEOMETRY;
   // Gezaehlt wird, was ohne Streckung steht - Zusatzzeilen (U14) traegt die
@@ -3651,9 +3807,9 @@ test('U1 b: jede Listenkachel meldet die Spuren ihrer gezeichneten Zeilen (data-
   for (const size of ['1x1', '1x2', '2x2']) {
     for (const n of [0, 1, 3, 5, 7]) {
       for (const html of [
-        __test.renderUrgentTasks(tasks(n), n + 2, size),
-        dash.renderUpcomingBirthdays(birthdays(n), size, n),
-        __test.renderPantryWidget({ items: birthdays(n).map((b) => ({ ...b, days_left: 2 })), total: n }, size),
+        markupOf(__test.renderUrgentTasks(/** @type {Task[]} */ (tasks(n)), n + 2, size)),
+        markupOf(dash.renderUpcomingBirthdays(birthdays(n), size, n)),
+        markupOf(__test.renderPantryWidget(/** @type {Parameters<typeof __test.renderPantryWidget>[0]} */ (/** @type {unknown} */ ({ items: birthdays(n).map((b) => ({ ...b, days_left: 2 })), total: n })), size)),
       ]) {
         nodeAssert.equal(spuren(html), erwartet(html), `${size}, ${n} Eintraege: ${html.slice(0, 60)}`);
       }
@@ -3677,12 +3833,13 @@ test('U14: fillRowCount - so viele Zusatzzeilen, wie ganz in die zugeteilten Spu
 /** Die Zusatzzeilen einer Kachel: Spuren je Stufe und die markierten Zeilen. */
 function fillOf(html) {
   const steps = (/data-fill-steps="([0-9,]*)"/.exec(html)?.[1] ?? '').split(',').filter(Boolean).map(Number);
-  const rows = (html.match(/<[a-z]+ class="(?:list-row|note-item|budget-widget__top-row|rewards-recent__row)[ "][^>]*>/g) ?? []).filter((tag) => /data-fill-row/.test(tag)).length;
+  // Die Klasse steht nicht immer vorn: gebundene Attribute setzt lit hinter die festen.
+  const rows = (html.match(/<[a-z]+(?: [^>]*)? class="(?:list-row|note-item|budget-widget__top-row|rewards-recent__row)[ "][^>]*>/g) ?? []).filter((tag) => /data-fill-row/.test(tag)).length;
   return { steps, rows, base: Number(/data-span-rows="(\d+)"/.exec(html)?.[1]) };
 }
 
 test('U14: jede Listenkachel traegt ihre geladenen Zeilen mit - und rechnet ihre Spuren mit derselben Geometrie', async () => {
-  const dash = await import('../public/pages/dashboard.js');
+  const dash = await import('../public/pages/dashboard/index.ts');
   const { __test } = dash;
   const g = widgets.TILE_GEOMETRY;
   const spurenFuer = (px) => Math.ceil(px / g.unit - 1e-6);
@@ -3690,7 +3847,7 @@ test('U14: jede Listenkachel traegt ihre geladenen Zeilen mit - und rechnet ihre
   const tasks = many(5, (i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', assigned_users: [] }));
   const birthdays = many(8, (i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01' }));
   // Aufgaben 1x1: drei stehen, zwei sind geladen und warten, 12 offen insgesamt.
-  const t11 = __test.renderUrgentTasks(tasks, 12, '1x1');
+  const t11 = markupOf(__test.renderUrgentTasks(tasks, 12, '1x1'));
   const f = fillOf(t11);
   nodeAssert.equal(f.rows, 2, 'Aufgaben 1x1: die zwei geladenen, nicht gezeigten Zeilen stehen im Markup');
   const rowsPx = (n, rest) => g.frame + g.head + g.rowsPad + n * g.row + (rest > 0 ? g.more : 0);
@@ -3698,41 +3855,41 @@ test('U14: jede Listenkachel traegt ihre geladenen Zeilen mit - und rechnet ihre
   nodeAssert.equal(f.base, spurenFuer(rowsPx(3, 9)), 'die Spanne bleibt die ohne Zusatzzeilen');
   nodeAssert.match(t11, /data-fill-more data-more-rest="9" data-more-key="dashboard\.tasksMore"/, '"+N weitere" kennt seinen Rest');
   // Hoch zeigt die Aufgabenkachel alle fuenf geladenen: nichts wartet.
-  nodeAssert.deepEqual(fillOf(__test.renderUrgentTasks(tasks, 12, '1x2')).steps, [], '1x2: ohne Mehrdaten keine Stufe');
+  nodeAssert.deepEqual(fillOf(markupOf(__test.renderUrgentTasks(tasks, 12, '1x2'))).steps, [], '1x2: ohne Mehrdaten keine Stufe');
   // Geburtstage 1x2: der Server liefert acht (U14), die Kachel zeigt fuenf.
-  const b12 = fillOf(dash.renderUpcomingBirthdays(birthdays, '1x2', 8));
+  const b12 = fillOf(markupOf(dash.renderUpcomingBirthdays(birthdays, '1x2', 8)));
   nodeAssert.equal(b12.rows, 3);
   nodeAssert.deepEqual(b12.steps, [6, 7, 8].map((n) => spurenFuer(rowsPx(n, 8 - n))), 'die letzte Stufe ohne "+N weitere"');
   // Jede Listenkachel macht mit (eine Mechanik, keine Einzelloesung).
-  const pantry = __test.renderPantryWidget({ items: many(5, (i) => ({ name: `P${i}`, days_left: i })), total: 9 }, '1x1');
+  const pantry = markupOf(__test.renderPantryWidget({ items: many(5, (i) => ({ name: `P${i}`, days_left: i })), total: 9 }, '1x1'));
   nodeAssert.equal(fillOf(pantry).rows, 2, 'Vorrat');
-  const waste = __test.renderWasteWidget({ items: many(5, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i }, next: null })) }, '1x1');
+  const waste = markupOf(__test.renderWasteWidget({ items: many(5, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i }, next: null })) }, '1x1'));
   nodeAssert.equal(fillOf(waste).rows, 2, 'Entsorgung');
-  const schedule = __test.renderScheduleWidget({ hasTypes: true, entries: many(5, (i) => ({ user_id: i + 1, shift_type: null })) }, many(5, (i) => ({ id: i + 1, display_name: `U${i}` })), '1x1');
+  const schedule = markupOf(__test.renderScheduleWidget({ hasTypes: true, entries: many(5, (i) => ({ user_id: i + 1, shift_type: null })) }, many(5, (i) => ({ id: i + 1, display_name: `U${i}` })), '1x1'));
   nodeAssert.equal(fillOf(schedule).rows, 2, 'Schichtplan');
-  const notes = __test.renderPinnedNotes(many(5, (i) => ({ id: i + 1, title: `N${i}`, content: 'x', categories: [] })), '1x1', 8);
+  const notes = markupOf(__test.renderPinnedNotes(many(5, (i) => ({ id: i + 1, title: `N${i}`, content: 'x', categories: [] })), '1x1', 8));
   nodeAssert.equal(fillOf(notes).rows, 2, 'Notizen');
   const kids = many(4, (i) => ({ id: 20 + i, display_name: `K${i}`, balance: 5 }));
-  const rewards = __test.renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [], pending: 0 }, '1x1');
+  const rewards = markupOf(__test.renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [], pending: 0 }, '1x1'));
   nodeAssert.equal(fillOf(rewards).rows, 2, 'Belohnungen (Familie)');
   const recent = many(3, (n) => ({ delta: n + 1, reason: `R${n}`, type: 'earn', created_at: '2026-09-01T08:00:00Z' }));
-  const self = __test.renderRewardsWidget({ view: 'self', me: 7, standings: [{ id: 7, display_name: 'Emma', balance: 4 }], catalog: [], recent }, '1x1');
+  const self = markupOf(__test.renderRewardsWidget({ view: 'self', me: 7, standings: [{ id: 7, display_name: 'Emma', balance: 4 }], catalog: [], recent }, '1x1'));
   nodeAssert.equal(fillOf(self).rows, 3, 'Belohnungen (eigene Sicht): die juengsten Punkte');
   nodeAssert.match(self, /class="rewards-self__recent" data-fill-group/, 'mit der ersten Zeile kommt die Ueberschrift');
-  const budget = __test.renderBudgetWidget({ entryCount: 4, income: 3000, expenses: 1200, balance: 1800,
-    topExpenses: many(5, (i) => ({ category: `c${i}`, amount: 100 - i })) }, 'EUR', '1x2');
+  const budget = markupOf(__test.renderBudgetWidget({ entryCount: 4, income: 3000, expenses: 1200, balance: 1800,
+    topExpenses: many(5, (i) => ({ category: `c${i}`, amount: 100 - i })) }, 'EUR', '1x2'));
   nodeAssert.equal(fillOf(budget).rows, 2, 'Budget hoch: zwei Kategorien mehr');
   const now = new Date();
   const soon = (h) => new Date(now.getTime() + h * 3600e3).toISOString();
   const events = many(5, (i) => ({ id: i + 1, title: `E${i}`, start_datetime: soon(i + 2), end_datetime: soon(i + 3) }));
-  const cal = __test.renderCalendarWidget({ upcomingEvents: events }, '1x1', {});
+  const cal = markupOf(__test.renderCalendarWidget({ upcomingEvents: events }, '1x1', {}));
   nodeAssert.equal(fillOf(cal).rows, 2, 'Kalender 1x1: die Kommenden, die die Stufe geladen hat');
   nodeAssert.match(cal, /data-fill-more data-more-rest="2"/, '"Weitere im Kalender" geht, wenn alle Geladenen stehen');
   // Am Telefon wird nicht gestreckt - dort traegt keine Kachel Zusatzzeilen.
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { ...(globalThis.window ?? {}), matchMedia: () => ({ matches: true }) } });
   try {
-    nodeAssert.equal(fillOf(__test.renderUrgentTasks(tasks, 12, '1x1')).rows, 0, 'Telefon: keine Zusatzzeile');
+    nodeAssert.equal(fillOf(markupOf(__test.renderUrgentTasks(tasks, 12, '1x1'))).rows, 0, 'Telefon: keine Zusatzzeile');
   } finally {
     if (saved) Object.defineProperty(globalThis, 'window', saved);
     else delete globalThis.window;
@@ -3740,14 +3897,14 @@ test('U14: jede Listenkachel traegt ihre geladenen Zeilen mit - und rechnet ihre
 });
 
 test('U14: jede Stufe ist die Hoehe der Kachel mit genau so vielen Zeilen (Aequivalenz gegen das Markup)', async () => {
-  const dash = await import('../public/pages/dashboard.js');
+  const dash = await import('../public/pages/dashboard/index.ts');
   const g = widgets.TILE_GEOMETRY;
   const birthdays = (n) => Array.from({ length: n }, (_, i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01' }));
   let stufen = 0;
   for (const size of ['1x1', '1x2']) {
     for (const n of [0, 2, 4, 6, 8]) {
       for (const total of [n, n + 3]) {
-        const html = dash.renderUpcomingBirthdays(birthdays(n), size, total);
+        const html = markupOf(dash.renderUpcomingBirthdays(birthdays(n), size, total));
         const { steps, rows, base } = fillOf(html);
         nodeAssert.equal(steps.length, rows, `${size}, ${n}/${total}: eine Stufe je Zusatzzeile`);
         const shown = (html.match(/<[a-z]+ class="list-row [^>]*>/g) ?? []).length - rows;
@@ -3776,73 +3933,115 @@ function fillTile(tile, { steps, rows = steps.length, rest = rows + 2, key = 'da
 }
 
 test('U14: applyRowFill zeigt im gestreckten Platz weitere Zeilen - und die Packung bleibt, wie sie ohne sie war', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const vorher = globalThis.getComputedStyle;
   try {
     // Ohne Zusatzzeilen: das Raster des Demo-Haushalts (Belohnungen schliessen
     // ueber dem Wetter ein Loch, drei Spalten).
     const plain = stubGrid(GRID_SEED);
-    globalThis.getComputedStyle = plain.style;
-    __test.applyRowFill(plain.grid);
+    /** @type {any} */ (globalThis).getComputedStyle = plain.style;
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (plain.grid)));
     const ohne = filledOf(plain.tiles);
     const zugeteilt = Number(ohne.find(([id]) => id === 'rewards')[2]) - 5;
     // Dieselben Spannen, die Belohnungen haben drei Zusatzzeilen: zwei passen.
     const own = GRID_SEED.rewards[1] - 5;
     const stub = stubGrid(GRID_SEED);
-    globalThis.getComputedStyle = stub.style;
+    /** @type {any} */ (globalThis).getComputedStyle = stub.style;
     const rewards = stub.tiles.find((t) => t.dataset.widgetId === 'rewards');
     const steps = [own + 14, zugeteilt - 1, zugeteilt + 13];
     const fill = fillTile(rewards, { steps, rest: 5, spanRows: own });
-    __test.applyRowFill(stub.grid);
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (stub.grid)));
     nodeAssert.deepEqual(filledOf(stub.tiles), ohne, 'die Zusatzzeilen veraendern die Packung nicht');
     nodeAssert.equal(fill.shown(), 2, 'so viele, wie ganz in die zugeteilte Hoehe passen');
     nodeAssert.equal(rewards.dataset.fillShown, '2');
     nodeAssert.equal(fill.more.textContent, 'dashboard.tasksMore{"count":3}', '"+N weitere" zaehlt herunter');
     nodeAssert.ok(!fill.more.has('data-fill-gone'));
     // Im Anpassen-Modus steht als Geist nur noch der Rest.
-    __test.applyRowFill(stub.grid, { editing: true });
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (stub.grid)), { editing: true });
     nodeAssert.deepEqual(filledOf(stub.tiles), ohne, 'Anpassen = Normal');
     nodeAssert.equal(Number(rewards.style.props.get('--tile-ghost-rows')), zugeteilt - steps[1], 'der Geist ist der Platz unter der letzten Zusatzzeile');
     // Passt alles, geht "+N weitere".
     const all = stubGrid(GRID_SEED);
-    globalThis.getComputedStyle = all.style;
+    /** @type {any} */ (globalThis).getComputedStyle = all.style;
     const r2 = all.tiles.find((t) => t.dataset.widgetId === 'rewards');
     const fill2 = fillTile(r2, { steps: [own + 14, own + 27], rest: 2, spanRows: own });
-    __test.applyRowFill(all.grid);
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (all.grid)));
     nodeAssert.equal(fill2.shown(), 2);
     nodeAssert.ok(fill2.more.has('data-fill-gone'), 'alles steht: keine Fusszeile mehr');
     // Eine Kachel, die nicht gestreckt ist, zeigt keine Zusatzzeile.
     const fam = all.tiles.find((t) => t.dataset.widgetId === 'family');
     const fill3 = fillTile(fam, { steps: [GRID_SEED.family[1] - 5 + 14], spanRows: GRID_SEED.family[1] - 5 });
-    __test.applyRowFill(all.grid);
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (all.grid)));
     nodeAssert.equal(fill3.shown(), 0, 'ohne zugeteilte Hoehe keine Zusatzzeile');
   } finally {
-    globalThis.getComputedStyle = vorher;
+    /** @type {any} */ (globalThis).getComputedStyle = vorher;
   }
 });
 
-test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene Spanne, versteckt bis applyRowFill sie zeigt', () => {
-  const src = withoutBlockComments(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
-  const body = /function showFillRows\(el, k\) \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? '';
-  nodeAssert.ok(body, 'showFillRows fehlt');
-  nodeAssert.doesNotMatch(body, /getComputedStyle|getBoundingClientRect|offset(Height|Width|Top)|client(Height|Width)|scrollHeight/, 'kein Layout-Lesen');
-  nodeAssert.doesNotMatch(body, /--tile-rows|spanRows\s*=|fillGridSpans|packGrid/, 'keine Rueckkopplung in die Spanne');
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.includes('[data-fill-row]:not([data-fill-on])'));
-  nodeAssert.match(rule?.body ?? '', /display:\s*none/, 'eine Zusatzzeile steht erst, wenn applyRowFill sie zeigt');
-  nodeAssert.ok(rule.selector.includes('[data-fill-more][data-fill-gone]'), '"+N weitere" geht, wenn alles steht');
-  nodeAssert.doesNotMatch(css, /rewards-recent--fill/, 'die Belohnungen fuellen ueber dieselbe Mechanik, nicht mehr mit eigener Liste');
+/* Die Zusatzzeilen fragen nie zurueck: gezeigt wird, was die Packung zuteilt,
+ * ohne Layout zu lesen und ohne die Spanne der Kachel zu aendern - sonst
+ * liesse das Zeigen die Kachel wachsen, und die naechste Packung teilte ihr
+ * mehr zu. Versteckt sind sie, bis applyRowFill sie zeigt; "+N weitere" geht,
+ * wenn alles steht. Dass die Belohnungen ueber dieselbe Mechanik fuellen, haelt
+ * test:dashboard-rewards ("Groessen: die Kachel entscheidet, wie viel davon steht"). */
+test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene Spanne, versteckt bis applyRowFill sie zeigt', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  /** @type {string[]} */
+  const log = [];
+  const stub = stubGrid(GRID_SEED, { log: /** @type {any} */ (log) });
+  const rewards = /** @type {any} */ (stub.tiles.find((t) => t.dataset.widgetId === 'rewards'));
+  const own = GRID_SEED.rewards[1] - 5;
+  const fill = fillTile(rewards, { steps: [own + 14, own + 27, own + 40], rest: 5, spanRows: own });
+  // Jede Zeile meldet, was an ihr gelesen wird: Layout gibt es an ihr nicht.
+  /** @type {Set<string>} */
+  const touched = new Set();
+  const watched = fill.zeilen.map((row) => new Proxy(row, { get(target, key) { touched.add(String(key)); return Reflect.get(target, key); } }));
+  for (const key of ['offsetHeight', 'offsetWidth', 'offsetTop', 'clientHeight', 'clientWidth', 'scrollHeight', 'getBoundingClientRect']) {
+    Object.defineProperty(rewards, key, { get() { touched.add(`Kachel.${key}`); return undefined; }, configurable: true });
+  }
+  const rowsOf = rewards.querySelectorAll;
+  rewards.querySelectorAll = (/** @type {string} */ sel) => (sel === '[data-fill-row]' ? watched : rowsOf(sel));
+  const vorher = globalThis.getComputedStyle;
+  /** @type {any} */ (globalThis).getComputedStyle = stub.style;
+  log.length = 0;
+  try {
+    __test.applyRowFill(/** @type {HTMLElement} */ (/** @type {unknown} */ (stub.grid)));
+  } finally {
+    /** @type {any} */ (globalThis).getComputedStyle = vorher;
+  }
+  nodeAssert.ok(fill.shown() > 0, 'Reichweite: die gestreckte Kachel zeigt Zusatzzeilen');
+  nodeAssert.deepEqual([...touched].filter((key) => key !== 'toggleAttribute'), [], 'an den Zeilen wird nichts gelesen, nur geschaltet');
+  nodeAssert.equal(log.slice(log.indexOf('write')).filter((e) => e === 'read').length, 0, 'kein Lesen nach dem ersten Schreiben');
+  nodeAssert.equal(rewards.dataset.spanRows, String(own), 'die gemeldete Hoehe der Kachel bleibt die ohne Zusatzzeilen');
+  nodeAssert.ok(!rewards.style.props.has('--tile-rows'), 'und keine eigene Spanne');
+
+  // Im gezeichneten Markup einer Kachel mit Zusatzzeilen: versteckt, bis eine
+  // Zeile `data-fill-on` traegt; "+N weitere" geht mit `data-fill-gone`.
+  const dash = await import('../public/pages/dashboard/index.ts');
+  const birthdays = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01' }));
+  const tileHtml = markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'birthdays', visible: true, order: 0, size: '1x1' }), dash.renderUpcomingBirthdays(birthdays, '1x1', 8), {}));
+  nodeAssert.match(tileHtml, /data-fill-row/, 'Reichweite: die Kachel traegt Zusatzzeilen');
+  const tree = overviewMarkup(tileHtml.replace('data-fill-row', 'data-fill-row data-fill-on'));
+  const [shown, hidden] = select(tree, '[data-fill-row]');
+  const more = elementOf(tree, '[data-fill-more]');
+  const gone = elementOf(overviewMarkup(tileHtml.replace('data-fill-more', 'data-fill-more data-fill-gone')), '[data-fill-more]');
+  for (const width of [390, 1440]) {
+    nodeAssert.equal(DASH.value(hidden, 'display', { env: { viewport: width } }), 'none', `${width}px: eine Zusatzzeile steht erst, wenn applyRowFill sie zeigt`);
+    nodeAssert.notEqual(DASH.value(shown, 'display', { env: { viewport: width } }), 'none', `${width}px: eine gezeigte Zusatzzeile steht`);
+    nodeAssert.notEqual(DASH.value(more, 'display', { env: { viewport: width } }), 'none', `${width}px: "+N weitere" steht, solange etwas fehlt`);
+    nodeAssert.equal(DASH.value(gone, 'display', { env: { viewport: width } }), 'none', `${width}px: "+N weitere" geht, wenn alles steht`);
+  }
 });
 
 test('U1 b: jede Kachel meldet ihre Hoehe - fuer jede Groesse, damit der Hinweis Groessen probieren kann', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const cfg = widgets.WIDGET_IDS.map((id, i) => ({ id, visible: true, order: i, size: widgets.defaultWidgetSize(id) }));
-  const html = __test.renderDashboardLayout(cfg, {
+  const html = markupOf(__test.renderDashboardLayout(cfg, {
     urgentTasks: [], upcomingEvents: [], todayMeals: [], shoppingLists: [], pantryExpiring: { items: [] }, birthdays: [],
     countdowns: [{ id: 1, title: 'x', date: '2027-01-01', days_until: 30, source: 'task' }], budget: {}, rewards: {}, health: {},
     fasting: { active: null }, nutrition: { target: null }, housekeeping: {}, schedule: { entries: [], hasTypes: false },
-    waste: { items: [] }, users: [{ id: 1, display_name: 'A' }, { id: 2, display_name: 'B' }], pinnedNotes: [], quicklinks: [],
-  }, null, 'EUR');
+    waste: { items: [] }, users: /** @type {OverviewMember[]} */ ([{ id: 1, display_name: 'A' }, { id: 2, display_name: 'B' }]), pinnedNotes: [], quicklinks: [],
+  }, null, 'EUR'));
   const wrappers = [...html.matchAll(/<div class="widget-wrapper [^"]*"\s+data-widget-id="([^"]+)"([^>]*)>/g)];
   nodeAssert.ok(wrappers.length > 10, `Vorbedingung: Kacheln gezeichnet (${wrappers.length})`);
   for (const [, id, attrs] of wrappers) {
@@ -3855,7 +4054,7 @@ test('U1 b: jede Kachel meldet ihre Hoehe - fuer jede Groesse, damit der Hinweis
 /* Die Hoehe, die eine Kachel fuer eine ANDERE Groesse ansagt (`data-span-sizes`,
  * fuer den Lueckenhinweis), ist die, die sie in dieser Groesse meldet. */
 test('U1 b: data-span-sizes sagt je Groesse dieselbe Hoehe, die die Kachel dort meldet', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   global.window ??= { yuvomi: null };
   const items = (n, f) => Array.from({ length: n }, (_, i) => f(i));
   const data = {
@@ -3871,7 +4070,7 @@ test('U1 b: data-span-sizes sagt je Groesse dieselbe Hoehe, die die Kachel dort 
   const cfg = ids.map((id, i) => ({ id, visible: true, order: i, size: '1x1' }));
   const spuren = (html) => Number(/data-span-rows="(\d+)"/.exec(html)?.[1]);
   for (const id of ids) {
-    const render = (size) => __test.dashboardTileRenderers(cfg, data, null, 'EUR')[id](size, {});
+    const render = (size) => markupOf(__test.dashboardTileRenderers(cfg, data, null, 'EUR')[id](size, {}));
     const angesagt = Object.fromEntries((/data-span-sizes="([^"]*)"/.exec(render('1x1'))?.[1] ?? '').split(',').map((e) => e.split(':')).map(([k, v]) => [k, Number(v)]));
     for (const size of ['1x1', '2x1', '1x2', '2x2']) {
       nodeAssert.equal(angesagt[size], spuren(render(size)), `${id}: ${size} angesagt = gemeldet`);
@@ -3885,7 +4084,7 @@ test('U1 b: data-span-sizes sagt je Groesse dieselbe Hoehe, die die Kachel dort 
  * dem Zurueck der wiederhergestellte Scrollstand gemessen 387px neben der
  * Kachel von vorher (390x844, alle Widgets). */
 test('DW-P2-4: die gemeldete Hoehe einer Kachel steht beim naechsten Aufbau als Platzhalter an ihr', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const saved = { window: Object.getOwnPropertyDescriptor(globalThis, 'window'), RO: Object.getOwnPropertyDescriptor(globalThis, 'ResizeObserver') };
   let callback = null;
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { innerWidth: 390 } });
@@ -3893,13 +4092,13 @@ test('DW-P2-4: die gemeldete Hoehe einer Kachel steht beim naechsten Aufbau als 
   const wrapper = (id) => { const props = new Map(); return { dataset: { widgetId: id }, isConnected: true, style: { setProperty: (k, v) => props.set(k, v) }, props }; };
   try {
     const old = [wrapper('family'), wrapper('notes')];
-    __test.watchTileSizes({ querySelectorAll: () => old });
+    __test.watchTileSizes(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ querySelectorAll: () => old })));
     callback(old.map((target, i) => ({ target, borderBoxSize: [{ blockSize: [166.4, 406][i] }] })));
     const fresh = [wrapper('family'), wrapper('notes'), wrapper('clock')];
-    __test.carryTileSizes({ querySelectorAll: () => fresh }, 390);
+    __test.carryTileSizes(/** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelectorAll: () => fresh })), 390);
     nodeAssert.deepEqual(fresh.map((w) => w.props.get('--tile-block-size') ?? null), ['166px', '406px', null]);
     const other = [wrapper('family')];
-    __test.carryTileSizes({ querySelectorAll: () => other }, 1440);
+    __test.carryTileSizes(/** @type {ParentNode} */ (/** @type {unknown} */ ({ querySelectorAll: () => other })), 1440);
     nodeAssert.equal(other[0].props.size, 0, 'eine andere Fensterbreite hat ihre eigenen Hoehen');
   } finally {
     for (const [name, desc] of [['window', saved.window], ['ResizeObserver', saved.RO]]) {
@@ -3916,7 +4115,7 @@ test('DW-P2-4: die gemeldete Hoehe einer Kachel steht beim naechsten Aufbau als 
 // --------------------------------------------------------
 
 test('R21 D5: der Saldo steht ab Werk nirgends - Budget-Widget aus, keine Saldo-Kachel', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   nodeAssert.equal(widgets.defaultWidgetVisible('budget'), false, 'das Budget-Widget ist ein Opt-in');
   nodeAssert.equal(widgets.DEFAULT_WIDGET_CONFIG.find((w) => w.id === 'budget').visible, false);
   nodeAssert.ok(!__test.METRIC_TILE_ORDER.includes('budget'), 'und die Kennzahlreihe rueckt den Saldo nicht nach');
@@ -3925,8 +4124,10 @@ test('R21 D5: der Saldo steht ab Werk nirgends - Budget-Widget aus, keine Saldo-
   nodeAssert.equal(saved.find((w) => w.id === 'budget').visible, true, 'gespeichert bleibt gespeichert');
 });
 
+const beforePhoneProgram = pendingTests.slice();
 test('R21 D5: auf dem Telefon zeigt das Blatt so viele Zeilen, wie in den ersten Schirm passen', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  await Promise.allSettled(beforePhoneProgram);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   nodeAssert.equal(typeof __test.programRowsThatFit, 'function', 'programRowsThatFit fehlt');
   // Gemessen 390x844: erste Zeile bei y226, Zeilen 64px, "+N weitere" 48px,
   // Kapsel ab y772 (minus 8px Luft). Neun Punkte an diesem Tag.
@@ -3935,20 +4136,64 @@ test('R21 D5: auf dem Telefon zeigt das Blatt so viele Zeilen, wie in den ersten
   nodeAssert.equal(__test.programRowsThatFit({ ...phone, total: 5 }), 5, 'was ganz passt, steht ganz - ohne "+N weitere"');
   nodeAssert.equal(__test.programRowsThatFit({ ...phone, fold: 420 }), __test.PROGRAM_ROW_CAP_PHONE,
     'auf einem sehr kleinen Schirm bleiben die zwei Zeilen als Untergrenze');
-  // Verdrahtet: gemessen wird im selben Task wie das Zeichnen, vor dem Bild.
-  const src = withoutBlockComments(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
-  // Das Markup kommt seit DW-P1-2 aus dashboardShellHtml() - der stille Abgleich
-  // liest daraus voraus, welche Zeilen gehen.
-  // Seit DW-P2-4 stehen dazwischen nur die mitgenommenen Kachelhoehen und
-  // die Zeichen - gemessen wird das Blatt, wie man es sieht.
-  nodeAssert.match(src, /setHtml\(shell, html\);\s*carryTileSizes\(shell, viewportWidth\);\s*(?:\/\/[^\n]*\n\s*)*createPendingIcons\(shell\);\s*(?:\/\/[^\n]*\n\s*)*const fitted = measurePhoneProgram\(shell\);/,
-    'rebuildDashboard misst direkt nach dem Zeichnen');
-  nodeAssert.match(src, /renderTodayCockpit\(data, displayCfg, isCustomizing, \{ cap: fitted \}\)/, 'und zeichnet nur das Blatt neu');
-  nodeAssert.match(src, /cap = onPhoneStage\(\) \? phoneProgramCap\(\) : PROGRAM_ROW_CAP/, 'der naechste Aufbau rechnet mit dem gemessenen Wert');
+  // Verdrahtet: der Aufbau misst das Blatt im selben Task wie das Zeichnen,
+  // nach den Zeichen (gemessen wird, was man sieht) und vor jeder weiteren
+  // Verdrahtung, und zeichnet nur das Blatt mit dem gemessenen Deckel neu.
+  // Der naechste Aufbau zeichnet gleich mit diesem Deckel. Die Geometrie ist
+  // die gemessene von oben (390x844: Kapsel ab y772, erste Zeile y226, 64px,
+  // "+N weitere" 48px); die Fensterhoehe 811 hat nur dieser Fall.
+  const { toLocalDateKey: dayKey } = await import('../public/shared/date.js');
+  const data = { urgentTasks: Array.from({ length: 9 }, (_, i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', due_date: dayKey(new Date()), assigned_users: [] })), upcomingEvents: [] };
+  /** @type {string[]} */
+  const log = [];
+  let sheet = '';
+  const attr = (/** @type {string} */ name) => /** @type {RegExpExecArray} */ (/<section [^>]*\bclass="today-cockpit"[^>]*>/.exec(sheet))?.[0].match(new RegExp(`${name}="([^"]*)"`))?.[1];
+  const rect = (/** @type {number} */ top, /** @type {number} */ height) => ({ top, bottom: top + height, height, left: 0, right: 0, width: 0 });
+  const section = element({
+    querySelector: (/** @type {string} */ sel) => (sel.startsWith('.today-cockpit__rows') ? rows : null),
+    getBoundingClientRect: () => rect(226, Number(attr('data-program-cap')) * 64 + 48),
+    // Das neue Blatt zeichnet replaceProgramSheet hinter das alte (draw(old, sheet, 'afterend')).
+    ownerDocument: litDocument,
+    /** @param {any[]} nodes */ after(...nodes) { sheet = nodesMarkup(nodes); log.push(`sheet ${attr('data-program-cap')}`); },
+  });
+  // Die Daten des Blatts stehen in seinem Markup (data-program-*), wie im Browser.
+  Object.defineProperty(section, 'dataset', { get: () => ({ programCap: attr('data-program-cap'), programTotal: attr('data-program-total'), todayStage: attr('data-today-stage') }) });
+  const rows = element({
+    querySelector: () => element({ getBoundingClientRect: () => rect(226, 64) }),
+    getBoundingClientRect: () => rect(226, Number(attr('data-program-cap')) * 64),
+  });
+  const getComputedStyle = () => ({ gridTemplateColumns: 'none', getPropertyValue: (/** @type {string} */ name) => (name === '--space-2' ? '8px' : '') });
+  await withStage({ ...OVERVIEW_STAGE, globals: { getComputedStyle } }, async () => {
+    Object.assign(globalThis.window, {
+      innerWidth: 390, innerHeight: 811,
+      matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
+      lucide: { createIcons: () => log.push('icons') },
+    });
+    globalThis.document.querySelector = (/** @type {string} */ sel) => (sel === '.nav-bottom__items' ? element({ getBoundingClientRect: () => rect(772, 72) }) : null);
+    const { ses, shell, html } = await overviewSession({ steps: ['draw', 'grid'], data, glanceVisible: true });
+    shell.querySelector = (/** @type {string} */ sel) => (sel.startsWith('.today-cockpit') && sheet ? section : null);
+    const insert = shell.insertAdjacentHTML;
+    shell.insertAdjacentHTML = (/** @type {string} */ where, /** @type {string} */ markup) => { insert(where, markup); sheet = markup; };
+    const replace = shell.replaceChildren;
+    shell.replaceChildren = (/** @type {any[]} */ ...nodes) => { const drawn = nodesMarkup(nodes); replace.apply(shell, nodes); if (nodes.length) sheet = drawn; };
+    const wireRowFill = ses.wireRowFill;
+    ses.wireRowFill = () => { log.push('fill'); wireRowFill(); };
+    ses.wireDashboardEditMode = () => {};
+    ses.rebuildDashboard([]);
+    nodeAssert.match(html(), /data-program-cap="2"/, 'Reichweite: gezeichnet wird zuerst mit dem Deckel von zwei');
+    nodeAssert.deepEqual(log.slice(0, 4), ['icons', 'sheet 7', 'icons', 'fill'],
+      `rebuildDashboard misst nach den Zeichen, zeichnet das Blatt mit sieben Zeilen neu, und erst dann geht es weiter (${log.join(', ')})`);
+    nodeAssert.equal(attr('data-program-cap'), '7', 'sieben von neun statt zwei');
+    log.length = 0;
+    sheet = '';
+    ses.rebuildDashboard([]);
+    nodeAssert.equal(attr('data-program-cap'), '7', 'der naechste Aufbau zeichnet gleich mit dem gemessenen Deckel');
+    nodeAssert.ok(!log.some((e) => e.startsWith('sheet')), 'und muss das Blatt nicht noch einmal tauschen');
+  });
 });
 
 test('R21 S7: die Einkaufszeile unter dem Programm zaehlt mit - nichts rutscht hinter die Kapsel', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   // Gemessen 390x844 vor dem Fix: acht Zeilen (Unterkante 744 von 764) passten,
   // die Einkaufszeile darunter stand bei 744-809 halb hinter der Kapsel.
   const day = { fold: 764, rowsTop: 226, rowHeight: 64, trailing: 65, total: 8, rest: 65 };
@@ -3958,8 +4203,10 @@ test('R21 S7: die Einkaufszeile unter dem Programm zaehlt mit - nichts rutscht h
   nodeAssert.equal(__test.programRowsThatFit({ ...day, fold: 900 }), 8, 'mit Platz fuer alles steht alles');
 });
 
+const beforePhoneRefit = pendingTests.slice();
 test('R21 S7: das Heute-Blatt misst nach Drehung und Fensterhoehe neu', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  await Promise.allSettled(beforePhoneRefit);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   nodeAssert.equal(typeof __test.createPhoneProgramFit, 'function', 'createPhoneProgramFit fehlt');
   const listeners = {};
   const frames = [];
@@ -3970,16 +4217,46 @@ test('R21 S7: das Heute-Blatt misst nach Drehung und Fensterhoehe neu', async ()
   };
   const controller = new AbortController();
   const calls = [];
-  __test.createPhoneProgramFit(win, controller.signal, (crossed) => calls.push(crossed));
+  __test.createPhoneProgramFit(/** @type {Window} */ (/** @type {unknown} */ (win)), controller.signal, (crossed) => calls.push(crossed));
   nodeAssert.equal(typeof listeners.resize, 'function', 'kein resize-Lauscher');
   listeners.resize(); listeners.resize();
   nodeAssert.equal(frames.length, 1, 'mehrere Ereignisse eines Bildes werden gebuendelt');
   frames[0]();
   nodeAssert.deepEqual(calls, [false], 'nach dem Bild wird nachgemessen');
-  // Verdrahtet: die Seite reicht den Neuaufbau durch, nicht nur der Test.
-  const src = withoutBlockComments(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
-  nodeAssert.match(src, /createPhoneProgramFit\(window, signal, \(crossed\) => \{[\s\S]{0,300}measurePhoneProgram\(container\.querySelector\('#dashboard-shell'\)\)\) rebuildDashboard\(widgetConfig\)/,
-    'render() verdrahtet das Nachmessen mit dem Neuaufbau');
+  // Verdrahtet: der Aufbau der Seite (phase3) haengt das Nachmessen an den
+  // Neuaufbau - ein Wechsel der Buehne baut neu, dieselbe Buehne ohne neuen
+  // Deckel nicht, und im Anpassen-Modus baut nichts neu.
+  const { phase3 } = await import('../public/pages/dashboard/session/start.ts');
+  /** @type {Function[]} */
+  const pending = [];
+  let tileStage = 'phone';
+  await withStage(OVERVIEW_STAGE, async () => {
+    Object.assign(globalThis.window, {
+      requestAnimationFrame: (/** @type {Function} */ fn) => pending.push(fn),
+      document: element({ querySelector: (/** @type {string} */ sel) => (sel === '#dashboard-widget-grid' ? { dataset: { tileStage } } : null) }),
+    });
+    const { ses, abort } = await overviewSession();
+    /** @type {string[]} */
+    const log = [];
+    ses.rebuildDashboard = () => log.push('rebuild');
+    phase3(ses);
+    nodeAssert.deepEqual(log, ['rebuild'], 'Reichweite: phase3 baut die Flaeche');
+    const resize = () => {
+      log.length = 0;
+      for (const fn of /** @type {any} */ (globalThis.window).listeners.get('resize') ?? []) fn();
+      pending.splice(0).forEach((fn) => fn());
+      return [...log];
+    };
+    nodeAssert.deepEqual(resize(), ['rebuild'], 'am Telefon gezeichnet, jetzt breit: die Seite baut neu');
+    tileStage = 'wide';
+    nodeAssert.deepEqual(resize(), [], 'dieselbe Buehne und kein neuer Deckel: kein Neuaufbau');
+    tileStage = 'phone';
+    ses.isCustomizing = true;
+    nodeAssert.deepEqual(resize(), [], 'im Anpassen-Modus baut das Drehen nicht neu');
+    ses.isCustomizing = false;
+    abort();
+    nodeAssert.deepEqual(resize(), [], 'nach dem Verlassen der Seite nichts mehr');
+  });
 });
 
 
@@ -4044,7 +4321,7 @@ const METRIC_DATA = {
 };
 
 test('Kennzahlreihe wiederholt nicht, was das Cockpit schon sagt', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const ids = __test.selectMetricTiles(METRIC_DATA, 'EUR', new Set()).map((t) => t.id);
   for (const covered of ['tasks', 'calendar', 'shopping', 'meals']) {
     assert(!ids.includes(covered),
@@ -4054,7 +4331,7 @@ test('Kennzahlreihe wiederholt nicht, was das Cockpit schon sagt', async () => {
 });
 
 test('Kennzahlreihe wiederholt nicht, was ein sichtbares Widget schon sagt', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const ohne = __test.selectMetricTiles(METRIC_DATA, 'EUR', new Set()).map((t) => t.id);
   assert(ohne.includes('birthdays'), 'ohne Geburtstage-Widget gehoert die Geburtstagskachel in die Reihe');
   // R21 (D5): der Saldo steht nie in der Reihe - auch nicht, wenn das
@@ -4100,35 +4377,60 @@ test('Kennzahlreihe wiederholt nicht, was ein sichtbares Widget schon sagt', asy
 // today" is a moving target across both a 15-minute tick and a midnight
 // rollover on a wall-mounted tablet, unlike the owner-only, privacy-gated
 // cycle slice.
-test('das Schedule-Widget wird an der periodischen Refresh-Stelle zurueckgesetzt und neu geladen, nicht nur uebernommen wie an der query-getriebenen Stelle', () => {
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  assert(/schedule:\s*'schedule'/.test(src), 'MODULE_FOR_WIDGET kennt das Modul hinter dem Widget nicht');
-  assert(/schedule:\s*\(size\)\s*=>\s*renderScheduleWidget/.test(src), 'widgetById hat keinen Eintrag fuer schedule, oder er reicht die Groesse nicht durch (PR #930 review)');
+const beforeScheduleRefresh = pendingTests.slice();
+test('das Schedule-Widget wird an der periodischen Refresh-Stelle zurueckgesetzt und neu geladen, nicht nur uebernommen wie an der query-getriebenen Stelle', async () => {
+  await Promise.allSettled(beforeScheduleRefresh);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const { isWidgetModuleEnabled } = await import('../public/pages/dashboard/widgets.ts');
+  const users = ['Anna', 'Ben', 'Cara', 'Dax', 'Emi', 'Finn'].map((name, i) => ({ id: i + 1, display_name: name }));
+  const schedule = { hasTypes: true, entries: users.map((u) => ({ user_id: u.id, shift_type: { id: 1, name: 'Frueh', short_code: 'F', color: '#6C3AED' } })) };
+  const cfg = [{ id: 'schedule', visible: true, order: 0, size: '1x2' }];
+  /** @type {string[]} */
+  const asked = [];
+  const __apiStub = { get: async (/** @type {string} */ path) => { asked.push(path); return path.startsWith('/dashboard') ? { urgentTasks: [] } : { data: [] }; } };
+  await withStage({ ...OVERVIEW_STAGE, globals: { __apiStub } }, async () => {
+    // Die Kachel haengt am Dienstplan-Modul: ist es aus, steht sie nicht.
+    nodeAssert.equal(isWidgetModuleEnabled('schedule'), true, 'Reichweite: mit Dienstplan steht die Kachel');
+    globalThis.window.yuvomi.isModuleDisabled = (/** @type {string} */ mod) => mod === 'schedule';
+    nodeAssert.equal(isWidgetModuleEnabled('schedule'), false, 'MODULE_FOR_WIDGET kennt das Modul hinter dem Widget nicht');
+    globalThis.window.yuvomi.isModuleDisabled = () => false;
+    // Die Kachel bekommt ihre Groesse durchgereicht (PR #930 review).
+    const renderers = __test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfg), /** @type {any} */ ({ schedule, users }), null, 'EUR');
+    for (const size of ['1x1', '1x2']) {
+      nodeAssert.equal(markupOf(renderers.schedule(size, {})), markupOf(__test.renderScheduleWidget(schedule, users, size)), `die Kachel zeichnet in ${size}`);
+    }
+    nodeAssert.notEqual(markupOf(renderers.schedule('1x1', {})), markupOf(renderers.schedule('1x2', {})), 'Reichweite: die Groesse aendert, was steht');
 
-  // reloadIfQueryChanged(): only fires on a filter change, no staleness
-  // concern - the slice still just rides along, exactly like cycle.
-  const reloadFn = src.slice(src.indexOf('async function reloadIfQueryChanged'), src.indexOf('async function persistWidgetConfig'));
-  nodeAssert.match(reloadFn, /fresh\.cycle = data\.cycle;/);
-  nodeAssert.match(reloadFn, /fresh\.schedule = data\.schedule;/, 'reloadIfQueryChanged must still carry the old slice over unchanged - it has no reason to refetch on every filter change');
+    const OLD = { hasTypes: true, entries: [], tag: 'alt' };
+    const NEW = { hasTypes: true, entries: [], tag: 'neu' };
+    const { ses } = await overviewSession({ steps: ['slices', 'refresh'], widgetConfig: cfg, data: { schedule: OLD } });
+    /** @type {unknown[]} */
+    const seen = [];
+    ses.ensureScheduleSlice = async () => { seen.push(ses.data.schedule); ses.data.schedule = NEW; };
+    ses.ensureCycleSlice = async () => {};
+    ses.ensureWasteSlice = async () => {};
+    ses.closeLeavingRows = async () => {};
+    ses.rebuildDashboard = () => {};
 
-  // refreshDashboardData(): the 15-minute silent/background refresh. Must
-  // reset the memoized slice to undefined (so ensureScheduleSlice()'s own
-  // `if (data.schedule !== undefined) return;` early-out does not skip the
-  // refetch) and re-await it with a freshly computed "today" BEFORE folding
-  // it into `fresh` - in that order, or a stale/failed slice survives another
-  // 15 minutes.
-  const refreshFn = src.slice(src.indexOf('async function refreshDashboardData'), src.indexOf('const refreshTimerId'));
-  nodeAssert.match(refreshFn, /data\.schedule = undefined;/, 'must reset the memoized slice, or ensureScheduleSlice() short-circuits on its own "already loaded" memo and nothing is refetched');
-  nodeAssert.match(refreshFn, /await ensureScheduleSlice\(\);/, 'must re-await the slice, not just remember the previous result');
-  const resetIndex = refreshFn.indexOf('data.schedule = undefined;');
-  const reEnsureIndex = refreshFn.indexOf('await ensureScheduleSlice();');
-  const carryOverIndex = refreshFn.indexOf('fresh.schedule = data.schedule;');
-  assert(
-    resetIndex > -1 && reEnsureIndex > resetIndex && carryOverIndex > reEnsureIndex,
-    'the reset must precede the re-fetch, which must precede folding the (now newly loaded) slice into `fresh` - '
-    + 'a regression back to a bare carry-over would still satisfy a loose "the line appears twice in the file" '
-    + 'grep but fails this ordering check',
-  );
+    // Der stille 15-Minuten-Takt: "wer heute Dienst hat" wandert ueber den
+    // Takt und ueber Mitternacht. Der gemerkte Slice wird VOR dem Neuladen
+    // geleert (sonst kehrt ensureScheduleSlice() an seinem eigenen "schon
+    // geladen" um), neu geladen und erst DANACH in den neuen Stand uebernommen.
+    await ses.refreshDashboardData();
+    nodeAssert.ok(asked.some((path) => path.startsWith('/dashboard')), 'Reichweite: der Takt hat die Uebersicht neu gefragt');
+    nodeAssert.deepEqual(seen, [undefined], 'der Takt leert den gemerkten Slice und laedt ihn neu - nicht nur weiterreichen');
+    nodeAssert.equal(ses.data.schedule, NEW, 'der neu geladene Slice steht im neuen Stand');
+
+    // Ein geaenderter Filter (reloadIfQueryChanged): kein Grund, den Slice neu zu holen - er reist mit.
+    const KEEP = { hasTypes: true, entries: [], tag: 'mit' };
+    ses.data.schedule = KEEP;
+    seen.length = 0;
+    asked.length = 0;
+    await ses.reloadIfQueryChanged('?anderer=filter');
+    nodeAssert.ok(asked.some((path) => path.startsWith('/dashboard')), 'Reichweite: der Filterwechsel hat die Uebersicht neu gefragt');
+    nodeAssert.deepEqual(seen, [], 'reloadIfQueryChanged laedt den Slice nicht neu');
+    nodeAssert.equal(ses.data.schedule, KEEP, 'reloadIfQueryChanged nimmt den alten Slice unveraendert mit');
+  });
 });
 
 test('das Schedule-Widget ist in der Anpassen-Standardliste als Opt-in eingetragen', async () => {
@@ -4156,7 +4458,7 @@ test('die Schedule-Kachel defaultet auf 1x2 wie family, nicht auf 1x1', async ()
 });
 
 test('Schedule-Widget: die Zeilenzahl kommt aus der Kachelgroesse, nicht aus der vollen Eintragsliste', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const users = ['Anna', 'Ben', 'Cara', 'Dax', 'Emi', 'Finn'].map((name, i) => ({ id: i + 1, display_name: name }));
   const type = { id: 1, name: 'Früh', short_code: 'F', color: '#6C3AED' };
   const schedule = {
@@ -4168,21 +4470,21 @@ test('Schedule-Widget: die Zeilenzahl kommt aus der Kachelgroesse, nicht aus der
 
   // Die hohe Kachel (1x2, ihr eigener Standard) zeigt fuenf von sechs Zeilen -
   // genau hier stand der Fehler: ohne Deckel waeren es alle sechs gewesen.
-  nodeAssert.equal(zeilen(__test.renderScheduleWidget(schedule, users, '1x2')), 5,
+  nodeAssert.equal(zeilen(markupOf(__test.renderScheduleWidget(schedule, users, '1x2'))), 5,
     'die hohe Kachel muss bei fuenf Zeilen deckeln, nicht alle sechs zeigen');
   // Gegenprobe: die flache Kachel deckelt enger.
-  nodeAssert.equal(zeilen(__test.renderScheduleWidget(schedule, users, '1x1')), 3,
+  nodeAssert.equal(zeilen(markupOf(__test.renderScheduleWidget(schedule, users, '1x1'))), 3,
     'die flache Kachel muss bei drei Zeilen deckeln');
 
   // Der Header zaehlt trotzdem ueber ALLE sechs - die ehrliche Zahl, unabhaengig
   // vom Zeilendeckel darunter (die Review nannte das ausdruecklich als
   // Bedingung: der Header darf nicht mitschneiden).
-  const html = __test.renderScheduleWidget(schedule, users, '1x1');
+  const html = markupOf(__test.renderScheduleWidget(schedule, users, '1x1'));
   nodeAssert.match(html, /class="widget__badge">6</, 'der Header muss die volle Anzahl "on shift" zeigen, nicht die gedeckelte Zeilenzahl');
 });
 
 test('Schedule-Widget: der Zeilendeckel zeigt die Im-Dienst-Eintraege zuerst, nicht die ersten in API-Reihenfolge', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   // Sechs Mitglieder, `users ORDER BY id` - die zwei im Dienst (Emi, Finn)
   // haben bewusst die hoechsten ids, damit ein ungefilterter `slice(0, N)`
   // sie abschneiden wuerde (Review #930: Header zaehlt "2", jede sichtbare
@@ -4194,7 +4496,7 @@ test('Schedule-Widget: der Zeilendeckel zeigt die Im-Dienst-Eintraege zuerst, ni
     entries: users.map((u) => ({ user_id: u.id, shift_type: ['Emi', 'Finn'].includes(u.display_name) ? type : null })),
   };
 
-  const html = __test.renderScheduleWidget(schedule, users, '1x1'); // deckelt bei 3 von 6
+  const html = markupOf(__test.renderScheduleWidget(schedule, users, '1x1')); // deckelt bei 3 von 6
   nodeAssert.match(html, /class="widget__badge">2</, 'der Header muss 2 im Dienst zeigen');
   nodeAssert.match(html, /Emi/, 'Emi ist im Dienst und muss trotz Deckel sichtbar sein');
   nodeAssert.match(html, /Finn/, 'Finn ist im Dienst und muss trotz Deckel sichtbar sein');
@@ -4204,8 +4506,8 @@ test('Schedule-Widget: der Zeilendeckel zeigt die Im-Dienst-Eintraege zuerst, ni
 // server/routes/schedule-extras.js) traegt zwei Eintraege am selben Tag - die
 // Ueberschrift zaehlt trotzdem PERSONEN ("wer arbeitet heute"), nicht
 // Schicht-Zeilen, sonst wuerde genau diese Person doppelt gezaehlt.
-test('renderScheduleWidget() zaehlt Personen, nicht Schicht-Eintraege, und begrenzt nur die sichtbaren Zeilen', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+test('markupOf(renderScheduleWidget()) zaehlt Personen, nicht Schicht-Eintraege, und begrenzt nur die sichtbaren Zeilen', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const users = [
     { id: 1, display_name: 'Alice' },
     { id: 2, display_name: 'Bob' },
@@ -4221,17 +4523,17 @@ test('renderScheduleWidget() zaehlt Personen, nicht Schicht-Eintraege, und begre
 
   // Gezaehlt wird, was ohne Streckung steht (U14: Zusatzzeilen zeigt erst applyRowFill).
   const zeilen = (html) => (html.match(/<div class="list-row schedule-widget-row"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
-  const wide = __test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x2');
+  const wide = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x2'));
   nodeAssert.match(wide, /widget__badge">3</, 'drei verschiedene Personen sind im Dienst, nicht vier Zeilen');
   nodeAssert.equal(zeilen(wide), 4, 'auf 1x2 (Deckel 5) passen alle vier Zeilen');
 
-  const narrow = __test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x1');
+  const narrow = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x1'));
   nodeAssert.match(narrow, /widget__badge">3</, 'die Kopfzahl bleibt der wahre Bestand, unabhaengig von der Kachelgroesse');
   nodeAssert.equal(zeilen(narrow), 3, 'auf 1x1 (Deckel 3) werden nur drei der vier Zeilen gezeigt');
 });
 
 test('Kennzahlreihe fuehrt mit den Modulen, die sonst kein Widget zeigen', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   // Die drei Opt-in-Module sind im Werks-Layout unsichtbar (DEFAULT_HIDDEN_WIDGETS)
   // - genau deshalb sind sie die eigentlichen Kandidaten der Reihe.
   for (const id of ['rewards', 'health', 'housekeeping']) {
@@ -4254,46 +4556,50 @@ test('Kennzahlreihe ist eine Zeile, kein Block', async () => {
     'die Reihe startet als Zeile - 2x2 war der Block, der 671px fuer 80px Inhalt nahm');
 });
 
-test('Kennzahlreihe bezieht ihre Hoehe aus ihrem Inhalt, nicht von aussen', () => {
+test('Kennzahlreihe bezieht ihre Hoehe aus ihrem Inhalt, nicht von aussen', async () => {
   // ZWEITER ANLAUF (Critique 2026-08-13). Nach dem ersten Fix stand die Reihe
   // mobil bei 105px - und auf dem Desktop weiter bei 361px je Kachel, fuer 71px
   // Inhalt. Die Zahl `2x1` oben war dabei die ganze Zeit gruen: sie prueft das
   // Raster-Kaestchen, nicht die gerenderte Hoehe. Ein Zielwert, der an dem
   // Viewport gruen ist, an dem der Defekt nicht lebt, ist keine Zusicherung.
   //
-  // Statisch pruefbar ist die URSACHE, und die sind genau zwei Deklarationen,
-  // die Hoehe von aussen beziehen: `flex: 1` laesst die Reihe die Hoehe ihres
+  // Ohne Browser pruefbar ist die URSACHE, und die sind genau zwei Werte, mit
+  // denen die Reihe Hoehe von aussen bezieht: `flex: 1` laesst sie die Hoehe ihres
   // Wrappers erben (und der ist so hoch wie die hoechste Karte SEINER
   // Rasterzeile), `align-content: stretch` verteilt den Ueberschuss auf die
   // einzige Rasterzeile. Beides zusammen war der Faktor 4,5.
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const block = (selector) => {
-    const at = css.indexOf(`\n${selector} {`);
-    return at === -1 ? '' : css.slice(at, css.indexOf('\n}', at));
-  };
+  // Gefragt wird der Wert, den die gezeichnete Reihe und ihre Zelle bekommen,
+  // auf dem Telefon wie auf dem Desktop. `:has()` rechnet die Kaskade nicht:
+  // dass die Zelle die Reihe enthaelt, steht im Markup und wird ihr als Zustand gesagt.
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  global.window ??= { yuvomi: null };
+  const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
+  const tree = overviewMarkup(markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {})));
+  const row = elementOf(tree, '.widget-wrapper > .metric-tiles');
+  const cell = /** @type {import('./css-cascade.js').CssNode} */ (row.parentElement);
+  const holdsRow = new Map([[cell, new Set(['has'])]]);
+  for (const width of [390, 1440]) {
+    const flex = DASH.value(row, 'flex', { env: { viewport: width } });
+    assert(flex !== null && Number(flex.split(' ')[0]) === 0,
+      `${width}px: die Kennzahlreihe darf ihre Hoehe nicht vom Wrapper erben (flex-grow ${flex}) - gemessen wurden daraus 361px je Kachel fuer 71px Inhalt`);
+    const alignContent = DASH.value(row, 'align-content', { env: { viewport: width } }) ?? 'normal';
+    assert(!['stretch', 'normal'].includes(alignContent),
+      `${width}px: align-content ${alignContent} gibt der einzigen Rasterzeile allen Ueberschuss - die Reihe waechst auf ihren Inhalt, nicht auf ihren Platz`);
 
-  const wrapper = block('.widget-wrapper > .metric-tiles');
-  assert(wrapper, '.widget-wrapper > .metric-tiles muss es geben - sonst prueft dieser Guard nichts');
-  assert(!/flex:\s*1\b/.test(wrapper),
-    'die Kennzahlreihe darf ihre Hoehe nicht vom Wrapper erben (flex: 1) - gemessen wurden daraus 361px je Kachel fuer 71px Inhalt');
-
-  const tiles = block('.metric-tiles');
-  assert(tiles, '.metric-tiles muss es geben');
-  assert(!/align-content:\s*stretch/.test(tiles),
-    'align-content: stretch gibt der einzigen Rasterzeile allen Ueberschuss - die Reihe waechst auf ihren Inhalt, nicht auf ihren Platz');
-
-  // UND DIE ZELLE, NICHT NUR DIE REIHE (Critique 2026-08-13, zweite Runde).
-  //
-  // Die zwei Zusicherungen darueber haben die Reihe repariert und die Zelle
-  // stehen lassen: `.widget-wrapper { align-self: stretch }` liess sie weiter
-  // die Hoehe der hoechsten Karte ihrer Rasterzeile beanspruchen, gemessen
-  // 753x360,5px fuer eine 105px hohe Reihe. Die Leere war nicht verschwunden,
-  // sie war aus der getoenten Kachel auf den Grund gewandert - und dieser
-  // Guard hat es nicht gesehen, weil er dieselbe Ebene prueft wie der Fix,
-  // den er begleitet. Das ist das Muster, das diese Runde dreimal gefunden
-  // hat: die Sonde steht dort, wo repariert wurde, nicht dort, wo es weh tat.
-  assert(/\.widget-wrapper:has\(>\s*\.metric-tiles\)\s*\{[^}]*align-self:\s*start/.test(css),
-    'die ZELLE der Kennzahlreihe muss auf ihren Inhalt schrumpfen - sonst steht die Reihe richtig und die Buehne darunter ist leer');
+    // UND DIE ZELLE, NICHT NUR DIE REIHE (Critique 2026-08-13, zweite Runde).
+    //
+    // Die zwei Zusicherungen darueber haben die Reihe repariert und die Zelle
+    // stehen lassen: `.widget-wrapper { align-self: stretch }` liess sie weiter
+    // die Hoehe der hoechsten Karte ihrer Rasterzeile beanspruchen, gemessen
+    // 753x360,5px fuer eine 105px hohe Reihe. Die Leere war nicht verschwunden,
+    // sie war aus der getoenten Kachel auf den Grund gewandert - und dieser
+    // Guard hat es nicht gesehen, weil er dieselbe Ebene prueft wie der Fix,
+    // den er begleitet. Das ist das Muster, das diese Runde dreimal gefunden
+    // hat: die Sonde steht dort, wo repariert wurde, nicht dort, wo es weh tat.
+    const alignSelf = DASH.value(cell, 'align-self', { env: { viewport: width }, state: holdsRow });
+    assert(['start', 'self-start', 'flex-start'].includes(String(alignSelf)),
+      `${width}px: die ZELLE der Kennzahlreihe muss auf ihren Inhalt schrumpfen (align-self ${alignSelf}) - sonst steht die Reihe richtig und die Buehne darunter ist leer`);
+  }
 });
 
 /* DW-P2-7 (Polish der Dashboard-Widgets, 2026-10-26; G1-Uebersicht-P2-2,
@@ -4303,45 +4609,54 @@ test('Kennzahlreihe bezieht ihre Hoehe aus ihrem Inhalt, nicht von aussen', () =
  * kein `metric-grid`-Container war und die Wertstufen nie griffen; ab 1024px
  * lagen 41 statt 20px bis zur naechsten Kachel (111px Reihe in einer
  * 132px-Zeile). Gegen den Stand davor rot gelaufen (Dateikopie). */
+const beforeMetricMaterial = pendingTests.slice();
 test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric-grid', async () => {
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const parts = (rule) => rule.selector.split(',').map((part) => part.trim().replace(/\s+/g, ' '));
-  const decl = (body, prop) => body.match(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*([^;]+)`))?.[1].trim() ?? '';
-  const at = (selector, test = (a) => a.length === 0) => rules.filter((r) => test(r.at) && parts(r).includes(selector));
-  const has = (selector, prop, want, test) => at(selector, test).some((r) => want.test(decl(r.body, prop)));
-
-  // Die Reihe ist der Container, den die Wertstufen von panel.css fragen.
-  assert(has('.metric-tiles', 'container', /^metric-grid\s*\/\s*inline-size$/),
-    '.metric-tiles deklariert `container: metric-grid / inline-size` - sonst greifen die Wertstufen nie (mobil 6px Ueberlauf)');
-  // EINE Materialregel fuer Widgets und Kacheln - Flaeche, Radius, Schatten.
-  const material = rules.find((r) => r.at.length === 0 && parts(r).includes('.dashboard .widget') && /--shadow-md/.test(r.body));
-  assert(material, 'die Materialregel `.dashboard .widget` mit shadow-md muss es geben - sonst prueft dieser Guard nichts');
-  assert(parts(material).some((part) => /\.metric-tiles > \.metric-card/.test(part)),
-    `die Kennzahlkachel steht in DERSELBEN Materialregel wie die Widgets (gefunden: ${parts(material).join(' | ')})`);
-  assert(has('.metric-tiles > .metric-card', 'padding', /^var\(--space-4\)$/),
-    'Polster der Kachel = Polster des Widget-Koerpers (16px), nicht die 12px der Budget-Karte');
-  // Kopf im Widget-Dialekt.
-  assert(has('.metric-tiles .metric-card__label', 'font-weight', /--font-weight-semibold/)
-    && has('.metric-tiles .metric-card__label', 'color', /--color-text-primary/)
-    && has('.metric-tiles .metric-card__label', 'font-size', /--type-secondary/),
-    'der Kachelkopf nennt den Absender wie ein Widget-Kopf: Label-Farbe, semibold, Headline-Dichtestufe');
-  // Das Gewicht des Werts (semibold) haelt seit p6b die Rolle selbst:
-  // test:typography "Title 1 traegt semibold" - keine eigene Regel hier.
-  // Gleicher Rhythmus: Luecke und Zeilenminimum kommen aus dem Raster.
-  assert(has('.metric-tiles', 'gap', /^var\(--dashboard-grid-gap\)$/) && has('.dashboard__grid', 'gap', /^var\(--dashboard-grid-gap\)$/),
-    'die Kacheln stehen mit der Rasterluecke nebeneinander, nicht mit eigenen 10px');
+  await Promise.allSettled(beforeMetricMaterial);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  global.window ??= { yuvomi: null };
+  // Die Kennzahlreihe und eine Listenkachel nebeneinander im Raster, wie gezeichnet.
+  const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
+  const tasksHtml = __test.renderUrgentTasks(/** @type {Task[]} */ ([{ id: 1, title: 'T', priority: 'none', status: 'open', assigned_users: [] }]), 1, '1x1');
+  const tree = overviewMarkup([
+    markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {})),
+    markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 1, size: '1x1' }), tasksHtml, {})),
+  ].join(''));
+  const grid = elementOf(tree, '.dashboard__grid');
+  const row = elementOf(tree, '.metric-tiles');
+  const card = elementOf(tree, '.metric-tiles > .metric-card');
+  const label = elementOf(tree, '.metric-tiles .metric-card__label');
+  const widget = elementOf(tree, '[data-widget-id="tasks"] .widget');
+  for (const width of [390, 1440]) {
+    const at = { env: { viewport: width } };
+    // Die Reihe ist der Container, den die Wertstufen von panel.css fragen.
+    assert(DASH.value(row, 'container', at) === 'metric-grid / inline-size',
+      `${width}px: .metric-tiles ist der Container metric-grid - sonst greifen die Wertstufen nie (mobil 6px Ueberlauf)`);
+    // EIN Material fuer Widgets und Kacheln - Flaeche, Radius, Schatten.
+    for (const prop of ['background', 'border-radius', 'box-shadow']) {
+      const own = DASH.value(widget, prop, at);
+      assert(own !== null && DASH.value(card, prop, at) === own, `${width}px: die Kennzahlkachel hat ${prop} der Widgets (${own})`);
+    }
+    assert(px(DASH.value(card, 'padding-block-start', at)) === px(token('--space-4')) && px(DASH.value(card, 'padding-inline-start', at)) === px(token('--space-4')),
+      `${width}px: Polster der Kachel = Polster des Widget-Koerpers (16px), nicht die 12px der Budget-Karte`);
+    // Kopf im Widget-Dialekt.
+    assert(DASH.value(label, 'font-weight', at) === token('--font-weight-semibold')
+      && DASH.value(label, 'color', at) === token('--color-text-primary')
+      && DASH.value(label, 'font-size', at) === token('--type-secondary'),
+    `${width}px: der Kachelkopf nennt den Absender wie ein Widget-Kopf: Label-Farbe, semibold, Headline-Dichtestufe`);
+    // Das Gewicht des Werts (semibold) haelt seit p6b die Rolle selbst:
+    // test:typography "Title 1 traegt semibold" - keine eigene Regel hier.
+    // Gleicher Rhythmus: die Kacheln stehen mit der Luecke des Rasters nebeneinander.
+    const gap = DASH.value(grid, 'gap', at);
+    assert(gap !== null && DASH.value(row, 'gap', at) === gap, `${width}px: die Kacheln stehen mit der Rasterluecke (${gap}) nebeneinander, nicht mit eigenen 10px`);
+  }
   // Seit U1 b gibt es kein Zeilenminimum mehr, an dem sich die Reihe messen
   // muesste: sie meldet ihre Kachelzeilen wie jede Liste ihre Zeilen
   // (`contentSpanRows`, bare) - vier je Reihe breit, zwei schmal.
-  assert(!rules.some((r) => /--dashboard-row-min/.test(r.body)), 'das Zeilenminimum der 132px-Rasterzeilen ist mit U1 b gegangen');
-  const { __test } = await import('../public/pages/dashboard.js');
-  global.window ??= { yuvomi: null };
-  const reihe = (size) => Number(/class="metric-tiles"[^>]*data-span-rows="(\d+)"/.exec(__test.renderMetricTiles({
+  const reihe = (size) => Number(/class="metric-tiles"[^>]*data-span-rows="(\d+)"/.exec(markupOf(__test.renderMetricTiles({
     budget: { entryCount: 3, balance: 120, income: 200 },
     birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }],
     pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1,
-  }, 'EUR', new Set(), new Set(), size))?.[1]);
+  }, 'EUR', new Set(), new Set(), size)))?.[1]);
   // Zwei Kacheln: eine Reihe, schmal wie breit - genau eine Kachelhoehe (119px).
   assert(reihe('2x1') === Math.ceil(119 / widgets.TILE_GEOMETRY.unit) && reihe('1x1') === reihe('2x1'),
     `die Kennzahlreihe meldet die Hoehe einer Kachelreihe (${reihe('2x1')} / ${reihe('1x1')})`);
@@ -4359,9 +4674,23 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
     if (saved) Object.defineProperty(globalThis, 'ResizeObserver', saved);
     else delete globalThis.ResizeObserver;
   }
-  const source = withoutBlockComments(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
-  assert(/applyRowFill\(grid, \{ editing: isCustomizing \}\);[^}]*?fitMetricLeads\(grid\);/.test(source),
-    'die Uebersicht ruft fitMetricLeads nach der Packung ihres Rasters (wireRowFill)');
+  // Die Uebersicht passt die Werte an, nachdem ihr Raster gepackt ist: erst
+  // dann stehen die Breiten fest (wireRowFill, nach jedem Aufbau).
+  /** @type {string[]} */
+  const log = [];
+  const stub = stubGrid(GRID_SEED, { log: /** @type {any} */ (log) });
+  Object.assign(stub.grid, {
+    childElementCount: stub.tiles.length,
+    /** @param {string} selector */ querySelectorAll: (selector) => { log.push(`fit ${selector}`); return []; },
+  });
+  await withStage({ ...OVERVIEW_STAGE, globals: { getComputedStyle: stub.style } }, async () => {
+    const { ses } = await overviewSession({ grid: stub.grid, steps: ['grid'] });
+    log.length = 0;
+    ses.wireRowFill();
+    const fit = log.findIndex((e) => e.startsWith('fit ') && e.split(',').map((x) => x.replace(/^fit /, '').trim()).includes('.metric-card--tile > .metric-card__value'));
+    assert(fit > -1, `die Uebersicht passt die Werte der Kennzahlkachel an (gefragt: ${log.filter((e) => e.startsWith('fit ')).join(' | ') || 'nichts'})`);
+    assert(log.lastIndexOf('write') > -1 && log.lastIndexOf('write') < fit, 'erst nach der Packung des Rasters');
+  });
 });
 
 // --------------------------------------------------------
@@ -4373,7 +4702,8 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
  * server/routes/weather.js ist die einzige Stelle, die entscheidet, welche
  * Lucide-Namen je aus Open-Meteo herausfallen koennen - eine Liste hier waere
  * die zweite Wahrheit und liefe beim naechsten WMO-Code auseinander, ohne rot
- * zu werden. Der Guard liest deshalb die Rueckgabewerte der Funktion.
+ * zu werden. Der Guard fragt deshalb die Route nach allen Codes und nimmt,
+ * was sie ausliefert.
  *
  * DIESER GUARD KOMMT AUS EINEM GEMESSENEN FEHLER, nicht aus Vorsicht: die
  * Sonne bekam ihre Rotation nie, weil `'sun'.endsWith('n')` wahr ist und die
@@ -4382,12 +4712,47 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
  * das Attribut kam nur nie an. Die Ebene muss die AUSGABE sein.
  */
 test('jedes Wetter-Icon des Servers findet eine Lage, und die Sonne dreht sich', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
-  const routeSrc = readFileSync(new URL('../server/routes/weather.js', import.meta.url), 'utf8');
-  const wmoFn = routeSrc.match(/function wmoIcon\([\s\S]*?\n}/);
-  assert(wmoFn, 'wmoIcon() nicht gefunden - die Quelle der Icon-Namen ist weg');
-  const icons = [...new Set([...wmoFn[0].matchAll(/'([a-z-]+)'/g)].map((m) => m[1]))];
-  assert(icons.length >= 8, `Nur ${icons.length} Icon-Namen gelesen - die Signatur greift nicht mehr`);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  // Die Wetterroute selbst antwortet, je WMO-Code (0-99) einmal bei Tag und
+  // einmal bei Nacht - der Anbieter ist eine Attrappe, die Antwort die echte.
+  const { buildRouter } = await import('../server/routes/weather.js');
+  const { createErrorHandler } = await import('../server/middleware/error-handler.js');
+  // @ts-expect-error express 5 ships no type declarations (TS7016)
+  const { default: express } = await import('express');
+  const app = express();
+  /** @type {{ code: number, isDay: number }} */
+  let upstream = { code: 0, isDay: 1 };
+  app.use('/api/v1/weather', buildRouter({
+    cfgGet: (/** @type {string} */ key) => ({ weather_provider: 'open-meteo', weather_lat: String(10 + upstream.code / 100 + upstream.isDay / 1000), weather_lon: '10' })[key] ?? null,
+    fetchFn: /** @type {any} */ (async () => ({
+      ok: true,
+      json: async () => ({
+        current: { temperature_2m: 20, apparent_temperature: 20, relative_humidity_2m: 50, is_day: upstream.isDay, weather_code: upstream.code, wind_speed_10m: 5 },
+        daily: { time: ['2026-06-05', '2026-06-06'], weather_code: [upstream.code, upstream.code], temperature_2m_max: [22, 22], temperature_2m_min: [14, 14] },
+      }),
+    })),
+  }));
+  app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  /** @type {Set<string>} */
+  const iconSet = new Set();
+  try {
+    const port = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
+    for (let code = 0; code <= 99; code += 1) {
+      for (const isDay of [1, 0]) {
+        upstream = { code, isDay };
+        const body = await (await fetch(`http://127.0.0.1:${port}/api/v1/weather/`)).json();
+        for (const icon of [body.data?.current?.icon, body.data?.today?.icon, ...(body.data?.forecast ?? []).map((/** @type {{ icon: string }} */ d) => d.icon)]) {
+          if (icon) iconSet.add(icon);
+        }
+      }
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  const icons = [...iconSet];
+  assert(icons.includes('sun') && icons.includes('moon'), `Reichweite: die Route liefert Tag und Nacht (${icons.join(', ')})`);
 
   const untoned = icons.filter((icon) => !__test.weatherToneKey(icon));
   assert(untoned.length === 0, `Ohne Wetterton: ${untoned.join(', ')}`);
@@ -4397,13 +4762,13 @@ test('jedes Wetter-Icon des Servers findet eine Lage, und die Sonne dreht sich',
   const untonedOwm = owm.filter((code) => !__test.weatherToneKey(code));
   assert(untonedOwm.length === 0, `OWM-Code ohne Wetterton: ${untonedOwm.join(', ')}`);
 
-  assert(__test.weatherMotionAttr('sun').includes('rays'), 'die Sonne muss ihre Strahlen drehen');
-  assert(__test.weatherMotionAttr('01d').includes('rays'), 'OWM-Tagsonne muss ihre Strahlen drehen');
-  assert(__test.weatherMotionAttr('01n') === '', 'die klare Nacht bewegt sich nicht');
-  assert(__test.weatherMotionAttr('moon') === '', 'der Mond zieht nicht');
-  assert(__test.weatherMotionAttr('cloud-rain').includes('fall'), 'Regen faellt');
-  assert(__test.weatherMotionAttr('cloud-lightning').includes('flash'), 'das Gewitter leuchtet');
-  assert(__test.weatherMotionAttr('cloud').includes('drift'), 'die Wolke zieht');
+  assert(__test.weatherMotionKey('sun') === 'rays', 'die Sonne muss ihre Strahlen drehen');
+  assert(__test.weatherMotionKey('01d') === 'rays', 'OWM-Tagsonne muss ihre Strahlen drehen');
+  assert(__test.weatherMotionKey('01n') === '', 'die klare Nacht bewegt sich nicht');
+  assert(__test.weatherMotionKey('moon') === '', 'der Mond zieht nicht');
+  assert(__test.weatherMotionKey('cloud-rain') === 'fall', 'Regen faellt');
+  assert(__test.weatherMotionKey('cloud-lightning') === 'flash', 'das Gewitter leuchtet');
+  assert(__test.weatherMotionKey('cloud') === 'drift', 'die Wolke zieht');
 });
 
 /**
@@ -4414,7 +4779,7 @@ test('jedes Wetter-Icon des Servers findet eine Lage, und die Sonne dreht sich',
  * uebernimmt).
  */
 test('der Wand-Modus faerbt jeden Wettertag, nicht nur den aktuellen', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     const weather = {
       provider: 'open-meteo', city: 'Dortmund', units: 'metric',
@@ -4425,7 +4790,7 @@ test('der Wand-Modus faerbt jeden Wettertag, nicht nur den aktuellen', async () 
         { date: '2026-08-19', icon: 'cloud-snow', desc: 'wmo.71', temp_min: -2, temp_max: 1 },
       ],
     };
-    const html = __test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, weather, {});
+    const html = markupOf(__test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, weather, {}));
     const section = html.slice(html.indexOf('wall__weather'));
     const tones = [...section.matchAll(/data-weather-tone="([a-z]+)"/g)].map((m) => m[1]);
     // Die Sektion selbst + drei Tage. Ohne die Reichweitenpruefung meldete ein
@@ -4438,7 +4803,7 @@ test('der Wand-Modus faerbt jeden Wettertag, nicht nur den aktuellen', async () 
 });
 
 test('die Temperaturbaender liegen in jeder Einheit auf denselben Grenzen', async () => {
-  const { __test: { weatherTempBand } } = await import('../public/pages/dashboard.js');
+  const { __test: { weatherTempBand } } = await import('../public/pages/dashboard/index.ts');
   // Dieselbe Wetterlage, drei Einheiten: -1 °C ist 30,2 °F ist 272,15 K, und
   // alle drei muessen „eisig" heissen. Genau diese Kette bricht, wenn jemand
   // eine Celsius-Schwelle im Code umrechnet statt sie auszuschreiben.
@@ -4458,63 +4823,28 @@ test('die Temperaturbaender liegen in jeder Einheit auf denselben Grenzen', asyn
 });
 
 test('die Spanne der Vorhersage bleibt ein Balken, auch wenn die Woche flach ist', async () => {
-  const { __test: { weatherSpanModel } } = await import('../public/pages/dashboard.js');
-  const flat = weatherSpanModel([
+  const { __test: { weatherSpanModel } } = await import('../public/pages/dashboard/index.ts');
+  const flat = weatherSpanModel(/** @type {WeatherDay[]} */ ([
     { temp_min: 10, temp_max: 10 }, { temp_min: 10, temp_max: 10 },
-  ]);
-  const one = flat({ temp_min: 10, temp_max: 10 });
+  ]));
+  const one = flat(/** @type {WeatherDay} */ ({ temp_min: 10, temp_max: 10 }));
   assert(one.to - one.from >= 0.13, 'eine flache Woche darf keinen unsichtbaren Balken ergeben');
   assert(one.from >= 0 && one.to <= 1, 'der Balken bleibt in seiner Spur');
 
-  const week = weatherSpanModel([
+  const week = weatherSpanModel(/** @type {WeatherDay[]} */ ([
     { temp_min: 0, temp_max: 10 }, { temp_min: 10, temp_max: 20 }, { temp_min: 5, temp_max: 15 },
-  ]);
-  const cold = week({ temp_min: 0, temp_max: 10 });
-  const warm = week({ temp_min: 10, temp_max: 20 });
+  ]));
+  const cold = week(/** @type {WeatherDay} */ ({ temp_min: 0, temp_max: 10 }));
+  const warm = week(/** @type {WeatherDay} */ ({ temp_min: 10, temp_max: 20 }));
   assert(cold.from === 0 && warm.to === 1, 'die Woche spannt von ihrem Minimum bis zu ihrem Maximum');
   assert(warm.from > cold.from, 'der waermere Tag liegt weiter rechts');
 
   assert(weatherSpanModel([]) === null, 'ohne Vorhersage kein Modell');
-  assert(weatherSpanModel([{ temp_min: 'x', temp_max: 'y' }]) === null, 'ohne Zahlen kein Modell');
+  assert(weatherSpanModel(/** @type {WeatherDay[]} */ (/** @type {unknown} */ ([{ temp_min: 'x', temp_max: 'y' }]))) === null, 'ohne Zahlen kein Modell');
 });
 
-// --------------------------------------------------------
-// Kalendertag der Route: lokal, nie UTC
-// --------------------------------------------------------
-
-/* Die Dashboard-Route darf einen KALENDERTAG nicht aus `toISOString()` ziehen.
- *
- * CLAUDE.md fuehrt diese Falle: `.toISOString().slice(0,10)` liefert den
- * UTC-Tag, verglichen wird aber gegen Werte, die der Nutzer als lokalen
- * Kalendertag eingegeben hat (Mahlzeitendatum, due_date, Budget-Monat).
- * Oestlich von UTC lieferte das Dashboard dadurch in den fruehen Morgenstunden
- * die Mahlzeiten des VORTAGS, westlich davon am spaeten Abend die von morgen.
- *
- * Warum dieser Guard und nicht der Verhaltenstest daneben: der faellt nur auf,
- * wenn die Testmaschine gerade in einer Zone UND zu einer Stunde laeuft, in der
- * die beiden Tage auseinanderfallen. Die CI laeuft in UTC, wo sie IMMER gleich
- * sind - der Fehler war dort per Konstruktion unsichtbar und stand ueber
- * mehrere Releases gruen im Build.
- *
- * `.toISOString()` ohne den Datums-Schnitt bleibt erlaubt: ein echter Instant
- * (z.B. eine 48h-Grenze) ist in UTC korrekt aufgehoben. */
-test('die Route zieht ihren Kalendertag lokal, nicht aus toISOString()', () => {
-  const src = readFileSync(new URL('../server/routes/dashboard.js', import.meta.url), 'utf8');
-  // Kommentare raus, sonst findet der Guard die Beschreibung der Falle im
-  // Quelltext, die dort absichtlich steht.
-  const code = withoutBlockComments(src)
-    .split('\n')
-    .filter((line) => !/^\s*(\/\/|\*)/.test(line))
-    .join('\n');
-
-  const treffer = [...code.matchAll(/toISOString\(\)\s*\.slice\(\s*0\s*,\s*10\s*\)/g)];
-  assert(
-    treffer.length === 0,
-    `server/routes/dashboard.js zieht an ${treffer.length} Stelle(n) einen Kalendertag aus `
-    + 'toISOString() - das ist der UTC-Tag. Fuer alles, was der Nutzer als Kalendertag '
-    + 'eingegeben hat, gilt todayLocalKey.',
-  );
-});
+// Kalendertag der Route: der Fall steht am Ende der Datei - er stellt Uhr und
+// Haushaltszone fest und laeuft deshalb nach allen anderen.
 
 // --------------------------------------------------------
 // Wetter: welcher Tag heisst "Heute" (#851)
@@ -4530,7 +4860,9 @@ test('die Route zieht ihren Kalendertag lokal, nicht aus toISOString()', () => {
  * Bezugsgroesse ist `weather.today.date`, der Kalendertag AM WETTERORT. Fehlt
  * er, gibt es kein „Heute" - lieber kein Label als ein falsches. */
 
-const WEATHER_FIXTURE = {
+/** @typedef {WeatherData & { today: { date: string, temp_min: number, temp_max: number, icon: string, desc: string } }} WeatherFixture */
+
+const WEATHER_FIXTURE = /** @type {WeatherFixture} */ ({
   units: 'metric',
   city: 'Honolulu',
   current: { temp: 26, feels_like: 27, humidity: 70, icon: 'sun', desc: 'wmo.0', wind_speed: 8 },
@@ -4540,17 +4872,17 @@ const WEATHER_FIXTURE = {
     { date: '2026-08-26', temp_min: 20, temp_max: 27, icon: 'cloud-rain', desc: 'wmo.61' },
     { date: '2026-08-27', temp_min: 22, temp_max: 30, icon: 'sun', desc: 'wmo.0' },
   ],
-};
+});
 
 test('Wetter: der erste Vorhersagetag heisst nicht "Heute"', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const label = __test.weatherDayLabel(WEATHER_FIXTURE, WEATHER_FIXTURE.forecast[0].date);
   assert(label !== 'common.today', 'forecast[0] ist morgen und darf nicht "Heute" heissen');
   assert(label === 'Di', `Wochentag erwartet, bekam: ${label}`);
 });
 
 test('Wetter: ein Tag, der wirklich heute ist, heisst "Heute"', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   assert(
     __test.weatherDayLabel(WEATHER_FIXTURE, WEATHER_FIXTURE.today.date) === 'common.today',
     'der laufende Tag traegt das Heute-Label',
@@ -4558,8 +4890,8 @@ test('Wetter: ein Tag, der wirklich heute ist, heisst "Heute"', async () => {
 });
 
 test('Wetter: ohne Bezugstag gibt es kein "Heute"', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
-  const blind = { ...WEATHER_FIXTURE, today: null };
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const blind = /** @type {WeatherData} */ (/** @type {unknown} */ ({ ...WEATHER_FIXTURE, today: null }));
   for (const d of WEATHER_FIXTURE.forecast) {
     assert(
       __test.weatherDayLabel(blind, d.date) !== 'common.today',
@@ -4569,7 +4901,7 @@ test('Wetter: ohne Bezugstag gibt es kein "Heute"', async () => {
 });
 
 test('Wetter-Verfuegbarkeit: der Grund des Proxys entscheidet, die Praeferenzen nur ohne Antwort', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const avail = __test.weatherAvailableFrom;
   const HH = { weather_source: { source: 'db' }, weather_user: {} };
   const NONE = { weather_source: { source: 'none' }, weather_user: { lat: null, lon: null } };
@@ -4586,16 +4918,16 @@ test('Wetter-Verfuegbarkeit: der Grund des Proxys entscheidet, die Praeferenzen 
 });
 
 test('Wetter-Karte ohne Wetter: ruhiger Zustand, kein Alarm, Aktualisieren bleibt', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
-  const html = __test.renderWeatherUnavailable();
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const html = markupOf(__test.renderWeatherUnavailable());
   assert(html.includes('dashboard.weatherUnavailable'), 'der Zustand sagt, was los ist');
   assert(html.includes('id="weather-refresh-btn"'), 'der Weg zurueck bleibt');
   assert(!/role="alert"/.test(html), 'kein Alarm bei jedem Aufbau');
 });
 
 test('Wetter-Karte: die Reihe beginnt beschriftet mit morgen, nicht mit "Heute"', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
-  const html = __test.renderWeatherWidget(WEATHER_FIXTURE);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const html = markupOf(__test.renderWeatherWidget(WEATHER_FIXTURE));
   const labels = [...html.matchAll(/class="weather-forecast__label[^"]*">([^<]*)</g)].map((m) => m[1]);
   assert(labels.length === 3, `drei Vorhersagetage erwartet, bekam ${labels.length}`);
   assert(labels[0] !== 'common.today', 'die Karte beschriftet morgen als "Heute"');
@@ -4603,8 +4935,8 @@ test('Wetter-Karte: die Reihe beginnt beschriftet mit morgen, nicht mit "Heute"'
 });
 
 test('Wetter-Wand: dieselbe Regel, nicht nur auf der Karte', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
-  const html = __test.renderWallWeather(WEATHER_FIXTURE);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const html = markupOf(__test.renderWallWeather(WEATHER_FIXTURE));
   const labels = [...html.matchAll(/class="wall-weather__day-label">([^<]*)</g)].map((m) => m[1]);
   assert(labels.length === 3, `drei Vorhersagetage erwartet, bekam ${labels.length}`);
   assert(labels[0] !== 'common.today', 'die Wand beschriftet morgen als "Heute"');
@@ -4613,25 +4945,25 @@ test('Wetter-Wand: dieselbe Regel, nicht nur auf der Karte', async () => {
 /* Hoch und Tief des laufenden Tages: die Karte trug fuer jeden Folgetag eine
  * Spanne, fuer heute aber nur den Momentanwert - genau die Luecke aus #851. */
 test('Wetter: der Hauptblock traegt Hoch und Tief des laufenden Tages', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
-  const html = __test.renderWeatherWidget(WEATHER_FIXTURE);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const html = markupOf(__test.renderWeatherWidget(WEATHER_FIXTURE));
   assert(html.includes('weather-widget__range-high'), 'Hoechstwert fehlt im Hauptblock');
   assert(/weather-widget__range-high"[^>]*>29°/.test(html), 'falscher Hoechstwert');
   assert(/weather-widget__range-low"[^>]*>22°/.test(html), 'falscher Tiefstwert');
   assert(html.includes('dashboard.weatherHighLow'), 'die Zahlenpaarung braucht eine Vorlesehilfe');
-  assert(/class="weather-widget__range" role="img"/.test(html),
+  assert(/<span (?=[^>]*role="img")[^>]*class="weather-widget__range"/.test(html),
     'die Vorlesehilfe braucht eine Rolle - auf einem rollenlosen span mit aria-hidden-Kindern haengt sie an nichts');
 });
 
 test('Wetter: ohne Tageswerte bleibt die Hoch/Tief-Zeile weg statt leer zu stehen', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const ohne = { ...WEATHER_FIXTURE, today: { date: '2026-08-24', temp_min: null, temp_max: null } };
   assert(
-    !__test.renderWeatherWidget(ohne).includes('weather-widget__range'),
+    !markupOf(__test.renderWeatherWidget(ohne)).includes('weather-widget__range'),
     'ohne Zahlen darf die Zeile nicht erscheinen',
   );
   assert(
-    !__test.renderWeatherWidget({ ...WEATHER_FIXTURE, today: null }).includes('weather-widget__range'),
+    !markupOf(__test.renderWeatherWidget(/** @type {WeatherData} */ (/** @type {unknown} */ ({ ...WEATHER_FIXTURE, today: null })))).includes('weather-widget__range'),
     'ohne today darf die Zeile nicht erscheinen',
   );
 });
@@ -4694,28 +5026,28 @@ test('Dashboard serialisiert linked occurrences ohne rohe Persistenzfelder', asy
 // Ergebnis
 // --------------------------------------------------------
 test('das Familienmitglieder-Widget kennt die eigene Schicht statt "Heute frei" zu behaupten (S-18)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const users = [{ id: 1, display_name: 'Anna', avatar_color: '#6C3AED' }];
   // Ohne data.schedule (Schedule-Kachel nicht sichtbar): unveraendertes Verhalten.
-  const withoutSchedule = __test.renderFamilyWidget(users, {});
+  const withoutSchedule = markupOf(__test.renderFamilyWidget(users, {}));
   nodeAssert.match(withoutSchedule, /todayFree/, 'ohne geladene Schichtplan-Daten bleibt die alte "Heute frei"-Zeile');
   // Mit einer echten Schicht heute: die Zeile nennt die Schicht, nicht "frei".
-  const withShift = __test.renderFamilyWidget(users, {
+  const withShift = markupOf(__test.renderFamilyWidget(users, {
     schedule: { entries: [{ user_id: 1, shift_type: { short_code: 'E', name: 'Early shift' } }] },
-  });
+  }));
   nodeAssert.match(withShift, /E · Early shift/, 'die eigene Schicht ersetzt die "frei"-Behauptung');
   nodeAssert.ok(!/todayFree/.test(withShift), 'kein Widerspruch zur Schedule-Kachel mehr');
   // Ein freier Tag (Schedule geladen, aber kein Eintrag fuer diese Person) sagt weiterhin "frei".
-  const stillFree = __test.renderFamilyWidget(users, { schedule: { entries: [] } });
+  const stillFree = markupOf(__test.renderFamilyWidget(users, { schedule: { entries: [] } }));
   nodeAssert.match(stillFree, /todayFree/, 'ein wirklich freier Tag darf weiterhin "Heute frei" sagen');
 });
 
 test('Wand-Modus: Screensaver-Knopf erscheint mit screensaverEnabled, nicht ohne (#1766)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const data = { urgentTasks: wallTasks(1), users: [] };
-    const on  = __test.renderWallSurface(data, null, { screensaverEnabled: true });
-    const off = __test.renderWallSurface(data, null, { screensaverEnabled: false });
+    const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] });
+    const on  = markupOf(__test.renderWallSurface(data, null, { screensaverEnabled: true }));
+    const off = markupOf(__test.renderWallSurface(data, null, { screensaverEnabled: false }));
     nodeAssert.match(on,  /id="wall-screensaver-start"/, 'mit Flag: Knopf da');
     nodeAssert.ok(!/id="wall-screensaver-start"/.test(off), 'ohne Flag: kein Knopf');
     // Der Ausstieg muss in beiden Faellen vorhanden sein.
@@ -4743,12 +5075,12 @@ function withLocalStorageSync(stub, fn) {
 }
 
 test('Wand-Modus: Screensaver-Knopf faellt weg, solange ein Timer laeuft (#1766)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const data = { urgentTasks: wallTasks(1), users: [] };
+    const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] });
     // Einen laufenden Timer eintragen: der Schluesseleintrag ist ein zukuenftiger Zeitstempel.
     const running = { getItem: () => String(Date.now() + 120_000), setItem() {}, removeItem() {} };
-    const html = withLocalStorageSync(running, () => __test.renderWallSurface(data, null, { screensaverEnabled: true }));
+    const html = withLocalStorageSync(running, () => markupOf(__test.renderWallSurface(data, null, { screensaverEnabled: true })));
     nodeAssert.match(html, /id="wall-timer-stop"/, 'Reichweite: der Timer laeuft in diesem Aufbau');
     nodeAssert.ok(!/id="wall-screensaver-start"/.test(html),
       'laufender Timer verdraengt den Screensaver-Knopf');
@@ -4756,9 +5088,9 @@ test('Wand-Modus: Screensaver-Knopf faellt weg, solange ein Timer laeuft (#1766)
 });
 
 test('Wand-Modus: der Schoner-Knopf traegt nur sein Zeichen, Name und Tooltip stehen am Knopf (#1766)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const html = __test.renderWallSurface({ urgentTasks: wallTasks(1), users: [] }, null, { screensaverEnabled: true });
+    const html = markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, { screensaverEnabled: true }));
     const button = html.match(/<button[^>]*id="wall-screensaver-start"[\s\S]*?<\/button>/)?.[0] ?? '';
     nodeAssert.ok(button, 'Reichweite: der Knopf steht im Markup');
     nodeAssert.match(button, /aria-label="dashboard\.wallScreensaverStart"/, 'zugaenglicher Name');
@@ -4775,19 +5107,20 @@ test('Wand-Modus: der Schoner-Knopf traegt nur sein Zeichen, Name und Tooltip st
 });
 
 test('rebuildWall gibt screensaverEnabled an renderWallSurface weiter (Verdrahtungsschutz, #1766)', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     let captured = '';
-    // Minimale Shell-Attrappe: rebuildWall schreibt via setHtml(shell, html) hinein.
+    // Minimale Shell-Attrappe: rebuildWall zeichnet via draw(shell, template) hinein
+    // (ein Fragment aus dem Dokument der Shell, gereicht an replaceChildren).
     const shell = {
-      replaceChildren() { captured = ''; },
-      insertAdjacentHTML(_pos, html) { captured += html; },
+      ownerDocument: litDocument,
+      replaceChildren(/** @type {unknown[]} */ ...nodes) { captured = nodesMarkup(nodes); },
     };
     // wireWallSurface bricht sofort ab, wenn container.querySelector('.wall') null liefert.
     // Die Verdrahtung des Klicks misst der Fall weiter unten ueber render().
     const container = { querySelector: () => null };
     const signal = { addEventListener() {} };
-    const build = (screensaverEnabled) => __test.rebuildWall(container, shell, {
+    const build = (screensaverEnabled) => __test.rebuildWall(/** @type {Element} */ (/** @type {unknown} */ (container)), /** @type {HTMLElement} */ (/** @type {unknown} */ (shell)), {
       data: { urgentTasks: wallTasks(1), users: [] },
       weather: null,
       failed: false,
@@ -4866,7 +5199,8 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
   let shellHtml = '';
   let buttons = new Map();
   const shell = Object.assign(makeNode(), {
-    replaceChildren() { shellHtml = ''; buttons = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { shellHtml = nodesMarkup(nodes); buttons = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
   });
   const wall = Object.assign(makeNode(), {
@@ -4878,7 +5212,8 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
     },
   });
   const container = Object.assign(makeNode(), {
-    replaceChildren() { shellHtml = ''; buttons = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { shellHtml = nodesMarkup(nodes); buttons = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
     querySelector(selector) {
       if (selector === '#dashboard-shell') return shell;
@@ -4935,12 +5270,12 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
   const settle = async () => { for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
   const controller = new AbortController();
   try {
-    const { render } = await import('../public/pages/dashboard.js');
-    const user = { id: 1, role: 'admin', display_name: 'Anna' };
+    const { render } = await import('../public/pages/dashboard/index.ts');
+    const user = /** @type {SessionUser} */ ({ id: 1, role: 'admin', display_name: 'Anna' });
 
     // (b) Ohne das Flag in den Praeferenzen: eine Wand, aber kein Knopf.
     prefs = { screensaver_enabled: false };
-    await render(container, { user, signal: controller.signal });
+    await render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)), { user, signal: controller.signal });
     await settle();
     nodeAssert.ok(asked.includes('/preferences'), 'Reichweite: render() hat die Praeferenzen geholt');
     nodeAssert.match(shellHtml, /id="wall-exit"/, 'Reichweite: die Wand ist aufgebaut');
@@ -4948,7 +5283,7 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
 
     // (a) + (b) Mit dem Flag: der Knopf steht im Markup, das render() schreibt.
     prefs = { screensaver_enabled: true };
-    await render(container, { user, signal: controller.signal });
+    await render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)), { user, signal: controller.signal });
     await settle();
     nodeAssert.match(shellHtml, /id="wall-screensaver-start"/,
       'screensaver_enabled:true kommt ueber render() und rebuildWall am Knopf an');
@@ -4962,7 +5297,7 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
     asked.length = 0;
     await clicks[0]({ detail: 1 });
     nodeAssert.ok(asked.includes('/screensaver/photos'), 'der Klick ruft preview() - die Fotoroute wurde gefragt');
-    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'info']], 'false: der Toast sagt es');
+    nodeAssert.deepEqual(toasts, [['dashboard.wallScreensaverNone', 'default']], 'false: der Toast sagt es (info ist kein Toast-Typ von utils/toast-show.js)');
 
     // preview() meldet true (ein Foto): kein zweiter Toast.
     photos = { data: { enabled: true, photos: [{ id: 'p1', takenAt: null }] } };
@@ -4998,7 +5333,7 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
 register(`data:text/javascript,${encodeURIComponent(`
   export async function resolve(spec, ctx, next) {
     if (spec === '/pages/tasks.js') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const openTaskById = (id, opts) => globalThis.__openTaskById?.(id, opts); export const openNewTask = (opts) => globalThis.__openNewSheet?.("/tasks", opts);') };
-    if (spec === '/pages/calendar.js') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const openNewEvent = (opts) => globalThis.__openNewSheet?.("/calendar", opts); export const openEventById = (id, opts) => globalThis.__openEventById?.(id, opts);') };
+    if (spec === '/pages/calendar/index.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const openNewEvent = (opts) => globalThis.__openNewSheet?.("/calendar", opts); export const openEventById = (id, opts) => globalThis.__openEventById?.(id, opts);') };
     if (spec === '/pages/notes.js') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const openNewNote = (opts) => globalThis.__openNewSheet?.("/notes", opts);') };
     return next(spec, ctx);
   }`)}`);
@@ -5050,7 +5385,7 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
   let shellHtml = '';
   let rows = new Map();
   const shell = makeNode();
-  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item" data-task-id="(\d+)"/g)].map(([, id]) => {
+  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item"[^>]*? data-task-id="(\d+)"/g)].map(([, id]) => {
     if (!rows.has(id)) {
       const row = makeNode(new Map([['data-task-id', id]]));
       row.dataset.taskId = id;
@@ -5064,7 +5399,11 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
     return rows.get(id);
   });
   Object.assign(shell, {
-    replaceChildren() { shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      shellHtml = nodesMarkup(nodes); rows = new Map();
+      if (nodes.length) log.push(['shell', /widget-skeleton/.test(shellHtml) ? 'skeleton' : 'content']);
+    },
     insertAdjacentHTML(_position, html) {
       shellHtml += html;
       log.push(['shell', /widget-skeleton/.test(html) ? 'skeleton' : 'content']);
@@ -5072,7 +5411,8 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
     querySelectorAll: (selector) => (/data-task-id/.test(selector) ? taskRows() : []),
   });
   const container = Object.assign(makeNode(), {
-    replaceChildren() { log.push(['container']); shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { log.push(['container']); shellHtml = nodesMarkup(nodes); rows = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
     querySelector: (selector) => (selector === '#dashboard-shell' ? shell : null),
     querySelectorAll: (selector) => (/task-item\[data-task-id\]/.test(selector) ? taskRows() : []),
@@ -5082,7 +5422,7 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
   const inertDoc = () => {
     let html = '';
     return {
-      body: { insertAdjacentHTML(_position, markup) { html += markup; } },
+      body: { ownerDocument: litDocument, insertAdjacentHTML(_position, markup) { html += markup; }, prepend(/** @type {any[]} */ ...nodes) { html += nodesMarkup(nodes); } },
       querySelector: (selector) => {
         const id = /\[data-task-id="(\d+)"\]/.exec(selector)?.[1];
         return id && html.includes(`data-task-id="${id}"`) ? {} : null;
@@ -5144,8 +5484,8 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
   const settle = async () => { for (let i = 0; i < 30; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
   const controller = new AbortController();
   try {
-    const { render } = await import('../public/pages/dashboard.js');
-    await render(container, { user: { id: 1, role: 'admin', display_name: 'Anna' }, signal: controller.signal });
+    const { render } = await import('../public/pages/dashboard/index.ts');
+    await render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)), { user: /** @type {SessionUser} */ ({ id: 1, role: 'admin', display_name: 'Anna' }), signal: controller.signal });
     await settle();
     nodeAssert.match(shellHtml, /data-task-id="5"/, 'Reichweite: die Aufgabenkachel steht mit Aufgabe 5');
     nodeAssert.doesNotMatch(shellHtml, /data-widget-id="countdown"/, 'Reichweite: ohne Countdown keine Countdown-Kachel');
@@ -5248,7 +5588,7 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
   let shellHtml = '';
   let rows = new Map();
   const shell = makeNode();
-  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item" data-task-id="(\d+)"/g)].map(([, id]) => {
+  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item"[^>]*? data-task-id="(\d+)"/g)].map(([, id]) => {
     if (!rows.has(id)) {
       const row = makeNode(new Map([['data-task-id', id]]));
       row.dataset.taskId = id;
@@ -5262,12 +5602,17 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
     return rows.get(id);
   });
   Object.assign(shell, {
-    replaceChildren() { shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      shellHtml = nodesMarkup(nodes); rows = new Map();
+      if (nodes.length) log.push(['shell', /widget-skeleton/.test(shellHtml) ? 'skeleton' : 'content']);
+    },
     insertAdjacentHTML(_position, html) { shellHtml += html; log.push(['shell', /widget-skeleton/.test(html) ? 'skeleton' : 'content']); },
     querySelectorAll: (selector) => (/data-task-id/.test(selector) ? taskRows() : []),
   });
   const container = Object.assign(makeNode(), {
-    replaceChildren() { log.push(['container']); shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { log.push(['container']); shellHtml = nodesMarkup(nodes); rows = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
     querySelector: (selector) => (selector === '#dashboard-shell' ? shell : null),
     querySelectorAll: (selector) => (/task-item\[data-task-id\]/.test(selector) ? taskRows() : []),
@@ -5275,7 +5620,7 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
   const inertDoc = () => {
     let html = '';
     return {
-      body: { insertAdjacentHTML(_position, markup) { html += markup; } },
+      body: { ownerDocument: litDocument, insertAdjacentHTML(_position, markup) { html += markup; }, prepend(/** @type {any[]} */ ...nodes) { html += nodesMarkup(nodes); } },
       querySelector: (selector) => {
         const id = /\[data-task-id="(\d+)"\]/.exec(selector)?.[1];
         return id && html.includes(`data-task-id="${id}"`) ? {} : null;
@@ -5300,7 +5645,7 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
   let tasks = [5];
   const visited = [];
   const opened = [];
-  const user = { id: 1, role: 'admin', display_name: 'Anna' };
+  const user = /** @type {SessionUser} */ ({ id: 1, role: 'admin', display_name: 'Anna' });
   const globals = {
     window: Object.assign(makeNode(), {
       yuvomi: { showToast() {}, isModuleDisabled: () => false, replacePageFab() {}, navigate: async (route) => { visited.push(route); log.push(['navigate', route]); } },
@@ -5344,13 +5689,13 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
   const settle = async () => { for (let i = 0; i < 30; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
   const controller = new AbortController();
   try {
-    const { render, __test } = await import('../public/pages/dashboard.js');
+    const { render, __test } = await import('../public/pages/dashboard/index.ts');
     // Ohne gemerkten Stand: der Test davor hinterlaesst einen frischen (R21,
     // _overviewMemo), und mit ihm zeichnete der Aufbau zuerst dessen Zeilen und
     // holte die eigenen erst in der stillen Nachfrage - auf einem langsamen
     // Runner nach `settle()` (CI #2349, Node 22).
     __test.setOverviewMemo(null);
-    await render(container, { user, signal: controller.signal });
+    await render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)), { user, signal: controller.signal });
     await settle();
     nodeAssert.match(shellHtml, /data-task-id="5"/, 'Reichweite: die Aufgabenkachel steht');
 
@@ -5429,7 +5774,7 @@ test('U2: rowsArriving - neu sind Kachelzeilen, die vorher fehlten; das Heute-Bl
   const savedCss = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
   Object.defineProperty(globalThis, 'CSS', { value: { escape: (v) => String(v) }, configurable: true, writable: true });
   try {
-    const { __test } = await import('../public/pages/dashboard.js');
+    const { __test } = await import('../public/pages/dashboard/index.ts');
     const fakeShell = (spec) => {
       const shell = {};
       const rowsOf = spec.map(([id, inTile]) => {
@@ -5447,7 +5792,7 @@ test('U2: rowsArriving - neu sind Kachelzeilen, die vorher fehlten; das Heute-Bl
         return row;
       });
       shell.querySelectorAll = () => rowsOf;
-      return shell;
+      return /** @type {Element} */ (/** @type {unknown} */ (shell));
     };
     const known = __test.shownRowKeys(fakeShell([[1, true], [2, true], [9, false]]));
     nodeAssert.equal(known.size, 2, 'das Heute-Blatt zaehlt nicht mit');
@@ -5486,25 +5831,25 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
     yuvomi: { isModuleDisabled: (mod) => mod === 'notes' },
   } });
   try {
-    const { __test } = await import('../public/pages/dashboard.js');
+    const { __test } = await import('../public/pages/dashboard/index.ts');
     const hint = await import('../public/utils/dashboard-layout-hint.js');
-    const user = { display_name: 'Linda Johnson' };
+    const user = /** @type {DashboardUser} */ ({ display_name: 'Linda Johnson' });
 
     // 1. Die Form: Kopfband mit Datum, Gruss und Werkzeugen, darunter das
     //    Blatt mit Kopf und Zeilen - in den Klassen des echten Kopfs.
-    const skeleton = __test.renderDashboardSkeleton(user);
+    const skeleton = markupOf(__test.renderDashboardSkeleton(user));
     for (const cls of ['dashboard-masthead dashboard-masthead--skeleton', 'dashboard-overview__header', 'dashboard-overview__date',
       'dashboard-overview__title', 'dashboard-overview__tools', 'today-cockpit today-cockpit--skeleton', 'today-cockpit__header', 'today-cockpit-card--skeleton']) {
       nodeAssert.ok(skeleton.includes(cls), `das Skelett traegt ${cls}`);
     }
-    nodeAssert.match(skeleton, /dashboard-masthead--skeleton[^>]*aria-hidden="true"/, 'die Platzhalter sprechen nicht');
+    nodeAssert.match(/<section[^>]*dashboard-masthead--skeleton[^>]*>/.exec(skeleton)?.[0] ?? '', /\saria-hidden="true"/, 'die Platzhalter sprechen nicht');
     nodeAssert.ok(skeleton.indexOf('dashboard-masthead--skeleton') < skeleton.indexOf('class="dashboard__grid"'), 'Kopf vor dem Raster');
 
     // 2. Die gemerkte Hoehe des Bands steht am Band; ohne Blatt kein Blatt.
     hint.rememberHeadHint('390x844', 692.4, true);
     nodeAssert.deepEqual(hint.headHint('390x844'), { px: 692, sheet: true });
-    nodeAssert.match(__test.renderDashboardSkeleton(user, { head: hint.headHint('390x844') }), /--skeleton-head-size: 692px/);
-    const slim = __test.renderDashboardSkeleton(user, { head: { px: 120, sheet: false } });
+    nodeAssert.match(markupOf(__test.renderDashboardSkeleton(user, { head: hint.headHint('390x844') })), /--skeleton-head-size: 692px/);
+    const slim = markupOf(__test.renderDashboardSkeleton(user, { head: { px: 120, sheet: false } }));
     nodeAssert.ok(!slim.includes('today-cockpit'), 'ein Band ohne Blatt zeichnet keins');
     nodeAssert.ok(slim.includes('dashboard-masthead--slim'));
     store.set('yuvomi-dash-head-hint', JSON.stringify({ '390x844': { px: '"><b>', sheet: true } }));
@@ -5523,12 +5868,12 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
       { id: 'tasks', visible: false, order: 5, size: '1x1' },
     ];
     const drawn = [];
-    const grid = __test.renderDashboardLayout(cfg, { users: [{ id: 1 }, { id: 2 }], upcomingEvents: [], urgentTasks: [] }, null, 'EUR', { drawn });
+    const grid = markupOf(__test.renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ ([{ id: 1 }, { id: 2 }]), upcomingEvents: [], urgentTasks: [] }, null, 'EUR', { drawn }));
     __test.rememberGridHint(drawn, cfg);
     const wrappers = (html) => [...html.matchAll(/<div class="widget-wrapper (widget-size--[0-9x]+)[^"]*"[^>]*?(data-list-rows="\d+")?[\s>]/g)].map((m) => `${m[1]} ${m[2] ?? ''}`.trim());
     const drawnTiles = wrappers(grid);
     nodeAssert.ok(drawnTiles.length >= 2 && drawnTiles.length < 5, `Vorbedingung: das Raster laesst Kacheln aus (${drawnTiles.join(', ')})`);
-    nodeAssert.deepEqual(wrappers(__test.renderDashboardSkeleton(user)), drawnTiles, 'Skelett = gezeichnetes Raster');
+    nodeAssert.deepEqual(wrappers(markupOf(__test.renderDashboardSkeleton(user))), drawnTiles, 'Skelett = gezeichnetes Raster');
   } finally {
     for (const name of names) {
       if (saved[name]) Object.defineProperty(globalThis, name, saved[name]);
@@ -5541,53 +5886,111 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
 // gemessen bei 4x CPU 120-240 ms je Tipp. Jetzt patcht sie die betroffene
 // Kachel; der Neuaufbau gehoert dem Moduswechsel (Betreten, Speichern,
 // Abbrechen) und dem Laden.
+const beforeGestures = pendingTests.slice();
 test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knoten um', async () => {
-  const src = withoutBlockComments(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
-  const bodyOf = (head) => {
-    const start = src.indexOf(head);
-    nodeAssert.ok(start > -1, `${head} nicht gefunden - die Signatur greift nicht mehr`);
-    const end = src.indexOf('\n  }\n', start);
-    return src.slice(start, end);
-  };
-  const wiring = bodyOf('  function wireDashboardEditMode() {');
-  const hint = bodyOf('  function applyGridHint(grid, plan) {');
-  const patch = bodyOf('  function patchCustomize(');
-  for (const [name, body] of [['wireDashboardEditMode', wiring], ['applyGridHint', hint]]) {
-    nodeAssert.doesNotMatch(body, /rebuildDashboard\(/, `${name}: eine Geste baut die Uebersicht neu`);
-  }
-  // Jede Geste geht ueber den Patch: Groesse, Optionen, Aus, Ein, Kopfband,
-  // Umordnen (placeWidget), Lueckenhinweis.
-  for (const gesture of ['const resize = ', 'const editOptions = ', 'const hide = ', 'const show = ', 'const glance = ', 'const placeWidget = ']) {
-    const at = wiring.indexOf(gesture);
-    nodeAssert.ok(at > -1, `Geste ${gesture} nicht gefunden`);
-    nodeAssert.match(wiring.slice(at, at + 1600), /patchCustomize\(/, `${gesture} patcht nicht`);
-  }
-  // Umordnen per Knopf, Pfeiltaste und Ziehen (DW-P2-3) ist EIN Weg: moveWidget
-  // und das Ablegen (dropWidget, der onEnd von makeSortable) legen ueber placeWidget.
-  for (const gesture of ['const moveWidget = ', 'const dropWidget = ']) {
-    const at = wiring.indexOf(gesture);
-    nodeAssert.ok(at > -1, `Geste ${gesture} nicht gefunden`);
-    nodeAssert.match(wiring.slice(at, wiring.indexOf('\n    };\n', at)), /placeWidget\(/, `${gesture} legt nicht ueber placeWidget`);
-  }
-  // U7: "Nach vorn"/"Nach hinten" aus dem Menue der Kachel nehmen denselben Weg
-  // (moveWidget -> placeWidget -> patchCustomize), nie einen eigenen Umbau.
-  {
-    const at = wiring.indexOf('const moveFromMenu = ');
-    nodeAssert.ok(at > -1, 'U7: der Weg aus dem Menue der Kachel fehlt');
-    const body = wiring.slice(at, wiring.indexOf('\n    };\n', at));
-    nodeAssert.match(body, /moveWidget\(item\.dataset\.widgetId, item\.dataset\.widgetMove\)/, 'U7: Nach vorn/hinten legt ueber moveWidget/placeWidget');
-    nodeAssert.doesNotMatch(body, /reorderWidgetConfig|rebuildDashboard|patchCustomize/, 'U7: kein zweiter Umordnen-Weg neben placeWidget');
-  }
-  nodeAssert.match(hint, /patchCustomize\(/, 'der Lueckenhinweis patcht nicht');
-  nodeAssert.doesNotMatch(patch, /rebuildDashboard\(|setHtml\(/, 'der Patch zeichnet die Flaeche doch neu');
-  const order = ['captureTileRects(shell)', 'arrangeChildren(grid, nodes)', 'measureTileFlip(shell, before)', 'planGridHint(grid)', 'startTileFlip(flip)']
-    .map((call) => patch.indexOf(call));
-  nodeAssert.ok(order.every((at, i) => at > -1 && (i === 0 || at > order[i - 1])),
-    `erst messen, dann umhaengen, dann alles lesen, dann gleiten (${order.join(', ')})`);
+  await Promise.allSettled(beforeGestures);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const cfg = /** @type {WidgetConfig[]} */ (['birthdays', 'clock', 'tasks', 'notes'].map((id, order) => ({ id, visible: true, order, size: '1x1' })));
+  const ids = (/** @type {WidgetConfig[]} */ list) => list.map((w) => w.id).join(',');
+  /** @type {string[]} */
+  const log = [];
+  await withStage(OVERVIEW_STAGE, async () => {
+    // 1. Jede Geste geht ueber den Patch, keine ueber den Neuaufbau: Groesse,
+    //    Optionen, Aus, Ein, Kopfband, Umordnen per Knopf, aus dem Menue der
+    //    Kachel (U7), per Pfeiltaste am Griff und per Ziehen (DW-P2-3) - die
+    //    vier Wege des Umordnens legen ueber dieselbe Reihenfolge-Rechnung.
+    /** @type {any} */
+    let sortable = null;
+    /** @type {any} */ (globalThis).__openWidgetOptionsStub = async () => ({ limit: 12 });
+    /** @type {any} */ (globalThis).__makeSortableStub = async (/** @type {any} */ _el, /** @type {any} */ opts) => { sortable = opts; return { destroy() {} }; };
+    const { ses, grid, shell, container, abort } = await gestureSession(cfg, { widgetConfig: cfg }, log);
+    ses.patchCustomize = () => log.push('patch');
+    ses.syncGridHint = () => {};
+    shell.contains = () => true;
+    ses.wireDashboardEditMode();
+    for (let i = 0; i < 10 && !sortable; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    const [click] = shell.listeners.get('click') ?? [];
+    const [keydown] = grid.listeners.get('keydown') ?? [];
+    nodeAssert.ok(click && keydown && sortable, 'Reichweite: Leisten, Tastatur und Ziehen sind verdrahtet');
+    const wrapper = (/** @type {string} */ id) => grid.children.find((/** @type {any} */ el) => el.dataset.widgetId === id);
+    /** @param {Record<string, string>} attrs @param {{ menu?: boolean }} [where] */
+    const button = (attrs, { menu = false } = {}) => {
+      const btn = element({ disabled: false, dataset: {} });
+      for (const [name, value] of Object.entries(attrs)) {
+        btn.setAttribute(name, value);
+        btn.dataset[name.slice(5).replace(/-([a-z])/g, (/** @type {string} */ _, /** @type {string} */ c) => c.toUpperCase())] = value;
+      }
+      const popover = menu ? element({ id: 'menu-1', hidePopover() {} }) : null;
+      btn.matches = (/** @type {string} */ sel) => sel.split(',').some((part) => {
+        const p = part.trim();
+        if (p.startsWith('.popover-menu ')) return menu && btn.hasAttribute(/\[([\w-]+)\]/.exec(p)?.[1] ?? '');
+        return btn.hasAttribute(/\[([\w-]+)\]/.exec(p)?.[1] ?? '');
+      });
+      btn.closest = (/** @type {string} */ sel) => (sel === '.popover-menu' ? popover : sel === '.widget-wrapper' ? wrapper(attrs['data-widget-id'] ?? attrs['data-widget-hide'] ?? '') ?? null : null);
+      return btn;
+    };
+    /** @param {any} btn */
+    const press = async (btn) => { log.length = 0; click({ target: { closest: () => btn } }); await new Promise((resolve) => setImmediate(resolve)); return [...log]; };
+    nodeAssert.deepEqual(await press(button({ 'data-widget-size-preset': '2x1', 'data-widget-id': 'clock' })), ['patch'], 'Groesse patcht');
+    nodeAssert.equal(ses.widgetConfig.find((/** @type {WidgetConfig} */ w) => w.id === 'clock').size, '2x1');
+    nodeAssert.deepEqual(await press(button({ 'data-widget-options': 'tasks' })), ['patch'], 'Optionen patchen');
+    nodeAssert.deepEqual(ses.widgetConfig.find((/** @type {WidgetConfig} */ w) => w.id === 'tasks').options, { limit: 12 });
+    nodeAssert.deepEqual(await press(button({ 'data-widget-hide': 'notes' })), ['patch'], 'Aus patcht');
+    nodeAssert.deepEqual(await press(button({ 'data-widget-show': 'notes' })), ['patch'], 'Ein patcht');
+    nodeAssert.deepEqual(await press(button({ 'data-glance-hide': '' })), ['patch'], 'das Kopfband patcht');
+    nodeAssert.equal(ses.glanceVisible, false);
+    nodeAssert.deepEqual(await press(button({ 'data-widget-move': 'down', 'data-widget-id': 'birthdays' })), ['patch'], 'Umordnen per Knopf patcht');
+    nodeAssert.equal(ids(ses.widgetConfig), 'clock,birthdays,tasks,notes', 'nach hinten: hinter die Nachbarin');
+    ses.widgetConfig = cfg;
+    nodeAssert.deepEqual(await press(button({ 'data-widget-move': 'down', 'data-widget-id': 'tasks' }, { menu: true })), ['patch'], 'U7: aus dem Menue der Kachel patcht');
+    nodeAssert.equal(ids(ses.widgetConfig), 'birthdays,clock,notes,tasks', 'U7: derselbe Weg wie der Knopf');
+    ses.widgetConfig = cfg;
+    log.length = 0;
+    const handle = element({ closest: (/** @type {string} */ sel) => (sel === '[data-widget-drag-handle]' ? handle : wrapper('clock')) });
+    keydown({ key: 'ArrowUp', target: { closest: () => handle }, preventDefault() {} });
+    nodeAssert.deepEqual([log.join(), ids(ses.widgetConfig)], ['patch', 'clock,birthdays,tasks,notes'], 'Pfeiltaste am Griff: derselbe Weg');
+    ses.widgetConfig = cfg;
+    // SortableJS hat die Kachel beim Ablegen schon umgehaengt; der Stand folgt ihrem Platz.
+    grid.moveBefore(wrapper('notes'), wrapper('clock'));
+    log.length = 0;
+    sortable.onEnd({ item: wrapper('notes') });
+    nodeAssert.deepEqual([log.join(), ids(ses.widgetConfig)], ['patch', 'birthdays,notes,clock,tasks'], 'Ablegen nach dem Ziehen: derselbe Weg');
+
+    // 2. Der Lueckenhinweis uebernimmt seinen Vorschlag ueber den Patch.
+    const apply = element();
+    const find = container.querySelector;
+    container.querySelector = (/** @type {string} */ sel) => (sel.includes('[data-grid-hint-apply]') ? apply : sel === '.dashboard-grid-hint' ? null : find(sel));
+    ses.applyGridHint(grid, { suggestion: { id: 'birthdays', size: '2x1' } });
+    const [take] = apply.listeners.get('click') ?? [];
+    log.length = 0;
+    take({ currentTarget: { dataset: { widgetId: 'birthdays', size: '2x1' } } });
+    nodeAssert.deepEqual(log, ['patch'], 'der Lueckenhinweis patcht');
+    nodeAssert.equal(ses.widgetConfig.find((/** @type {WidgetConfig} */ w) => w.id === 'birthdays').size, '2x1');
+    abort();
+
+    // 3. Der Patch selbst: erst messen, dann umhaengen, dann alles lesen,
+    //    dann gleiten - und keine Flaeche neu, kein Neuaufbau.
+    log.length = 0;
+    const real = await gestureSession(cfg, { widgetConfig: cfg }, log);
+    /** @type {any} */ (globalThis).getComputedStyle = gestureStyle(real.grid);
+    real.ses.planGridHint = () => { log.push('plan'); return null; };
+    real.ses.widgetConfig = [cfg[1], cfg[0], cfg[2], cfg[3]].map((w, order) => ({ ...w, order }));
+    log.length = 0;
+    real.ses.patchCustomize();
+    const first = (/** @type {string} */ kind) => log.findIndex((e) => e.startsWith(kind));
+    const last = (/** @type {string} */ kind) => log.map((e) => e.split(' ')[0]).lastIndexOf(kind);
+    nodeAssert.deepEqual(real.grid.children.map((/** @type {any} */ el) => el.dataset.widgetId).join(), 'clock,birthdays,tasks,notes', 'die Kacheln haengen um');
+    nodeAssert.ok(first('rect') > -1 && first('rect') < first('move') && last('rect') > last('move') && first('plan') > last('rect') && first('animate') > first('plan'),
+      `erst messen, dann umhaengen, dann alles lesen, dann gleiten (${log.join(', ')})`);
+    nodeAssert.deepEqual(log.filter((e) => e === 'rebuild' || e === 'draw' || e.startsWith('gone')), [], 'der Patch zeichnet die Flaeche nicht neu');
+    real.abort();
+  }).finally(() => {
+    delete /** @type {any} */ (globalThis).__openWidgetOptionsStub;
+    delete /** @type {any} */ (globalThis).__makeSortableStub;
+  });
 
   // Umhaengen statt neu bauen: nur, was nicht an seinem Platz steht, wandert -
   // per moveBefore, wenn der Knoten schon im Dokument haengt.
-  const { __test } = await import('../public/pages/dashboard.js');
   const calls = [];
   const parent = { children: [] };
   const node = (id, connected = true) => ({
@@ -5606,23 +6009,23 @@ test('DW-P2-1: eine Anpassen-Geste ruft rebuildDashboard nicht, sie haengt Knote
   parent.insertBefore = put('insert');
   const [a, b, c, gone] = ['a', 'b', 'c', 'gone'].map((id) => node(id));
   parent.children.push(a, b, c, gone);
-  __test.arrangeChildren(parent, [b, a, c]);
+  __test.arrangeChildren(/** @type {Element} */ (/** @type {unknown} */ (parent)), /** @type {Element[]} */ (/** @type {unknown} */ ([b, a, c])));
   nodeAssert.deepEqual(parent.children.map((n) => n.id), ['b', 'a', 'c']);
   nodeAssert.deepEqual(calls, ['remove gone', 'move b'], 'ein Tausch ist EINE Bewegung, die gegangene Kachel geht');
   calls.length = 0;
   const fresh = node('fresh', false);
-  __test.arrangeChildren(parent, [b, fresh, a, c]);
+  __test.arrangeChildren(/** @type {Element} */ (/** @type {unknown} */ (parent)), /** @type {Element[]} */ (/** @type {unknown} */ ([b, fresh, a, c])));
   nodeAssert.deepEqual(parent.children.map((n) => n.id), ['b', 'fresh', 'a', 'c']);
   nodeAssert.deepEqual(calls, ['insert fresh'], 'ein neuer Knoten haengt nicht im Dokument: klassisch eingefuegt');
   calls.length = 0;
   delete parent.moveBefore;
-  __test.arrangeChildren(parent, [fresh, b, a, c]);
+  __test.arrangeChildren(/** @type {Element} */ (/** @type {unknown} */ (parent)), /** @type {Element[]} */ (/** @type {unknown} */ ([fresh, b, a, c])));
   nodeAssert.deepEqual(calls, ['insert fresh'], 'ohne moveBefore (Safari) der klassische Weg');
 
   // Was eine Kachel neu zeichnen laesst: Groesse oder Optionen, nicht die Reihenfolge.
-  nodeAssert.equal(__test.tileDrawKey({ id: 'x', size: '1x1', order: 3 }), __test.tileDrawKey({ id: 'x', size: '1x1', order: 0 }));
-  nodeAssert.notEqual(__test.tileDrawKey({ size: '1x1' }), __test.tileDrawKey({ size: '2x1' }));
-  nodeAssert.notEqual(__test.tileDrawKey({ size: '1x1' }), __test.tileDrawKey({ size: '1x1', options: { limit: 12 } }));
+  nodeAssert.equal(__test.tileDrawKey(/** @type {WidgetConfig} */ ({ id: 'x', size: '1x1', order: 3 })), __test.tileDrawKey(/** @type {WidgetConfig} */ ({ id: 'x', size: '1x1', order: 0 })));
+  nodeAssert.notEqual(__test.tileDrawKey(/** @type {WidgetConfig} */ ({ size: '1x1' })), __test.tileDrawKey(/** @type {WidgetConfig} */ ({ size: '2x1' })));
+  nodeAssert.notEqual(__test.tileDrawKey(/** @type {WidgetConfig} */ ({ size: '1x1' })), __test.tileDrawKey(/** @type {WidgetConfig} */ ({ size: '1x1', options: { limit: 12 } })));
 });
 
 // --------------------------------------------------------
@@ -5646,9 +6049,9 @@ test('DW p7: eine Terminzeile reicht das Signal der Uebersicht an openEventById 
   Object.defineProperty(globalThis, 'window', { value: { yuvomi: { navigate() {}, showToast() {} }, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) }, configurable: true, writable: true });
   Object.defineProperty(globalThis, '__openEventById', { value: async (id, opts) => { got = { id, opts }; }, configurable: true, writable: true });
   try {
-    const { __test } = await import('../public/pages/dashboard.js');
+    const { __test } = await import('../public/pages/dashboard/index.ts');
     const page = new AbortController();
-    __test.wireLinks(container, () => {}, { user: { id: 1 }, signal: page.signal });
+    __test.wireLinks(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)), () => {}, { user: /** @type {DashboardUser} */ ({ id: 1 }), signal: page.signal });
     nodeAssert.equal(typeof listeners.get('click'), 'function', 'Reichweite: die Terminzeile ist verdrahtet');
     await listeners.get('click')();
     nodeAssert.equal(got?.id, '7', 'der Termin oeffnet ueber der Uebersicht');
@@ -5659,11 +6062,25 @@ test('DW p7: eine Terminzeile reicht das Signal der Uebersicht an openEventById 
       else delete globalThis[name];
     }
   }
-  // Und render() reicht es an beiden Aufrufen herein (Flaeche und Heute-Blatt).
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  const calls = [...src.matchAll(/wireLinks\((?:sheet|container), refreshAfterSheet, \{[^}]*\}\)/g)].map((m) => m[0]);
-  nodeAssert.equal(calls.length, 2, `Reichweite: zwei Aufrufe in render() (${calls.length})`);
-  for (const call of calls) nodeAssert.match(call, /\bsignal\b/, `${call}: ohne Signal leiht das Blatt kein calendar.css`);
+  // Und der Aufbau der Seite reicht es herein: eine Terminzeile in der
+  // gezeichneten Flaeche oeffnet ihr Blatt mit dem Signal der Uebersicht.
+  // (Im Anpassen-Modus - der Geste, die nur das Heute-Blatt neu zeichnet -
+  // oeffnet eine Terminzeile kein Blatt: links.ts navigiert dort, ein Signal
+  // waere wirkungslos.)
+  /** @type {any} */
+  let opened = null;
+  const eventRow = element({ tagName: 'DIV', id: '', dataset: { route: '/calendar?open=9&date=2026-10-23' } });
+  await withStage({ ...OVERVIEW_STAGE, globals: { __openEventById: async (/** @type {string} */ id, /** @type {any} */ opts) => { opened = { id, opts }; } } }, async () => {
+    const { ses, container } = await overviewSession({ steps: ['draw', 'grid'] });
+    container.querySelectorAll = (/** @type {string} */ sel) => (sel === '[data-route]' ? [eventRow] : []);
+    ses.wireDashboardEditMode = () => {};
+    ses.rebuildDashboard([]);
+    const clicks = eventRow.listeners.get('click') ?? [];
+    nodeAssert.equal(clicks.length, 1, 'Reichweite: der Aufbau verdrahtet die Terminzeile');
+    await clicks[0]();
+    nodeAssert.equal(opened?.id, '9', 'der Termin oeffnet ueber der Uebersicht');
+    nodeAssert.equal(opened?.opts?.signal, ses.signal, 'mit dem Signal der Uebersicht - daran haengt das geliehene calendar.css');
+  });
 });
 
 /* U14: eine gestreckte Kachel zeigt weitere geladene Zeilen - dafuer liefert
@@ -5728,7 +6145,7 @@ test('U14: der Server liefert Geburtstage und Ausgabenkategorien ueber die hohe 
 // einer Zeile (wie U13 fuer Kachelzeilen).
 // --------------------------------------------------------
 test('U15: Kennzahlreihe - Spalten und Hoehe aus einer Regel, Name und Notiz ab 768px einzeilig', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   global.window ??= { yuvomi: null };
   const data = {
     birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }],
@@ -5746,7 +6163,7 @@ test('U15: Kennzahlreihe - Spalten und Hoehe aus einer Regel, Name und Notiz ab 
     const subset = Object.fromEntries(keys.map((key) => [key, data[key]]));
     const keep = keys.filter((key) => key !== 'pinnedNotesCount');
     for (const size of ['1x1', '1x2', '2x1', '2x2']) {
-      const html = __test.renderMetricTiles(subset, 'EUR', new Set(), new Set(), size);
+      const html = markupOf(__test.renderMetricTiles(subset, 'EUR', new Set(), new Set(), size));
       const n = (html.match(/class="metric-card metric-card--tile/g) ?? []).length;
       nodeAssert.equal(n, keep.length, `Reichweite: ${keep.length} Kacheln (${size})`);
       const cols = Number(/class="metric-tiles"[^>]*style="--metric-cols: (\d+)"/.exec(html)?.[1]);
@@ -5757,21 +6174,27 @@ test('U15: Kennzahlreihe - Spalten und Hoehe aus einer Regel, Name und Notiz ab 
       nodeAssert.equal(span, Math.ceil((rows * 119 + (rows - 1) * 20) / widgets.TILE_GEOMETRY.unit),
         `${size}, ${n} Kacheln: die Hoehe sind genau ${rows} Kachelreihen`);
       if (rows === 1) nodeAssert.equal(span, card);
+      // Ab 768px stehen so viele Spalten, wie das Modell rechnet - nicht so viele, wie die Breite hergibt.
+      const row = elementOf(overviewMarkup(html), '.metric-tiles');
+      for (const width of [768, 1330, 1440]) {
+        nodeAssert.equal(DASH.value(row, 'grid-template-columns', { env: { viewport: width } }), `repeat(${cols}, minmax(0, 1fr))`,
+          `${width}px, ${size}, ${n} Kacheln: das Stylesheet stellt ${cols} Spalten`);
+      }
+      // Unter 768px rechnet niemand Spuren: dort bleibt die Spaltenzahl der Breite.
+      nodeAssert.match(DASH.value(row, 'grid-template-columns', { env: { viewport: 390 } }) ?? '', /^repeat\(auto-(fit|fill), minmax\(160px, 1fr\)\)$/,
+        `390px, ${size}: mobil bleibt die Spaltenzahl der Breite (Kacheln ab 160px)`);
+      for (const part of ['.metric-card__label', '.metric-card__note']) {
+        for (const el of select(overviewMarkup(html), `.metric-tiles ${part}`)) {
+          for (const width of [768, 1440]) {
+            const value = (/** @type {string} */ prop) => DASH.value(el, prop, { env: { viewport: width } });
+            nodeAssert.ok(value('white-space') === 'nowrap' && value('text-overflow') === 'ellipsis' && value('overflow') === 'hidden',
+              `${width}px: ${part} einzeilig mit Ellipse`);
+          }
+          nodeAssert.notEqual(DASH.value(el, 'white-space', { env: { viewport: 390 } }), 'nowrap', `390px: ${part} bricht um`);
+        }
+      }
     }
   }
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const wide = [...eachRule(css)].filter((rule) => rule.at.some((a) => /min-width:\s*768px/.test(a)));
-  const columns = wide.find((rule) => rule.selector.trim() === '.metric-tiles');
-  nodeAssert.match(columns?.body ?? '', /grid-template-columns:\s*repeat\(var\(--metric-cols\),\s*minmax\(0,\s*1fr\)\)/,
-    'ab 768px stehen so viele Spalten, wie das Modell rechnet - nicht so viele, wie die Breite hergibt');
-  for (const part of ['.metric-card__label', '.metric-card__note']) {
-    const rule = wide.find((r) => r.selector.split(',').map((s) => s.trim()).includes(`.metric-tiles ${part}`));
-    nodeAssert.ok(rule && /white-space:\s*nowrap/.test(rule.body) && /text-overflow:\s*ellipsis/.test(rule.body) && /overflow:\s*hidden/.test(rule.body),
-      `${part}: ab 768px einzeilig mit Ellipse`);
-  }
-  // Unter 768px rechnet niemand Spuren: dort bleibt auto-fit, und Texte brechen.
-  const base = [...eachRule(css)].find((rule) => !rule.at.length && rule.selector.trim() === '.metric-tiles');
-  nodeAssert.match(base.body, /repeat\(auto-fit,\s*minmax\(160px,\s*1fr\)\)/, 'mobil bleibt die Spaltenzahl der Breite');
   // Die Zahl passt weiter per fitMetricLeads - auch wenn sie nur ins Polster
   // der Kachel laeuft (gemessen "-196,14 €" 10px vor der Kante in 158px): die
   // Karte selbst laeuft dann nicht ueber, die Box der Zahl schon.
@@ -5801,23 +6224,42 @@ test('U15: Kennzahlreihe - Spalten und Hoehe aus einer Regel, Name und Notiz ab 
 // zeigte im Browser nach 1x1 -> 2x1 weiter "size=1x1" (zwei statt drei
 // renderWidget-Aufrufe). Eine Kernkachel mit gleichem Markup bleibt stehen.
 // --------------------------------------------------------
+const beforeExtensionGesture = pendingTests.slice();
 test('Review p11 (B4): eine Erweiterungs-Kachel wird nach Groesse oder Option neu eingehaengt, auch bei gleichem Platzhalter', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  await Promise.allSettled(beforeExtensionGesture);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const placeholder = '<div class="widget extension-widget-mount" data-extension-widget-mount="1"></div>';
   nodeAssert.equal(__test.tileBodyChanged({ id: 'demo:hello', size: '2x1' }, placeholder, placeholder), true,
     'Erweiterung: gleicher Platzhalter, trotzdem neu - erst mountExtensionWidgets kennt Groesse und Optionen');
   nodeAssert.equal(__test.tileBodyChanged({ id: 'clock', size: '2x1' }, '<div>a</div>', '<div>a</div>'), false,
     'Kernkachel mit gleichem Markup: nichts neu zu zeichnen');
   nodeAssert.equal(__test.tileBodyChanged({ id: 'clock', size: '2x1' }, '<div>b</div>', '<div>a</div>'), true);
-  // Der echte Aufrufer: patchCustomize entscheidet damit, ob die Kachel neu
-  // gezeichnet und ueber wireFreshTiles (mountExtensionWidgets) verdrahtet wird.
-  const src = withoutBlockComments(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
-  const patch = src.slice(src.indexOf('  function patchCustomize('), src.indexOf('  function wireFreshTiles('));
-  nodeAssert.match(patch, /if \(tileBodyChanged\(w, body, drawnBodies\.get\(w\.id\)\)\) \{[\s\S]{0,400}fresh\.push\(old\);/,
-    'patchCustomize zeichnet neu und gibt die Kachel an wireFreshTiles');
-  nodeAssert.match(patch, /wireFreshTiles\(shell, fresh\.filter/);
-  const wire = src.slice(src.indexOf('  function wireFreshTiles('), src.indexOf('\n  }\n', src.indexOf('  function wireFreshTiles(')));
-  nodeAssert.match(wire, /isExtensionWidget\(el\.dataset\.widgetId\)\) void mountExtensionWidgets\(el, widgetConfig, user\)/);
+  // Der echte Aufrufer: eine Groessen-Geste zeichnet die Erweiterungs-Kachel
+  // neu, haengt sie ueber wireFreshTiles ein, und ihr Modul zeichnet in der
+  // neuen Groesse. Die Uhr daneben bleibt stehen.
+  const { setExtensionModules, getExtensionModules } = await import('../public/utils/extension-widgets.js');
+  const modulesBefore = getExtensionModules();
+  /** @type {string[]} */
+  const drawnAs = [];
+  const entry = `data:text/javascript,${encodeURIComponent('export function renderWidget(mount, opts) { globalThis.__extensionDrawn?.(opts); }')}`;
+  setExtensionModules([{ id: 'demo', enabled: true, status: 'enabled', capabilities: { widgets: [{ id: 'demo:hello', entry, label: 'Hallo' }] } }]);
+  /** @type {string[]} */
+  const log = [];
+  try {
+    await withStage({ ...OVERVIEW_STAGE, globals: { __extensionDrawn: (/** @type {{ size: string }} */ opts) => drawnAs.push(opts.size) } }, async () => {
+      const drawn = /** @type {WidgetConfig[]} */ ([{ id: 'demo:hello', visible: true, order: 0, size: '1x1' }, { id: 'clock', visible: true, order: 1, size: '1x1' }]);
+      const { ses, grid, abort } = await gestureSession(drawn, { widgetConfig: drawn }, log);
+      /** @type {any} */ (globalThis).getComputedStyle = gestureStyle(grid);
+      ses.widgetConfig = drawn.map((w) => (w.id === 'demo:hello' ? { ...w, size: '2x1' } : w));
+      ses.patchCustomize();
+      for (let i = 0; i < 20 && !drawnAs.length; i += 1) await new Promise((resolve) => setImmediate(resolve));
+      nodeAssert.deepEqual(log.filter((e) => e.startsWith('fresh') || e === 'rebuild'), ['fresh demo:hello'], 'die Erweiterung wird neu eingehaengt, die Uhr bleibt stehen, kein Neuaufbau');
+      nodeAssert.deepEqual(drawnAs, ['2x1'], 'das Modul der Erweiterung zeichnet in der neuen Groesse');
+      abort();
+    });
+  } finally {
+    setExtensionModules(modulesBefore);
+  }
 });
 
 // --------------------------------------------------------
@@ -5827,8 +6269,10 @@ test('Review p11 (B4): eine Erweiterungs-Kachel wird nach Groesse oder Option ne
 // "Abbrechen". Wie jeder Kachelinhalt im Anpassen-Modus (wireLinks) steht er
 // dort still - gesperrt, ohne Handler; ausserhalb bleibt er verdrahtet.
 // --------------------------------------------------------
+const beforeFastingModes = pendingTests.slice();
 test('Review p11 (B5): der Fasten-Knopf ist im Anpassen-Modus gesperrt und schreibt nichts', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  await Promise.allSettled(beforeFastingModes);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const make = () => {
     const listeners = [];
     const button = { disabled: false, addEventListener: (type, fn) => listeners.push([type, fn]) };
@@ -5851,11 +6295,33 @@ test('Review p11 (B5): der Fasten-Knopf ist im Anpassen-Modus gesperrt und schre
   nodeAssert.deepEqual(normal.listeners.map(([type]) => type), ['click'], 'ausserhalb startet der Knopf');
   disposeEditing?.();
   disposeNormal?.();
-  // Beide Aufrufer reichen den Modus durch: der Aufbau und die Geste im Anpassen-Modus.
-  const src = withoutBlockComments(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
-  const calls = src.match(/wireFastingWidget\(container, refreshAfterSheet, data\.fasting, signal(?:, \{ editing: isCustomizing \})?\)/g) ?? [];
-  nodeAssert.equal(calls.length, 2, 'Reichweite: zwei Aufrufer');
-  nodeAssert.ok(calls.every((call) => call.includes('editing: isCustomizing')), `jeder Aufrufer nennt den Modus: ${calls.join(' | ')}`);
+  // Beide Aufrufer reichen den Modus durch: der Aufbau und die neu gezeichnete
+  // Kachel nach einer Geste im Anpassen-Modus (wireFreshTiles).
+  await withStage(OVERVIEW_STAGE, async () => {
+    /** @param {boolean} isCustomizing */
+    const session = async (isCustomizing) => {
+      const tile = make();
+      const run = await overviewSession({ steps: ['draw', 'grid', 'customize'], isCustomizing, data: { fasting: { active: null } } });
+      const find = run.container.querySelector;
+      run.container.querySelector = (/** @type {string} */ sel) => (sel === '.fasting-widget' ? tile.container.querySelector(sel) : find(sel));
+      run.ses.wireDashboardEditMode = () => {};
+      return { ...run, tile };
+    };
+    for (const isCustomizing of [true, false]) {
+      const built = await session(isCustomizing);
+      built.ses.rebuildDashboard([]);
+      nodeAssert.equal(built.tile.button.disabled, isCustomizing, `Aufbau (${isCustomizing ? 'Anpassen' : 'normal'}): gesperrt nur im Anpassen-Modus`);
+      nodeAssert.equal(built.tile.listeners.length, isCustomizing ? 0 : 1, `Aufbau (${isCustomizing ? 'Anpassen' : 'normal'}): ein Handler nur ausserhalb`);
+      built.ses.disposeFastingClock?.();
+      built.abort();
+    }
+    const gesture = await session(true);
+    gesture.ses.wireFreshTiles(gesture.shell, [element({ dataset: { widgetId: 'fasting' } })]);
+    nodeAssert.equal(gesture.tile.button.disabled, true, 'neu gezeichnete Kachel im Anpassen-Modus: gesperrt');
+    nodeAssert.equal(gesture.tile.listeners.length, 0, 'und ohne Handler');
+    gesture.ses.disposeFastingClock?.();
+    gesture.abort();
+  });
 });
 
 // --------------------------------------------------------
@@ -5865,7 +6331,7 @@ test('Review p11 (B5): der Fasten-Knopf ist im Anpassen-Modus gesperrt und schre
 // ohne Spannen (gemessen Notizen 1x2 546 statt 612px, Listen kurz).
 // --------------------------------------------------------
 test('Review p11 (B6): das Raster nennt seine Buehne, und ein Wechsel baut neu - auch ohne Heute-Blatt', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const run = (tileStage) => {
     const listeners = {};
     const frames = [];
@@ -5877,7 +6343,7 @@ test('Review p11 (B6): das Raster nennt seine Buehne, und ein Wechsel baut neu -
       document: { querySelector: (sel) => (sel === '#dashboard-widget-grid' ? grid : null) },
     };
     const calls = [];
-    __test.createPhoneProgramFit(win, new AbortController().signal, (crossed) => calls.push(crossed));
+    __test.createPhoneProgramFit(/** @type {Window} */ (/** @type {unknown} */ (win)), new AbortController().signal, (crossed) => calls.push(crossed));
     listeners.resize();
     frames[0]();
     return calls;
@@ -5886,7 +6352,7 @@ test('Review p11 (B6): das Raster nennt seine Buehne, und ein Wechsel baut neu -
   nodeAssert.deepEqual(run('phone'), [true], 'am Telefon gezeichnet, jetzt breit: neu bauen');
   nodeAssert.deepEqual(run('wide'), [false], 'dieselbe Buehne: nur nachmessen');
   // Das Raster traegt die Buehne, fuer die es gezeichnet ist.
-  const html = __test.renderDashboardLayout([{ id: 'clock', visible: true, order: 0, size: '1x1' }], {}, null, 'EUR');
+  const html = markupOf(__test.renderDashboardLayout([{ id: 'clock', visible: true, order: 0, size: '1x1' }], {}, null, 'EUR'));
   nodeAssert.match(html, /id="dashboard-widget-grid"[^>]*data-tile-stage="wide"/);
 });
 
@@ -5898,7 +6364,7 @@ test('Review p11 (B6): das Raster nennt seine Buehne, und ein Wechsel baut neu -
 // trugen (~128px leer unter der letzten Karte).
 // --------------------------------------------------------
 test('Review p11: die Notizkachel rechnet Kategorien nur in den Groessen ein, in denen dashboard.css sie zeigt', async () => {
-  const { __test } = await import('../public/pages/dashboard.js');
+  const { __test } = await import('../public/pages/dashboard/index.ts');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   const hidden = new Set();
   for (const rule of eachRule(css)) {
@@ -5951,7 +6417,7 @@ test('Review p11: ein Anlegen-Blatt, das erst nach dem Verlassen der Uebersicht 
   const origError = console.error;
   console.error = () => {};
   try {
-    const { __test: dash } = await import('../public/pages/dashboard.js');
+    const { __test: dash } = await import('../public/pages/dashboard/index.ts');
     // Gegenprobe: steht die Uebersicht noch, nimmt das Anlegen den Weg ins Modul.
     page = null;
     await dash.openNewTarget('/notes', { signal: new AbortController().signal });
@@ -5975,43 +6441,48 @@ test('Review p11: ein Anlegen-Blatt, das erst nach dem Verlassen der Uebersicht 
 // patchCustomize die bare phone-cfg las, der Aufbau aber die merged cfg.
 // Der Pruefer bat um einen Test, der eine Geste im Telefon-Modus ausfuehrt.
 // --------------------------------------------------------
+/* Im Telefon-Anpassen-Modus liest eine Geste dieselbe Anordnung wie der
+ * Aufbau: Telefon-Sichtbarkeit und -Reihenfolge, Groessen und Optionen vom
+ * Desktop (mergePhoneDisplayCfg). Las sie die blanke Telefon-Anordnung, sah
+ * tileDrawKey bei jeder Geste eine Aenderung und zeichnete jede Kachel neu
+ * (#1115 Blocker); und eine neu eingeblendete Kachel zeigt dort keine
+ * Groessen-Auswahl. Der Pruefer bat um einen Test, der eine Geste im
+ * Telefon-Modus ausfuehrt. */
+const beforePhoneGesture = pendingTests.slice();
 test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus mergePhoneDisplayCfg', async () => {
-  const src = withoutBlockComments(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
-  const start = src.indexOf('  function patchCustomize(');
-  nodeAssert.ok(start > -1, 'patchCustomize nicht gefunden');
-  const end = src.indexOf('\n  }\n', start);
-  const patch = src.slice(start, end);
+  await Promise.allSettled(beforePhoneGesture);
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const desktop = /** @type {WidgetConfig[]} */ ([
+    { id: 'tasks', visible: true, order: 0, size: '2x2', options: { limit: 4 } },
+    { id: 'calendar', visible: true, order: 1, size: '1x1' },
+  ]);
+  const phoneBefore = /** @type {WidgetConfig[]} */ ([{ id: 'tasks', visible: false, order: 0 }, { id: 'calendar', visible: true, order: 1 }]);
+  const drawn = __test.mergePhoneDisplayCfg(desktop, phoneBefore).filter((w) => w.visible);
+  /** @type {string[]} */
+  const log = [];
+  await withStage(OVERVIEW_STAGE, async () => {
+    const { ses, grid, abort } = await gestureSession(drawn, { desktopWidgetConfig: desktop, widgetConfig: phoneBefore }, log);
+    /** @type {any} */ (globalThis).getComputedStyle = gestureStyle(grid);
+    // Die Geste: Aufgaben einblenden, in der Telefon-Anordnung.
+    ses.widgetConfig = phoneBefore.map((w) => ({ ...w, visible: true }));
+    ses.patchCustomize();
+    nodeAssert.deepEqual(log.filter((e) => e.startsWith('fresh') || e === 'rebuild'), ['fresh tasks'],
+      'nur die eingeblendete Kachel ist neu - der Kalender bleibt stehen, ohne Neuaufbau');
+    const tasks = grid.children.find((/** @type {any} */ el) => el.dataset.widgetId === 'tasks');
+    nodeAssert.ok(tasks, 'Reichweite: die Aufgaben stehen im Raster');
+    nodeAssert.ok(tasks.classList.contains('widget-size--2x2'), 'mit der Groesse vom Desktop');
+    nodeAssert.doesNotMatch(tasks.outerHTML, /widget-edit-controls__size/, 'und ohne Groessen-Auswahl (Telefon-Anpassen)');
+    abort();
+  });
 
-  // phoneCustomize muss aus desktopWidgetConfig abgeleitet werden.
-  nodeAssert.match(
-    patch,
-    /const phoneCustomize\s*=\s*desktopWidgetConfig\s*!==\s*null/,
-    'patchCustomize: const phoneCustomize = desktopWidgetConfig !== null fehlt',
-  );
-
-  // cfg muss im Telefon-Modus mergePhoneDisplayCfg verwenden.
-  nodeAssert.match(
-    patch,
-    /const cfg\s*=\s*phoneCustomize\s*\?\s*mergePhoneDisplayCfg\(\s*desktopWidgetConfig\s*,\s*widgetConfig\s*\)\s*:\s*widgetConfig/,
-    'patchCustomize: cfg = phoneCustomize ? mergePhoneDisplayCfg(...) : widgetConfig fehlt',
-  );
-
-  // renderWidgetWrapper muss phoneCustomize erhalten.
-  nodeAssert.match(
-    patch,
-    /renderWidgetWrapper\([^)]*phoneCustomize[^)]*\)/,
-    'patchCustomize: renderWidgetWrapper bekommt kein phoneCustomize',
-  );
-
-  // Geste im Telefon-Modus: renderDashboardLayout mit phoneCustomize: true erzeugt
+  // Der Aufbau im Telefon-Modus: renderDashboardLayout mit phoneCustomize: true erzeugt
   // keine Groessen-Selektor-Buttons (sie sind im Telefon-Anpassen-Modus verborgen).
-  const { __test } = await import('../public/pages/dashboard.js');
   const cfg = [
     { id: 'tasks', visible: true, order: 0, size: '2x2' },
     { id: 'calendar', visible: true, order: 1, size: '1x1' },
   ];
-  const desktopHtml = __test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: false });
-  const phoneHtml   = __test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: true });
+  const desktopHtml = markupOf(__test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: false }));
+  const phoneHtml   = markupOf(__test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: true }));
 
   nodeAssert.match(desktopHtml, /widget-edit-controls__size/,
     'Desktop-Anpassen: Groessen-Selektor muss sichtbar sein');
@@ -6020,14 +6491,200 @@ test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus 
 
   // Die merged cfg entspricht dem, was patchCustomize berechnen wuerde:
   // desktop-Groessen werden beibehalten, Sichtbarkeit kommt aus der phone-cfg.
-  const phoneCfg = [
+  const phoneCfg = /** @type {WidgetConfig[]} */ ([
     { id: 'tasks', visible: false, order: 0 },
     { id: 'calendar', visible: true, order: 1 },
-  ];
+  ]);
   const merged = __test.mergePhoneDisplayCfg(cfg, phoneCfg);
   nodeAssert.equal(merged.find((w) => w.id === 'tasks')?.visible, false, 'merged cfg: tasks-Sichtbarkeit aus phone-cfg');
   nodeAssert.equal(merged.find((w) => w.id === 'tasks')?.size, '2x2', 'merged cfg: tasks-Groesse aus desktop-cfg');
   nodeAssert.equal(merged.find((w) => w.id === 'calendar')?.visible, true, 'merged cfg: calendar-Sichtbarkeit aus phone-cfg');
+});
+
+// --------------------------------------------------------
+// Kalendertag der Route: der des Haushalts, nie der UTC-Tag
+// --------------------------------------------------------
+/* Die Dashboard-Route vergleicht Werte, die der Nutzer als Kalendertag
+ * eingegeben hat (Mahlzeitendatum, Faelligkeit, Budget-Monat), mit "heute".
+ * Bis 2026-08-18 zog sie dieses "heute" zum Teil aus `toISOString()`, also
+ * den UTC-Tag: oestlich von UTC lieferte das Dashboard in den fruehen
+ * Morgenstunden die Mahlzeiten des VORTAGS, westlich davon am spaeten Abend
+ * die von morgen, und am Monatsersten den falschen Budget-Monat. Die CI laeuft
+ * in UTC, wo beide Tage immer gleich sind - der Fehler war dort unsichtbar.
+ *
+ * Hier stehen Uhr und Haushaltszone deshalb fest, auf beiden Seiten der
+ * Datumsgrenze: 01:30 in Berlin ist schon der 1. April (UTC noch der 31.
+ * Maerz), 20:00 in Los Angeles noch der 31. Maerz (UTC schon der 1. April).
+ * Der Fall faelscht `Date` und die Zone der geteilten Datenbank und laeuft
+ * darum nach allen anderen. */
+const beforeRouteDay = pendingTests.slice();
+test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async () => {
+  await Promise.allSettled(beforeRouteDay);
+  const { mock } = await import('node:test');
+  const { get } = await import('../server/db.js');
+  const { createCalendarApp } = await import('./calendar-app.js');
+  const routeDb = get();
+  const zoneBefore = routeDb.prepare("SELECT value FROM sync_config WHERE key = 'household_timezone'").get();
+  const setZone = (/** @type {string} */ zone) => routeDb.prepare(`
+    INSERT INTO sync_config (key, value) VALUES ('household_timezone', ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(zone);
+  const userId = Number(routeDb.prepare(`INSERT INTO users (username, display_name, password_hash, avatar_color, role)
+    VALUES ('dashboard-day-admin', 'Tag', 'x', '#007AFF', 'admin')`).run().lastInsertRowid);
+  for (const [date, title] of [['2026-03-31', 'Mahlzeit 31. Maerz'], ['2026-04-01', 'Mahlzeit 1. April']]) {
+    routeDb.prepare("INSERT INTO meals (date, meal_type, title, created_by) VALUES (?, 'dinner', ?, ?)").run(date, title, userId);
+  }
+  const app = await createCalendarApp({
+    mount: ['dashboard'],
+    auth: (/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
+      req.authUserId = userId;
+      req.authRole = 'admin';
+      req.session = { userId, role: 'admin' };
+      next();
+    },
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  try {
+    for (const { zone, at, day, month } of [
+      { zone: 'Europe/Berlin', at: '2026-03-31T23:30:00Z', day: '1. April', month: '2026-04' },
+      { zone: 'America/Los_Angeles', at: '2026-04-01T03:00:00Z', day: '31. Maerz', month: '2026-03' },
+    ]) {
+      setZone(zone);
+      mock.timers.enable({ apis: ['Date'], now: new Date(at) });
+      try {
+        const body = await (await fetch(`http://127.0.0.1:${server.address().port}/api/v1/dashboard/`)).json();
+        const meals = (body.todayMeals ?? []).map((/** @type {{ title: string }} */ m) => m.title).filter((/** @type {string} */ t) => t.startsWith('Mahlzeit '));
+        nodeAssert.deepEqual(meals, [`Mahlzeit ${day}`], `${zone}, ${at}: heute ist der ${day} des Haushalts`);
+        nodeAssert.equal(body.budget?.month, month, `${zone}, ${at}: der Budget-Monat ist der des Haushalts`);
+      } finally {
+        mock.timers.reset();
+      }
+    }
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    routeDb.prepare('DELETE FROM meals WHERE created_by = ?').run(userId);
+    routeDb.prepare('DELETE FROM users WHERE id = ?').run(userId);
+    if (zoneBefore) setZone(zoneBefore.value);
+    else routeDb.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
+  }
+});
+
+test('2c: draw() setzt eine Vorlage an jede der fuenf Stellen, wie insertAdjacentHTML den String', async () => {
+  const { draw } = await import('../public/utils/lit-draw.ts');
+  const { html } = await import('lit-html');
+  const cases = /** @type {const} */ ([
+    ['replace', '<i></i><b>neu</b>'],
+    ['beforebegin', '<b>neu</b><p><i></i></p>'],
+    ['afterbegin', '<p><b>neu</b><i></i></p>'],
+    ['beforeend', '<p><i></i><b>neu</b></p>'],
+    ['afterend', '<p><i></i></p><b>neu</b>'],
+  ]);
+  for (const [position, expected] of cases) {
+    const holder = litDocument.createElement('div');
+    holder.insertAdjacentHTML('afterbegin', '<p><i></i></p>');
+    const target = /** @type {Element} */ (/** @type {unknown} */ (holder.firstElementChild));
+    draw(target, html`<b>${'neu'}</b>`, position);
+    const drawn = position === 'replace' ? nodesMarkup([...target.childNodes]) : nodesMarkup([...holder.childNodes]);
+    nodeAssert.equal(drawn, position === 'replace' ? '<b>neu</b>' : expected, `draw(…, '${position}')`);
+  }
+});
+
+test('2c: sameMarkup() vergleicht wie vorher die Strings - gleiche Stelle, gleiche Werte', async () => {
+  const { foreign, sameMarkup } = await import('../public/utils/lit-draw.ts');
+  const { html } = await import('lit-html');
+  const tile = (/** @type {unknown} */ v) => html`<b>${v}</b>`;
+  const other = (/** @type {unknown} */ v) => html`<i>${v}</i>`;
+  nodeAssert.ok(sameMarkup(tile('a'), tile('a')), 'dieselbe Vorlage, dieselben Werte');
+  nodeAssert.ok(!sameMarkup(tile('a'), tile('b')), 'andere Werte zeichnen anders');
+  nodeAssert.ok(!sameMarkup(tile('a'), other('a')), 'andere Vorlage zeichnet anders');
+  nodeAssert.ok(sameMarkup([tile('a'), tile(foreign('<s></s>'))], [tile('a'), tile(foreign('<s></s>'))]), 'Listen und fremdes Markup elementweise');
+  nodeAssert.ok(!sameMarkup(tile(foreign('<s></s>')), tile(foreign('<u></u>'))), 'anderes fremdes Markup');
+  nodeAssert.ok(!sameMarkup([tile('a')], [tile('a'), tile('a')]), 'andere Laenge');
+  nodeAssert.ok(sameMarkup('<p></p>', '<p></p>') && !sameMarkup('<p></p>', tile('p')), 'Strings wie bisher');
+});
+
+test('2c: fieldDefault() setzt das value-ATTRIBUT eines Feldes wie vorher der Markup-String', async () => {
+  // `value=${x}` auf einem <input> verbietet LIT-BINDING (lit setzt dort spaeter
+  // die Eigenschaft nicht nach). Der Optionen-Dialog braucht aber nur den
+  // Vorgabewert eines frisch gezeichneten Feldes: das Attribut, maskiert wie
+  // jedes Attribut, und `form.reset()` kehrt dorthin zurueck.
+  const { fieldDefault } = await import('../public/utils/lit-draw.ts');
+  const { html } = await import('lit-html');
+  nodeAssert.equal(markupOf(html`<input type="number" ${fieldDefault('5')}>`), '<input type="number" value="5">');
+  nodeAssert.equal(markupOf(html`<input type="text" ${fieldDefault('a"&<b')}>`), '<input type="text" value="a&quot;&amp;<b">',
+    'als Attribut maskiert, nicht als Markup gelesen');
+  nodeAssert.throws(() => markupOf(html`<p>${fieldDefault('5')}</p>`), /belongs on an element/, 'nur an einem Element');
+});
+
+/* 2c: EINE UNVERAENDERTE KACHEL WIRD NICHT NEU GEZEICHNET. Die Seite vergleicht
+ * zwei Renderings mit `sameMarkup` (markup.ts) - wie vorher zwei Strings. Das
+ * haelt nur, solange jede Vorlage nur Primitive, Vorlagen, Listen, `nothing`
+ * und Direktiven mit primitiven Argumenten traegt: ein frisches Objekt je
+ * Aufruf meldete jede Kachel als geaendert. Jede Kachel mit Zeilen, nicht nur
+ * im Leerzustand. */
+test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup), bei anderen nicht', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const { sameMarkup } = await import('../public/utils/lit-draw.ts');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });
+  setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
+  try {
+    /** @type {<T>(n: number, f: (i: number) => T) => T[]} */
+    const items = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+    const soon = (/** @type {number} */ h) => new Date(Date.now() + h * 3600e3).toISOString();
+    const users = items(3, (i) => ({ id: i + 1, display_name: `U${i}`, avatar_color: '#336699', avatar_data: i === 0 ? 'data:image/png;base64,AAAA' : null }));
+    const makeData = (title = 'T') => ({
+      users,
+      urgentTasks: items(4, (i) => ({ id: i + 1, title: `${title}${i}`, priority: i ? 'high' : 'none', status: i === 2 ? 'in_progress' : 'open', due_date: null, assigned_users: [{ id: 1, display_name: 'U0', color: '#336699' }] })), openTaskCount: 9,
+      upcomingEvents: items(4, (i) => ({ id: i + 1, title: `E${i}`, start_datetime: soon(i + 2), end_datetime: soon(i + 3), location: 'Ort', assigned_users: [] })),
+      weekEvents: items(2, (i) => ({ id: i + 1, title: `W${i}`, start_datetime: soon(i + 2), color: '#112233' })),
+      birthdays: items(4, (i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01', next_age: 30, family_user_color: i ? null : '#336699', photo_data: i === 1 ? 'data:image/png;base64,AAAA' : null })), birthdayTotal: 6,
+      countdowns: items(3, (i) => ({ id: i + 1, source: (/** @type {const} */ (['event', 'task', 'document']))[i], title: `C${i}`, date: '2027-01-01', days_until: 10 + i, person_name: i ? 'Anna' : null })), countdownTotal: 5,
+      budget: { entryCount: 4, income: 3000, expenses: 1200, balance: 1800, topExpenses: items(4, (i) => ({ category: `c${i}`, amount: 100 - i })) },
+      rewards: { view: 'approver', me: 1, standings: items(3, (i) => ({ id: 20 + i, display_name: `K${i}`, balance: i ? 5 : -2 })), catalog: [{ name: 'Kino', cost: 10, is_active: 1 }], pending: 1 },
+      health: { hasMeds: true, dosesTotal: 3, dosesTaken: 1, lowStockCount: 1, nextDose: { time: '20:00', name: 'D3' } },
+      cycle: { periods: [{ start_date: '2026-08-29', end_date: '2026-09-02' }], settings: {} },
+      fasting: { settings: { clock_mode: 'auto', zone_mode: 'timer' }, active: null, lastCompleted: null },
+      nutrition: { target: { energy: 2000, protein: 80 }, totals: { energy: 900, protein: 30 }, entryCount: 3 },
+      housekeeping: { configured: true, present: true, workerName: 'Maria', presentSince: soon(-1), unpaidAmount: 40, visitsThisMonth: 3 },
+      schedule: { hasTypes: true, entries: items(3, (i) => ({ user_id: i + 1, shift_type: i ? { name: 'Frueh', color: '#ff0000', icon: 'sun' } : null, source: i === 2 ? 'extra' : undefined })) },
+      waste: { items: items(4, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i, color: '#00ff00', icon: 'trash' }, next: i ? { date_key: `2027-01-0${i}`, moved: i === 1, coalesced: i === 2, origins: [{ kind: 'schedule', original_date: '2026-12-31' }], deep_link: `?type=${i + 1}` } : null })), needsRefresh: true },
+      pantryExpiring: { items: items(4, (i) => ({ name: `P${i}`, quantity: 1, unit: 'pcs', days_left: i - 1, location_name: 'fridge' })), total: 6 },
+      todayMeals: [{ meal_type: 'lunch', recipe_id: 3, title: 'Suppe', recipe_has_image: true, cook_user_id: 1, cook_name: 'U0' }],
+      pinnedNotes: items(4, (i) => ({ id: i + 1, title: `N${i}`, content: 'x', color: i ? '#FFEB3B' : null, categories: [{ name: 'Haus' }] })), notesTotal: 6,
+      shoppingLists: [{ id: 1, name: 'Markt', open_count: 9, total_count: 12, items: items(3, (i) => ({ name: `A${i}`, quantity: i ? '2' : null })) }], shoppingOpenCount: 9, shoppingOpenLists: 2,
+      quicklinks: [{ name: 'Jellyfin', url: 'https://media.example', icon_data: 'data:image/png;base64,AAAA' }, { name: 'NAS', url: 'http://nas.local', icon_name: 'server', color: '#123456', visibility: 'private' }, { name: 'Wiki', url: 'https://wiki.example' }],
+      memberTodayTasks: [{ user_id: 1, open_count: 2 }], tasksDoneToday: 1, familyStatuses: [{ user_id: 2, state: 'away', note: 'Arzt' }],
+    });
+    const data = makeData();
+    const ids = Object.keys(__test.dashboardTileRenderers([], /** @type {any} */ (data), null, 'EUR'));
+    // Die Kennzahlreihe zeigt nur, was keine eigene Kachel hat: sie bekommt ihr eigenes Raster.
+    const cfgFor = (/** @type {string} */ id) => (id === 'metrics' ? [{ id, visible: true, order: 0, size: '2x1' }] : ids.map((w, i) => ({ id: w, visible: true, order: i, size: '1x1' })));
+    /** @type {string[]} */
+    const filled = [];
+    for (const id of ids) {
+      const r = __test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfgFor(id)), /** @type {any} */ (data), null, 'EUR')[id];
+      for (const size of ['1x1', '1x2', '2x1']) {
+        nodeAssert.ok(sameMarkup(r(size, {}), r(size, {})), `${id} ${size}: zwei Aufrufe, dieselbe Vorlage`);
+      }
+      const drawn = markupOf(r('1x2', {}));
+      if (drawn && !/widget__empty/.test(drawn)) filled.push(id);
+    }
+    // Reichweite: jede Kachel mit Daten zeigt Inhalt, nicht den Leerzustand.
+    nodeAssert.deepEqual(ids.filter((id) => !filled.includes(id) && id !== 'weather'), [], 'jede Kachel zeichnet Zeilen');
+    // Und der Vergleich schweigt nicht: andere Daten, andere Vorlage.
+    const other = makeData('X');
+    const cfg = /** @type {WidgetConfig[]} */ (cfgFor('tasks'));
+    nodeAssert.ok(!sameMarkup(__test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x2', {}),
+      __test.dashboardTileRenderers(cfg, /** @type {any} */ (other), null, 'EUR').tasks('1x2', {})), 'ein anderer Aufgabentitel zeichnet anders');
+    nodeAssert.ok(!sameMarkup(__test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x1', {}),
+      __test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x2', {})), 'eine andere Groesse zeichnet anders');
+  } finally {
+    clearPermissions();
+    if (savedWindow) Object.defineProperty(globalThis, 'window', savedWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
 });
 
 await Promise.all(pendingTests);

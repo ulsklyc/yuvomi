@@ -6,7 +6,7 @@
 
 import { t, formatDateInput, parseDateInput, isDateInputValid } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { hasExplicitZone, isValidTimeZone, wallTimeValue } from '/utils/timezone.js';
+import { hasExplicitZone, isValidTimeZone, wallTimeValue } from '/shared/timezone.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 
 const FREQ_OPTIONS = () => [
@@ -108,7 +108,7 @@ function untilDayOf(value, { seriesZone = null, seriesStart = null } = {}) {
  * der Sync trug den Verlust zurück in den Fremdkalender (#756). Der Server
  * macht dasselbe seit jeher (`server/services/recurrence.js`).
  *
- * @param {string|null} rule - z.B. "FREQ=WEEKLY;BYDAY=MO,TH;INTERVAL=2;COUNT=10"
+ * @param {string|null|undefined} rule - z.B. "FREQ=WEEKLY;BYDAY=MO,TH;INTERVAL=2;COUNT=10"
  * @param {{ seriesZone?: string|null, seriesStart?: string|null }} [series]
  *        Zone und Start der Serie, fuer ein UNTIL mit Uhrzeit (`untilDayOf`).
  * @returns {{ freq: string, interval: number, byday: string[], until: string, count: number|null }}
@@ -222,6 +222,10 @@ function canShowConcreteMonthEnd(rule, firstDate) {
   return !until || until >= firstDate;
 }
 
+/**
+ * @param {string|null|undefined} startDate
+ * @param {{ expandsFromStart?: boolean, rule?: string|null }} [opts]
+ */
 export function monthEndHintText(startDate, { expandsFromStart = false, rule = null } = {}) {
   if (!expandsFromStart) return t('rrule.lastDayOfMonthHintNext');
 
@@ -264,7 +268,29 @@ export function monthEndHintText(startDate, { expandsFromStart = false, rule = n
   });
 }
 
-export function renderRRuleFields(prefix, existingRule, opts = {}) {
+/**
+ * @typedef {object} RRuleFieldOptions
+ * @property {boolean} expandsFromStart Pflicht, nie weggelassen (#960): rechnet
+ *   das Modul die Regel vom Startdatum aus (Kalender, true) oder schreibt es ein
+ *   einzelnes Datum fort (Aufgaben, false)? Davon haengt der Hinweis zum
+ *   Monatsletzten ab, und ein neues Modul soll die Frage beantworten, statt den
+ *   falschen Hinweis still zu erben. Der Typ haelt das: ein Aufrufer ohne
+ *   Antwort ist ein Fehler in `npm run typecheck`.
+ * @property {boolean} [allowCount] "endet nach N Malen" anbieten
+ * @property {boolean} [allowFromCompletion] "ab Erledigung" anbieten
+ * @property {boolean} [fromCompletion] "ab Erledigung" ist gewaehlt
+ * @property {string|null} [startDate] Tagesschluessel des Starts, vom Aufrufer
+ *   geliefert; das Widget kennt keine Feld-IDs des Moduls
+ * @property {string|null} [seriesZone] Zone der Serie (#1974)
+ * @property {string|null} [seriesStart] Start der Serie (#1974)
+ */
+
+/**
+ * @param {string} prefix ID-Prefix
+ * @param {string|null|undefined} existingRule
+ * @param {RRuleFieldOptions} opts
+ */
+export function renderRRuleFields(prefix, existingRule, opts) {
   const allowCount = !!opts.allowCount;
   // NICHT AN `allowCount` GEHAENGT, obwohl beide heute denselben Wert haben.
   // Sie beantworten verschiedene Fragen: `allowCount` fragt, ob "endet nach N
@@ -449,7 +475,7 @@ export function intervalUnitLabel(unit, count = 1) {
  * im Bearbeitungsformular zu sehen - man musste den Termin öffnen, um eine
  * Leseinformation zu bekommen.
  *
- * @param {string|null} rule
+ * @param {string|null|undefined} rule
  * @param {{ fromCompletion?: boolean, seriesZone?: string|null, seriesStart?: string|null }} [opts]
  *        Der Anker steht nicht in der
  *        RRULE (RFC 5545 kennt ihn nicht) und muss deshalb hier hereingereicht
@@ -502,8 +528,8 @@ export function describeRRule(rule, opts = {}) {
  * „Wiederholungsregel" besitzt - Kalender und Aufgaben bauten die Zeile sonst
  * beide selbst, wortgleich bis auf die Entität.
  *
- * @param {string|null} rule
- * @param {{ fromCompletion?: boolean }} [opts] siehe describeRRule
+ * @param {string|null|undefined} rule
+ * @param {Parameters<typeof describeRRule>[1]} [opts] siehe describeRRule
  * @returns {{icon: string, label: string, value: string}}
  */
 export function recurrenceRow(rule, opts = {}) {

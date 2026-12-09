@@ -1480,13 +1480,16 @@ test(
 // Zehnte Runde #1431
 // ---------------------------------------------------------------------------
 
-test('#1431 ICS, Feiertage, Rezepte, Abfall und Medikamente beginnen waehrend eines Restores nicht', async () => {
+test('#1431 ICS, Feiertage, Rezepte, Abfall, Medikamente, Erinnerungen, Ausgaben und Taschengeld beginnen waehrend eines Restores nicht', async () => {
   const state = await import('../server/utils/restore-state.js');
   const ics = await import('../server/services/ics-subscription.js');
   const holidays = await import('../server/services/holidays.js');
   const recipes = await import('../server/services/recipe-provider-sync.js');
   const waste = await import('../server/services/waste-source-scheduler.js');
   const medication = await import('../server/services/medication-scheduler.js');
+  const push = await import('../server/services/push-scheduler.js');
+  const split = await import('../server/services/split-expenses-scheduler.js');
+  const reward = await import('../server/services/reward-money-scheduler.js');
   const skipped = { success: false, skipped: 'restore_in_progress' };
   state.setRestoreRunning(true);
   try {
@@ -1495,7 +1498,10 @@ test('#1431 ICS, Feiertage, Rezepte, Abfall und Medikamente beginnen waehrend ei
     assert.deepEqual(await recipes.sync(), skipped, 'Rezept-Anbieter');
     assert.deepEqual(await recipes.syncOne(1), skipped, 'ein Rezept-Konto');
     assert.deepEqual(await waste.runDueWasteSourceRefreshes(), skipped, 'Abfall-Quellen');
-    assert.deepEqual(await medication.processDueMedications(), skipped, 'Medikamente');
+    assert.deepEqual(await medication.runDueMedications(), skipped, 'Medikamente');
+    assert.deepEqual(await push.runDuePushes(), skipped, 'Erinnerungen');
+    assert.deepEqual(await split.runDueRecurringExpenses(), skipped, 'wiederkehrende Ausgaben');
+    assert.deepEqual(await reward.runDueAllowances(), skipped, 'Taschengeld');
   } finally {
     state.setRestoreRunning(false);
   }
@@ -1796,9 +1802,19 @@ test('#1441 ein Handler, der nach dem Abbruch des Clients nie endet, haelt den R
   }
 });
 
-test('#1441 alle vier Anbieter-Callbacks laufen durch refuseWhileRestoring und werden damit abgewartet', () => {
+test('#1441 alle vier Anbieter-Callbacks laufen durch refuseWhileRestoring und werden damit abgewartet', async () => {
+  // Der OIDC-Callback am laufenden Router: die Route im Stack der Fassade
+  // server/auth.js traegt dieselbe Funktion aus restore-gate.js, vor ihrem
+  // Handler (Abschnitt G zerlegt auth.js, der Router bleibt derselbe).
+  process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'restore-swap-secret';
+  const { router } = await import('../server/auth.js');
+  const { refuseWhileRestoring } = await import('../server/middleware/restore-gate.js');
+  const layer = router.stack.find((/** @type {any} */ l) => l.route?.path === '/oidc/callback' && l.route.methods.get);
+  assert.ok(layer, 'GET /oidc/callback fehlt im Auth-Router');
+  const handlers = layer.route.stack.map((/** @type {any} */ l) => l.handle);
+  const gate = handlers.indexOf(refuseWhileRestoring);
+  assert.ok(gate >= 0 && gate < handlers.length - 1, 'GET /oidc/callback laeuft nicht durch refuseWhileRestoring');
   const callbacks = [
-    ['../server/auth.js', "router.get('/oidc/callback', refuseWhileRestoring,"],
     ['../server/routes/calendar/google.js', "router.get('/google/callback', refuseWhileRestoring,"],
     ['../server/routes/calendar/outlook.js', "router.get('/outlook/callback', refuseWhileRestoring,"],
     ['../server/routes/document-storage-google-drive.js', "router.get('/callback', requireAdmin, refuseWhileRestoring,"],

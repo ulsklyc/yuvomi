@@ -68,7 +68,9 @@ const CAL_TOGETHER = 'https://dav.example/together/';
 const CAL_BEN = 'https://dav.example/ben/';
 const UID = 'dentist@example.org';
 
-/** @type {number} */ let OWNER; /** @type {number} */ let ANNA; /** @type {number} */ let BEN;
+/** @type {number} */ let OWNER;
+/** @type {number} */ let ANNA;
+/** @type {number} */ let BEN;
 /** @type {number} */ let CHRIS; /** @type {number} */ let STAFF;
 
 function addUser(username, color = '#123456') {
@@ -271,30 +273,47 @@ describe('Erinnerungslisten (#1221)', () => {
 
   it('a new task from a list gets its default people; a known one keeps its assignment', () => {
     const { accountId, selId } = list();
-    reminders.updateReminderSelection(accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [BEN, ANNA] });
+    reminders.updateReminderSelection(db, accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [BEN, ANNA] });
     assert.deepEqual(da.readDefaultAssignees(db, 'reminderList', selId), [BEN, ANNA]);
     const todo = { uid: 'todo-1', summary: 'Muell', description: null, tags: [] };
-    const taskId = Number(reminders.upsertTask(todo, accountId, OWNER, null, { defaultAssignees: [BEN, ANNA] }));
+    const taskId = Number(reminders.upsertTask(db, todo, accountId, OWNER, null, { defaultAssignees: [BEN, ANNA] }));
     assert.deepEqual(taskAssignees(taskId), sorted([ANNA, BEN]));
     assert.equal(db.prepare('SELECT assigned_to FROM tasks WHERE id = ?').get(taskId).assigned_to, BEN);
     // Von Hand geleert: der naechste Lauf setzt nichts zurueck.
     db.prepare('DELETE FROM task_assignments WHERE task_id = ?').run(taskId);
     db.prepare('UPDATE tasks SET assigned_to = NULL WHERE id = ?').run(taskId);
-    reminders.upsertTask(todo, accountId, OWNER, null, { defaultAssignees: [BEN, ANNA] });
+    reminders.upsertTask(db, todo, accountId, OWNER, null, { defaultAssignees: [BEN, ANNA] });
     assert.deepEqual(taskAssignees(taskId), []);
+  });
+
+  it('a run imports a new task of a list with its default people', async () => {
+    const { accountId } = list();
+    reminders.updateReminderSelection(db, accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [BEN, ANNA] });
+    const vtodo = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', 'UID:todo-run@example.org',
+      'DTSTAMP:20260101T090000Z', 'SUMMARY:Muell', 'STATUS:NEEDS-ACTION', 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
+    await reminders.sync({
+      createClient: async () => ({
+        fetchCalendars: async () => [{ url: 'https://dav.example/list/', displayName: 'Liste', components: ['VTODO'] }],
+        fetchCalendarObjects: async () => [{ url: 'https://dav.example/list/todo-run.ics', etag: 'e1', data: vtodo }],
+      }),
+    });
+    const task = db.prepare("SELECT id, assigned_to FROM tasks WHERE external_uid = 'todo-run@example.org'").get();
+    assert.ok(task, 'the run imported the task');
+    assert.deepEqual(taskAssignees(task.id), sorted([ANNA, BEN]), 'the run gave the new task the default people of its list');
+    assert.equal(task.assigned_to, BEN);
   });
 
   it('a list mapped to Shopping takes no default people', () => {
     const { accountId } = list('shopping');
-    assert.throws(() => reminders.updateReminderSelection(accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [ANNA] }),
+    assert.throws(() => reminders.updateReminderSelection(db, accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [ANNA] }),
       reminders.ReminderListAssigneeError);
   });
 
   it('the stored lists name their default people', async () => {
     const { accountId } = list();
     db.prepare("UPDATE caldav_accounts SET reminders_discovered_at = '2026-01-01T00:00:00Z' WHERE id = ?").run(accountId);
-    reminders.updateReminderSelection(accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [ANNA] });
-    const lists = await reminders.getReminderLists(accountId);
+    reminders.updateReminderSelection(db, accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [ANNA] });
+    const lists = await reminders.getReminderLists(db, accountId);
     assert.deepEqual(lists[0].defaultAssigneeUserIds, [ANNA]);
   });
 });
@@ -312,7 +331,7 @@ describe('Import mit Personen (#1940)', () => {
   const byUid = (uid) => db.prepare('SELECT id FROM calendar_events WHERE external_calendar_id = ? ORDER BY id').all(uid);
 
   it('every new event of the run gets the chosen people', async () => {
-    const r = await ics.importToLocal(OWNER, { ics: feed('a', 'b'), assigneeIds: [ANNA, BEN] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('a', 'b'), assigneeIds: [ANNA, BEN] });
     assert.deepEqual([r.imported, r.skipped, r.assigned], [2, 0, 0]);
     for (const uid of ['a', 'b']) {
       const [{ id }] = byUid(uid);
@@ -322,23 +341,23 @@ describe('Import mit Personen (#1940)', () => {
   });
 
   it('a shared event of a second run gets the second person added, once', async () => {
-    await ics.importToLocal(OWNER, { ics: feed('dentist', 'anna-only'), assigneeIds: [ANNA] });
-    const r = await ics.importToLocal(OWNER, { ics: feed('dentist', 'ben-only'), assigneeIds: [BEN] });
+    await ics.importToLocal(db, OWNER, { ics: feed('dentist', 'anna-only'), assigneeIds: [ANNA] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('dentist', 'ben-only'), assigneeIds: [BEN] });
     assert.deepEqual([r.imported, r.skipped, r.assigned], [1, 1, 1]);
     assert.equal(byUid('dentist').length, 1, 'the shared event exists once');
     assert.deepEqual(assignmentsOf(byUid('dentist')[0].id), sorted([ANNA, BEN]));
     assert.equal(primaryOf(byUid('dentist')[0].id), ANNA, 'the primary stays');
     assert.deepEqual(assignmentsOf(byUid('ben-only')[0].id), [BEN]);
     // Dieselbe Person noch einmal: nichts kommt dazu, alles uebersprungen.
-    const again = await ics.importToLocal(OWNER, { ics: feed('dentist'), assigneeIds: [BEN] });
+    const again = await ics.importToLocal(db, OWNER, { ics: feed('dentist'), assigneeIds: [BEN] });
     assert.deepEqual([again.imported, again.skipped, again.assigned], [0, 1, 0]);
   });
 
   it('a re-import with a person assigns what an earlier run without one brought in', async () => {
-    const first = await ics.importToLocal(OWNER, { ics: feed('a', 'b') });
+    const first = await ics.importToLocal(db, OWNER, { ics: feed('a', 'b') });
     assert.deepEqual([first.imported, first.skipped, first.assigned], [2, 0, 0]);
     assert.deepEqual(assignmentsOf(byUid('a')[0].id), []);
-    const r = await ics.importToLocal(OWNER, { ics: feed('a', 'b'), assigneeIds: [CHRIS] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('a', 'b'), assigneeIds: [CHRIS] });
     assert.deepEqual([r.imported, r.skipped, r.assigned], [0, 2, 2]);
     assert.deepEqual(assignmentsOf(byUid('a')[0].id), [CHRIS]);
     assert.equal(primaryOf(byUid('a')[0].id), CHRIS);
@@ -346,8 +365,8 @@ describe('Import mit Personen (#1940)', () => {
 
   it('with a person, an event already imported into another calendar is found there', async () => {
     const other = Number(db.prepare(`INSERT INTO local_calendars (name, color, sort_order) VALUES ('Zweit', '#111111', 99) RETURNING id`).get().id);
-    await ics.importToLocal(OWNER, { ics: feed('x'), assigneeIds: [ANNA] });
-    const r = await ics.importToLocal(OWNER, { ics: feed('x'), assigneeIds: [BEN], localCalendarId: other });
+    await ics.importToLocal(db, OWNER, { ics: feed('x'), assigneeIds: [ANNA] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('x'), assigneeIds: [BEN], localCalendarId: other });
     assert.deepEqual([r.imported, r.assigned], [0, 1]);
     assert.equal(byUid('x').length, 1);
   });
@@ -356,25 +375,25 @@ describe('Import mit Personen (#1940)', () => {
     const cal = calendar(CAL_TOGETHER, 'Zusammen', []);
     const mirrored = Number(db.prepare(`INSERT INTO calendar_events (title, start_datetime, created_by, external_source,
       external_calendar_id, calendar_ref_id) VALUES ('m', '2026-05-01T09:00', ?, 'caldav', 'shared-uid', ?) RETURNING id`).get(OWNER, cal).id);
-    const r = await ics.importToLocal(OWNER, { ics: feed('shared-uid'), assigneeIds: [ANNA] });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('shared-uid'), assigneeIds: [ANNA] });
     assert.deepEqual([r.imported, r.assigned], [1, 0], 'imported as a local event of its own');
     assert.deepEqual(assignmentsOf(mirrored), [], 'the mirrored event keeps its assignment');
   });
 
   it('without a person, the run is what it was: the same rows and numbers', async () => {
-    await ics.importToLocal(OWNER, { ics: feed('a') });
-    const r = await ics.importToLocal(OWNER, { ics: feed('a', 'b') });
+    await ics.importToLocal(db, OWNER, { ics: feed('a') });
+    const r = await ics.importToLocal(db, OWNER, { ics: feed('a', 'b') });
     assert.deepEqual([r.imported, r.skipped, r.assigned], [1, 1, 0]);
     assert.deepEqual(assignmentsOf(byUid('b')[0].id), []);
   });
 
   it("the importer's future reminder on an existing event reaches the added person", async () => {
-    await ics.importToLocal(OWNER, { ics: feed('r'), assigneeIds: [ANNA] });
+    await ics.importToLocal(db, OWNER, { ics: feed('r'), assigneeIds: [ANNA] });
     const id = byUid('r')[0].id;
     db.prepare(`UPDATE calendar_events SET start_datetime = '2099-05-01T09:00:00Z', end_datetime = '2099-05-01T10:00:00Z' WHERE id = ?`).run(id);
     db.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('event', ?, '2099-05-01T08:00:00Z', ?)`)
       .run(id, OWNER);
-    await ics.importToLocal(OWNER, { ics: feed('r'), assigneeIds: [BEN] });
+    await ics.importToLocal(db, OWNER, { ics: feed('r'), assigneeIds: [BEN] });
     const forBen = db.prepare(`SELECT 1 FROM reminders WHERE entity_type = 'event' AND entity_id = ? AND created_by = ?`).get(id, BEN);
     assert.ok(forBen, 'Ben inherits the reminder');
   });
@@ -457,6 +476,85 @@ describe('Routen', () => {
     assert.equal(ok.body.data.assigned, 0);
     const id = db.prepare("SELECT id FROM calendar_events WHERE external_calendar_id = 'route-1'").get().id;
     assert.deepEqual(assignmentsOf(id), sorted([ANNA, BEN]));
+  });
+
+  // Die Route prueft Kalender und Personen vor dem Laden des Feeds, einem
+  // await (#2947). Der Feed-Server haelt seine Antwort, bis `during` gelaufen
+  // ist; danach antwortet er mit `icsText`.
+  /**
+   * @param {Record<string, unknown>} body ohne `url`
+   * @param {string} icsText
+   * @param {() => void} during
+   */
+  async function importWhileFeedHeld(body, icsText, during) {
+    const http = await import('node:http');
+    /** @type {(res: import('node:http').ServerResponse) => void} */
+    let arrived = () => {};
+    const requested = new Promise((resolve) => { arrived = resolve; });
+    const feed = http.createServer((_req, res) => arrived(res));
+    await new Promise((resolve) => feed.listen(0, '127.0.0.1', () => resolve(undefined)));
+    const before = process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK;
+    process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK = 'true';
+    try {
+      const pending = call('POST', '/import', { ...body, url: `http://127.0.0.1:${/** @type {any} */ (feed.address()).port}/cal.ics` });
+      const res = /** @type {import('node:http').ServerResponse} */ (await requested);
+      during();
+      res.writeHead(200, { 'Content-Type': 'text/calendar' });
+      res.end(icsText);
+      return await pending;
+    } finally {
+      if (before === undefined) delete process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK;
+      else process.env.ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK = before;
+      await new Promise((resolve) => feed.close(() => resolve(undefined)));
+    }
+  }
+
+  const feedOf = (/** @type {string} */ uid) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', `UID:${uid}`, 'SUMMARY:R',
+    'DTSTART:20260601T090000Z', 'DTEND:20260601T100000Z', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+
+  it('POST /import from a URL: a person who leaves the household while the feed loads is refused as before it (#2947)', async () => {
+    // Eine Spur (ein eigener Termin) laesst Annas Konto als deaktivierte Zeile stehen.
+    const icsText = feedOf('route-2947');
+    db.prepare("INSERT INTO calendar_events (title, start_datetime, created_by) VALUES ('Spur', '2059-01-01T09:00', ?)").run(ANNA);
+    const answer = await importWhileFeedHeld({ assignee_user_ids: [ANNA, BEN] }, icsText, () => {
+      assert.equal(removeUser(db, ANNA).outcome, 'deactivated');
+    });
+    const direct = await call('POST', '/import', { ics: icsText, assignee_user_ids: [ANNA, BEN] });
+    assert.equal(direct.status, 400, JSON.stringify(direct.body));
+    assert.equal(direct.body.reason, 'calendar_assignee_not_member');
+    assert.deepEqual([answer.status, answer.body], [400, direct.body], 'dieselbe Absage wie ohne Laden dazwischen');
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM calendar_events WHERE external_calendar_id = 'route-2947'").get().c, 0, 'kein Termin');
+  });
+
+  it('POST /import from a URL: a calendar deleted while the feed loads is refused as before it, not with a 500 (#2947)', async () => {
+    const icsText = feedOf('route-2947-cal');
+    const target = Number(db.prepare("INSERT INTO local_calendars (name, color, sort_order) VALUES ('Weg 2947', '#111111', 98) RETURNING id").get().id);
+    const answer = await importWhileFeedHeld({ local_calendar_id: target }, icsText, () => {
+      db.prepare('DELETE FROM local_calendars WHERE id = ?').run(target);
+    });
+    const direct = await call('POST', '/import', { ics: icsText, local_calendar_id: target });
+    assert.equal(direct.status, 400, JSON.stringify(direct.body));
+    assert.equal(direct.body.reason, 'calendar_selected_calendar_not_found');
+    assert.deepEqual([answer.status, answer.body], [400, direct.body], 'dieselbe Absage wie ohne Laden dazwischen');
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM calendar_events WHERE external_calendar_id = 'route-2947-cal'").get().c, 0, 'kein Termin');
+  });
+
+  it('POST /import from a URL: calendar write taken while the feed loads is the module gate refusal, no event (#2947)', async () => {
+    const icsText = feedOf('route-2947-gate');
+    /** @type {any} */
+    let answer;
+    try {
+      answer = await importWhileFeedHeld({}, icsText, () => {
+        db.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(OWNER);
+        db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+          VALUES ('user', ?, 'module', 'calendar', 'read')`).run(String(OWNER));
+      });
+    } finally {
+      db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(OWNER);
+      db.prepare("DELETE FROM access_permissions WHERE subject_type = 'user' AND subject_id = ?").run(String(OWNER));
+    }
+    assert.deepEqual([answer.status, answer.body], [403, { error: 'You have read-only access to this module.', code: 403, reason: 'module_read_only' }]);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM calendar_events WHERE external_calendar_id = 'route-2947-gate'").get().c, 0, 'kein Termin');
   });
 
   it('subscriptions: a gone subscription names calendar_subscription_not_found (#1909)', async () => {

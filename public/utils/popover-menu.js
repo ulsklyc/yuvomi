@@ -74,6 +74,7 @@ function itemAttrs(attrs) {
 // graues Ghost-Icon neben beringten Knoepfen anderer Module - eine dritte
 // Haut fuer denselben Kopfknopf. Zeilen- und Sonderknoepfe geben ihre Klasse
 // ohnehin selbst mit (rowMenuHtml, Erledigt-von-Wahl).
+/** @param {{id: string, label: string, items?: object[], triggerClass?: string, icon?: string, defer?: boolean}} options */
 export function popoverMenuHtml({ id, label, items = [], triggerClass = 'btn btn--secondary btn--icon', icon = 'ellipsis', defer = false }) {
   const entry = (item, index) => {
     if (item.separator) return '\n    <div class="popover-menu__separator" role="separator"></div>';
@@ -210,7 +211,7 @@ export function pageToolsMenuHtml({ id, label, items = [], foldSearch = null }) 
  * (`onItemClick`), und das Feld geht wie immer ueber `:focus-within` auf.
  *
  * @param {{input: string, label: string}} opts  ID des Suchfelds und Name.
- * @returns {object} Eintrag fuer `items`
+ * @returns {{ action: string, label: string, icon: string, attrs: Record<string, string> }} Eintrag fuer `items`
  */
 export function foldSearchItem({ input, label }) {
   return { action: 'fold-search', label, icon: 'search', attrs: { 'data-fold-search': input } };

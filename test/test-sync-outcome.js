@@ -99,35 +99,35 @@ describe('Der Status trägt den Fehler nach außen (#820)', () => {
     // Fall, den ein try/catch INNERHALB des Syncs verpasst hätte.
     await assert.rejects(() => googleCalendar.sync());
 
-    const status = googleCalendar.getStatus();
+    const status = googleCalendar.getStatus(db);
     assert.ok(status.lastError, 'der Status nennt keinen Fehler: ' + JSON.stringify(status));
     assert.match(status.lastErrorAt, /^\d{4}-\d{2}-\d{2}T/);
   });
 
   it('Google: das Trennen nimmt den Fehlerstand mit', () => {
     recordSyncOutcome(db, 'google', new Error('invalid_grant'));
-    googleCalendar.disconnect();
+    googleCalendar.disconnect(db);
     // Bliebe er stehen, meldete die Karte nach dem Trennen einen Ausfall, den es
     // nicht mehr gibt.
-    assert.equal(googleCalendar.getStatus().lastError, null);
+    assert.equal(googleCalendar.getStatus(db).lastError, null);
     assert.equal(cfg('google_last_error_at'), null);
   });
 
   it('Apple: ein gescheiterter Lauf steht danach im Status', async () => {
     await assert.rejects(() => appleCalendar.sync());
-    assert.ok(appleCalendar.getStatus().lastError);
+    assert.ok(appleCalendar.getStatus(db).lastError);
   });
 
   it('Apple: das Trennen nimmt den Fehlerstand mit', () => {
     recordSyncOutcome(db, 'apple', new Error('401 Unauthorized'));
-    appleCalendar.clearCredentials();
-    assert.equal(appleCalendar.getStatus().lastError, null);
+    appleCalendar.clearCredentials(db);
+    assert.equal(appleCalendar.getStatus(db).lastError, null);
   });
 
   it('ohne Fehler meldet der Status null, nicht undefined', () => {
     // Die UI prüft auf Wahrheitswert; undefined käme durch, ein leerer String
     // ergäbe eine leere Fehlerzeile.
-    assert.equal(googleCalendar.getStatus().lastError, null);
-    assert.equal(appleCalendar.getStatus().lastError, null);
+    assert.equal(googleCalendar.getStatus(db).lastError, null);
+    assert.equal(appleCalendar.getStatus(db).lastError, null);
   });
 });

@@ -5,7 +5,7 @@ import { dateText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
 import { openModal, closeModal, confirmModal, refocusAfterRender, captureModalContext, isModalContextCurrent, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { FASTING_PRESETS, normalizeGoalHours, fastingDisplayModel, fastingNotificationAvailability, fastingServerDate, fastingServerClock, formatFastingClock } from '/utils/health-fasting.js';
-import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/utils/timezone.js';
+import { wallTimeValue, wallTimeInstant, wallTimeCandidates } from '/shared/timezone.js';
 import { moduleAccess } from '/permissions.js';
 import { updateFastingDial } from '/components/fasting-dial.js';
 import { fastingHelpHtml } from '/components/fasting-help.js';
@@ -84,6 +84,12 @@ export function fastingPreferencesHtml(settings = {}) {
   </div>`;
 }
 
+/** @typedef {{ id: number, revision?: number } | null} FastingRun */
+
+/**
+ * @param {(settings: object) => unknown} [onSaved]
+ * @param {FastingRun | (() => FastingRun) | null} [active]  das laufende Fasten, oder ein Getter darauf
+ */
 export function wireFastingPreferences(root, initial, onSaved = () => {}, active = null) {
   let settings = { ...initial };
   let pending = false;

@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
+import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -37,10 +38,12 @@ const reLiteral = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, (ch) => `\\${ch}`);
 const detailJs   = () => read('public/components/detail-view.js');
 const detailCss  = () => read('public/styles/detail-view.css');
 const modalJs    = () => read('public/components/modal.js');
-const calendarJs = () => read('public/pages/calendar.js');
+// Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
+const dialogFocusTs = () => read('public/components/dialog-focus.ts');
+const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => read('public/pages/tasks.js');
 const taskDetailJs = () => read('public/components/task-detail.js');
-const dashboardJs  = () => read('public/pages/dashboard.js');
+const dashboardJs  = () => overviewBuildSource();
 const contactsJs = () => read('public/pages/contacts.js');
 const rruleJs    = () => read('public/rrule-ui.js');
 
@@ -265,7 +268,8 @@ test('modal.js exportiert die Bausteine des Pane-Wechsels', async () => {
   const src = await modalJs();
   assert.match(src, /export function refreshDirtySnapshot\(/);
   assert.match(src, /export function mountFooter\(/);
-  assert.match(src, /export function focusFirstField\(/);
+  assert.match(src, /^export \{[^}]*\bfocusFirstField,[^}]*\} from '\/components\/dialog-focus\.ts';/m, 'modal.js reicht focusFirstField weiter');
+  assert.match(await dialogFocusTs(), /export function focusFirstField\(/);
   assert.match(src, /export function updateHeaderAction\(/);
 });
 
@@ -280,7 +284,7 @@ test('initialFocus ist rückwärtskompatibel voreingestellt', async () => {
 });
 
 test('nach dem Wechsel entscheidet die Zeigerfähigkeit über den Fokus', async () => {
-  const src = await modalJs();
+  const src = await dialogFocusTs();
   const fn = src.slice(src.indexOf('export function focusFirstField'));
   assert.match(fn, /\(pointer: coarse\)/, 'auf Fingergeräten kein Feldfokus');
   assert.match(fn, /modal-panel__title/, 'stattdessen der Panel-Kopf');
@@ -310,7 +314,7 @@ test('jeder Weg zu einem Termin führt in die Detailansicht', async () => {
   const src = await calendarJs();
   // Seit R10 (L5) mit der Detailspalte der Agenda als drittem Ort - derselbe Einstieg.
   // Seit R22-F auch ueber der Uebersicht (openEventById ruft denselben Einstieg).
-  assert.match(src, /async function openEventDetail\(ev, anchor = null, \{ pane = null, formReady: formReadyExtra = null \} = \{\}\)/, 'ein einziger Einstieg');
+  assert.match(src, /async function openEventDetail\(ev: CalendarEventDetail, anchor: HTMLElement \| null = null, \{ pane = null, formReady: formReadyExtra = null \}: \{[^}]*\} = \{\}\)/, 'ein einziger Einstieg');
   assert.match(src, /await openEventDetail\(ev, anchor, \{ formReady: away\?\.ready \}\);/, 'auch der Termin ueber der Uebersicht');
   assert.match(src, /import \{ openDetailView.*\} from '\/components\/detail-view\.js'/);
 
@@ -356,9 +360,9 @@ test('ein neuer Termin startet weiterhin direkt im Formular', async () => {
 
 test('die Termin-Verdrahtung ist zweigeteilt', async () => {
   const src = await calendarJs();
-  assert.match(src, /function wireEventForm\(panel, \{ mode, event = null, reminder = null \}\)/);
+  assert.match(src, /function wireEventForm\(panel: HTMLElement, \{ mode, event = null, reminder = null \}: \{[^}]*\}\)/);
   assert.match(src, /onSave\(panel\) \{ wireEventForm\(panel/, 'openEventModal nutzt dieselbe Verdrahtung');
-  assert.match(src, /mount: \(panel, pane\) =>/, 'die Detailansicht mountet das Formular später');
+  assert.match(src, /mount: \(panel: HTMLElement, pane: HTMLElement\) =>/, 'die Detailansicht mountet das Formular später');
 
   // Die Sync-Ziele braucht nur das Formular: ein Roundtrip je Nachschauen wäre
   // verschenkt.
@@ -514,7 +518,7 @@ test('die Leseansicht ist nicht an ihr Modul genagelt (#918)', async () => {
   // Und die zwei Ansichten, die vorher eine kleinere Fassung bauten oder
   // wegnavigierten, oeffnen jetzt genau diese.
   const dash = await dashboardJs();
-  assert.match(dash, /openTaskById\(taskId, \{ user, container, onChanged: refresh \}\)/,
+  assert.match(dash, /openTaskById\(taskId, \{ user, container, onChanged: refresh(?: as [^}]+)? \}\)/,
     'die Uebersicht oeffnet die geteilte Ansicht');
   assert.doesNotMatch(dash, /openTaskQuickAction/,
     'das Zwei-Knopf-Kaertchen ist ersetzt, nicht daneben stehen geblieben');
@@ -530,7 +534,7 @@ test('die Leseansicht ist nicht an ihr Modul genagelt (#918)', async () => {
   assert.match(cal, /user: state\.user,/, 'der Kalender reicht den Betrachter durch');
   assert.doesNotMatch(cal, /navigate\(`\/tasks\?open=/,
     'ein Aufgaben-Chip wirft den Nutzer nicht mehr aus dem Kalender');
-  assert.match(cal, /openTaskFromCalendar\(taskChip\.dataset\.taskId\)/,
+  assert.match(cal, /openTaskFromCalendar\(taskChip\.dataset\.taskId!\)/,
     'er oeffnet die Aufgabe an Ort und Stelle');
 });
 
@@ -571,8 +575,10 @@ test('der Rueckgaengig-Streifen blendet JEDE Darstellung der Aufgabe aus (#918)'
   // Und die Uebersicht muss diese Namen wirklich vergeben - sonst liefe der
   // Guard ueber eine leere Menge.
   const dash = await dashboardJs();
-  assert.match(dash, /data-object-kind="\$\{esc\(row\.kind\)\}" data-object-id=/,
+  // Seit 2c eine lit-html-Vorlage: der Wert ist gebunden, nicht maskiert.
+  assert.match(dash, /data-object-kind=\$\{objectKind\} data-object-id=/,
     'die Cockpit-Zeile benennt ihr Objekt');
+  assert.match(dash, /const objectKind = [^;]*\brow\.kind\b/, 'die Art kommt aus der Zeile');
   assert.match(dash, /class="list-row task-item" data-task-id=/, 'die Widget-Zeile nennt ihre Aufgabe');
 });
 
@@ -1271,7 +1277,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   assert.match(src, /if \(action\.dock\) dockNextModal\(btn\.closest\('\.split-view__detail'\)\)/, 'das Formular legt sich weiter in die Spalte');
   assert.doesNotMatch(src, /opts\.edit\??\.primary/, 'keine Option mehr, die Bearbeiten zuruecknimmt');
   for (const page of ['inventory', 'contacts', 'calendar']) {
-    const js = readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
+    const js = page === 'calendar' ? pageSource('calendar') : readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
     assert.doesNotMatch(js, /^\s*primary: true,$/m, `${page}: tote Option edit.primary`);
   }
   // Die Aufgabe auf dem Telefon: mit Bearbeiten am Ende bleibt der Fuss EINE
@@ -1298,10 +1304,9 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
 // Aussage (Marken-, Kalenderfarbe), nie nur den Modulton - wie seit R18 bei
 // Geburtstagen und Terminen.
 test('R20: keine Leseansicht zieht einen Farbstreifen im blossen Modulton', async () => {
-  const { readdirSync } = await import('node:fs');
   const dir = new URL('../public/pages/', import.meta.url);
   const hits = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(new URL(file, dir), 'utf8');
     for (const m of src.matchAll(/accentColor:\s*'var\(--module-[a-z-]+\)'/g)) hits.push(`${file}: ${m[0]}`);
   }

@@ -74,6 +74,7 @@ for (const key of [...Object.keys(OIDC_ENV), 'GRAVATAR_BASE_URL', 'AUTH_ALLOW_PA
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { Readable } from 'node:stream';
 import crypto, { createHash } from 'node:crypto';
 // @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
@@ -94,7 +95,7 @@ const { generateCode } = await import('../server/utils/totp.js');
 const twoFactor = await import('../server/services/two-factor.js');
 const { passwordResetService } = await import('../server/services/password-reset.js');
 const { inviteService } = await import('../server/services/invites.js');
-const { GravatarError } = await import('../server/services/gravatar.js');
+const { GravatarError, fetchGravatar } = await import('../server/services/gravatar.js');
 const database = () => dbmod.get();
 /** createInvite() is typed without its defaults (JSDoc `= null`). */
 const invites = /** @type {any} */ (inviteService);
@@ -113,15 +114,34 @@ async function account(username, role, familyRole = 'other', hash) {
 }
 
 // ── Stand-ins: Gravatar and an invitation lost to a parallel accept ─────────
-/** 'off' | 'picture' | 'none' | a GravatarError reason */
+/** 'off' | 'picture' | 'none' | 'throw' | a GravatarError reason */
 let gravatarMode = 'picture';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+/** A reply as safeRequest() gives it, for the real fetchGravatar. @param {number} status @param {Record<string, string>} headers */
+const serviceReply = (status, headers) => ({
+  status,
+  ok: status >= 200 && status < 300,
+  headers: { get: (/** @type {string} */ name) => headers[name.toLowerCase()] ?? null },
+  body: Readable.from([Buffer.from('<!doctype html>')]),
+});
+/** The transport behind the real fetchGravatar, per reason the service throws. */
+const SERVICE_CASES = /** @type {Record<string, { request: () => Promise<any>, base?: string }>} */ ({
+  gravatar_unreachable: { request: async () => { throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }); } },
+  gravatar_too_large: { request: async () => serviceReply(200, { 'content-type': 'image/png', 'content-length': String(10 ** 7) }) },
+  gravatar_not_image: { request: async () => serviceReply(200, { 'content-type': 'text/html' }) },
+  gravatar_bad_base_url: { request: async () => serviceReply(200, {}), base: 'http://gravatar.example.test/avatar/' },
+});
 const gravatarFetch = async (/** @type {string | null} */ email) => {
-  // The real fetch refuses an account without an address first.
-  if (!email) throw new GravatarError('no_email', 'There is no email address to look up.');
+  // The real fetch refuses an account without an address first, with its own sentence.
+  if (!email) return fetchGravatar(email);
   if (gravatarMode === 'picture') return { dataUrl: PNG, contentType: 'image/png', bytes: 68 };
   if (gravatarMode === 'none') return null;
   if (gravatarMode === 'throw') throw new Error('the fetch broke');
+  // A reason the service throws comes from the real service, with its sentence;
+  // any other (gravatar_rate_limited is the limiter's, never the service's) is a
+  // reason the route does not know.
+  const serviceCase = SERVICE_CASES[gravatarMode];
+  if (serviceCase) return fetchGravatar(email, { request: serviceCase.request, base: serviceCase.base, lookup: () => {} });
   throw new GravatarError(gravatarMode, `Gravatar failed: ${gravatarMode}.`);
 };
 const gravatarRouter = express.Router();
@@ -132,7 +152,7 @@ let loseAccept = false;
 let mailMode = 'off';
 const inviteRouter = express.Router();
 auth.buildInviteRoutes(inviteRouter, {
-  inviteService: { ...inviteService, markAccepted: (/** @type {string} */ token, /** @type {number} */ userId) => (loseAccept ? 0 : inviteService.markAccepted(token, userId)) },
+  inviteService: { ...inviteService, markAccepted: (/** @type {any} */ db, /** @type {string} */ token, /** @type {number} */ userId) => (loseAccept ? 0 : inviteService.markAccepted(db, token, userId)) },
   emailService: /** @type {any} */ ({
     isConfigured: () => mailMode !== 'off',
     sendMail: async () => { if (mailMode !== 'ok') throw new Error('no mail in this suite'); },
@@ -467,12 +487,12 @@ const STEPS = [
   ['forgot list', 'POST', '/forgot-password', { identifier: ['gmem'] }],
   ['forgot missing', 'POST', '/forgot-password', {}],
   () => {
-    kept.resetMem = passwordResetService.createToken(kept.mem).token;
-    kept.resetGone = passwordResetService.createToken(kept.gone).token;
-    kept.resetSso = passwordResetService.createToken(kept.sso).token;
+    kept.resetMem = passwordResetService.createToken(database(), kept.mem).token;
+    kept.resetGone = passwordResetService.createToken(database(), kept.gone).token;
+    kept.resetSso = passwordResetService.createToken(database(), kept.sso).token;
     // An expired one: issued two hours ago.
     mock.timers.setTime(Date.now() - 2 * 60 * 60 * 1000);
-    kept.resetOld = passwordResetService.createToken(kept.twofa).token;
+    kept.resetOld = passwordResetService.createToken(database(), kept.twofa).token;
     mock.timers.setTime(Date.now() + 2 * 60 * 60 * 1000);
   },
   ['check valid', 'POST', '/reset-password/check', () => ({ token: kept.resetMem })],
@@ -502,13 +522,13 @@ const STEPS = [
 
   // ══ Invitations: preview and accept ═══════════════════════════════════════
   () => {
-    kept.inviteFree = invites.createInvite({ displayName: 'Opa', familyRole: 'grandparent', createdBy: kept.admin }).token;
-    kept.inviteNamed = invites.createInvite({ username: 'gnamed', displayName: 'Named', createdBy: kept.admin }).token;
-    kept.inviteTaken = invites.createInvite({ username: 'gmem', displayName: 'Taken', createdBy: kept.admin }).token;
-    kept.inviteLost = invites.createInvite({ displayName: 'Lost', createdBy: kept.admin }).token;
-    kept.inviteBare = invites.createInvite({ createdBy: kept.admin }).token;
+    kept.inviteFree = invites.createInvite(database(), { displayName: 'Opa', familyRole: 'grandparent', createdBy: kept.admin }).token;
+    kept.inviteNamed = invites.createInvite(database(), { username: 'gnamed', displayName: 'Named', createdBy: kept.admin }).token;
+    kept.inviteTaken = invites.createInvite(database(), { username: 'gmem', displayName: 'Taken', createdBy: kept.admin }).token;
+    kept.inviteLost = invites.createInvite(database(), { displayName: 'Lost', createdBy: kept.admin }).token;
+    kept.inviteBare = invites.createInvite(database(), { createdBy: kept.admin }).token;
     mock.timers.setTime(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    kept.inviteOld = invites.createInvite({ displayName: 'Old', createdBy: kept.admin }).token;
+    kept.inviteOld = invites.createInvite(database(), { displayName: 'Old', createdBy: kept.admin }).token;
     mock.timers.setTime(Date.now() + 30 * 24 * 60 * 60 * 1000);
   },
   ['preview', 'GET', () => `/invites/preview?token=${kept.inviteFree}`, NO_BODY],

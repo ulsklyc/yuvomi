@@ -307,9 +307,9 @@ const DIALOG_REGISTRY = {
   'public/pages/budget.js': [{ bars: ['budget-inline-modal__header', 'budget-inline-modal__footer'] }],
   // Das eigene Filter-Popover des Kalenders ist seit D2 (Critique 2026-10-16)
   // weg: der Kalender oeffnet das geteilte Filterblatt (utils/filter-sheet.js).
-  'public/pages/calendar.js': [{ panel: ['modal-panel__header'] }],
-  'public/pages/dashboard.js': [{ bars: ['onboarding-actions'] }],
-  'public/pages/documents.js': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],
+  'public/pages/calendar/icon-picker.ts': [{ panel: ['modal-panel__header'] }],
+  'public/pages/dashboard/onboarding.ts': [{ bars: ['onboarding-actions'] }],
+  'public/pages/documents/dialogs/dms-link.ts': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],
   'public/pages/inventory.js': [{ bars: ['inventory-booking-picker__header', 'inventory-booking-picker__nav', 'inventory-booking-picker__role-footer'] }],
   'public/pages/subscriptions.js': [{ bars: ['subscriptions-logo-picker-head', 'subscriptions-logo-search'] }],
   // R17 (E13): das Filter-Popover am Desktop baut das Filterblatt selbst, fuer
@@ -345,7 +345,7 @@ function walk(dir, out = []) {
     if (name === 'vendor' || name === 'locales' || name === 'toast-placement.js') continue;
     const path = join(dir, name);
     if (statSync(path).isDirectory()) walk(path, out);
-    else if (name.endsWith('.js')) out.push(path);
+    else if (/\.(js|ts)$/.test(name)) out.push(path);
   }
   return out;
 }

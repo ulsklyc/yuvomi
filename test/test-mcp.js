@@ -35,7 +35,7 @@ const { buildSessionModuleAccess, resolvePermissions } = await import('../server
 const { csrfMiddleware } = await import('../server/middleware/csrf.js');
 const { default: idempotencyMiddleware } = await import('../server/middleware/idempotency.js');
 const { createTasksApp } = await import('./tasks-app.js');
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
 const { default: calendarRouter } = await import('../server/routes/calendar.js');
 
 const uid = db.prepare(
@@ -475,7 +475,7 @@ test('tools/call list_tasks: was erst spaeter beginnt, ist noch nicht dran', asy
 // Von +14 und -11 weicht immer mindestens eine Zone vom Prozesstag ab.
 test('tools/call list_tasks: Startdatum-Riegel rechnet "heute" in der Haushaltszone', async (t) => {
   const { todayKey } = await import('../server/utils/timezone.js');
-  const { toLocalDateKey } = await import('../public/utils/date.js');
+  const { toLocalDateKey } = await import('../public/shared/date.js');
   const setZone = db.prepare(`INSERT INTO sync_config (key, value) VALUES ('household_timezone', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value`);
   const zone = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find((z) => {

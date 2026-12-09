@@ -15,7 +15,7 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 const dbmod = await import('../server/db.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { createTasksApp } = await import('./tasks-app.js');
 const { computeHourlyAmount } = await import('../server/services/housekeeping-billing.js');
 const { lockDocumentDeletes, unlockDocumentDeletes } = await import('../server/services/document-deletion-lock.js');
@@ -74,6 +74,36 @@ const TOKEN_READ = { id: ADMIN, role: 'admin', authMethod: 'api_token', authScop
 test('POST /worker: Nicht-Admin -> 403', async () => {
   const r = await call('POST', '/worker', { as: MEM, body: { display_name: 'Putzhilfe', daily_rate: 50 } });
   assert.equal(r.status, 403);
+});
+
+test('POST /worker: ein Admin, der waehrend des Passwort-Hashens die Rolle verliert, legt kein Konto an und bekommt die Admin-Absage (#2947)', async () => {
+  // Das Konto der Haushaltshilfe bekommt ein Zufallspasswort; dessen Hash ist
+  // ein await. Der Test laesst die Berechnung laufen und stuft den Admin in dem
+  // Moment zurueck, in dem sie beginnt.
+  const crypto = await import('node:crypto');
+  const original = crypto.default.argon2;
+  let demoted = false;
+  crypto.default.argon2 = /** @type {any} */ (/** @this {any} */ function demoteDuring(/** @type {any[]} */ ...args) {
+    if (!demoted) {
+      demoted = true;
+      db.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(ADMIN);
+    }
+    return /** @type {any} */ (original).apply(this, args);
+  });
+  const usersBefore = db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+  /** @type {any} */
+  let answer;
+  try {
+    answer = await call('POST', '/worker', { as: ADM, body: { display_name: 'Rollenprobe 2947', daily_rate: 10 } });
+  } finally {
+    crypto.default.argon2 = original;
+    db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(ADMIN);
+  }
+  const direct = await call('POST', '/worker', { as: MEM, body: { display_name: 'Rollenprobe 2947', daily_rate: 10 } });
+  assert.ok(demoted, 'der Hash lief');
+  assert.equal(direct.status, 403);
+  assert.deepEqual([answer.status, answer.body], [403, direct.body], 'die Absage von requireAdmin');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM users').get().n, usersBefore, 'kein Konto');
 });
 
 test('GET /workers: can_manage folgt derselben Grenze wie POST /worker (#1976-Nebenbefund)', async () => {
@@ -1926,7 +1956,7 @@ test('Umstellnacht: zwei zonenlose Besuche bleiben zwei Zeitpunkte - der spaeter
 ));
 
 test('Sekundenbruchteile: eine zonenlose Zeile behaelt ihren Zeitpunkt auf die Millisekunde (Review)', () => atHouseholdClock(
-  // Die Umrechner in utils/timezone.js rechneten den Bruchteil einer zonenlosen
+  // Die Umrechner in shared/timezone.js rechneten den Bruchteil einer zonenlosen
   // Zeile doppelt (#1658): '…T23:59:59.900' kam im UTC-Haushalt als 00:00:00.800 des
   // Folgetags heraus - nicht mehr heute, nicht mehr in diesem Monat, und
   // '…T10:00:00.600' galt als spaeter als '…T10:00:01.000Z'.

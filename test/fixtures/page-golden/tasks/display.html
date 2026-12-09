@@ -1,0 +1,1637 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/displays/people 200
+# GET /api/v1/preferences 200
+# GET /api/v1/tasks/meta/options 200
+# GET /api/v1/tasks?status=open 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--full app-page--list-detail is-reading-measure tasks-page tasks-page--split" data-composition="full">
+    <div class="page-toolbar page-toolbar--title-tools page-toolbar--wrap tasks-toolbar">
+      <h1 class="page-toolbar__title">
+        Aufgaben
+      </h1>
+      <label class="page-search page-toolbar__center tasks-toolbar__search" for="tasks-search">
+        <span class="page-search__label sr-only">
+          Aufgaben durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="tasks-search" placeholder="Aufgaben durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <div aria-label="Ansicht" class="has-seg-indicator segmented segmented--icons tasks-view-toggle" id="view-toggle" role="group">
+          <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+          </span>
+          <button aria-label="Liste" aria-pressed="true" class="is-active segmented__item" data-seg-active data-view="list" title="Liste" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list">
+            </i>
+            <span class="tasks-view-toggle__label">
+              Liste
+            </span>
+          </button>
+          <button aria-label="Kanban" aria-pressed="false" class="segmented__item" data-view="kanban" title="Kanban" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="columns">
+            </i>
+            <span class="tasks-view-toggle__label">
+              Kanban
+            </span>
+          </button>
+          <button aria-label="Verlauf" aria-pressed="false" class="segmented__item" data-view="history" title="Verlauf" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="history">
+            </i>
+            <span class="tasks-view-toggle__label">
+              Verlauf
+            </span>
+          </button>
+        </div>
+        <button aria-haspopup="dialog" aria-label="Filter öffnen" class="btn btn--icon btn--secondary page-filter-btn tasks-toolbar__filter" id="tasks-filter-btn" title="Filter" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+          </i>
+          <span aria-hidden="true" class="page-filter-btn__count" hidden>
+          </span>
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="tasks-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+          <span aria-hidden="true" class="page-filter-btn__count tasks-tools-btn__count" hidden>
+          </span>
+        </button>
+        <div class="popover-menu" id="tasks-tools-menu" popover role="menu">
+          <div aria-labelledby="tasks-tools-menu-group-0" class="popover-menu__group" role="group">
+            <div class="popover-menu__label" id="tasks-tools-menu-group-0">
+              Ansicht
+            </div>
+            <button aria-checked="true" class="popover-menu__item" data-action="view-list" data-view-choice="list" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="list">
+              </i>
+              <span>
+                Liste
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-action="view-kanban" data-view-choice="kanban" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="columns">
+              </i>
+              <span>
+                Kanban
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-action="view-history" data-view-choice="history" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="history">
+              </i>
+              <span>
+                Verlauf
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
+          </div>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" data-action="open-filters" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+            </i>
+            <span>
+              Filter
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="tasks-body">
+      <div aria-live="polite" class="sr-only" id="tasks-reorder-announce" role="status">
+      </div>
+      <div class="split-view tasks-split">
+        <div class="page-scrollport split-view__list" data-scroll-port="tasks" id="task-list">
+          <div class="list-group task-group" data-group-id="household">
+            <h2 class="list-group__title">
+              <button aria-expanded="true" class="list-group__toggle" data-group-toggle="household" type="button">
+                <i aria-hidden="true" class="list-group__chevron" data-lucide="chevron-down">
+                </i>
+                <span>
+                  Haushalt
+                </span>
+              </button>
+              <span class="list-group__count">
+                15
+              </span>
+            </h2>
+            <div class="row-carrier">
+              <div class="swipe-row" data-swipe-id="26" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="26" data-task-id="26">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „goldkiwi task assigned three“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-26" title="Wer hat „goldkiwi task assigned three“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-26" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="26" data-md-focus type="button">
+                        goldkiwi task assigned three
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--overdue">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Überfällig · 09.03.
+                          </span>
+                        </span>
+                        <button aria-controls="subtasks-26" aria-expanded="false" class="subtask-toggle" data-action="toggle-subtasks" data-id="26" type="button">
+                          <span class="sr-only">
+                            Teilaufgaben
+                          </span>
+                          <span>
+                            0/1
+                          </span>
+                          <i aria-hidden="true" class="icon-sm subtask-toggle__chevron" data-lucide="chevron-down">
+                          </i>
+                        </button>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                        ME
+                      </span>
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+                        A
+                      </span>
+                    </span>
+                  </div>
+                  <div class="subtask-list" id="subtasks-26">
+                    <div class="subtask-item" data-subtask-id="27">
+                      <span aria-label="goldkiwi task subtask: Offen" class="check-ring check-ring--sm check-ring--static subtask-item__checkbox subtask-item__checkbox--static" role="img">
+                        <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                        </i>
+                      </span>
+                      <span class="subtask-item__title">
+                        goldkiwi task subtask
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="11" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="11" data-task-id="11">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „golden.task.overdue“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-11" title="Wer hat „golden.task.overdue“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-11" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="11" data-md-focus type="button">
+                        golden.task.overdue
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--urgent">
+                          </span>
+                          Dringend
+                        </span>
+                        <span class="due-date due-date--overdue">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Überfällig · 10.03.
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="39" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="39" data-task-id="39">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „golden.task.at-nine“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-39" title="Wer hat „golden.task.at-nine“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-39" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="39" data-md-focus type="button">
+                        golden.task.at-nine
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--overdue">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Überfällig · 11.03., 09:00
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="38" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="38" data-task-id="38">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „golden.task.at-eleven“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-38" title="Wer hat „golden.task.at-eleven“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-38" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="38" data-md-focus type="button">
+                        golden.task.at-eleven
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig, 11:00
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="40" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="40" data-task-id="40">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „golden.task.urgent-today“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-40" title="Wer hat „golden.task.urgent-today“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-40" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="40" data-md-focus type="button">
+                        golden.task.urgent-today
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--urgent">
+                          </span>
+                          Dringend
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="1" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="1" data-task-id="1">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „task.admin.all mxtaskadmin“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-1" title="Wer hat „task.admin.all mxtaskadmin“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-1" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="1" data-md-focus type="button">
+                        task.admin.all mxtaskadmin
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--high">
+                          </span>
+                          Hoch
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                        <span aria-label="Erinnerung" class="due-date task-card__reminder" role="img">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="bell">
+                          </i>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                        ME
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="25" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="25" data-task-id="25">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „goldkiwi task g“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-25" title="Wer hat „goldkiwi task g“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-25" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="25" data-md-focus type="button">
+                        goldkiwi task g
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="24" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="24" data-task-id="24">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „goldkiwi task f“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-24" title="Wer hat „goldkiwi task f“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-24" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="24" data-md-focus type="button">
+                        goldkiwi task f
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="23" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="23" data-task-id="23">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „goldkiwi task e“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-23" title="Wer hat „goldkiwi task e“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-23" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="23" data-md-focus type="button">
+                        goldkiwi task e
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="22" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="22" data-task-id="22">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „goldkiwi task d“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-22" title="Wer hat „goldkiwi task d“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-22" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="22" data-md-focus type="button">
+                        goldkiwi task d
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="21" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="21" data-task-id="21">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „goldkiwi task c“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-21" title="Wer hat „goldkiwi task c“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-21" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="21" data-md-focus type="button">
+                        goldkiwi task c
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="20" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="20" data-task-id="20">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „goldkiwi task b“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-20" title="Wer hat „goldkiwi task b“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-20" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="20" data-md-focus type="button">
+                        goldkiwi task b
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="19" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="19" data-task-id="19">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „goldkiwi task a“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-19" title="Wer hat „goldkiwi task a“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-19" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="19" data-md-focus type="button">
+                        goldkiwi task a
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="36" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="36" data-task-id="36">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „golden.task.tomorrow“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-36" title="Wer hat „golden.task.tomorrow“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-36" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="36" data-md-focus type="button">
+                        golden.task.tomorrow
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                        <span class="due-date">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Morgen fällig
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row" data-swipe-id="37" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="37" data-task-id="37">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „golden.task.undated“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-37" title="Wer hat „golden.task.undated“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-37" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="37" data-md-focus type="button">
+                        golden.task.undated
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--low">
+                          </span>
+                          Niedrig
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="list-group task-group" data-group-id="school">
+            <h2 class="list-group__title">
+              <button aria-expanded="true" class="list-group__toggle" data-group-toggle="school" type="button">
+                <i aria-hidden="true" class="list-group__chevron" data-lucide="chevron-down">
+                </i>
+                <span>
+                  Schule
+                </span>
+              </button>
+              <span class="list-group__count">
+                1
+              </span>
+            </h2>
+            <div class="row-carrier">
+              <div class="swipe-row" data-swipe-id="4" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="4" data-task-id="4">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „task.member.all mxtaskmember“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-4" title="Wer hat „task.member.all mxtaskmember“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-4" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="4" data-md-focus type="button">
+                        task.member.all mxtaskmember
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--high">
+                          </span>
+                          Hoch
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                        <span aria-label="Erinnerung" class="due-date task-card__reminder" role="img">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="bell">
+                          </i>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);" title="child">
+                        CH
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="list-group task-group" data-group-id="repair">
+            <h2 class="list-group__title">
+              <button aria-expanded="true" class="list-group__toggle" data-group-toggle="repair" type="button">
+                <i aria-hidden="true" class="list-group__chevron" data-lucide="chevron-down">
+                </i>
+                <span>
+                  Reparatur
+                </span>
+              </button>
+              <span class="list-group__count">
+                1
+              </span>
+            </h2>
+            <div class="row-carrier">
+              <div class="swipe-row" data-swipe-id="7" data-swipe-status="open">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Erledigt
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="eye">
+                    </i>
+                    <span>
+                      Ansehen
+                    </span>
+                  </template>
+                </div>
+                <div class="task-card" data-md-id="7" data-task-id="7">
+                  <div class="list-row list-row--roomy task-card__main">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „task.child.all mxtaskchild“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-7" title="Wer hat „task.child.all mxtaskchild“ erledigt?" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="check">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="task-doer-7" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="1" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            Admin
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="4" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            caregiver
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="3" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            child
+                          </span>
+                        </button>
+                        <button class="popover-menu__item" data-action="pick-doer" data-id="2" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="user-round">
+                          </i>
+                          <span>
+                            member
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="task-card__body">
+                      <button class="task-card__title u-row-title" data-action="open-task" data-id="7" data-md-focus type="button">
+                        task.child.all mxtaskchild
+                      </button>
+                      <div class="task-card__meta">
+                        <span class="priority-badge">
+                          <span class="priority-dot priority-dot--high">
+                          </span>
+                          Hoch
+                        </span>
+                        <span class="due-date due-date--today">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+                          </i>
+                          <span class="due-date__label">
+                            Heute fällig
+                          </span>
+                        </span>
+                        <span aria-label="Erinnerung" class="due-date task-card__reminder" role="img">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="bell">
+                          </i>
+                        </span>
+                      </div>
+                    </div>
+                    <span class="avatar-stack">
+                      <span class="avatar-stack__item" style="width: 24px; height: 24px; font-size: 11px; background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);" title="caregiver">
+                        CA
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <section aria-label="Aufgabendetails" class="split-view__detail" id="tasks-detail" tabindex="-1">
+          <div class="split-view__empty" data-md-empty>
+            <div class="empty-state split-view__empty-state">
+              <i aria-hidden="true" class="empty-state__icon" data-lucide="list-checks">
+              </i>
+              <h2 class="empty-state__title">
+                Wähle eine Aufgabe
+              </h2>
+              <p class="empty-state__description">
+                Details, Teilaufgaben und Kommentare stehen dann hier.
+              </p>
+            </div>
+          </div>
+          <div class="split-view__detail-body" data-md-body hidden>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>

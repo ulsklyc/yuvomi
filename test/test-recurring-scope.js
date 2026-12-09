@@ -16,8 +16,6 @@ import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, readdirSync } from 'node:fs';
 
-const { withoutBlockComments } = await import('./source-text.js');
-
 const recurrenceScope = await import('../public/utils/recurrence-scope.js');
 const { truncateRuleBefore, shiftSeriesStart, shiftEndForStart,
         isLocalRecurringSeries, isExternalRecurringSeries, canOverrideCalendarOccurrence,
@@ -562,119 +560,10 @@ test('orphan confirmation stops after three changing conflicts', async () => {
 });
 
 // --------------------------------------------------------
-// Der Löschpfad selbst (#880)
-//
-// Die Klassifikation oben ist nur die halbe Zusicherung: sie kann richtig sein,
-// während `requestDeleteEvent` sie gar nicht benutzt - genau so stand es vor
-// #880 da, wo eine fremde Serie wortlos komplett gelöscht wurde. Geprüft wird
-// deshalb die QUELLE der Seite; der Löschpfad hängt an Modal, i18n und Toast
-// und ist ohne halben Browser nicht zu fahren.
-//
-// Kommentare werden vorher geschnitten: der Kommentar über der Funktion nennt
-// beide gesuchten Namen, und ein Guard, der Prosa liest, wäre auch dann grün,
-// wenn der Code sie nicht mehr enthält.
+// Der Löschpfad selbst (#880): welche Rückfrage `requestDeleteEvent` stellt
+// und ob danach gelöscht wird, misst test:calendar-occurrence-scope am
+// Aufrufer. Hier stehen nur die Texte, die er braucht.
 // --------------------------------------------------------
-
-const calendarSrc = withoutBlockComments(
-  readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf-8'),
-);
-
-function requestDeleteEventBody() {
-  const start = calendarSrc.indexOf('async function requestDeleteEvent(');
-  assert.ok(start > 0, 'requestDeleteEvent nicht auffindbar - Guard greift ins Leere');
-  const end = calendarSrc.indexOf('\n}', start);
-  assert.ok(end > start, 'Funktionsende nicht auffindbar');
-  return calendarSrc.slice(start, end);
-}
-
-test('requestDeleteEvent prüft zuerst auf eine fremde Serie', () => {
-  const body = requestDeleteEventBody();
-  const guard  = body.indexOf('isExternalRecurringSeries(');
-  const delete_ = body.indexOf('deleteEvent(');
-  assert.ok(guard > 0, 'der Löschpfad fragt nicht nach einer fremden Serie');
-  assert.ok(guard < delete_, 'gelöscht wird, bevor die fremde Serie erkannt ist');
-});
-
-test('Eine fremde Serie wird nur gelöscht, wenn sie bestätigt wurde', () => {
-  // Nicht die Reihenfolge zweier Aufrufe, sondern die ABHAENGIGKEIT: `await`
-  // vor der Rueckfrage und das Loeschen in ihrem Ergebnis. Ohne das `await`
-  // waere die Zusage ein Promise, immer wahr, und der Dialog reine Zierde -
-  // gelöscht wuerde trotzdem.
-  const body = requestDeleteEventBody();
-  const branch = body.slice(body.indexOf('isExternalRecurringSeries('));
-  const confirm = branch.indexOf('confirmExternalSeriesDelete(');
-  const del     = branch.indexOf('deleteEvent(');
-  assert.ok(confirm > 0, 'keine Rueckfrage im Zweig der fremden Serie - sie verschwindet wortlos');
-  assert.ok(confirm < del, 'gelöscht wird vor der Bestätigung');
-  assert.match(
-    branch.slice(0, del),
-    /if\s*\(\s*await\s+confirmExternalSeriesDelete\(/,
-    'das Löschen haengt nicht am ERGEBNIS der Rueckfrage',
-  );
-});
-
-test('a local series without occurrence authority confirms edit and delete as whole-series actions', () => {
-  const deleteBody = requestDeleteEventBody();
-  const restrictedBranch = deleteBody.slice(deleteBody.indexOf('!canEditCalendarOccurrence('));
-  assert.match(
-    restrictedBranch,
-    /if\s*\(\s*await\s+confirmLocalWholeSeriesDelete\(event\)\s*\)\s*await\s+deleteEvent\(event\)/,
-    'restricted local series deletion is not conditional on the whole-series confirmation',
-  );
-
-  const saveStart = calendarSrc.indexOf('async function saveEvent(');
-  const saveEnd = calendarSrc.indexOf('\n}', saveStart);
-  const saveBody = calendarSrc.slice(saveStart, saveEnd);
-  assert.match(saveBody, /requiresWholeSeriesConfirmation\(event\)/);
-  assert.match(saveBody, /await\s+confirmLocalWholeSeriesEdit\(event\)/);
-
-  const renderStart = calendarSrc.indexOf('function buildEventModalContent(');
-  const renderEnd = calendarSrc.indexOf('\n}', renderStart);
-  const renderBody = calendarSrc.slice(renderStart, renderEnd);
-  assert.match(renderBody, /requiresWholeSeriesConfirmation\(event\)/);
-  assert.match(renderBody, /calendar\.wholeSeriesOnlyNotice/);
-  // Seit #1284 fragt das Speichern nach der Reichweite, nicht mehr ein Feld im
-  // Formular. Die Frage haengt an derselben Berechtigung wie zuvor das Feld;
-  // wie sie sich verhaelt, misst test:calendar-occurrence-scope am Aufrufer.
-  assert.match(
-    saveBody,
-    /isLocalRecurringSeries\(event\)\s*&&\s*canEditCalendarOccurrence\(event\)\)\s*\{[\s\S]*?recurringScopeChoice\(/,
-    'occurrence scope question is not guarded by occurrence authority',
-  );
-});
-
-test('Jede fremde Serie bekommt die Auskunft, die auf sie zutrifft', () => {
-  // Drei Faelle, drei verschiedene Wahrheiten. Nur bei Google, CalDAV und Apple
-  // greift die Loeschung bis zur Quelle durch. Ein Geburtstagstermin ist das
-  // Abbild seines Geburtstags und wird neu angelegt; ein Termin aus einem
-  // ICS-Abo ist doppelt unloeschbar - `OUTBOUND_SOURCES` kennt kein `ics`, und
-  // der naechste Aboabruf legt ihn wieder an. Eine Zusage, die nicht haelt, ist
-  // schlimmer als gar keine: sie ist der einzige Grund, ueberhaupt zu fragen.
-  const src = calendarSrc.slice(calendarSrc.indexOf('function confirmExternalSeriesDelete'));
-  const chooser = src.slice(0, src.indexOf('\n}'));
-  assert.ok(chooser.includes('birthday_name'),
-    'der Loeschpfad erkennt keinen Geburtstagstermin');
-  assert.ok(chooser.includes('subscription_id'),
-    'der Loeschpfad erkennt keinen Termin aus einem ICS-Abo - er verspricht ihm dann eine '
-    + 'Loeschung an der Quelle, die es dort gar nicht gibt');
-  assert.ok(chooser.includes("birthday_event_kind === 'name_day'"),
-    'the delete prompt does not distinguish a name day from a birthday');
-  for (const n of ['NameDayEvent', 'BirthdayEvent', 'SubscribedSeries', 'ExternalSeries']) {
-    assert.ok(chooser.includes(`calendar.delete${n}Detail`), `der Fall ${n} hat keinen eigenen Text`);
-  }
-
-  // Und der Loeschpfad muss den Waehler auch BENUTZEN.
-  const body = requestDeleteEventBody();
-  assert.ok(body.includes('confirmExternalSeriesDelete('),
-    'requestDeleteEvent waehlt den Text nicht nach dem Fall aus');
-});
-
-test('Jede Rückfrage ist als zerstörend ausgewiesen', () => {
-  const src = calendarSrc.slice(calendarSrc.indexOf('function confirmExternalSeriesDelete'));
-  const chooser = src.slice(0, src.indexOf('\n}'));
-  assert.equal((chooser.match(/danger:\s*true/g) || []).length, 4,
-    'not all four delete prompts are marked as destructive');
-});
 
 test('Die Schlüssel beider Rückfragen stehen in allen Locales', () => {
   const dir = new URL('../public/locales/', import.meta.url);
@@ -702,14 +591,8 @@ test('Die Schlüssel beider Rückfragen stehen in allen Locales', () => {
 });
 
 test('Gruende eines abgelehnten Vorkommens haben einen Satz in allen Locales (#2034, #1909)', () => {
-  // Die Kalenderseite exportiert ihren Uebersetzer nicht: geprueft wird, dass
-  // sie beide Gruende auf Schluessel abbildet, an allen vier Stellen fragt und
-  // dass es die Schluessel in jeder Sprache gibt.
-  const page = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf-8');
-  assert.match(page, /'invalid_recurrence_id'\) return t\('calendar\.occurrenceGoneError'\)/);
-  assert.match(page, /'malformed_recurrence_id'\) return t\('calendar\.occurrenceMalformedError'\)/);
-  // Seit #1909 fragt auch das Loeschen eines ganzen Termins: seine Serie kann weg sein.
-  assert.equal((page.match(/occurrenceErrorMessage\(err\) \?\?/g) ?? []).length, 4, 'Speichern und die drei Loeschwege');
+  // Dass die Seite beide Gruende auf diese Schluessel abbildet, beim Speichern
+  // und auf allen drei Loeschwegen, misst test:calendar-occurrence-scope.
   const dir = new URL('../public/locales/', import.meta.url);
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.json'))) {
     const cal = JSON.parse(readFileSync(new URL(file, dir), 'utf-8')).calendar;
@@ -816,9 +699,4 @@ test('Ein Schnitt am ersten Vorkommen wuerde die Serie leeren - deshalb die Rege
     [{ ...base, recurrence_rule: gekuerzt }], '2026-01-01', '2027-12-31'
   );
   assert.equal(uebrig.length, 0, `der Schnitt liesse nichts stehen: ${gekuerzt}`);
-});
-
-test('Die Kalenderseite delegiert die Scope-Arithmetik an die getesteten Helfer', () => {
-  assert.doesNotMatch(calendarSrc, /truncateRuleBefore\(/,
-    'Verknüpfte Scopes nutzen atomare Endpunkte; nur der Legacy-Helfer kürzt clientseitig');
 });

@@ -33,7 +33,8 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { readFileSync } from 'node:fs';
+import { parseHtml, px, select, sheet } from './css-cascade.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -46,7 +47,7 @@ const { createCalendarApp } = await import('./calendar-app.js');
 const { default: preferencesRouter } = await import('../server/routes/preferences.js');
 const { dashboardPaths } = await import('../server/openapi/paths/dashboard.js');
 const widgets = await import('../public/utils/dashboard-widgets.js');
-const limits = await import('../public/utils/dashboard-event-limit.js');
+const limits = await import('../public/shared/dashboard-event-limit.js');
 
 function buildMigratedDatabase(migrations) {
   const database = new Database(':memory:');
@@ -225,11 +226,11 @@ test('OpenAPI nennt den Parameter mit genau den Stufen der Route', () => {
   const params = dashboardPaths()['/api/v1/dashboard'].get.parameters;
   const param = params.find((p) => p.name === 'events_limit' && p.in === 'query');
   assert.ok(param, 'events_limit fehlt in der OpenAPI-Beschreibung von GET /dashboard');
-  // Seit #2810 (Gruppe 10, Entscheidung 9) traegt das Schema die zugesagte
-  // Toleranz - Text, auch doppelt angegeben, ohne `enum` -, denn
-  // validateRequest() liest es. Die Stufen nennt die Beschreibung, aus derselben
-  // Liste, mit der die Route klemmt.
-  assert.equal(param.schema.enum, undefined);
+  // Das Schema nennt die Stufen aus derselben Liste, mit der die Route klemmt;
+  // die zugesagte Toleranz - Text, auch doppelt angegeben - traegt `x-accepts`,
+  // das validateRequest() liest (#2810 Gruppe 10 Entscheidung 9, #3035).
+  assert.deepEqual(param.schema, { type: 'integer', enum: [...limits.EVENT_LIMIT_STEPS], default: limits.EVENT_LIMIT_DEFAULT });
+  assert.deepEqual(param['x-accepts'], { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] });
   for (const step of limits.EVENT_LIMIT_STEPS) assert.match(param.description, new RegExp(`\`${step}\``));
   assert.match(param.description, new RegExp(`means \`${limits.EVENT_LIMIT_DEFAULT}\``));
   assert.equal(param.required, false);
@@ -336,8 +337,8 @@ test('dashboardQuery: die Stufe reist nur, wenn sie von der Vorgabe abweicht', (
     '/dashboard?events_scope=mine&events_birthdays=hide&events_limit=12');
 });
 
-const tz = await import('/utils/timezone.js');
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const tz = await import('/shared/timezone.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 
 function inBrowser(iso, zone, fn, { phone = false } = {}) {
@@ -376,7 +377,8 @@ function tileEvents(count, { ended = 0 } = {}) {
 }
 // Was ohne Streckung steht: Zusatzzeilen (U14, `data-fill-row`) zeigt erst
 // applyRowFill, wenn die Packung der Kachel die Hoehe dafuer zuteilt.
-const rowTitles = (html) => html.split('<div class="list-row event-item').slice(1)
+// Gesplittet an der Klasse, nicht am Tag: die gebundene Klasse steht hinter role/tabindex.
+const rowTitles = (html) => html.split(' class="list-row event-item').slice(1)
   .filter((row) => !/^[^>]*data-fill-row/.test(row))
   .map((row) => /event-item__title">([^<]*)</.exec(row)?.[1]).filter((title) => title !== undefined);
 const aheadRows = (html) => rowTitles(html).filter((title) => title.startsWith('Kommt'));
@@ -395,7 +397,7 @@ async function openCalendarDialog(current, picked) {
     return null;
   };
   globalThis.__openModal = (config) => {
-    content = config.content;
+    content = mountedMarkup(config);
     config.onSave({ querySelector: field, querySelectorAll: () => [] });
   };
   globalThis.__closeModal = () => true;
@@ -413,7 +415,7 @@ async function openCalendarDialog(current, picked) {
     globalThis.__closeModal = prev.close;
   }
 }
-const limitChoices = (content) => [...content.matchAll(/<input type="radio" name="cal-limit" value="(\d+)" (checked)?/g)]
+const limitChoices = (content) => [...content.matchAll(/<input type="radio" name="cal-limit" value="(\d+)"\s*(checked)?/g)]
   .map((m) => ({ value: Number(m[1]), checked: Boolean(m[2]) }));
 
 test('Dialog: die Kalender-Kachel bietet die drei Stufen, und fuenf ist vorgewaehlt', inBrowser(THU_14_BERLIN, 'Europe/Berlin', async () => {
@@ -443,7 +445,7 @@ test('Dialog: gespeichert wird nur die Abweichung, als Zahl', inBrowser(THU_14_B
 
 for (const [limit, expected] of [[undefined, 5], [5, 5], [8, 8], [12, 12], [7, 5], [500, 5], ['8', 8]]) {
   test(`Kachel: limit ${JSON.stringify(limit)} rendert ${expected} Kommende`, inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-    const html = dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x2', limit === undefined ? {} : { limit });
+    const html = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x2', /** @type {Parameters<typeof dash.renderCalendarWidget>[2]} */ (/** @type {unknown} */ (limit === undefined ? {} : { limit }))));
     assert.deepEqual(aheadRows(html), firstAhead(expected));
   }));
 }
@@ -457,38 +459,38 @@ test('Kachel: 1x1 zeigt drei wie jede Liste, hoch die Stufe, 2x1 bleibt der Woch
   const data = { upcomingEvents: tileEvents(14), weekEvents: [] };
   for (const limit of [undefined, 8, 12]) {
     const options = limit === undefined ? {} : { limit };
-    const small = dash.renderCalendarWidget(data, '1x1', options);
+    const small = markupOf(dash.renderCalendarWidget(data, '1x1', options));
     assert.deepEqual(aheadRows(small), firstAhead(3), `1x1 mit ${limit ?? 5}`);
     assert.ok(aheadMore(small), `1x1 mit ${limit ?? 5}: was nicht passt, nennt die Fusszeile`);
     for (const size of ['1x2', '2x2']) {
-      const tall = dash.renderCalendarWidget(data, size, options);
+      const tall = markupOf(dash.renderCalendarWidget(data, size, options));
       assert.deepEqual(aheadRows(tall), firstAhead(limit ?? 5), `${size} mit ${limit ?? 5}`);
       assert.ok(!aheadMore(tall), `${size}: die Stufe ist ganz zu sehen, keine Fusszeile`);
     }
   }
   assert.equal(dash.calendarRowCap('1x1', 12), dash.listRowCap('1x1'), 'dieselbe Regel wie jede Liste');
-  const strip = dash.renderCalendarWidget(data, '2x1', { limit: 12 });
+  const strip = markupOf(dash.renderCalendarWidget(data, '2x1', { limit: 12 }));
   assert.match(strip, /week-strip/, '2x1 ist die Woche');
   assert.equal(rowTitles(strip).length, 0, 'und zeigt keine Liste, was immer gewaehlt ist');
 }));
 
 test('Kachel: 1x1 ohne Ueberhang traegt keine Fusszeile, und sie traegt keine Zahl', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-  assert.ok(!aheadMore(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x1', {})), 'drei von drei: nichts weiter');
-  const four = dash.renderCalendarWidget({ upcomingEvents: tileEvents(4) }, '1x1', {});
+  assert.ok(!aheadMore(markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x1', {}))), 'drei von drei: nichts weiter');
+  const four = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(4) }, '1x1', {}));
   assert.ok(aheadMore(four));
   // Die Liste ist nach vorn offen: „+1 weitere" hiesse nur „einer mehr geladen".
   assert.doesNotMatch(four, /eventsMoreAhead\{/, 'die Fusszeile nennt keine Zahl');
 }));
 
 test('Kachel: 1x1 auf dem Telefon zeigt ebenfalls drei', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-  assert.deepEqual(aheadRows(dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x1', { limit: 12 })), firstAhead(3));
+  assert.deepEqual(aheadRows(markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(14) }, '1x1', { limit: 12 }))), firstAhead(3));
 }, { phone: true }));
 
 test('Kachel: auf dem Telefon gilt dieselbe Zahl', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   const data = { upcomingEvents: tileEvents(14) };
   assert.equal(dash.listRowCap('1x2'), 3, 'Vorbedingung: die Telefon-Buehne ist aktiv');
-  assert.equal(aheadRows(dash.renderCalendarWidget(data, '1x2', { limit: 12 })).length, 12);
-  assert.equal(aheadRows(dash.renderCalendarWidget(data, '1x2', {})).length, 5);
+  assert.equal(aheadRows(markupOf(dash.renderCalendarWidget(data, '1x2', { limit: 12 }))).length, 12);
+  assert.equal(aheadRows(markupOf(dash.renderCalendarWidget(data, '1x2', {}))).length, 5);
 }, { phone: true }));
 
 /* Beendete zaehlen innerhalb der Zeilen, nach dem Kommenden (#2087): zwei
@@ -497,26 +499,26 @@ test('Kachel: auf dem Telefon gilt dieselbe Zahl', inBrowser(THU_14_BERLIN, 'Eur
 const endedRows = (html) => rowTitles(html).filter((title) => title.startsWith('Vorbei'));
 
 test('Kachel: beendete von heute nehmen nur freie Zeilen und verdraengen nie ein Kommendes', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-  const full = dash.renderCalendarWidget({ upcomingEvents: tileEvents(14, { ended: 3 }) }, '1x2', { limit: 8 });
+  const full = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(14, { ended: 3 }) }, '1x2', { limit: 8 }));
   assert.deepEqual(aheadRows(full), firstAhead(8), 'die Stufe gehoert dem Kommenden');
   assert.deepEqual(endedRows(full), [], 'eine volle Stufe laesst keinen Platz');
-  assert.match(full, /dashboard\.eventsEndedMore\{&quot;count&quot;:3\}/, 'alle drei falten sich in die Zeile darueber');
+  assert.match(full, /dashboard\.eventsEndedMore\{"count":3\}/, 'alle drei falten sich in die Zeile darueber');
 
-  const evening = dash.renderCalendarWidget({ upcomingEvents: tileEvents(3, { ended: 3 }) }, '1x2', { limit: 8 });
+  const evening = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3, { ended: 3 }) }, '1x2', { limit: 8 }));
   assert.deepEqual(aheadRows(evening), firstAhead(3));
   assert.deepEqual(endedRows(evening), ['Vorbei 09', 'Vorbei 10'], 'die zwei juengsten beendeten, zurueckgetreten darueber');
   assert.equal((evening.match(/event-item--ended/g) ?? []).length, 2);
   assert.match(evening, /event-list__earlier/, 'der dritte faltet sich in die Zeile darueber');
 
-  const small = dash.renderCalendarWidget({ upcomingEvents: tileEvents(1, { ended: 3 }) }, '1x1', { limit: 12 });
+  const small = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(1, { ended: 3 }) }, '1x1', { limit: 12 }));
   assert.equal(rowTitles(small).length, 3, '1x1: drei Zeilen insgesamt');
   assert.deepEqual(aheadRows(small), firstAhead(1));
   assert.deepEqual(endedRows(small), ['Vorbei 09', 'Vorbei 10']);
 
-  const busy = dash.renderCalendarWidget({ upcomingEvents: tileEvents(5, { ended: 2 }) }, '1x1', {});
+  const busy = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(5, { ended: 2 }) }, '1x1', {}));
   assert.deepEqual(aheadRows(busy), firstAhead(3), '1x1 an einem vollen Tag: das Kommende zuerst');
   assert.deepEqual(endedRows(busy), []);
-  assert.match(busy, /dashboard\.eventsEndedMore\{&quot;count&quot;:2\}/);
+  assert.match(busy, /dashboard\.eventsEndedMore\{"count":2\}/);
   assert.doesNotMatch(busy, /event-list__earlier/, 'die frueheren stehen in der Fusszeile, nicht in einer eigenen Zeile');
 }));
 
@@ -529,15 +531,15 @@ const auxLines = (html) => (html.match(/class="(event-list__earlier|widget-list-
 
 test('Kachel: 1x1 voll und mit beendeten von heute traegt nur eine Zusatzzeile (Review #2117)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   for (const ended of [1, 3]) {
-    const html = dash.renderCalendarWidget({ upcomingEvents: tileEvents(5, { ended }) }, '1x1', {});
+    const html = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(5, { ended }) }, '1x1', {}));
     assert.equal(rowTitles(html).length, 3, `${ended} beendet: drei Terminzeilen`);
     assert.equal(auxLines(html), 1, `${ended} beendet: eine Zusatzzeile wie jede 1x1-Liste`);
     const foot = /<p class="widget-list-more"[^>]*>([^<]*)<\/p>/.exec(html)?.[1] ?? '';
-    assert.match(foot, new RegExp(`eventsEndedMore\\{&quot;count&quot;:${ended}\\}`), 'die Fusszeile nennt die frueheren');
+    assert.match(foot, new RegExp(`eventsEndedMore\\{"count":${ended}\\}`), 'die Fusszeile nennt die frueheren');
     assert.match(foot, /eventsMoreAhead/, 'und dass weitere kommen');
   }
   // Ohne weitere Kommende bleibt die Faltzeile, wo sie war: ueber dem Kommenden.
-  const rest = dash.renderCalendarWidget({ upcomingEvents: tileEvents(3, { ended: 3 }) }, '1x1', {});
+  const rest = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3, { ended: 3 }) }, '1x1', {}));
   assert.equal(auxLines(rest), 1);
   assert.match(rest, /event-list__earlier/);
 }));
@@ -552,7 +554,7 @@ const spurenOf = (html) => Number(/data-span-rows="(\d+)"/.exec(html)?.[1]);
 
 test('Raster: die hohe Kalenderkachel ist so hoch wie ihre Termine, die Groesse bleibt (#2087, U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   const data = { upcomingEvents: tileEvents(14), weekEvents: [] };
-  const wrap = (size, options) => wrapperOf(dash.renderDashboardLayout(tileAt(size, options), data, null, 'EUR'));
+  const wrap = (size, options) => wrapperOf(markupOf(dash.renderDashboardLayout(tileAt(size, options), data, null, 'EUR')));
   const fuenf = spurenOf(wrap('1x2'));
   const acht = spurenOf(wrap('1x2', { limit: 8 }));
   const zwoelf = spurenOf(wrap('2x2', { limit: 12 }));
@@ -566,7 +568,7 @@ test('Raster: die hohe Kalenderkachel ist so hoch wie ihre Termine, die Groesse 
   }
   assert.doesNotMatch(wrap('1x2', { limit: 8 }), /data-list-rows/, 'die eigene Stufe-Spanne ist mit U1 b gegangen');
   // Weniger Termine als die Stufe: die Kachel ist kuerzer, nicht leerer.
-  const wenige = spurenOf(wrapperOf(dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: tileEvents(2), weekEvents: [] }, null, 'EUR')));
+  const wenige = spurenOf(wrapperOf(markupOf(dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: tileEvents(2), weekEvents: [] }, null, 'EUR'))));
   assert.ok(wenige < fuenf, `zwei Termine bei Stufe 12 sind zwei Zeilen hoch (${wenige} < ${fuenf})`);
 }));
 
@@ -600,48 +602,66 @@ test('Skelett: jede Kachel steht schon in ihrer gezeichneten Hoehe da (Review #2
   ];
   const spans = { calendar: 182, tasks: 66 };
   hintLayouts.rememberLayoutHint(cfg, '/dashboard?events_limit=12', (w) => spans[w.id] ?? null);
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2 style="--tile-rows: 182"', 'widget-size--1x1 style="--tile-rows: 66"']);
-  // Der Aufbau merkt sich, was er gezeichnet hat (drawnSpanOf in rememberGridHint).
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  assert.match(src, /rememberLayoutHint\(drawn, dashboardQuery\(cfg\), drawnSpanOf\)/);
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--1x2 style="--tile-rows: 182"', 'widget-size--1x1 style="--tile-rows: 66"']);
+  // Dass der Aufbau sich merkt, was er gezeichnet hat, misst der Test
+  // "Skelett: der Aufbau merkt sich ..." am Ende der Datei.
 
   // Alte Eintraege (vor U1 b, auch die Array-Form und die Listenstufe aus #2087)
   // sagen weiter die Groessen voraus - die Hoehe kommt dann aus der Groesse.
   store.set('yuvomi-dash-layout-hint', JSON.stringify({ sizes: ['1x2', '2x1'], query: '/dashboard', listRows: [12, 0] }));
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2', 'widget-size--2x1']);
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--1x2', 'widget-size--2x1']);
   store.set('yuvomi-dash-layout-hint', JSON.stringify(['2x2']));
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--2x2']);
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--2x2']);
   // Der Eintrag ist von der Seite aus beschreibbar: nur eine ganze Zahl in Grenzen wird zum Stil.
   store.set('yuvomi-dash-layout-hint', JSON.stringify({ sizes: ['1x2', '1x2', '1x2', '1x2'], spans: ['"><b>', 7.5, 5000, 40] }));
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2', 'widget-size--1x2', 'widget-size--1x2', 'widget-size--1x2 style="--tile-rows: 40"']);
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--1x2', 'widget-size--1x2', 'widget-size--1x2', 'widget-size--1x2 style="--tile-rows: 40"']);
   store.set('yuvomi-dash-layout-hint', JSON.stringify({ sizes: ['1x2'], spans: [12, 8] }));
-  assert.deepEqual(skeletonTiles(dash.renderDashboardSkeleton()), ['widget-size--1x2'], 'Hoehen nur passend zu den Groessen');
+  assert.deepEqual(skeletonTiles(markupOf(dash.renderDashboardSkeleton())), ['widget-size--1x2'], 'Hoehen nur passend zu den Groessen');
 })));
 
-test('Raster: dashboard.css kennt keine Stufen-Spannen mehr - die Hoehe kommt aus --tile-rows (U1 b)', () => {
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\[data-list-rows=/, 'keine Regel liest mehr die Listenstufe');
-  assert.match(css, /grid-row-end:\s*span calc\(var\(--tile-rows, var\(--tile-size-rows\)\) \+ var\(--tile-gap-rows\)\)/,
-    'die Spanne jeder Kachel kommt aus ihren Daten');
-});
+/* Die Spanne einer gezeichneten Kalenderkachel im Raster, wie der Browser sie ab
+ * der Tablet-Breite bekommt (test/css-cascade.js): Markup aus renderDashboardLayout,
+ * die gewinnende `grid-row-end` am Rahmen, `var()` gegen Kachel und Raster
+ * aufgeloest. Die Hoehe kommt aus den Daten (`--tile-rows`, vom Renderer als Stil
+ * gesetzt). Dass keine Kachel mehr eine Listenstufe als Attribut traegt, haelt
+ * "Raster: die hohe Kalenderkachel ..." - eine Regel, die sie liest, traefe nichts. */
+test('Raster: die Spanne einer Kachel kommt aus ihren Daten (--tile-rows), ohne sie aus der Groesse (U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
+  const css = sheet('dashboard.css');
+  /** @param {ReturnType<typeof tileEvents>} events */
+  const spanOf = (events, env = { viewport: 800 }) => {
+    const html = markupOf(dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR'));
+    const [wrapper] = select(parseHtml(html), '.dashboard__grid > .widget-wrapper');
+    assert.ok(wrapper, 'die Kachel steht im Raster');
+    const value = css.value(wrapper, 'grid-row-end', { env }) ?? '';
+    const span = /^span (.+)$/.exec(value);
+    assert.ok(span, `keine Spanne: ${value}`);
+    return { span: px(span[1]), rows: Number(/--tile-rows: (\d+)/.exec(wrapperOf(html))?.[1]) };
+  };
+  const many = spanOf(tileEvents(12));
+  const few = spanOf(tileEvents(2));
+  assert.ok(many.rows > few.rows, 'Vorbedingung: zwoelf Termine zeichnen hoeher');
+  assert.equal(many.span, many.rows + 4, 'die gezeichnete Hoehe plus die Fuge');
+  assert.equal(few.span, few.rows + 4, 'weniger Termine, kuerzere Spanne');
+  assert.equal(spanOf(tileEvents(12), { viewport: 1200 }).span, many.rows + 5, 'ab 1024 px eine Fugenzeile mehr');
+}));
 
 test('Kachel: weniger Termine als die Stufe - keine Luecke, kein Badge, Leerzustand bleibt', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
-  const some = dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x2', { limit: 12 });
+  const some = markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(3) }, '1x2', { limit: 12 }));
   assert.deepEqual(aheadRows(some), firstAhead(3));
   assert.doesNotMatch(some, /class="widget__badge"/, 'die Liste traegt weiter keine Zahl im Kopf');
-  const none = dash.renderCalendarWidget({ upcomingEvents: [] }, '1x2', { limit: 12 });
+  const none = markupOf(dash.renderCalendarWidget({ upcomingEvents: [] }, '1x2', { limit: 12 }));
   assert.match(none, /dashboard\.noEvents/);
   assert.match(none, /widget__empty/);
 }));
 
 test('Kachel: zurueck auf fuenf schneidet sofort, auch wenn die alte Antwort zwoelf traegt', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   // Im Anpassen-Modus steht bis zum Speichern die Antwort der alten Anfrage.
-  assert.deepEqual(aheadRows(dash.renderCalendarWidget({ upcomingEvents: tileEvents(12) }, '1x2', {})), firstAhead(5));
+  assert.deepEqual(aheadRows(markupOf(dash.renderCalendarWidget({ upcomingEvents: tileEvents(12) }, '1x2', {}))), firstAhead(5));
 }));
 
 test('Raster: die Option der Kachel kommt beim Renderer an', inBrowser(THU_14_BERLIN, 'Europe/Berlin', () => {
   const data = { upcomingEvents: tileEvents(14), weekEvents: [] };
-  const layout = (options) => dash.renderDashboardLayout(calendarTile(options), data, null, 'EUR');
+  const layout = (options) => markupOf(dash.renderDashboardLayout(calendarTile(options), data, null, 'EUR'));
   assert.deepEqual(aheadRows(layout({ limit: 8 })), firstAhead(8));
   assert.deepEqual(aheadRows(layout({ limit: 12 })), firstAhead(12));
   assert.deepEqual(aheadRows(layout(undefined)), firstAhead(5));
@@ -665,17 +685,17 @@ test('Heute-Blatt und Wand behalten ihren Deckel, auch mit zwoelf Terminen in de
 test('Wand: vier Zeilen, mit und ohne Telefon-Buehne dieselbe Flaeche (#2087)', async () => {
   const today = Array.from({ length: 12 }, (_, i) => ev(i + 1, `Heute ${pad(i + 8)}`, `2026-09-24T${pad(i + 8)}:00`, `2026-09-24T${pad(i + 8)}:30`));
   const tasks = Array.from({ length: 5 }, (_, i) => ({ id: 50 + i, title: `Aufgabe ${i}`, priority: 'high', status: 'open', due_date: '2026-09-24', assigned_users: [] }));
-  const data = { upcomingEvents: today, urgentTasks: tasks, openTaskCount: 12, users: [] };
+  const data = /** @type {import('../public/pages/dashboard/wall/program.ts').WallData} */ ({ upcomingEvents: today, urgentTasks: tasks, openTaskCount: 12, users: [] });
   let wide;
   let narrow;
   await inBrowser('2026-09-24T04:00:00Z', 'Europe/Berlin', () => {
     assert.equal(dash.WALL_ROW_CAP, 4, 'der Deckel der Wand');
     assert.equal(dash.buildTodayCockpitModel(data, [], { cap: dash.WALL_ROW_CAP, groupOverdue: false }).rows.length, 4);
-    wide = dash.renderWallSurface(data, null, { now: new Date() });
+    wide = markupOf(dash.renderWallSurface(data, null, { now: new Date() }));
   })();
   await inBrowser('2026-09-24T04:00:00Z', 'Europe/Berlin', () => {
     assert.equal(dash.listRowCap('1x2'), 3, 'Vorbedingung: die Telefon-Buehne ist aktiv');
-    narrow = dash.renderWallSurface(data, null, { now: new Date() });
+    narrow = markupOf(dash.renderWallSurface(data, null, { now: new Date() }));
   }, { phone: true })();
   assert.match(wide, /wall__program/, 'Reichweite: die Wand ist gebaut');
   // Seit R24 fuehrt auf der Wand die Leiste wie im Cockpit (wallTimelineOptions):
@@ -737,43 +757,106 @@ test('die Zahlen der Navigation sind mit und ohne Stufe dieselben - und mit eine
   }
 }));
 
-// Beide Stellen sind Closures in `render()` und ohne Browser nicht aufrufbar
-// (dieselbe Lage wie in test-waste-dashboard.js). Der Text haelt deshalb den
-// AUFRUF fest; das Verhalten dahinter - die geteilte Funktion und die Zahlen -
-// messen die zwei Tests darueber, den Ablauf die Browser-Probe im PR.
-const pageSource = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-/** Der Rumpf einer Funktion bis zur schliessenden Klammer auf ihrer Einrueckung. */
-function functionBody(source, signature) {
-  const start = source.indexOf(signature);
-  assert.ok(start >= 0, `${signature} nicht gefunden`);
-  const indent = source.slice(source.lastIndexOf('\n', start) + 1, start);
-  const end = source.indexOf(`\n${indent}}\n`, start);
-  assert.ok(end > start, `Ende von ${signature} nicht gefunden`);
-  return source.slice(start, end);
+// Die Uebersicht als Programm und Speichern/Veroeffentlichen an einer Sitzung
+// (test/overview-harness/): gemessen wird, was die Seite dem Zahlenspeicher der
+// Navigation reicht, was sie sich fuer das naechste Skelett merkt und in welcher
+// Reihenfolge sie nach dem Speichern holt und zeichnet.
+const { installGlobals, overviewSession, renderOverview, stage } = await import('./overview-harness/index.js');
+const { WIDGET_IDS } = await import('../public/utils/dashboard-widgets.js');
+const ADMIN_USER = { id: 1, role: 'admin', display_name: 'Anna' };
+
+/**
+ * Die echte Uebersicht mit genau der Kalenderkachel (alle anderen ausgeblendet);
+ * geliefert wird, was sie `primeModuleCountsFrom` reicht, und was sie abrief.
+ * @param {{ hintQuery?: string | null, wall?: boolean, options?: { limit?: number }, events?: unknown[] }} [setup]
+ */
+async function drawOverview({ hintQuery = null, wall = false, options, events = [] } = {}) {
+  /** @type {unknown[]} */
+  const primed = [];
+  /** @type {[string, string][]} */
+  const local = [['yuvomi-onboarded', '1']];
+  if (hintQuery) local.push(['yuvomi-dash-layout-hint', JSON.stringify({ sizes: ['1x2'], query: hintQuery })]);
+  const page = await renderOverview({
+    user: ADMIN_USER, local, wall,
+    yuvomi: { primeModuleCountsFrom: (/** @type {unknown} */ _data, /** @type {unknown} */ opts) => primed.push(opts) },
+    prefs: { dashboard_widgets: WIDGET_IDS.map((id, order) => (id === 'calendar'
+      ? { id, visible: true, order, size: '1x2', ...(options ? { options } : {}) } : { id, visible: false, order, size: '1x1' })) },
+    dashboard: () => ({ users: [], upcomingEvents: events, weekEvents: [] }),
+  });
+  page.restore();
+  return { primed, requests: page.asked, local: page.localStore };
 }
 
-test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, nicht nach „hat Parameter"', () => {
-  const call = /primeModuleCountsFrom\?\.\(dashRes, \{\s*filtered: ([^\n]+?),?\s*\}\)/.exec(pageSource);
-  assert.ok(call, 'der Aufruf von primeModuleCountsFrom ist nicht mehr zu finden');
-  // Gefragt wird nach dem Pfad, der WIRKLICH abgerufen wurde: seit #1817 haengt
-  // die Wand `audience=household` an (`overviewRequest`), und deren Zahlen sind
-  // die des Haushalts, nicht die der Person - sie duerfen nie in den Speicher
-  // der Navigations-Badges. Dass die Regel sie als gefiltert wertet, misst
-  // test:wall-tasks.
-  assert.equal(call[1], "dashboardQueryFiltersCounts(overviewRequest(layoutHintQuery('/dashboard')))");
+/**
+ * Speichern oder Veroeffentlichen (installConfig/installSlices) an einer Sitzung,
+ * die die Kachel von fuenf auf zwoelf Termine stellt: die Reihenfolge von
+ * Schreiben, Abruf und Neuzeichnen.
+ * @param {(count: number) => unknown[]} tileEvents die Termine, wie die Route sie liefert
+ * @param {(ses: any) => Promise<unknown>} action
+ */
+async function saveWithNewLimit(tileEvents, action) {
+  /** @type {string[]} */
+  const log = [];
+  const s = stage();
+  const restore = installGlobals({
+    __apiStub: {
+      put: async (/** @type {string} */ path) => { log.push(`PUT ${path}`); return { data: null }; },
+      get: async (/** @type {string} */ path) => { log.push(`GET ${path}`); return { upcomingEvents: tileEvents(12), weekEvents: [] }; },
+    },
+    __confirmModal: async () => true,
+  });
+  /** @param {{ limit?: number }} [options] */
+  const calendarTile = (options) => [{ id: 'calendar', visible: true, order: 0, size: '1x2', ...(options ? { options } : {}) }];
+  try {
+    const { ses } = await overviewSession({
+      steps: ['slices', 'config'], savedWidgetConfig: calendarTile(undefined), widgetConfig: calendarTile({ limit: 12 }),
+      glanceVisible: true, savedGlanceVisible: true, data: { upcomingEvents: tileEvents(5) }, overviewRequest: (/** @type {string} */ query) => query,
+      rebuildDashboard: () => log.push(`DRAW ${ses.data.upcomingEvents.length}`),
+    });
+    await action(ses);
+    return log;
+  } finally {
+    restore();
+    s.restore();
+  }
+}
+
+test('die Seite reicht dem Zahlenspeicher die Antwort nach der geteilten Regel, nicht nach „hat Parameter"', async () => {
+  // Gefragt wird nach dem Pfad, der WIRKLICH abgerufen wurde: die Stufe allein
+  // ist kein Filter, eine Kategorie schon, und die Wand haengt seit #1817
+  // `audience=household` an (`overviewRequest`) - deren Zahlen sind die des
+  // Haushalts und duerfen nie in den Speicher der Navigations-Badges.
+  for (const [label, run, filtered] of [
+    ['ohne Parameter', { hintQuery: '/dashboard' }, false],
+    ['nur die Stufe', { hintQuery: '/dashboard?events_limit=12' }, false],
+    ['ein echter Filter', { hintQuery: '/dashboard?tasks_category=household' }, true],
+    ['die Wand', { hintQuery: '/dashboard', wall: true }, true],
+  ]) {
+    const { primed, requests } = await drawOverview(/** @type {any} */ (run));
+    assert.deepEqual(primed, [{ filtered }], `${label}: abgerufen ${requests.filter((r) => r.startsWith('/dashboard'))}`);
+  }
 });
 
-test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geaendert hat', () => {
-  const body = functionBody(pageSource, 'async function publishHouseholdDefault()');
-  const before = body.indexOf('const previousQuery = dashboardQuery(savedWidgetConfig);');
-  const saved = body.indexOf('savedWidgetConfig = widgetConfig.map(');
-  const reload = body.indexOf('await reloadIfQueryChanged(previousQuery);');
-  const rebuild = body.indexOf('rebuildDashboard(widgetConfig);');
-  assert.ok(before >= 0, 'der Pfad VOR dem Speichern wird nicht festgehalten');
-  assert.ok(reload >= 0, 'nach dem Veroeffentlichen wird nicht neu geholt - die Kachel zeigte weiter die alte Zahl');
-  assert.ok(before < saved, 'der alte Pfad muss gelesen sein, bevor savedWidgetConfig ueberschrieben wird');
-  assert.ok(saved < reload && reload < rebuild, 'erst speichern, dann neu holen, dann zeichnen');
+test('Skelett: der Aufbau merkt sich die gezeichneten Hoehen fuer das naechste Skelett (Review #2117, U1 b)', inBrowser(THU_14_BERLIN, 'Europe/Berlin', async () => {
+  /** @param {ReturnType<typeof tileEvents>} events */
+  const drawnRows = (events) => Number(/style="--tile-rows: (\d+)"/.exec(wrapperOf(
+    markupOf(dash.renderDashboardLayout(tileAt('1x2', { limit: 12 }), { upcomingEvents: events, weekEvents: [] }, null, 'EUR')),
+  ))?.[1]);
+  const many = tileEvents(12);
+  const few = tileEvents(2);
+  assert.ok(drawnRows(many) > drawnRows(few), 'Vorbedingung: zwoelf Termine sind hoeher als zwei');
+  /** Das naechste Skelett aus dem, was die Seite sich gemerkt hat (localStorage). @param {{ local: unknown }} drawn */
+  const skeleton = ({ local }) => { const restore = installGlobals({ localStorage: local }); try { return skeletonTiles(markupOf(dash.renderDashboardSkeleton())); } finally { restore(); } };
+  assert.deepEqual(skeleton(await drawOverview({ options: { limit: 12 }, events: many })), [`widget-size--1x2 style="--tile-rows: ${drawnRows(many)}"`], 'das naechste Skelett hat die Hoehe von eben');
+  assert.deepEqual(skeleton(await drawOverview({ options: { limit: 12 }, events: few })), [`widget-size--1x2 style="--tile-rows: ${drawnRows(few)}"`], 'und folgt, wenn die Kachel kuerzer gezeichnet wird');
+}));
+
+test('„Als Vorgabe fuer alle" holt die Antwort neu, wenn sich die Abfrage geaendert hat', async () => {
+  // Ohne den Abruf zeigte die Kachel nach dem Veroeffentlichen weiter fuenf
+  // Termine, obwohl gerade zwoelf veroeffentlicht wurden (#1680).
+  assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses.publishHouseholdDefault()),
+    ['PUT /preferences', 'GET /dashboard?events_limit=12', 'DRAW 12'], 'erst speichern, dann neu holen, dann zeichnen');
   // Derselbe Ablauf wie beim Speichern - der Zwilling, an dem die Luecke auffiel.
-  const persist = functionBody(pageSource, 'async function persistWidgetConfig(nextConfig)');
-  assert.match(persist, /await reloadIfQueryChanged\(previousQuery\);\s*rebuildDashboard\(widgetConfig\);/);
+  assert.deepEqual(await saveWithNewLimit(tileEvents, (ses) => ses.persistWidgetConfig(ses.widgetConfig)),
+    ['PUT /preferences', 'GET /dashboard?events_limit=12', 'DRAW 12']);
 });

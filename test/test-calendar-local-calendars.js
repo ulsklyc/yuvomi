@@ -208,6 +208,67 @@ test('deleting a non-default calendar reassigns events to the default calendar',
   assert.equal((await call('GET', `/${event.id}`)).body.data.local_calendar_id, defaultCalendar.id);
 });
 
+test('deleting a non-default calendar with an explicit target moves events there (#2570)', async () => {
+  const temp = await createCalendar('Temporary', '#8844AA');
+  const target = await createCalendar('Target', '#114477');
+  const event = await createEvent('Move me on purpose', temp.id);
+  const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'move', target_calendar_id: target.id } });
+  assert.equal(del.status, 204);
+
+  const row = db.prepare('SELECT local_calendar_id FROM calendar_events WHERE id = ?').get(event.id);
+  assert.equal(row.local_calendar_id, target.id);
+  assert.equal(resolveLocalCalendarId(db, event.id), target.id);
+});
+
+test('deleting a non-default calendar refuses a target the same as the calendar itself (#2570)', async () => {
+  const temp = await createCalendar('Self target', '#8844AA');
+  const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'move', target_calendar_id: temp.id } });
+  assert.equal(del.status, 400);
+  assert.equal(del.body.reason, 'calendar_move_target_same');
+  assert.ok(await call('GET', '/calendars').then((r) => r.body.data.some((/** @type {{ id: number }} */ c) => c.id === temp.id)), 'calendar is not deleted');
+});
+
+test('deleting a non-default calendar refuses a target that does not exist (#2570)', async () => {
+  const temp = await createCalendar('Bad target', '#8844AA');
+  const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'move', target_calendar_id: 999999 } });
+  assert.equal(del.status, 400);
+  assert.equal(del.body.reason, 'calendar_selected_calendar_not_found');
+});
+
+test('deleting a non-default calendar with mode "delete" removes its events, their reminders, and itself (#2570)', async () => {
+  const temp = await createCalendar('To be emptied', '#8844AA');
+  const kept = await createCalendar('Untouched', '#223344');
+  const doomed = await createEvent('Goes away', temp.id);
+  const spared = await createEvent('Stays put', kept.id);
+  db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
+    VALUES ('event', ?, '2035-05-01T08:00:00Z', 1)
+  `).run(doomed.id);
+
+  const del = await call('DELETE', `/calendars/${temp.id}`, { body: { mode: 'delete' } });
+  assert.equal(del.status, 204);
+
+  assert.equal(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(doomed.id), undefined, 'event is gone');
+  assert.equal(
+    db.prepare("SELECT id FROM reminders WHERE entity_type = 'event' AND entity_id = ?").get(doomed.id),
+    undefined,
+    'its reminder is gone too',
+  );
+  assert.ok(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(spared.id), 'event in another calendar is untouched');
+  assert.equal(
+    (await call('GET', '/calendars')).body.data.some((/** @type {{ id: number }} */ c) => c.id === temp.id),
+    false,
+    'the emptied calendar itself is gone',
+  );
+});
+
+test('deleting an empty calendar with mode "delete" just removes the calendar (#2570)', async () => {
+  const empty = await createCalendar('Nothing in here', '#8844AA');
+  const del = await call('DELETE', `/calendars/${empty.id}`, { body: { mode: 'delete' } });
+  assert.equal(del.status, 204);
+  assert.equal((await call('GET', '/calendars')).body.data.some((/** @type {{ id: number }} */ c) => c.id === empty.id), false);
+});
+
 const MEMBER = { id: Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('member','Member','x','member')").run().lastInsertRowid), role: 'member' };
 
 test('member write access manages calendars; feeds and linked deletion require admin', async () => {
@@ -234,6 +295,51 @@ test('member write access manages calendars; feeds and linked deletion require a
     actor = MEMBER;
     assert.equal((await call('DELETE', `/calendars/${calendar.id}`)).status, 204);
   } finally { actor = ADMIN; }
+});
+
+test('mode "delete" only removes events the caller may delete one by one; the rest move to the default calendar (#2570, P1)', async () => {
+  const shared = await createCalendar('Shared with a private event', '#8844AA');
+  const foreignPrivate = await createEvent('Admin private', shared.id);
+  db.prepare("UPDATE calendar_events SET visibility = 'private' WHERE id = ?").run(foreignPrivate.id);
+  db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by)
+    VALUES ('event', ?, '2035-05-01T08:00:00Z', ?)
+  `).run(foreignPrivate.id, ADMIN.id);
+  actor = MEMBER;
+  try {
+    const own = await createEvent('Member own', shared.id);
+    const del = await call('DELETE', `/calendars/${shared.id}`, { body: { mode: 'delete' } });
+    assert.equal(del.status, 204);
+    assert.equal(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(own.id), undefined, 'the member\'s own event is gone');
+  } finally { actor = ADMIN; }
+  const survivor = db.prepare('SELECT id, local_calendar_id FROM calendar_events WHERE id = ?').get(foreignPrivate.id);
+  assert.ok(survivor, 'another member\'s private event survives a bulk delete by someone who cannot see it');
+  assert.equal(survivor.local_calendar_id, null, 'it moves to the default calendar like the move mode');
+  assert.ok(
+    db.prepare("SELECT id FROM reminders WHERE entity_type = 'event' AND entity_id = ?").get(foreignPrivate.id),
+    'its reminder survives with it',
+  );
+});
+
+test('mode "delete" judges an occurrence override by its series, like the single-event delete (#2570, P1)', async () => {
+  const shared = await createCalendar('Foreign series', '#8844AA');
+  const master = await createEvent('Admin series', shared.id);
+  db.prepare("UPDATE calendar_events SET recurrence_rule = 'FREQ=WEEKLY', visibility = 'private' WHERE id = ?").run(master.id);
+  const override = Number(db.prepare(`
+    INSERT INTO calendar_events (title, start_datetime, end_datetime, created_by, assigned_to, external_source,
+      visibility, recurrence_parent_id, recurrence_id, local_calendar_id)
+    VALUES ('Member occurrence', '2035-05-08T09:00', '2035-05-08T10:00', ?, ?, 'local', 'all', ?, '2035-05-08T09:00', ?)
+  `).run(ADMIN.id, MEMBER.id, master.id, shared.id).lastInsertRowid);
+  actor = MEMBER;
+  try {
+    const del = await call('DELETE', `/calendars/${shared.id}`, { body: { mode: 'delete' } });
+    assert.equal(del.status, 204);
+  } finally { actor = ADMIN; }
+  assert.ok(db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(master.id), 'the foreign series survives');
+  assert.ok(
+    db.prepare('SELECT id FROM calendar_events WHERE id = ?').get(override),
+    'its override survives with it, even though the member is assigned to that occurrence',
+  );
 });
 
 test('calendar counts respect the viewer; household feeds have no private audience', async () => {
@@ -375,7 +481,7 @@ test('successful Apple and CalDAV uploads clear local-calendar membership', asyn
   ).run().lastInsertRowid;
   for (const source of ['apple', 'caldav']) {
     const event = await createEvent(`Upload to ${source}`, calendar.id);
-    assert.equal(markEventUploaded(event.id, {
+    assert.equal(markEventUploaded(db, event.id, {
       source, uid: `upload-${source}`, objectUrl: `https://calendar.test/${source}/event.ics`, calRefId: null,
       accountId: source === 'caldav' ? accountId : null,
     }), true);
@@ -479,7 +585,7 @@ test('import rejects a calendar removed before insertion instead of reporting du
   const { importToLocal } = await import('../server/services/ics-subscription.js');
   const calendar = await createCalendar('Removed import destination', '#112233');
   assert.equal((await call('DELETE', `/calendars/${calendar.id}`)).status, 204);
-  await assert.rejects(importToLocal(ADMIN.id, {
+  await assert.rejects(importToLocal(db, ADMIN.id, {
     localCalendarId: calendar.id,
     ics: 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:removed-destination\r\nDTSTART:20350501T100000Z\r\nSUMMARY:Import race\r\nEND:VEVENT\r\nEND:VCALENDAR',
   }), TypeError);
@@ -516,7 +622,7 @@ test('the default calendar reports the iCloud upload exactly while the legacy Ap
     assert.equal(uploads.length, 0);
 
     // With it: the default calendar reports the upload, every other calendar does not.
-    appleCalendar.saveCredentials('https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
+    appleCalendar.saveCredentials(db, 'https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
     for (const row of await signal()) assert.equal(row.uploads_to_icloud, row.is_default, `${row.name} with the connection`);
     assert.equal((await signal()).filter(row => row.uploads_to_icloud).length, 1);
 
@@ -531,7 +637,7 @@ test('the default calendar reports the iCloud upload exactly while the legacy Ap
     assert.equal(uploads.length, 1);
 
     // Disconnected again: the signal follows.
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
     for (const row of await signal()) assert.equal(row.uploads_to_icloud, false, `${row.name} after disconnecting`);
   } finally {
     db.prepare("DELETE FROM sync_config WHERE key LIKE 'apple_%'").run();
@@ -578,11 +684,11 @@ async function withAppleConnection(run) {
     // Rows of earlier tests would upload as well; only the events of this test are meant.
     db.prepare("DELETE FROM calendar_events WHERE external_source IN ('local', 'apple')").run();
     db.prepare("DELETE FROM calendar_pending_deletions WHERE source = 'apple'").run();
-    appleCalendar.saveCredentials('https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
+    appleCalendar.saveCredentials(db, 'https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
     await run({
       CAL_URL, server, uploads, removals,
-      fileOf: (id) => `${eventUidFor(id)}.ics`,
-      uidOf: (id) => eventUidFor(id),
+      fileOf: (id) => `${eventUidFor(db, id)}.ics`,
+      uidOf: (id) => eventUidFor(db, id),
       sync: async (duringUpload = null) => {
         inFlight = duringUpload;
         try { await appleCalendar.sync({ makeClient }); } finally { inFlight = null; }
@@ -600,7 +706,7 @@ async function withAppleConnection(run) {
       ).get(id).n,
     });
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
     db.prepare("DELETE FROM sync_config WHERE key LIKE 'apple_%'").run();
     for (const [key, value] of Object.entries(previousEnv)) if (value !== undefined) process.env[key] = value;
   }
@@ -766,7 +872,7 @@ test('the booking of a CalDAV upload asks its target only, and a local calendar 
     return db.prepare('SELECT * FROM calendar_events WHERE id = ?').get(id);
   };
   const what = (row) => ({
-    source: 'caldav', uid: outbound.eventUidFor(row.id), objectUrl: `${CAL}${outbound.eventUidFor(row.id)}.ics`,
+    source: 'caldav', uid: outbound.eventUidFor(db, row.id), objectUrl: `${CAL}${outbound.eventUidFor(db, row.id)}.ics`,
     calRefId: null, calendarUrl: CAL, accountId,
   });
   const rowOf = (id) => db.prepare('SELECT external_source, local_calendar_id, target_caldav_account_id FROM calendar_events WHERE id = ?').get(id);
@@ -775,7 +881,7 @@ test('the booking of a CalDAV upload asks its target only, and a local calendar 
   const kept = targeted('Keeps its CalDAV target');
   assert.equal((await call('PUT', `/${kept.id}`, { body: { local_calendar_id: local.id } })).status, 400);
   assert.throws(() => db.prepare('UPDATE calendar_events SET local_calendar_id = ? WHERE id = ?').run(local.id, kept.id), /mutually exclusive/);
-  assert.equal(outbound.bookEventUpload(kept, what(kept)), 'mirrored');
+  assert.equal(outbound.bookEventUpload(db, kept, what(kept)), 'mirrored');
   assert.equal(rowOf(kept.id).external_source, 'caldav');
 
   // The only way into a local calendar drops the target first - and that alone releases the upload.
@@ -784,11 +890,11 @@ test('the booking of a CalDAV upload asks its target only, and a local calendar 
     body: { target_caldav_account_id: null, target_caldav_calendar_url: null },
   })).status, 200);
   assert.equal((await call('PUT', `/${moved.id}`, { body: { local_calendar_id: local.id } })).status, 200);
-  assert.equal(outbound.bookEventUpload(moved, what(moved)), 'released');
+  assert.equal(outbound.bookEventUpload(db, moved, what(moved)), 'released');
   assert.deepEqual({ ...rowOf(moved.id) }, { external_source: 'local', local_calendar_id: local.id, target_caldav_account_id: null });
   assert.equal(db.prepare(
     "SELECT COUNT(*) AS n FROM calendar_pending_deletions WHERE source = 'caldav' AND event_external_id = ?"
-  ).get(outbound.eventUidFor(moved.id)).n, 1);
+  ).get(outbound.eventUidFor(db, moved.id)).n, 1);
 });
 
 // The Google upload has the same gap between listing and booking (#1926). A targeted event cannot
@@ -820,7 +926,7 @@ async function withGoogleUpload(run) {
   };
   db.prepare("DELETE FROM calendar_events WHERE external_source = 'local' AND target_google_calendar_id IS NOT NULL").run();
   db.prepare("DELETE FROM calendar_pending_deletions WHERE source = 'google'").run();
-  google.__test.setCalendarEnabled(TARGET, true, { name: 'Family' });
+  google.__test.setCalendarEnabled(db, TARGET, true, { name: 'Family' });
   try {
     await run({
       TARGET, inserts, removals,
@@ -844,7 +950,7 @@ async function withGoogleUpload(run) {
       `).all().map(row => ({ ...row })),
     });
   } finally {
-    google.__test.setCalendarEnabled(TARGET, false);
+    google.__test.setCalendarEnabled(db, TARGET, false);
   }
 }
 
@@ -965,7 +1071,7 @@ test('the calendar manager cases carry a reason and an English error text (#1909
 // #2303: die Farbe eines importierten Kalenders
 // --------------------------------------------------------
 
-/** Die Anzeigefarbe wie im Frontend (utils/event-color.js), ohne Personen. */
+/** Die Anzeigefarbe wie im Frontend (shared/event-color.js), ohne Personen. */
 function shownColor(event) {
   return event.color || event.cal_color || event.local_calendar_color || null;
 }
@@ -988,7 +1094,7 @@ test('ein in einen neuen Kalender importierter Termin folgt der Kalenderfarbe (#
   // dann der Import mit derselben Farbe.
   const calendar = await createCalendar('Schulferien', '#2E7D32');
   try {
-    await importToLocal(ADMIN.id, { ics: importIcs('ferien-2303'), color: '#2E7D32', localCalendarId: calendar.id });
+    await importToLocal(db, ADMIN.id, { ics: importIcs('ferien-2303'), color: '#2E7D32', localCalendarId: calendar.id });
     assert.equal(shownColor(await listedImport('ferien-2303')), '#2E7D32');
 
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#C62828' } })).status, 200);
@@ -1031,7 +1137,7 @@ test('ein Import mit eigener Farbe behaelt sie, auch wenn der Kalender umgefaerb
   const { importToLocal } = await import('../server/services/ics-subscription.js');
   const calendar = await createCalendar('Vereinstermine', '#1565C0');
   try {
-    await importToLocal(ADMIN.id, { ics: importIcs('verein-2303'), color: '#F9A825', localCalendarId: calendar.id });
+    await importToLocal(db, ADMIN.id, { ics: importIcs('verein-2303'), color: '#F9A825', localCalendarId: calendar.id });
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#4E342E' } })).status, 200);
     assert.equal(shownColor(await listedImport('verein-2303')), '#F9A825');
   } finally {
@@ -1044,7 +1150,7 @@ test('eine COLOR aus der ICS-Datei bleibt, auch wenn sie der Kalenderfarbe gleic
   const calendar = await createCalendar('Chor', '#AD1457');
   try {
     const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:chor-2303\r\nDTSTART:20360311T180000Z\r\nDTEND:20360311T190000Z\r\nCOLOR:#AD1457\r\nSUMMARY:Probe\r\nEND:VEVENT\r\nEND:VCALENDAR';
-    await importToLocal(ADMIN.id, { ics, color: '#AD1457', localCalendarId: calendar.id });
+    await importToLocal(db, ADMIN.id, { ics, color: '#AD1457', localCalendarId: calendar.id });
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#283593' } })).status, 200);
     assert.equal(shownColor(await listedImport('chor-2303')), '#AD1457',
       'die Farbe stand in der Datei - sie gehoert dem Termin, nicht dem Kalender');
@@ -1061,7 +1167,7 @@ test('faellt der Haushalt auf einen Kalender zurueck, behalten geerbte Importe i
   }
   const standard = (await call('GET', '/calendars')).body.data.find((row) => row.is_default);
   const second = await createCalendar('Zweiter', '#558B2F');
-  await importToLocal(ADMIN.id, { ics: importIcs('erbe-2303'), color: standard.color, localCalendarId: standard.id });
+  await importToLocal(db, ADMIN.id, { ics: importIcs('erbe-2303'), color: standard.color, localCalendarId: standard.id });
   assert.equal(shownColor(await listedImport('erbe-2303')), standard.color.toUpperCase());
 
   assert.equal((await call('DELETE', `/calendars/${second.id}`)).status, 204);
@@ -1073,7 +1179,7 @@ test('eine im Formular abweichend gewaehlte Farbe ueberlebt jedes Umfaerben (#23
   const { importToLocal } = await import('../server/services/ics-subscription.js');
   const calendar = await createCalendar('Sportverein', '#1565C0');
   try {
-    await importToLocal(ADMIN.id, { ics: importIcs('sport-2303'), color: '#F9A825', localCalendarId: calendar.id });
+    await importToLocal(db, ADMIN.id, { ics: importIcs('sport-2303'), color: '#F9A825', localCalendarId: calendar.id });
     // Erst auf genau die gewaehlte Farbe, dann weiter: die Wahl ist keine Kopie.
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#F9A825' } })).status, 200);
     assert.equal((await call('PUT', `/calendars/${calendar.id}`, { body: { color: '#4E342E' } })).status, 200);
@@ -1090,11 +1196,11 @@ test('der Schritt zurueck auf einen Kalender ueberdeckt die Farbe einer zugewies
   }
   const standard = (await call('GET', '/calendars')).body.data.find((row) => row.is_default);
   const second = await createCalendar('Noch einer', '#00695C');
-  await importToLocal(ADMIN.id, {
+  await importToLocal(db, ADMIN.id, {
     ics: importIcs('person-2303'), color: standard.color, localCalendarId: standard.id, assigneeIds: [ADMIN.id],
   });
   assert.equal((await call('DELETE', `/calendars/${second.id}`)).status, 204);
-  // Die Rangfolge (utils/event-color.js): eigene Farbe vor Person vor Kalender.
+  // Die Rangfolge (shared/event-color.js): eigene Farbe vor Person vor Kalender.
   // Eine zurueckgeschriebene Eigenfarbe nahme der Person ihren Platz.
   assert.equal(db.prepare("SELECT color FROM calendar_events WHERE external_calendar_id = 'person-2303'").get().color, null);
 });

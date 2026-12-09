@@ -29,13 +29,13 @@
  *     13,7 °C, Hitzschlag bis rund 46,5 °C.
  *
  * Geprueft wird in der Einheit dieser Tabelle: "lbs" und "LB" zaehlen als lb,
- * "g" und "stone" werden nach kg umgerechnet (public/utils/vital-units.js, #2375).
+ * "g" und "stone" werden nach kg umgerechnet (public/shared/vital-units.js, #2375).
  * Eine Einheit, die auch dort niemand kennt, gibt es nur noch als Altzeile. Sie
  * hat keine Zahlenraender, nur die Regeln, die ohne Einheit gelten (SpO2 zwischen
  * 1 und 100, systolisch ueber diastolisch).
  */
 
-import { acceptedVitalUnits, isAcceptedVitalUnit, vitalLimitReading } from '../../../public/utils/vital-units.js';
+import { acceptedVitalUnits, isAcceptedVitalUnit, vitalLimitReading } from '../../../public/shared/vital-units.js';
 
 /** Typ -> Einheit -> [min, max] fuer value_num (inklusive Raender). */
 export const VITAL_HARD_LIMITS = Object.freeze({

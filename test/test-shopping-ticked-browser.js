@@ -24,10 +24,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { dirname, extname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
+import { publicFileResponse } from './serve-public.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUB = join(ROOT, 'public');
@@ -84,7 +85,7 @@ before(async () => {
     }
     const file = join(PUB, url.pathname);
     if (!existsSync(file) || statSync(file).isDirectory()) return req.respond({ status: 404, body: '' });
-    return req.respond({ status: 200, contentType: MIME[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) });
+    return req.respond({ status: 200, ...publicFileResponse(file, MIME) });
   });
   page.on('pageerror', (err) => pageErrors.push(String(err)));
   await page.goto('http://probe.local/probe.html', { waitUntil: 'load' });

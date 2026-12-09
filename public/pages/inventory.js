@@ -30,7 +30,7 @@ import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
 import { formatMoney, parseAmountInput, amountToInput } from '/utils/money.js';
 import { amountInputAttrs, amountFieldError } from '/utils/amount-field.js';
-import { todayKey } from '/utils/date.js';
+import { todayKey } from '/shared/date.js';
 import { getLocale, getNumberFormat } from '/i18n.js';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
 import { pathAccess, mayWritePath } from '/utils/module-access.js';
@@ -1773,7 +1773,7 @@ function updateTrackedDateRowCountdown(row) {
 }
 
 /** Verdrahtet Hinzufuegen/Entfernen der Fristen-Zeilen, gleiches Muster wie
- *  public/pages/calendar.js#wireReminderRows (Mehrfach-Erinnerungen). */
+ *  public/pages/calendar/reminders.ts#wireReminderRows (Mehrfach-Erinnerungen). */
 function wireTrackedDateRows(panel) {
   const rowsEl = panel.querySelector('#inv-tracked-dates-rows');
   const addBtn = panel.querySelector('#inv-tracked-dates-add');

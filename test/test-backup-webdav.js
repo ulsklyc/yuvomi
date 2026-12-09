@@ -10,6 +10,11 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { get as getDb } from '../server/db.js';
+
+// Die Verbindung, die das Modul frueher selbst ueber db.get() holte, reicht der
+// Aufrufer seit dem Umbau als erstes Argument hinein.
+const db = getDb();
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -245,7 +250,7 @@ describe('WebDAV Backup — service module', async () => {
   });
 
   it('getConfig() should read env vars', () => {
-    const cfg = webdav.getConfig();
+    const cfg = webdav.getConfig(db);
     assert.strictEqual(cfg.enabled,    true,              'enabled from env');
     assert.strictEqual(cfg.url,        `http://127.0.0.1:${mockHost.port}`, 'url from env');
     assert.strictEqual(cfg.username,   'testuser',        'username from env');
@@ -255,11 +260,11 @@ describe('WebDAV Backup — service module', async () => {
   });
 
   it('isEnabled() should return true when fully configured', () => {
-    assert.strictEqual(webdav.isEnabled(), true);
+    assert.strictEqual(webdav.isEnabled(db), true);
   });
 
   it('getStatus() should mask the password', () => {
-    const status = webdav.getStatus();
+    const status = webdav.getStatus(db);
     assert.strictEqual(status.password, '****', 'password masked');
     assert.ok(status.configured, 'configured = true');
   });
@@ -268,7 +273,7 @@ describe('WebDAV Backup — service module', async () => {
     useMock();
 
     it('should return { ok: true } on successful PROPFIND', async () => {
-      const result = await webdav.testConnection({});
+      const result = await webdav.testConnection(db, {});
       assert.strictEqual(result.ok, true);
     });
 
@@ -276,7 +281,7 @@ describe('WebDAV Backup — service module', async () => {
       // Weder 39872 (unter Linux im ephemeren Bereich) noch ein eben
       // freigegebener Port (Rennen mit Nachbarsuiten) - siehe REFUSED_PORT.
       await assert.rejects(
-        () => webdav.testConnection({ url: `http://127.0.0.1:${REFUSED_PORT}`, username: 'x', password: 'y' }),
+        () => webdav.testConnection(db, { url: `http://127.0.0.1:${REFUSED_PORT}`, username: 'x', password: 'y' }),
         (err) => {
           // `davFetch` reicht den Fehler von `fetch` unveraendert durch. Die
           // Ursache muss die abgelehnte Verbindung sein - irgendein Error waere
@@ -294,19 +299,19 @@ describe('WebDAV Backup — service module', async () => {
 
     it('should PUT the file to the remote server', async () => {
       const fp = await createTempBackup();
-      await webdav.uploadBackup(fp);
+      await webdav.uploadBackup(db, fp);
       const remotePath = `/oikos/backups/${path.basename(fp)}`;
       assert.ok(mockCtx.files.has(remotePath), 'file should exist on mock server');
     });
 
     it('should upload and list new yuvomi-prefixed backups (post-rebrand naming)', async () => {
       const fp = await createTempBackup('yuvomi-backup-2099-02-01T00-00-00-000Z.db');
-      await webdav.uploadBackup(fp);
+      await webdav.uploadBackup(db, fp);
       assert.ok(
         mockCtx.files.has(`/oikos/backups/${path.basename(fp)}`),
         'yuvomi-prefixed file should be uploaded'
       );
-      const listed = await webdav.getRemoteFiles();
+      const listed = await webdav.getRemoteFiles(db);
       assert.ok(
         listed.some((f) => f.filename.startsWith('yuvomi-backup-')),
         'yuvomi-prefixed file should be recognised by the file listing'
@@ -323,7 +328,7 @@ describe('WebDAV Backup — service module', async () => {
       ];
       for (const name of names) {
         const fp = await createTempBackup(name);
-        await webdav.uploadBackup(fp);
+        await webdav.uploadBackup(db, fp);
         // small delay so lastmod ordering is stable
         await new Promise((r) => setTimeout(r, 10));
       }
@@ -369,7 +374,7 @@ describe('WebDAV Backup — service module', async () => {
         'yuvomi-backup-2099-03-05T00-00-00-000Z.db',
       ];
       for (const name of names) {
-        await webdav.uploadBackup(await createTempBackup(name));
+        await webdav.uploadBackup(db, await createTempBackup(name));
       }
 
       const remaining = remoteDbFiles();
@@ -386,7 +391,7 @@ describe('WebDAV Backup — service module', async () => {
 
     it('should never delete the file it just uploaded', async () => {
       const fresh = 'yuvomi-backup-2099-03-06T00-00-00-000Z.db';
-      await webdav.uploadBackup(await createTempBackup(fresh));
+      await webdav.uploadBackup(db, await createTempBackup(fresh));
       assert.ok(
         remoteDbFiles().includes(fresh),
         'the freshly uploaded backup must still be there after rotation'
@@ -394,7 +399,7 @@ describe('WebDAV Backup — service module', async () => {
     });
 
     it('should read the timestamp from a mod_dav-prefixed listing', async () => {
-      const listed = await webdav.getRemoteFiles();
+      const listed = await webdav.getRemoteFiles(db);
       assert.ok(listed.length > 0, 'listing is not empty');
       assert.ok(
         listed.every((f) => typeof f.lastmod === 'string' && !Number.isNaN(Date.parse(f.lastmod))),
@@ -420,7 +425,7 @@ describe('WebDAV Backup — service module', async () => {
         'yuvomi-backup-2099-04-04T00-00-00-000Z.db',
       ];
       for (const name of names) {
-        await webdav.uploadBackup(await createTempBackup(name));
+        await webdav.uploadBackup(db, await createTempBackup(name));
       }
       const remaining = [...mockCtx.files.keys()]
         .filter((k) => k.endsWith('.db'))
@@ -438,6 +443,103 @@ describe('WebDAV Backup — service module', async () => {
     });
   });
 
+  // Nextcloud antwortet mit dem Pfad auf dem Server, die Basis-URL hat aber
+  // selbst einen Pfad (`/remote.php/dav/files/<user>/`). joinUrl() setzte ihn
+  // doppelt davor, jedes DELETE ging mit 404 ins Leere - und 404 galt als
+  // "Rotated remote backup", Lauf fuer Lauf fuer dieselben Dateien.
+  // Derselbe Fall mit absoluten hrefs: URL.pathname kodiert ein Leerzeichen
+  // wieder, und ein zweites Kodieren ergab `Yuvomi%2520Backup` - ein DELETE
+  // ins Leere, das nur noch als "already gone" auffiel.
+  for (const absolute of [false, true]) describe(`rotation on a Nextcloud server with a base path (${absolute ? 'absolute' : 'path'} hrefs)`, async () => {
+    const base = '/remote.php/dav/files/alice%40example.com/';
+    const dir  = `${base}Yuvomi%20Backup/`;
+    const names = [
+      'yuvomi-backup-2099-05-01T00-00-00-000Z.db', // DELETE → 403
+      'yuvomi-backup-2099-05-02T00-00-00-000Z.db', // DELETE → 404
+      'yuvomi-backup-2099-05-03T00-00-00-000Z.db', // DELETE → 204
+      'yuvomi-backup-2099-05-04T00-00-00-000Z.db',
+      'yuvomi-backup-2099-05-05T00-00-00-000Z.db',
+    ];
+    /** @type {Record<string, number>} */
+    const deleteStatus = { [names[0]]: 403, [names[1]]: 404, [names[2]]: 204 };
+    /** @type {string[]} */
+    const deleted = [];
+    /** @param {string} href @param {string} type */
+    const entry = (href, type) => `
+      <d:response>
+        <d:href>${absolute ? `http://127.0.0.1:${mockHost.port}` : ''}${href}</d:href>
+        <d:propstat>
+          <d:prop><d:resourcetype>${type}</d:resourcetype></d:prop>
+          <d:status>HTTP/1.1 200 OK</d:status>
+        </d:propstat>
+      </d:response>`;
+
+    before(() => {
+      /** @type {any} */ (mockHost).active = {
+        /** @param {http.IncomingMessage} req @param {http.ServerResponse} res */
+        handle(req, res) {
+          const url = req.url ?? '';
+          if (req.method === 'PROPFIND' && decodeURIComponent(url) === decodeURIComponent(dir)) {
+            res.writeHead(207, { 'Content-Type': 'application/xml; charset=utf-8' });
+            res.end(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">${
+              entry(dir, '<d:collection/>')}${names.map((n) => entry(`${dir}${n}`, '')).join('')
+            }</d:multistatus>`);
+            return;
+          }
+          if (req.method === 'DELETE') {
+            deleted.push(decodeURIComponent(url));
+            res.writeHead(deleteStatus[path.basename(url)] ?? 404);
+            res.end();
+            return;
+          }
+          res.writeHead(405);
+          res.end();
+        },
+      };
+    });
+    after(() => { mockHost.active = null; });
+
+    it('should DELETE the listed file paths and log only real deletions as rotated', async () => {
+      /** @type {{ level: string, msg: string }[]} */
+      const logged = [];
+      const originals = { info: console.info, warn: console.warn, error: console.error };
+      for (const level of /** @type {('info'|'warn'|'error')[]} */ (Object.keys(originals))) {
+        console[level] = (/** @type {unknown[]} */ ...args) => { logged.push({ level, msg: args.slice(1).join(' ') }); };
+      }
+      // Dasselbe Modul wie `webdav` (Modul-Cache), aber mit Typen.
+      const { rotateRemoteBackups } = await import('../server/services/backup-webdav.js');
+      try {
+        await rotateRemoteBackups(db, {
+          url:        `http://127.0.0.1:${mockHost.port}/remote.php/dav/files/alice@example.com/`,
+          username:   'alice@example.com',
+          password:   'testpass',
+          remotePath: 'Yuvomi Backup/',
+          keep:       2,
+        });
+      } finally {
+        Object.assign(console, originals);
+      }
+
+      assert.deepStrictEqual(
+        deleted.sort(),
+        names.slice(0, 3).map((n) => `/remote.php/dav/files/alice@example.com/Yuvomi Backup/${n}`),
+        'DELETE must target the href from PROPFIND, not the base path plus the href'
+      );
+      const rotated = logged
+        .filter((l) => l.msg.startsWith('Rotated remote backup:'))
+        .map((l) => l.msg);
+      assert.deepStrictEqual(rotated, [`Rotated remote backup: ${names[2]}`], 'only a 2xx counts as rotated');
+      assert.ok(
+        logged.some((l) => l.level === 'warn' && l.msg.includes(names[1])),
+        'a 404 is logged as a warning'
+      );
+      assert.ok(
+        logged.some((l) => l.level === 'error' && l.msg.includes(names[0]) && l.msg.includes('403')),
+        'a 403 is logged as a failure'
+      );
+    });
+  });
+
   describe('triggerUpload()', async () => {
     const mockCtx = useMock();
 
@@ -445,7 +547,7 @@ describe('WebDAV Backup — service module', async () => {
       const emptyDir = await fs.mkdtemp(path.join(os.tmpdir(), 'oikos-empty-'));
       try {
         await assert.rejects(
-          () => webdav.triggerUpload(emptyDir),
+          () => webdav.triggerUpload(db, emptyDir),
           /No local backup files found/
         );
       } finally {
@@ -455,7 +557,7 @@ describe('WebDAV Backup — service module', async () => {
 
     it('should upload the most recent local backup', async () => {
       const fp = await createTempBackup('oikos-backup-2099-06-01T12-00-00-000Z.db');
-      const fileName = await webdav.triggerUpload(tmpDir);
+      const fileName = await webdav.triggerUpload(db, tmpDir);
       assert.ok(fileName.startsWith('oikos-backup-'), 'returned file name');
       const remotePath = `/oikos/backups/${fileName}`;
       assert.ok(mockCtx.files.has(remotePath), 'file uploaded to mock server');
@@ -466,7 +568,7 @@ describe('WebDAV Backup — service module', async () => {
     process.env.WEBDAV_BACKUP_ENABLED = 'false';
     // Re-import won't work with module cache — test via isEnabled() instead
     // Just verify no throw when isEnabled() is false
-    const cfg = webdav.getConfig();
+    const cfg = webdav.getConfig(db);
     // env var is cached at module load time, so we test via getConfig override logic
     assert.ok(typeof cfg.enabled === 'boolean', 'enabled is boolean');
     process.env.WEBDAV_BACKUP_ENABLED = 'true';
@@ -489,7 +591,7 @@ describe('env-Vorrang', () => {
     try {
       // Frischer Import: die env-Konstanten werden beim Modul-Load gelesen.
       const mod = await import(`../server/services/backup-webdav.js?empty=${process.pid}`);
-      const cfg = mod.getConfig();
+      const cfg = mod.getConfig(db);
       assert.equal(cfg.url, null, 'eine leere URL darf nicht als gesetzt gelten');
       assert.equal(cfg.username, null);
       assert.equal(cfg.password, null);
@@ -512,13 +614,13 @@ describe('env-Vorrang', () => {
     try {
       process.env.WEBDAV_BACKUP_URL = ' \n ';
       const blank = await import(`../server/services/backup-webdav.js?blank=${process.pid}`);
-      assert.equal(blank.getConfig().url, null, 'Leerraum darf nicht als URL gelten');
-      assert.equal(blank.getStatus().envControlled, false, 'Leerraum darf die Backup-Felder nicht sperren');
+      assert.equal(blank.getConfig(db).url, null, 'Leerraum darf nicht als URL gelten');
+      assert.equal(blank.getStatus(db).envControlled, false, 'Leerraum darf die Backup-Felder nicht sperren');
 
       // Gegenstueck, damit der Test nicht an einem immer falschen Wert gruen haengt.
       process.env.WEBDAV_BACKUP_URL = 'https://dav.example/remote.php/dav/';
       const set = await import(`../server/services/backup-webdav.js?set=${process.pid}`);
-      assert.equal(set.getStatus().envControlled, true, 'eine gesetzte URL muss die Felder sperren');
+      assert.equal(set.getStatus(db).envControlled, true, 'eine gesetzte URL muss die Felder sperren');
     } finally {
       if (saved === undefined) delete process.env.WEBDAV_BACKUP_URL;
       else process.env.WEBDAV_BACKUP_URL = saved;
@@ -536,7 +638,7 @@ describe('Zugangsdaten aus der Umgebung', () => {
     process.env.WEBDAV_BACKUP_PASSWORD = ' pass mit rand ';
     try {
       const mod = await import(`../server/services/backup-webdav.js?pw=${process.pid}`);
-      assert.equal(mod.getConfig().password, ' pass mit rand ',
+      assert.equal(mod.getConfig(db).password, ' pass mit rand ',
         'das Passwort muss unveraendert durchgereicht werden');
     } finally {
       if (saved === undefined) delete process.env.WEBDAV_BACKUP_PASSWORD;

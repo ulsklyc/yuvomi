@@ -15,6 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { withoutBlockComments } from './source-text.js';
+import { pageEntries, pageSource } from './page-files.js';
 
 const { __test: inventory } = await import('../public/pages/inventory.js');
 
@@ -77,13 +78,14 @@ test('itemCategoryLabel loest die denormalisierten Item-Felder gleich auf', () =
 // Kategorien faellt damit automatisch unter die Regel, statt an einer Allowlist
 // vorbeizulaufen.
 const pagesDir = new URL('../public/pages/', import.meta.url);
-const localizedPages = readdirSync(pagesDir)
-  .filter((f) => f.endsWith('.js'))
+// A page cut into a folder is read as one text (pageSource), so a control and the list it
+// iterates may live in different files of the folder.
+const localizedPages = pageEntries()
   // Kommentare raus, bevor der Guard liest: ein Kommentar, der `label_key` oder
   // `.name` erwaehnt, ist keine Regel (siehe Kopf von test/source-text.js).
   .map((f) => ({
-    file: f,
-    src: withoutBlockComments(readFileSync(new URL(f, pagesDir), 'utf8')).replace(/^\s*\/\/.*$/gm, ''),
+    file: f.includes('/') ? `${f.split('/')[0]}/` : f,
+    src: withoutBlockComments(f.includes('/') ? pageSource(f.split('/')[0]) : readFileSync(new URL(f, pagesDir), 'utf8')).replace(/^\s*\/\/.*$/gm, ''),
   }))
   .filter(({ src }) => /label_key/.test(src));
 
@@ -110,8 +112,13 @@ test('mindestens die drei bekannten Seiten mit lokalisierten Kategorien werden e
  * `value="${item.id}"`. Als subscriptions.js seinen Label-Resolver bekam, fiel
  * die Datei in den Erfassungsbereich dieses Guards - und er meldete "das Muster
  * greift nicht mehr", weil er dort keine einzige Auswahl fand. Wieder richtig
- * alarmiert; die Regel gilt fuer beide Schluesselarten. */
-const CATEGORY_CONTROL_RE = /value="\$\{(?:esc\((\w+)\.key\)|(\w+)\.id)\}"([\s\S]*?)<\/(?:option|label)>/g;
+ * alarmiert; die Regel gilt fuer beide Schluesselarten. *
+ * EIN TEMPLATE SCHREIBT DEN WERT NICHT ALS `value="..."` (Uebersicht 2c). In
+ * einer lit-html-Vorlage ist `value=` auf einem input gesperrt (LIT-BINDING);
+ * die Uebersicht setzt den Vorgabewert ueber `${fieldDefault(<var>.key)}`. Das
+ * ist derselbe Traeger des Schluessels in anderer Schreibweise.
+ * Gruppe 1-3 = Variable, 4 = Beschriftung. */
+const CATEGORY_CONTROL_RE = /(?:value="\$\{(?:esc\((\w+)\.key\)|(\w+)\.id)\}"|\$\{fieldDefault\((?:String\()?(\w+)\.(?:key|id)\b[^}]*\})([\s\S]*?)<\/(?:option|label)>/g;
 
 /* DIE AUSWAHL STEHT NICHT IMMER ALS MARKUP IM MAP (Budget-Critique 2026-09-25).
  * Das Abo-Filterblatt baut seine Selects ueber einen Helfer, der Paare
@@ -172,7 +179,7 @@ for (const { file, src } of localizedPages) {
       // Kategorie. Gesucht wird die naechstgelegene Bindung dieser Variablen -
       // `<quelle>.map((<var>` oder `for (const <var> of <quelle>)`.
       .filter((m) => {
-        const variable = m[1] ?? m[2];
+        const variable = m[1] ?? m[2] ?? m[3];
         const vorlauf = src.slice(0, m.index);
         const bindungen = [
           ...vorlauf.matchAll(new RegExp(`([\\w.]+)\\s*\\.\\s*map\\(\\(${variable}\\b`, 'g')),
@@ -186,7 +193,7 @@ for (const { file, src } of localizedPages) {
       .filter((m) => LABEL_KEY_COLLECTIONS.some((c) => new RegExp(`\\b${c}$`).test(m[1])))
       .map((m) => ({ variable: m[2], label: m[3] ?? m[4] }));
     const alle = [
-      ...controls.map((m) => ({ variable: m[1] ?? m[2], label: m[3] })),
+      ...controls.map((m) => ({ variable: m[1] ?? m[2] ?? m[3], label: m[4] })),
       ...pairs,
     ];
     assert.ok(alle.length > 0, `keine Kategorie-Auswahl in ${file} gefunden - das Muster greift nicht mehr`);

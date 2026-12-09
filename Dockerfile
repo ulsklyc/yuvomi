@@ -1,7 +1,7 @@
-# Digest des Multi-Arch-Index von node:24.22.1-slim (bookworm), Stand 26.10.2026.
+# Digest des Multi-Arch-Index von node:24.23.0-slim (bookworm), Stand 07.12.2026.
 # Ein Tag allein ist eine Behauptung, der Digest ist das Image, das gebaut wurde;
 # Dependabot (docker) hebt ihn mit dem Tag. Beide FROM-Zeilen tragen denselben.
-FROM node:24-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c AS build
+FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
 
 # Toolchain als Notnagel für native Module. Seit v13 ist
 # better-sqlite3-multiple-ciphers auf Node-API gebaut und liefert die Binaries
@@ -46,7 +46,7 @@ COPY scripts/check-runtime-deps.mjs ./scripts/
 RUN node scripts/check-runtime-deps.mjs
 
 # ---- Runtime stage ----
-FROM node:24-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c
+FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 
 # Der Entrypoint wechselt mit setpriv (util-linux, im Basis-Image enthalten) zum
 # node-User. Kein eigenes Paket mehr wie früher gosu - aber falls ein neues
@@ -61,8 +61,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 
 # Laufzeitcode. public/ bleibt im Image: der Server importiert Module aus
-# public/utils/ und liest public/locales/ (geteilter Code, Phase 2 zieht ihn
-# nach shared/). Ausgeliefert wird an den Browser nur dist/.
+# public/shared/ und liest public/locales/ (geteilter Code, Phase 4 B1).
+# Ausgeliefert wird an den Browser nur dist/.
 COPY package.json package-lock.json setup.js LICENSE CHANGELOG.md ./
 COPY server/ ./server/
 COPY public/ ./public/

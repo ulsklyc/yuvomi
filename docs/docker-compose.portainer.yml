@@ -138,6 +138,11 @@ services:
       # reset. Ignored unless all four OIDC values above are set and an
       # administrator account is already linked to the provider.
       - AUTH_ALLOW_PASSWORD_LOGIN=${AUTH_ALLOW_PASSWORD_LOGIN:-true}
+      # Sign in with Home Assistant (optional), instead of the four OIDC values.
+      # HOMEASSISTANT_URL is the address the browser uses; the internal one is
+      # for server-side requests (e.g. http://homeassistant:8123), empty = same.
+      - HOMEASSISTANT_URL=${HOMEASSISTANT_URL:-}
+      - HOMEASSISTANT_INTERNAL_URL=${HOMEASSISTANT_INTERNAL_URL:-}
       # Scheduled local backups into the /backups volume above.
       - BACKUP_ENABLED=${BACKUP_ENABLED:-true}
       - "BACKUP_SCHEDULE=${BACKUP_SCHEDULE:-0 2 * * *}"

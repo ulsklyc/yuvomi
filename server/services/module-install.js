@@ -651,6 +651,7 @@ async function writeStaged(stageDir, keep, meta) {
 /**
  * Installs from already-unpacked files. Caller holds the lock.
  *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  * @param {{ name: string, data: Buffer }[]} files
  * @param {object} opts
  * @param {boolean} [opts.overwrite]
@@ -662,7 +663,7 @@ async function writeStaged(stageDir, keep, meta) {
  *   The module is disabled either way: a fresh install and a replace both
  *   write `approved: false` into the install record (see TRUST MODEL).
  */
-export async function installFilesUnlocked(files, opts = {}) {
+export async function installFilesUnlocked(db, files, opts = {}) {
   await assertWritable();
   await cleanupStaleStaging();
 
@@ -770,7 +771,7 @@ export async function installFilesUnlocked(files, opts = {}) {
       await fsOps.rename(stageDir, target);
     }
 
-    const modules = await listModules({ admin: true });
+    const modules = await listModules(db, { admin: true });
     const module = modules.find((m) => m.id === id) || null;
     log.info(`Module ${replaced ? 'replaced' : 'installed'}: id=${id} version=${validated.manifest.version || '-'} `
       + `source=${meta.source}${meta.url ? ` url=${meta.url}` : ''}${meta.ref ? ` ref=${meta.ref}` : ''} `
@@ -801,11 +802,15 @@ export function unpackArchive(buffer) {
   }
 }
 
-/** Installs from an archive buffer (uploaded ZIP). Takes the lock. */
-export function installFromZip(buffer, opts = {}) {
+/**
+ * Installs from an archive buffer (uploaded ZIP). Takes the lock.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ */
+export function installFromZip(db, buffer, opts = {}) {
   return withInstallLock(async () => {
     const { files } = unpackArchive(buffer);
-    return installFilesUnlocked(files, { ...opts, source: opts.source || 'zip' });
+    return installFilesUnlocked(db, files, { ...opts, source: opts.source || 'zip' });
   });
 }
 
@@ -814,8 +819,10 @@ export function installFromZip(buffer, opts = {}) {
  * permission rows and dashboard widget configs alone: both already tolerate
  * unknown modules, and keeping them means a reinstall of the same id comes
  * back with its settings.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  */
-export function deleteModule(id, { userId } = {}) {
+export function deleteModule(db, id, { userId } = {}) {
   return withInstallLock(async () => {
     // The path comes from the one function that checks the id (a string
     // matching the id rule, inside modules/), so what is checked and what is
@@ -860,8 +867,8 @@ export function deleteModule(id, { userId } = {}) {
     }
     // The household switch is cleared so that a later reinstall of the same id
     // is judged by its own record, not by a stale entry.
-    setModuleDisabledFlag(id, false);
-    await listModules({ admin: true });
+    setModuleDisabledFlag(db, id, false);
+    await listModules(db, { admin: true });
     log.info(`Module deleted: id=${id} by user ${userId ?? '?'}`);
     return { id, deleted: true };
   });

@@ -13,17 +13,24 @@
  *        abgelaufener Token oder eine leere Antwort dürfen den lokalen Spiegel nie
  *        leeren (gleicher Leer-Guard wie calendar-prune.js für CalDAV/Apple).
  *
- * Dependencies: server/db.js, ./recipe-providers/index.js, ./household-modules.js
+ * Dependencies: server/utils/db-job.ts, ./recipe-providers/index.js, ./household-modules.js
  */
-import { runExternalJob } from '../utils/restore-state.js';
+import { SKIPPED_FOR_RESTORE } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
+import { runSerialized } from '../utils/sync-lock.js';
 import { createLogger } from '../logger.js';
-import * as db from '../db.js';
+
+/**
+ * Die Verbindung, die `db.get()` am Einstieg eines Laufs ausgibt (S-E3): derselbe
+ * Typ wie vor dem Durchreichen, die Zeilen bleiben so getypt wie bisher.
+ * @typedef {ReturnType<typeof import('../db.js').get>} Connection
+ */
 import { withTx } from '../db/tx.ts';
 import { getAdapter } from './recipe-providers/index.js';
 import { householdDisabledModules } from './household-modules.js';
 import { isPrivateNetworkRefusal, withPrivateNetworkHint } from './recipe-providers/private-network.js';
 import { ProviderResponseError, classifyProviderFailure } from './recipe-providers/failure.js';
-import { ingredientMatchKey } from '../../public/utils/ingredient-match-key.js';
+import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.js';
 
 const log = createLogger('RecipeProviderSync');
 
@@ -31,12 +38,32 @@ const log = createLogger('RecipeProviderSync');
 // Auto-Sync reicht, "Sync now" in den Einstellungen deckt den ungeduldigen Fall ab.
 const SYNC_INTERVAL_MS = 60 * 60_000;
 
-function getEnabledAccounts() {
-  return db.get().prepare('SELECT * FROM recipe_provider_accounts WHERE enabled = 1').all();
+/** @param {Connection} db */
+function getEnabledAccounts(db) {
+  return db.prepare('SELECT * FROM recipe_provider_accounts WHERE enabled = 1').all();
 }
 
-function getAccountById(id) {
-  return db.get().prepare('SELECT * FROM recipe_provider_accounts WHERE id = ?').get(id);
+/**
+ * @param {Connection} db
+ * @param {number} id
+ */
+function getAccountById(db, id) {
+  return db.prepare('SELECT * FROM recipe_provider_accounts WHERE id = ?').get(id);
+}
+
+/**
+ * Was ein Lauf meldet, dessen Konto nicht mehr da ist (#2945): geloescht, waehrend
+ * er am Riegel wartete oder waehrend der Detailabrufe, oder fuer den Lauf aller
+ * Konten inzwischen abgeschaltet. Er hat nichts geschrieben.
+ */
+const ACCOUNT_GONE = Object.freeze({ gone: true });
+
+/** Der Fehler von syncOne(), wenn das Konto fehlt; die Route antwortet darauf 404. */
+export class RecipeProviderAccountGoneError extends Error {
+  constructor() {
+    super('Recipe provider account not found.');
+    this.name = 'RecipeProviderAccountGoneError';
+  }
 }
 
 /**
@@ -59,9 +86,12 @@ function syncStamp(adapter, updatedAt) {
   return `${updatedAt}#f${adapter.mirrorFormat}`;
 }
 
-async function syncAccount(account) {
+/**
+ * @param {Connection} conn
+ * @param {any} account
+ */
+async function syncAccount(conn, account) {
   const adapter = getAdapter(account);
-  const conn = db.get();
 
   let summaries;
   let linkContext = null;
@@ -190,7 +220,13 @@ async function syncAccount(account) {
   let imported = 0;
   let updated = 0;
 
-  withTx(conn, () => {
+  // Das Konto kann waehrend der Detailabrufe geloescht worden sein (#2945): dann
+  // nimmt die Kaskade seine Rezepte mit, und ein Insert wuerde am Fremdschluessel
+  // werfen und den Lauf aller Konten abbrechen. Geprueft im selben synchronen
+  // Abschnitt wie das Schreiben.
+  const accountExists = conn.prepare('SELECT 1 FROM recipe_provider_accounts WHERE id = ?');
+  const written = withTx(conn, () => {
+    if (!accountExists.get(account.id)) return false;
     for (const { current, detail, recipeUrl } of toUpsert) {
       const hasImage = detail.hasImage ? 1 : 0;
       // Portionen der Quelle (#2558, #2355); der Adapter liefert nur 1-99 oder null.
@@ -214,9 +250,44 @@ async function syncAccount(account) {
     }
     for (const r of urlRefresh) updUrl.run(r.recipeUrl, r.id);
     for (const r of stale) delRecipe.run(r.id);
+    return true;
   });
+  if (!written) return ACCOUNT_GONE;
 
   return { imported, updated, deleted: stale.length, failed: false };
+}
+
+/**
+ * Ein Lauf je Konto, nie zwei gleichzeitig (#2945). syncAccount entscheidet
+ * ueber Anlegen und Loeschen auf der Liste und den Zeilen, die es VOR den
+ * Detailabrufen gelesen hat. Laeuft dazwischen ein zweiter Lauf fuer dasselbe
+ * Konto (Stundenlauf und "Jetzt synchronisieren"), loescht der erste ein
+ * Rezept, das der zweite gerade importiert hat, oder legt es ein zweites Mal
+ * an und scheitert am eindeutigen Index. Ein Aufruf waehrend eines Laufs
+ * wartet auf genau einen Nachlauf (server/utils/sync-lock.js).
+ *
+ * Der Schluessel ist das Konto: der Stundenlauf haelt ihn nur fuer das eine
+ * Konto, das er gerade abarbeitet, nie zwei auf einmal.
+ *
+ * Das Konto wird erst gelesen, wenn der Lauf dran ist: was ein Admin in der
+ * Wartezeit aendert (URL, Token, abschalten, loeschen), gilt. Der Lauf aller
+ * Konten nimmt nur ein noch eingeschaltetes, "Jetzt synchronisieren" jedes
+ * vorhandene; fehlt es, liefert der Lauf ACCOUNT_GONE. Getrennte Arten, damit
+ * der eine Aufrufer nie den Nachlauf des anderen mit dessen Regel bekommt.
+ *
+ * Beginnt ein Restore, waehrend der Lauf wartet, liefert er SKIPPED_FOR_RESTORE
+ * statt eines Ergebnisses; die Aufrufer schreiben dann nichts auf das Konto.
+ *
+ * @param {Connection} db
+ * @param {number} accountId
+ * @param {{ enabledOnly: boolean }} options
+ */
+function syncAccountSerialized(db, accountId, { enabledOnly }) {
+  return runSerialized(`recipe-provider:${accountId}`, enabledOnly ? 'sync-enabled' : 'sync-one', () => {
+    const account = getAccountById(db, accountId);
+    if (!account || (enabledOnly && !account.enabled)) return ACCOUNT_GONE;
+    return syncAccount(db, account);
+  });
 }
 
 /**
@@ -238,14 +309,15 @@ function storedSyncError(err) {
  * Fehlschlags. Auch der Verbindungstest (routes/recipe-providers.js) schreibt
  * hierueber.
  *
+ * @param {Connection} db
  * @param {number} accountId
  * @param {{ error: string, reason?: string|null, params?: object|null }} failure
  */
-export function recordAccountFailure(accountId, { error, reason = null, params = null }) {
+export function recordAccountFailure(db, accountId, { error, reason = null, params = null }) {
   // Eine Lookup-Ablehnung ("URL resolves to a private IP address") nennt im
   // Text den Schalter mit (#1053) - fuer Log und API; die Karte sagt den Satz
   // zum Fall `recipe_providers_private_network`, der ihn ebenso nennt.
-  db.get().prepare(`
+  db.prepare(`
     UPDATE recipe_provider_accounts SET last_error = ?, last_error_reason = ?, last_error_params = ? WHERE id = ?
   `).run(
     withPrivateNetworkHint(error) || 'Sync failed.',
@@ -256,13 +328,18 @@ export function recordAccountFailure(accountId, { error, reason = null, params =
 }
 
 /** Schreibt last_sync/last_error auf den Account nach einem Durchlauf. Gibt zurück, ob er erfolgreich war. */
-function recordAccountResult(account, result) {
+/**
+ * @param {Connection} db
+ * @param {{ id: number }} account
+ * @param {any} result
+ */
+function recordAccountResult(db, account, result) {
   if (result.failed) {
-    recordAccountFailure(account.id, result);
+    recordAccountFailure(db, account.id, result);
     return false;
   }
   // Ein Erfolg leert den Fehlschlag ganz: Text, Fall und Zahlen.
-  db.get().prepare(`
+  db.prepare(`
     UPDATE recipe_provider_accounts
     SET last_sync = ?, last_error = NULL, last_error_reason = NULL, last_error_params = NULL WHERE id = ?
   `).run(new Date().toISOString(), account.id);
@@ -292,7 +369,7 @@ function parseErrorParams(value) {
  * in #1431, siehe server/utils/restore-state.js).
  */
 export function sync() {
-  return runExternalJob(() => syncUntracked());
+  return runDbJob(syncUntracked);
 }
 
 /**
@@ -314,17 +391,18 @@ export function sync() {
  * ist die Verbindung zu.
  */
 export function scheduledSync() {
-  return runExternalJob(() => {
-    if (householdDisabledModules(db.get()).has('recipes')) {
+  return runDbJob((database) => {
+    if (householdDisabledModules(database).has('recipes')) {
       log.debug('Recipes are switched off for the household - scheduled provider sync skipped.');
       return { success: true, syncedAccounts: 0, imported: 0, updated: 0, deleted: 0 };
     }
-    return syncUntracked();
+    return syncUntracked(database);
   });
 }
 
-async function syncUntracked() {
-  const accounts = getEnabledAccounts();
+/** @param {Connection} db */
+async function syncUntracked(db) {
+  const accounts = getEnabledAccounts(db);
   if (accounts.length === 0) {
     log.debug('No enabled recipe provider accounts configured.');
     return { success: true, syncedAccounts: 0, imported: 0, updated: 0, deleted: 0 };
@@ -336,8 +414,9 @@ async function syncUntracked() {
   let successfulAccounts = 0;
 
   for (const account of accounts) {
-    const result = await syncAccount(account);
-    if (recordAccountResult(account, result)) successfulAccounts++;
+    const result = await syncAccountSerialized(db, account.id, { enabledOnly: true });
+    if (result === SKIPPED_FOR_RESTORE || result === ACCOUNT_GONE) continue;
+    if (recordAccountResult(db, account, result)) successfulAccounts++;
     totalImported += result.imported;
     totalUpdated += result.updated;
     totalDeleted += result.deleted;
@@ -353,21 +432,25 @@ async function syncUntracked() {
 
 /** Manueller Sync eines einzelnen Accounts (Settings-Seite "Sync now"). */
 export function syncOne(accountId) {
-  return runExternalJob(() => syncOneUntracked(accountId));
+  return runDbJob((database) => syncOneUntracked(database, accountId));
 }
 
-async function syncOneUntracked(accountId) {
-  const account = getAccountById(accountId);
-  if (!account) throw new Error('Recipe provider account not found.');
-
-  const result = await syncAccount(account);
-  recordAccountResult(account, result);
+/**
+ * @param {Connection} db
+ * @param {number} accountId
+ */
+async function syncOneUntracked(db, accountId) {
+  const result = await syncAccountSerialized(db, accountId, { enabledOnly: false });
+  if (result === SKIPPED_FOR_RESTORE) return result;
+  if (result === ACCOUNT_GONE) throw new RecipeProviderAccountGoneError();
+  recordAccountResult(db, { id: accountId }, result);
   return result;
 }
 
-export function getStatus() {
-  const accounts = db.get().prepare('SELECT * FROM recipe_provider_accounts ORDER BY name COLLATE NOCASE').all();
-  const counts = db.get().prepare(`
+/** @param {Connection} db */
+export function getStatus(db) {
+  const accounts = db.prepare('SELECT * FROM recipe_provider_accounts ORDER BY name COLLATE NOCASE').all();
+  const counts = db.prepare(`
     SELECT provider_account_id, COUNT(*) AS c FROM recipes
     WHERE provider_account_id IS NOT NULL GROUP BY provider_account_id
   `).all();

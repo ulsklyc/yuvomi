@@ -72,9 +72,9 @@ const ACTORS = {
 /** What the stand-in push service was asked to send. @type {Array<{ userId: number, payload: any }>} */
 const sentPushes = [];
 const pushService = {
-  getPublicKey: () => 'PUBLIC_KEY',
+  getPublicKey: (/** @type {unknown} */ _db) => 'PUBLIC_KEY',
   ensureVapid: () => ({ publicKey: 'PUBLIC_KEY', privateKey: 'PRIVATE_KEY', subject: 'mailto:test@example.invalid' }),
-  sendPushToUser: async (/** @type {number} */ userId, /** @type {any} */ payload) => { sentPushes.push({ userId, payload }); return 0; },
+  sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ userId, /** @type {any} */ payload) => { sentPushes.push({ userId, payload }); return 0; },
 };
 
 const app = await createPreferencesApp({

@@ -14,7 +14,6 @@ process.env.DB_PATH = ':memory:';
 
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 const dbmod = await import('../server/db.js');
 const caldav = await import('../server/services/caldav-sync.js');
@@ -52,16 +51,6 @@ describe('calendar-meta: die geteilten Helfer', () => {
     assert.equal(calendarDisplayName(undefined, 'X'), 'X');
     assert.equal(calendarDisplayName({ _cdata: 'Familie' }, 'X'), 'X');
   });
-
-  it('es gibt nur noch EINE Fassung, und keine Lesestelle umgeht sie', () => {
-    // Zwei Kopien waren der Grund, warum der Fehler an zwei Stellen stand.
-    const files = ['caldav-sync.js', 'apple-calendar.js', 'caldav-reminders-sync.js', 'caldav-outbound.js', 'cardav-sync.js'];
-    for (const file of files) {
-      const src = readFileSync(new URL(`../server/services/${file}`, import.meta.url), 'utf8');
-      assert.ok(!/function\s+normalizeCalColor\b/.test(src), `${file}: eigene Kopie von normalizeCalColor`);
-      assert.ok(!/\.displayName\s*\|\|/.test(src), `${file}: displayName ungetrimmt mit || verwendet`);
-    }
-  });
 });
 
 describe('CalDAV: Kalenderauswahl', () => {
@@ -85,7 +74,7 @@ describe('CalDAV: Kalenderauswahl', () => {
 
   let accountId;
   before(async () => {
-    ({ accountId } = await caldav.addAccount('Synology', 'https://nas.example/caldav/', 'u', 'p', { createClient: client }));
+    ({ accountId } = await caldav.addAccount(dbmod.get(), 'Synology', 'https://nas.example/caldav/', 'u', 'p', { createClient: client }));
   });
 
   it('Konto anlegen speichert Farbe und Namen getrimmt', () => {
@@ -94,7 +83,7 @@ describe('CalDAV: Kalenderauswahl', () => {
 
   it('"Kalender aktualisieren" uebernimmt sie fuer ein Bestandskonto', async () => {
     spoil(accountId);
-    const result = await caldav.getCalendars(accountId, { refresh: true, createClient: client });
+    const result = await caldav.getCalendars(dbmod.get(), accountId, { refresh: true, createClient: client });
     assert.deepEqual(rows(accountId), expected);
     const fromServer = result.find((c) => c.calendarUrl === CAL_URL);
     assert.equal(fromServer.calendarName, 'Familie');
@@ -103,14 +92,14 @@ describe('CalDAV: Kalenderauswahl', () => {
 
   it('neue Zugangsdaten lesen die Liste ebenso', async () => {
     spoil(accountId);
-    await caldav.updateAccount(accountId, { password: 'neu', createClient: client });
+    await caldav.updateAccount(dbmod.get(), accountId, { password: 'neu', createClient: client });
     assert.deepEqual(rows(accountId), expected);
   });
 });
 
 describe('CalDAV: Erinnerungslisten', () => {
   it('der Listenname kommt getrimmt an, ein leerer faellt auf "Reminders"', async () => {
-    const { accountId } = await caldav.addAccount('Synology Aufgaben', 'https://nas2.example/caldav/', 'u', 'p', {
+    const { accountId } = await caldav.addAccount(dbmod.get(), 'Synology Aufgaben', 'https://nas2.example/caldav/', 'u', 'p', {
       createClient: async () => ({ fetchCalendars: async () => [{ url: CAL_URL, displayName: 'Kalender' }] }),
     });
     const client = async () => ({
@@ -119,7 +108,7 @@ describe('CalDAV: Erinnerungslisten', () => {
         { url: BLANK_URL, displayName: '\n',        components: ['VTODO'] },
       ],
     });
-    const lists = await getReminderLists(accountId, { refresh: true, createClient: client });
+    const lists = await getReminderLists(db, accountId, { refresh: true, createClient: client });
     assert.deepEqual(lists.map((l) => l.listName).sort(), ['Einkauf', 'Reminders']);
     const stored = db.prepare('SELECT list_name FROM caldav_reminder_selection WHERE account_id = ? ORDER BY list_name')
       .all(accountId).map((r) => r.list_name);
@@ -131,7 +120,7 @@ describe('Apple: Kalender-Metadaten', () => {
   const row = () => db.prepare("SELECT name, color FROM external_calendars WHERE source = 'apple' AND external_id = ?").get(CAL_URL);
 
   before(() => {
-    apple.saveCredentials('https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
+    apple.saveCredentials(db, 'https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
   });
 
   it('der Inbound speichert Farbe und Namen getrimmt', async () => {

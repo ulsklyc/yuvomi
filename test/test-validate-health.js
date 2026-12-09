@@ -49,15 +49,15 @@ process.env.MODULES_DIR = tempDir('yuvomi-validate-health-');
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createHealthApp } from './health-app.js';
 import { assertArrayLimit } from './array-limit-cases.js';
 import { MAX_LAB_RESULTS } from '../server/openapi/array-limits.js';
+import { healthSource } from './page-files.js';
 
 const dbmod = await import('../server/db.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
 const fields = await import('../server/services/health-fields.js');
-const cycleLists = await import('../public/utils/health-cycle.js');
+const cycleLists = await import('../public/shared/health-cycle.js');
 const nutrition = await import('../public/utils/health-nutrition.js');
 const { validateBasalTemp } = await import('../server/routes/health/cycle.js');
 const { default: healthRouter } = await import('../server/routes/health.js');
@@ -816,7 +816,7 @@ test('the own callers: the four replace calls of the health page send every requ
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const requiredOf = (/** @type {string} */ path, /** @type {string} */ method) => /** @type {string[]} */ (
     spec.paths[`/api/v1/health${path}`][method].requestBody.content['application/json'].schema.required);
-  const source = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const source = healthSource();
   /** @param {string} callee e.g. `api.put` */
   const callsOf = (callee) => {
     const found = [];

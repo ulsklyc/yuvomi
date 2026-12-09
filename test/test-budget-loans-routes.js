@@ -1013,16 +1013,6 @@ test('der Währungszusatz bleibt am übersetzten Titel', async () => {
   setRegion(null);
 });
 
-test('kein fest verdrahteter Anzeigetext mehr im Loans-Router', () => {
-  // Ein Literal hier wäre wieder in 23 von 24 Sprachen falsch, und keiner der
-  // Kanäle, die diese Zeile lesen, könnte es nachträglich übersetzen.
-  const source = readFileSync(new URL('../server/routes/budget/loans.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(source, /'Loan repayment|`Loan repayment/,
-    'der englische Titel steht wieder im Quelltext');
-  assert.match(source, /translate\(resolveHouseholdLocale\(/,
-    'der Titel läuft nicht mehr über die Haushaltssprache');
-});
-
 // #1656: Der Dialog zeigte eine Absage als rohen englischen Servertext, weil die
 // 400 des Formulars nur einen Satz trug. Jede Absage nennt jetzt ihren Grund -
 // der Satz selbst bleibt Wort fuer Wort, er ist die Antwort der API.

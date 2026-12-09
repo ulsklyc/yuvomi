@@ -1,12 +1,10 @@
-<!-- version: 2.95.0 -->
-Passwords are now stored with Argon2id instead of bcrypt. Existing passwords keep working: each account switches over on its next successful sign-in, and nobody has to reset anything. A password longer than 72 bytes now counts in full. Please note: once you are on this version, going back to an older one means every account that has signed in or changed its password since has to reset it, because older versions cannot read the new hashes.
+<!-- version: 2.99.0 -->
+Calendar and task lists now show a small bell on entries where one of your own reminders will notify you, so you can see at a glance which appointments and tasks will ping you.
 
-A request with broken JSON no longer writes part of its body into the server log. Before, that could put part of a password into the log at sign-in.
+Deleting a calendar now asks what happens to its events: delete them too, or move them to another calendar. Households in Serbia can keep their budget, subscriptions and split expenses in Serbian dinar (RSD).
 
-This update is otherwise mostly about the API. If you use it with your own scripts or integrations: the calendar, the tasks, the preferences and push, sign-in and your own account, account administration and the calendar feeds now check every request against the published API description, like the modules before them. Every list in a request has a maximum length, and calendar events with an unreadable attachment or an assignee without an account are refused with a 400 instead of an internal error. The app itself sends nothing that is refused. An undocumented "role": "admin" no longer creates an administrator; use "system_admin": true.
+Several fixes: switching off one reminder list of a synced account no longer empties it in Yuvomi, and a hidden birthday layer now hides every birthday of a day, not all but the first. The app image now runs on Node.js 24.23.0 with its HTTP/2 and TLS security fixes.
 
-Editing a task moves its "last changed" time again; this had been frozen since a much older update. A member whose stored colour is in an old format can change their profile again.
+This update does not change the database. No action is needed from you.
 
-This update changes the database once on start to restore the task timestamp. No action is needed from you.
-
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.95.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.99.0

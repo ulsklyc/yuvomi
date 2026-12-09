@@ -6,7 +6,7 @@
 
 import { api } from '/api.js';
 import { renderRRuleFields, bindRRuleEvents, getRRuleValues } from '/rrule-ui.js';
-import { openModal as openSharedModal, closeModal, whenModalClosed, wireBlurValidation, validateAll, btnError, btnLoading, promptModal, confirmModal, advancedSection, refocusAfterRender, captureModalContext, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, whenModalClosed, wireBlurValidation, validateAll, btnError, btnLoading, promptModal, confirmModal, advancedSection, refocusAfterRender, captureModalContext, dialogInitialFocus, reportFieldError } from '/components/modal.js';
 import { whenHistorySettled } from '/utils/overlay-history.js';
 import { beginRowFill, drawRowIcons, flushRowFill } from '/utils/row-fill.js';
 import { stagger, vibrate, scheduleUndoableDelete, offerUndo, acknowledgeCheck, collapseOut, expandIn, wireScrollFade, isImeComposing, drawIconsInSightOrder } from '/utils/ux.js';
@@ -36,10 +36,10 @@ import { getReadableTextColor, safeHexColor } from '/utils/color.js';
 import { toggleRowHtml, formSwitchRowHtml } from '/settings/components.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
-import { todayKey, parseLocalDateKey } from '/utils/date.js';
+import { todayKey, parseLocalDateKey } from '/shared/date.js';
 import { makeSortable } from '/utils/sortable.js';
 import { mountMasterDetail, splitViewDetailHtml, setSelectionBulk, releaseAddressOnClose } from '/utils/master-detail.js';
-import { zonedDateKey, zonedTimeKey } from '/utils/timezone.js';
+import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
 import { historyDayLabel } from '/utils/day-label.js';
 import {
   PRIORITIES, PRIO_ORDER, STATUSES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS, statusLabel,
@@ -490,6 +490,26 @@ function renderLockedBadge(task) {
   return `<span class="due-date" role="img" aria-label="${label}" title="${label}"><i data-lucide="lock" class="icon-sm" aria-hidden="true"></i></span>`;
 }
 
+/** DIE GLOCKE: an der Aufgabe meldet sich eine Erinnerung des Betrachters
+ * (`has_reminder` aus GET /tasks, services/reminder-flags.js). Bis hierher sah
+ * man das nur, wenn man die Aufgabe oeffnete.
+ *
+ * NICHT AN ERLEDIGTEN UND ABGELEGTEN AUFGABEN (#2687): sie sollen nicht mehr
+ * erinnern, und die Glocke heisst „das meldet sich bei dir". Der Server laesst
+ * sie dort schon weg; die Frage steht hier noch einmal, damit die Karte nicht
+ * vom Alter ihres Zustands abhaengt. Beim Abhaken selbst nimmt tasks.css sie
+ * mit dem Haken weg (`.task-card--done`). Nicht ohne Zugang zu
+ * den Erinnerungen (reminderAccess): wo die Leseansicht die Zeile nicht zeigt,
+ * zeigt die Liste keine Glocke.
+ *
+ * `role="img"` und das Wort der Leseansicht als Name, wie die Serienmarke
+ * daneben - kein neuer Schluessel.
+ * @param {{ has_reminder?: boolean, status?: string, archived_at?: string | null }} task */
+function renderReminderBadge(task) {
+  if (task.has_reminder !== true || task.status === 'done' || task.archived_at || reminderAccess() === 'none') return '';
+  return `<span class="due-date task-card__reminder" role="img" aria-label="${esc(t('reminders.sectionTitle'))}"><i data-lucide="bell" class="icon-sm" aria-hidden="true"></i></span>`;
+}
+
 /**
  * EINE Metazeile, und sie bricht nicht um.
  *
@@ -675,6 +695,7 @@ function renderTaskCard(task, opts = {}) {
                 hier standen zwei Kopien ohne Rolle (PR-Review #754). */ ''}
             ${task.is_recurring ? `<span class="due-date" role="img" aria-label="${esc(t('tasks.recurring'))}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>` : ''}
             ${task.is_recurring ? '' : renderForeignSeriesBadge(task)}
+            ${renderReminderBadge(task)}
             ${task.document_count > 0 ? `<span class="due-date task-card__docs" role="img" aria-label="${esc(t('tasks.documentsCount', { count: task.document_count }))}"><i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i></span>` : ''}
             ${renderLockedBadge(task)}
             ${renderVisibilityBadge(task.visibility)}
@@ -2415,7 +2436,7 @@ function reminderRemindAtFromForm(form, { dueDate, dueTime = null } = {}) {
 // --------------------------------------------------------
 
 // Zwei Hinweise an der Sichtbarkeit, beide warnen nur und aendern nichts
-// (dieselbe Regel wie im Termin-Dialog, pages/calendar.js):
+// (dieselbe Regel wie im Termin-Dialog, pages/calendar/):
 // - „Nur Zugewiesene" ohne Person: dann sieht faktisch nur der Ersteller den
 //   Eintrag (#474 Guard).
 // - „Nur ich" mit mindestens einer anderen Person als dem Ersteller: die Zugewiesenen sehen den Eintrag
@@ -2996,7 +3017,8 @@ async function handleFormSubmit(e, { container = null, onChanged = () => loadTas
   if (readOnly()) return;
   const form      = e.target;
   const errorEl   = document.getElementById('task-form-error');
-  const submitBtn = document.getElementById('task-submit-btn');
+  // The form always renders its submit button; the save paths below use it unguarded.
+  const submitBtn = /** @type {HTMLButtonElement} */ (document.getElementById('task-submit-btn'));
   const taskId    = document.getElementById('task-id').value;
 
   // Alle required-Felder sofort validieren (auch unberührte)
@@ -3135,8 +3157,25 @@ async function handleFormSubmit(e, { container = null, onChanged = () => loadTas
   let remindAt = null;
   if (wantsReminder) {
     if (!dueDate) { resetSubmit(t('tasks.reminderNeedsDueDate')); return; }
-    const offsetPreset = form.querySelector('#reminder-offset')?.value || 'offset_none';
-    if (offsetPreset === 'offset_none') { resetSubmit(t('tasks.reminderNeedsDueDate')); return; }
+    const offsetField = form.querySelector('#reminder-offset');
+    const offsetPreset = offsetField?.value || 'offset_none';
+    // ES FEHLT DER VORLAUF, NICHT DAS DATUM (#2705, Frage 5). Schalter an,
+    // Auswahl auf „Keine": die Meldung nannte hier bis jetzt das
+    // Faelligkeitsdatum, das in diesem Fall gesetzt ist. Sie nennt jetzt, was
+    // fehlt, und steht an der Auswahl, die es aufloest (reportFieldError:
+    // Text darunter, Fokus und Scroll dorthin) - unten im Dialog laege sie
+    // unter der Falz.
+    if (offsetPreset === 'offset_none') {
+      if (offsetField) {
+        const btn = /** @type {HTMLButtonElement} */ (submitBtn);
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+        reportFieldError(offsetField, t('tasks.reminderNeedsOffset'));
+      } else {
+        resetSubmit(t('tasks.reminderNeedsOffset'));
+      }
+      return;
+    }
     remindAt = reminderRemindAtFromForm(form, { dueDate, dueTime: body.due_time });
     if (!remindAt) { resetSubmit(t('common.invalidInput')); return; }
   }
@@ -3470,6 +3509,7 @@ function renderKanbanCard(task) {
       <div class="kanban-card__meta">
         ${renderPriorityBadge(task.priority)}
         ${due ? `<span class="due-date ${due.cls}"><i data-lucide="clock" class="icon-sm" aria-hidden="true"></i> ${due.label}</span>` : ''}
+        ${renderReminderBadge(task)}
         ${renderLockedBadge(task)}
         ${renderTagBadges(task.tags, TAG_BADGES_VISIBLE, task.priority)}
       </div>

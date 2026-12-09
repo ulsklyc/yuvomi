@@ -5,6 +5,8 @@
  * (die außerhalb von .rewards-page im Body rendern) greifen.
  */
 
+@layer legacy {
+
 .rewards-page {
   --module-accent: var(--module-rewards);
   /* FAB-Freiraum wie im Budget: Listenende bleibt über dem FAB lesbar. */
@@ -837,3 +839,4 @@
 @media (prefers-reduced-motion: reduce) {
   .rw-progress__fill, .rw-standing__name { transition: none; }
 }
+} /* @layer legacy */

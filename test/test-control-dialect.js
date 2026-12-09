@@ -61,6 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles, documentsSource } from './page-files.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -80,8 +81,25 @@ function walk(dir, out = []) {
 
 const ALL_FILES = walk(PUBLIC);
 const JS = ALL_FILES
-  .filter((f) => f.endsWith('.js') && !f.endsWith('.min.js'))
+  .filter((f) => /\.(js|ts)$/.test(f) && !f.endsWith('.min.js'))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
+/**
+ * JS with each folder page (public/pages/<module>/, phase 4 E1) as ONE entry `public/pages/<module>/`:
+ * the parts joined in path order. For the checks that pair two places of one page ("the bar and its
+ * indicator", "the field and its wiring"): a cut puts the two into different parts of the page.
+ */
+const JS_PAGES = (() => {
+  const folder = (/** @type {string} */ file) => /^public\/pages\/[^/]+\//.exec(file)?.[0] ?? null;
+  const pages = new Map();
+  const out = [];
+  for (const entry of JS) {
+    const dir = folder(entry.file);
+    if (!dir) { out.push(entry); continue; }
+    if (!pages.has(dir)) { pages.set(dir, { file: dir, src: '' }); out.push(pages.get(dir)); }
+    pages.get(dir).src += `${entry.src}\n`;
+  }
+  return out;
+})();
 const CSS = ALL_FILES
   .filter((f) => f.endsWith('.css'))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
@@ -1263,10 +1281,10 @@ export function scanActionHook(src, imported = []) {
   return found;
 }
 
-/** Die Quellen der Module, die `src` per absolutem (`/utils/x.js`) oder relativem Pfad importiert. */
+/** Die Quellen der Module, die `src` per absolutem (`/utils/x.js`) oder relativem Pfad (auch `./x.ts`) importiert. */
 function importedSources(src, file, byFile) {
   const out = [];
-  for (const m of src.matchAll(/\bfrom\s+['"]([^'"]+\.js)['"]/g)) {
+  for (const m of src.matchAll(/\bfrom\s+['"]([^'"]+\.(?:js|ts))['"]/g)) {
     const spec = m[1];
     let target;
     if (spec.startsWith('/')) target = `public${spec}`;
@@ -2070,8 +2088,9 @@ const PENDING = {
   // Mehr-Knopf.
   'row-primary-count': {
     'public/components/task-detail.js': 1,
-    'public/pages/documents.js': 2,
-    'public/pages/health-fasting.js': 1,
+    'public/pages/documents/dialogs/viewer.ts': 1,
+    'public/pages/documents/views/card.ts': 1,
+    'public/pages/health/views/fasting.ts': 1,
     'public/pages/housekeeping.js': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
   },
@@ -2093,8 +2112,9 @@ const PENDING = {
   'row-danger-visible': {
     'public/components/task-detail.js': 1,
     'public/pages/contacts.js': 1,
-    'public/pages/health-fasting.js': 1,
-    'public/pages/health.js': 2,
+    'public/pages/health/dialogs/lab.ts': 1,
+    'public/pages/health/dialogs/med.ts': 1,
+    'public/pages/health/views/fasting.ts': 1,
     'public/settings/pages/admin-api.js': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
     'public/utils/ingredient-row.js': 1,
@@ -2194,7 +2214,7 @@ const RULES = {
   'toolbar-new-btn': { files: [...JS, ...CSS], scan: (s) => scanToolbarNewBtn(s), canon: '`createPageFab({ dockLabel })` (utils/fab.js) - die Shell dockt ihn an' },
   'hover-reveal': { files: CSS, scan: (s) => scanHoverReveal(s), canon: 'Aktionen dauerhaft sichtbar, ruhig per Tertiaerfarbe (ignore.md)' },
   'row-checkbox': { files: JS, scan: (s) => scanRowCheckbox(s), canon: 'Auswahlkreis ersetzt den Statuskreis, Leiste = `setBulkPill()` (utils/bulk-pill.js)' },
-  'segment-indicator': { files: JS, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
+  'segment-indicator': { files: JS_PAGES, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
   'search-width': { files: CSS.filter((f) => f.file !== 'public/styles/page-search.css'), scan: (s) => scanSearchWidth(s, HEAD_SEARCH), canon: '`--page-search-width` + Center-Slot (page-search.css), keine Modulbreite' },
   'sheet-drag': { files: JS, scan: (s, f) => scanSheetDrag(s, f), canon: '`wireSheetDrag()` (utils/sheet-drag.js)' },
   'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker.js)' },
@@ -2284,7 +2304,7 @@ test('jedes Suchfeld aus renderPageSearch ist verdrahtet: wirePageSearch mit der
   // `input`-Listener hat also KEIN Loeschen (Kalender-Suche, Codex an #1478).
   const idOf = (m) => m[1].trim();
   const offenders = [];
-  for (const { file, src } of JS) {
+  for (const { file, src } of JS_PAGES) {
     if (file.endsWith('page-search.js')) continue;
     const rendered = [...src.matchAll(/renderPageSearch\(\{[\s\S]*?\bid:\s*([^,\n}]+)/g)].map(idOf);
     if (!rendered.length) continue;
@@ -2385,7 +2405,7 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
   // Gesundheit (Messung, Einnahme, Medikament, Befund, Training, Vorsorge,
   // Naehrwerte, Periode, Tag) und die Vorsorge-Art im Einstellungsblatt
   // schoben ihn noch je selbst weg.
-  const PAGES = /(pages\/health(?:-fasting)?\.js|settings\/pages\/modules-health\.js)$/;
+  const PAGES = /(pages\/health\/.+\.ts|settings\/pages\/modules-health\.js)$/;
   const offenders = [];
   for (const { file, src } of JS) {
     if (!PAGES.test(file)) continue;
@@ -2394,7 +2414,9 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
         || /style="[^"]*margin-inline-end\s*:\s*auto/.test(line)) offenders.push(`${file}:${i + 1}`);
     });
   }
-  assert.equal(JS.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Dateien');
+  // The page is a folder since phase 4: its parts plus the settings sheet.
+  assert.ok(JS.filter(({ file }) => PAGES.test(file)).length > 40, 'Vorbedingung: der Scanner sieht die Seite und das Einstellungsblatt');
+  assert.ok(JS.some(({ file }) => file.endsWith('settings/pages/modules-health.js')), 'Vorbedingung: das Einstellungsblatt');
   assert.deepEqual(offenders, []);
 });
 
@@ -2434,7 +2456,7 @@ test('Auswahlkreis: EIN Baustein in der Shell (layout.css), jede Mehrfachauswahl
   }
   assert.deepEqual([...homes], ['public/styles/layout.css']);
   for (const page of ['tasks', 'contacts', 'documents']) {
-    const src = JS.find(({ file }) => file === `public/pages/${page}.js`)?.src ?? '';
+    const src = JS_PAGES.find(({ file }) => file === `public/pages/${page}.js` || file === `public/pages/${page}/`)?.src ?? '';
     assert.match(src, /<button type="button" class="select-circle[^"]*"/, `${page}.js waehlt per Auswahlkreis`);
   }
 });
@@ -2592,7 +2614,8 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
   assert.match(ghost.body, /opacity:\s*1\b/);
   assert.ok(layout.some((r) => r.selector.trim() === '.sortable-ghost > *' && /visibility:\s*hidden/.test(r.body)), 'der Inhalt des Platzes ist unsichtbar');
   const sortable = readFileSync(join(PUBLIC, 'utils/sortable.js'), 'utf8');
-  assert.match(sortable, /onStart\(\) \{ liftDragImage\(\); \}/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
+  // onStart takes the event since Phase 3, P2 (rendererOwned records where the row was picked up).
+  assert.match(sortable, /onStart\([^)]*\) \{\s*liftDragImage\(\);/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
   assert.match(sortable, /clone\.style\.opacity = ''/);
   assert.match(sortable, /easing: easingToken\('--ease-out'/);
   assert.doesNotMatch(sortable, /--ease-glass'/);
@@ -2827,14 +2850,14 @@ test('R23 D14: ein Leerzustand neben dem FAB hat keine zweite Primaeraktion', ()
   assert.deepEqual(emptyStateCallsWithPrimary("emptyStateHTML({ variant: 'error', action: { label: 'y' } })"), []);
   const pagesDir = fileURLToPath(new URL('../public/pages/', import.meta.url));
   const offenders = [];
-  for (const file of readdirSync(pagesDir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(join(pagesDir, file), 'utf8');
     if (!/createPageFab|pageFabHtml|setPageFabAction|class="page-fab"/.test(src)) continue;
     for (const line of emptyStateCallsWithPrimary(src)) offenders.push(`${file}:${line}`);
   }
   assert.deepEqual(offenders, [], 'Leerzustand mit Primaeraktion neben einem FAB - tone: \'secondary\', oder im Aufruf begruenden, dass dort kein FAB steht');
   // Die Dokumente bauen ihre Aktionen als Liste mit `variant` (emptyStateFor).
-  const docs = readFileSync(join(pagesDir, 'documents.js'), 'utf8');
+  const docs = documentsSource();
   const empty = docs.slice(docs.indexOf('function emptyStateFor()'), docs.indexOf('function renderEmptyState('));
   assert.doesNotMatch(empty, /variant: 'primary'/, 'Dokumente: kein Primaerknopf im Leerzustand');
   assert.match(empty, /t\('documents\.emptyFolderTitle', \{ name: folder\.name \}\)/, 'ein leerer Ordner ist ein Ort, kein Filter ohne Treffer');
@@ -2923,8 +2946,8 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
     ['public/pages/tasks.js', /class="tag task-tag task-tag--filter"/],
     ['public/pages/shopping.js', /class="tag list-row__tag"/],
     ['public/pages/notes.js', /class="tag note-category-badge/],
-    ['public/pages/dashboard.js', /class="tag note-item__category"/],
-    ['public/pages/health.js', /<span class="tag">/],
+    ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
+    ['public/pages/health/views/meds.ts', /<span class="tag">/],
   ];
   for (const [file, re] of uses) assert.match(jsOf(file), re, file);
   // Die Module tragen keine eigene Pillenform mehr.

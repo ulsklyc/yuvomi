@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  *
@@ -1952,3 +1954,4 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+} /* @layer legacy */

@@ -36,8 +36,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pageSource } from './page-files.js';
 
-const tz = await import('../public/utils/timezone.js');
+const tz = await import('../public/shared/timezone.js');
 test('explicit recorded zone retains fold offset and rejects a missing local hour', () => {
   assert.equal(typeof tz.wallTimeInstant, 'function');
   assert.equal(tz.wallTimeInstant('2025-10-26T02:35:00', 'Europe/Prague', '2025-10-26T01:30:00Z'), '2025-10-26T01:35:00.000Z');
@@ -46,7 +47,7 @@ test('explicit recorded zone retains fold offset and rejects a missing local hou
   assert.equal(tz.wallTimeValue('2025-10-26T01:30:00.123Z', 'Europe/Prague'), '2025-10-26T02:30:00');
   assert.equal(tz.wallTimeInstant('2025-10-26T02:30:00', 'Europe/Prague', '2025-10-26T01:30:00.123Z'), '2025-10-26T01:30:00.123Z');
 });
-const dateUtils = await import('../public/utils/date.js');
+const dateUtils = await import('../public/shared/date.js');
 
 const {
   displayTimeZone, hasExplicitZone, isInstant, isValidTimeZone,
@@ -270,7 +271,7 @@ function jsFiles(dir, out = []) {
     if (statSync(full).isDirectory()) {
       if (entry === 'vendor' || entry === 'locales') continue;
       jsFiles(full, out);
-    } else if (entry.endsWith('.js') && !entry.endsWith('.min.js')) {
+    } else if (/\.(js|ts)$/.test(entry) && !entry.endsWith('.min.js')) {
       out.push(full);
     }
   }
@@ -304,7 +305,7 @@ const SOURCES = jsFiles(PUBLIC).map((file) => {
 test('der Guard sieht ueberhaupt Dateien - sonst waere er gruen und blind', () => {
   assert.ok(SOURCES.length > 50, `nur ${SOURCES.length} Dateien gefunden`);
   assert.ok(SOURCES.some((s) => s.rel === 'i18n.js'));
-  assert.ok(SOURCES.some((s) => s.rel === path.join('pages', 'calendar.js')));
+  assert.ok(SOURCES.some((s) => s.rel === path.join('pages', 'calendar', 'index.ts')));
 });
 
 /** `const x = new Date(`${key}T00:00:00`)` - ein Datums-Key, zur Browser-Mitternacht gemacht. */
@@ -333,15 +334,15 @@ test('formatDate/formatTime bekommen keinen Date-Umweg um einen Datums-Key', () 
   assert.deepEqual(offenders, [], 'Datums-Key direkt an formatDate() uebergeben');
 });
 
-test('ausser utils/timezone.js liest kein Modul eine Uhrzeit aus einem Instant', () => {
+test('ausser shared/timezone.js liest kein Modul eine Uhrzeit aus einem Instant', () => {
   // Die Formulierung `new Date(irgendwas).getHours()` (oder getDate/getFullYear)
   // ist die Browser-Uhr - genau die sechste Uhr, die Teil 3 abgeschafft hat.
   // Erlaubt bleibt sie auf einem Date, das aus lokalen Kalenderfeldern gebaut
   // wurde (`new Date(y, m, d)`), denn das IST Browser-Wanduhrzeit.
   const pattern = /new Date\(\s*(?:[A-Za-z_$][\w$.?[\]]*|`[^`]*`|'[^']*'|"[^"]*")\s*\)\s*\.\s*get(?:Hours|Minutes|Date|FullYear|Month|Day)\(/;
   const allowed = new Set([
-    path.join('utils', 'timezone.js'),
-    path.join('utils', 'date.js'),        // parseLocalDateKey: Browser-Wanduhr ist dort die Absicht
+    path.join('shared', 'timezone.js'),
+    path.join('shared', 'date.js'),        // parseLocalDateKey: Browser-Wanduhr ist dort die Absicht
   ]);
   const offenders = SOURCES
     .filter((s) => !allowed.has(s.rel) && pattern.test(s.code))
@@ -373,14 +374,14 @@ test('ausser utils/timezone.js liest kein Modul eine Uhrzeit aus einem Instant',
  * Zonen mit halben und viertel Stunden (Indien +05:30, Nepal +05:45).
  *
  * Ohne Ausnahmeliste, mit einer Ausnahme, die keine ist:
- *   - utils/timezone.js beantwortet die Frage, es darf sie stellen.
+ *   - shared/timezone.js beantwortet die Frage, es darf sie stellen.
  * theme-init.js stand bis #2234 auch hier, fuer seine Geraeteuhr beim
  * Nachtthema. Seitdem fragt es /night-hours.js nach der Haushaltszone wie die
  * Wand, und die Ausnahme ist weg.
  */
 test('kein Frontend-Modul baut sich sein eigenes "jetzt" aus der Browser-Uhr', () => {
   const allowed = new Set([
-    path.join('utils', 'timezone.js'),
+    path.join('shared', 'timezone.js'),
   ]);
 
   const offenders = [];
@@ -425,7 +426,7 @@ test('kein Frontend-Modul baut sich sein eigenes "jetzt" aus der Browser-Uhr', (
 test('kein Frontend-Modul vergleicht Kalendertage ueber toDateString()', () => {
   const offenders = [];
   for (const s of SOURCES) {
-    if (s.rel === path.join('utils', 'timezone.js')) continue;
+    if (s.rel === path.join('shared', 'timezone.js')) continue;
     s.code.split('\n').forEach((line, i) => {
       if (/\.toDateString\(\s*\)/.test(line)) offenders.push(`${s.rel}:${i + 1}`);
     });
@@ -449,7 +450,7 @@ test('der Guard erkennt die Schreibweise, an der er vorbeigesehen hat', () => {
     'eine Wanduhrzeit mit Uhrzeit ist kein Datums-Key');
 });
 
-test('utils/timezone.js ist die einzige Stelle mit einem zonenbehafteten Formatter', () => {
+test('shared/timezone.js ist die einzige Stelle mit einem zonenbehafteten Formatter', () => {
   // Ein zweiter `Intl.DateTimeFormat` mit eigenem `timeZone` waere eine zweite
   // Uhr. Erlaubt ist `timeZone: 'UTC'` - das ist keine Zone, sondern die
   // Zusicherung, NICHT umzurechnen (i18n.js formatiert damit die bereits in der
@@ -457,9 +458,9 @@ test('utils/timezone.js ist die einzige Stelle mit einem zonenbehafteten Formatt
   //
   // EINE Ausnahme mit Gegenprobe: /night-hours.js (#2234) laeuft als
   // klassisches Skript vor jedem Modul, fuer das erste Bild der Wand, und kann
-  // utils/timezone.js nicht importieren. Dass seine Stunde dieselbe ist wie
+  // shared/timezone.js nicht importieren. Dass seine Stunde dieselbe ist wie
   // `nowFields().hour`, haelt der Test direkt darunter.
-  const allowed = new Set([path.join('utils', 'timezone.js'), 'night-hours.js']);
+  const allowed = new Set([path.join('shared', 'timezone.js'), 'night-hours.js']);
   const offenders = [];
   for (const s of SOURCES) {
     if (allowed.has(s.rel)) continue;
@@ -468,7 +469,7 @@ test('utils/timezone.js ist die einzige Stelle mit einem zonenbehafteten Formatt
       if (value !== "'UTC'" && value !== '"UTC"') offenders.push(`${s.rel}: ${value}`);
     }
   }
-  assert.deepEqual(offenders, [], 'zweiter zonenbehafteter Formatter neben utils/timezone.js');
+  assert.deepEqual(offenders, [], 'zweiter zonenbehafteter Formatter neben shared/timezone.js');
 });
 
 test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () => {
@@ -476,7 +477,7 @@ test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () =
   // Bild abdunkelt, ist die, nach der der Router es danach tut.
   await import('../public/night-hours.js');
   const core = globalThis.yuvomiNightHours;
-  const tz = await import('../public/utils/timezone.js');
+  const tz = await import('../public/shared/timezone.js');
   const zones = ['Europe/Berlin', 'Asia/Kolkata', 'Asia/Kathmandu', 'America/St_Johns', 'Pacific/Chatham', 'UTC'];
   const off = [];
   for (const zone of zones) {
@@ -495,7 +496,7 @@ test('/night-hours.js liest dieselbe Stunde wie nowFields() (#2234)', async () =
 
 test('i18n.js formatiert ueber zonedFields, nicht ueber die Browser-Getter', () => {
   const src = SOURCES.find((s) => s.rel === 'i18n.js').text;
-  assert.match(src, /import \{[^}]*zonedFields[^}]*\} from '\.\/utils\/timezone\.js'/);
+  assert.match(src, /import \{[^}]*zonedFields[^}]*\} from '\.\/shared\/timezone\.js'/);
   // Die drei Formatierer, die vor Teil 3 auf getFullYear/getHours standen.
   for (const fn of ['formatDateParts', 'formatDayMonth', 'formatTime']) {
     const body = src.slice(src.indexOf(`function ${fn}(`));
@@ -510,8 +511,8 @@ test('meals.js leitet den Wochentag ueber zonedWeekday ab', () => {
 });
 
 test('der Kalender liest Tag und Uhrzeit eines Termins ueber die Anzeigezone', () => {
-  const src = SOURCES.find((s) => s.rel === path.join('pages', 'calendar.js')).text;
-  assert.match(src, /import \{[^}]*zonedDateKey[^}]*\} from '\/utils\/timezone\.js'/);
+  const src = pageSource('calendar');
+  assert.match(src, /import \{[^}]*zonedDateKey[^}]*\} from '\/shared\/timezone\.js'/);
   for (const fn of ['localDate', 'localTime']) {
     const body = src.slice(src.indexOf(`function ${fn}(`));
     assert.match(body.slice(0, body.indexOf('\n}\n')), /zoned(?:Date|Time)Key\(/, `${fn}`);
@@ -649,7 +650,7 @@ test('wallTimeToInstantMs: Formen, Rueckfall und unlesbare Werte', () => {
  * Zonendifferenz verschobenen Zeitpunkt, oft auf dem falschen Tag.
  */
 test('nowDateTimeValue: "jetzt" fuer ein datetime-local-Feld in der Anzeigezone', () => {
-  assert.equal(typeof tz.nowDateTimeValue, 'function', 'utils/timezone.js exportiert nowDateTimeValue');
+  assert.equal(typeof tz.nowDateTimeValue, 'function', 'shared/timezone.js exportiert nowDateTimeValue');
   // 2026-06-15 02:30 UTC: in Toronto (Browser) noch der 14., in Tokio 11:30 am 15.
   const instant = new Date(Date.UTC(2026, 5, 15, 2, 30, 0));
   withZone('Asia/Tokyo', () => {
@@ -660,8 +661,10 @@ test('nowDateTimeValue: "jetzt" fuer ein datetime-local-Feld in der Anzeigezone'
 });
 
 test('Health-Formulare belegen "jetzt" ueber nowDateTimeValue vor, nicht ueber die Browser-Uhr', () => {
-  const health = SOURCES.find((s) => s.rel === path.join('pages', 'health.js'));
-  assert.ok(health, 'pages/health.js gefunden');
+  // The page is a folder since phase 4 (pages/health/); fasting stays its own view, as before.
+  const parts = SOURCES.filter((s) => s.rel.startsWith(path.join('pages', 'health') + path.sep) && s.rel !== path.join('pages', 'health', 'views', 'fasting.ts'));
+  assert.ok(parts.length > 40, 'pages/health/ gefunden');
+  const health = { code: parts.map((s) => s.code).join('\n') };
   assert.doesNotMatch(health.code, /\.getHours\(\)/,
     'pages/health.js liest die Stunde aus der Browser-Uhr');
   const calls = health.code.match(/\bnowDateTimeValue\(/g) || [];

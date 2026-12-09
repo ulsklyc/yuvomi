@@ -280,6 +280,16 @@ export function whenHistorySettled() {
 }
 
 /**
+ * Ist ein eigenes `back()`/`forward()` noch unterwegs? Der Router wartet dann
+ * mit `whenHistorySettled()`, bevor er einen Eintrag schreibt (#3161): ein
+ * `pushState` vor der Ankunft des Schritts wuerde von ihm wieder verlassen.
+ * @returns {boolean}
+ */
+export function historyStepPending() {
+  return pendingSelfPops > 0;
+}
+
+/**
  * Der Router fragt bei jedem `popstate`: war das fuer einen Dialog gemeint?
  *
  * @returns {Promise<boolean>} true, wenn die Geste hier verbraucht wurde und

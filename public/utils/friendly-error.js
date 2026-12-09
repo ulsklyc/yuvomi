@@ -22,6 +22,9 @@ import { t } from '/i18n.js';
  * sich dort einordnen.
  */
 export const REFUSAL_MESSAGES = new Map([
+  ['passkey_failed', 'passkeys.failed'],
+  ['passkey_reauth_required', 'passkeys.reauthenticate'],
+  ['passkey_policy', 'passkeys.policy'],
   ['module_access_denied', 'common.errorModuleNoAccess'],
   ['module_read_only', 'settings.permReadOnlyBanner'],
   ['task_locked', 'tasks.errorLocked'],
@@ -376,6 +379,10 @@ export const CASE_MESSAGES = new Map([
   ['recipe_providers_private_network', 'settings.recipeProviderErrorPrivateNetwork'],
   ['recipe_providers_connection_failed', 'settings.recipeProviderErrorConnectionFailed'],
   ['recipe_providers_account_exists', 'settings.recipeProviderErrorAccountExists'],
+  // Benachrichtigungskanaele (#2837): ein Ziel im privaten Netz, beim Speichern
+  // oder erst beim Testversand, wenn der Name dorthin aufloest. Der Satz nennt
+  // den Schalter, wie beim Rezeptdienst.
+  ['notifications_private_network', 'settings.notificationChannelErrorPrivateNetwork'],
   // Der letzte gescheiterte Abgleich eines Kontos (#1909, Migration 255): der
   // Server speichert den Fall neben dem rohen Text, die Konto-Karte sagt den
   // Satz (server/services/recipe-providers/failure.js). Das private Netz oben
@@ -390,16 +397,20 @@ export const CASE_MESSAGES = new Map([
   // Kalender-Verwaltung (#1909). Der Kalender, der weg ist, steht auch in
   // GONE_REASONS: die Verwaltung laedt dann nach, ein Loeschen mit diesem Grund
   // ist ein Erfolg. Eine geaenderte Liste beim Umsortieren laedt ebenso nach
-  // (pages/calendar.js). Die Grenze des Namens traegt ihre Zahl (CASE_PARAMS).
+  // (pages/calendar/). Die Grenze des Namens traegt ihre Zahl (CASE_PARAMS).
   ['calendar_calendar_not_found', 'calendar.errorCalendarGone'],
   ['calendar_name_invalid', 'calendar.errorCalendarNameInvalid'],
   ['calendar_order_changed', 'calendar.errorCalendarOrderChanged'],
+  // Deleting a local calendar with "move" (#2570): the target picked in the
+  // dialog is the one being deleted - can only happen if another session
+  // deleted calendars between opening the dialog and confirming it.
+  ['calendar_move_target_same', 'calendar.errorMoveTargetSame'],
   // Termine (#1909). Den Termin gibt es nicht mehr (geloescht, oder fuer diese
   // Person nicht mehr sichtbar): die Seite laedt nach, ein Loeschen mit diesem
   // Grund ist ein Erfolg. Der im Termin-Dialog GEWAEHLTE Kalender fehlt: der
   // Dialog bleibt offen und bietet die aktuellen an. Die Gruende einer
   // Einzelausnahme ohne Praefix (invalid_recurrence_id ...) liest die Seite
-  // selbst (occurrenceErrorMessage in pages/calendar.js).
+  // selbst (occurrenceErrorMessage in pages/calendar/series-scope.ts).
   ['calendar_event_not_found', 'calendar.errorEventGone'],
   ['calendar_selected_calendar_not_found', 'calendar.errorSelectedCalendarGone'],
   // Eine Wiederholung ohne ein einziges Vorkommen ab dem Start (#960) und ein
@@ -407,6 +418,9 @@ export const CASE_MESSAGES = new Map([
   // dieser Satz ist derselbe wie dort.
   ['calendar_series_no_occurrence', 'calendar.errorSeriesNoOccurrence'],
   ['calendar_series_ends_before_start', 'calendar.recurrenceEndBeforeStart'],
+  // Die Serie aenderte sich in jeder Runde, waehrend die Kopien eines Anhangs
+  // hochgeladen wurden (#2956): nichts ist gespeichert, nochmal speichern hilft.
+  ['calendar_series_changed', 'calendar.errorSeriesChanged'],
   // Personen einer Sync-Quelle oder eines Imports (#1897, #1221, #1940): die
   // Auswahl bietet nur Mitglieder an, beide Saetze erreicht nur ein veralteter
   // Stand (Person entfernt, Konto geloescht). Die Einkaufsliste nennt, warum
@@ -433,6 +447,12 @@ export const CASE_MESSAGES = new Map([
   ['members_member_not_found', 'settings.memberErrorGone'],
   ['members_sso_email_required', 'settings.memberErrorSsoEmailRequired'],
   ['members_sso_email_ambiguous', 'settings.memberErrorSsoEmailAmbiguous'],
+  // Home-Assistant-Bindung im Mitglieder-Dialog: die ID hat nicht 32 Hex-
+  // Zeichen, gehoert schon einem anderen Mitglied, oder das Loesen nimmt einem
+  // Konto ohne Passwort den einzigen Zugang.
+  ['members_ha_user_id_invalid', 'settings.memberHomeAssistantUserIdInvalid'],
+  ['members_ha_user_id_taken', 'settings.memberHomeAssistantUserIdTaken'],
+  ['members_ha_unlink_no_password', 'settings.memberHomeAssistantUnlinkNoPassword'],
   // SSO-Verknuepfung im Konto-Blatt (#1909). Den letzten per SSO verknuepften
   // Administrator haelt `last_sso_admin` oben auch hier. Den Rest erreicht nur
   // ein veralteter Stand (ein zweiter Tab hat schon verknuepft oder geloest,
@@ -459,6 +479,9 @@ export const CASE_MESSAGES = new Map([
   // doppeltes Konto sagt denselben Satz wie bei CardDAV.
   ['caldav_account_exists', 'settings.cardavErrorDuplicate'],
   ['caldav_no_calendars', 'settings.caldavErrorNoCalendars'],
+  // Das Konto aenderte sich in jedem Verbindungstest beim Speichern neuer
+  // Zugangsdaten (#2947): nichts ist gespeichert, nochmal speichern hilft.
+  ['caldav_account_changed', 'settings.caldavErrorAccountChanged'],
   ['apple_no_calendars', 'settings.caldavErrorNoCalendars'],
   ['apple_url_invalid', 'settings.icsErrorUrlScheme'],
   // Abo anlegen und einmaliger Import: der Abruf eines Feeds scheitert an
@@ -725,6 +748,11 @@ function knownKey(err) {
   // a moment." in deutscher UI, Critique 2026-10-16). Ein Fall mit eigenem
   // Satz behaelt diesen.
   if (status === 429) return CASE_MESSAGES.get(reason) ?? 'common.errorRateLimited';
+  // Zu gross (413, #2973): oft antwortet nicht die App, sondern ein Reverse
+  // Proxy davor mit HTML (nginx laesst ohne client_max_body_size nur 1 MB
+  // durch). Ohne Rumpf sagten die Seiten dann "Unbekannter Fehler". Ein Fall
+  // mit eigenem Satz behaelt diesen.
+  if (status === 413) return CASE_MESSAGES.get(reason) ?? 'common.errorTooLarge';
   return CASE_MESSAGES.get(reason);
 }
 

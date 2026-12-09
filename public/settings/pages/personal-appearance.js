@@ -10,7 +10,7 @@ import { api } from '/api.js';
 import { esc } from '/utils/html.js';
 import { nightHourOptions } from '/settings/night-hour-options.js';
 import { currencyName, currencyShortLabel, persistCurrencySelection } from '/settings/currency.js';
-import { CURRENCY_CODES } from '/utils/currency-codes.js';
+import { CURRENCY_CODES } from '/shared/currency-codes.js';
 import { getPreferences, resetPreferencesCache, savePreferences } from '/settings/preferences-cache.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
 import { wireTablist } from '/utils/tablist.js';
@@ -26,7 +26,7 @@ import {
   setScreensaverCoverOn,
   setScreensaverIdleSeconds,
 } from '/utils/screensaver-idle.js';
-import { setDisplayTimeZone } from '/utils/timezone.js';
+import { setDisplayTimeZone } from '/shared/timezone.js';
 import { adoptZone, zoneHintEl, zoneMismatch } from '/utils/household-zone-hint.js';
 import {
   CUSTOM_REGION,

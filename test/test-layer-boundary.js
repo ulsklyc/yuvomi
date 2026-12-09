@@ -5,11 +5,11 @@
  *   - `public/` (Browser-Frontend) importiert NIEMALS aus `server/`.
  *     Frontend-Code läuft im Browser; ein Server-Modul (node:*, better-sqlite3,
  *     Middleware) dort zu importieren bricht zur Laufzeit und vermischt die Schichten.
- *   - `server/` (Node-Backend) importiert aus `public/` NUR bewusst geteilte,
- *     isomorphe Utilities aus der Liste SERVER_PUBLIC_IMPORT_NAMES in
- *     `.dependency-cruiser.mjs` (reine Funktionen ohne DOM/Node-Abhängigkeit, die
- *     Front- und Backend identisch nutzen sollen). Die Liste steht nur dort, mit
- *     dem Grund je Eintrag; dieser Test liest sie.
+ *   - `server/` (Node-Backend) importiert aus `public/` NUR den Ordner
+ *     `public/shared/` (Phase 4, B1, Entscheidung E9): reine Funktionen ohne
+ *     DOM/Node-Abhängigkeit, die Front- und Backend identisch nutzen sollen. Jedes
+ *     Modul dort steht mit seinem Grund in SHARED_MODULES (`.dependency-cruiser.mjs`);
+ *     dieser Test hält Ordner und Liste deckungsgleich.
  *
  * Motivation: Ein AST-Namensauflöser (z. B. graphify) band gleichnamige Funktionen
  * (`num()`, `save()`) über die Schichtgrenze hinweg falsch aneinander. Die Regel
@@ -18,24 +18,24 @@
  * Produkts. Dieser Guard erzwingt sie an der Quelle statt am regenerierten Graphen.
  *
  * Eine neue geteilte isomorphe Util wird bewusst durch Aufnahme in
- * SERVER_PUBLIC_IMPORT_NAMES freigegeben - nicht durch Aufweichen der Regel.
+ * SHARED_MODULES samt Grund freigegeben - nicht durch Aufweichen der Regel.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { SERVER_PUBLIC_IMPORT_NAMES } from '../.dependency-cruiser.mjs';
+import { SHARED_DIR, SHARED_MODULES } from '../.dependency-cruiser.mjs';
+import { eachRule } from './css-rules.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const SERVER_DIR = path.join(ROOT, 'server');
 
-// The shared isomorphic modules server/ may import from public/ are listed once, in
-// SERVER_PUBLIC_IMPORT_NAMES in .dependency-cruiser.mjs (decision E16, frozen until
-// phase 4), each with the reason it is shared. Names without extension: the rename to
-// TypeScript in phase 2 is no new target.
-const SHARED_ISOMORPHIC = new Set(SERVER_PUBLIC_IMPORT_NAMES.map((name) => `public/utils/${name}`));
+// The shared isomorphic modules server/ may import from public/ lie under public/shared/
+// (decision E9, phase 4 B1), each named with the reason it is shared in SHARED_MODULES in
+// .dependency-cruiser.mjs. Names without extension: a rename to TypeScript is no new target.
+const SHARED_ISOMORPHIC = new Set(SHARED_MODULES.map((name) => `${SHARED_DIR}${name}`));
 
 const SOURCE_EXT = /\.(js|mjs|ts)$/;
 
@@ -130,10 +130,19 @@ test('server/ importiert aus public/ nur geteilte isomorphe Utils (Allowlist)', 
     [],
     'Backend darf aus public/ nur bewusst freigegebene isomorphe Utils importieren.\n' +
       'Ist das Modul wirklich isomorph (rein, ohne DOM/Node), ist das eine Entwurfsentscheidung:\n' +
-      'Name samt Grund in SERVER_PUBLIC_IMPORT_NAMES (.dependency-cruiser.mjs) aufnehmen -\n' +
+      'Datei nach public/shared/ und Name samt Grund in SHARED_MODULES (.dependency-cruiser.mjs) -\n' +
       'sonst die Logik ins Backend verschieben:\n' +
       violations.join('\n'),
   );
+});
+
+test('public/shared/ holds exactly the modules SHARED_MODULES names with their reason', () => {
+  // The rule reads the folder (phase 4, B1); the list is where each module says why it is
+  // shared. A file dropped into the folder without a reason, or a name left behind after a
+  // module moved out, is red here.
+  const inFolder = readdirSync(path.join(ROOT, SHARED_DIR)).filter((f) => SOURCE_EXT.test(f)).map((f) => f.replace(SOURCE_EXT, '')).sort();
+  assert.deepEqual(inFolder, [...SHARED_MODULES].sort());
+  assert.equal(new Set(SHARED_MODULES).size, SHARED_MODULES.length, 'a name stands twice in SHARED_MODULES');
 });
 
 // ── Keine Quelldatei ist fuer Textwerkzeuge unsichtbar ───────────────────────
@@ -175,4 +184,94 @@ test('keine Quelldatei enthaelt ein rohes NUL-Byte', () => {
     'Diese Dateien enthalten ein rohes NUL-Byte und gelten damit als Binaerdateien - '
     + 'grep und Konsorten ueberspringen sie stumm. Schreib das Zeichen als \\x00:\n  '
     + binary.join('\n  '));
+});
+
+// --------------------------------------------------------
+// CSS cascade layers (phase 4, D1, decision E4, K8)
+// --------------------------------------------------------
+// One layer order, declared once as the first rule of tokens.css, the first stylesheet of
+// index.html: the first `@layer a, b;` a browser meets fixes the order for the document.
+// Every app rule stands in a layer. A rule outside any layer beats every layered rule
+// whatever its specificity, so one unwrapped sheet - or one injected <style> - turns the
+// cascade round for all the others. D1 put every sheet in `legacy`; D2 moves rules out of
+// `legacy` into their layer page by page, until `legacy` is empty and goes.
+
+const LAYER_ORDER = ['popover-polyfill', 'tokens', 'reset', 'base', 'layout', 'components', 'legacy', 'pages', 'utilities', 'extensions'];
+const STYLES_DIR = path.join(PUBLIC_DIR, 'styles');
+const styleSheets = () => readdirSync(STYLES_DIR).filter((f) => f.endsWith('.css')).sort();
+
+/**
+ * The `@layer a, b, c;` statements of a sheet (comments stripped), as name lists.
+ * @param {string} css
+ * @returns {string[][]}
+ */
+function layerStatements(css) {
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...src.matchAll(/@layer\s+([^{;]+);/g)].map((m) => m[1].split(',').map((/** @type {string} */ n) => n.trim()));
+}
+
+test('the popover polyfill layer comes before every app layer', () => {
+  // @oddbird/popover-polyfill adopts a sheet in its own layer (DEFAULT_LAYER_NAME) where the
+  // browser lacks native popovers (Chrome 105-113, Firefox 115). A layer the order does not name
+  // is appended after all of them, so its zero-specificity defaults would beat .popover-menu.
+  const polyfill = readFileSync(path.join(PUBLIC_DIR, '..', 'node_modules/@oddbird/popover-polyfill/dist/popover-fn.js'), 'utf8');
+  const layer = /DEFAULT_LAYER_NAME = "([^"]+)"/.exec(polyfill)?.[1];
+  assert.ok(layer, 'the polyfill no longer names its layer in DEFAULT_LAYER_NAME - read where it puts its sheet');
+  const support = readFileSync(path.join(PUBLIC_DIR, 'utils/popover-support.js'), 'utf8');
+  assert.match(support, /\bapply\(\);/, 'popover-support.js calls apply() without a layerName - the default layer is the one in use');
+  const order = layerStatements(readFileSync(path.join(STYLES_DIR, 'tokens.css'), 'utf8'))[0] ?? [];
+  assert.equal(order[0], layer, `the order in tokens.css starts with ${layer}`);
+});
+
+test('one @layer order, as the first rule of tokens.css, the first stylesheet of index.html', () => {
+  const found = [];
+  for (const file of styleSheets()) {
+    for (const names of layerStatements(readFileSync(path.join(STYLES_DIR, file), 'utf8'))) found.push({ file, names });
+  }
+  assert.deepEqual(found, [{ file: 'tokens.css', names: LAYER_ORDER }],
+    'the layer order stands once, in tokens.css; a second statement could add or reorder a layer');
+  const tokens = readFileSync(path.join(STYLES_DIR, 'tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  assert.ok(tokens.startsWith(`@layer ${LAYER_ORDER.join(', ')};`), 'the order is the first rule of tokens.css');
+  const html = readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  const first = /<link\s+rel="stylesheet"\s+href="([^"]+)"/.exec(html)?.[1];
+  assert.equal(first, '/styles/tokens.css', 'tokens.css is the first stylesheet, so its order is the first one');
+  // Strip comments until nothing changes: one pass can leave a comment that two
+  // overlapping ones spell out (CodeQL js/incomplete-multi-character-sanitization).
+  let markup = html;
+  for (let prev = ''; prev !== markup;) { prev = markup; markup = markup.replace(/<!--[\s\S]*?-->/g, ''); }
+  assert.ok(!/<style[\s>]/.test(markup), 'no inline <style> in index.html ahead of the order');
+});
+
+test('every rule of every app stylesheet stands in a layer of the order', () => {
+  const files = styleSheets();
+  assert.ok(files.length >= 40, `only ${files.length} stylesheets found - the search no longer reaches public/styles`);
+  const outside = [];
+  const unknown = new Set();
+  for (const file of files) {
+    for (const rule of eachRule(readFileSync(path.join(STYLES_DIR, file), 'utf8'))) {
+      if (!rule.layer) outside.push(`${file}: ${rule.selector}`);
+      else if (!LAYER_ORDER.includes(rule.layer.split('.')[0])) unknown.add(`${file}: @layer ${rule.layer}`);
+    }
+  }
+  assert.deepEqual(outside.slice(0, 10), [], `rules outside any layer beat every layered rule (${outside.length}); wrap the sheet in @layer legacy { ... } after its @import lines`);
+  assert.deepEqual([...unknown], [], 'a layer outside the order is appended after extensions and beats all of them');
+});
+
+test('a <style> the app injects puts its rules in a layer too', () => {
+  // Shadow roots have their own cascade and stay as they are (yuvomi-install-prompt).
+  const offenders = [];
+  let seen = 0;
+  for (const file of sourceFiles(PUBLIC_DIR)) {
+    if (file.includes(`${path.sep}vendor${path.sep}`)) continue;
+    const code = readFileSync(file, 'utf8');
+    if (!/createElement\(\s*['"]style['"]\s*\)/.test(code) || /attachShadow\(/.test(code)) continue;
+    for (const m of code.matchAll(/\.textContent\s*=\s*`\s*([^`]{0,120})/g)) {
+      seen += 1;
+      if (!/^@layer\s+[\w-]+\s*\{|^@import\s+url\([^)]*\)\s+layer\([\w-]+\)/.test(m[1])) {
+        offenders.push(`${path.relative(ROOT, file)}: ${m[1].slice(0, 40).replace(/\s+/g, ' ')}`);
+      }
+    }
+  }
+  assert.ok(seen >= 2, `only ${seen} injected styles found (avatar-crop, router extension sheet) - the search no longer reaches them`);
+  assert.deepEqual(offenders, []);
 });

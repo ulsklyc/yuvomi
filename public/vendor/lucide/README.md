@@ -7,7 +7,7 @@
 - **Source:** UMD build `lucide.min.js` from the [`lucide`](https://github.com/lucide-icons/lucide) npm package.
 - **License:** ISC, full text in `LICENSE` (the minified header points at a LICENSE file
   "in the root directory of this source tree" — this is that file).
-- **Newer standalone glyph:** `public/pages/calendar.js` carries only the Balloon SVG
+- **Newer standalone glyph:** `public/utils/event-icon.js` carries only the Balloon SVG
   paths from Lucide v0.557.0 as a custom event icon. Keeping that one licensed glyph
   local avoids upgrading the entire v0.469.0 bundle for a single generated event type;
   its release-specific notices are retained in `LICENSE.balloon-v0.557.0`.

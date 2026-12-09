@@ -70,7 +70,7 @@ const count = (html, needle) => html.split(needle).length - 1;
 // #1135: Aktionen je Besuch
 // ---------------------------------------------------------------------------
 
-// So liefert der Server die Felder (visitCapabilities in server/routes/housekeeping.js).
+// So liefert der Server die Felder (visitCapabilities in server/routes/housekeeping/visits.ts).
 const asMember = (visit) => ({ ...visit, can_edit: !visit.paid_at, can_delete: !visit.paid_at, can_mark_paid: !visit.paid_at });
 const asAdmin = (visit) => ({ ...visit, can_edit: true, can_delete: true, can_mark_paid: !visit.paid_at });
 // Housekeeping nur zum Lesen: der Server bietet nichts an.
@@ -924,7 +924,7 @@ test('Haushaltshilfe spricht EINEN Namen: Reiter "Besuche"/"Arbeiten", Kennzahle
 // die Zone, in der sie anzeigt; den Tag rechnet der Server (test-housekeeping-
 // routes.js misst die Serverseite).
 test('#1556 Tagesabfrage und Check-in lesen den Tag des Haushalts, nicht Tag und Offset des Geraets', async () => {
-  const tz = await import('/utils/timezone.js');
+  const tz = await import('/shared/timezone.js');
   const prevTz = process.env.TZ;
   const gets = [];
   const posts = [];

@@ -256,7 +256,7 @@ test('der Seitenaufbau von Aufgaben und Kalender uebergeht am Display ein gespei
   };
   const MENSCH = { id: 1 };
   const WAND = { id: 9, access_scope: 'display' };
-  const { render: renderCalendar, __test: calendar } = await import('../public/pages/calendar.js');
+  const { render: renderCalendar, __test: calendar } = await import('../public/pages/calendar/index.ts');
   const tasksPage = await import('../public/pages/tasks.js');
   const vorher = { user: tasks.state.user, currentUserId: tasks.state.currentUserId, assigned: tasks.state.filters.assigned_to };
   try {

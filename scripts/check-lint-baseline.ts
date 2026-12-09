@@ -5,8 +5,9 @@
  *          lint-baseline.json. Exit 1 when a key rises or is new, or when a hard rule fires at
  *          all; exit 2 when a tool did not run. The baseline is a debt register, not a licence.
  *          One mechanism for every tool (pattern: scripts/check-tsc-baseline.ts).
- * Tools:   oxlint (`.oxlintrc.json`, rules with `no-restricted-syntax` are keyed by the tag at the
- *          start of their message, e.g. `oxlint/no-restricted-syntax/LOG-PLUS-500`);
+ * Tools:   oxlint (`.oxlintrc.json`, the pattern rules are keyed by the tag at the start of their
+ *          message, e.g. `oxlint/no-restricted-syntax/LOG-PLUS-500`, although each tag is a
+ *          rule of its own, `yv/<tag>` from scripts/oxlint-tags.mjs);
  *          dependency-cruiser (`.dependency-cruiser.mjs`, one key per violating module and rule,
  *          e.g. `depcruise/no-circular`, plus `depcruise/unresolved-import` for a local import
  *          it cannot resolve; a missing parser is exit 2);
@@ -16,7 +17,7 @@
  * Inline:  oxlint obeys `eslint-disable` and `oxlint-disable` comments and has no switch to
  *          ignore them, so a comment would hide a finding from this gate. Every such directive
  *          in a linted file is counted as `directive/disable` under the same ratchet; one without
- *          a rule list or one naming `no-restricted-syntax` is a hard key. knip skips an export
+ *          a rule list or one naming `no-restricted-syntax` or a pattern rule (`yv/...`) is a hard key. knip skips an export
  *          whose JSDoc tags it public, beta or alias; each such tag is `directive/knip-tag`.
  * Reasons: a baseline key of a rule in REASONED may stand only with a reason of at least twenty
  *          characters in lint-baseline-reasons.json (same key -> why the finding is no debt to
@@ -66,12 +67,56 @@ const DEPCRUISE_TARGETS = ['server', 'public', 'scripts', 'tools', 'vite.config.
 // (rights-only-through-authorize) and a permission module that never opens the database
 // (authorize-not-to-db). The settings registry stays a leaf under the services (phase 2,
 // C3: settings-is-a-leaf). A blanket or no-restricted-syntax suppression would switch them
-// off, so it is hard as well. SYNC-ONLY (phase 2, F6c) keeps async/await out of the
+// off, so it is hard as well; so is one that names a pattern rule (`yv/tx-driver`), since every
+// tag is a rule key of its own. SYNC-ONLY (phase 2, F6c) keeps async/await out of the
 // permission module, the migrations, the database core and the read slices: the driver is
 // synchronous, and an await between a read and its write lets another request in.
 // TX-DRIVER (phase 2, F6d) keeps every server transaction on withTx(db, fn): no call of a
 // `transaction` method under server/, so the driver's forgotten second call cannot happen.
+// DOC-CONTENT (#2956) keeps the content columns of a family_documents row fixed once it is
+// created; the calendar's attachment copies reuse what they read across planning rounds.
+// HOUSEHOLD-ZONE (F16) keeps "today" on the household zone: a server reading TZ, a null
+// that skips the setting or a fixed zone puts a day key on the neighbour day.
+// F16, package 4: the server text guards that became pattern rules, each with no finding
+// outside its home (scripts/generate-oxlint-overrides.mjs says what each one keeps).
+// F16, package 5: TASK-STATUS and CAL-UPLOAD-FLAG, written as code in scripts/oxlint-rules/,
+// with no finding at all, and GERMAN-TEXT, once the two German sentences it found that the
+// line reader it replaced did not see were put into English.
 const HARD = new Set([
+  'oxlint/no-restricted-syntax/RRULE-LINE',
+  'oxlint/no-restricted-syntax/CASE-REASONS',
+  'oxlint/no-restricted-syntax/CAL-COLOR-HOME',
+  'oxlint/no-restricted-syntax/CAL-NAME-TRIM',
+  'oxlint/no-restricted-syntax/CALDAV-CLIENT',
+  'oxlint/no-restricted-syntax/CALDAV-WRAP',
+  'oxlint/no-restricted-syntax/STORAGE-REDOS',
+  'oxlint/no-restricted-syntax/UPLOAD-LIMIT',
+  'oxlint/no-restricted-syntax/NODE-VERSION',
+  'oxlint/no-restricted-syntax/SESSION-USERID',
+  'oxlint/no-restricted-syntax/HEALTH-SCOPE',
+  'oxlint/no-restricted-syntax/DRIVER-GATE',
+  'oxlint/no-restricted-syntax/BOOKED-ONLY',
+  'oxlint/no-restricted-syntax/PENDING-LITERAL',
+  'oxlint/no-restricted-syntax/CAL-COLOR-GATE',
+  'oxlint/no-restricted-syntax/CAL-COLOR-OWN',
+  'oxlint/no-restricted-syntax/CAL-COLOR-READ',
+  'oxlint/no-restricted-syntax/SERIES-AUTHORED',
+  'oxlint/no-restricted-syntax/SYNC-WIRING',
+  'oxlint/no-restricted-syntax/CAL-SELECTION',
+  'oxlint/no-restricted-syntax/NOTE-NAME-LIMIT',
+  'oxlint/no-restricted-syntax/UPLOAD-CONTENT',
+  'oxlint/no-restricted-syntax/SSRF-BOUND',
+  'oxlint/no-restricted-syntax/HOUSEHOLD-ZONE',
+  'oxlint/no-restricted-syntax/TASK-STATUS',
+  'oxlint/no-restricted-syntax/CAL-UPLOAD-FLAG',
+  'oxlint/no-restricted-syntax/LIT-UNSAFE',
+  'oxlint/no-restricted-syntax/LIT-URL',
+  'oxlint/no-restricted-syntax/LIT-ESC',
+  'oxlint/no-restricted-syntax/LIT-CONTAINER',
+  'oxlint/no-restricted-syntax/LIT-BINDING',
+  'oxlint/no-restricted-syntax/SHARED-DOM',
+  'oxlint/no-restricted-syntax/GERMAN-TEXT',
+  'oxlint/no-restricted-syntax/DOC-CONTENT',
   'oxlint/no-restricted-syntax/SYNC-ONLY',
   'oxlint/no-restricted-syntax/HTML-STRING-WRITE',
   'oxlint/no-restricted-syntax/TX-ASYNC-FN',
@@ -87,6 +132,10 @@ const HARD = new Set([
   'depcruise/rights-only-through-authorize',
   'depcruise/authorize-not-to-db',
   'depcruise/settings-is-a-leaf',
+  'depcruise/server-not-to-public-except-shared',
+  'depcruise/shared-is-self-contained',
+  'depcruise/page-private',
+  'depcruise/page-private-across',
   'directive/blanket-disable',
   'directive/disable-no-restricted-syntax',
 ]);
@@ -107,6 +156,14 @@ const HARD = new Set([
 // connection that holds a lock or transaction open across several steps on purpose, and
 // fixture rows that are rolled back in every case (SAVEPOINT ... ROLLBACK TO; withTx commits
 // on return). Everything else runs through withTx().
+// MEMBER-ORDER and ACCOUNT-ACTIVE (F16): an ORDER BY display_name stands only where the list
+// is no list of members; deactivated_at stands only as a field of the user answer.
+// F16, package 5 (scripts/oxlint-rules/): FLOATING-JOB stands only where the floating promise
+// touches no database or the restore waits for it anyway (#1532); GET-LATE-WRITE only where the
+// restore waits for the write (#1551); GET-AWAIT only where the route writes nothing to the
+// database after its await; PEOPLE-LIST and PEOPLE-LIST-ACTIVE only where a list must see every
+// row of users, staff, guests and displays included, and say what it does with a deactivated
+// account (#1207, #1381). Each key counts the places of its file.
 // A new key of any of them is red like any new key, and --update never takes one in (it only
 // lowers), so the list grows only by hand, with its reason.
 const REASONED = new Set([
@@ -115,8 +172,19 @@ const REASONED = new Set([
   'oxlint/no-restricted-syntax/RIGHTS-ROW',
   'oxlint/no-restricted-syntax/SQL-IN-LIST',
   'oxlint/no-restricted-syntax/TX-MANUAL',
+  'oxlint/no-restricted-syntax/MEMBER-ORDER',
+  'oxlint/no-restricted-syntax/ACCOUNT-ACTIVE',
+  'oxlint/no-restricted-syntax/FLOATING-JOB',
+  'oxlint/no-restricted-syntax/GET-LATE-WRITE',
+  'oxlint/no-restricted-syntax/GET-AWAIT',
+  'oxlint/no-restricted-syntax/PEOPLE-LIST',
+  'oxlint/no-restricted-syntax/PEOPLE-LIST-ACTIVE',
 ]);
 const MIN_REASON = 20;
+
+// The plugin of the pattern rules (scripts/oxlint-tags.mjs): one rule per tag, `yv/<tag>`.
+const PATTERN_PLUGIN = 'yv';
+const PATTERN_RULE = /(^|[\s,])yv\/[\w-]/;
 
 // Line and block comments with eslint-disable, -line or -next-line (or oxlint-...); the rule list is
 // what follows the directive up to `--` and the end of the comment: the end of the line for `//`,
@@ -134,13 +202,18 @@ function fail(message: string): never {
   process.exit(2);
 }
 
-/** `eslint(max-lines)` -> `max-lines`, `import(namespace)` -> `import/namespace`. */
+/**
+ * `eslint(max-lines)` -> `max-lines`, `import(namespace)` -> `import/namespace`. A pattern rule
+ * (`yv(tx-driver)`, one rule per tag) keeps the key it had as one no-restricted-syntax rule:
+ * `no-restricted-syntax/<TAG>`, the tag read from the message.
+ */
 function oxlintRule(code: string, message: string): string {
   const m = /^([\w-]+)\(([\w/-]+)\)$/.exec(code);
   if (!m) return code;
   const [, plugin, rule] = m as unknown as [string, string, string];
-  const name = plugin === 'eslint' || plugin === 'eslint-js' ? rule : `${plugin}/${rule}`;
-  if (rule !== 'no-restricted-syntax') return name;
+  const pattern = plugin === PATTERN_PLUGIN;
+  const name = pattern ? 'no-restricted-syntax' : plugin === 'eslint' || plugin === 'eslint-js' ? rule : `${plugin}/${rule}`;
+  if (!pattern && rule !== 'no-restricted-syntax') return name;
   const tag = /^([A-Z0-9][A-Z0-9-]*):/.exec(message);
   return tag ? `${name}/${tag[1]}` : name;
 }
@@ -158,7 +231,7 @@ function directives(counts: Counts) {
     for (const m of source.matchAll(DIRECTIVE)) {
       const rules = String(m[1] ?? m[2]).split('--')[0]!.trim();
       const kind = rules === '' ? 'blanket-disable'
-        : /(^|[\s,/])no-restricted-syntax\b/.test(rules) ? 'disable-no-restricted-syntax' : 'disable';
+        : /(^|[\s,/])no-restricted-syntax\b/.test(rules) || PATTERN_RULE.test(rules) ? 'disable-no-restricted-syntax' : 'disable';
       const key = `${posix(file)}\tdirective/${kind}`;
       counts[key] = (counts[key] ?? 0) + 1;
     }

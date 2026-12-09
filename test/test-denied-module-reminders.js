@@ -150,10 +150,9 @@ function reminderRow(database, id) {
 async function deliver(database, now = NOW) {
   const push = new Set();
   const channel = new Set();
-  await processDueNotifications({
-    database,
+  await processDueNotifications(database, {
     channelStore: createNotificationChannelStore({ db: database }),
-    pushService: { sendPushToUser: async (_userId, payload) => { push.add(payload.tag); return 1; } },
+    pushService: { sendPushToUser: async (_db, _userId, payload) => { push.add(payload.tag); return 1; } },
     providers: {
       ntfy: { id: 'ntfy', send: async ({ payload }) => { channel.add(payload.tag); return { ok: true, status: 200 }; } },
     },

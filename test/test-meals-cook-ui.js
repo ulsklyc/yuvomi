@@ -21,6 +21,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -47,9 +48,9 @@ globalThis.__bindUserMultiSelect = picker.bindUserMultiSelect;
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
-const { toLocalDateKey } = await import('../public/utils/date.js');
+const { toLocalDateKey } = await import('../public/shared/date.js');
 const { __test: meals } = await import('../public/pages/meals.js');
-const { __test: dashboard } = await import('../public/pages/dashboard.js');
+const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
 
 const LESEN = { meals: 'read', shopping: 'read', pantry: 'read' };
 const SCHREIBEN = { meals: 'write', shopping: 'write', pantry: 'write' };
@@ -216,17 +217,17 @@ test('Wochenansicht bei `read`: der Koch bleibt als Zeichen an der Karte', async
 // -------------------------------------------------------------------------
 
 test('Uebersicht: der Slot einer Mahlzeit mit Koch traegt den Avatar in der Kopfzeile, vor dem Symbol der Mahlzeitenart', () => {
-  const html = dashboard.renderTodayMeals([
+  const html = markupOf(dashboard.renderTodayMeals(/** @type {import('../public/pages/dashboard/tiles/meals.ts').MealEntry[]} */ ([
     { meal_type: 'lunch', title: 'Linsensuppe', cook_user_id: 2, cook_name: 'Ben', cook_color: '#34C759' },
     { meal_type: 'dinner', title: 'Pasta', cook_user_id: null, cook_name: null },
-  ], ['lunch', 'dinner']);
+  ]), ['lunch', 'dinner']));
 
   const mittag = abschnitt(html, 'data-type="lunch"', 'data-type="dinner"');
   const kopf = abschnitt(mittag, 'class="meal-slot__header"', 'class="meal-slot__title');
   assert.match(kopf, /class="meal-slot__cook"/, 'das Koch-Zeichen steht im Kopf des Slots');
   assert.match(kopf, /class="avatar-stack__item"/);
   assert.match(kopf, /background-color:#34C759/);
-  assert.match(kopf, /<span class="sr-only">meals\.cookNamed\{&quot;name&quot;:&quot;Ben&quot;\}<\/span>/);
+  assert.match(kopf, /<span class="sr-only">meals\.cookNamed\{"name":"Ben"\}<\/span>/);
   assert.ok(kopf.indexOf('meal-slot__type') < kopf.indexOf('meal-slot__cook'), 'nach dem Typ-Label');
   assert.ok(kopf.indexOf('meal-slot__cook') < kopf.indexOf('meal-slot__icon'), 'vor dem Symbol');
   assert.doesNotMatch(abschnitt(mittag, 'class="meal-slot__title', '</div>'), /avatar-stack/, 'nicht in der Titelzeile');
@@ -242,8 +243,8 @@ test('Uebersicht, Heute-Blatt: die Zeile der Mahlzeit traegt den Koch als ihre P
   const heute = (over) => ['breakfast', 'lunch', 'dinner'].map((meal_type, i) => ({
     id: 30 + i, meal_type, title: `Gericht ${i}`, cook_user_id: null, cook_name: null, cook_color: null, ...over,
   }));
-  const zeile = (todayMeals, users) => dashboard.buildTodayProgram({ todayMeals, users }, { includeTasks: false, includeCalendar: false })
-    .rows.find((row) => row.kind === 'meal');
+  const zeile = (todayMeals, users) => /** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ (dashboard.buildTodayProgram({ todayMeals, users }, { includeTasks: false, includeCalendar: false })
+    .rows.find((row) => row.kind === 'meal'));
 
   // Das Bild steht in `users` derselben Dashboard-Antwort, nicht an der Mahlzeit.
   const USERS = [{ id: 1, display_name: 'Anna', avatar_color: '#FF9500', avatar_data: null },
@@ -252,12 +253,12 @@ test('Uebersicht, Heute-Blatt: die Zeile der Mahlzeit traegt den Koch als ihre P
   assert.ok(mit, 'Vorbedingung: das Heute-Blatt hat seine Mahlzeit-Zeile');
   assert.deepEqual(mit.who, { id: 2, display_name: 'Ben', color: '#34C759', avatar_data: 'data:image/png;base64,QkVO' },
     'wen die Zeile angeht, ist der Koch - das Ueberlappungszeichen liest genau diese Person');
-  assert.equal(zeile(heute({ cook_user_id: 2, cook_name: 'Ben', cook_color: '#34C759' })).who.avatar_data, null,
+  assert.equal(/** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ (zeile(heute({ cook_user_id: 2, cook_name: 'Ben', cook_color: '#34C759' })).who).avatar_data, null,
     'ohne `users` (oder fuer einen Koch, der dort nicht steht) bleiben die Initialen');
 
   // Die Kachel "Heute essen" nimmt denselben Weg.
-  const slot = (users) => dashboard.renderTodayMeals(
-    [{ meal_type: 'lunch', title: 'Suppe', cook_user_id: 2, cook_name: 'Ben', cook_color: '#34C759' }], ['lunch'], users);
+  const slot = (users) => markupOf(dashboard.renderTodayMeals(
+    /** @type {import('../public/pages/dashboard/tiles/meals.ts').MealEntry[]} */ ([{ meal_type: 'lunch', title: 'Suppe', cook_user_id: 2, cook_name: 'Ben', cook_color: '#34C759' }]), ['lunch'], users));
   assert.match(abschnitt(slot(USERS), 'class="meal-slot__cook"', 'meal-slot__icon'), /<img src="data:image\/png;base64,QkVO" alt="Ben"/,
     'das Profilbild im Kopf des Slots');
   assert.doesNotMatch(slot([USERS[0]]), /<img src="data:/, 'ohne Eintrag in `users` kein Bild');
@@ -268,7 +269,7 @@ test('Uebersicht, Heute-Blatt: die Zeile der Mahlzeit traegt den Koch als ihre P
   assert.equal(ohne.who, null, 'ohne Koch bleibt die Zeile, wie sie war');
 });
 
-// renderTodayMeals() nimmt die Liste als Argument - ob die Kachel sie auch
+// markupOf(renderTodayMeals()) nimmt die Liste als Argument - ob die Kachel sie auch
 // BEKOMMT, entscheidet der eine Aufruf in renderDashboardLayout(). Fehlte
 // `data.users` dort, blieben alle Tests darueber gruen und die Kachel zeigte
 // fuer jeden Koch nur noch Initialen (Review zu #1739).
@@ -280,7 +281,7 @@ test('Uebersicht: die Mahlzeiten-Kachel bekommt `users` der Dashboard-Antwort - 
     const zuvor = globalThis.window.yuvomi;
     globalThis.window.yuvomi = null;
     try {
-      return dashboard.renderDashboardLayout([{ id: 'meals', visible: true, size: '2x1' }], data, null, 'EUR', { visibleMealTypes: ['lunch'] });
+      return markupOf(dashboard.renderDashboardLayout([{ id: 'meals', visible: true, size: '2x1' }], data, null, 'EUR', { visibleMealTypes: ['lunch'] }));
     } finally {
       globalThis.window.yuvomi = zuvor;
     }
@@ -322,7 +323,7 @@ test('Wandtablett, "Wer heute dran ist": der Koch der heutigen Mahlzeit zaehlt m
       // die Zahl am Gesicht ist die Liste (R23).
       const afternoon = new Date();
       afternoon.setHours(15, 0, 0, 0);
-      const html = dashboard.renderWallSurface({ todayMeals, urgentTasks, wallTasks, users: [ANNA_WAND, BEN_WAND] }, null, { now: afternoon });
+      const html = markupOf(dashboard.renderWallSurface({ todayMeals, urgentTasks, wallTasks, users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([ANNA_WAND, BEN_WAND]) }, null, { now: afternoon }));
       return abschnitt(html, 'class="wall__who"', '</section>');
     } finally {
       globalThis.window.yuvomi = zuvor;
@@ -357,13 +358,16 @@ test('Wandtablett, "Wer heute dran ist": der Koch der heutigen Mahlzeit zaehlt m
 });
 
 test('Uebersicht: der Name des Kochs laeuft durch esc()', () => {
-  const html = dashboard.renderTodayMeals([
+  const html = markupOf(dashboard.renderTodayMeals(/** @type {import('../public/pages/dashboard/tiles/meals.ts').MealEntry[]} */ ([
     { meal_type: 'lunch', title: 'Suppe', cook_user_id: 2, cook_name: '"><script>x</script>', cook_color: '#34C759' },
-  ], ['lunch']);
+  ]), ['lunch']));
   // Als Teilstring geprueft, nicht per Regex: gesucht ist genau die Zeichenfolge
   // aus dem Namen oben, kein Filter fuer Markup.
-  assert.ok(!html.includes('<script'), 'kein rohes Markup aus dem Namen');
-  assert.ok(html.includes('&quot;&gt;&lt;script&gt;x&lt;/script&gt;'), 'der Name steht escaped da');
+  // Gezeichnet (markupOf): ein Attributwert darf `<` roh tragen, er ist kein Markup.
+  // Gesucht wird darum ausserhalb der Attributwerte.
+  assert.ok(!html.replace(/="[^"]*"/g, '=""').includes('<script'), 'kein rohes Markup aus dem Namen');
+  assert.ok(html.includes('&gt;&lt;script&gt;x&lt;/script&gt;'), 'der Name steht escaped da');
+  assert.ok(html.includes('title="&quot;>'), 'im Attribut bricht das Anfuehrungszeichen nicht aus');
 });
 
 // -------------------------------------------------------------------------

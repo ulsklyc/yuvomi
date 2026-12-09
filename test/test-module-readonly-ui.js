@@ -58,6 +58,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { parseHtml, select } from './fake-dom.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
+import { pageSource } from './page-files.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -78,13 +81,31 @@ const { __test: detail } = await import('../public/components/task-detail.js');
 const { renderMarkdownLight } = await import('../public/utils/html.js');
 const { __test: tasks } = await import('../public/pages/tasks.js');
 const { __test: rewards } = await import('../public/pages/rewards.js');
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+/** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
+/** @typedef {import('../public/pages/calendar/series-scope.ts').ApiErrorLike} ApiErrorLike */
+/** @typedef {import('../public/pages/calendar/series-scope.ts').AttachmentState} AttachmentState */
+/** @typedef {import('../public/pages/documents/types.ts').FamilyDocument} FamilyDocument */
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
 const { __test: notes } = await import('../public/pages/notes.js');
 const { __test: contacts } = await import('../public/pages/contacts.js');
 const { __test: birthdays } = await import('../public/pages/birthdays.js');
 // #1265 P2: Gesundheit (acht Tabs).
-const { __test: health } = await import('../public/pages/health.js');
+const { __test: health } = await import('../public/pages/health/index.ts');
+const { prnListMarkup } = await import('../public/pages/health/views/meds-doses.ts');
+const { isOwnCycleView } = await import('../public/pages/health/views/cycle-model.ts');
+const { withHealth, settle } = await import('./health-harness.js');
+const { cycle: cycleView } = await import('../public/pages/health/views/cycle-model.ts');
+const { meds: medsView } = await import('../public/pages/health/views/meds-model.ts');
+const { activity: activityView } = await import('../public/pages/health/views/activity-model.ts');
+const { prevention: preventionView } = await import('../public/pages/health/views/prevention-model.ts');
+const { labs: labsView } = await import('../public/pages/health/views/labs-model.ts');
+const { overview: overviewView } = await import('../public/pages/health/views/overview-model.ts');
+const { healthState: healthPageState } = await import('../public/pages/health/state.ts');
+const { handleDose, handlePrnDose } = await import('../public/pages/health/views/meds-doses.ts');
+const { handleOverviewDose } = await import('../public/pages/health/views/overview-tiles.ts');
+const { todayKey } = await import('../public/shared/date.js');
+const { requireFastingWrite } = await import('../public/components/fasting-controls.js');
 
 /** Ein Modul auf 'read' stellen und danach wieder aufräumen. */
 function withAccess(modules, fn) {
@@ -984,7 +1005,7 @@ test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur
 // Server-Betrag - mit dem ECHTEN Parser des Servers und fuer JEDE waehlbare
 // Waehrung, nicht fuer drei Beispiele.
 test('Taschengeld: ein Betrag ueberlebt den Rundlauf durch das Feld, in jeder waehlbaren Waehrung', async () => {
-  const { CURRENCY_CODES } = await import('../public/utils/currency-codes.js');
+  const { CURRENCY_CODES } = await import('../public/shared/currency-codes.js');
   const { minorUnit, parseMoneyToMinor } = await import('../server/services/split-expenses.js');
   const { toDecimalString, currencyFractionDigits } = await import('../public/utils/money.js');
   assert.ok(CURRENCY_CODES.length >= 20, 'die Liste der Waehrungen ist da');
@@ -1116,7 +1137,7 @@ async function mitSeitenSonde(fn) {
   globalThis.document = {
     querySelector: (sel) => { if (sel === '.rewards-page') sonde.reloads += 1; return null; },
     getElementById: () => null,
-    body: {},
+    body: /** @type {HTMLElement} */ (/** @type {unknown} */ ({})),
   };
   globalThis.__confirmModal = async (text) => { sonde.gefragt.push(text); return true; };
   try {
@@ -1196,7 +1217,7 @@ test('Geldbuchungen im Verlauf: was sie waren, steht in ihren Feldern', () => {
 // Nur-lesen-Frage selbst am echten Rechte-Store.
 // -------------------------------------------------------------------------
 
-const CAL_SRC = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+const CAL_SRC = pageSource('calendar');
 // Ohne diesen Schnitt hielte ausgerechnet die BEGRÜNDUNG den Test grün: die
 // Kommentare nennen `readOnly()` und `page-fab` mehrfach beim Namen.
 const CAL_CODE = CAL_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -1219,10 +1240,10 @@ test('openEventModal() riegelt ALLE Anlegewege an einer Stelle ab', () => {
 test('requestDeleteEvent() riegelt alle drei Serien-Löschwege ab', () => {
   // Seit R23 (D5) fragt der Riegel je Termin: mayChangeEvent() schliesst
   // readOnly() ein und sperrt dazu fremde Termine ohne `calendar_edit_others`.
-  const fn = CAL_CODE.slice(CAL_CODE.indexOf('async function requestDeleteEvent(event) {'));
+  const fn = CAL_CODE.slice(CAL_CODE.indexOf('async function requestDeleteEvent(event: DeletableEvent | null) {'));
   const riegel = fn.indexOf('if (!mayChangeEvent(event)) return;');
   assert.ok(riegel > -1 && riegel < 400);
-  assert.match(CAL_CODE, /function mayChangeEvent\(ev\) \{\s*if \(readOnly\(\) \|\| !ev\) return false;/);
+  assert.match(CAL_CODE, /function mayChangeEvent\(ev: CalendarEvent \| null \| undefined\): boolean \{\s*if \(readOnly\(\) \|\| !ev\) return false;/);
 });
 
 test('Kalender: FAB und der Leerzustands-CTA der Agenda hängen an readOnly()', () => {
@@ -1242,7 +1263,7 @@ test('Kalender: FAB und der Leerzustands-CTA der Agenda hängen an readOnly()', 
 
 test('Kalender-Detailansicht: Löschen, Zurücksetzen und Bearbeiten fallen weg, die Karte bleibt', () => {
   // `locked` = !mayChangeEvent(ev): Nur-lesen ODER fremder Termin ohne Recht (R23).
-  assert.match(CAL_CODE, /const locked = !mayChangeEvent\(ev\);\s*const actions = locked \? \[\] : \[\{\s*id: 'detail-delete'/,
+  assert.match(CAL_CODE, /const locked = !mayChangeEvent\(ev\);\s*const actions: DetailAction\[\] = locked \? \[\] : \[\{\s*id: 'detail-delete'/,
     'die Fußzeile fängt bei Nur-lesen leer an');
   assert.match(CAL_CODE, /ev\.external_source === 'ics' && ev\.user_modified === 1 && !locked/,
     'auch das Zurücksetzen eines ICS-Termins ist ein Schreibvorgang');
@@ -1538,8 +1559,15 @@ async function speichernUndAufrufeSammeln({
   // im Feld, also "unveraendert"; ein Test, der das Leerraeumen messen will,
   // setzt `dueDate: ''` und laesst diesen stehen.
   dueDateWhenOpened = '2026-10-01',
+  // Der Vorlauf in der Auswahl; „Keine" bei eingeschaltetem Schalter ist der
+  // Fall aus #2705 (Frage 5).
+  offset = 'offset_1d',
 }) {
   const calls = [];
+  /** @type {Array<{field: any, msg: string}>} */
+  const fieldErrors = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__reportFieldError = (/** @type {any} */ field, /** @type {string} */ msg) => { fieldErrors.push({ field, msg }); };
   const record = (method) => async (path, body) => {
     calls.push({ method, path, body });
     if (method === 'post' && path === '/tasks') return { data: { id: 7 } };
@@ -1561,7 +1589,7 @@ async function speichernUndAufrufeSammeln({
   };
   const echtesDocument = globalThis.document;
   const doc = attrappenDokument(taskId);
-  globalThis.document = doc;
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ (doc));
   // `installMiniDom()` setzt `window.yuvomi = {}` - ohne `showToast` wirft der
   // Handler NACH dem erfolgreichen PUT, das aeussere catch macht daraus eine
   // Fehlermeldung, und die Erinnerungs-Anfrage bleibt aus. Das saehe wie der
@@ -1570,7 +1598,7 @@ async function speichernUndAufrufeSammeln({
   // gehoert also zur Attrappe, nicht zum Befund.
   const echterToast = globalThis.window.yuvomi.showToast;
   globalThis.window.yuvomi.showToast = () => {};
-  const form = attrappenFormular({
+  const form = attrappenFormular(/** @type {Parameters<typeof attrappenFormular>[0]} */ (/** @type {unknown} */ ({
     title: 'Fenster putzen',
     description: '',
     priority: 'none',
@@ -1581,7 +1609,7 @@ async function speichernUndAufrufeSammeln({
     points: '0',
     byId: {
       '#reminder-toggle': { checked: reminderChecked },
-      '#reminder-offset': { value: 'offset_1d' },
+      '#reminder-offset': { id: 'reminder-offset', value: offset },
       '#task-visibility': { value: 'all' },
       // Den Abschnitt gibt es nur gesperrt und nur mit haengender Erinnerung -
       // genau dann traegt er im Browser das Attribut (eigens gemessen, siehe
@@ -1590,7 +1618,7 @@ async function speichernUndAufrufeSammeln({
         ? { dataset: { lockedDue: dueDateWhenOpened } }
         : null,
     },
-  });
+  })));
   try {
     await withAccess(modules, () => tasks.handleFormSubmit(
       { preventDefault() {}, target: form },
@@ -1603,7 +1631,8 @@ async function speichernUndAufrufeSammeln({
     if (echterToast === undefined) delete globalThis.window.yuvomi.showToast;
     else globalThis.window.yuvomi.showToast = echterToast;
   }
-  return { calls, error: doc.errorNode.hidden ? null : doc.errorNode.textContent };
+  delete g.__reportFieldError;
+  return { calls, error: doc.errorNode.hidden ? null : doc.errorNode.textContent, fieldErrors };
 }
 
 const erinnerungsAufrufe = (calls) => calls.filter((c) => String(c.path).startsWith('/reminders'));
@@ -1656,7 +1685,7 @@ test('calendar: write loescht die Erinnerung weiter, wenn der Schalter aus ist',
 // Faelligkeitsdatum. Mit `write` verweigert die App genau diese Kombination
 // seit immer; ohne Schreibrecht ging die Aufgabe mit `due_date: null` durch und
 // liess die Erinnerung an einer Aufgabe ohne Faelligkeit zurueck
-// (`server/routes/tasks.js` fasst die Tabelle nicht an). Die Meldung nennt
+// (`server/routes/tasks/` fasst die Tabelle nicht an). Die Meldung nennt
 // deshalb das Faelligkeitsdatum, das dieser Nutzer BEDIENEN kann, nicht den
 // Schalter, den er nicht bedienen kann.
 test('calendar: read darf das Faelligkeitsdatum nicht wegraeumen, solange eine Erinnerung haengt', async () => {
@@ -1975,7 +2004,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
     opened = [];
     const written = [];
     const hist = { state: { path: `/notes${search}`, mark: 1 }, replaceState: (state, _, url) => written.push([state, url]) };
-    const result = withAccess({ notes: 'write' }, () => notes.openNoteFromQuery({ pathname: '/notes', search, hash }, hist));
+    const result = withAccess({ notes: 'write' }, () => notes.openNoteFromQuery(/** @type {Location} */ (/** @type {unknown} */ ({ pathname: '/notes', search, hash })), hist));
     return { result, written, title: opened[0]?.title ?? null, count: opened.length };
   };
   try {
@@ -2029,7 +2058,7 @@ test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblat
     const steps = [];
     const md = { isSplit: () => split, clear: (opts) => steps.push(['clear', opts]) };
     const result = birthdays.openBirthdayFromQueryNarrow(md, find, {
-      loc: { search }, openSheet: (b) => steps.push(['sheet', b.name]),
+      loc: /** @type {Location} */ (/** @type {unknown} */ ({ search })), openSheet: (b) => steps.push(['sheet', b.name]),
     });
     return { result, steps };
   };
@@ -2042,7 +2071,7 @@ test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblat
   assert.deepEqual(run(''), { result: false, steps: [] });
   // Geloescht oder Unsinn: kein Blatt, der tote Parameter geht trotzdem.
   assert.deepEqual(run('?open=404'), { result: false, steps: [['clear', { history: 'replace' }]] });
-  assert.equal(birthdays.openBirthdayFromQueryNarrow(null, find, { loc: { search: '?open=9' }, openSheet() {} }), false);
+  assert.equal(birthdays.openBirthdayFromQueryNarrow(null, find, { loc: /** @type {Location} */ (/** @type {unknown} */ ({ search: '?open=9' })), openSheet() {} }), false);
 
   // Die Seite ruft es nach dem Einhaengen, als eigene Anweisung, und laesst
   // den Baustein unter der Schwelle NICHT selbst einloesen (sonst ginge das
@@ -3256,19 +3285,6 @@ function mitView(name, patch, fn) {
   try { return fn(); } finally { health.setViewStateForTest(name, zurueck || {}); }
 }
 
-const HEALTH_SRC = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
-// Kommentarfrei messen: sonst haelt ausgerechnet die Begruendung den Test gruen
-// (dieselbe Regel wie bei CAL_CODE oben).
-const HEALTH_CODE = HEALTH_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-
-function healthFn(name) {
-  const start = HEALTH_CODE.indexOf(`function ${name}(`);
-  assert.ok(start >= 0, `${name}() nicht gefunden`);
-  const rest = HEALTH_CODE.slice(start);
-  const ende = rest.indexOf('\n}\n');
-  return rest.slice(0, ende + 2);
-}
-
 // -------------------------------------------------------------------------
 // Die Frage selbst - und der Name, der sie traegt
 // -------------------------------------------------------------------------
@@ -3317,7 +3333,7 @@ const gewicht = () => ({ type: 'weight', labelKey: 'health.vitals.metric.weight'
 test('Vitalwerte-Historie mit `health: read`: die Messung bleibt, ihr Bearbeiten-Weg geht', () => {
   mitView('vitals', { meId: 1, personId: 1, rows: [messung()], range: 'month', __reset: { rows: [] } }, () => {
     withAccess({ health: 'write' }, () => {
-      const html = health.recentMeasurementsMarkup(gewicht());
+      const html = markupOf(health.recentMeasurementsMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht()))));
       // R8 H9: die Zeile oeffnet Bearbeiten (Stift) statt nur zu loeschen.
       assert.match(html, /data-vital-edit="41"/);
       // R23: die ganze Zeile ist der Knopf, kein Stift am Ende; ihr Name ist
@@ -3327,7 +3343,7 @@ test('Vitalwerte-Historie mit `health: read`: die Messung bleibt, ihr Bearbeiten
       assert.doesNotMatch(html, /data-delete-vital/, 'Loeschen steht im Dialogfuss, nicht mehr in der Zeile');
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.recentMeasurementsMarkup(gewicht());
+      const html = markupOf(health.recentMeasurementsMarkup(/** @type {import('../public/pages/health/format.ts').VitalMetric} */ (/** @type {unknown} */ (gewicht()))));
       assert.doesNotMatch(html, /data-vital-edit/);
       assert.doesNotMatch(html, /<button/);
       // Der Inhalt, den nur ein wirklich gelaufener Renderer ausgeben kann:
@@ -3339,17 +3355,19 @@ test('Vitalwerte-Historie mit `health: read`: die Messung bleibt, ihr Bearbeiten
 
 test('R8 H9: eine Messung oeffnet sich mit Bestand, Loeschen steht links im Dialogfuss', () => {
   const bp = { id: 52, type: 'bp', value_num: 128, value_num2: 84, value_num3: 66, unit: 'mmHg', measured_at: '2026-06-15T08:30', visibility: 'family', note: 'nach dem Laufen' };
-  const offen = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal({ row: bp })));
+  const offen = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal({ row: /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ (bp)) })));
   assert.ok(offen, 'mit Schreibrecht geht der Dialog auf');
   assert.equal(offen.title, 'health.vitals.edit');
-  assert.match(offen.content, /id="vital-sys"[^>]*value="128"/, 'der Bestand steht im Formular');
-  assert.match(offen.content, /id="vital-dia"[^>]*value="84"/);
-  assert.match(offen.content, /id="vital-pulse"[^>]*value="66"/);
-  assert.match(offen.content, /value="2026-06-15T08:30"/, 'der Messzeitpunkt, nicht jetzt');
-  assert.match(offen.content, /<option value="family" selected/, 'die gespeicherte Sichtbarkeit, nicht die Voreinstellung');
-  assert.match(offen.content, />nach dem Laufen<\/textarea>/);
-  assert.match(offen.content, /id="vital-type" disabled/, 'die Metrik einer Messung steht fest');
-  const fuss = /<div class="modal-panel__footer[^"]*">([\s\S]*?)<\/div>/.exec(offen.content)[1];
+  // 2c: der Dialog zeichnet per mount() (lit-html); Feldwerte setzt er als Eigenschaft.
+  const inhalt = mountedMarkup(offen);
+  assert.match(inhalt, /id="vital-sys"[^>]*value="128"/, 'der Bestand steht im Formular');
+  assert.match(inhalt, /id="vital-dia"[^>]*value="84"/);
+  assert.match(inhalt, /id="vital-pulse"[^>]*value="66"/);
+  assert.match(inhalt, /value="2026-06-15T08:30"/, 'der Messzeitpunkt, nicht jetzt');
+  assert.match(inhalt, /<option value="family" selected/, 'die gespeicherte Sichtbarkeit, nicht die Voreinstellung');
+  assert.match(inhalt, /id="vital-note"[^>]*value="nach dem Laufen"/, 'die Notiz (als Feldwert, fake-dom spiegelt .value ins Attribut)');
+  assert.match(inhalt, /id="vital-type" disabled/, 'die Metrik einer Messung steht fest');
+  const fuss = /<div class="modal-panel__footer[^"]*">([\s\S]*?)<\/div>/.exec(inhalt)[1];
   const loeschen = fuss.indexOf('data-action="vital-delete"');
   assert.ok(loeschen >= 0, 'Loeschen steht im Dialogfuss');
   assert.ok(loeschen < fuss.indexOf('data-action="cancel"'), 'links vor Abbrechen und Speichern (Kanon)');
@@ -3362,12 +3380,13 @@ test('R8 H9: eine Messung oeffnet sich mit Bestand, Loeschen steht links im Dial
 
   const neu = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal()));
   assert.equal(neu.title, 'health.vitals.add');
-  assert.doesNotMatch(neu.content, /vital-delete/, 'ohne Bestand gibt es nichts zu loeschen');
-  assert.doesNotMatch(neu.content, /id="vital-type" disabled/);
+  const neuInhalt = mountedMarkup(neu);
+  assert.doesNotMatch(neuInhalt, /vital-delete/, 'ohne Bestand gibt es nichts zu loeschen');
+  assert.doesNotMatch(neuInhalt, /id="vital-type" disabled/);
 });
 
 test('R18: "Messwert erfassen" spricht in Formularzeilen - der Blutdruck ist EIN Feld mit Einheit', () => {
-  const neu = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal())).content;
+  const neu = mountedMarkup(withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal())));
   // Reihenfolge der Felder wie vorher: Art, Wert, Zeitpunkt, Sichtbarkeit, Notiz.
   const order = ['id="vital-type"', 'id="vital-value-fields"', 'id="vital-measured-at"', 'id="vital-visibility"', 'id="vital-note"'].map((id) => neu.indexOf(id));
   assert.ok(order.every((at) => at >= 0), 'alle fuenf Felder stehen im Dialog');
@@ -3381,7 +3400,7 @@ test('R18: "Messwert erfassen" spricht in Formularzeilen - der Blutdruck ist EIN
   // Die Notiz bleibt ein freies Feld ohne Zeilenraster.
   assert.match(neu, /<div class="form-field">\s*<label class="form-label" for="vital-note">/);
 
-  const bp = health.valueFieldsMarkup('bp', { id: 1, type: 'bp', value_num: 128, value_num2: 84, value_num3: 66 });
+  const bp = markupOf(health.valueFieldsMarkup('bp', /** @type {import('../public/pages/health/types.ts').VitalRow} */ (/** @type {unknown} */ ({ id: 1, type: 'bp', value_num: 128, value_num2: 84, value_num3: 66 }))));
   assert.match(bp, /<span class="form-row__label" id="vital-pair-label">health\.vitals\.metric\.bp<span class="required-marker" aria-hidden="true"> \*<\/span><\/span>/,
     'die Zeile heisst "Blutdruck" und traegt den Stern (R23, D8) - stumm fuer den Namen der Gruppe');
   assert.match(bp, /<span class="form-composite" role="group" aria-labelledby="vital-pair-label">/);
@@ -3395,29 +3414,29 @@ test('R18: "Messwert erfassen" spricht in Formularzeilen - der Blutdruck ist EIN
     'Tastaturfolge: systolisch, diastolisch, Puls');
   // Ein leeres Paar ist leer: keine Beispielwerte als Platzhalter (Critique
   // R21 - "120 / 80" las sich wie eine eingetragene Messung), kein Bestand.
-  const leer = health.valueFieldsMarkup('bp');
+  const leer = markupOf(health.valueFieldsMarkup('bp'));
   assert.match(leer, /id="vital-sys"/);
   assert.doesNotMatch(leer, /placeholder=/);
   assert.doesNotMatch(leer, /id="vital-sys"[^>]*value=/);
 
   // Einfacher Wert: Zahl und Einheit sind ein Feld; die Einheit ist Auswahl oder Text.
-  const gewicht = health.valueFieldsMarkup('weight');
+  const gewicht = markupOf(health.valueFieldsMarkup('weight'));
   // Der Messwert ist Pflicht: hinter dem Namen steht der Stern (REQUIRED_MARK).
   assert.match(gewicht, /<label class="form-row__label" for="vital-value">health\.vitals\.metric\.weight<span class="required-marker" aria-hidden="true"> \*<\/span><\/label>/);
   assert.match(gewicht, /<select class="form-input" id="vital-unit" aria-label="health\.vitals\.field\.unit">/, 'die Einheitenauswahl hat einen eigenen Namen');
   // Dauer: die Worte hinter den Zahlen sind die Etiketten der Teilfelder.
-  const schlaf = health.valueFieldsMarkup('sleep');
+  const schlaf = markupOf(health.valueFieldsMarkup('sleep'));
   assert.match(schlaf, /id="vital-hours"><label class="form-composite__unit" for="vital-hours">health\.vitals\.field\.hours<\/label>/);
   assert.match(schlaf, /id="vital-minutes"[^>]*><label class="form-composite__unit" for="vital-minutes">health\.vitals\.field\.minutes<\/label>/);
   // Stimmung: gestapelte Zeile, die Skala ist nach dem Zeilenetikett benannt.
-  const stimmung = health.valueFieldsMarkup('mood');
+  const stimmung = markupOf(health.valueFieldsMarkup('mood'));
   assert.match(stimmung, /class="form-row form-row--stacked form-field"/);
   assert.match(stimmung, /data-group="mood" role="group"\s+aria-labelledby="vital-mood-label"/);
 });
 
 test('R8 H9: PATCH einer Messung leert, was der Dialog nicht mehr zeigt', () => {
   assert.deepEqual(
-    health.vitalPatchBody({ type: 'bp', value_num: 120, value_num2: 80, visibility: 'private', measured_at: '2026-06-15T08:30' }),
+    health.vitalPatchBody(/** @type {import('../public/pages/health/dialogs/vital.ts').VitalBody} */ (/** @type {unknown} */ ({ type: 'bp', value_num: 120, value_num2: 80, visibility: 'private', measured_at: '2026-06-15T08:30' }))),
     { type: 'bp', value_num: 120, value_num2: 80, value_num3: null, note: null, visibility: 'private', measured_at: '2026-06-15T08:30' },
     'ein geleertes Pulsfeld darf den alten Puls nicht stehen lassen',
   );
@@ -3432,7 +3451,8 @@ test('R8 H9: PATCH einer Messung leert, was der Dialog nicht mehr zeigt', () => 
 async function vitalwertSpeichern(row, bedienen = () => {}) {
   const optionen = withAccess({ health: 'write' }, () => modalOptionen(() => health.openVitalModal({ row })));
   assert.ok(optionen, 'mit Schreibrecht geht der Dialog auf');
-  const html = optionen.content;
+  // 2c: der Dialog zeichnet per mount(); fake-dom spiegelt gesetzte Feldwerte ins Attribut.
+  const html = mountedMarkup(optionen);
   // Die Wertefelder so, wie das Markup der Metrik sie stellt: der einfache
   // Wert, das Paar (Blutdruck) oder die Dauer - jedes mit seinem Bestand.
   const wertefelder = {};
@@ -3467,7 +3487,7 @@ async function vitalwertSpeichern(row, bedienen = () => {}) {
     return { data: { id: row.id } };
   };
   globalThis.__apiStub = { get: async () => ({ data: [] }), patch: mitschreiben('patch'), post: mitschreiben('post') };
-  globalThis.window = { yuvomi: { showToast() {} } };
+  globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast() {} })) }));
   try {
     await withAccess({ health: 'write' }, async () => {
       for (const fn of form.handlers?.submit ?? []) await fn({ preventDefault() {}, target: form });
@@ -3520,25 +3540,36 @@ test('Codex an #1485: ein Blutdruck in kPa bleibt beim Speichern einer Notiz kPa
     `ein verstecktes Einheitenfeld schreibt keine Einheit um: ${JSON.stringify(dauer.gesendet[0].body)}`);
 });
 
-test('R8 H9: ein Laborwert laesst sich korrigieren, nicht nur loeschen', () => {
+test('R8 H9: ein Laborwert laesst sich korrigieren, nicht nur loeschen', async () => {
+  const { draw } = await import('../public/utils/lit-draw.ts');
   const analyt = { id: 3, analyte: 'Ferritin', value_num: 88, unit: 'ng/ml', ref_low: 30, ref_high: 300, flag: 'normal' };
-  const zeile = health.resultEditRowMarkup(analyt);
+  const zeile = markupOf(health.resultEditRowMarkup(analyt));
   assert.match(zeile, /data-result-edit="3"/, 'die Zeile oeffnet den Wert');
   // R23 S11b: DIE ZEILE OEFFNET - Analyt, Wert und Markierung sind der Knopf
   // (`.list-row__main--interactive`), sein Name ist der Inhalt; kein Stift.
   assert.match(zeile, /<li class="list-row health-results-row"[^>]*>\s*<button type="button" class="list-row__main list-row__main--interactive health-results-row__open" data-result-edit="3">\s*<span class="health-results-row__analyte">Ferritin<\/span>/);
   assert.doesNotMatch(zeile, /data-lucide="pencil"|common\.editNamed/, 'kein Stift neben dem Papierkorb');
   assert.match(zeile, /data-result-del="3"/);
-  const form = health.resultFormMarkup(analyt);
-  assert.match(form, /id="res-analyte"[^>]*value="Ferritin"/, 'das Formular traegt den Bestand');
-  assert.match(form, /id="res-value"[^>]*value="88"/);
-  assert.match(form, /id="res-ref-high"[^>]*value="300"/);
+  // 2c: die Felder tragen den Bestand als Eigenschaft (`.value`), nicht als Attribut -
+  // gelesen am gezeichneten Baum.
+  /** @param {unknown} vorlage */
+  const gezeichnet = (vorlage) => {
+    /** @type {any} */
+    let baum = null;
+    mountedMarkup({ mount(body) { draw(body, /** @type {any} */ (vorlage)); baum = body; } });
+    return { markup: nodesMarkup([...baum.childNodes]), wert: (/** @type {string} */ id) => baum.querySelector(`#${id}`)?.value };
+  };
+  const formular = gezeichnet(health.resultFormMarkup(analyt));
+  const form = formular.markup;
+  assert.equal(formular.wert('res-analyte'), 'Ferritin', 'das Formular traegt den Bestand');
+  assert.equal(formular.wert('res-value'), '88');
+  assert.equal(formular.wert('res-ref-high'), '300');
   assert.match(form, /data-action="res-save"/);
   assert.match(form, /data-action="res-edit-cancel"/);
   assert.doesNotMatch(form, /data-action="res-add"/);
-  const leer = health.resultFormMarkup();
-  assert.match(leer, /data-action="res-add"/);
-  assert.doesNotMatch(leer, /value="/, 'ohne Bestand bleibt das Formular leer');
+  const leerFormular = gezeichnet(health.resultFormMarkup());
+  assert.match(leerFormular.markup, /data-action="res-add"/);
+  for (const id of ['res-analyte', 'res-value', 'res-ref-high']) assert.equal(leerFormular.wert(id) ?? '', '', `ohne Bestand bleibt ${id} leer`);
 });
 
 /**
@@ -3554,8 +3585,8 @@ async function analytSpeichern(report, { editId = null, felder = {}, badInput = 
   };
   let markup = '';
   const host = {
-    replaceChildren() { markup = ''; elemente.clear(); },
-    insertAdjacentHTML(_pos, html) { markup += html; },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { markup = nodesMarkup(nodes); elemente.clear(); },
     querySelector: (sel) => element(sel),
     querySelectorAll: () => [],
   };
@@ -3569,9 +3600,9 @@ async function analytSpeichern(report, { editId = null, felder = {}, badInput = 
   };
   globalThis.__apiStub = { get: async () => ({ data: [] }), patch: mitschreiben('patch'), post: mitschreiben('post') };
   globalThis.__reportFieldError = (el, text) => { fehler.push(text); };
-  globalThis.window = { yuvomi: { showToast() {} } };
+  globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ showToast() {} })) }));
   try {
-    health.renderResultEditor(panel, report, { editId });
+    health.renderResultEditor(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), report, { editId });
     const knopf = editId != null ? 'res-save' : 'res-add';
     assert.match(markup, new RegExp(`data-action="${knopf}"`), 'der Editor steht im erwarteten Modus');
     for (const [sel, wert] of Object.entries(felder)) element(sel).value = wert;
@@ -3629,12 +3660,12 @@ const dosis = (over = {}) => ({ medicationId: 8, scheduleId: 2, scheduledAt: '20
 test('Faellige Dosis mit `health: read`: kein Buchungsknopf, aber die Ansage „steht aus"', () => {
   mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [], logsByMed: {} } }, () => {
     withAccess({ health: 'write' }, () => {
-      const html = health.dueRowMarkup(dosis(), medikament(), null);
+      const html = markupOf(health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null));
       assert.match(html, /data-dose-take/);
       assert.match(html, /data-dose-skip/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.dueRowMarkup(dosis(), medikament(), null);
+      const html = markupOf(health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null));
       assert.doesNotMatch(html, /data-dose-take|data-dose-skip/);
       assert.doesNotMatch(html, /<button/);
       // Der Ring bleibt als Zeichen (R24, E10), nicht als Knopf.
@@ -3648,7 +3679,7 @@ test('Faellige Dosis mit `health: read`: kein Buchungsknopf, aber die Ansage „
     // Riegel darf die Auskunft nicht mitnehmen.
     for (const stufe of ['read', 'write']) {
       withAccess({ health: stufe }, () => {
-        const html = health.dueRowMarkup(dosis(), medikament(), { id: 5, status: 'taken' });
+        const html = markupOf(health.dueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), /** @type {import('../public/pages/health/types.ts').MedicationLogRow} */ (/** @type {unknown} */ ({ id: 5, status: 'taken' }))));
         // Eingenommen sagt der volle Ring vorn (R24, E10), benannt fuer die Hilfstechnik.
         assert.match(html, /class="health-dose__check check-ring check-ring--static check-ring--done" role="img" aria-label="health\.meds\.status\.taken"/);
         assert.doesNotMatch(html, /<button/);
@@ -3660,11 +3691,15 @@ test('Faellige Dosis mit `health: read`: kein Buchungsknopf, aber die Ansage „
 test('Medikamentenkarte mit `health: read`: aus dem Knopf wird ein Kasten, der Bestand bleibt', () => {
   mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [], logsByMed: {} } }, () => {
     withAccess({ health: 'write' }, () => {
-      const html = health.medCardMarkup(medikament());
-      assert.match(html, /<button class="health-med-card[^"]*" type="button" data-med-edit="8"/);
+      const html = markupOf(health.medCardMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament()))));
+      // lit setzt gebundene Attribute nach den festen: die Reihenfolge ist frei.
+      const knopf = html.match(/<button [^>]*>/)?.[0] ?? '';
+      assert.match(knopf, /\bclass="health-med-card[^"]*"/);
+      assert.match(knopf, /\btype="button"/);
+      assert.match(knopf, /\bdata-med-edit="8"/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.medCardMarkup(medikament());
+      const html = markupOf(health.medCardMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament()))));
       assert.doesNotMatch(html, /data-med-edit/);
       assert.doesNotMatch(html, /<button/);
       assert.match(html, /<div class="health-med-card/);
@@ -3682,10 +3717,10 @@ test('Einnahmeprotokoll mit `health: read`: die Zeilen bleiben, die Korrektur fa
   };
   mitView('meds', zustand, () => {
     withAccess({ health: 'write' }, () => {
-      assert.match(health.medLogHistoryMarkup(), /data-medlog-edit="77"/);
+      assert.match(markupOf(health.medLogHistoryMarkup()), /data-medlog-edit="77"/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.medLogHistoryMarkup();
+      const html = markupOf(health.medLogHistoryMarkup());
       assert.doesNotMatch(html, /data-medlog-edit/);
       assert.doesNotMatch(html, /<button/);
       assert.match(html, /health\.meds\.logTitle/);
@@ -3698,14 +3733,31 @@ test('Einnahmeprotokoll mit `health: read`: die Zeilen bleiben, die Korrektur fa
 test('Bedarfsdosis: der Knopf haengt an `own`, und `own` kommt aus canEditFor()', () => {
   const zustand = { id: 9, name: 'Novalgin', prn: 1, prn_dose_qty: 1, prn_min_interval_hours: 6, dosage_text: '500 mg' };
   mitView('meds', { meId: 1, personId: 1, list: [zustand], logsByMed: { 9: [] }, __reset: { list: [], logsByMed: {} } }, () => {
-    assert.match(health.prnRowMarkup(zustand, 'meds', true), /data-prn-take/);
-    const html = health.prnRowMarkup(zustand, 'meds', false);
+    assert.match(markupOf(health.prnRowMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (zustand)), 'meds', true)), /data-prn-take/);
+    const html = markupOf(health.prnRowMarkup(/** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (zustand)), 'meds', false));
     assert.doesNotMatch(html, /data-prn-take/);
     assert.match(html, /Novalgin/);
   });
-  // Und die Verdrahtung dieses `own`: prnScope() fragt canEditFor(), also
-  // faellt der Knopf bei `health: read` mit derselben Antwort weg.
-  assert.match(healthFn('prnScope'), /own: canEditFor\(/);
+  // Und die Verdrahtung dieses `own`: die Liste, die beide Tabs zeichnen,
+  // fragt canEditFor() - bei `health: read` faellt der Knopf mit derselben
+  // Antwort weg, in eigener Ansicht wie in fremder.
+  const aktiv = { ...zustand, active: 1 };
+  for (const scope of ['meds', 'overview']) {
+    const view = scope === 'meds'
+      ? { meId: 1, personId: 1, list: [aktiv], logsByMed: { 9: [] }, __reset: { list: [], logsByMed: {} } }
+      : { meId: 1, personId: 1, meds: [aktiv], logsByMed: { 9: [] }, __reset: { meds: [], logsByMed: {} } };
+    mitView(scope, view, () => {
+      withAccess({ health: 'write' }, () => assert.match(markupOf(prnListMarkup(scope)), /data-prn-take[^>]*data-med-id="9"/, `${scope}: eigene Ansicht, Schreibrecht`));
+      withAccess({ health: 'read' }, () => {
+        const html = markupOf(prnListMarkup(scope));
+        assert.match(html, /Novalgin/, `${scope}: die Zeile steht`);
+        assert.doesNotMatch(html, /data-prn-take/, `${scope}: kein Knopf bei health: read`);
+      });
+    });
+    mitView(scope, { ...view, personId: 4, __reset: { ...view.__reset, personId: null } }, () => {
+      withAccess({ health: 'write' }, () => assert.doesNotMatch(markupOf(prnListMarkup(scope)), /data-prn-take/, `${scope}: fremde Ansicht`));
+    });
+  }
 });
 
 // -------------------------------------------------------------------------
@@ -3721,10 +3773,10 @@ const befund = (over = {}) => ({
 test('Befund-Detail mit `health: read`: kein Bearbeiten, die Tabelle steht vollstaendig', () => {
   mitView('labs', { meId: 1, personId: 1, reports: [befund()], selectedReportId: 14, trendAnalyte: null, __reset: { reports: [], selectedReportId: null } }, () => {
     withAccess({ health: 'write' }, () => {
-      assert.match(health.labDetailMarkup(), /data-action="lab-edit" data-report-id="14"/);
+      assert.match(markupOf(health.labDetailMarkup()), /data-action="lab-edit" data-report-id="14"/);
     });
     withAccess({ health: 'read' }, () => {
-      const html = health.labDetailMarkup();
+      const html = markupOf(health.labDetailMarkup());
       assert.doesNotMatch(html, /data-action="lab-edit"/);
       assert.match(html, /Ferritin/);
       assert.match(html, /Labor Nord/);
@@ -3739,14 +3791,14 @@ test('Befund-Detail mit `health: read`: kein Bearbeiten, die Tabelle steht volls
 
 test('Aktivitaetszeile: Bearbeiten weg, Strecke und Dauer bleiben', () => {
   const zeile = { id: 21, type: 'run', performed_at: '2026-06-14', duration_min: 45, distance_km: 8.2, calories: 510, note: 'Waldweg' };
-  const eigen = health.activityRowMarkup(zeile, true);
+  const eigen = markupOf(health.activityRowMarkup(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ (zeile)), true));
   assert.match(eigen, /data-activity-edit="21"/);
   // R23 (Critique G5 P2): DIE ZEILE OEFFNET - der Koerper ist der Knopf
   // (`.list-row__main--interactive` streckt sich ueber die Zeile), kein Stift.
   assert.match(eigen, /<li class="list-row health-activity-row">/);
   assert.match(eigen, /<button type="button" class="list-row__main list-row__main--interactive health-activity-row__body" data-activity-edit="21">/);
   assert.doesNotMatch(eigen, /row-action|data-lucide="pencil"/, 'kein Stift als einziges Ziel');
-  const html = health.activityRowMarkup(zeile, false);
+  const html = markupOf(health.activityRowMarkup(/** @type {import('../public/pages/health/types.ts').ActivityRow} */ (/** @type {unknown} */ (zeile)), false));
   assert.doesNotMatch(html, /data-activity-edit/);
   assert.doesNotMatch(html, /<button/);
   assert.match(html, /Waldweg/);
@@ -3755,13 +3807,13 @@ test('Aktivitaetszeile: Bearbeiten weg, Strecke und Dauer bleiben', () => {
 
 test('Vorsorge-Zeile: Bearbeiten weg, Datum und Charge bleiben', () => {
   const zeile = { id: 33, given_on: '2026-03-02', dose_number: 2, provider: 'Dr. Meier', batch: 'X-42', note: 'gut vertragen' };
-  const eigen = health.preventionRowMarkup(zeile, true);
+  const eigen = markupOf(health.preventionRowMarkup(/** @type {import('../public/pages/health/types.ts').PreventionRecordRow} */ (/** @type {unknown} */ (zeile)), true));
   assert.match(eigen, /data-prevention-edit="33"/);
   // R23 S11b: DIE ZEILE OEFFNET wie Trainings-Log und Messungen (S9) - der
   // Koerper ist der Knopf, kein Stift am Ende.
   assert.match(eigen, /<li class="list-row health-prevention-row"[^>]*>\s*<button type="button" class="list-row__main list-row__main--interactive health-prevention-row__body" data-prevention-edit="33">/);
   assert.doesNotMatch(eigen, /row-action|data-lucide="pencil"/, 'kein Stift als einziges Ziel');
-  const html = health.preventionRowMarkup(zeile, false);
+  const html = markupOf(health.preventionRowMarkup(/** @type {import('../public/pages/health/types.ts').PreventionRecordRow} */ (/** @type {unknown} */ (zeile)), false));
   assert.doesNotMatch(html, /data-prevention-edit/);
   assert.doesNotMatch(html, /<button/);
   assert.match(html, /X-42/);
@@ -3787,14 +3839,27 @@ test('Das Erfassen-Menue der Uebersicht faellt bei `health: read` ganz weg (R24 
 
 test('Faellige Dosis der Uebersicht traegt dieselbe Form wie im Medikamente-Tab', () => {
   mitView('overview', { meId: 1, personId: 1, meds: [medikament()], logsByMed: {}, __reset: { meds: [] } }, () => {
-    assert.match(health.overviewDueRowMarkup(dosis(), medikament(), null, true), /data-ov-dose-take/);
-    const html = health.overviewDueRowMarkup(dosis(), medikament(), null, false);
+    assert.match(markupOf(health.overviewDueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null, true)), /data-ov-dose-take/);
+    const html = markupOf(health.overviewDueRowMarkup(/** @type {import('../public/pages/health/views/meds-doses.ts').DueDose} */ (/** @type {unknown} */ (dosis())), /** @type {import('../public/pages/health/types.ts').MedicationRow} */ (/** @type {unknown} */ (medikament())), null, false));
     assert.doesNotMatch(html, /data-ov-dose-take|data-ov-dose-skip/);
     assert.match(html, /<span class="health-dose__status">health\.meds\.status\.pending<\/span>/);
     assert.match(html, /Ibuprofen/);
   });
-  // Und das `own`, das diese Zeile bekommt, ist dieselbe Frage.
-  assert.match(healthFn('overviewDueMarkup'), /const own = canEditFor\(overview\.personId, overview\.meId\);/);
+  // Und das `own`, das diese Zeile in der Karte bekommt, ist dieselbe Frage:
+  // ein taeglicher Plan, heute faellig, gezeichnet von overviewDueMarkup().
+  const plan = { 8: [{ id: 2, medication_id: 8, time_of_day: '08:00', days_mask: null, dose_qty: 1, active: 1 }] };
+  const view = { meId: 1, personId: 1, meds: [medikament()], schedulesByMed: plan, logsByMed: {}, __reset: { meds: [], schedulesByMed: {}, logsByMed: {} } };
+  mitView('overview', view, () => {
+    withAccess({ health: 'write' }, () => assert.match(markupOf(health.overviewDueMarkup()), /data-ov-dose-take/, 'eigene Ansicht, Schreibrecht'));
+    withAccess({ health: 'read' }, () => {
+      const html = markupOf(health.overviewDueMarkup());
+      assert.match(html, /Ibuprofen/, 'die Dosis steht in der Karte');
+      assert.doesNotMatch(html, /data-ov-dose-take|data-ov-dose-skip/, 'kein Buchungsknopf bei health: read');
+    });
+  });
+  mitView('overview', { ...view, personId: 4, __reset: { ...view.__reset, personId: null } }, () => {
+    withAccess({ health: 'write' }, () => assert.doesNotMatch(markupOf(health.overviewDueMarkup()), /data-ov-dose-take/, 'fremde Ansicht'));
+  });
 });
 
 // -------------------------------------------------------------------------
@@ -3817,10 +3882,16 @@ test('Das Recht steckt NICHT in isOwnCycleView() - sonst verschwaende auch Lesba
   // `own` traegt im Zyklus-Tab den Intimitaets-Marker, das PMS-Fenster und die
   // Formulierung der Statistik-Herkunft. Waere das Modulrecht dort eingebaut,
   // haette ein Nur-lesen-Mitglied seine eigenen Marker verloren.
-  const fn = healthFn('isOwnCycleView');
-  assert.doesNotMatch(fn, /readOnly\(\)/);
-  assert.match(fn, /cycle\.personId === cycle\.meId/);
-  assert.match(healthFn('cycleCanEdit'), /isOwnCycleView\(\) && !readOnly\(\)/);
+  mitView('cycle', { meId: 1, personId: 1, __reset: {} }, () => {
+    withAccess({ health: 'read' }, () => {
+      assert.equal(isOwnCycleView(), true, 'die eigene Ansicht bleibt die eigene, auch ohne Schreibrecht');
+      assert.equal(health.cycleCanEdit(), false, 'nur die Handlung faellt weg');
+    });
+    withAccess({ health: 'write' }, () => assert.equal(isOwnCycleView(), true));
+  });
+  mitView('cycle', { meId: 1, personId: 4, __reset: { personId: null } }, () => {
+    withAccess({ health: 'write' }, () => assert.equal(isOwnCycleView(), false, 'fremde Ansicht'));
+  });
 });
 
 test('Zyklus-Kalender: die Zelle verliert ihren Knopf, der Herz-Marker bleibt', () => {
@@ -3830,11 +3901,11 @@ test('Zyklus-Kalender: die Zelle verliert ihren Knopf, der Herz-Marker bleibt', 
     settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] },
   };
   mitView('cycle', zustand, () => {
-    const schreibend = health.cycleCalendarMarkup(true, null, true);
+    const schreibend = markupOf(health.cycleCalendarMarkup(true, null, true));
     assert.match(schreibend, /data-cycle-day="2026-06-03"/);
     assert.match(schreibend, /cycle-cal__intimacy-icon/);
 
-    const lesend = health.cycleCalendarMarkup(true, null, false);
+    const lesend = markupOf(health.cycleCalendarMarkup(true, null, false));
     assert.doesNotMatch(lesend, /data-cycle-day/);
     assert.doesNotMatch(lesend, /<button class="cycle-cal__day/);
     // DIE LESENDE HAELFTE - sie ist der Grund fuer den zweiten Parameter:
@@ -3859,13 +3930,13 @@ test('Zyklus-Kalender: die eigene Zelle bleibt ansagbar, die fremde bleibt verst
     logs: [], settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] },
   };
   mitView('cycle', zustand, () => {
-    const eigenLesend = health.cycleCalendarMarkup(true, null, false);
+    const eigenLesend = markupOf(health.cycleCalendarMarkup(true, null, false));
     assert.doesNotMatch(eigenLesend, /aria-hidden="true"[^>]*>\s*<span class="cycle-cal__num">/,
       'die eigene Zelle darf nicht per aria-hidden verschwinden - sie ist lesbar, nur nicht bedienbar');
     assert.match(eigenLesend, /aria-label="[^"]+"[^>]*>\s*<span class="cycle-cal__num">3</,
       'ohne Datums-Label nennt die Zelle einem Screenreader gar nichts');
 
-    const fremd = health.cycleCalendarMarkup(false, null, false);
+    const fremd = markupOf(health.cycleCalendarMarkup(false, null, false));
     assert.match(fremd, /aria-hidden="true"/,
       'die fremde Ansicht versteckt ihre Zellen weiter - Bestand, und hier richtig');
   });
@@ -3873,22 +3944,22 @@ test('Zyklus-Kalender: die eigene Zelle bleibt ansagbar, die fremde bleibt verst
 
 test('Zyklus-Historie und -Fuss: Bearbeiten, Einfuhr und Einstellungen weg, der Export bleibt', () => {
   mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [], logs: [] } }, () => {
-    const eigen = health.cycleHistoryMarkup(true);
+    const eigen = markupOf(health.cycleHistoryMarkup(true));
     assert.match(eigen, /data-cycle-edit="55"/);
     // R23 S11b: DIE ZEILE OEFFNET - Zeitraum und Dauer sind der Knopf.
     assert.match(eigen, /<li class="list-row cycle-history__row">[\s\S]*?<button type="button" class="list-row__main list-row__main--interactive cycle-history__body" data-cycle-edit="55">/);
     assert.doesNotMatch(eigen, /row-action|data-lucide="pencil"/, 'kein Stift als einziges Ziel');
-    const historie = health.cycleHistoryMarkup(false);
+    const historie = markupOf(health.cycleHistoryMarkup(false));
     assert.doesNotMatch(historie, /data-cycle-edit/);
     assert.doesNotMatch(historie, /<button/);
     assert.match(historie, /health\.cycle\.history\.title/);
 
-    const fussSchreibend = health.cycleFooterMarkup(true);
+    const fussSchreibend = markupOf(health.cycleFooterMarkup(true));
     assert.match(fussSchreibend, /data-action="cycle-import"/);
     assert.match(fussSchreibend, /data-action="cycle-settings"/);
     assert.match(fussSchreibend, /cycle-discovery-hint/);
 
-    const fuss = health.cycleFooterMarkup(false);
+    const fuss = markupOf(health.cycleFooterMarkup(false));
     assert.doesNotMatch(fuss, /data-action="cycle-import"|data-action="cycle-settings"/);
     assert.doesNotMatch(fuss, /cycle-discovery-hint/,
       'der Hinweis erklaert das Antippen einer Zelle, die es jetzt nicht mehr gibt');
@@ -3899,11 +3970,11 @@ test('Zyklus-Historie und -Fuss: Bearbeiten, Einfuhr und Einstellungen weg, der 
 test('„Heute"-Einblendung: bei `read` bleibt der Satz, der Knopf geht', () => {
   const vorhersage = { isPregnant: false, phase: 'luteal', cycleDay: 29, daysUntilNext: 0, hasData: true };
   mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [], logs: [] } }, () => {
-    const schreibend = health.cycleBubbleMarkup(vorhersage, null, true);
+    const schreibend = markupOf(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, true));
     assert.match(schreibend, /data-action="cycle-bubble-start-period"/);
     assert.match(schreibend, /health\.cycle\.bubble\.periodToday/);
 
-    const lesend = health.cycleBubbleMarkup(vorhersage, null, false);
+    const lesend = markupOf(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, false));
     assert.doesNotMatch(lesend, /<button/);
     assert.doesNotMatch(lesend, /cycle-bubble-start-period/);
     assert.match(lesend, /<p class="cycle-bubble__line2">health\.cycle\.bubble\.periodToday<\/p>/,
@@ -3912,8 +3983,8 @@ test('„Heute"-Einblendung: bei `read` bleibt der Satz, der Knopf geht', () => 
   });
   // Und mit noch offener Periode derselbe Schnitt.
   mitView('cycle', { meId: 1, personId: 1, periods: [periode({ end_date: null, start_date: '2026-06-01' })], logs: [], settings: {}, __reset: { periods: [], logs: [] } }, () => {
-    assert.match(health.cycleBubbleMarkup(vorhersage, null, true), /data-action="cycle-bubble-end-period"/);
-    const lesend = health.cycleBubbleMarkup(vorhersage, null, false);
+    assert.match(markupOf(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, true)), /data-action="cycle-bubble-end-period"/);
+    const lesend = markupOf(health.cycleBubbleMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), null, false));
     assert.doesNotMatch(lesend, /<button/);
     assert.match(lesend, /health\.cycle\.bubble\.periodStillOpen/);
   });
@@ -3921,41 +3992,111 @@ test('„Heute"-Einblendung: bei `read` bleibt der Satz, der Knopf geht', () => 
 
 test('Schwangerschafts-Hero: der Einstellungsknopf haengt am Recht, die SSW nicht', () => {
   const vorhersage = { isPregnant: true, pregnancy: { hasDue: true, week: 24, day: 3, trimester: 2, daysUntilDue: 112, progress: 0.6, dueDate: '2026-10-05', overdue: false } };
-  assert.match(health.cyclePregnancyMarkup(vorhersage, true), /data-action="cycle-settings"/);
-  const lesend = health.cyclePregnancyMarkup(vorhersage, false);
+  assert.match(markupOf(health.cyclePregnancyMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), true)), /data-action="cycle-settings"/);
+  const lesend = markupOf(health.cyclePregnancyMarkup(/** @type {import('../public/pages/health/views/cycle-model.ts').CyclePrediction} */ (/** @type {unknown} */ (vorhersage)), false));
   assert.doesNotMatch(lesend, /data-action="cycle-settings"/);
   assert.doesNotMatch(lesend, /<button/);
   assert.match(lesend, /health\.cycle\.pregnancy\.trimester/);
   assert.match(lesend, /health\.cycle\.pregnancy\.paused/);
 });
 
-test('renderCycleShell() reicht beide Antworten getrennt weiter', () => {
-  const fn = healthFn('renderCycleShell');
-  assert.match(fn, /const own = isOwnCycleView\(\);/);
-  assert.match(fn, /const darf = cycleCanEdit\(\);/);
-  // Der Kalender bekommt beide: `own` fuer das Lesbare, `darf` fuer den Knopf.
-  assert.match(fn, /cycleCalendarMarkup\(own, pms, darf\)/);
-  // Alles, was nur handelt, haengt an `darf`.
-  // Seit R17 steht die Heute-Karte an zwei moeglichen Stellen (schmal vor den
-  // Kennzahlen, breit unter der Legende) - an `darf` haengt jede von ihnen.
-  const todayCalls = fn.match(/\$\{[^}]*cycleTodayActionsMarkup\([^)]*\)[^}]*\}/g) ?? [];
-  assert.equal(todayCalls.length, 3, 'Reichweite: Schwangerschaft, schmal, breit');
-  for (const call of todayCalls) assert.match(call, /^\$\{darf (\? |&& )/, `${call} haengt an darf`);
-  assert.match(fn, /cycleHistoryMarkup\(darf\)/);
-  assert.match(fn, /cycleFooterMarkup\(darf\)/);
-  assert.match(fn, /cyclePregnancyMarkup\(prediction, darf\)/);
-  // Der Leerzustand traegt seit D5 (Critique 2026-10-16) keinen CTA mehr - der
-  // FAB legt an, und der haengt an cycleCanEdit() (updateHealthFab).
-  assert.doesNotMatch(fn, /data-action': 'cycle-first'/, 'kein zweiter Anlege-Weg im Leerzustand');
-  assert.ok(!/cycleHistoryMarkup\(own\)|cycleFooterMarkup\(own\)|cycleTodayActionsMarkup\(own\)/.test(fn),
-    'kein Rest, der noch die alte Frage stellt');
+// Die gezeichnete Zyklus-Seite (die echte render() im Fake-DOM): ein
+// Nur-lesen-Mitglied in seiner eigenen Ansicht. renderCycleShell() reicht
+// beide Antworten getrennt weiter - `own` an das Lesbare (die Zellen bleiben
+// ansagbar), `darf` an jede Handlung (Kalenderknopf, Heute-Karte, Historie,
+// Fuss). Der Leerzustand traegt seit D5 keinen CTA: der FAB legt an.
+const ZYKLUS_ANTWORTEN = {
+  '/health/cycle/periods': { data: [{ id: 55, user_id: 1, start_date: '2026-11-20', end_date: '2026-11-24' }, { id: 54, user_id: 1, start_date: '2026-10-22', end_date: '2026-10-26' }] },
+  '/health/cycle/logs': { data: [] },
+  '/health/cycle/settings': { data: { enabled: 1 } },
+};
+
+test('renderCycleShell() reicht beide Antworten getrennt weiter', async () => {
+  const aktionen = (/** @type {string} */ html) => new Set([...html.matchAll(/data-action="([\w-]+)"/g)].map((m) => m[1]));
+  // Beide Zweige der Schale: der Zyklus und die Schwangerschaft (Vorhersagen
+  // pausiert, Kalender und Historie bleiben).
+  const SCHWANGER = { ...ZYKLUS_ANTWORTEN, '/health/cycle/settings': { data: { enabled: 1, pregnancy_mode: 1, pregnancy_due_date: '2027-04-01' } } };
+  for (const answers of [ZYKLUS_ANTWORTEN, SCHWANGER]) await zyklusSchale(answers, aktionen);
 });
+
+/**
+ * @param {{ '/health/cycle/settings': { data: { enabled?: number, pregnancy_mode?: number } } } & Record<string, unknown>} answers
+ * @param {(html: string) => Set<string>} aktionen
+ */
+async function zyklusSchale(answers, aktionen) {
+  const ZYKLUS_ANTWORTEN = answers;
+  const ZYKLUS_HANDLUNGEN = answers['/health/cycle/settings'].data.pregnancy_mode
+    ? ['cycle-settings', 'cycle-add-period', 'cycle-import'] : ['cycle-start-period', 'cycle-add-period', 'cycle-import', 'cycle-settings'];
+  await withHealth({ route: '/health/cycle', access: 'write', answers: ZYKLUS_ANTWORTEN }, ({ container }) => {
+    const html = container.outerHTML;
+    for (const a of ZYKLUS_HANDLUNGEN) assert.ok(aktionen(html).has(a), `Vorbedingung: ${a} mit Schreibrecht`);
+    assert.ok(container.querySelectorAll('[data-cycle-day]').length > 0, 'Vorbedingung: Kalenderknoepfe');
+    assert.ok(container.querySelectorAll('[data-cycle-edit]').length > 0, 'Vorbedingung: Historie bearbeitbar');
+  });
+  await withHealth({ route: '/health/cycle', access: 'read', answers: ZYKLUS_ANTWORTEN }, ({ container }) => {
+    const html = container.outerHTML;
+    for (const a of ZYKLUS_HANDLUNGEN) assert.ok(!aktionen(html).has(a), `${a} haengt an darf`);
+    assert.equal(container.querySelectorAll('[data-cycle-day]').length, 0, 'der Kalender bekommt darf fuer den Knopf');
+    assert.equal(container.querySelectorAll('[data-cycle-edit]').length, 0, 'die Historie bekommt darf');
+    assert.ok(container.querySelectorAll('.cycle-cal__num').length >= 28, 'Reichweite: der Monat steht');
+    assert.doesNotMatch(html, /aria-hidden="true"[^>]*>\s*<span class="cycle-cal__num">/,
+      'der Kalender bekommt own fuer das Lesbare: die eigene Zelle bleibt ansagbar');
+  });
+}
 
 // -------------------------------------------------------------------------
 // Die zweite und dritte Verteidigungslinie
 // -------------------------------------------------------------------------
 
-test('READ_SAFE_ACTIONS ist eine Positivliste und enthaelt nur lesende Aktionen', () => {
+// Die Seite, wie sie ein Mitglied sieht: jede Route (mit einem Zyklus, damit
+// auch die Heute-Karte steht) und jeder Dialog, wie openModal() ihn bekommt.
+// Daraus die `data-action`-Namen, die es wirklich gibt.
+const ROUTEN = ['/health', '/health/vitals', '/health/meds', '/health/labs', '/health/activity', '/health/prevention', '/health/nutrition', '/health/cycle'];
+async function gezeichneteAktionen() {
+  const alle = new Set();
+  const sammle = (/** @type {unknown} */ html) => { for (const m of String(html).matchAll(/data-action="([a-z0-9-]+)"/g)) alle.add(m[1]); };
+  for (const route of ROUTEN) await withHealth({ route, answers: ZYKLUS_ANTWORTEN }, ({ container }) => sammle(container.outerHTML));
+  await withHealth({ route: '/health/meds' }, async ({ opened }) => {
+    health.setViewStateForTest('meds', { list: [{ id: 3, name: 'Ibuprofen', active: 1 }], logsByMed: { 3: [{ id: 4, status: 'taken', taken_at: '2026-01-05T08:00' }] } });
+    try {
+      for (const oeffne of [
+        () => health.openVitalModal(/** @type {any} */ ({ type: 'weight' })), () => health.openMedModal(/** @type {any} */ ({ id: 3, name: 'Ibuprofen' })),
+        () => health.openMedLogModal(4), () => health.openLabModal(null), () => health.openActivityModal(null), () => health.openPreventionModal(null),
+        () => health.openNutritionModal(null), () => health.openNutritionTargetModal(), () => health.openPeriodModal(null),
+        () => health.openCycleImportModal(), () => health.openDayLogModal('2026-01-05'), () => health.openCycleSettingsModal(),
+      ]) await oeffne();
+    } finally {
+      health.setViewStateForTest('meds', { list: [], logsByMed: {} });
+    }
+    for (const o of opened) sammle(mountedMarkup(/** @type {any} */ (o)));
+  });
+  return alle;
+}
+
+/**
+ * Ein Tipp auf ein Element, das in den Bereich der gezeichneten Seite gesetzt
+ * wird (unter `.health-page`, wo der Riegel in der Erfassungsphase haengt).
+ * Gemessen: haelt der Riegel ihn an, und erreicht er den Zuhoerer am Element?
+ * @param {import('./fake-dom.js').FakeElement} container
+ * @param {string} markup
+ * @param {{ into?: string }} [opts]
+ */
+function tippe(container, markup, { into = '.split-view' } = {}) {
+  const host = container.querySelector(into);
+  assert.ok(host, `Reichweite: ${into} steht`);
+  host.insertAdjacentHTML('beforeend', markup);
+  const el = /** @type {import('./fake-dom.js').FakeElement} */ (host.lastElementChild);
+  const ziel = el.querySelector('[data-tap]') ?? el;
+  let erreicht = false;
+  ziel.addEventListener('click', () => { erreicht = true; });
+  /** @type {import('./fake-dom.js').FakeEvent} */
+  const ev = { type: 'click', detail: 1, button: 0 };
+  ziel.dispatchEvent(ev);
+  el.remove();
+  return { angehalten: Boolean(ev.defaultPrevented), erreicht };
+}
+
+test('READ_SAFE_ACTIONS ist eine Positivliste und enthaelt nur lesende Aktionen', async () => {
   const erlaubt = [...health.READ_SAFE_ACTIONS].sort();
   // R16: dazu der dritte Tabwechsel (Kartentitel "Letzte Vitalwerte") und der
   // CSV-Export im Kopf - ein Download, der schon als Karte ohne Schreibrecht
@@ -3965,22 +4106,46 @@ test('READ_SAFE_ACTIONS ist eine Positivliste und enthaelt nur lesende Aktionen'
   assert.deepEqual(erlaubt, ['cancel', 'health-export', 'ov-go-cycle', 'ov-go-vitals'],
     'Dialog schliessen, zwei Bereichswechsel und der Export-Dialog - alles andere dieser Seite schreibt');
 
-  // Und die Gegenprobe gegen den Quelltext: JEDE andere `data-action` der Seite
+  // Und die Gegenprobe gegen die gezeichnete Seite: JEDE andere `data-action`
   // ist damit gesperrt. Kaeme morgen eine dazu, waere sie es auch - das ist der
   // ganze Sinn der Positivliste.
-  const alle = new Set([...HEALTH_CODE.matchAll(/data-action="([a-z0-9-]+)"/g)].map((m) => m[1]));
-  assert.ok(alle.size >= 20, `nur ${alle.size} Aktionen gefunden - der Scanner misst nichts`);
+  const alle = await gezeichneteAktionen();
+  assert.ok(alle.size >= 20, `nur ${alle.size} Aktionen gezeichnet - die Messung misst nichts`);
+  for (const name of erlaubt) assert.ok(alle.has(name), `${name} steht in der Liste, aber nirgends auf der Seite`);
   const schreibend = [...alle].filter((a) => !health.READ_SAFE_ACTIONS.has(a));
-  assert.ok(schreibend.includes('cycle-start-period'));
-  assert.ok(schreibend.includes('med-delete'));
-  assert.ok(schreibend.includes('res-add'));
-  assert.ok(schreibend.includes('sched-add'));
-  for (const name of erlaubt) assert.ok(alle.has(name), `${name} steht in der Liste, aber nicht im Markup`);
+  for (const name of ['cycle-start-period', 'med-delete', 'ov-add-vital', 'cycle-settings']) assert.ok(schreibend.includes(name), `Reichweite: ${name}`);
+  await withHealth({ access: 'read' }, ({ container }) => {
+    for (const name of alle) {
+      const { angehalten, erreicht } = tippe(container, `<button type="button" data-action="${name}"><span data-tap>x</span></button>`);
+      const lesend = health.READ_SAFE_ACTIONS.has(name);
+      assert.equal(angehalten, !lesend, `${name}: bei health: read ${lesend ? 'offen' : 'gesperrt'}`);
+      assert.equal(erreicht, lesend, `${name}: ${lesend ? 'der Tipp kommt an' : 'kein Zuhoerer am Knopf laeuft'}`);
+    }
+  });
 });
 
-test('WRITE_HOOKS nennt jeden schreibenden Bedienhaken ohne `data-action`', () => {
+// Je Schreibhaken ein Renderer, der ihn mit Schreibrecht zeichnet.
+const nahrung = { id: 7, title: 'Linsensuppe', consumed_at: '2026-06-01T12:30', meal_type: 'lunch', energy_kcal: 651, fat_g: null, saturated_fat_g: null, carbs_g: null, sugar_g: null, protein_g: 31.5, salt_g: null, fiber_g: null, note: null };
+/** @type {Record<string, () => string>} */
+const HAKEN_QUELLEN = {
+  'data-med-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => markupOf(health.medCardMarkup(/** @type {any} */ (medikament())))),
+  'data-medlog-edit': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: { 8: [{ id: 77, schedule_id: 2, status: 'taken', taken_at: '2026-06-15T08:05' }] }, __reset: { list: [], logsByMed: {} } }, () => markupOf(health.medLogHistoryMarkup())),
+  'data-dose-take': () => mitView('meds', { meId: 1, personId: 1, list: [medikament()], logsByMed: {}, __reset: { list: [] } }, () => markupOf(health.dueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null))),
+  'data-ov-dose-take': () => markupOf(health.overviewDueRowMarkup(/** @type {any} */ (dosis()), /** @type {any} */ (medikament()), null, true)),
+  'data-prn-take': () => mitView('meds', { meId: 1, personId: 1, list: [], logsByMed: {}, __reset: {} }, () => markupOf(health.prnRowMarkup(/** @type {any} */ (medikament({ id: 9, prn: 1 })), 'meds', true))),
+  'data-activity-edit': () => markupOf(health.activityRowMarkup(/** @type {any} */ ({ id: 21, type: 'run', performed_at: '2026-06-14', duration_min: 45 }), true)),
+  'data-prevention-edit': () => markupOf(health.preventionRowMarkup(/** @type {any} */ ({ id: 33, given_on: '2026-03-02' }), true)),
+  'data-vital-edit': () => mitView('vitals', { meId: 1, personId: 1, rows: [messung()], range: 'month', __reset: { rows: [] } }, () => markupOf(health.recentMeasurementsMarkup(/** @type {any} */ (gewicht())))),
+  'data-cycle-day': () => mitView('cycle', { meId: 1, personId: 1, anchor: '2026-06-15', periods: [periode()], logs: [], settings: {}, likelihoodSymptom: null, __reset: { periods: [], logs: [] } }, () => markupOf(health.cycleCalendarMarkup(true, null, true))),
+  'data-cycle-edit': () => mitView('cycle', { meId: 1, personId: 1, periods: [periode()], logs: [], settings: {}, __reset: { periods: [] } }, () => markupOf(health.cycleHistoryMarkup(true))),
+  'data-nutrition-edit': () => markupOf(health.nutritionRowMarkup(/** @type {any} */ (nahrung), true)),
+};
+HAKEN_QUELLEN['data-dose-skip'] = HAKEN_QUELLEN['data-dose-take'];
+HAKEN_QUELLEN['data-ov-dose-skip'] = HAKEN_QUELLEN['data-ov-dose-take'];
+
+test('WRITE_HOOKS nennt jeden schreibenden Bedienhaken ohne `data-action`', async () => {
   const genannt = new Set(health.WRITE_HOOKS.split(',').map((s) => s.trim().replace(/^\[|\]$/g, '')));
-  // Die Haken, die `health.js` wirklich an eine Schreibfunktion bindet. Kaeme
+  // Die Haken, die die Seite wirklich an eine Schreibfunktion bindet. Kaeme
   // einer dazu, ohne dass er hier steht, faende ihn der Riegel nicht - deshalb
   // steht die Liste zweimal und wird verglichen.
   const erwartet = [
@@ -3991,9 +4156,17 @@ test('WRITE_HOOKS nennt jeden schreibenden Bedienhaken ohne `data-action`', () =
     'data-nutrition-edit', 'data-nutrition-target',
   ];
   assert.deepEqual([...genannt].sort(), [...erwartet].sort());
-  for (const hook of erwartet) {
-    assert.ok(HEALTH_CODE.includes(hook), `${hook} steht im Riegel, aber nicht mehr im Markup`);
-  }
+  // Jeder Haken wird mit Schreibrecht wirklich gezeichnet - sonst stuende er
+  // im Riegel, aber nicht mehr auf der Seite.
+  withAccess({ health: 'write' }, () => {
+    for (const [hook, quelle] of Object.entries(HAKEN_QUELLEN)) {
+      assert.ok(select(parseHtml(quelle()), `[${hook}]`).length > 0, `${hook} steht im Riegel, aber nicht mehr im Markup`);
+    }
+  });
+  await withHealth({ route: '/health/nutrition', answers: { '/health/nutrition/entries': { data: [nahrung] } } }, ({ container }) => {
+    assert.ok(container.querySelector('[data-nutrition-target]'), 'data-nutrition-target steht im Riegel, aber nicht mehr im Markup');
+  });
+  assert.deepEqual([...Object.keys(HAKEN_QUELLEN), 'data-nutrition-target'].sort(), [...erwartet].sort(), 'Reichweite: jeder Haken gemessen');
   // Und die lesenden Haken stehen ausdruecklich NICHT drin - ein Riegel, der
   // sie mitnaehme, sperrte den Berechtigten aus.
   for (const lesend of ['data-range', 'data-step', 'data-person-id', 'data-vital-nav',
@@ -4002,42 +4175,117 @@ test('WRITE_HOOKS nennt jeden schreibenden Bedienhaken ohne `data-action`', () =
   }
 });
 
-test('readOnlyLatch(): Erfassungsphase, Positivliste, und das Fasten-Panel bleibt aussen vor', () => {
-  const fn = healthFn('readOnlyLatch');
-  assert.match(fn, /if \(!readOnly\(\)\) return;/);
-  assert.match(fn, /data-fasting-root/,
-    'pages/health-fasting.js fragt selbst und zeigt bei read eine vollstaendige Leseansicht');
-  assert.match(fn, /READ_SAFE_ACTIONS\.has/);
-  assert.match(fn, /closest\(WRITE_HOOKS\)/);
-  // Erfassungsphase: ein Riegel in der Blasenphase kaeme nach dem Listener am
-  // Knopf selbst - der Dialog stuende dann schon.
-  assert.match(HEALTH_CODE, /addEventListener\('click', readOnlyLatch, true\)/);
+test('readOnlyLatch(): Erfassungsphase, Positivliste, und das Fasten-Panel bleibt aussen vor', async () => {
+  // Gemessen an der gezeichneten Seite: der Riegel haengt in der
+  // Erfassungsphase an der Seite - ein Riegel in der Blasenphase kaeme nach dem
+  // Listener am Knopf selbst, der Dialog stuende dann schon.
+  await withHealth({ access: 'read' }, ({ container }) => {
+    for (const hook of health.WRITE_HOOKS.split(',').map((s) => s.trim().replace(/^\[|\]$/g, ''))) {
+      assert.deepEqual(tippe(container, `<button type="button" ${hook}="1"><span data-tap>x</span></button>`), { angehalten: true, erreicht: false }, `${hook} bei health: read`);
+    }
+    assert.deepEqual(tippe(container, '<button type="button" data-range="month">x</button>'), { angehalten: false, erreicht: true }, 'ein lesender Haken bleibt offen');
+    // pages/health/views/fasting.ts fragt selbst und zeigt bei read eine
+    // vollstaendige Leseansicht - der Riegel nimmt das Fasten-Panel aus.
+    assert.deepEqual(tippe(container, '<div data-fasting-root><button type="button" data-action="fasting-start" data-tap>x</button></div>'),
+      { angehalten: false, erreicht: true }, 'im Fasten-Panel fragt das Panel selbst');
+  });
+  // Mit Schreibrecht haelt der Riegel nichts an.
+  await withHealth({ access: 'write' }, ({ container }) => {
+    assert.deepEqual(tippe(container, '<button type="button" data-med-edit="1">x</button>'), { angehalten: false, erreicht: true });
+    assert.deepEqual(tippe(container, '<button type="button" data-action="med-delete">x</button>'), { angehalten: false, erreicht: true });
+  });
 });
 
-test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', () => {
-  const faelle = [
-    ['wireCycle', 'data-cycle-day'],
-    ['wireMeds', 'data-med-edit'],
-    ['wireActivity', 'data-activity-edit'],
-    ['wirePrevention', 'data-prevention-edit'],
-    ['renderDetail', 'data-vital-edit'],
-  ];
-  for (const [name, ersteAktion] of faelle) {
-    const fn = healthFn(name);
-    const riegel = fn.indexOf('if (readOnly()) return;');
-    const aktion = fn.indexOf(ersteAktion);
-    assert.ok(riegel > 0, `${name}() hat keinen Riegel`);
-    assert.ok(aktion > 0, `${name}() verdrahtet ${ersteAktion} nicht mehr`);
-    assert.ok(riegel < aktion, `${name}(): der Riegel steht hinter ${ersteAktion}`);
+// Jeder Bereich mit Daten, die mit Schreibrecht jeden Haken zeichnen.
+const heute = () => todayKey();
+const SEITEN_ANTWORTEN = {
+  ...ZYKLUS_ANTWORTEN,
+  '/health/medications': () => ({ data: [
+    { id: 8, name: 'Ibuprofen', active: 1, prn: 0, schedules: [{ id: 2, medication_id: 8, time_of_day: '08:00', days_mask: null, dose_qty: 1, active: 1 }], logs: [] },
+    { id: 9, name: 'Novalgin', active: 1, prn: 1, prn_dose_qty: 1, prn_min_interval_hours: 6, schedules: [], logs: [] },
+  ] }),
+  '/health/activities': () => ({ data: [{ id: 21, type: 'run', performed_at: `${heute()}T08:00`, duration_min: 45 }] }),
+  '/health/prevention/types': { data: [{ id: 12, name: 'Tetanus', kind: 'vaccination' }] },
+  '/health/prevention/records': { data: [{ id: 33, type_id: 12, given_on: '2026-03-02' }] },
+  '/health/labs': { data: [befund()] },
+};
+
+/** @typedef {{ root: import('./fake-dom.js').FakeElement }} AlteWurzelView Ein Bereichszustand, dessen Wurzel der Fall austauscht */
+/** @typedef {{ route: string, view: AlteWurzelView, wire: () => void, hook: string }} AlteWurzelFall */
+
+/**
+ * Die zweite Linie des Riegels (#1265), je Verdrahtung gemessen: eine Wurzel,
+ * die noch das Markup mit Schreibrecht traegt (ein aelterer Render), wird bei
+ * `health: read` verdrahtet - ein Tipp auf den Schreibhaken tut nichts. Die
+ * Wurzel haengt ausserhalb der Seite, also ohne die erste Linie (readOnlyLatch).
+ * Gegenprobe mit Schreibrecht: derselbe Tipp handelt.
+ * @param {AlteWurzelFall} fall
+ * @returns {Promise<Record<string, number | boolean>>}
+ */
+async function verdrahteAlteWurzel({ route, view, wire, hook }) {
+  return withHealth({ route, answers: SEITEN_ANTWORTEN }, async ({ doc, opened, writesAsked }) => {
+    assert.ok(view.root?.querySelector(hook), `Vorbedingung: ${route} zeichnet ${hook} mit Schreibrecht`);
+    const html = view.root.outerHTML;
+    const original = view.root;
+    /** @type {Record<string, number | boolean>} */
+    const ergebnis = {};
+    try {
+      for (const recht of ['read', 'write']) {
+        const host = doc.createElement('div');
+        doc.body.appendChild(host);
+        host.insertAdjacentHTML('beforeend', html);
+        view.root = /** @type {import('./fake-dom.js').FakeElement} */ (host.firstElementChild);
+        const vorher = [opened.length, writesAsked().length];
+        await withAccess({ health: recht }, async () => {
+          wire();
+          const el = /** @type {import('./fake-dom.js').FakeElement} */ (view.root.querySelector(hook));
+          // Die zweite Linie fuer sich: haengt am Haken ueberhaupt ein Zuhoerer?
+          // (Was ein Zuhoerer taete, haelt sonst die dritte Linie im Einstieg an
+          // und verdeckte, ob die Verdrahtung gefragt hat.)
+          ergebnis[`${recht}:zuhoerer`] = (el.listeners.get('click') ?? []).length;
+          el.click();
+          await settle();
+        });
+        ergebnis[recht] = opened.length > vorher[0] || writesAsked().length > vorher[1];
+        host.remove();
+      }
+    } finally {
+      view.root = original;
+    }
+    return ergebnis;
+  });
+}
+
+test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', async () => {
+  const faelle = /** @type {AlteWurzelFall[]} */ (/** @type {unknown} */ ([
+    { route: '/health/cycle', view: cycleView, wire: health.wireCycle, hook: '[data-cycle-day]' },
+    { route: '/health/cycle', view: cycleView, wire: health.wireCycle, hook: '[data-action="cycle-settings"]' },
+    { route: '/health/meds', view: medsView, wire: health.wireMeds, hook: '[data-med-edit]' },
+    { route: '/health/meds', view: medsView, wire: health.wireMeds, hook: '[data-dose-take]' },
+    { route: '/health/activity', view: activityView, wire: health.wireActivity, hook: '[data-activity-edit]' },
+    { route: '/health/prevention', view: preventionView, wire: health.wirePrevention, hook: '[data-prevention-edit]' },
+    // Zwei Tabs mischen lesende und schreibende Verdrahtungen - dort waere ein
+    // `return` das falsche Werkzeug (er naehme den Trend-Umschalter und die
+    // Kachel-Navigation mit), deshalb je eine Bedingung.
+    { route: '/health/labs', view: labsView, wire: health.wireLabs, hook: '[data-action="lab-edit"]' },
+    { route: '/health/labs', view: labsView, wire: health.wireLabsDetail, hook: '[data-action="lab-edit"]' },
+    { route: '/health', view: overviewView, wire: health.wireOverview, hook: '[data-ov-dose-take]' },
+  ]));
+  for (const fall of faelle) {
+    const ergebnis = await verdrahteAlteWurzel(fall);
+    assert.equal(ergebnis.write, true, `${fall.hook}: mit Schreibrecht handelt der Tipp (Gegenprobe)`);
+    assert.ok(/** @type {number} */ (ergebnis['write:zuhoerer']) > 0, `${fall.hook}: mit Schreibrecht verdrahtet (Gegenprobe)`);
+    assert.equal(ergebnis.read, false, `${fall.hook}: bei health: read tut der Tipp nichts`);
+    assert.equal(ergebnis['read:zuhoerer'], 0, `${fall.hook}: bei health: read verdrahtet ${fall.route} keinen Schreibweg`);
   }
-  // Zwei Tabs mischen lesende und schreibende Verdrahtungen - dort waere ein
-  // `return` das falsche Werkzeug (er naehme den Trend-Umschalter und die
-  // Kachel-Navigation mit), deshalb je eine Bedingung.
-  for (const name of ['wireLabs', 'wireOverview', 'wireLabsDetail']) {
-    assert.match(healthFn(name), /if \(!readOnly\(\)\) \{/, `${name}() riegelt seine Schreibzweige nicht ab`);
-  }
-  assert.ok(!/function wireLabs\(\)[\s\S]*?if \(readOnly\(\)\) return;/.test(healthFn('wireLabs')),
-    'ein `return` wuerde hier den lesenden Analyt-Umschalter mit abschneiden');
+  // ... und das Lesende darunter bleibt: der Analyt-Umschalter der Befunde.
+  await withHealth({ route: '/health/labs', access: 'read', answers: SEITEN_ANTWORTEN }, ({ container }) => {
+    const umschalter = container.querySelector('[data-lab-trend]');
+    assert.ok(umschalter, 'Reichweite: der Umschalter steht bei read');
+    labsView.trendAnalyte = null;
+    umschalter.click();
+    assert.equal(labsView.trendAnalyte, umschalter.getAttribute('data-lab-trend'), 'ein `return` haette den lesenden Umschalter mit abgeschnitten');
+  });
 });
 
 // Der Bedarfs-Countdown ist Auskunft, kein Knopf. `wirePrn()` haengt nicht nur
@@ -4045,61 +4293,85 @@ test('der Riegel steht in jeder Verdrahtung VOR der ersten Schreib-Aktion', () =
 // das `[data-prn-countdown]` jede Minute nachfuehrt und die Zeile umschaltet,
 // sobald die Sperrfrist abgelaufen ist.
 //
-// `prnRowMarkup()` rendert diesen Countdown fuer JEDEN - nur der Knopf haengt
+// `markupOf(prnRowMarkup())` rendert diesen Countdown fuer JEDEN - nur der Knopf haengt
 // an `own`. Steht `wirePrn()` hinter dem Riegel, sieht ein Nur-lesen-Mitglied
 // also "noch 20 Minuten" und dann fuer immer weiter "noch 20 Minuten": der
 // Zaehler friert auf dem Wert des ersten Rendervorgangs ein und springt auch
 // nicht auf "bereit", wenn die Frist wirklich ablaeuft.
-test('der Bedarfs-Ticker laeuft auch ohne Schreibrecht weiter (#1265 P2)', () => {
-  const meds = healthFn('wireMeds');
-  const riegel = meds.indexOf('if (readOnly()) return;');
-  const ticker = meds.indexOf('wirePrn(');
-  assert.ok(riegel > 0 && ticker > 0, 'wireMeds(): Riegel oder wirePrn-Aufruf nicht gefunden');
-  assert.ok(ticker < riegel,
-    'wireMeds(): wirePrn() startet den Countdown-Ticker und steht hinter dem Riegel - '
-    + 'ein Nur-lesen-Mitglied bekommt damit einen eingefrorenen Zaehler statt einer Auskunft');
-
-  // Derselbe Aufruf in wireOverview darf nicht im Schreibzweig liegen.
-  const ov = healthFn('wireOverview');
-  const ovTicker = ov.indexOf('wirePrn(');
-  const ovZweig = ov.indexOf('if (!readOnly()) {');
-  assert.ok(ovTicker > 0, 'wireOverview(): wirePrn-Aufruf nicht gefunden');
-  assert.ok(ovZweig < 0 || ovTicker < ovZweig,
-    'wireOverview(): wirePrn() liegt im Schreibzweig und friert den Countdown der Uebersicht ein');
-
-  // Und der Grund, warum das gefahrlos ist: ohne Knopf findet die Verdrahtung
-  // schlicht nichts. Faellt diese Zusicherung, ist der Aufruf nicht mehr sicher
-  // unbedingt zu machen und die beiden oben muessten neu gedacht werden.
-  assert.match(healthFn('wirePrn'), /querySelectorAll\('\[data-prn-take\]'\)/,
-    'wirePrn() muss seine Knoepfe suchen statt sie vorauszusetzen');
-});
-
-test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', () => {
-  // Die dritte Linie: ein Aufruf, der gar nicht ueber einen Knopf kommt (FAB,
-  // Deep-Link, ein Aufrufer, den es morgen gibt), findet denselben Riegel.
-  for (const name of [
-    'openVitalModal', 'openMedModal', 'openMedLogModal', 'openLabModal',
-    'openActivityModal', 'openPreventionModal', 'openPeriodModal', 'openDayLogModal',
-    'openCycleSettingsModal', 'openCycleImportModal',
-    'handleDose', 'handleOverviewDose', 'handlePrnDose',
-    'cycleStartPeriodToday', 'cycleEndPeriodToday',
-  ]) {
-    const fn = healthFn(name);
-    const riegel = fn.indexOf('if (readOnly()) return;');
-    assert.ok(riegel >= 0 && riegel < 120, `${name}() fragt nicht (oder zu spaet) nach dem Recht`);
+test('der Bedarfs-Ticker laeuft auch ohne Schreibrecht weiter (#1265 P2)', async () => {
+  for (const [route, view, wire] of /** @type {Array<[string, AlteWurzelView, () => void]>} */ (/** @type {unknown} */ ([['/health/meds', medsView, health.wireMeds], ['/health', overviewView, health.wireOverview]]))) {
+    await withHealth({ route, access: 'read', answers: SEITEN_ANTWORTEN }, async ({ intervals }) => {
+      assert.ok(view.root?.querySelector('[data-prn-countdown]'), `Reichweite: ${route} zeigt den Countdown auch bei read`);
+      assert.equal(view.root.querySelector('[data-prn-take]'), null, `${route}: kein Bedarfsknopf bei read`);
+      // Der Ticker ist einer fuer die Seite: je Verdrahtung neu gestartet gemessen.
+      intervals.length = 0;
+      healthPageState.prnTicker = null;
+      await withAccess({ health: 'read' }, () => wire());
+      assert.deepEqual(intervals, [60_000], `${route}: die Verdrahtung startet den Minutentakt auch ohne Schreibrecht`);
+    });
   }
 });
 
-test('der Fasten-Tab fragte schon immer selbst - und tut es weiter', () => {
+test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', async () => {
+  // Die dritte Linie: ein Aufruf, der gar nicht ueber einen Knopf kommt (FAB,
+  // Deep-Link, ein Aufrufer, den es morgen gibt), findet denselben Riegel.
+  // Gemessen: bei health: read oeffnet er keinen Dialog und sendet nichts; mit
+  // Schreibrecht tut er es (Gegenprobe).
+  await withHealth({ route: '/health/meds', answers: SEITEN_ANTWORTEN }, async ({ container, opened, writesAsked, stage }) => {
+    const knopf = (/** @type {string} */ sel) => { const el = container.querySelector(sel); assert.ok(el, `Reichweite: ${sel}`); return el; };
+    medsView.logsByMed = { ...medsView.logsByMed, 8: [/** @type {import('../public/pages/health/types.ts').MedicationLogRow} */ ({ id: 4, medication_id: 8, status: 'taken', taken_at: '2026-01-05T08:00' })] };
+    cycleView.personId = cycleView.meId;
+    const ov = stage.doc.createElement('button');
+    for (const [k, v] of Object.entries({ 'data-med-id': '8', 'data-schedule-id': '2', 'data-scheduled-at': `${heute()}T08:00` })) ov.setAttribute(k, v);
+    const einstiege = {
+      openVitalModal: () => health.openVitalModal(/** @type {any} */ ({ type: 'weight' })),
+      openMedModal: () => health.openMedModal(null),
+      openMedLogModal: () => health.openMedLogModal(4),
+      openLabModal: () => health.openLabModal(null),
+      openActivityModal: () => health.openActivityModal(null),
+      openPreventionModal: () => health.openPreventionModal(null),
+      openPeriodModal: () => health.openPeriodModal(null),
+      openDayLogModal: () => health.openDayLogModal('2026-01-05'),
+      openCycleSettingsModal: () => health.openCycleSettingsModal(),
+      openCycleImportModal: () => health.openCycleImportModal(),
+      handleDose: () => handleDose(/** @type {HTMLButtonElement} */ (/** @type {unknown} */ (knopf('[data-dose-take]'))), 'take'),
+      handleOverviewDose: () => handleOverviewDose(/** @type {HTMLButtonElement} */ (/** @type {unknown} */ (ov)), 'take'),
+      handlePrnDose: () => handlePrnDose(/** @type {HTMLButtonElement} */ (/** @type {unknown} */ (knopf('[data-prn-take]')))),
+      cycleStartPeriodToday: () => health.cycleStartPeriodToday(),
+      cycleEndPeriodToday: () => { cycleView.periods = [/** @type {import('../public/pages/health/types.ts').CyclePeriodRow} */ ({ id: 60, user_id: 1, start_date: heute(), end_date: null })]; return health.cycleEndPeriodToday(); },
+    };
+    for (const [name, einstieg] of Object.entries(einstiege)) {
+      for (const recht of ['read', 'write']) {
+        const vorher = [opened.length, writesAsked().length];
+        await withAccess({ health: recht }, async () => { await einstieg(); await settle(); });
+        const gehandelt = opened.length > vorher[0] || writesAsked().length > vorher[1];
+        assert.equal(gehandelt, recht === 'write', `${name}() bei health: ${recht} ${recht === 'write' ? 'handelt (Gegenprobe)' : 'fragt nicht (oder zu spaet) nach dem Recht'}`);
+      }
+    }
+  });
+});
+
+test('der Fasten-Tab fragte schon immer selbst - und tut es weiter', async () => {
   // Er ist der einzige Teil des Moduls, der die Regel vor #1265 erfuellte:
   // `writable` verlangt ausdruecklich das Schreibrecht auf `health`, und jeder
   // Schreibweg geht zusaetzlich durch requireFastingWrite(). Deshalb nimmt ihn
   // readOnlyLatch() aus - und deshalb steht hier die Zusicherung, dass die
-  // Grundlage dafuer noch da ist.
-  const seite = readFileSync(new URL('../public/pages/health-fasting.js', import.meta.url), 'utf8');
-  assert.match(seite, /const writable = [^\n]*moduleAccess\('health'\) === 'write'/);
-  const controls = readFileSync(new URL('../public/components/fasting-controls.js', import.meta.url), 'utf8');
-  assert.match(controls, /moduleAccess\('health'\) !== 'write'\) throw new Error\('FASTING_READ_ONLY'\)/);
+  // Grundlage dafuer noch da ist: gemessen am gezeichneten Fasten-Panel und am
+  // Schreibweg selbst.
+  const FASTEN = { '/health/fasting/state': { data: { active: null, last: null, history: [], settings: {}, canWrite: true } } };
+  const SCHREIBWEGE = ['data-fasting-earlier', 'data-fasting-backfill'];
+  await withHealth({ route: '/health/fasting', access: 'write', capabilities: { health_use_fasting: 'allow' }, answers: FASTEN }, ({ container }) => {
+    assert.ok(container.querySelector('[data-fasting-root]'), 'Reichweite: das Fasten-Panel steht');
+    for (const a of SCHREIBWEGE) assert.ok(container.querySelector(`[${a}]`), `Vorbedingung: ${a} mit Schreibrecht`);
+    assert.doesNotMatch(container.outerHTML, /health\.fasting\.readOnly/);
+  });
+  await withHealth({ route: '/health/fasting', access: 'read', capabilities: { health_use_fasting: 'allow' }, answers: FASTEN }, ({ container }) => {
+    assert.ok(container.querySelector('[data-fasting-root]'), 'die Leseansicht steht');
+    for (const a of SCHREIBWEGE) assert.equal(container.querySelector(`[${a}]`), null, `${a}: writable verlangt das Schreibrecht auf health`);
+    assert.match(container.outerHTML, /health\.fasting\.readOnly/, 'statt der Knoepfe der Satz, dass nur gelesen wird');
+  });
+  withAccess({ health: 'read' }, () => assert.throws(() => requireFastingWrite(), /FASTING_READ_ONLY/, 'jeder Schreibweg geht durch requireFastingWrite()'));
+  withAccess({ health: 'write' }, () => assert.doesNotThrow(() => requireFastingWrite()));
 });
 
 test('Gesundheit hat keine Display-Ausnahme - der Server gibt keine her', () => {
@@ -4368,7 +4640,7 @@ test('nach dem Loeschen aus dem Dialog bekommt die nachgerueckte Zeile den Fokus
   const liste = (ids) => { const k = ids.map(knopf); return { k, querySelectorAll: (sel) => (sel === '[data-edit-task]' ? k : []) }; };
   const body = { tagName: 'BODY' };
   const doc = { body, activeElement: body };
-  globalThis.document = doc;
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ (doc));
   try {
     // Die mittlere von drei Zeilen (Index 1) ist weg: die dritte rueckt nach.
     let content = liste([1, 3]);
@@ -4382,13 +4654,13 @@ test('nach dem Loeschen aus dem Dialog bekommt die nachgerueckte Zeile den Fokus
     assert.equal(doc.activeElement, content.k[1]);
 
     // Die Seitenwurzel (Rueckfall der Modal-Schicht) gilt als frei.
-    doc.activeElement = { id: 'main-content' };
+    doc.activeElement = /** @type {Element} */ (/** @type {unknown} */ ({ id: 'main-content' }));
     hk.focusTaskRowAfterDelete(content, 3, 0);
     assert.equal(doc.activeElement, content.k[0]);
 
     // Der Dialog schliesst noch (Ausgangsanimation), das Neuzeichnen war
     // schneller: der Fokus in ihm ist keine Wahl des Nutzers.
-    doc.activeElement = { id: '', closest: (sel) => (sel === '.modal-overlay--closing' ? {} : null) };
+    doc.activeElement = /** @type {Element} */ (/** @type {unknown} */ ({ id: '', closest: (sel) => (sel === '.modal-overlay--closing' ? {} : null) }));
     hk.focusTaskRowAfterDelete(content, 3, 1);
     assert.equal(doc.activeElement, content.k[1]);
 
@@ -4855,9 +5127,9 @@ function besuchAbsenden(dialog, { mitDatei = true } = {}) {
 /** `FileReader` gibt es in Node nicht; die Seite liest die Datei damit als Data-URL. */
 async function mitFileReader(fn) {
   const vorher = globalThis.FileReader;
-  globalThis.FileReader = class {
+  globalThis.FileReader = /** @type {typeof FileReader} */ (/** @type {unknown} */ (class {
     readAsDataURL() { this.result = 'data:application/pdf;base64,AA=='; this.onload?.(); }
-  };
+  }));
   try { return await fn(); } finally { globalThis.FileReader = vorher; }
 }
 
@@ -5141,10 +5413,10 @@ test('Termin-Dialog: die Anhang-Ablage steht nur mit documents-Schreibrecht (#13
 });
 
 test('Termin-Dialog: ein fremder privater Anhang ist ein klarer Zustand, ohne Ablage und ohne Entfernen (#1358)', () => {
-  const gesperrt = {
+  const gesperrt = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({
     id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all',
     attachment_locked: true, attachment_document_id: null, attachment_name: null,
-  };
+  }));
   for (const documents of ['write', 'read']) {
     const html = withAccess({ calendar: 'write', documents }, () => calendar.buildEventModalContent({ mode: 'edit', event: gesperrt }));
     assert.match(html, /id="modal-attachment-locked"[^>]*>documentAttach\.lockedPrivate</, `${documents}: der Zustand steht da`);
@@ -5162,13 +5434,13 @@ test('Termin-Dialog: Anhang-Absagen des Servers kommen uebersetzt, der Entfernen
   assert.equal(calendar.calendarSaveErrorMessage(fehler({ error: 'Attaching a file needs write access to documents.', reason: 'ATTACHMENT_UPLOAD_REFUSED' })),
     'calendar.attachmentUploadRefused');
   assert.equal(calendar.calendarSaveErrorMessage(fehler({ error: 'Titel fehlt' })), 'calendar.saveError', 'der Text des Servers nie (#1909)');
-  assert.equal(calendar.calendarSaveErrorMessage(new Error('x')), 'calendar.saveError');
+  assert.equal(calendar.calendarSaveErrorMessage(/** @type {ApiErrorLike} */ (/** @type {unknown} */ (new Error('x')))), 'calendar.saveError');
 
-  const mit = { attachment_document_id: 12, attachment_name: 'befund.pdf' };
+  const mit = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ attachment_document_id: 12, attachment_name: 'befund.pdf' }));
   assert.equal(calendar.hasCurrentAttachment({ name: 'befund.pdf', changed: false }, mit), true);
-  assert.equal(calendar.hasCurrentAttachment({ name: null, changed: true, removed: true }, mit), false,
+  assert.equal(calendar.hasCurrentAttachment(/** @type {AttachmentState} */ (/** @type {unknown} */ ({ name: null, changed: true, removed: true })), mit), false,
     'nach dem Entfernen ist nichts mehr zu entfernen - auch ohne Ablage (Stufe read)');
-  assert.equal(calendar.hasCurrentAttachment({ name: null, changed: false }, { attachment_data: 'data:x' }), true,
+  assert.equal(calendar.hasCurrentAttachment({ name: null, changed: false }, /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ attachment_data: 'data:x' }))), true,
     'ein alter Anhang ohne Namen bleibt entfernbar');
 });
 
@@ -5214,7 +5486,7 @@ test('Termin-Dialog, Stufe read: nach dem Entfernen bleibt der Entfernen-Knopf n
     attachment_document_id: 12, attachment_name: 'befund.pdf', attachment_mime: 'application/pdf',
   };
   withAccess({ calendar: 'write', documents: 'read' }, () => {
-    calendar.wireEventForm(panel, { mode: 'edit', event });
+    calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), { mode: 'edit', event });
   });
   assert.equal(typeof listeners.click, 'function', 'der Knopf ist verdrahtet');
   assert.equal(entfernen.hidden, false, 'vor dem Entfernen steht er');
@@ -5223,17 +5495,17 @@ test('Termin-Dialog, Stufe read: nach dem Entfernen bleibt der Entfernen-Knopf n
 });
 
 test('Termin-Lesepopup: ein fremder privater Anhang zeigt denselben Hinweis wie der Dialog (#1358)', () => {
-  const gesperrt = {
+  const gesperrt = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({
     id: 8, title: 'Arzt', attachment_locked: true,
     attachment_document_id: null, attachment_name: null, attachment_data: null,
-  };
+  }));
   const node = calendar.attachmentNode(gesperrt);
   assert.ok(node, 'die Zeile steht da');
   assert.equal(node.textContent, 'documentAttach.lockedPrivate', 'derselbe Text wie im Dialog');
   assert.equal(node.href, undefined, 'kein Link');
   assert.equal(node.tagName?.toLowerCase(), 'span', 'ein Zustand, keine Handlung');
   // Ohne Sperre und ohne Anhang bleibt die Zeile weg wie bisher.
-  assert.equal(calendar.attachmentNode({ id: 9, attachment_locked: false }), null);
+  assert.equal(calendar.attachmentNode(/** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({ id: 9, attachment_locked: false }))), null);
   assert.equal(calendar.attachmentNode({ id: 9, attachment_locked: null }), null);
 });
 
@@ -5246,17 +5518,17 @@ test('Termin-Lesepopup: ein fremder privater Anhang zeigt denselben Hinweis wie 
 globalThis.localStorage = globalThis.localStorage ?? {
   getItem: () => null, setItem() {}, removeItem() {}, clear() {},
 };
-const { __test: documentsPage } = await import('../public/pages/documents.js');
+const { __test: documentsPage } = await import('../public/pages/documents/index.ts');
 
 test('Dokument-Betrachter: Bearbeiten nur mit Schreibrecht auf die Dokumente', () => {
-  const doc = {
+  const doc = /** @type {FamilyDocument} */ (/** @type {unknown} */ ({
     id: 31, name: 'Pass', category: 'identity', mime_type: 'image/png', file_size: 1200,
     storage_backend: 'local', visibility: 'family', status: 'active',
     // Seit #1265 fragt der Stift auch die Besitzregel: das Dokument gehoert
     // der Person, die hier sitzt. Das fremde Dokument faehrt
     // test-inventory-documents-readonly-ui.js.
     created_by: 7,
-  };
+  }));
   const besitzerZuvor = documentsPage.state.currentUserId;
   documentsPage.state.currentUserId = 7;
   const bearbeiten = /data-action="edit-document"/;
@@ -5486,7 +5758,7 @@ test('R8 H14: Kontakt-Auswahl ist ein Knopf mit Auswahlkreis und Objektnamen, ke
   // liegen liess: im vollen Lauf gruen, einzeln und in der CI rot. Ohne
   // Shell-Schicht (getElementById -> null) malt die Pille nichts.
   const echtesDocument = globalThis.document;
-  globalThis.document = { getElementById: () => null };
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ getElementById: () => null }));
   try {
     contacts.state.selectMode = true;
     contacts.state.selected = new Set([7]);
@@ -5529,27 +5801,27 @@ test('R8 H14: Dokument-Auswahl ist ein Auswahlkreis mit Objektnamen, keine nativ
   // Seit #1265 traegt nur ein Dokument einen Kreis, das die Person verwalten
   // darf (Besitzregel): beide Dokumente hier gehoeren ihr.
   st.currentUserId = 7;
-  st.allDocuments = [{ id: 4, name: 'Mietvertrag.pdf', created_by: 7 }, { id: 5, name: 'x', created_by: 7 }];
+  st.allDocuments = [/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 4, name: 'Mietvertrag.pdf', created_by: 7 })), /** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 5, name: 'x', created_by: 7 }))];
   // Eigenes document: die Sammelaktions-Pille sucht ihre Schicht - ohne Shell
   // gibt es keine, und der Test darf nicht vom Rest eines frueheren leben.
   const echtesDocument = globalThis.document;
-  globalThis.document = { getElementById: () => null };
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ ({ getElementById: () => null }));
   try {
     st.selectMode = true;
     st.selected = new Set([4]);
-    const an = documentsPage.renderSelectBox({ id: 4, name: 'Mietvertrag.pdf', created_by: 7 });
+    const an = documentsPage.renderSelectBox(/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 4, name: 'Mietvertrag.pdf', created_by: 7 })));
     assert.doesNotMatch(an, /type="checkbox"/);
     assert.match(an, /<button type="button" class="select-circle select-circle--on"/);
     assert.match(an, /data-select-id="4" aria-pressed="true"/);
     assert.match(an, /aria-label="documents\.selectDocument\{&quot;name&quot;:&quot;Mietvertrag\.pdf&quot;\}"/);
-    assert.match(documentsPage.renderSelectBox({ id: 5, name: 'x', created_by: 7 }), /aria-pressed="false"/);
+    assert.match(documentsPage.renderSelectBox(/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 5, name: 'x', created_by: 7 }))), /aria-pressed="false"/);
 
     documentsPage.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
     const kreis = schalterKnoten({ 'aria-pressed': 'false' });
     const karte = schalterKnoten();
     karte.dataset.id = '5';
     karte.querySelector = (sel) => (sel === '[data-select-id]' ? kreis : null);
-    documentsPage.toggleDocumentSelection(karte);
+    documentsPage.toggleDocumentSelection(/** @type {HTMLElement} */ (/** @type {unknown} */ (karte)));
     assert.ok(st.selected.has(5));
     assert.equal(kreis.attrs['aria-pressed'], 'true');
     assert.ok(kreis.klassen.has('select-circle--on'));
@@ -5628,4 +5900,24 @@ test('R23 G5-P2: Importzeile mit Vorschlag fragt "Mit X verknuepfen?" statt anzu
   assert.match(html, /data-import-link="31" data-contact-id="4"/);
   assert.match(html, /birthdays\.importLinkSuggest/);
   assert.match(html, /birthdays\.linkContact/);
+});
+
+// #2705, Frage 5: Schalter an, Vorlauf „Keine". Die Meldung nannte das
+// Faelligkeitsdatum, obwohl eins gesetzt ist; jetzt nennt sie den fehlenden
+// Vorlauf und steht an der Auswahl.
+test('Erinnerung an, Vorlauf „Keine": die Meldung nennt den Vorlauf und steht an der Auswahl', async () => {
+  const { calls, error, fieldErrors } = await speichernUndAufrufeSammeln({
+    modules: { tasks: 'write', calendar: 'write' }, reminderChecked: true, offset: 'offset_none',
+  });
+  assert.deepEqual(fieldErrors.map((e) => [e.field.id, e.msg]), [['reminder-offset', 'tasks.reminderNeedsOffset']]);
+  assert.equal(error, null, 'nicht die Zeile ganz unten, und nicht der Satz uebers Datum');
+  assert.deepEqual(calls.filter((c) => c.method !== 'get'), [], 'nichts gespeichert');
+});
+
+test('ohne Datum bleibt es bei der Meldung uebers Datum - der Vorlauf kommt erst danach dran', async () => {
+  const { error, fieldErrors } = await speichernUndAufrufeSammeln({
+    modules: { tasks: 'write', calendar: 'write' }, reminderChecked: true, offset: 'offset_none', dueDate: '', dueDateWhenOpened: '',
+  });
+  assert.equal(error, 'tasks.reminderNeedsDueDate');
+  assert.equal(fieldErrors.length, 0);
 });

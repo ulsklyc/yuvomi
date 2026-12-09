@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 
-const dashboard = await import('../public/pages/dashboard.js');
+const dashboard = await import('../public/pages/dashboard/index.ts');
 
 test('birthday widget renders a name day as its own labelled occurrence', () => {
   assert.equal(typeof dashboard.renderUpcomingBirthdays, 'function');
-  const html = dashboard.renderUpcomingBirthdays([{
+  const html = markupOf(dashboard.renderUpcomingBirthdays([{
     id: 7,
     kind: 'name_day',
     name: 'Jiří',
@@ -14,7 +15,7 @@ test('birthday widget renders a name day as its own labelled occurrence', () => 
     next_age: null,
     photo_data: null,
     family_user_color: null,
-  }], '1x1');
+  }], '1x1'));
 
   assert.match(html, />Jiří</);
   assert.match(html, /birthdays\.nameDay/);
@@ -24,7 +25,7 @@ test('birthday widget renders a name day as its own labelled occurrence', () => 
 
 test('birthday occurrence continues to show the upcoming age', () => {
   assert.equal(typeof dashboard.renderUpcomingBirthdays, 'function');
-  const html = dashboard.renderUpcomingBirthdays([{
+  const html = markupOf(dashboard.renderUpcomingBirthdays([{
     id: 8,
     kind: 'birthday',
     name: 'Mila',
@@ -33,14 +34,14 @@ test('birthday occurrence continues to show the upcoming age', () => {
     next_age: 36,
     photo_data: null,
     family_user_color: null,
-  }], '1x1');
+  }], '1x1'));
 
   assert.match(html, /birthdays\.turnsAge/);
   assert.doesNotMatch(html, /birthdays\.nameDay/);
 });
 
 test('legacy birthday data without an age does not render an empty age label', () => {
-  const html = dashboard.renderUpcomingBirthdays([{
+  const html = markupOf(dashboard.renderUpcomingBirthdays([{
     id: 9,
     name: 'Bez věku',
     next_birthday: '2026-05-03',
@@ -48,7 +49,7 @@ test('legacy birthday data without an age does not render an empty age label', (
     next_age: null,
     photo_data: null,
     family_user_color: null,
-  }], '1x1');
+  }], '1x1'));
 
   assert.doesNotMatch(html, /birthdays\.turnsAge/);
   assert.doesNotMatch(html, />null</);
@@ -62,7 +63,7 @@ test('birthday metric identifies a name-day occurrence instead of calling it a b
     // zweite war bis R21 der Saldo; seit D5 steht kein Kontostand mehr in der
     // Reihe, also traegt eine angeheftete Notiz die Reihe. Die Geburtstagskachel
     // selbst ist unveraendert in METRIC_TILE_ORDER (test-dashboard.js prueft das).
-    const tiles = dashboard.__test.selectMetricTiles({
+    const tiles = dashboard.__test.selectMetricTiles(/** @type {Parameters<typeof dashboard.__test.selectMetricTiles>[0]} */ (/** @type {unknown} */ ({
       pinnedNotes: [{ title: 'Zettel', pinned: 1 }],
       pinnedNotesCount: 1,
       birthdays: [{
@@ -71,7 +72,7 @@ test('birthday metric identifies a name-day occurrence instead of calling it a b
         name: 'Jiří',
         days_until: 2,
       }],
-    }, 'EUR');
+    })), 'EUR');
 
     const birthdayTile = tiles.find((tile) => tile.id === 'birthdays');
     assert.ok(birthdayTile);

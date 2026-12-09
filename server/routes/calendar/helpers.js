@@ -4,7 +4,11 @@
  *        genutzt werden. Aufgeteilt aus server/routes/calendar.js (God-File-Split).
  */
 
-import { StorageError } from '../../services/document-storage.js';
+import {
+  STORAGE_CONFIG_CHANGED_MESSAGE,
+  StorageError,
+  assertStagedTargetCurrent,
+} from '../../services/document-storage.js';
 import { ensureModuleFolder } from '../../services/document-folders.js';
 import { documentViewer } from '../../services/document-links.js';
 import {
@@ -19,6 +23,7 @@ import {
 } from '../../services/calendar-occurrence-overrides.js';
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
 import { seriesReadingZone } from '../../services/calendar-events.js';
+import { ownEventReminderMarks } from '../../services/reminder-flags.js';
 
 // The event assignment write path lives in a service so the calendar syncs reach
 // it without importing a route; re-exported here for the calendar routes.
@@ -233,7 +238,7 @@ export function googleTarget(body) {
 /**
  * Termin-Anhaenge landen im Systemordner `calendarItems`. Die Aufloesung
  * kommt aus `services/document-folders.js` - sie stand hier in einer zweiten
- * Kopie neben der in `routes/documents.js`, und beide suchten ueber den
+ * Kopie neben der in `routes/documents/`, und beide suchten ueber den
  * uebersetzten Namen statt ueber den Schluessel (Migration v157).
  */
 export function ensureDocumentFolder(database, name, actorId) {
@@ -242,6 +247,9 @@ export function ensureDocumentFolder(database, name, actorId) {
 
 export function createAttachmentDocument(database, attachment, staged, body, actorId) {
   if (!attachment?.buffer || !staged) return null;
+  // Called in the transaction of the write: the storage settings may have
+  // changed while the attachment was uploaded (#2946).
+  assertStagedTargetCurrent(database, staged);
   const originalName = String(body.attachment_name || 'Attachment').trim() || 'Attachment';
   const folderId = ensureDocumentFolder(database, body.document_folder_name || DEFAULT_ATTACHMENT_FOLDER, actorId);
   const result = database.prepare(`
@@ -286,6 +294,8 @@ export function cloneAttachmentDocument(database, source, staged) {
 }
 
 function insertAttachmentClone(database, source, staged) {
+  // As for a new attachment: the copy was uploaded before this write (#2946).
+  assertStagedTargetCurrent(database, staged);
   return database.prepare(`
     INSERT INTO family_documents
       (name, description, category, status, visibility, folder_id, original_name,
@@ -345,10 +355,17 @@ function attachmentUploadRefused(req) {
  * @param {() => void} next
  */
 export function refuseUploadWithoutDocumentsWrite(req, res, next) {
-  if (attachmentUploadRefused(req)) {
-    return res.status(403).json({ error: ATTACHMENT_UPLOAD_REFUSAL, code: 403, reason: 'ATTACHMENT_UPLOAD_REFUSED' });
-  }
+  if (attachmentUploadRefused(req)) return sendAttachmentUploadRefused(res);
   return next();
+}
+
+/**
+ * Die Absage von `refuseUploadWithoutDocumentsWrite`, auch fuer den Fall, dass
+ * das Schreibrecht erst waehrend des Uploads verloren ging (#2947).
+ * @param {any} res
+ */
+export function sendAttachmentUploadRefused(res) {
+  return res.status(403).json({ error: ATTACHMENT_UPLOAD_REFUSAL, code: 403, reason: 'ATTACHMENT_UPLOAD_REFUSED' });
 }
 
 /* WER DEN GESPEICHERTEN ANHANG NICHT SIEHT, LOEST IHN NICHT AB (#1358).
@@ -498,6 +515,14 @@ export function serializeEvent(event, context = null) {
   // Ohne Leserecht auf die Dokumente `null` wie die anderen Anhangsfelder.
   const attachmentLocked = context?.viewer?.readsDocuments === true ? documentHidden : null;
   const metadata = recurrenceMetadata(event, context);
+  // DIE GLOCKE IN DER LISTE (has_reminder): meldet sich an diesem Termin eine
+  // Erinnerung des BETRACHTERS? Gefragt wird beim Erinnerungs-Eigner - bei
+  // einem Vorkommen mit eigenen Erinnerungen das Vorkommen, sonst die Serie -,
+  // und an einer Serie nur fuer das Vorkommen, zu dem die Erinnerung gehoert
+  // (#2687, services/reminder-flags.js). Ohne Betrachter im Kontext fehlt das
+  // Feld.
+  const reminderOwner = Number(metadata?.reminder_owner_id ?? event.id);
+  const reminderMarks = eventReminderMarks(context, reminderOwner);
   return {
     ...rest,
     ...(birthday_name ? {
@@ -519,7 +544,22 @@ export function serializeEvent(event, context = null) {
       : null,
     housekeeping_visit_id: event.housekeeping_visit_id ?? null,
     ...(metadata ?? {}),
+    ...(reminderMarks ? { has_reminder: reminderMarks.has(reminderOwner, metadata?.recurrence_id ?? null) } : {}),
   };
+}
+
+/**
+ * Wo sich eine Erinnerung des Betrachters meldet, fuer `has_reminder`: aus dem
+ * Listenkontext (serializeEvents fragt einmal fuer alle), sonst fuer den einen
+ * Termin. Ohne Betrachter `null` - dann fehlt das Feld.
+ * @param {{ ownReminderMarks?: ReturnType<typeof ownEventReminderMarks> | null, database?: any, actorId?: number | null } | null} context
+ * @param {number} owner
+ * @returns {ReturnType<typeof ownEventReminderMarks> | null}
+ */
+function eventReminderMarks(context, owner) {
+  if (context?.ownReminderMarks) return context.ownReminderMarks;
+  if (!context?.database || !context.actorId) return null;
+  return ownEventReminderMarks(context.database, [owner], context.actorId);
 }
 
 /**
@@ -548,12 +588,27 @@ export function serializeEvents(events, context) {
     ...context,
     capabilitiesBySeriesId,
     visibleAttachmentDocumentIds: visibleAttachmentDocumentIds(events, context),
+    // Eine Abfrage fuer die ganze Liste. Gefragt wird nach beiden moeglichen
+    // Eignern (Termin und Serie); serializeEvent waehlt den richtigen.
+    ownReminderMarks: context.actorId
+      ? ownEventReminderMarks(
+        context.database,
+        events.flatMap((event) => [event?.id, event?.reminder_owner_id, event?.series_id, event?.recurrence_parent_id]),
+        context.actorId,
+      )
+      : null,
   };
   return events.map((event) => serializeEvent(event, bulkContext));
 }
 
 export function sendStorageError(res, error, fallbackMessage) {
   if (!(error instanceof StorageError)) return false;
+  // The storage settings changed during the upload (#2946): 409 with its own
+  // sentence, the client may send the request again.
+  if (error.storageCode === 'DOCUMENT_STORAGE_CONFIG_CHANGED') {
+    res.status(409).json({ error: STORAGE_CONFIG_CHANGED_MESSAGE, code: 409, storage_code: error.storageCode });
+    return true;
+  }
   res.status(502).json({
     error: fallbackMessage,
     code: 502,

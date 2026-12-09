@@ -23,7 +23,7 @@ const CROP_MODULE = path.join(PUBLIC_DIR, 'utils/avatar-crop.js');
 
 const cropSource = readFileSync(CROP_MODULE, 'utf8');
 
-/** Alle .js unter public/, ohne vendor (Fremdcode wird von Hand kopiert). */
+/** Alle .js und .ts unter public/, ohne vendor (Fremdcode wird von Hand kopiert). */
 function jsFiles(dir) {
   const out = [];
   for (const entry of readdirSync(dir)) {
@@ -31,7 +31,7 @@ function jsFiles(dir) {
     if (statSync(full).isDirectory()) {
       if (entry === 'vendor' || entry === 'locales') continue;
       out.push(...jsFiles(full));
-    } else if (entry.endsWith('.js')) {
+    } else if (/\.(js|ts)$/.test(entry)) {
       out.push(full);
     }
   }

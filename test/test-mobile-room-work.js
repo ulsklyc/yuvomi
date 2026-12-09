@@ -219,7 +219,7 @@ test('M2: ein Tipp auf einen Reiter blaettert zu dessen Spalte und markiert ihn'
 // M5 Kalender mobil
 // --------------------------------------------------------------------------
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const calendarCss = css('calendar.css');
 
 test('M5: der Kopf traegt ein Ansichtsmenue mit genau einer gewaehlten Ansicht', () => {

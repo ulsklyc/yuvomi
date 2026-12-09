@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createStartHandoff } from '../public/utils/start-handoff.js';
 import { isPrecachedSource } from './dist-build.js';
+import { overviewBuildSource, healthSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
@@ -185,16 +186,17 @@ test('syncPreferencesOnce runs its three requests side by side and navigate wait
 });
 
 test('the dashboard takes the preferences of the start instead of asking again', () => {
-  const dashboard = read('../public/pages/dashboard.js');
-  assert.match(dashboard, /\(window\.yuvomi\?\.takeStartPreferences\?\.\(\) \?\? api\.get\('\/preferences'\)\)\.catch/);
+  const dashboard = overviewBuildSource();
+  assert.match(dashboard, /\(takeStartPreferences\(\) \?\? api\.get\('\/preferences'\)\)\.catch/);
   assert.match(read('../public/router.js'), /takeStartPreferences: \(\) => startHandoff\.takePreferences\(\),/);
 });
 
 // R24 S12 (Critique G5-Gesundheit-P3-8): /health als erste Seite fragte
 // `/preferences` ein zweites Mal - 21 Anfragen je Einstieg, eine davon doppelt.
 test('health takes the preferences of the start instead of asking again', () => {
-  const health = read('../public/pages/health.js');
-  assert.match(health, /await \(window\.yuvomi\?\.takeStartPreferences\?\.\(\) \?\? api\.get\('\/preferences'\)\)/);
+  const health = healthSource();
+  assert.match(health, /await \(takeStartPreferences\(\) \?\? api\.get\('\/preferences'\)\)/);
+  assert.match(health, /import \{ takeStartPreferences \} from '\/shell\/navigation\.ts';/, 'the page takes it from the shell, not from window.yuvomi');
 });
 
 test('the handoff module ships with the shell', () => {

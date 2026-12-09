@@ -59,7 +59,7 @@ function addDays(key, days) {
 
 /**
  * Der Vorlauf steht hier als Zahl, nicht als Import: public/utils/pantry-status.js
- * importiert `/utils/date.js` als Browser-Wurzelpfad und laesst sich in Node
+ * importiert `/shared/date.js` als Browser-Wurzelpfad und laesst sich in Node
  * nicht laden. Diese Suite prueft deshalb den konkreten Wert; dass Client und
  * Server DIESELBE Zahl meinen, haelt der Guard in test/test-frontend-audit.js
  * ("der Vorlauf der Ablauferinnerung ist die Schwelle des Chips") zusammen.

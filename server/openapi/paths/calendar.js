@@ -1,5 +1,6 @@
 import { op, jsonBody, idParam, stringPathParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { VALID_SOURCES } from '../../services/calendar-fields.js';
+import { TEXT, accepting } from '../lenient-query.js';
 
 const apiError = (description) => ({
   description,
@@ -77,6 +78,14 @@ const RECURRENCE_ID_PARAM = 'Original occurrence, as the calendar reads return i
   + 'series with its earlier meaning; when it matches two occurrences (the night of a clock change) the answer '
   + 'is 409 with reason `ambiguous_recurrence_id`.';
 const AMBIGUOUS_RECURRENCE_ID = apiError('A date-only recurrence_id matches two occurrences (reason `ambiguous_recurrence_id`); send the exact recurrence_id');
+// #2946: an attachment uploaded while the document storage settings changed.
+const STORAGE_CHANGED_TEXT = 'the document storage settings changed while an attachment was uploaded (`storage_code` `DOCUMENT_STORAGE_CONFIG_CHANGED`); nothing is saved, the uploaded file is removed again and the request may be sent again';
+// #2956: linked replacements need their own attachment copies, and the series
+// kept changing while they were uploaded.
+const SERIES_CHANGED_TEXT = 'the series changed several times while the attachment copies for its linked replacements were uploaded (reason `calendar_series_changed`); nothing is saved, the copies are removed again and the request may be sent again';
+const SERIES_CHANGED_REASON = '`calendar_series_changed` (409, the series changed several times while attachment copies were uploaded; nothing is saved, the request may be sent again)';
+// #2956: the series is looked up again after an attachment upload.
+const SERIES_NOT_FOUND_AFTER_UPLOAD = apiError('Calendar series not found (reason `calendar_series_not_found`), also when it was deleted or made invisible to the caller while an attachment was uploaded; nothing is saved and the uploaded file is removed again');
 
 /**
  * Gilt fuer POST und PUT gleich (#1364), deshalb einmal: ein Offset wird
@@ -129,15 +138,16 @@ const EVENT_LIST_PARAMS = [
   dayParam('from', '`YYYY-MM-DD`, first day of the range. Defaults to the first day of the current month in the household.'),
   dayParam('to', '`YYYY-MM-DD`, last day of the range. Defaults to the last day of the current month in the household.'),
   { name: 'assigned_to', in: 'query', required: false, schema: { type: 'integer', minimum: 1 }, description: 'Only events this member is assigned to.' },
-  // No `enum` (#2810): the description promises that another value is
-  // ignored, and validateRequest() would turn it into a 400.
-  { name: 'source', in: 'query', required: false, schema: { type: 'string' }, description: `Only events with this \`external_source\`: ${VALID_SOURCES.map((s) => `\`${s}\``).join(', ')}. Any other value is ignored, \`caldav\` included.` },
+  // The enum is documentation only (#3035): the description promises that
+  // another value is ignored, so validateRequest() checks `x-accepts`.
+  accepting({ name: 'source', in: 'query', required: false, schema: { type: 'string', enum: [...VALID_SOURCES] }, description: `Only events with this \`external_source\`: ${VALID_SOURCES.map((s) => `\`${s}\``).join(', ')}. Any other value is ignored, \`caldav\` included.` }, TEXT),
 ];
 
 const EVENT_LIST_SHAPE = ' A series comes as one row per occurrence in the range, all with the `id` of the series; `series_id` and `recurrence_id` tell them apart.';
 
-export function calendarPaths() {
-  return withCaseReasons('calendar', CASE_REASONS, {
+/** `/api/v1/calendar` to `/api/v1/calendar/holidays`. */
+function calendarEventListPaths() {
+  return {
     '/api/v1/calendar': {
       get: op({
         summary: 'List calendar events',
@@ -170,6 +180,7 @@ export function calendarPaths() {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: apiError('A new attachment without write access to the Documents module.'),
+          409: apiError(`The ${STORAGE_CHANGED_TEXT}`),
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -180,9 +191,13 @@ export function calendarPaths() {
         operationId: 'listUpcomingCalendarEvents',
         tag: 'Calendar',
         description: 'The next events from now on, looking 90 days ahead, oldest first.' + EVENT_LIST_SHAPE + ' Without `from` and `to`, unlike `GET /calendar`, and without `creator_name`.',
-        // No `maximum` (#2810): a larger value is cut to 20, as the
-        // description promises, not refused.
-        params: [{ name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, default: 5 }, description: 'How many events, 5 by default. At most 20; a larger value is cut to 20 without an error.' }],
+        // The `maximum` is documentation only (#3035): a larger value is cut
+        // to 20 (server/routes/calendar/read.js), as the description promises,
+        // not refused.
+        params: [accepting(
+          { name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 20, default: 5 }, description: 'How many events, 5 by default. At most 20; a larger value is cut to 20 without an error.' },
+          { type: 'integer', minimum: 1, default: 5 },
+        )],
         responses: answers({
           200: {
             description: 'Upcoming calendar events',
@@ -210,6 +225,12 @@ export function calendarPaths() {
         ],
       })),
     },
+  };
+}
+
+/** `/api/v1/calendar/google/auth` to `/api/v1/calendar/subscriptions/{id}/sync`. */
+function calendarConnectedSourcePaths() {
+  return {
     '/api/v1/calendar/google/auth': { get: op({ summary: 'Start Google Calendar OAuth', tag: 'Calendar', admin: true, responses: plain({ ...REDIRECT_TO_PROVIDER, 503: apiError('Google Calendar is not configured, a backup is being restored, or the sign-in could not be started.') }) }) },
     '/api/v1/calendar/google/callback': { get: op({ summary: 'Google Calendar OAuth callback', tag: 'Calendar', description: 'Where Google sends the browser back after the consent screen.' + CALLBACK_QUERY, responses: plain({ ...CALLBACK_REDIRECT, 400: NO_AUTHORIZATION_CODE, 503: RESTORING }) }) },
     '/api/v1/calendar/google/sync': { post: op({ summary: 'Run Google Calendar sync', tag: 'Calendar', admin: true, stateChanging: true, description: 'When Google no longer accepts the stored sign-in (`invalid_grant`), the answer is `409` with reason `google_reauth_required`, and syncing pauses until the account is connected again (#2019).', responses: plain({ ...OK, 409: PROVIDER_CONFLICT, 502: REMOTE_REFUSED }) }) },
@@ -244,6 +265,12 @@ export function calendarPaths() {
     '/api/v1/calendar/subscriptions/{id}/sync': {
       post: op({ summary: 'Sync ICS subscription', tag: 'Calendar', params: [idParam()], stateChanging: true, responses: answers({ ...OK, 403: SUBSCRIPTION_NOT_YOURS, 404: SUBSCRIPTION_NOT_FOUND }), description: 'A feed that does not deliver answers `400` with its `reason` (`calendar_ics_http_status`, `calendar_ics_too_large`, `calendar_ics_private_address`, ...) instead of `200` (#2566). Scheduled runs keep skipping such a feed silently.' }),
     },
+  };
+}
+
+/** `/api/v1/calendar/import` to `/api/v1/calendar/feed/regenerate`. */
+function calendarImportAndFeedPaths() {
+  return {
     '/api/v1/calendar/import': {
       post: op({
         summary: 'Import events from an ICS file or shared calendar feed as editable local events',
@@ -265,6 +292,12 @@ export function calendarPaths() {
     '/api/v1/calendar/feed/regenerate': {
       post: op({ summary: 'Regenerate personal ICS export feed token', tag: 'Calendar', stateChanging: true }),
     },
+  };
+}
+
+/** `/api/v1/calendar/calendars` to `/api/v1/calendar/sync-targets`. */
+function calendarLocalCalendarPaths() {
+  return {
     '/api/v1/calendar/calendars': {
       get: op({
         summary: 'List local calendars',
@@ -345,9 +378,9 @@ export function calendarPaths() {
         requestBody: jsonBody('#/components/schemas/LocalCalendarUpdateInput'),
       }),
       delete: op({
-        summary: 'Delete local calendar and reassign events to the default calendar',
+        summary: 'Delete local calendar, moving or deleting its events',
         tag: 'Calendar',
-        description: 'Requires calendar write access. An active feed link also requires admin access: otherwise 403 with `reason: calendar_feed_admin_only`. An unknown calendar returns 404 with `reason: calendar_calendar_not_found`.',
+        description: 'Requires calendar write access. An active feed link also requires admin access: otherwise 403 with `reason: calendar_feed_admin_only`. An unknown calendar returns 404 with `reason: calendar_calendar_not_found`. With no body, or `mode: "move"`, the calendar\'s events move to `target_calendar_id` (the default calendar when omitted); `mode: "delete"` removes the events the caller could delete one by one (visible to them, and their own unless they hold `calendar_edit_others`; an occurrence override follows its series); every other event moves to the default calendar. `target_calendar_id` equal to the calendar being deleted, or naming a calendar that does not exist, returns 400 with `reason: calendar_move_target_same` or `calendar_selected_calendar_not_found`.',
         params: [idParam()],
         stateChanging: true,
         responses: {
@@ -357,6 +390,15 @@ export function calendarPaths() {
           403: { $ref: '#/components/responses/Forbidden' },
           404: apiError('Local calendar not found.'),
           500: { $ref: '#/components/responses/InternalServerError' },
+        },
+        requestBody: {
+          required: false,
+          description: 'Optional - omit for the previous behaviour (move to the default calendar).',
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/LocalCalendarDeleteInput' },
+            },
+          },
         },
       }),
     },
@@ -373,6 +415,12 @@ export function calendarPaths() {
         description: 'Available to every authenticated user (#618). Returns `{ data: { google: [{ id, summary, defaultAssigneeUserIds, defaultAssigneeUserId }], caldav: [{ accountId, accountName, calendarUrl, calendarName, defaultAssigneeUserIds, defaultAssigneeUserId }], outlook: [{ accountId, accountName, calendarId, calendarName }] } }`, pre-filtered to enabled and writable calendars (#1840: for CalDAV a calendar whose `current-user-privilege-set` grants neither `all`, `write` nor `bind` is left out; a server that does not report privileges counts as writable). POST/PUT /calendar refuse such a calendar as a new `target_caldav_calendar_url` with 400; an event whose stored target became read-only later can still be edited with that target unchanged, and waits locally. `defaultAssigneeUserIds` are the default assignees set on that calendar (#459, #1897), in the order chosen; the event editor reads them backwards to pick the calendar whose people are exactly the people a new event is assigned to (#1060). `defaultAssigneeUserId` carries the person only when there is exactly one, otherwise null. Carries no credentials, server URLs, or usernames - account management stays admin-only. A provider that cannot be reached yields an empty list instead of failing the request.',
       }),
     },
+  };
+}
+
+/** `/api/v1/calendar/caldav/accounts` to `/api/v1/calendar/caldav/reminders/status`. */
+function calendarCaldavPaths() {
+  return {
     '/api/v1/calendar/caldav/accounts': {
       get: op({ summary: 'List CalDAV accounts', tag: 'Calendar', admin: true }),
       post: op({ summary: 'Create CalDAV account', tag: 'Calendar', admin: true, stateChanging: true, requestBody: jsonBody('#/components/schemas/CaldavAccountCreateInput'), description: 'Response: { data: { accountId, calendars } }.', responses: answers({ ...OK, 409: apiError('An account with this URL and username is already connected (reason `caldav_account_exists`).'), 502: REMOTE_REFUSED }) }),
@@ -424,6 +472,12 @@ export function calendarPaths() {
     '/api/v1/calendar/caldav/reminders/status': {
       get: op({ summary: 'Get CalDAV reminders sync status', tag: 'Calendar' }),
     },
+  };
+}
+
+/** `/api/v1/calendar/outlook/auth` to `/api/v1/calendar/outlook/status`. */
+function calendarOutlookPaths() {
+  return {
     '/api/v1/calendar/outlook/auth': { get: op({ summary: 'Start Outlook (Microsoft) OAuth', tag: 'Calendar', admin: true, responses: plain({ ...REDIRECT_TO_PROVIDER, 503: apiError('Outlook is not configured (reason `outlook_not_configured`), a backup is being restored, or the sign-in could not be started.') }) }) },
     '/api/v1/calendar/outlook/callback': { get: op({ summary: 'Outlook OAuth callback', tag: 'Calendar', description: 'Where Microsoft sends the browser back after the consent screen.' + CALLBACK_QUERY, responses: plain({ ...CALLBACK_REDIRECT, 400: NO_AUTHORIZATION_CODE, 503: RESTORING }) }) },
     '/api/v1/calendar/outlook/accounts': {
@@ -458,6 +512,12 @@ export function calendarPaths() {
     '/api/v1/calendar/outlook/status': {
       get: op({ summary: 'Get Outlook push status', tag: 'Calendar' }),
     },
+  };
+}
+
+/** `/api/v1/calendar/{seriesId}/occurrences/{recurrenceId}` to `/api/v1/calendar/{id}/exceptions`. */
+function calendarEventPaths() {
+  return {
     '/api/v1/calendar/{seriesId}/occurrences/{recurrenceId}': {
       put: op({
         summary: 'Update one recurring calendar occurrence',
@@ -477,8 +537,8 @@ export function calendarPaths() {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
-          404: apiError('Calendar series not found'),
-          409: AMBIGUOUS_RECURRENCE_ID,
+          404: SERIES_NOT_FOUND_AFTER_UPLOAD,
+          409: apiError(`A date-only recurrence_id matches two occurrences (reason \`ambiguous_recurrence_id\`; send the exact recurrence_id), or ${STORAGE_CHANGED_TEXT}`),
           500: { $ref: '#/components/responses/InternalServerError' },
         },
       }),
@@ -525,9 +585,9 @@ export function calendarPaths() {
           400: { $ref: '#/components/responses/BadRequest' },
           401: { $ref: '#/components/responses/Unauthorized' },
           403: { $ref: '#/components/responses/Forbidden' },
-          404: apiError('Calendar series not found'),
+          404: SERIES_NOT_FOUND_AFTER_UPLOAD,
           409: {
-            description: 'Linked occurrence replacements require exact-count orphan confirmation, or a date-only recurrence_id matches two occurrences (reason `ambiguous_recurrence_id`)',
+            description: `Linked occurrence replacements require exact-count orphan confirmation, or a date-only recurrence_id matches two occurrences (reason \`ambiguous_recurrence_id\`), or ${STORAGE_CHANGED_TEXT}, or ${SERIES_CHANGED_TEXT}`,
             content: { 'application/json': { schema: { $ref: '#/components/schemas/CalendarOverrideOrphanConflict' } } },
           },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -588,7 +648,7 @@ export function calendarPaths() {
           403: apiError('A new attachment without write access to the Documents module, or a change to an attachment whose document the caller cannot read.'),
           404: { description: 'Calendar event not found' },
           409: {
-            description: 'Linked occurrence replacements require exact-count orphan confirmation',
+            description: `Linked occurrence replacements require exact-count orphan confirmation, or ${STORAGE_CHANGED_TEXT}, or ${SERIES_CHANGED_TEXT}`,
             content: { 'application/json': { schema: { $ref: '#/components/schemas/CalendarOverrideOrphanConflict' } } },
           },
           500: { $ref: '#/components/responses/InternalServerError' },
@@ -617,6 +677,12 @@ export function calendarPaths() {
     '/api/v1/calendar/{id}/exceptions': {
       post: op({ summary: 'Exclude a single occurrence of a recurring event (EXDATE)', tag: 'Calendar', params: [idParam()], stateChanging: true, requestBody: jsonBody('#/components/schemas/CalendarExceptionInput'), responses: answers({ 201: { description: 'Occurrence excluded' }, 403: FORBIDDEN, 404: EVENT_NOT_FOUND, 409: AMBIGUOUS_RECURRENCE_ID }), description: 'Body: { recurrence_id } - the occurrence as the calendar reads return it (see the `recurrenceId` path parameter of the occurrence routes for the three forms). The former body { date: `YYYY-MM-DD` } is still accepted with its earlier meaning. The exact key of the matched occurrence is stored and returned as `exception_date` and `recurrence_id`. A key that names no occurrence of the series answers 400 with reason `invalid_recurrence_id`; a date that matches two occurrences (the night of a clock change) answers 409 with reason `ambiguous_recurrence_id`. Up to v2.78.0 any well-formed date was stored unchecked.' }),
     },
+  };
+}
+
+/** `/api/v1/calendar/external-calendars` to `/api/v1/calendar/external-calendars/default-assignee-backfill`. */
+function calendarExternalCalendarPaths() {
+  return {
     '/api/v1/calendar/external-calendars': {
       patch: op({ summary: 'Set the default assignees of an external calendar', tag: 'Calendar', admin: true, stateChanging: true, requestBody: jsonBody('#/components/schemas/ExternalCalendarAssigneesInput'), responses: answers({ ...OK, 404: apiError('The calendar is neither synced nor offered by its account: `This calendar has not been synced yet.`') }), description: 'Body: { source, external_id, default_assignee_user_ids } - or the earlier form `default_assignee_user_id` with one person or null. One of the two is required (400 when both are missing); `[]` or `null` clears the set. Response: { data: { source, external_id, default_assignee_user_ids, default_assignee_user_id } }, the single field carrying the first person. Events arriving from that calendar are assigned to these members (#1897), the first one primary. An event moved to another calendar of the same account follows to that calendar\'s people while its assignment is still exactly the people of the calendar it came from. Without it the first batch of a newly enabled calendar came in unassigned and had to be filled in by hand (#730). The sync only refreshes name and colour on conflict, so the assignment set here stays.' }),
     },
@@ -624,6 +690,19 @@ export function calendarPaths() {
       get: op({ summary: 'Count imported events a default-assignee backfill would fill', tag: 'Calendar', admin: true, params: [{ name: 'moved_after', in: 'query', required: false, schema: { type: 'string' }, description: 'The `moved_next` of the previous page. A value that is no such cursor answers 400 from the route.' }], responses: answers(OK), description: 'Query: `moved_after` (optional) - the `moved_next` of the previous page. Response: { data: { count, token, moved, moved_total, moved_offset, moved_next } }. `count` counts already imported events from calendars of every account that carry a default assignee and are not assigned to anyone yet (#1154). `token` fingerprints exactly that set - which events, and which person each would get - and is meant to be sent back as `expected_token` (#1171). `moved` lists, one entry per event, events whose assignees are still exactly the untouched default assignees of another calendar of the same account (same provider; for CalDAV the same account), in a calendar with different default assignees, never edited in Yuvomi and not pushed out (#1307): { event_id, title, start_datetime, all_day, calendar_name, from_user_ids, from_names, to_user_ids, to_names, from_user_id, from_name, to_user_id, to_name } - the single fields carry the first person and all names joined (#1897). Only events the requesting admin may see under the calendar visibility rule are listed, counted or changed (no admin bypass, as everywhere in the calendar); `count` and `token` only count and name no event, as before. The list comes in pages of at most 5000 entries, oldest start first: `moved_total` counts all, `moved_offset` those before this page, and `moved_next` is the cursor for the next page (null on the last), so a page left entirely unticked does not hide the ones after it. Such an event may have been moved between calendars before the move started carrying the assignment along, or it may sit in a calendar whose default assignee was changed later; the data cannot tell the two apart, so these events are not part of `count` and change only when picked one by one.' }),
       post: op({ summary: 'Apply default assignees to already imported events', tag: 'Calendar', admin: true, stateChanging: true, requestBody: jsonBody('#/components/schemas/DefaultAssigneeBackfillInput'), responses: answers({ ...OK, 409: apiError('The candidates changed since they were counted; `data` carries the new count, token and first page.') }), description: 'Body: { expected_count, expected_token?, moves? } - the count and the token the confirmation was based on; when the candidate set changed since, the call answers 409 with { data: { count, token, moved, moved_total, moved_offset, moved_next } } (the first page) and changes nothing. With `expected_token` a change of the same size is caught as well (an event assigned by hand while a new import takes its place, or a calendar switched to another person); without it only the count is compared (#1171). `moves` is the list of `moved` entries the admin picked, each as { event_id, from_user_ids, to_user_ids } exactly as listed (the earlier form { event_id, from_user_id, to_user_id } still works for one person), each event at most once and at most 5000 entries, as many as the preview lists; a longer list answers 400 with a message naming the limit (#1307); each entry is checked on its own against the same rule and visibility as the preview, without loading the list and without needing a page, and an entry that does not match that way also answers 409. Without `moves` no existing assignment is changed. Only the confirmed candidate list and the picked moves are processed, each event re-checked when written, so `assigned` can be lower than expected if events changed in the meantime. Response: { data: { assigned } }. Runs in batches so a long history does not block other requests; inherited reminders whose time has passed are marked dismissed. A default assignee only reaches events imported after it was set. This one-off action assigns it to the events already imported from that calendar, across all accounts, but only where an event is not assigned to anyone yet: an assignment made by hand is left alone (#1154). It cannot tell a never-assigned event from one whose assignment was removed by hand. ICS subscriptions are not included.' }),
     },
+  };
+}
+
+export function calendarPaths() {
+  return withCaseReasons('calendar', CASE_REASONS, {
+    ...calendarEventListPaths(),
+    ...calendarConnectedSourcePaths(),
+    ...calendarImportAndFeedPaths(),
+    ...calendarLocalCalendarPaths(),
+    ...calendarCaldavPaths(),
+    ...calendarOutlookPaths(),
+    ...calendarEventPaths(),
+    ...calendarExternalCalendarPaths(),
   });
 }
 
@@ -699,7 +778,7 @@ const CASE_REASONS = {
     get: `${OUTLOOK_NOT_CONFIGURED}, ${OUTLOOK_ACCOUNT_GONE}, ${OUTLOOK_REAUTH}; ${REMOTE_FAILURE}`,
   },
   '/api/v1/calendar/caldav/accounts/{id}': {
-    put: `${CALDAV_ACCOUNT_GONE}; ${REMOTE_FAILURE}`,
+    put: `${CALDAV_ACCOUNT_GONE}, \`caldav_account_changed\` (409, the account changed during each of three connection tests; nothing is saved, the request may be sent again); ${REMOTE_FAILURE}`,
     delete: CALDAV_ACCOUNT_GONE,
   },
   '/api/v1/calendar/caldav/accounts/{id}/calendars': {
@@ -722,7 +801,7 @@ const CASE_REASONS = {
   '/api/v1/calendar': { post: `${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}` },
   '/api/v1/calendar/{id}': {
     get: EVENT_GONE,
-    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}`,
+    put: `${NOT_OWNER}, ${EVENT_GONE}, ${SELECTED_CALENDAR_GONE}, ${SERIES_CASES}, ${SERIES_CHANGED_REASON}`,
     delete: `${NOT_OWNER}, ${EVENT_GONE}`,
   },
   '/api/v1/calendar/{seriesId}/occurrences/{recurrenceId}': {
@@ -731,7 +810,8 @@ const CASE_REASONS = {
   },
   '/api/v1/calendar/{seriesId}/occurrences/{recurrenceId}/following': {
     put: `${NOT_OWNER}, ${SERIES_GONE}, ${SELECTED_CALENDAR_GONE}, `
-      + '`empty_successor_series` (400, the successor series has no occurrence on or after its start date)',
+      + '`empty_successor_series` (400, the successor series has no occurrence on or after its start date), '
+      + SERIES_CHANGED_REASON,
     delete: `${NOT_OWNER}, ${SERIES_GONE}`,
   },
   '/api/v1/calendar/{id}/reset': { post: EVENT_GONE },

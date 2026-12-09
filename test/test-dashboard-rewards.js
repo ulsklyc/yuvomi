@@ -19,10 +19,12 @@
  * Ausfuehren: node --test test/test-dashboard-rewards.js
  */
 import { test } from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'dashboard-rewards-test-secret';
@@ -31,11 +33,12 @@ register('./test-browser-loader.mjs', import.meta.url);
 
 const { get } = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
-const { __test } = await import('../public/pages/dashboard.js');
+const { __test } = await import('../public/pages/dashboard/index.ts');
 const { selectMetricTiles } = __test;
 // Die Stub-Uebersetzung liefert `key{"a":1}`; im Markup steht das durch esc()
 // als `&quot;`. Gelesen wird der Text, den ein Mensch saehe.
-const renderRewardsWidget = (...args) => __test.renderRewardsWidget(...args)
+/** @type {(...args: Parameters<typeof __test.renderRewardsWidget>) => string} */
+const renderRewardsWidget = (...args) => markupOf(__test.renderRewardsWidget(...args))
   .replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 // --------------------------------------------------------------------------
@@ -133,10 +136,10 @@ function progressValue(html) {
 }
 
 test('Kind: sieht den eigenen Stand und keine Geschwister, keine Plaetze', () => {
-  const html = renderRewardsWidget({
+  const html = markupOf(renderRewardsWidget({
     view: 'self', me: 7, standings: [emma(45), leo(60)], catalog: [KINO],
     recent: [{ delta: 10, reason: 'Zimmer', type: 'earn', created_at: '2026-09-21T08:00:00Z' }],
-  }, '1x2');
+  }, '1x2'));
   assert.doesNotMatch(html, /Leo/, 'ein Geschwisterkind taucht in der Kind-Sicht nicht auf');
   assert.doesNotMatch(html, /__rank/, 'kein Rang-Element');
   assert.match(html, /rewards\.remainingToReward\{"points":"15","reward":"Kinoabend"\}/, 'noch 15 bis Kinoabend');
@@ -146,21 +149,21 @@ test('Kind: sieht den eigenen Stand und keine Geschwister, keine Plaetze', () =>
 
 test('Kind: zuletzt verdient liest sich rueckwaerts - heute, gestern, sonst ohne Jahr', () => {
   const now = new Date();
-  const html = renderRewardsWidget({
+  const html = markupOf(renderRewardsWidget({
     view: 'self', me: 7, standings: [emma(45)], catalog: [KINO],
     recent: [
       { delta: 5, reason: 'Heute', type: 'earn', created_at: now.toISOString() },
       { delta: 5, reason: 'Gestern', type: 'earn', created_at: new Date(now.getTime() - 86_400_000).toISOString() },
     ],
-  }, '1x2');
+  }, '1x2'));
   const whens = [...html.matchAll(/rewards-recent__when">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(whens, ['common.today', 'common.yesterday']);
 });
 
 test('Eltern: alle Kinder ohne Platzierungsnummer, nach Namen, dazu die offenen Freigaben', () => {
-  const html = renderRewardsWidget({
+  const html = markupOf(renderRewardsWidget({
     view: 'approver', me: 1, standings: [leo(60), emma(30)], catalog: [KINO], pending: 2,
-  }, '1x2');
+  }, '1x2'));
   assert.doesNotMatch(html, /__rank/, 'keine Rangziffer');
   assert.doesNotMatch(html, /--leader/, 'kein hervorgehobener Spitzenreiter');
   assert.ok(html.indexOf('Emma') < html.indexOf('Leo'), 'nebeneinander nach Namen, nicht nach Punkten');
@@ -173,21 +176,21 @@ test('Eltern: alle Kinder ohne Platzierungsnummer, nach Namen, dazu die offenen 
 test('offene Geld-Anfragen (#1734) zaehlen im Hinweis mit, obwohl der Server sie getrennt fuehrt', () => {
   // `pending` bleibt in der Antwort die Zahl der Praemien-Anfragen (zugesagte
   // API), `moneyPending` steht daneben. Die Kachel sagt, wie viele warten.
-  const eltern = renderRewardsWidget({
+  const eltern = markupOf(renderRewardsWidget({
     view: 'approver', me: 1, standings: [leo(60), emma(30)], catalog: [KINO], pending: 2, moneyPending: 3,
-  }, '1x2');
+  }, '1x2'));
   assert.match(eltern, /dashboard\.rewardsPending\{"count":5\}/);
-  const nurGeld = renderRewardsWidget({
+  const nurGeld = markupOf(renderRewardsWidget({
     view: 'approver', me: 1, standings: [leo(60), emma(30)], catalog: [KINO], pending: 0, moneyPending: 1,
-  }, '1x2');
+  }, '1x2'));
   assert.match(nurGeld, /dashboard\.rewardsPending\{"count":1\}/, 'eine Abhebung allein ist ein Grund, hinzusehen');
-  const kind = renderRewardsWidget({
+  const kind = markupOf(renderRewardsWidget({
     view: 'self', me: 7, standings: [emma(30)], catalog: [KINO], pending: 0, moneyPending: 1, recent: [],
-  }, '1x2');
+  }, '1x2'));
   assert.match(kind, /dashboard\.rewardsOwnPending\{"count":1\}/);
-  const wand = renderRewardsWidget({
+  const wand = markupOf(renderRewardsWidget({
     view: 'family', me: 99, standings: [emma(30), leo(60)], catalog: [KINO], pending: 0, moneyPending: 4,
-  }, '1x2');
+  }, '1x2'));
   assert.doesNotMatch(wand, /rewardsPending/, 'und wer nicht freigibt, bekommt auch dafuer keinen Zaehler');
 });
 
@@ -203,16 +206,16 @@ test('das Heute-Blatt nennt offene Geld-Anfragen mit, und weiter nur fuer den, d
 });
 
 test('Familie (Wand, Grosseltern): alle Kinder, aber kein Freigabe-Hinweis', () => {
-  const html = renderRewardsWidget({
+  const html = markupOf(renderRewardsWidget({
     view: 'family', me: 99, standings: [emma(30), leo(60)], catalog: [KINO], pending: 3,
-  }, '1x2');
+  }, '1x2'));
   assert.match(html, /Emma/);
   assert.match(html, /Leo/);
   assert.doesNotMatch(html, /rewardsPending/, 'wer nicht freigibt, bekommt keinen Freigabe-Zaehler');
 });
 
 test('Fortschritt: kein Ziel, Ziel erreicht, 0 Punkte, vergriffene Praemie', () => {
-  const self = (balance, catalog) => renderRewardsWidget({ view: 'self', me: 7, standings: [emma(balance)], catalog }, '1x1');
+  const self = (balance, catalog) => markupOf(renderRewardsWidget({ view: 'self', me: 7, standings: [emma(balance)], catalog }, '1x1'));
 
   const none = self(30, []);
   assert.equal(progressValue(none), null, 'ohne Praemie gibt es keinen Balken');
@@ -235,23 +238,23 @@ test('Fortschritt: kein Ziel, Ziel erreicht, 0 Punkte, vergriffene Praemie', () 
 });
 
 test('Ein einziges Mitglied: die eigene Zeile wird zur eigenen Sicht, eine fremde bleibt benannt', () => {
-  const soloSelf = renderRewardsWidget({
+  const soloSelf = markupOf(renderRewardsWidget({
     view: 'approver', me: 7, standings: [emma(45)], catalog: [KINO], pending: 0,
     recent: [{ delta: 5, reason: 'Blumen giessen', type: 'earn', created_at: '2026-09-21T08:00:00Z' }],
-  }, '1x2');
+  }, '1x2'));
   assert.equal(progressValue(soloSelf), 75);
   assert.match(soloSelf, /Blumen giessen/, 'wer allein sammelt und freigibt, sieht die eigene Sicht');
 
-  const oneKid = renderRewardsWidget({
+  const oneKid = markupOf(renderRewardsWidget({
     view: 'approver', me: 1, standings: [leo(15)], catalog: [KINO], pending: 0,
-  }, '1x1');
+  }, '1x1'));
   assert.match(oneKid, /Leo/, 'das eine Kind bleibt mit Namen stehen');
   assert.equal(progressValue(oneKid), 25);
 });
 
 test('Groessen: die Kachel entscheidet, wie viel davon steht', () => {
   const recent = [1, 2, 3].map((n) => ({ delta: n, reason: `R${n}`, type: 'earn', created_at: '2026-09-01T08:00:00Z' }));
-  const kid = (size) => renderRewardsWidget({ view: 'self', me: 7, standings: [emma(45)], catalog: [KINO], recent }, size);
+  const kid = (size) => markupOf(renderRewardsWidget({ view: 'self', me: 7, standings: [emma(45)], catalog: [KINO], recent }, size));
   // Gezaehlt wird, was ohne Streckung steht.
   const rowsOf = (html) => (html.match(/<li class="rewards-recent__row"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
   const fillRowsOf = (html) => (html.match(/<li class="rewards-recent__row" data-fill-row>/g) || []).length;
@@ -273,7 +276,7 @@ test('Groessen: die Kachel entscheidet, wie viel davon steht', () => {
   assert.equal(progressValue(kid('1x1')), 75, 'der Balken bleibt auf jeder Groesse');
 
   const kids = ['Anna', 'Ben', 'Carla'].map((name, i) => ({ id: 20 + i, display_name: name, balance: 10 }));
-  const parent = (size) => renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [KINO], pending: 1 }, size);
+  const parent = (size) => markupOf(renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [KINO], pending: 1 }, size));
   const short = parent('1x1');
   const members = (html) => (html.match(/<li class="list-row rewards-member"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
   assert.equal(members(short), 2);
@@ -299,12 +302,12 @@ test('Groessen: die Kachel entscheidet, wie viel davon steht', () => {
 });
 
 test('Leerzustand: ein Kind bekommt keinen Knopf, den es nicht benutzen darf', () => {
-  const kid = renderRewardsWidget({ view: 'self', me: 7, standings: [], catalog: [] }, '1x1');
+  const kid = markupOf(renderRewardsWidget({ view: 'self', me: 7, standings: [], catalog: [] }, '1x1'));
   assert.match(kid, /dashboard\.noRewards/);
   // Seit DW p7 traegt die Aktion der ruhigen Zeile nur das Verb ("Hinzufuegen"),
   // der Satz daneben nennt das Objekt - erkannt wird sie an ihrem Ziel.
   assert.doesNotMatch(kid, /card-empty-row__action/, 'Praemien anlegen ist Elternsache');
-  const parent = renderRewardsWidget({ view: 'approver', me: 1, standings: [], catalog: [] }, '1x1');
+  const parent = markupOf(renderRewardsWidget({ view: 'approver', me: 1, standings: [], catalog: [] }, '1x1'));
   assert.match(parent, /<button type="button" class="btn btn--secondary btn--sm card-empty-row__action"[^>]*data-route="\/rewards"/);
 });
 
@@ -312,7 +315,7 @@ test('Kennzahlkachel: das Kind sieht den eigenen Stand, niemand einen Spitzenrei
   global.window = { yuvomi: null };
   // Eine Kachelreihe braucht mindestens zwei Kacheln - die Notiz ist die zweite
   // (der Saldo steht seit R21 nicht mehr in der Reihe).
-  const base = { birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} };
+  const base = /** @type {Parameters<typeof selectMetricTiles>[0]} */ (/** @type {unknown} */ ({ birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} }));
   const kidTile = selectMetricTiles({
     ...base, rewards: { view: 'self', me: 7, standings: [emma(45)], catalog: [KINO] },
   }, 'EUR', new Set()).find((tile) => tile.id === 'rewards');
@@ -329,8 +332,8 @@ test('Kennzahlkachel: das Kind sieht den eigenen Stand, niemand einen Spitzenrei
 
 test('Kennzahlkachel: offene Geld-Anfragen zaehlen mit - aber nur fuer den, der freigibt', () => {
   global.window = { yuvomi: null };
-  const base = { birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} };
-  const tile = (rewards) => selectMetricTiles({ ...base, rewards }, 'EUR', new Set()).find((t) => t.id === 'rewards');
+  const base = /** @type {Parameters<typeof selectMetricTiles>[0]} */ (/** @type {unknown} */ ({ birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} }));
+  const tile = (rewards) => /** @type {ReturnType<typeof selectMetricTiles>[number]} */ (selectMetricTiles({ ...base, rewards }, 'EUR', new Set()).find((t) => t.id === 'rewards'));
   // Eltern: Praemien- und Geld-Anfragen zusammen, auch wenn nur Geld offen ist.
   const both = tile({ view: 'approver', me: 1, standings: [leo(60), emma(30)], catalog: [KINO], pending: 1, moneyPending: 2 });
   assert.match(both.value.replace(/&quot;/g, '"'), /dashboard\.rewardsPending\{"count":3\}/);
@@ -345,7 +348,7 @@ test('Kennzahlkachel: offene Geld-Anfragen zaehlen mit - aber nur fuer den, der 
 });
 
 test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINER Regel', () => {
-  const dash = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dash = pageSource('dashboard');
   assert.ok(/rewards:\s*\(size\)\s*=>\s*renderRewardsWidget\(data\.rewards \?\? \{\}, size\)/.test(dash),
     'widgetById reicht die Kachelgroesse nicht an das Belohnungen-Widget durch');
   const page = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
@@ -632,9 +635,9 @@ test('Server: auch nach dem Loeschen der Aufgabe bleibt die zurueckgenommene Gut
 
 test('Widget: ein Minus traegt seinen Satz, der Balken steht bei null (#1607)', () => {
   for (const [view, size] of [['self', '1x2'], ['approver', '2x2'], ['family', '2x2']]) {
-    const html = renderRewardsWidget({
+    const html = markupOf(renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({
       view, me: 7, standings: [emma(-50)], participantCount: 1, pending: 0, catalog: [KINO], recent: [],
-    }, size);
+    }), size));
     assert.doesNotMatch(html, /NaN|undefined/, `${view}: keine kaputte Zahl`);
     assert.equal(progressValue(html), 0, `${view}: der Balken steht bei null`);
     assert.match(html, /--rewards-progress:0[;"]/, `${view}: keine negative Breite`);
@@ -642,7 +645,7 @@ test('Widget: ein Minus traegt seinen Satz, der Balken steht bei null (#1607)', 
     assert.doesNotMatch(html, /remainingToReward/, `${view}: "noch 110 bis Kinoabend" erklaerte die Zahl nicht`);
   }
   // Auch ohne eine einzige Praemie: der Satz haengt nicht am Katalog.
-  const ohne = renderRewardsWidget({ view: 'self', me: 7, standings: [emma(-50)], catalog: [], recent: [] }, '1x2');
+  const ohne = markupOf(renderRewardsWidget({ view: 'self', me: 7, standings: [emma(-50)], catalog: [], recent: [] }, '1x2'));
   assert.match(ohne, /rewards\.balanceBelowZero/);
   assert.doesNotMatch(ohne, /rewards\.noRewardsYet/);
 });
@@ -696,7 +699,7 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
   const kids = [emma(-50), leo(15)];
   for (const size of ['1x1', '2x1']) {
     for (const view of ['approver', 'family']) {
-      const html = renderRewardsWidget({ view, me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }, size);
+      const html = markupOf(renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({ view, me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }), size));
       const sichtbar = html.match(/<p class="rewards-goal__label[^"]*"[^>]*>([^<]*)<\/p>/g) || [];
       assert.equal(sichtbar.length, 1, `${view} ${size}: genau eine sichtbare Zeile - Emmas, nicht Leos`);
       assert.match(sichtbar[0], /rewards-goal__label--compact/, `${view} ${size}: die kompakte Zeile`);
@@ -705,7 +708,7 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
       assert.match(html, /aria-valuetext="rewards\.balanceBelowZero"/, 'der ganze Satz bleibt in der Ansage');
       assert.equal(progressValue(html), 0);
       // Der leere Balken weicht der Kurzzeile sichtbar, bleibt aber fuer die Ansage im DOM.
-      const balken = html.match(/<div class="rewards-goal__track[^"]*"[^>]*>/g) || [];
+      const balken = html.match(/<div [^>]*class="rewards-goal__track[^"]*"[^>]*>/g) || [];
       assert.equal(balken.length, 2, `${view} ${size}: beide Balken stehen im DOM`);
       const emmas = balken.find((b) => /aria-valuetext="rewards\.balanceBelowZero"/.test(b));
       assert.match(emmas, /class="rewards-goal__track sr-only"/, `${view} ${size}: im Minus nicht sichtbar`);
@@ -716,7 +719,7 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
     }
   }
   // Hoch bleibt, wie es war: der ganze Satz, keine Kurzform.
-  const tall = renderRewardsWidget({ view: 'approver', me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }, '1x2');
+  const tall = markupOf(renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({ view: 'approver', me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }), '1x2'));
   assert.match(tall, /class="rewards-goal__label"[^>]*>rewards\.balanceBelowZero</);
   assert.doesNotMatch(tall, /balanceBelowZeroShort/);
   assert.doesNotMatch(tall, /sr-only/, 'hoch bleibt der Balken sichtbar');

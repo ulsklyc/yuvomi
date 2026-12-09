@@ -81,8 +81,8 @@ dedicated `podman-compose.yml` (SELinux `:Z` labels).
        of 5 MB; anything else is refused on the spot), automatic backups,
        off-site WebDAV backups (`WEBDAV_BACKUP_*`), and local-folder, WebDAV or
        Google Drive document storage. Everything that decides *where data lives*
-     - **Advanced** - Single Sign-On (OIDC, including whether SSO becomes the only
-       way in), the four home-network permissions
+     - **Advanced** - Single Sign-On (OIDC or Home Assistant via `HOMEASSISTANT_URL`,
+       including whether SSO becomes the only way in), the four home-network permissions
        (calendar subscriptions, recipe mirrors, waste collection feeds, WebDAV
        target - they lift the SSRF protection and are asked as one group), the calendar sync interval, live
        currency rates (`FIXER_API_KEY`) and the Web-Push contact (`VAPID_SUBJECT`).

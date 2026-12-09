@@ -1,6 +1,9 @@
 /**
  * Was eine installierte App aus den Antworten der Client-Operationen liest: die
- * Operationen, die Pflichtfelder und die Enum-Werte jeder 2xx-Antwort. Die Liste
+ * Operationen, die Pflichtfelder und die Enum-Werte jeder 2xx-Antwort, dazu die
+ * optionalen Felder. Die optionalen Felder braucht der Guard, um ein neues
+ * Pflichtfeld einzuordnen: unter einem Feld, das es schon gab, bricht es eine neue
+ * App gegen einen aelteren Server, unter einem neuen optionalen Feld nicht. Die Liste
  * liegt in `openapi-client-contract.json`, `test:openapi-client-contract` vergleicht
  * sie mit der Spec (DECISIONS 18, "Der Client-Vertrag waechst nur").
  *
@@ -44,6 +47,7 @@ function collect(schema, path, out, resolve, seen) {
   }
   if ('const' in node) out.enums.push(`${path} = ${JSON.stringify(node.const)}`);
   for (const name of node.required ?? []) out.required.push(`${path}.${name}`);
+  for (const name of Object.keys(node.properties ?? {})) out.fields.push(`${path}.${name}`);
 
   (node.allOf ?? []).forEach((part) => collect(part, path, out, resolve, seen));
   for (const key of ['oneOf', 'anyOf']) {
@@ -58,21 +62,27 @@ function collect(schema, path, out, resolve, seen) {
   }
 }
 
-/** Baut den Vertrag aus einer Spec: `{ "<METHOD> <Pfad>": { required, enums } }`. */
+/**
+ * Baut den Vertrag aus einer Spec: `{ "<METHOD> <Pfad>": { required, optional, enums } }`.
+ * `optional` sind die Felder, die keine Pflicht sind; ein Feld, das ein `allOf`-Teil
+ * beschreibt und ein anderer verlangt, ist Pflicht.
+ */
 export function buildClientContract(spec, operations = CLIENT_OPERATIONS) {
   const resolve = resolver(spec);
   const contract = {};
   for (const [method, path] of operations) {
     const operation = spec.paths[path]?.[method];
     if (!operation) continue;
-    const out = { required: [], enums: [] };
+    const out = { required: [], fields: [], enums: [] };
     for (const [status, response] of Object.entries(operation.responses ?? {})) {
       if (!/^2/.test(status)) continue;
       const schema = resolve(response)?.content?.['application/json']?.schema;
       if (schema) collect(schema, `response ${status}`, out, resolve, new Set());
     }
+    const required = new Set(out.required);
     contract[`${method.toUpperCase()} ${path}`] = {
-      required: [...new Set(out.required)].sort(),
+      required: [...required].sort(),
+      optional: [...new Set(out.fields)].filter((field) => !required.has(field)).sort(),
       enums: [...new Set(out.enums)].sort(),
     };
   }

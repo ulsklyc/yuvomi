@@ -71,7 +71,7 @@ function reset() {
     'shopping_items', 'shopping_lists', 'caldav_reminder_selection', 'caldav_accounts',
     'carddav_addressbook_selection', 'carddav_accounts', 'caldav_upload_attempts',
   ]) db.prepare(`DELETE FROM ${table}`).run();
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
   accountId = Number(db.prepare(`
     INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Fake', ?, 'u', 'p')
@@ -651,7 +651,7 @@ test('Apple-Kalender: ein abgelehnter Upload bleibt lokal', async () => {
   reset();
   const url = dav.addCollection('icloud', { name: 'iCloud' });
   dav.putObject(url, 'neighbour.ics', vevent('apple-neighbour@test', 'Nachbar'));
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   const id = Number(db.prepare(`
     INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, created_by, external_source)
     VALUES ('Hier angelegt', '2035-03-10T09:00', '2035-03-10T10:00', 0, 1, 'local')
@@ -670,7 +670,7 @@ test('Apple-Kalender: ein abgelehnter Upload bleibt lokal', async () => {
     await appleCalendar.sync();
     assert.equal(event(id).external_source, 'apple');
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 
@@ -946,7 +946,7 @@ test('Schranke: der Apple-Kalender bekommt je Lauf einen Versuch, nicht einen je
   reset();
   const url = dav.addCollection('icloud', { name: 'iCloud' });
   dav.putObject(url, 'neighbour.ics', vevent('apple-neighbour@test', 'Nachbar'));
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   for (const title of ['Eins', 'Zwei', 'Drei']) {
     db.prepare(`
       INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, created_by, external_source)
@@ -961,7 +961,7 @@ test('Schranke: der Apple-Kalender bekommt je Lauf einen Versuch, nicht einen je
     assert.equal(dav.seen('PUT').length, 2, 'drei Termine, zwei Läufe: mehr als zwei abgelehnte PUTs');
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE external_source = 'local'").get().n, 3);
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 
@@ -1501,7 +1501,7 @@ test('Wartendes Löschen, dann löscht der Nutzer den Termin: auch der inzwische
   // Nutzer den Termin in Yuvomi. Die Löschroute merkt für den Kalender der
   // Zeile vor (das Ziel) - wie sie es tut: vormerken, dann die Zeile löschen.
   dav.putObject(source.url, `${uid}.ics`, vevent(uid, 'Woanders bearbeitet'));
-  assert.equal(queueEventDeletion(event(id)), true);
+  assert.equal(queueEventDeletion(db, event(id)), true);
   db.prepare('DELETE FROM calendar_events WHERE id = ?').run(id);
 
   await caldavSync.sync();
@@ -1539,22 +1539,22 @@ test('Löschauftrag: eine Löschung ohne Stand hebt die Bedingung eines wartende
   const target = { source: 'caldav', calendarExternalId: cal, eventExternalId: 'cond-1@test', accountId };
 
   // Bedingt vorgemerkt, dann löscht der Nutzer denselben Termin dort.
-  queueDeletion({ ...target, objectUrl: `${cal}a.ics`, etag: '"then"' });
+  queueDeletion(db, { ...target, objectUrl: `${cal}a.ics`, etag: '"then"' });
   assert.equal(eventTombstones()[0].etag, '"then"');
-  queueDeletion({ ...target, objectUrl: `${cal}a.ics` });
+  queueDeletion(db, { ...target, objectUrl: `${cal}a.ics` });
   let pending = eventTombstones();
   assert.equal(pending.length, 1);
   assert.equal(pending[0].etag, null, 'die Löschung des Nutzers hängt am Stand eines früheren Umzugs');
 
   // Ein bestehender Auftrag ohne Stand bekommt nachträglich keinen: seine
   // Adresse bleibt, und der ETag eines anderen Objekts passte nicht zu ihr.
-  queueDeletion({ ...target, objectUrl: `${cal}b.ics`, etag: '"later"' });
+  queueDeletion(db, { ...target, objectUrl: `${cal}b.ics`, etag: '"later"' });
   pending = eventTombstones();
   assert.equal(pending[0].object_url, `${cal}a.ics`);
   assert.equal(pending[0].etag, null, 'Adresse des einen Auftrags, Stand des anderen');
 
   // Ein ETag ohne Adresse bedingt nichts.
-  queueDeletion({ ...target, eventExternalId: 'cond-2@test', etag: '"alone"' });
+  queueDeletion(db, { ...target, eventExternalId: 'cond-2@test', etag: '"alone"' });
   assert.equal(eventTombstones().find((t) => t.event_external_id === 'cond-2@test').etag, null);
 });
 
@@ -1564,8 +1564,8 @@ test('Apple-Kalender: ein bedingter Löschauftrag lässt ein Objekt in anderem S
   dav.putObject(url, 'neighbour.ics', vevent('apple-neighbour@test', 'Nachbar'));
   const uid = 'apple-back@test';
   const then = dav.putObject(url, `${uid}.ics`, vevent(uid, 'Beim Umzug'));
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
-  queueDeletion({ source: 'apple', calendarExternalId: url, eventExternalId: uid, objectUrl: then.url, etag: then.etag });
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
+  queueDeletion(db, { source: 'apple', calendarExternalId: url, eventExternalId: uid, objectUrl: then.url, etag: then.etag });
   assert.equal(eventTombstones()[0]?.etag, then.etag);
   dav.putObject(url, `${uid}.ics`, vevent(uid, 'Woanders zurückgelegt'));
 
@@ -1574,7 +1574,7 @@ test('Apple-Kalender: ein bedingter Löschauftrag lässt ein Objekt in anderem S
     assert.ok(dav.getObject(url, `${uid}.ics`), 'der bedingte Auftrag hat ein Objekt in anderem Stand gelöscht');
     assert.equal(eventTombstones().length, 0);
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 
@@ -1927,11 +1927,11 @@ function leftoverUpload({ source = 'caldav', kind, uid, rowId, collectionUrl, da
 }
 
 const leftoverEvent = (cal, rowId = 9001, opts = {}) => {
-  const uid = eventUidFor(rowId);
+  const uid = eventUidFor(db, rowId);
   return leftoverUpload({ kind: 'event', uid, rowId, collectionUrl: cal.url, data: vevent(uid, 'Rest'), ...opts });
 };
 const leftoverTask = (listUrl, rowId = 9002) => {
-  const uid = todoOutbound.todoUidFor('tasks', rowId);
+  const uid = todoOutbound.todoUidFor(db, 'tasks', rowId);
   return leftoverUpload({ kind: 'task', uid, rowId, collectionUrl: listUrl, data: vtodo(uid, 'Rest') });
 };
 const uploadNotes = () => db.prepare('SELECT * FROM caldav_upload_attempts').all();
@@ -1963,11 +1963,11 @@ test('Stoppsignal über alle Phasen, iCloud: Rest, Löschen und Uploads - nach d
   reset();
   const url = dav.addCollection('icloud', { name: 'iCloud' });
   dav.putObject(url, 'neighbour.ics', vevent('apple-neighbour@test', 'Nachbar'));
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   try {
-    leftoverUpload({ source: 'apple', kind: 'event', uid: eventUidFor(9001), rowId: 9001, collectionUrl: url, data: vevent(eventUidFor(9001), 'Rest') });
+    leftoverUpload({ source: 'apple', kind: 'event', uid: eventUidFor(db, 9001), rowId: 9001, collectionUrl: url, data: vevent(eventUidFor(db, 9001), 'Rest') });
     const gone = dav.putObject(url, 'gone.ics', vevent('apple-gone@test', 'Gelöscht'));
-    queueDeletion({ source: 'apple', calendarExternalId: url, eventExternalId: 'apple-gone@test', objectUrl: gone.url });
+    queueDeletion(db, { source: 'apple', calendarExternalId: url, eventExternalId: 'apple-gone@test', objectUrl: gone.url });
     for (const title of ['Eins', 'Zwei']) {
       db.prepare(`
         INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, created_by, external_source)
@@ -1983,7 +1983,7 @@ test('Stoppsignal über alle Phasen, iCloud: Rest, Löschen und Uploads - nach d
     assert.equal(eventTombstones().length, 1);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM calendar_events WHERE external_source = 'local'").get().n, 2);
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 
@@ -2099,7 +2099,7 @@ const seenOf = (table, id) => db.prepare(`SELECT seen_on_server FROM ${table} WH
 /** Eine Aufgabe, die die alte Buchung zum Spiegel gestempelt hat: kein Objekt oben. */
 function phantomTask(listUrl, title = 'Phantom') {
   const id = localTask(listUrl, title);
-  const uid = todoOutbound.todoUidFor('tasks', id);
+  const uid = todoOutbound.todoUidFor(db, 'tasks', id);
   db.prepare(`
     UPDATE tasks SET external_source = 'caldav', external_uid = ?, external_account_id = ?, external_object_url = ?,
                      target_caldav_account_id = NULL, target_caldav_list_url = NULL
@@ -2157,7 +2157,7 @@ test('Gesehen: ein nie gesehener, hier angelegter Einkaufsartikel ohne Objekt ge
   reset();
   const { url, listId } = shoppingList();
   const id = Number(db.prepare('INSERT INTO shopping_items (list_id, name) VALUES (?, ?)').run(listId, 'Phantom').lastInsertRowid);
-  const uid = todoOutbound.todoUidFor('shopping', id);
+  const uid = todoOutbound.todoUidFor(db, 'shopping', id);
   db.prepare(`
     UPDATE shopping_items SET external_source = 'caldav', external_uid = ?, external_account_id = ?, external_object_url = ?
      WHERE id = ?
@@ -2174,7 +2174,7 @@ test('Gesehen: ein nie gesehener, hier angelegter Einkaufsartikel ohne Objekt ge
 /** Ein Termin, den die alte Buchung zum Spiegel gestempelt hat: kein Objekt oben. */
 function phantomEvent(cal) {
   const id = localEvent(cal.url, 'Phantom');
-  const uid = eventUidFor(id);
+  const uid = eventUidFor(db, id);
   db.prepare(`
     UPDATE calendar_events SET external_source = 'caldav', external_calendar_id = ?, calendar_ref_id = ?,
                                external_object_url = ?, caldav_account_id = ?
@@ -2218,7 +2218,7 @@ test('Gesehen: iCloud - ein nie gesehener, hier angelegter Termin ohne Objekt ge
   reset();
   const url = dav.addCollection('icloud', { name: 'iCloud' });
   dav.putObject(url, 'neighbour.ics', vevent('apple-neighbour@test', 'Nachbar'));
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   try {
     await appleCalendar.sync();
     const refId = db.prepare("SELECT id FROM external_calendars WHERE source = 'apple' AND external_id = ?").get(url).id;
@@ -2226,7 +2226,7 @@ test('Gesehen: iCloud - ein nie gesehener, hier angelegter Termin ohne Objekt ge
       INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, created_by, external_source)
       VALUES ('Phantom', '2035-03-10T09:00', '2035-03-10T10:00', 0, 1, 'local')
     `).run().lastInsertRowid);
-    const uid = eventUidFor(id);
+    const uid = eventUidFor(db, id);
     db.prepare(`
       UPDATE calendar_events SET external_source = 'apple', external_calendar_id = ?, calendar_ref_id = ?, external_object_url = ?
        WHERE id = ?
@@ -2237,7 +2237,7 @@ test('Gesehen: iCloud - ein nie gesehener, hier angelegter Termin ohne Objekt ge
     assert.equal(event(id).external_source, 'apple', 'der Termin ging nicht wieder hinauf');
     assert.ok(dav.getObject(url, `${uid}.ics`), 'das Objekt liegt nicht in iCloud');
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 

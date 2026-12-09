@@ -14,11 +14,11 @@ import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferRe
 import { popoverMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
-import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/utils/recipe-meal-types.js';
+import { normalizeRecipeMealTypes, RECIPE_MEAL_TYPE_KEYS } from '/shared/recipe-meal-types.js';
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
 import { scaleQuantityText, scaledIngredients, servingsFactor } from '/utils/scale-quantity.js';
 import { servingsStepperHtml, wireServingsSteppers, setServingsValue } from '/utils/servings-stepper.js';
-import { todayKey } from '/utils/date.js';
+import { todayKey } from '/shared/date.js';
 import '/components/datepicker.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { mountEmptyState, mountLoadError, mountSearchEmpty } from '/utils/empty-state.js';
@@ -30,7 +30,7 @@ import { mountMasterDetail, splitViewDetailHtml, detailPaneHeaderEl, releaseAddr
 import { openDetailView, closeDetailView, detailFooterEl, withPrimaryEdit } from '/components/detail-view.js';
 import { mayWritePath } from '/utils/module-access.js';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
-import { ingredientMatchKey } from '/utils/ingredient-match-key.js';
+import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 
 let _container = null;
 /** Laufende Nummer fuer die Label-IDs der Portionen-Stepper (Spalte + Blatt). */

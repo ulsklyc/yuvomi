@@ -21,17 +21,19 @@
  * Ausfuehren: npm run test:people-pickers
  */
 import test from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 const store = new Map();
-globalThis.localStorage = {
+globalThis.localStorage = /** @type {Storage} */ ({
   getItem: (k) => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => { store.set(k, String(v)); },
   removeItem: (k) => { store.delete(k); },
   clear: () => store.clear(),
-};
+});
 globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
@@ -374,9 +376,9 @@ test('schedule: members and existing plan owners stay on offer', () => {
 // aendert, und Anzeigen, die Namen gespeicherter Verweise aufloesen
 // --------------------------------------------------------------------------
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
-const { __test: documents } = await import('../public/pages/documents.js');
-const { __test: dashboard } = await import('../public/pages/dashboard.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+const { __test: documents } = await import('../public/pages/documents/index.ts');
+const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
 
 test('calendar: editing an event keeps its stored visibility in the form when at most one member is listed', () => {
   // state.users (aus /family/members) ist hier leer - wie in jedem Haushalt,
@@ -450,7 +452,7 @@ test('dashboard: the schedule slice brings the names of every plan owner, and th
   };
   try {
     const slice = await dashboard.loadScheduleSlice('2030-05-01');
-    const html = dashboard.renderScheduleWidget(slice, [ANNA], '1x2');
+    const html = markupOf(dashboard.renderScheduleWidget(slice, [ANNA], '1x2'));
     assert.match(html, /class="list-row__name schedule-widget-row__name">Clara</, 'the row of a stored plan owner carries a name');
   } finally {
     delete globalThis.__apiStub;
@@ -470,7 +472,7 @@ test('budget: the responsible filter chip keeps its name after a month change', 
   assert.equal(view.responsibleFilterId, null, 'the same person again clears the filter');
 });
 
-const { __test: health } = await import('../public/pages/health.js');
+const { __test: health } = await import('../public/pages/health/index.ts');
 const BEN = { id: 2, display_name: 'Ben', avatar_color: '#222222', username: 'ben' };
 
 test('health: a signed-in account that is not a member sees its own name on the person switcher', async () => {
@@ -508,7 +510,7 @@ test('privacy: with one member, the protective fields stay while another account
   // den Kalender lesen kann: ein neuer Eintrag ohne Sichtbarkeitsfeld bliebe
   // bei "alle" und waere fuer das Personal lesbar.
   setHouseholdSize(1);
-  const event = { id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] };
+  const event = /** @type {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} */ (/** @type {unknown} */ ({ id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] }));
   const render = () => ({
     task: tasks.renderModalContent({ task: null, users: [ANNA] }),
     document: documents.documentVisibilityFieldHtml(null),
@@ -746,7 +748,7 @@ test('R24: Aufgaben-Verlauf, Filterblatt, Belohnungen und Kalender bauen ihre Pe
   assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'assigned_to'/, 'Filterblatt');
   assert.doesNotMatch(tasksSrc, /group-toggle history-people|history-people__mark|data-history-user/, 'kein Umschalter-Dialekt mehr im Verlauf');
   assert.match(read('pages/rewards.js'), /personChipsHtml\(\{\s*filter: 'ledger-member'/, 'Belohnungen');
-  assert.match(read('pages/calendar.js'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
+  assert.match(pageSource('calendar'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
   // S10 (G4-Notizen-P3-2): der Verfasserfilter der Notizen war die vierte
   // Form - Namen-Chips ohne Scheibe, von Hand gebaut.
   const notesSrc = read('pages/notes.js');

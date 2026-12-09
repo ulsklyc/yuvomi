@@ -9,6 +9,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, existsSync } from 'node:fs';
+import { pageSource } from './page-files.js';
+import { markupOf } from './lit-markup.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -431,17 +433,20 @@ test('sortable.js: Filtern heisst nicht ziehen, nicht: nicht bedienen', () => {
 test('Uebersicht: die Kacheln ziehen ueber den Wrapper, am Griff, nicht ueber natives DnD', async () => {
   const { register } = await import('node:module');
   register('./test-browser-loader.mjs', import.meta.url);
-  const { __test } = await import('../public/pages/dashboard.js');
-  const html = __test.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, '<div class="widget"></div>', { editing: true, index: 0, total: 2 });
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const lit = await import('lit-html');
+  const html = markupOf(__test.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, lit.html`<div class="widget"></div>`, { editing: true, index: 0, total: 2 }));
   assert.doesNotMatch(html, /\bdraggable\b/, 'das DOM-Attribut schaltet natives Ziehen ein und nimmt SortableJS die Geste');
   const handles = html.match(/<button[^>]*data-widget-drag-handle[^>]*>/g) ?? [];
   assert.equal(handles.length, 1, 'genau ein Griff je Kachel');
   assert.match(handles[0], /aria-keyshortcuts="ArrowUp ArrowDown"/, 'der Griff ist zugleich der Tastaturweg');
 
-  const source = read('../public/pages/dashboard.js');
+  const source = pageSource('dashboard');
   assert.match(source, /import\('\/utils\/sortable\.js'\)/,
     'erst im Anpassen-Modus geladen - der Startgraph der Uebersicht bleibt ohne sortable.js');
-  const call = callBlockOf(source, 'makeSortable(grid, {');
+  // The typed source casts the loaded function before calling it.
+  const callHead = source.match(/makeSortable(?: as MakeSortable\))?\(grid, \{/)?.[0] ?? 'makeSortable(grid, {';
+  const call = callBlockOf(source, callHead);
   assert.match(call, /handle:\s*'\[data-widget-drag-handle\]'/, 'gezogen wird am Griff, nicht an der ganzen Kachel');
   assert.match(call, /draggable:\s*'\.widget-wrapper\[data-widget-id\]'/, 'nur Kacheln sind ziehbar');
   assert.match(call, /onEnd:\s*\(evt\)\s*=>\s*dropWidget\(evt\.item\)/, 'das Ablegen laeuft durch dropWidget');
@@ -451,7 +456,7 @@ test('Uebersicht: die Kacheln ziehen ueber den Wrapper, am Griff, nicht ueber na
 });
 
 test('Uebersicht: Ablegen, Hoch/Runter und Pfeiltaste gehen denselben Weg', () => {
-  const source = read('../public/pages/dashboard.js');
+  const source = pageSource('dashboard');
   // Die Zusage aus dem Kopf von sortable.js: Ziehen ist nie der einzige Weg,
   // und beide Wege rufen denselben Persistenz-Pfad.
   const body = (head) => {

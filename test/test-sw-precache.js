@@ -119,7 +119,7 @@ function chunkSpecifiers(file) {
 const IMPORT_EXCEPTIONS = [
   {
     dep: '/vendor/pdfjs/pdf.min.mjs',
-    from: 'pages/documents.js',
+    from: 'pages/documents/index.ts',
     reason: 'Die PDF-Vorschau braucht die Datei des Dokuments, und die kommt offline nicht: '
       + '/documents steht nicht auf der Offline-Liste der API (API_CACHE_WHITELIST in sw.js). '
       + 'Precacht haette pdf.js nichts zu zeigen, und allein reichte es ohnehin nicht - Worker '

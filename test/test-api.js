@@ -35,6 +35,22 @@ function mockResponse(status, body = {}, headers = {}) {
 const { api, auth, ApiError, isAbortError } = await import('../public/api.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
 
+test('Paperless API documents personal credentials and all three folder audiences', () => {
+  const root = '/api/v1/documents/dms/paperless';
+  const { paths } = buildOpenApiSpec();
+  const folder = paths[`${root}/folders`].post.requestBody.content['application/json'].schema;
+  assert.deepEqual(folder.properties.visibility.enum, ['private', 'restricted', 'family']);
+  assert.ok(folder.properties.allowed_member_ids);
+  for (const [path, methods] of [
+    ['/live-settings', ['get']], ['/live-settings/{id}', ['put']],
+    ['/live-settings/{id}/tags', ['get']], ['/live-settings/{id}/token', ['put', 'delete']],
+  ]) for (const method of methods) assert.ok(paths[root + path]?.[method], `${method} ${path}`);
+  const credential = paths[`${root}/live-settings/{id}/token`].put;
+  assert.equal(credential.requestBody.content['application/json'].schema.properties.api_token.writeOnly, true);
+  assert.match(credential.description, /Documents readers using a session/);
+  assert.ok(paths[`${root}/tags`].get.parameters.some((/** @type {{name: string}} */ p) => p.name === 'folder_id'));
+});
+
 function setup() {
   dispatchedEvents = [];
   document.cookie = '';
@@ -767,43 +783,44 @@ const { readFileSync, readdirSync, statSync } = await import('node:fs');
 const serverRoot = new URL('../server/', import.meta.url);
 const serverSource = (rel) => readFileSync(new URL(rel, serverRoot), 'utf8');
 
-const EXPLAINED_REFUSALS = [
-  // [Datei, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
+const EXPLAINED_REFUSALS = /** @type {Array<[string | string[], string, string]>} */ ([
+  // [Datei oder Dateien, Satzanfang, Grund] - der Grund steht hoechstens 160 Zeichen dahinter.
   ['middleware/csrf.js', 'Invalid CSRF token.', 'csrf_invalid'],
-  ['auth.js', 'A paired display cannot use the account routes.', 'display_account'],
-  ['auth.js', 'This account cannot sign in.', 'account_cannot_sign_in'],
-  ['auth.js', 'Password login is disabled.', 'password_login_disabled'],
-  ['auth.js', 'Only a signed-in browser session can sign out other sessions.', 'browser_session_required'],
-  ['auth.js', 'Setup has already been completed.', 'setup_completed'],
-  ['auth.js', 'Two-factor authentication is required for this household.', 'required'],
+  ['auth/require-auth.ts', 'A paired display cannot use the account routes.', 'display_account'],
+  ['auth/routes/passkeys.ts', 'This account cannot sign in.', 'account_cannot_sign_in'],
+  ['auth/routes/two-factor.ts', 'This account cannot sign in.', 'account_cannot_sign_in'],
+  ['auth/routes/login.ts', 'Password login is disabled.', 'password_login_disabled'],
+  ['auth/require-auth.ts', 'Only a signed-in browser session can sign out other sessions.', 'browser_session_required'],
+  ['auth/require-auth.ts', 'Setup has already been completed.', 'setup_completed'],
+  ['auth/routes/two-factor.ts', 'Two-factor authentication is required for this household.', 'required'],
   ['index.js', 'This account can only access Shared expenses.', 'split_guest_scope'],
-  ['routes/tasks.js', 'This task is locked; only its creator and administrators can change it.', 'task_locked'],
-  ['routes/tasks.js', 'A paired display can only tick a task off.', 'display_action'],
-  ['routes/tasks.js', 'Write access to tasks is required.', 'cross_module_access'],
-  ['routes/tasks.js', 'Reading linked documents requires access to documents.', 'cross_module_access'],
+  ['routes/tasks/core.ts', 'This task is locked; only its creator and administrators can change it.', 'task_locked'],
+  ['routes/tasks/status.ts', 'A paired display can only tick a task off.', 'display_action'],
+  ['routes/tasks/meta.ts', 'Write access to tasks is required.', 'cross_module_access'],
+  ['routes/tasks/documents.ts', 'Reading linked documents requires access to documents.', 'cross_module_access'],
   ['services/display-acting.js', 'The selected person does not have access to this module.', 'acting_person_no_access'],
   ['routes/displays.js', 'This route is for paired displays.', 'display_only'],
   ['routes/recipes.js', 'Mirrored recipes are managed by their source provider and cannot be edited here.', 'recipe_mirrored'],
   ['routes/recipes.js', 'Mirrored recipes are managed by their source provider and cannot be deleted here.', 'recipe_mirrored'],
   ['routes/recipes.js', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/recipes.js', 'Write access to the pantry is required.', 'cross_module_access'],
-  ['routes/shopping.js', 'Write access to the meal plan is required.', 'cross_module_access'],
-  ['routes/shopping.js', 'Read access to the pantry is required.', 'cross_module_access'],
+  [['routes/shopping/handover.ts', 'routes/shopping/items.ts'], 'Write access to the meal plan is required.', 'cross_module_access'],
+  ['routes/shopping/handover.ts', 'Read access to the pantry is required.', 'cross_module_access'],
   ['routes/meals.js', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/pantry.js', 'Read access to the shopping list is required.', 'cross_module_access'],
-  ['routes/housekeeping.js', 'Write access to the shopping list is required.', 'cross_module_access'],
+  ['routes/housekeeping/supplies.ts', 'Write access to the shopping list is required.', 'cross_module_access'],
   ['routes/birthdays.js', 'Contact access is required to import birthdays.', 'cross_module_access'],
-  ['routes/split-expenses.js', 'Write access to contacts is required to add a contact without an account.', 'cross_module_access'],
+  ['routes/split-expenses/groups.ts', 'Write access to contacts is required to add a contact without an account.', 'cross_module_access'],
   ['routes/calendar/sync-targets.js', 'Write access to the calendar is required.', 'cross_module_access'],
   // Der Satz steht in der Fehlerklasse; die Antwort baut `sendDocumentLinkRefusal`.
   ['services/document-links.js', 'err.message, code: 403', 'cross_module_access'],
   ['routes/contacts.js', 'A household member cannot be deleted from the contact list.', 'family_member_contact'],
   ['routes/contacts.js', 'can change the email addresses of a household member.', 'contact_email_protected'],
-  ['routes/documents.js', 'Not authorized to delete every document in this folder.', 'FOLDER_DOCUMENTS_NOT_MANAGEABLE'],
-];
+  ['routes/documents/folders.ts', 'Not authorized to delete every document in this folder.', 'FOLDER_DOCUMENTS_NOT_MANAGEABLE'],
+]);
 
 test('jede 403 mit eigener Auskunft traegt ihren reason', () => {
-  for (const [file, text, reason] of EXPLAINED_REFUSALS) {
+  for (const [files, text, reason] of EXPLAINED_REFUSALS) for (const file of [files].flat()) {
     const src = serverSource(file);
     let from = 0;
     let seen = 0;
@@ -839,11 +856,13 @@ const publicSource = (rel) => readFileSync(new URL(`../public/${rel}`, import.me
 
 // Grund -> Datei unter public/, die ihn liest.
 const REASONS_READ_BY_A_PAGE = new Map([
-  ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar.js'],
-  ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar.js'],
+  ['paperless_personal_token_required', 'components/paperless-folders.js'],
+  ['paperless_dms_forbidden', 'components/paperless-folders.js'],
+  ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar/series-scope.ts'],
+  ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'],
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das
   // Mitglied sieht den Abo-Link nicht, die Verwaltung sagt es ihm.
-  ['calendar_feed_admin_only', 'pages/calendar.js'],
+  ['calendar_feed_admin_only', 'pages/calendar/local-calendars.ts'],
   ['FOLDER_DOCUMENTS_NOT_MANAGEABLE', 'utils/document-folder-delete.js'],
   // Die Anmeldeseite zeichnet sich neu, statt ein Formular zu zeigen, das der
   // Server abweist (#847); bis #1909 las sie dafuer den englischen Text.
@@ -897,16 +916,20 @@ const REASONS_WITHOUT_SENTENCE = new Set([
 // Wiederholung oder eine verschwundene macht den Test rot. Was er NICHT prueft:
 // dass `at403` vollstaendig ist - das ist die Zusage dessen, der die Zeile schreibt.
 const REASONS_PASSED_THROUGH = new Map([
-  ['routes/calendar/crud.js: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides.js']],
+  ['auth/routes/passkeys.ts: error.reason', { sites: 1, at403: [], why: 'Passkey audit metadata only; HTTP proof failures return literal passkey_failed at 400, never this log reason' }],
+  ['routes/calendar/crud/core.ts: error.code', { sites: 1, at403: [['not_authorized', 'services/calendar-occurrence-overrides/read.js']],
     why: 'sendCalendarOccurrenceError: 403 nur bei not_authorized, sonst 400/404/409' }],
-  ['routes/calendar/crud.js: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
+  ['routes/calendar/crud/series.ts: eligibility.reason', { sites: 1, at403: [], why: 'feste 400' }],
   // Personen einer Sync-Quelle (#1897, #1221, #1940): validateAssigneeIds
   // (services/default-assignees.js) liefert den Grund, die Routen senden ihn an
   // einer festen 400.
   ['routes/calendar/google.js: checked.reason', { sites: 1, at403: [], why: 'feste 400 (calendar_assignee_*)' }],
   ['routes/calendar/caldav.js: checked.reason', { sites: 1, at403: [], why: 'feste 400 (calendar_assignee_*)' }],
   ['routes/calendar/subscriptions.js: assignees.reason', { sites: 3, at403: [], why: 'feste 400 (calendar_assignee_*)' }],
-  ['services/calendar-occurrence-overrides.js: eligible ? null : \'ineligible_series\'', { sites: 1, at403: [],
+  // Dieselben Pruefungen nach dem Laden des Feeds (#2947, ImportRefusedAfterFeed
+  // in services/ics-subscription.js): dieselbe feste 400.
+  ['routes/calendar/subscriptions.js: err.answer.reason', { sites: 1, at403: [], why: 'feste 400 (calendar_assignee_*, calendar_selected_calendar_not_found)' }],
+  ['services/calendar-occurrence-overrides/read.js: eligible ? null : \'ineligible_series\'', { sites: 1, at403: [],
     why: 'keine Antwort; wird zu error.code und reist mit 400' }],
   // authorize() (phase 2 B2): the Verdict type and the allowed verdict. No response:
   // in B2 every caller reads `allowed` only, no route sends the reason.
@@ -914,19 +937,18 @@ const REASONS_PASSED_THROUGH = new Map([
   ['authorize/modules.ts: null', { sites: 1, at403: [], why: 'keine Antwort; das erlaubte Verdict von authorize()' }],
   // server/db/backup.ts (phase 2 F3): the type of restoreError()'s parameter, no response.
   ['db/backup.ts: string', { sites: 1, at403: [], why: 'keine Antwort; Typ des Parameters von restoreError()' }],
-  ['routes/tasks.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
+  ['routes/tasks/status.ts: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
     why: 'displayActingPerson: 400 ohne Grund oder 403 mit diesem' }],
   ['routes/rewards.js: actor.reason', { sites: 1, at403: [['acting_person_no_access', 'services/display-acting.js']],
-    why: 'displayActingPerson, wie in tasks.js' }],
+    why: 'displayActingPerson, wie in tasks/status.ts' }],
   ['routes/health/fasting.js: error.reason', { sites: 1, at403: [
     ['FASTING_CAPABILITY_REQUIRED', 'services/fasting.js'], ['FASTING_SUBJECT_FORBIDDEN', 'services/fasting.js'],
     ['FASTING_ACK_FORBIDDEN', 'services/fasting.js'], ['FASTING_SETTINGS_FORBIDDEN', 'services/fasting.js'],
   ], why: 'FastingError: jeder Grund aus fail(403, ...)' }],
   ['routes/health/visibility-defaults.js: error.reason', { sites: 1, at403: [['FASTING_CAPABILITY_REQUIRED', 'services/fasting.js']],
     why: 'requireFastingCapability wirft nur diesen' }],
-  ['routes/split-expenses.js: err.reason', { sites: 1, at403: [],
+  ['routes/split-expenses/core.ts: err.reason', { sites: 1, at403: [],
     why: 'Refusal: ein Grund nur an 409 (email_in_use, group_archived); die 403 dort tragen keinen' }],
-  ['auth.js: err.code', { sites: 1, at403: [], why: 'feste 409 (2FA)' }],
   ['routes/system.js: backup?.lastError?.reason ?? null', { sites: 1, at403: [],
     why: 'Diagnose (Phase 1b F): Feld `backup.reason` einer festen 200, der Grund des letzten Backup-Fehlschlags aus der geschlossenen Menge' }],
   // Gravatar-Import: GravatarError traegt seinen Grund, die Route schlaegt den
@@ -935,7 +957,7 @@ const REASONS_PASSED_THROUGH = new Map([
   // und 409 (gravatar_stale) stehen als Literal an der Stelle, die des
   // Wandtabletts kommt mit Literal vom Riegel.
   // Die zweite Stelle ist die Logzeile daneben, keine Antwort.
-  ['auth.js: err.reason', { sites: 2, at403: [], why: 'Gravatar-Import: 400/404/413/415/502 oder 500, nie 403' }],
+  ['auth/routes/profile.ts: err.reason', { sites: 2, at403: [], why: 'Gravatar-Import: 400/404/413/415/502 oder 500, nie 403' }],
   ['routes/notes.js: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
   // MCP (#2616): KEINE Antwort, sondern der fuer das LLM sichtbare Text eines
   // ToolError - `<error> [reason: <REASON>]`. Der Grund stammt aus der Antwort
@@ -951,10 +973,10 @@ const REASONS_PASSED_THROUGH = new Map([
   ['services/email.js: smtpFailureReason(err)', { sites: 1, at403: [], why: 'sendTest: in der 200-Antwort von POST /email/test' }],
   ['routes/family.js: problem.reason', { sites: 1, at403: [], why: 'memberOrderProblem: feste 400; die 403 sendet requireAdmin vor der Route' }],
   // parseDataUrl (#1909): der Fall einer gewaehlten Datei (Typ, Inhalt, leer).
-  ['routes/documents.js: parsed.reason', { sites: 1, at403: [], why: 'parseDataUrl: feste 400' }],
+  ['routes/documents/items.ts: parsed.reason', { sites: 1, at403: [], why: 'parseDataUrl: feste 400' }],
   // problemBody (#1909): der Grund einer Abo-Pruefung, nur bei genau einem Befund.
   ['routes/subscriptions.js: items[0].reason', { sites: 1, at403: [], why: 'problemBody: feste 400' }],
-  ['routes/tasks.js: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
+  ['routes/tasks/status.ts: result.reason', { sites: 1, at403: [], why: 'feste 409' }],
   // Inventar (#1909): linkEntry/unlinkEntry/completeTrackedDate geben ihren
   // Grund an 404/409/400 zurueck, der gewaehlte Ort reist an einer festen 400.
   ['routes/inventory/items.js: result.reason', { sites: 3, at403: [], why: 'entry-links.js/service-log.js: 404, 409 oder 400' }],
@@ -1003,6 +1025,7 @@ const REASONS_PASSED_THROUGH = new Map([
   ['services/recipe-providers/failure.js: failure?.reason ?? null', { sites: 1, at403: [], why: 'probeFailure: Feld im Ergebnis des Verbindungstests' }],
   ['services/recipe-providers/failure.js: probe.reason', { sites: 1, at403: [], why: 'classifyProbe: reicht den Fall des Adapters weiter' }],
   ['services/document-deletion-lock.js: err.reason', { sites: 1, at403: [], why: 'feste 409' }],
+  ['middleware/paperless-errors.js: reason (Kurzform)', { sites: 1, at403: [['paperless_personal_token_required', 'services/paperless-live-settings.js'], ['paperless_dms_forbidden', 'routes/paperless-folders.js']], why: 'Only known local PaperlessHttpError reasons cross this boundary. Missing personal credentials and DMS refusals have UI explanations; all other 403s are generic.' }],
   // Zentraler Fehlerhandler (Phase 1b, Abschnitt E): die feste 503 eines
   // Restores und der Grund einer 4xx mit `expose` (HttpError). Heute wirft
   // keine Stelle eine HttpError mit 403; wer es tut, traegt den Grund hier ein.

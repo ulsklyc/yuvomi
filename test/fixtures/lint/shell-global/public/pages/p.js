@@ -1,0 +1,17 @@
+// @ts-nocheck - the fixture is about where the global is reached, not its types.
+// SHELL-GLOBAL fixture: the marked lines reach the shell through the global object.
+import { navigate } from '/shell/navigation.ts';
+
+window.yuvomi.showToast('saved'); // shell-1
+window.yuvomi?.navigate?.('/'); // shell-2
+export const shell = window.yuvomi; // shell-3
+window['yuvomi'].navigate('/'); // shell-4
+globalThis.yuvomi.navigate('/'); // shell-5
+window.oikos.showToast('saved'); // shell-6
+self.yuvomi.navigate('/'); // shell-7
+
+// Silent: the import, a property of the same name on another object, a longer name, a string.
+export const go = () => navigate('/');
+export const other = (/** @type {any} */ opts) => opts.yuvomi;
+export const longer = window.yuvomiTheme;
+export const text = 'window.yuvomi';

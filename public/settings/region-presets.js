@@ -4,7 +4,7 @@
 // detectRegion() aus den drei vorhandenen Werten abgeleitet.
 //
 // Jeder Wert muss in den serverseitigen Listen enthalten sein:
-//   currency    ∈ CURRENCY_CODES        (public/utils/currency-codes.js)
+//   currency    ∈ CURRENCY_CODES        (public/shared/currency-codes.js)
 //   date_format ∈ DATE_FORMATS          (public/settings/pages/personal-appearance.js)
 //   time_format ∈ { '24h', '12h' }
 // (per test/test-region-presets.js abgesichert).

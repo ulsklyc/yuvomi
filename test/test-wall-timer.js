@@ -18,6 +18,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { overviewBuildSource, overviewSyncPart } from './page-files.js';
 
 // Ein localStorage, das sich wie eines verhaelt - der Timer liest und schreibt
 // nichts anderes. Muss VOR dem Import stehen: das Modul greift beim ersten
@@ -220,7 +221,7 @@ test('ein Aufruf raeumt den vorigen Takt ab - sonst laeuten zwei (Review zu #844
 });
 
 test('der Timer wird verdrahtet, bevor auf die Dashboard-Daten gewartet wird', () => {
-  const dash = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dash = overviewBuildSource();
   // Der Timer haengt an nichts, was geladen werden koennte. Stuende seine
   // Verdrahtung nur hinter dem Laden, waeren Takt und Attribut weg, solange
   // eine haengende Anfrage laeuft - die Anzeige stuende still und der
@@ -229,21 +230,19 @@ test('der Timer wird verdrahtet, bevor auf die Dashboard-Daten gewartet wird', (
   // indexOf ueber die ganze Datei fand den Aufruf in `wireWallSurface`, das
   // weiter oben im Text steht - und blieb gruen, als die fruehe Verdrahtung
   // wieder entfernt wurde. Textstelle ist nicht Ausfuehrungsreihenfolge.
-  const renderAt = dash.indexOf('export async function render(');
-  assert.ok(renderAt > 0, 'Reichweite: render() gefunden');
-  const bisAwait = dash.slice(renderAt, dash.indexOf('await ', renderAt));
-  assert.ok(bisAwait.length > 0 && bisAwait.length < dash.length, 'Reichweite: das erste await liegt in render()');
+  // render() reicht diesen Teil an phase1() weiter; overviewSyncPart() prueft die Reihenfolge.
+  const bisAwait = overviewSyncPart();
+  assert.ok(bisAwait.length > 0 && bisAwait.length < dash.length, 'Reichweite: der synchrone Teil von render()');
   assert.match(bisAwait, /wireWallTimer\(/,
     'die Wandflaeche bekommt ihren Takt, sobald sie im DOM steht - nicht erst, wenn die Daten da sind');
 });
 
 test('auch der Ausstieg wird verdrahtet, bevor auf die Daten gewartet wird', () => {
-  const dash = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const dash = overviewBuildSource();
   // Auf der Ladeflaeche ist der Knopf sichtbar. War er dort nicht verdrahtet,
   // kam bei einer haengenden Anfrage niemand mehr aus dem Wandmodus heraus - in
   // der installierten PWA ohne Browserleiste heisst das: gar nicht mehr.
-  const renderAt = dash.indexOf('export async function render(');
-  const bisAwait = dash.slice(renderAt, dash.indexOf('await ', renderAt));
+  const bisAwait = overviewSyncPart();
   assert.match(bisAwait, /wireWallExit\(/, 'der Ausstieg haengt nicht am Datenladen');
 
   // Und er haengt am Container, nicht am Knopf: `setHtml` tauscht dessen Inhalt

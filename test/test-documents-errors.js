@@ -1,6 +1,6 @@
 /**
  * Tests: die Fehler der Dokumente (#1909)
- * Module: server/routes/documents.js, server/routes/dms.js (link, push),
+ * Module: server/routes/documents/, server/routes/dms.js (link, push),
  *         public/pages/documents.js, public/utils/document-folder-delete.js
  *
  * Der Server nennt den Fall (`reason`), die Seite sagt den Satz der App - nie
@@ -32,6 +32,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import express from 'express';
 import Database from 'better-sqlite3-multiple-ciphers';
+/** @typedef {import('../public/pages/documents/types.ts').FamilyDocument} FamilyDocument */
+/** @typedef {import('../public/pages/documents/types.ts').DocumentMember} DocumentMember */
+/** @typedef {Parameters<typeof page.linkDmsDocument>[0]} DmsSearchItem */
+/** @typedef {Parameters<typeof page.saveDocument>[2]} FolderUploadPanel */
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'documents-errors-test-secret';
@@ -48,12 +52,12 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: documentsRouter, _setStageUploadForTest } = await import('../server/routes/documents.js');
+const { default: documentsRouter, _setStageUploadForTest } = await import('../server/routes/documents/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { stageDocumentUpload } = await import('../server/services/document-storage.js');
 const { default: dmsRouter, _setAdapterFactory } = await import('../server/routes/dms.js');
-const { __test: page } = await import('../public/pages/documents.js');
+const { __test: page } = await import('../public/pages/documents/index.ts');
 const { CASE_MESSAGES, CASE_PARAMS, GONE_REASONS } = await import('../public/utils/friendly-error.js');
 
 // ---------------------------------------------------------------------------
@@ -165,8 +169,8 @@ test('Server: der Zielordner verschwindet WAEHREND des Hochladens - 400 mit dem 
   const files = () => readdirSync(storageRoot, { recursive: true }).filter((name) => String(name).endsWith('.pdf'));
   process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'true';
   const before = files().length;
-  _setStageUploadForTest(async (args) => {
-    const staged = await stageDocumentUpload(args);
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, args) => {
+    const staged = await stageDocumentUpload(_db, args);
     db.prepare('DELETE FROM family_document_folders WHERE id = ?').run(target);
     return staged;
   });
@@ -178,6 +182,136 @@ test('Server: der Zielordner verschwindet WAEHREND des Hochladens - 400 mit dem 
     _setStageUploadForTest(null);
     delete process.env.DOCUMENT_STORAGE_LOCAL_ENABLED;
   }
+});
+
+test('Server: eine freigegebene Person faellt WAEHREND des Hochladens aus dem Haushalt - dieselbe 400 wie vorher, kein Dokument, keine Datei (#2947)', async () => {
+  // Die Freigabeliste wird vor dem Ablegen der Datei geprueft, einem await;
+  // dort wird die Person entfernt. Eine Spur (ein Termin) haelt ihr Konto als
+  // deaktivierte Zeile, so dass nur die Mitgliedschaft wegfaellt.
+  const { readdirSync } = await import('node:fs');
+  const { removeUser } = await import('../server/services/user-removal.js');
+  // Die Tabelle legt sonst der Session-Store an; removeUser() beendet dort Sitzungen.
+  db.exec('CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expired_at INTEGER NOT NULL)');
+  const member = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
+    VALUES ('bea-2947', 'Bea', '$2b$12$x', 'member')`).run().lastInsertRowid;
+  db.prepare(`INSERT INTO calendar_events (title, start_datetime, created_by)
+    VALUES ('Spur 2947', '2059-01-01T09:00', ?)`).run(member);
+  const body = upload({ name: 'Scan 2947', visibility: 'restricted', allowed_member_ids: [member] });
+  const files = () => readdirSync(storageRoot, { recursive: true }).filter((name) => String(name).endsWith('.pdf'));
+  process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'true';
+  const before = files().length;
+  /** @type {any} */
+  let answer;
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ args) => {
+    const staged = await stageDocumentUpload(_db, args);
+    assert.equal(removeUser(db, member).outcome, 'deactivated');
+    return staged;
+  });
+  try {
+    answer = await call('POST', '', body);
+  } finally {
+    _setStageUploadForTest(null);
+  }
+  /** @type {any} */
+  let direct;
+  try {
+    direct = await call('POST', '', body);
+  } finally {
+    delete process.env.DOCUMENT_STORAGE_LOCAL_ENABLED;
+  }
+  assert.equal(direct.status, 400, JSON.stringify(direct.body));
+  assert.deepEqual([answer.status, answer.body], [400, direct.body], 'dieselbe Absage wie ohne Hochladen dazwischen');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM family_documents WHERE name = 'Scan 2947'").get().n, 0, 'kein Dokument');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM family_document_access WHERE user_id = ?').get(member).n, 0, 'keine Freigabe');
+  assert.equal(files().length, before, 'die schon abgelegte Datei bleibt nicht liegen');
+});
+
+test('Server: die Person, um die es geht, faellt WAEHREND des Hochladens aus dem Haushalt - dieselbe 400 wie vorher, kein Dokument, keine Datei (#2947)', async () => {
+  const { readdirSync } = await import('node:fs');
+  const { removeUser } = await import('../server/services/user-removal.js');
+  db.exec('CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expired_at INTEGER NOT NULL)');
+  const member = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
+    VALUES ('cem-2947', 'Cem', '$2b$12$x', 'member')`).run().lastInsertRowid;
+  db.prepare(`INSERT INTO calendar_events (title, start_datetime, created_by)
+    VALUES ('Spur 2947 Person', '2059-01-01T09:00', ?)`).run(member);
+  const body = upload({ name: 'Ausweis 2947', subject_user_id: member });
+  const files = () => readdirSync(storageRoot, { recursive: true }).filter((name) => String(name).endsWith('.pdf'));
+  process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'true';
+  const before = files().length;
+  /** @type {any} */
+  let answer;
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ args) => {
+    const staged = await stageDocumentUpload(_db, args);
+    assert.equal(removeUser(db, member).outcome, 'deactivated');
+    return staged;
+  });
+  try {
+    answer = await call('POST', '', body);
+  } finally {
+    _setStageUploadForTest(null);
+  }
+  /** @type {any} */
+  let direct;
+  try {
+    direct = await call('POST', '', body);
+  } finally {
+    delete process.env.DOCUMENT_STORAGE_LOCAL_ENABLED;
+  }
+  assert.equal(direct.status, 400, JSON.stringify(direct.body));
+  assert.deepEqual([answer.status, answer.body], [400, direct.body], 'dieselbe Absage wie ohne Hochladen dazwischen');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM family_documents WHERE name = 'Ausweis 2947'").get().n, 0, 'kein Dokument');
+  assert.equal(files().length, before, 'die schon abgelegte Datei bleibt nicht liegen');
+});
+
+test('Server: das Schreibrecht an Dokumenten faellt WAEHREND des Hochladens weg - die Absage des Modul-Gates, kein Dokument, keine Datei (#2947)', async () => {
+  const { readdirSync } = await import('node:fs');
+  const files = () => readdirSync(storageRoot, { recursive: true }).filter((name) => String(name).endsWith('.pdf'));
+  process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'true';
+  const before = files().length;
+  /** @type {any} */
+  let answer;
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ args) => {
+    const staged = await stageDocumentUpload(_db, args);
+    db.prepare("UPDATE users SET role = 'member' WHERE id = ?").run(admin);
+    db.prepare(`INSERT INTO access_permissions (subject_type, subject_id, resource_type, resource_key, access)
+      VALUES ('user', ?, 'module', 'documents', 'read')`).run(String(admin));
+    return staged;
+  });
+  try {
+    answer = await call('POST', '', upload({ name: 'Gate 2947' }));
+  } finally {
+    _setStageUploadForTest(null);
+    delete process.env.DOCUMENT_STORAGE_LOCAL_ENABLED;
+    db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(admin);
+    db.prepare("DELETE FROM access_permissions WHERE subject_type = 'user' AND subject_id = ?").run(String(admin));
+  }
+  assert.deepEqual([answer.status, answer.body], [403, { error: 'You have read-only access to this module.', code: 403, reason: 'module_read_only' }]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM family_documents WHERE name = 'Gate 2947'").get().n, 0, 'kein Dokument');
+  assert.equal(files().length, before, 'die schon abgelegte Datei bleibt nicht liegen');
+});
+
+test('Server: das eigene Konto wird WAEHREND des Hochladens deaktiviert - die 401 von requireAuth, kein Dokument, keine Datei (#2947)', async () => {
+  const { readdirSync } = await import('node:fs');
+  const files = () => readdirSync(storageRoot, { recursive: true }).filter((name) => String(name).endsWith('.pdf'));
+  process.env.DOCUMENT_STORAGE_LOCAL_ENABLED = 'true';
+  const before = files().length;
+  /** @type {any} */
+  let answer;
+  _setStageUploadForTest(async (/** @type {unknown} */ _db, /** @type {any} */ args) => {
+    const staged = await stageDocumentUpload(_db, args);
+    db.prepare("UPDATE users SET deactivated_at = '2059-01-01T00:00:00Z' WHERE id = ?").run(admin);
+    return staged;
+  });
+  try {
+    answer = await call('POST', '', upload({ name: 'Weg 2947' }));
+  } finally {
+    _setStageUploadForTest(null);
+    delete process.env.DOCUMENT_STORAGE_LOCAL_ENABLED;
+    db.prepare('UPDATE users SET deactivated_at = NULL WHERE id = ?').run(admin);
+  }
+  assert.deepEqual([answer.status, answer.body], [401, { error: 'Not authenticated.', code: 401 }]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM family_documents WHERE name = 'Weg 2947'").get().n, 0, 'kein Dokument');
+  assert.equal(files().length, before, 'die schon abgelegte Datei bleibt nicht liegen');
 });
 
 test('Server: ein Name, den es unter den Geschwistern schon gibt - anlegen, umbenennen und verschieben nennen den Fall', async () => {
@@ -331,7 +465,7 @@ const fehler = (status, reason, params) => Object.assign(new Error(SERVER_TEXT),
 });
 
 const FOLDERS = [{ id: 3, name: 'Wohnung', parent_id: null }, { id: 4, name: 'Auto', parent_id: null }];
-const DOC = { id: 10, name: 'Vertrag', category: 'home', visibility: 'family', status: 'active', folder_id: null, created_by: 1, storage_backend: 'local' };
+const DOC = /** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 10, name: 'Vertrag', category: 'home', visibility: 'family', status: 'active', folder_id: null, created_by: 1, storage_backend: 'local' }));
 
 /** Den Seitenzustand fuer einen Fall herstellen und danach zuruecksetzen. */
 async function mitSeite({ container: given = null, ...patch }, fn) {
@@ -343,7 +477,7 @@ async function mitSeite({ container: given = null, ...patch }, fn) {
     expiringSoon: false, selectMode: false, selected: new Set(), view: 'list',
   }, patch);
   // Ohne eigenen Traeger: eine Seite, die gerade angezeigt wird (im DOM).
-  const container = given ?? { querySelector: () => null, querySelectorAll: () => [], isConnected: true };
+  const container = given ?? /** @type {HTMLElement} */ (/** @type {unknown} */ ({ querySelector: () => null, querySelectorAll: () => [], isConnected: true }));
   page.setContainerForTest(container);
   try {
     return await fn();
@@ -622,7 +756,7 @@ test('Seite: an ein DMS senden und aus einem DMS verknuepfen - die Faelle des DM
   ]) {
     let ok = null;
     const { gets, closed } = await mitSeite({ dmsAccounts: [account] }, () => mit({ post: async () => { throw err; } },
-      async () => { ok = await page.linkDmsDocument({ id: '7' }, account.id); }));
+      async () => { ok = await page.linkDmsDocument(/** @type {DmsSearchItem} */ (/** @type {unknown} */ ({ id: '7' })), account.id); }));
     assert.equal(ok, false, 'der Knopf wird wieder bedienbar');
     assert.deepEqual(toasts, [[expected, 'danger']], `link ${err.status} ${err.data.reason ?? ''}`);
     assert.equal(closed.length, gone ? 1 : 0, 'der Verknuepfen-Dialog geht nur zu, wenn sein Stand veraltet ist');
@@ -641,7 +775,7 @@ async function speichere(err, werte = BEARBEITEN) {
   const result = await mitSeite({}, () => mit({
     get: (path) => (path === '/documents/folders' ? { data: [FOLDERS[1]] } : { data: [] }),
     put: async () => { throw err; },
-  }, () => page.saveDocument({ target: form, preventDefault() {} }, { ...DOC }, panel)));
+  }, () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: form, preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (panel)))));
   return { ...result, form, error: form.querySelector('#document-error') };
 }
 
@@ -717,7 +851,7 @@ test('Seite: Ordner hochladen bis zur Ergebniszeile - Ordner und Datei, die am S
 function traeger() {
   const gefragt = [];
   // Eine Seite, die gerade angezeigt wird: im DOM eingehaengt.
-  return { gefragt, isConnected: true, querySelector: (sel) => { gefragt.push(sel); return null; }, querySelectorAll: () => [] };
+  return /** @type {HTMLElement & { gefragt: string[], isConnected: boolean }} */ (/** @type {unknown} */ ({ gefragt, isConnected: true, querySelector: (sel) => { gefragt.push(sel); return null; }, querySelectorAll: () => [] }));
 }
 
 const BAUM = [{ id: 4, name: 'Auto', parent_id: 5 }, { id: 5, name: 'Zeta', parent_id: null }];
@@ -729,7 +863,7 @@ test('Seite: der gewaehlte Ordner ist weg - die Auswahl behaelt ihre Reihenfolge
   await mitSeite({ container: seite }, () => mit({
     get: (path) => (path === '/documents/folders' ? { data: BAUM } : { data: [] }),
     put: async () => { throw fehler(400, 'documents_selected_folder_not_found'); },
-  }, () => page.saveDocument({ target: form, preventDefault() {} }, { ...DOC }, formular())));
+  }, () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: form, preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))));
   const liste = form.querySelector('#document-folder').html;
   assert.ok(liste.indexOf('Auto') < liste.indexOf('Zeta'), `Reihenfolge der Liste: ${liste}`);
   assert.ok(seite.gefragt.includes('#documents-folder-browser'), 'die Seitenleiste wurde neu gezeichnet');
@@ -772,7 +906,7 @@ test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen -
     const form = formular(BEARBEITEN);
     const speichern = await mitSeite({}, () => mit({
       put: async () => { modal = 'ein-anderer-dialog'; throw fehler(404, 'documents_document_not_found'); },
-    }, () => page.saveDocument({ target: form, preventDefault() {} }, { ...DOC }, formular())));
+    }, () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: form, preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))));
     assert.deepEqual(toasts, [['documents.errorDocumentGone', 'danger']]);
     assert.deepEqual(speichern.closed, [], 'Speichern: der fremde Dialog bleibt offen');
     assert.ok(reloaded(speichern.gets), 'nachgeladen wird trotzdem');
@@ -780,13 +914,13 @@ test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen -
     modal = 'dialog-der-handlung';
     const verknuepfen = await mitSeite({ dmsAccounts: [{ id: 1, name: 'Paperless' }] }, () => mit({
       post: async () => { modal = 'ein-anderer-dialog'; throw fehler(404, 'dms_document_not_found'); },
-    }, () => page.linkDmsDocument({ id: '7' }, 1)));
+    }, () => page.linkDmsDocument(/** @type {DmsSearchItem} */ (/** @type {unknown} */ ({ id: '7' })), 1)));
     assert.deepEqual(verknuepfen.closed, [], 'Verknuepfen: der fremde Dialog bleibt offen');
 
     // Gegenfall: derselbe Dialog ist noch offen - er geht zu.
     modal = 'dialog-der-handlung';
     const gleich = await mitSeite({}, () => mit({ put: async () => { throw fehler(404, 'documents_document_not_found'); } },
-      () => page.saveDocument({ target: formular(BEARBEITEN), preventDefault() {} }, { ...DOC }, formular())));
+      () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: formular(BEARBEITEN), preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))));
     assert.equal(gleich.closed.length, 1);
   } finally {
     delete globalThis.__modalContextId;
@@ -802,7 +936,7 @@ test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen -
 // force-Schliessen den Dialog, der gerade offen ist, samt seinen Eingaben.
 test('Seite: Erfolg nach Dialogwechsel - jeder Erfolgsweg schliesst nur mit dem Kontext von VOR der Anfrage (#1997)', async () => {
   const wege = [
-    ['Dokument speichern', () => page.saveDocument({ target: formular(BEARBEITEN), preventDefault() {} }, { ...DOC }, formular())],
+    ['Dokument speichern', () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: formular(BEARBEITEN), preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))],
     ['neuer Ordner', async () => {
       const panel = formular({ '#document-folder-name': 'Belege', '#document-folder-parent': '' });
       let submit = null;
@@ -811,7 +945,7 @@ test('Seite: Erfolg nach Dialogwechsel - jeder Erfolgsweg schliesst nur mit dem 
       try { page.openFolderModal(); } finally { delete globalThis.__openModal; }
       await submit({ preventDefault() {} });
     }],
-    ['aus dem DMS verknuepfen', () => page.linkDmsDocument({ id: '7' }, 1)],
+    ['aus dem DMS verknuepfen', () => page.linkDmsDocument(/** @type {DmsSearchItem} */ (/** @type {unknown} */ ({ id: '7' })), 1)],
   ];
   for (const [name, lauf] of wege) {
     let kontext = 'eigener-dialog';
@@ -892,7 +1026,7 @@ test('Seite: der gewaehlte Ordner ist weg und die Seite wird waehrenddessen verl
       return path === '/documents/folders' ? { data: BAUM } : { data: [] };
     },
     put: async () => { throw fehler(400, 'documents_selected_folder_not_found'); },
-  }, () => page.saveDocument({ target: formular(BEARBEITEN), preventDefault() {} }, { ...DOC }, formular())));
+  }, () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: formular(BEARBEITEN), preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))));
   assert.equal(seite.gefragt.includes('#documents-folder-browser'), false);
 });
 
@@ -928,8 +1062,8 @@ test('Seite: die Seite wird WAEHREND des Nachladens nach einer Handlung verlasse
     ['archivieren (Menue)', {}, () => page.runDocumentAction('archive', { ...DOC })],
     ['archivieren (Auswahl)', { selected: new Set([DOC.id]), selectMode: true }, () => page.archiveSelected()],
     ['verschieben (Auswahl)', { selected: new Set([DOC.id]), selectMode: true }, () => page.moveSelected()],
-    ['speichern (Dialog)', {}, () => page.saveDocument({ target: formular(BEARBEITEN), preventDefault() {} }, { ...DOC }, formular())],
-    ['aus dem DMS verknuepfen', { dmsAccounts: [{ id: 1, name: 'Paperless' }] }, () => page.linkDmsDocument({ id: '7' }, 1)],
+    ['speichern (Dialog)', {}, () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: formular(BEARBEITEN), preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))],
+    ['aus dem DMS verknuepfen', { dmsAccounts: [{ id: 1, name: 'Paperless' }] }, () => page.linkDmsDocument(/** @type {DmsSearchItem} */ (/** @type {unknown} */ ({ id: '7' })), 1)],
   ];
   let refocus = 0;
   globalThis.__refocusAfterRender = () => { refocus += 1; };
@@ -961,8 +1095,8 @@ test('Seite: die Seite wird WAEHREND des Nachladens nach einer Handlung verlasse
 // die neue, bevor die ihren eigenen Aufbau beendet hat.
 test('Seite: verlassen und zurueck (neuer Traeger), dann kommt eine spaete "gibt es nicht mehr"-Antwort - kein Nachladen, nichts in die neue Seite', async () => {
   const faelle = [
-    ['speichern', 'put', fehler(404, 'documents_document_not_found'), () => page.saveDocument({ target: formular(BEARBEITEN), preventDefault() {} }, { ...DOC }, formular())],
-    ['speichern, Ordner weg', 'put', fehler(400, 'documents_selected_folder_not_found'), () => page.saveDocument({ target: formular(BEARBEITEN), preventDefault() {} }, { ...DOC }, formular())],
+    ['speichern', 'put', fehler(404, 'documents_document_not_found'), () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: formular(BEARBEITEN), preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))],
+    ['speichern, Ordner weg', 'put', fehler(400, 'documents_selected_folder_not_found'), () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: formular(BEARBEITEN), preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))],
     ['archivieren', 'patch', fehler(404, 'documents_document_not_found'), () => page.runDocumentAction('archive', { ...DOC })],
     ['Ordner umbenennen', 'put', fehler(404, 'documents_folder_not_found'), () => page.renameFolder(FOLDERS[0])],
     ['Ordner verschieben', 'put', fehler(404, 'documents_folder_not_found'), () => page.moveFolder(FOLDERS[0])],
@@ -1030,7 +1164,7 @@ test('Seite (#2005): die spaete Mitglieder-Antwort einer verlassenen Seite ueber
       await ersteSeite;
     });
     assert.deepEqual(page.state.members.map((m) => m.id), [2], 'die Mitglieder der neuen Seite');
-    assert.deepEqual(page.state.directory.map((m) => m.id), [3], 'das Verzeichnis der neuen Seite');
+    assert.deepEqual(/** @type {DocumentMember[]} */ (page.state.directory).map((m) => m.id), [3], 'das Verzeichnis der neuen Seite');
   });
 });
 
@@ -1216,7 +1350,7 @@ test('Seite: Hochladen ohne Datei - der Fehler steht an der Ablage, Fokus und Bl
     let posted = 0;
     try {
       await mitSeite({}, () => mit({ post: async () => { posted += 1; return { data: {} }; } },
-        () => page.saveDocument({ target: form, preventDefault() {} }, null, formular())));
+        () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: form, preventDefault() {} })), null, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))));
     } finally {
       delete globalThis.__reportFieldError;
     }
@@ -1256,12 +1390,12 @@ function ordnerDialog(files, ziel) {
 async function ordnerHochladen({ files, ziel, ordner, ordnerDanach, post }) {
   const { form, panel } = ordnerDialog(files, ziel);
   const frueher = globalThis.FileReader;
-  globalThis.FileReader = class { readAsDataURL() { this.result = PDF; this.onload(); } };
+  globalThis.FileReader = /** @type {typeof FileReader} */ (/** @type {unknown} */ (class { readAsDataURL() { this.result = PDF; this.onload(); } }));
   try {
     const result = await mitSeite({ folders: ordner.map((f) => ({ ...f })), allowedMimeTypes: ['application/pdf'] }, () => mit({
       get: (path) => (path === '/documents/folders' ? { data: ordnerDanach } : { data: [] }),
       post,
-    }, () => page.saveDocument({ target: form, preventDefault() {} }, null, panel)));
+    }, () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: form, preventDefault() {} })), null, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (panel)))));
     return { ...result, form, panel, error: form.querySelector('#document-error') };
   } finally {
     globalThis.FileReader = frueher;

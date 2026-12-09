@@ -3,6 +3,8 @@
    Zweck: Bell-Badge in der Navigation, Reminder-Toast-Styling
    -------------------------------------------------------- */
 
+@layer legacy {
+
 /* Bell-Badge: Rote Zahl über dem Bell-Icon */
 .nav-item--reminder {
   position: relative;
@@ -175,3 +177,4 @@ button.toast__reminder-text:focus-visible {
 .reminder-custom {
   margin-top: var(--space-3);
 }
+} /* @layer legacy */

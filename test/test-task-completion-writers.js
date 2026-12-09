@@ -18,9 +18,9 @@
  *          - aendert ein Lauf nur RELATED-TO, folgt der Eintrag der Regel
  *            "Teilaufgaben nie im Verlauf": untergeordnet -> weg,
  *            herausgeloest -> mit COMPLETED, ohne COMPLETED keiner (#2078);
- *          - ein Waechter findet JEDE Anweisung, die `status` an `tasks`
- *            schreibt, und schlaegt fehl, wenn eine davon nicht ueber
- *            syncTaskCompletion laeuft.
+ *          - der Detektor der Lint-Regel TASK-STATUS erkennt jede Anweisung,
+ *            die `status` an `tasks` schreibt (den Baum haelt `npm run lint`:
+ *            eine solche Anweisung laeuft ueber syncTaskCompletion).
  *        Die Zahlungsaufgabe pruefen /pay und /unpay in
  *        test/test-housekeeping-routes.js an der echten Route.
  *
@@ -32,9 +32,7 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { writesTaskStatus } from '../scripts/oxlint-rules/task-status.mjs';
 
 const dbmod = await import('../server/db.js');
 const db = dbmod.get();
@@ -94,11 +92,11 @@ test('Parser: ein unmoegliches COMPLETED wird nicht per Ueberlauf zu einem ander
 // CalDAV-Sync
 // --------------------------------------------------------
 test('Sync: auf dem Telefon abgehakt -> Erledigungseintrag mit COMPLETED, ohne Person, Quelle caldav', () => {
-  const id = Number(upsertTask(todoOf('s1'), ACCOUNT, ADMIN, '/l/s1.ics'));
+  const id = Number(upsertTask(db, todoOf('s1'), ACCOUNT, ADMIN, '/l/s1.ics'));
   assert.equal(taskOf(id).status, 'open');
   assert.equal(completionOf(id), undefined, 'eine offene Aufgabe hat keinen Eintrag');
 
-  upsertTask(todoOf('s1', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN, '/l/s1.ics');
+  upsertTask(db, todoOf('s1', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN, '/l/s1.ics');
   assert.equal(taskOf(id).status, 'done');
   const c = completionOf(id);
   assert.ok(c, 'der Sync schreibt denselben Eintrag wie ein Haken in Yuvomi');
@@ -109,55 +107,55 @@ test('Sync: auf dem Telefon abgehakt -> Erledigungseintrag mit COMPLETED, ohne P
 });
 
 test('Sync: ein zweiter Lauf mit demselben Stand laesst den Eintrag in Ruhe', () => {
-  const id = Number(upsertTask(todoOf('s2'), ACCOUNT, ADMIN));
-  upsertTask(todoOf('s2', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN);
+  const id = Number(upsertTask(db, todoOf('s2'), ACCOUNT, ADMIN));
+  upsertTask(db, todoOf('s2', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN);
   const first = completionOf(id);
-  upsertTask(todoOf('s2', { status: 'COMPLETED', completed: '20261017T091500Z' }), ACCOUNT, ADMIN);
+  upsertTask(db, todoOf('s2', { status: 'COMPLETED', completed: '20261017T091500Z' }), ACCOUNT, ADMIN);
   const again = completionOf(id);
   assert.equal(again.id, first.id);
   assert.equal(again.completed_at, first.completed_at, 'kein Statuswechsel, kein neuer Zeitpunkt');
 });
 
 test('Sync: auf dem Telefon wieder geoeffnet -> der Eintrag geht', () => {
-  const id = Number(upsertTask(todoOf('s3'), ACCOUNT, ADMIN));
-  upsertTask(todoOf('s3', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN);
+  const id = Number(upsertTask(db, todoOf('s3'), ACCOUNT, ADMIN));
+  upsertTask(db, todoOf('s3', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN);
   assert.ok(completionOf(id));
-  upsertTask(todoOf('s3'), ACCOUNT, ADMIN);
+  upsertTask(db, todoOf('s3'), ACCOUNT, ADMIN);
   assert.equal(taskOf(id).status, 'open');
   assert.equal(completionOf(id), undefined, 'eine wieder offene Aufgabe sagt nicht weiter, sie sei erledigt');
 });
 
 test('Sync: in Yuvomi erledigt, auf dem Telefon geoeffnet -> auch dieser Eintrag geht', () => {
-  const id = Number(upsertTask(todoOf('s4'), ACCOUNT, ADMIN));
+  const id = Number(upsertTask(db, todoOf('s4'), ACCOUNT, ADMIN));
   db.prepare("UPDATE tasks SET status = 'done' WHERE id = ?").run(id);
   db.prepare('INSERT INTO task_completions (task_id, series_id, user_id) VALUES (?, ?, ?)').run(id, id, ADMIN);
-  upsertTask(todoOf('s4'), ACCOUNT, ADMIN);
+  upsertTask(db, todoOf('s4'), ACCOUNT, ADMIN);
   assert.equal(completionOf(id), undefined);
 });
 
 test('Sync: ohne COMPLETED gilt der Zeitpunkt des Laufs, ein COMPLETED aus der Zukunft ebenso', () => {
   const before = new Date(Date.now() - 2000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const a = Number(upsertTask(todoOf('s5'), ACCOUNT, ADMIN));
-  upsertTask(todoOf('s5', { status: 'COMPLETED' }), ACCOUNT, ADMIN);
+  const a = Number(upsertTask(db, todoOf('s5'), ACCOUNT, ADMIN));
+  upsertTask(db, todoOf('s5', { status: 'COMPLETED' }), ACCOUNT, ADMIN);
   assert.ok(completionOf(a).completed_at >= before, 'ohne COMPLETED: jetzt');
 
-  const b = Number(upsertTask(todoOf('s6'), ACCOUNT, ADMIN));
-  upsertTask(todoOf('s6', { status: 'COMPLETED', completed: '20991231T235959Z' }), ACCOUNT, ADMIN);
+  const b = Number(upsertTask(db, todoOf('s6'), ACCOUNT, ADMIN));
+  upsertTask(db, todoOf('s6', { status: 'COMPLETED', completed: '20991231T235959Z' }), ACCOUNT, ADMIN);
   const at = completionOf(b).completed_at;
   assert.notEqual(at, '2099-12-31T23:59:59Z', 'ein Haken, der erst noch passiert, ist keiner');
   assert.ok(at >= before);
 });
 
 test('Sync: der erste Abruf einer schon erledigten Erinnerung erfindet keinen Eintrag', () => {
-  const id = Number(upsertTask(todoOf('s7', { status: 'COMPLETED', completed: '20250101T080000Z' }), ACCOUNT, ADMIN));
+  const id = Number(upsertTask(db, todoOf('s7', { status: 'COMPLETED', completed: '20250101T080000Z' }), ACCOUNT, ADMIN));
   assert.equal(taskOf(id).status, 'done');
   assert.equal(completionOf(id), undefined,
     'sonst braechte das Einbinden einer Liste jede je abgehakte Erinnerung auf einmal in den Verlauf');
 });
 
 test('Verlauf: ein Eintrag aus dem Sync traegt seine Quelle aus', () => {
-  const id = Number(upsertTask(todoOf('s8'), ACCOUNT, ADMIN));
-  upsertTask(todoOf('s8', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN);
+  const id = Number(upsertTask(db, todoOf('s8'), ACCOUNT, ADMIN));
+  upsertTask(db, todoOf('s8', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN);
   const { entries } = completionFeed(db, { me: ADMIN, limit: 200 });
   const entry = entries.find((e) => e.task_id === id);
   assert.ok(entry, 'die auf dem Telefon erledigte Aufgabe steht im Verlauf');
@@ -291,7 +289,7 @@ test('voller Lauf: herausgeloest, aber in Yuvomi bearbeitet -> der Sync traegt n
   await remindersSync.sync();
   const id = mirroredId('r-busy');
   const queued = new Map();
-  upsertTask(parseVTODO(davTodo('r-busy', { done: true }))[0], ACCOUNT, ADMIN, null, { completions: queued });
+  upsertTask(db, parseVTODO(davTodo('r-busy', { done: true }))[0], ACCOUNT, ADMIN, null, { completions: queued });
   db.prepare('UPDATE tasks SET parent_task_id = NULL WHERE id = ?').run(id);
   db.prepare("UPDATE tasks SET status = 'open', outbound_dirty = 1 WHERE id = ?").run(id);
   remindersSync.applySyncedCompletions(db, queued, new Set([id]));
@@ -312,7 +310,7 @@ test('voller Lauf: Abbruch nach dem Upsert, danach ein neuer Lauf -> Status und 
   assert.equal(taskOf(id).status, 'open');
 
   const abandoned = new Map();
-  upsertTask(parseVTODO(davTodo('h-crash', { done: true }))[0], ACCOUNT, ADMIN, null, { completions: abandoned });
+  upsertTask(db, parseVTODO(davTodo('h-crash', { done: true }))[0], ACCOUNT, ADMIN, null, { completions: abandoned });
   assert.equal(abandoned.size, 1, 'der Uebergang wartet auf den Abschluss des Laufs');
   const midway = taskOf(id).status;
   const midwayEntry = completionOf(id);
@@ -359,9 +357,9 @@ test('voller Lauf: dieselbe UID in zwei Listen -> das zuletzt gelesene Objekt be
 });
 
 test('voller Lauf: in Yuvomi bearbeitet, bevor der Lauf abschliesst -> der Status vom Server wartet', () => {
-  const id = Number(upsertTask(todoOf('h-dirty'), ACCOUNT, ADMIN));
+  const id = Number(upsertTask(db, todoOf('h-dirty'), ACCOUNT, ADMIN));
   const queued = new Map();
-  upsertTask(todoOf('h-dirty', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN, null, { completions: queued });
+  upsertTask(db, todoOf('h-dirty', { status: 'COMPLETED', completed: '20261017T081500Z' }), ACCOUNT, ADMIN, null, { completions: queued });
   // Zwischen Upsert und Abschluss: lokale Bearbeitung, die auf ihren Push wartet.
   db.prepare("UPDATE tasks SET status = 'in_progress', outbound_dirty = 1 WHERE id = ?").run(id);
   remindersSync.applySyncedCompletions(db, queued);
@@ -372,98 +370,23 @@ test('voller Lauf: in Yuvomi bearbeitet, bevor der Lauf abschliesst -> der Statu
 // --------------------------------------------------------
 // Waechter: jede Anweisung, die `status` an `tasks` schreibt
 // --------------------------------------------------------
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-function serverFiles(dir) {
-  const out = [];
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) out.push(...serverFiles(p));
-    // .ts too: phase 2 puts server code in TypeScript (server/authorize/, server/table-owners.ts).
-    else if (/\.(js|ts)$/.test(name)) out.push(p);
-  }
-  return out;
-}
-
-/**
- * Findet SQL-Anweisungen, die `tasks.status` setzen: ein UPDATE mit `status =`
- * vor dem WHERE, oder ein INSERT, dessen Spaltenliste `status` nennt und der
- * nicht fest 'open' einsetzt. Liefert die Zeilennummern.
- */
-function statusWriters(source) {
-  const hits = [];
-  const literal = /`[^`]*`|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g;
-  let m;
-  while ((m = literal.exec(source)) !== null) {
-    const sql = m[0];
-    const line = source.slice(0, m.index).split('\n').length;
-    const update = /\bUPDATE\s+tasks\b(?!_)\s+(?:AS\s+\w+\s+)?SET\b([\s\S]*?)(?:\bWHERE\b|$)/i.exec(sql);
-    if (update && /\bstatus\s*=/i.test(update[1])) { hits.push({ line, sql }); continue; }
-    const insert = /\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+tasks\b(?!_)\s*\(([^)]*)\)([\s\S]*)/i.exec(sql);
-    if (insert && /\bstatus\b/i.test(insert[1])) {
-      // Wer fest 'open' einsetzt, legt nie eine erledigte Aufgabe an.
-      const columns = insert[1].split(',').map((c) => c.trim().toLowerCase());
-      const values = /VALUES\s*\(([\s\S]*)\)/i.exec(insert[2]);
-      const valueList = values ? values[1].split(',').map((v) => v.trim()) : [];
-      if (valueList[columns.indexOf('status')] === "'open'") continue;
-      hits.push({ line, sql });
-    }
-  }
-  return hits;
-}
-
-// Wie weit nach der Anweisung der Aufruf stehen darf. Grosszuegig genug fuer
-// die Routen (PUT /:id: 33 Zeilen), eng genug, dass ein Aufruf in einer
-// Nachbarfunktion nicht fuer eine fremde Anweisung buergt.
-const WINDOW = 50;
-
-// Wer den Aufruf buendelt, zaehlt mit - solange er selbst syncTaskCompletion
-// ruft (letzter Test). applySyncedCompletions schiebt die Uebergaenge des Syncs
-// hinter die Hierarchie (Review zu #1836).
-const WRAPPERS = { applySyncedCompletions: 'server/services/caldav-reminders-sync.js' };
-const COMPLETION_CALL = new RegExp(`\\b(?:syncTaskCompletion|${Object.keys(WRAPPERS).join('|')})\\s*\\(`);
+// Den Baum ueber server/ haelt seit Phase 2 (F16) die Lint-Regel TASK-STATUS
+// (scripts/oxlint-rules/task-status.mjs, hart): eine solche Anweisung steht in
+// einer Funktion, die danach syncTaskCompletion() oder applySyncedCompletions()
+// ruft; an einem Baum das Fixture test/fixtures/lint/task-status/
+// (test:lint-baseline). Hier der Detektor des SQL selbst.
 
 test('Waechter: der Detektor erkennt Schreiber und laesst Leser in Ruhe', () => {
-  const sample = [
-    "db.prepare('UPDATE tasks SET status = ? WHERE id = ?').run('done', id);",
-    "db.prepare(\"UPDATE tasks SET title = ? WHERE status = 'done'\").run(t);",
-    "db.prepare('UPDATE tasks_new SET status = ?').run(s);",
-    'db.prepare(`INSERT INTO tasks (title, status) VALUES (?, ?)`).run(t, s);',
-    "db.prepare(`INSERT INTO tasks (title, status) VALUES (?, 'open')`).run(t);",
-    "db.prepare(`SELECT status FROM tasks WHERE id = ?`).get(id);",
-  ].join('\n');
-  assert.deepEqual(statusWriters(sample).map((h) => h.line), [1, 4]);
-});
-
-test('Waechter: jede Anweisung, die tasks.status schreibt, laeuft ueber syncTaskCompletion (#1836)', () => {
-  // Die Migrationen sind ausgenommen (server/migrations/): eingefroren, sie
-  // laufen einmal (eine Migration bucht bewusst keinen Verlauf nach).
-  // server/db.js traegt seit F2 keine mehr.
-  const files = serverFiles(join(ROOT, 'server'))
-    .filter((p) => !/server[\\/]migrations[\\/]/.test(p));
-  const bypass = [];
-  let found = 0;
-  for (const file of files) {
-    const source = readFileSync(file, 'utf8');
-    const lines = source.split('\n');
-    for (const hit of statusWriters(source)) {
-      found++;
-      const after = lines.slice(hit.line - 1, hit.line - 1 + WINDOW + hit.sql.split('\n').length).join('\n');
-      if (!COMPLETION_CALL.test(after)) bypass.push(`${relative(ROOT, file)}:${hit.line}`);
-    }
-  }
-  // Ein Waechter, der nichts findet, beweist nichts: die bekannten Schreiber
-  // (Routen POST/PUT/PATCH, /pay, /unpay, Sync UPDATE + INSERT) muessen da sein.
-  assert.ok(found >= 7, `erwartet mindestens 7 Schreiber, gefunden ${found}`);
-  assert.deepEqual(bypass, [], `Diese Stellen setzen tasks.status ohne syncTaskCompletion:\n${bypass.join('\n')}`);
-});
-
-test('Waechter: jeder Buendler ruft selbst syncTaskCompletion', () => {
-  for (const [name, file] of Object.entries(WRAPPERS)) {
-    const source = readFileSync(join(ROOT, file), 'utf8');
-    const start = source.indexOf(`function ${name}(`);
-    assert.ok(start >= 0, `${name} fehlt in ${file}`);
-    const body = source.slice(start, source.indexOf('\n}\n', start));
-    assert.match(body, /\bsyncTaskCompletion\s*\(/, `${name} muss syncTaskCompletion rufen`);
-  }
+  /** @type {[string, boolean][]} */
+  const faelle = [
+    ['UPDATE tasks SET status = ? WHERE id = ?', true],
+    ["UPDATE tasks SET title = ? WHERE status = 'done'", false],
+    ['UPDATE tasks_new SET status = ?', false],
+    ['INSERT INTO tasks (title, status) VALUES (?, ?)', true],
+    ["INSERT INTO tasks (title, status) VALUES (?, 'open')", false],
+    ['SELECT status FROM tasks WHERE id = ?', false],
+    ['UPDATE tasks AS t SET points = 1, status = ? WHERE t.id = ?', true],
+    ['INSERT OR REPLACE INTO tasks (id, status) VALUES (?, ?)', true],
+  ];
+  for (const [sql, writes] of faelle) assert.equal(writesTaskStatus(sql), writes, sql);
 });
