@@ -152,6 +152,42 @@ export const PAGES = {
       'admin-cycle-log': { role: 'admin', actions: ['[data-md-id="cycle"]', '#health-fab'] },
     },
   },
+  tasks: {
+    module: '/pages/tasks.js',
+    style: '/styles/tasks.css',
+    states: {
+      'admin': { role: 'admin' },
+      'admin-mobile': { role: 'admin', device: 'mobile' },
+      'member': { role: 'member' },
+      'child': { role: 'child' },
+      'caregiver': { role: 'caregiver' },
+      'member-none': {
+        role: 'member_none',
+        console: [/^\[Tasks\] Ladefehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
+      },
+      'display': { role: 'display' },
+      'admin-error': {
+        role: 'admin',
+        stubs: [['GET', '/api/v1/tasks', { error: 'Internal server error.', code: 500 }, 500]],
+        console: [/^\[Tasks\] Ladefehler: ApiError: Internal server error\.$/],
+      },
+      // The other views (the list, grouped by category, is the default).
+      'admin-kanban': { role: 'admin', actions: ['[data-view="kanban"]'] },
+      'admin-history': { role: 'admin', actions: ['[data-view="history"]'] },
+      // The page's own dialogs (plan E3).
+      'admin-filters': { role: 'admin', actions: ['#tasks-filter-btn'] },
+      'admin-detail': { role: 'admin', actions: ['[data-action="open-task"][data-id="26"]'] },
+      'admin-new-task': { role: 'admin', actions: ['#fab-new-task'] },
+      'admin-new-task-more': { role: 'admin', actions: ['#fab-new-task', '#task-form .form-advanced__summary'] },
+      // The yearly series of page-golden-seed.js, which starts later: "planned" on
+      // (the filter sheet closed again), then recurrence, assignee and reminder drawn filled.
+      'admin-edit-series': {
+        role: 'admin',
+        actions: ['#tasks-filter-btn', '[data-filter-future]', '#tasks-filter-btn',
+          '[data-action="open-task"][data-id="41"]', '#detail-pane-edit'],
+      },
+    },
+  },
 };
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
