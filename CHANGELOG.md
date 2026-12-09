@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the browser's step back for that dialog landed after the new page's address: the new page was
   drawn under the old address, and Back led somewhere unexpected. The new page now waits for
   that step before it writes its address (#3161).
+- **A reminders sync that cannot read its waiting local deletions and edits stops instead of
+  undoing them.** When the list of tasks and shopping items deleted or edited here but not yet
+  sent to the CalDAV server could not be read, the sync treated it as empty: it could bring a
+  deleted task back or overwrite a local edit with the server's copy. That account's sync now
+  stops before it writes anything for the list, logs the error, and tries again on the next
+  run (#3154).
 
 ## [2.99.0] - 2026-12-07
 
