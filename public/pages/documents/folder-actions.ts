@@ -1,0 +1,312 @@
+/**
+ * Part of the documents page; the entry and the order of the layers: documents/index.ts.
+ */
+
+import { api } from '/api.js';
+import {
+  openModal as openSharedModal,
+  closeModal,
+  selectModal,
+  promptModal,
+  confirmModal,
+  refocusAfterRender,
+  renderKeepingFocus,
+  captureOpenContext,
+  isModalContextCurrent,
+} from '/components/modal.js';
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { scheduleUndoableDelete } from '/utils/ux.js';
+import { handleFolderDeleteFailure, scheduleFolderDeleteWithUndo } from '/utils/document-folder-delete.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { docState, state, persistExpandedFolders } from './state.ts';
+import { readOnly } from './access.ts';
+import { stillShown } from './common.ts';
+import { openContextMenu } from './context-menu.ts';
+import { loadFolders, loadDocuments } from './data.ts';
+import { openFolderModal } from './dialogs/folder.ts';
+import { reportError } from './errors.ts';
+import { folderSubtree, applyFilters } from './filters.ts';
+import { visibleAllFolderRows, folderOptionLabel } from './views/facets.ts';
+import { renderAll } from './views/frame.ts';
+
+export function openFolderMenu(folder, anchorBtn) {
+  // Alle vier Eintraege schreiben (Unterordner, Umbenennen, Verschieben,
+  // Loeschen) - bei `read` gibt es das Menue nicht.
+  if (readOnly()) return;
+  openContextMenu(anchorBtn, `
+    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="subfolder">
+      <i data-lucide="folder-plus" aria-hidden="true"></i><span>${t('documents.newSubfolder')}</span>
+    </button>
+    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="rename">
+      <i data-lucide="pencil" aria-hidden="true"></i><span>${t('documents.renameFolder')}</span>
+    </button>
+    <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="move">
+      <i data-lucide="folder-input" aria-hidden="true"></i><span>${t('documents.moveFolder')}</span>
+    </button>
+    <div class="popover-menu__separator" role="separator"></div>
+    <button class="documents-context-menu__item documents-context-menu__item--danger" type="button" role="menuitem" data-menu-action="delete">
+      <i data-lucide="trash-2" aria-hidden="true"></i><span>${t('documents.deleteFolder')}</span>
+    </button>
+  `, async (action) => {
+    if (action === 'subfolder') openFolderModal({ parentId: folder.id });
+    else if (action === 'rename') await renameFolder(folder);
+    else if (action === 'move') await moveFolder(folder);
+    else if (action === 'delete') await deleteFolder(folder);
+  });
+}
+
+/**
+ * Ein Ordner zieht um.
+ *
+ * DIE AUSWAHL ZEIGT NICHT ALLE ORDNER, sondern nur die moeglichen: der Ordner
+ * selbst und sein ganzer Teilbaum fehlen, weil ein Ordner nicht in sich selbst
+ * ziehen kann. Der Server weist das ohnehin ab - eine Auswahl, die eine Absage
+ * anbietet, ist trotzdem eine schlechte Auswahl.
+ */
+export async function moveFolder(folder) {
+  if (readOnly()) return;
+  const forbidden = folderSubtree(folder.id);
+  const options = [
+    { value: '', label: t('documents.folderRootLevel') },
+    ...visibleAllFolderRows()
+      .filter((row) => !forbidden.has(row.folder.id))
+      .map((row) => ({ value: String(row.folder.id), label: folderOptionLabel(row) })),
+  ];
+
+  const chosen = await selectModal(t('documents.moveFolderTo', { name: folder.name }), options);
+  if (chosen === null) return;
+  const owner = /** @type {HTMLElement | null} */ (docState._container);
+  try {
+    await api.put(`/documents/folders/${folder.id}`, { parent_id: chosen === '' ? null : Number(chosen) });
+    window.yuvomi?.showToast(t('documents.folderMovedToast'), 'success');
+    // Der neue Elternteil wird aufgeklappt, sonst verschwindet der Ordner
+    // scheinbar - er sitzt dann in einem zugeklappten Zweig.
+    if (chosen !== '') state.expanded.add(Number(chosen));
+    persistExpandedFolders();
+    await reloadAfterSave(() => Promise.all([loadFolders(), loadDocuments()]));
+    if (!stillShown(owner)) return;
+    renderAll();
+    refocusAfterRender();
+  } catch (err) {
+    reportError(err, { owner });
+  }
+}
+
+export async function renameFolder(folder) {
+  if (readOnly()) return;
+  const newName = await promptModal(t('documents.renameFolder'), folder.name);
+  if (!newName || newName === folder.name) return;
+  const owner = /** @type {HTMLElement | null} */ (docState._container);
+  try {
+    await api.put(`/documents/folders/${folder.id}`, { name: newName });
+    window.yuvomi?.showToast(t('documents.folderRenamedToast'), 'success');
+    // Dokumente mitladen: `folder_name` steckt im Server-Join und stünde sonst
+    // auf den Karten weiter mit dem alten Namen.
+    await reloadAfterSave(() => Promise.all([loadFolders(), loadDocuments()]));
+    if (!stillShown(owner)) return;
+    renderAll();
+    refocusAfterRender();
+  } catch (err) {
+    reportError(err, { owner });
+  }
+}
+
+function folderDeleteChoice(folder, impact) {
+  const descendants = Math.max(0, Number(impact.removed_folders) - 1);
+  const documents = Math.max(0, Number(impact.documents));
+  const linkedRecordLabels = [
+    ['calendar', t('nav.calendar')],
+    ['housekeeping', t('nav.housekeeping')],
+    ['split_expenses', t('splitExpenses.title')],
+    ['tasks', t('nav.tasks')],
+    ['budget', t('nav.budget')],
+    ['inventory', t('nav.inventory')],
+  ];
+  const linkedRecords = linkedRecordLabels
+    .map(([key, label]) => ({ label, count: Math.max(0, Number(impact.linked_records?.[key] || 0)) }))
+    .filter(({ count }) => count > 0)
+    .map(({ label, count }) => `${label}: ${count}`)
+    .join(' · ');
+  return new Promise((resolve) => {
+    let resolved = false;
+    const finish = (value) => {
+      if (resolved) return;
+      resolved = true;
+      closeModal({ force: true });
+      resolve(value);
+    };
+
+    openSharedModal({
+      title: t('documents.deleteFolderConfirm', { name: folder.name }),
+      size: 'sm',
+      content: `
+        <p class="modal-confirm__detail">${esc(t('documents.deleteFolderImpact', {
+          documents,
+          folders: descendants,
+        }))}</p>
+        ${linkedRecords ? `
+          <p class="modal-confirm__detail">
+            ${esc(t('documents.deleteFolderLinkedRecords'))}<br>${esc(linkedRecords)}
+          </p>` : ''}
+        ${impact.can_delete_documents ? '' : `
+          <p class="modal-confirm__detail" id="documents-folder-delete-unavailable">
+            ${esc(t('documents.deleteFolderDocumentsUnavailable'))}
+          </p>`}
+        <div class="modal-actions modal-actions--stack">
+          <button type="button" class="btn btn--primary" id="documents-folder-delete-unfile">
+            ${esc(t('documents.deleteFolderKeepDocuments', { count: documents }))}
+          </button>
+          <button type="button" class="btn btn--danger" id="documents-folder-delete-documents"
+                  ${impact.can_delete_documents ? '' : 'disabled aria-describedby="documents-folder-delete-unavailable"'}>
+            ${esc(t('documents.deleteFolderWithDocuments', { count: documents }))}
+          </button>
+          <button type="button" class="btn btn--secondary" id="documents-folder-delete-cancel">${esc(t('common.cancel'))}</button>
+        </div>`,
+      onClose: () => finish(null),
+      onSave(panel) {
+        panel.querySelector('#documents-folder-delete-unfile')?.addEventListener('click', () => finish('unfile'));
+        panel.querySelector('#documents-folder-delete-documents')?.addEventListener('click', () => finish('delete'));
+        panel.querySelector('#documents-folder-delete-cancel')?.addEventListener('click', () => finish(null));
+      },
+    });
+  });
+}
+
+export async function deleteFolder(folder) {
+  if (readOnly()) return;
+  const owner = docState._container;
+  // Die Frage entsteht erst aus der Vorschau (#2134): wer inzwischen einen
+  // Dialog geoeffnet oder die Seite verlassen hat, bekommt sie nicht daruebergelegt.
+  const context = captureOpenContext();
+  let impact;
+  try {
+    const response = await api.get(`/documents/folders/${folder.id}/delete-impact`);
+    impact = response.data;
+  } catch (err) {
+    reportError(err, { owner });
+    return;
+  }
+  if (!isModalContextCurrent(context)) return;
+
+  let choice;
+  if (impact.documents > 0 || !impact.can_delete_documents) {
+    choice = await folderDeleteChoice(folder, impact);
+  } else {
+    const descendants = Math.max(0, Number(impact.removed_folders) - 1);
+    const confirmed = await confirmModal(
+      t('documents.deleteFolderConfirm', { name: folder.name }),
+      {
+        danger: true,
+        confirmLabel: t('documents.deleteFolder'),
+        detail: t('documents.deleteFolderImpact', { folders: descendants, documents: 0 }),
+      },
+    );
+    choice = confirmed ? 'unfile' : null;
+  }
+  if (!choice) return;
+
+  const selectedSubtree = folderSubtree(folder.id);
+  if (choice === 'delete') {
+    scheduleFolderDeleteWithUndo({
+      state,
+      folderIds: selectedSubtree,
+      message: t('documents.folderDeletedWithDocumentsToast', { count: impact.documents }),
+      schedule: scheduleUndoableDelete,
+      requestDelete: ({ keepalive }) => (
+        commitFolderDeletion(folder, impact, choice, { keepalive })
+      ),
+      isViewActive: () => stillShown(owner),
+      applyResult: (result) => (
+        applyFolderDeleteResult(result, choice, selectedSubtree, { owner, showSuccess: false })
+      ),
+      handleError: (err) => handleFolderDeleteError(err, folder, { delayed: true, owner }),
+      // The server deletion has already succeeded at this point. A failed
+      // refresh must not restore records that no longer exist server-side.
+      handleApplyError: (err) => {
+        reportError(err, { owner });
+      },
+      render: () => {
+        persistExpandedFolders();
+        applyFilters();
+        renderAll();
+      },
+    });
+    return;
+  }
+
+  try {
+    const result = await commitFolderDeletion(folder, impact, choice);
+    if (await applyFolderDeleteResult(result, choice, selectedSubtree, { owner })) refocusAfterRender();
+  } catch (err) {
+    await handleFolderDeleteError(err, folder, { owner });
+  }
+}
+
+async function commitFolderDeletion(folder, impact, choice, { keepalive = false } = {}) {
+  const expectedSnapshot = choice === 'delete'
+    ? `&expected_snapshot=${encodeURIComponent(impact.snapshot)}`
+    : '';
+  const response = await api.delete(
+    `/documents/folders/${folder.id}?documents=${choice}`
+    + `&expected_documents=${impact.documents}&expected_folders=${impact.removed_folders}`
+    + expectedSnapshot,
+    { keepalive },
+  );
+  return response.data;
+}
+
+async function applyFolderDeleteResult(
+  result,
+  choice,
+  selectedSubtree,
+  { owner = null, showSuccess = true } = {},
+) {
+  const hasNonConcurrencyFailure = result.failed_documents
+    ?.some((failure) => failure.failure_stage !== 'concurrency');
+  if (result.folder_deleted === false && result.contents_changed && hasNonConcurrencyFailure) {
+    window.yuvomi?.showToast(t('documents.folderDeleteContentsChangedWithFailuresToast'), 'warning');
+  } else if (result.folder_deleted === false && result.contents_changed) {
+    window.yuvomi?.showToast(t('documents.folderDeleteContentsChangedToast', {
+      deleted: result.deleted_documents,
+    }), 'warning');
+  } else if (result.folder_deleted === false) {
+    window.yuvomi?.showToast(t('documents.folderDeletePartialToast', {
+      deleted: result.deleted_documents,
+      failed: result.failed_documents?.length || 0,
+    }), 'warning');
+  } else if (showSuccess && choice === 'delete') {
+    window.yuvomi?.showToast(t('documents.folderDeletedWithDocumentsToast', { count: result.deleted_documents }), 'default');
+  } else if (showSuccess) {
+    window.yuvomi?.showToast(t('documents.folderDeletedToast'), 'default');
+  }
+  if (result.folder_deleted !== false && selectedSubtree.has(Number(state.folderId))) state.folderId = '';
+  const applied = await Promise.all([loadFolders(), loadDocuments()]);
+  if (stillShown(owner)) {
+    renderAll();
+    return true;
+  }
+  // VERLASSEN UND ZURUECK (#2005). Der Stand ist modulweit: ohne den Ordner
+  // ist er jetzt auch der der neu betretenen Seite, und die soll den
+  // geloeschten Ordner nicht weiter zeigen. Gezeichnet wird nur,
+  //  - wenn beide Antworten angenommen wurden - hat die neue Seite inzwischen
+  //    selbst neuer geladen (Status-Reiter), zeichnet sie das selbst;
+  //  - wenn ihr erster Aufbau fertig ist - vorher zeichnet der aus demselben Stand;
+  //  - mit ihrem Fokus: die Zeile, der Chip, auf dem sie steht, bleibt es.
+  // Die Rueckgabe sagt dem Aufrufer, dass der Fokus nicht ihm gehoert.
+  if (applied.every(Boolean) && docState._built === docState._container && stillShown(docState._container)) {
+    renderKeepingFocus(() => renderAll());
+  }
+  return false;
+}
+
+async function handleFolderDeleteError(err, folder, { delayed = false, owner = null } = {}) {
+  await handleFolderDeleteFailure({
+    err,
+    delayed,
+    translate: t,
+    showToast: (...args) => window.yuvomi?.showToast(...args),
+    refreshImpact: () => deleteFolder(folder),
+    reportOther: (error) => reportError(error, { owner }),
+  });
+}
