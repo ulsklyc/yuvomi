@@ -7151,61 +7151,6 @@ dialog#shared-modal-overlay.modal-overlay
                 row-gap: 4px
                 column-gap: 4px
                 user-select: text
-            button.btn.btn--secondary.btn--sm.document-viewer__action
-              display: flex
-              min-width: auto
-              min-height: 40px
-              padding-top: 4px
-              padding-right: 12px
-              padding-bottom: 4px
-              padding-left: 12px
-              border-top-width: 1px
-              border-right-width: 1px
-              border-bottom-width: 1px
-              border-left-width: 1px
-              border-top-style: solid
-              border-right-style: solid
-              border-bottom-style: solid
-              border-left-style: solid
-              border-top-color: rgb(228, 224, 215)
-              border-right-color: rgb(228, 224, 215)
-              border-bottom-color: rgb(228, 224, 215)
-              border-left-color: rgb(228, 224, 215)
-              border-top-left-radius: 9999px
-              border-top-right-radius: 9999px
-              border-bottom-right-radius: 9999px
-              border-bottom-left-radius: 9999px
-              background-color: rgba(0, 0, 0, 0)
-              justify-content: center
-              align-items: center
-              row-gap: 4px
-              column-gap: 4px
-              user-select: text
-              color: rgb(108, 58, 237)
-              font-size: 14px
-              font-weight: 500
-              line-height: 20.58px
-              text-align: center
-              white-space: nowrap
-              cursor: pointer
-              i.icon-md
-                display: block
-                box-sizing: border-box
-                min-width: auto
-                min-height: auto
-                flex-shrink: 0
-                pointer-events: none
-                user-select: text
-                font-style: italic
-              span
-                display: flex
-                box-sizing: border-box
-                min-width: auto
-                min-height: auto
-                align-items: center
-                row-gap: 4px
-                column-gap: 4px
-                user-select: text
             a.btn.btn--primary.btn--sm.document-viewer__action
               display: flex
               box-sizing: border-box
@@ -7422,48 +7367,15 @@ dialog#shared-modal-overlay.modal-overlay
                   row-gap: 4px
                   column-gap: 4px
                   user-select: text
-              button.popover-menu__item
-                display: flex
-                min-height: 40px
-                padding-top: 8px
-                padding-right: 12px
-                padding-bottom: 8px
-                padding-left: 12px
-                border-top-width: 0px
-                border-right-width: 0px
-                border-bottom-width: 0px
-                border-left-width: 0px
-                border-top-style: none
-                border-right-style: none
-                border-bottom-style: none
-                border-left-style: none
-                border-top-left-radius: 14px
-                border-top-right-radius: 14px
-                border-bottom-right-radius: 14px
-                border-bottom-left-radius: 14px
-                background-color: rgba(0, 0, 0, 0)
-                align-items: center
-                row-gap: 8px
-                column-gap: 8px
-                user-select: text
-                color: rgb(29, 27, 23)
-                font-size: 14px
-                line-height: 20.58px
-                cursor: pointer
-                i.icon-md
-                  display: block
-                  box-sizing: border-box
-                  flex-shrink: 0
-                  user-select: text
-                  color: rgb(99, 97, 91)
-                  font-style: italic
-                span
-                  display: flex
-                  box-sizing: border-box
-                  align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  user-select: text
+          p.document-viewer__note
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 0px
+            margin-bottom: 0px
+            padding-right: max(0px, 100% - 361.499px)
+            flex-basis: 100%
+            user-select: text
         div#document-viewer-body.document-viewer__body
           display: flex
           box-sizing: border-box

@@ -1,6 +1,5 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/auth/users 200
-# GET /api/v1/documents/21/download 200
 # GET /api/v1/documents/21/preview 200
 # GET /api/v1/documents/dms/paperless/folders 200
 # GET /api/v1/documents/folders 200
@@ -1288,13 +1287,6 @@
                 Bearbeiten
               </span>
             </button>
-            <button aria-label="golden.policy teilen" class="btn btn--secondary btn--sm document-viewer__action" data-action="share" title="Teilen" type="button">
-              <i aria-hidden="true" class="icon-md" data-lucide="share-2">
-              </i>
-              <span>
-                Teilen
-              </span>
-            </button>
             <a class="btn btn--primary btn--sm document-viewer__action" data-viewer-download download href="/api/v1/documents/21/download">
               <i aria-hidden="true" class="icon-md" data-lucide="download">
               </i>
@@ -1316,13 +1308,6 @@
                   Bearbeiten
                 </span>
               </button>
-              <button class="popover-menu__item" data-action="viewer-share" role="menuitem" type="button">
-                <i aria-hidden="true" class="icon-md" data-lucide="share-2">
-                </i>
-                <span>
-                  Teilen
-                </span>
-              </button>
               <button class="popover-menu__item" data-action="viewer-download" role="menuitem" type="button">
                 <i aria-hidden="true" class="icon-md" data-lucide="download">
                 </i>
@@ -1332,6 +1317,9 @@
               </button>
             </div>
           </span>
+          <p class="document-viewer__note">
+            Dieser Browser kann keine Dateien an das Teilen-Menü des Geräts übergeben. Lade die Datei stattdessen herunter.
+          </p>
         </div>
         <div class="document-viewer__body" id="document-viewer-body">
           <pre class="document-viewer__text">

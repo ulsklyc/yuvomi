@@ -318,6 +318,12 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     });
 
     await page.evaluate(`(async () => {
+      // Web Share is part of the machine: Chrome on macOS has navigator.share and
+      // canShare, headless Chrome on Linux has neither, and the documents viewer then
+      // reads the file for sharing and draws its share button only on the Mac (first
+      // CI run of #3183). Every state draws without it, as on Linux.
+      delete Navigator.prototype.share;
+      delete Navigator.prototype.canShare;
       // The first-run guides (onboarding, the customise hint) are dialogs of
       // their own that a timer opens after the render; a state records them on
       // purpose or not at all. Same markers as document-guards-harness.js.
