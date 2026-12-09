@@ -32,6 +32,7 @@
 export function seedPageExtras({ db, ids, shift, dates }) {
   seedHealthPage({ db, ids, shift, dates });
   seedTasksPage({ db, ids, shift, dates });
+  seedDocumentsPage({ db, ids });
 }
 
 /**
@@ -114,4 +115,34 @@ function seedTasksPage({ db, ids, shift, dates }) {
   db.prepare(`
     INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, ?)
   `).run(task, `${shift(dates.today, 59)}T09:00:00.000Z`, admin);
+}
+
+/**
+ * A folder with a subfolder and two documents of the admin's own: one in the
+ * subfolder, about the member, with a description and a category of its own;
+ * one in the parent folder. The folder browser, the breadcrumb, the category
+ * and person facets and the edit dialog then draw something filled. Small
+ * fixed contents, fixed stamps (no SQLite clock); names without the search
+ * token, so the search masters do not see them; no expiry, so the overview
+ * countdowns stay as they were.
+ * @param {{ db: Database, ids: Record<string, number> }} options
+ */
+function seedDocumentsPage({ db, ids }) {
+  const admin = ids.admin;
+  const stamp = '2026-02-20T10:00:00Z';
+  const insertFolder = db.prepare(`
+    INSERT INTO family_document_folders (name, parent_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?) RETURNING id
+  `);
+  const folder = insertFolder.get('golden.folder', null, admin, stamp, stamp).id;
+  const subfolder = insertFolder.get('golden.subfolder', folder, admin, stamp, stamp).id;
+  const insertDocument = db.prepare(`
+    INSERT INTO family_documents (name, description, category, visibility, original_name, mime_type, file_size, content_data,
+                                  created_by, created_at, updated_at, folder_id, subject_user_id)
+    VALUES (?, ?, ?, 'private', ?, 'text/plain', ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const content = Buffer.from('golden\n', 'utf8');
+  insertDocument.run('golden.policy', 'golden.policy.description', 'insurance', 'golden-policy.txt', content.length, content,
+    admin, stamp, stamp, subfolder, ids.member);
+  insertDocument.run('golden.receipt', null, 'warranty', 'golden-receipt.txt', content.length, content,
+    admin, stamp, stamp, folder, null);
 }
