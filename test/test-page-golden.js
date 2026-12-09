@@ -26,6 +26,12 @@
  * taken after the last step settled. A selector that matches nothing fails
  * the state instead of drawing the page without its dialog.
  *
+ * A page whose `render()` rejects when its main read fails (the router then
+ * draws its error card, public/router.js) names the rejection in `rejects`:
+ * the master records it in the trail (`# render rejected: ...`) with the
+ * markup the page left behind, so a cut keeps both. A rejection the state
+ * does not name fails it, and so does a named one that does not come.
+ *
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
  * (STYLE_PROPS in test/page-golden.js) go to
@@ -56,7 +62,7 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 const LOCALE = 'de';
 
 /**
- * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[] }} State
+ * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[], rejects?: RegExp }} State
  * @typedef {{ module: string, style: string, states: Record<string, State> }} PageSpec
  */
 
@@ -188,6 +194,37 @@ export const PAGES = {
       },
     },
   },
+  documents: {
+    module: '/pages/documents.js',
+    style: '/styles/documents.css',
+    states: {
+      'admin': { role: 'admin' },
+      'admin-mobile': { role: 'admin', device: 'mobile' },
+      'member': { role: 'member' },
+      'child': { role: 'child' },
+      // Reads, never writes: no folder button, no selection.
+      'caregiver': { role: 'caregiver' },
+      // No display state: a display has no documents scope (server/display-scopes.js).
+      'member-none': { role: 'member_none', rejects: /^ApiError: Du hast keinen Zugriff auf dieses Modul\.$/ },
+      'admin-error': {
+        role: 'admin',
+        stubs: [['GET', '/api/v1/documents', { error: 'Internal server error.', code: 500 }, 500]],
+        rejects: /^ApiError: Internal server error\.$/,
+      },
+      // The other views and places (the active list of all folders is the default).
+      'admin-grid': { role: 'admin', actions: ['.documents-view-toggle [data-view="grid"]'] },
+      'admin-archived': { role: 'admin', actions: ['[data-tab-id="archived"]'] },
+      'admin-subfolder': { role: 'admin', actions: ['[data-folder-toggle="1"]', '#documents-folder-browser [data-folder-select="2"]'] },
+      'admin-mobile-browser': { role: 'admin', device: 'mobile', actions: ['#documents-folder-toggle'] },
+      // The page's own dialogs (plan E3); the documents of page-golden-seed.js are 21 and 22.
+      'admin-new-document': { role: 'admin', actions: ['#fab-new-document'] },
+      'admin-new-folder': { role: 'admin', actions: ['#documents-folder-add'] },
+      'admin-viewer': { role: 'admin', actions: ['[data-action="view"][data-id="21"]'] },
+      // Through the row menu: the viewer's own edit button closes the viewer first, and its
+      // closing timer outlasts the settle window.
+      'admin-edit': { role: 'admin', actions: ['[data-action="menu"][data-id="21"]', '[data-menu-action="edit"]'] },
+    },
+  },
 };
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
@@ -312,8 +349,20 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       const root = document.getElementById('component-root');
       const controller = new AbortController();
       window.__goldenController = controller;
-      await mod.render(root, { user: ctx.user, signal: controller.signal });
+      window.__goldenRejected = null;
+      try {
+        await mod.render(root, { user: ctx.user, signal: controller.signal });
+      } catch (err) {
+        window.__goldenRejected = String(err);
+      }
     })()`);
+    const rejected = /** @type {string | null} */ (await page.evaluate('window.__goldenRejected'));
+    if (state.rejects) {
+      assert.ok(rejected !== null, `render() rejects (${state.rejects})`);
+      assert.match(rejected, state.rejects, 'render() rejects as the state names it');
+    } else if (rejected !== null) {
+      assert.fail(`render() rejected: ${rejected}`);
+    }
 
     const settle = async () => {
       const started = performance.now();
@@ -357,7 +406,8 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       .filter((line) => !(state.console ?? []).some((re) => re.test(line.replace(/^console: /, ''))));
     assert.deepEqual(errors, [], 'the page reported errors while drawing');
     if (styled) return markup;
-    const trail = [...reads].sort().map((line) => `# ${line}`).join('\n');
+    const trail = [...[...reads].sort(), ...(rejected === null ? [] : [`render rejected: ${rejected}`])]
+      .map((line) => `# ${line}`).join('\n');
     return `${trail}\n${markup}`;
   } finally {
     await context.close();
