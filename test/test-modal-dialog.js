@@ -525,7 +525,7 @@ test('die wartende Tafel ist unsichtbar und faehrt erst ein, wenn das Formular s
 
 test('die FAB-Blaetter der Module oeffnen gestuft', async () => {
   // Wer den Schalter nur im Test setzt, beweist nur, dass openModal ihn kennt.
-  const { readFileSync } = await import('node:fs');
+  /** @type {Array<[string, string, RegExp]>} */
   const callers = [
     ['tasks', 'openTaskModal', /staged:\s*!isEdit/],
     ['calendar', 'openEventModal', /staged:\s*!isEdit/],
