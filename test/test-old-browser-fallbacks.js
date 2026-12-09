@@ -1635,7 +1635,7 @@ test('Leser: Spezifitaet und color-mix-Rueckfaelle (erfundene Faelle)', () => {
   assert.equal(fallbackProblem(media, rules(`${at} { @media (min-width: 768px) { :root .a { background-color: var(--x); } } }`)), null);
   // Schicht: die Quelle steht in `pages`, ein Rueckfall aus `legacy` verliert unabhaengig von der Spezifitaet.
   const inPages = { ...entry, layer: 'pages' };
-  assert.match(fallbackProblem(inPages, rules(`@layer legacy { ${at} { :root .a { background-color: var(--x); } } }`)), /@layer legacy/);
+  assert.match(fallbackProblem(inPages, rules(`@layer legacy { ${at} { :root .a { background-color: var(--x); } } }`)) ?? 'kein Befund', /@layer legacy/);
   assert.equal(fallbackProblem(inPages, rules(`@layer pages { ${at} { :root .a { background-color: var(--x); } } }`)), null);
 });
 
