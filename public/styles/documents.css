@@ -3,7 +3,7 @@
  * Purpose: Documents page layout, cards, list rows and upload modal controls.
  */
 
-@layer legacy {
+@layer pages {
 
 .documents-page {
   --module-accent: var(--module-documents);
@@ -1501,13 +1501,8 @@
 }
 
 @media (max-width: 767px) {
-  /* Titel + Ansicht-Umschaltung teilen sich Zeile 1 (Aktionen rechtsbündig via
-   * page-toolbar__actions), die Suche rutscht über page-toolbar--wrap auf Zeile 2.
-   * Folgt dem page-toolbar-Muster: Titel links, Aktion rechts. */
-  .documents-toolbar .page-toolbar__title {
-    flex: 1;
-    min-width: 0;
-  }
+  /* Titel und Werkzeuge teilen sich Zeile 1: das traegt `--title-tools`
+   * (layout.css, "WERKZEUGE IN DER TITELZEILE", Basis 0, min-width 0). */
 
   /* Chip-Höhe kommt aus .filter-chip--sm (an `hover: none` gekoppelt, nicht an
    * der Breite) — deckt damit auch Tablets zwischen 768 und 1023px ab. */
@@ -2756,4 +2751,4 @@
   overflow-y: auto;
   margin-bottom: var(--space-3);
 }
-} /* @layer legacy */
+} /* @layer pages */

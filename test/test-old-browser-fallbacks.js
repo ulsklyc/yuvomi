@@ -1220,9 +1220,9 @@ const twinKey = (at, selector) => [...at.map(norm), norm(selector)].join(' > ');
  * @param {string} css
  */
 function openStateRules(css) {
-  /** @type {Map<string, Map<string, string>>} */
+  /** @type {Map<string, Map<string, TwinValue>>} */
   const map = new Map();
-  for (const { selector, body, at } of eachRule(css)) {
+  for (const { selector, body, at, layer } of eachRule(css)) {
     if (at.some((a) => /^@starting-style\b/i.test(a) || /^@supports\s+(?:not\s+)?selector\(\s*:popover-open\s*\)$/i.test(a))) continue;
     const props = declarations(body).filter((d) => !NOT_OPEN_STATE.test(d.property));
     if (!props.length) continue;
@@ -1231,7 +1231,7 @@ function openStateRules(css) {
       OPEN_PSEUDO.lastIndex = 0;
       const key = twinKey(at, part.replace(OPEN_PSEUDO, '.\\:popover-open'));
       const entry = map.get(key) ?? new Map();
-      for (const d of props) entry.set(d.property, norm(d.value));
+      for (const d of props) entry.set(d.property, { value: norm(d.value), layer });
       map.set(key, entry);
     }
   }
@@ -1244,35 +1244,52 @@ function openStateRules(css) {
  * @param {string} css
  */
 function polyfillTwins(css) {
-  /** @type {Map<string, Map<string, string>>} */
+  /** @type {Map<string, Map<string, TwinValue>>} */
   const map = new Map();
-  for (const { selector, body, at } of eachRule(css)) {
+  for (const { selector, body, at, layer } of eachRule(css)) {
     if (!at.length || !POPOVER_FALLBACK_AT.test(at[0])) continue;
     for (const part of selectorParts(selector)) {
       if (!part.includes('.\\:popover-open')) continue;
       const key = twinKey(at.slice(1), part);
       const entry = map.get(key) ?? new Map();
-      for (const d of declarations(body)) entry.set(d.property, norm(d.value));
+      for (const d of declarations(body)) entry.set(d.property, { value: norm(d.value), layer });
       map.set(key, entry);
     }
   }
   return map;
 }
 
+/** @typedef {{ value: string, layer: string }} TwinValue */
+
+/**
+ * Die Schichten in der Reihenfolge von tokens.css, unten zuerst; die Basisebene
+ * ohne Schicht (Erfundenes in den Leser-Tests) steht ganz unten.
+ */
+const LAYER_ORDER = ['', ...(/^@layer\s+([^;{]+);/m.exec(read('public/styles/tokens.css'))?.[1] ?? '')
+  .split(',').map((name) => name.trim())];
+const layerRank = (/** @type {string} */ layer) => LAYER_ORDER.indexOf(layer.split('.')[0]);
+
 /**
  * Was an den Zwillingen fehlt: `<Schluessel> { prop }` je fehlender Eigenschaft.
  * Eine Regel in `@media` ist gedeckt, wenn ihr Zwilling im selben `@media`
- * steht oder der Zwilling der Basisebene denselben Wert setzt.
- * @param {Map<string, Map<string, string>>} open
- * @param {Map<string, Map<string, string>>} twins
+ * steht oder der Zwilling der Basisebene denselben Wert setzt. Und der
+ * Zwilling steht in keiner tieferen Schicht als die Regel: steht ein
+ * Seitenblatt in `@layer pages`, schlaegt seine geschlossene Grundregel einen
+ * Zwilling aus `legacy` unabhaengig von der Spezifitaet.
+ * @param {Map<string, Map<string, TwinValue>>} open
+ * @param {Map<string, Map<string, TwinValue>>} twins
  */
 function missingTwins(open, twins) {
   const missing = [];
+  const covers = (/** @type {TwinValue | undefined} */ twin, /** @type {TwinValue} */ rule) => (
+    twin !== undefined && layerRank(twin.layer) >= layerRank(rule.layer)
+  );
   for (const [key, props] of open) {
     const baseKey = key.split(' > ').filter((step) => !step.startsWith('@')).join(' > ');
-    for (const [prop, value] of props) {
-      if (twins.get(key)?.has(prop)) continue;
-      if (baseKey !== key && twins.get(baseKey)?.get(prop) === value) continue;
+    for (const [prop, rule] of props) {
+      if (covers(twins.get(key)?.get(prop), rule)) continue;
+      const base = twins.get(baseKey)?.get(prop);
+      if (baseKey !== key && base?.value === rule.value && covers(base, rule)) continue;
       missing.push(`${key} { ${prop} }`);
     }
   }
@@ -1316,6 +1333,13 @@ test('Leser: Polyfill-Importe und Zwillinge des offenen Zustands (erfundene Fael
     '@media (max-width: 1px) > .a.\\:popover-open { display }',
   ], 'ausserhalb des Rueckfall-Blocks zaehlt nichts; in @media deckt die Basis nur denselben Wert; '
     + 'ein Zwilling in einem anderen @media deckt nicht');
+  // Schicht: die Regel steht in `pages`, ein Zwilling aus `legacy` verliert gegen ihre Grundregel.
+  const inPages = openStateRules('@layer pages { .m { opacity: 0 } .m:popover-open { opacity: 1 } }');
+  const twinIn = (/** @type {string} */ layer) => polyfillTwins(
+    `@layer ${layer} { @supports not selector(:popover-open) { .m.\\:popover-open { opacity: 1 } } }`);
+  assert.deepEqual(missingTwins(inPages, twinIn('legacy')), ['.m.\\:popover-open { opacity }'], 'ein tieferer Zwilling deckt nicht');
+  assert.deepEqual(missingTwins(inPages, twinIn('pages')), [], 'derselbe Rang deckt');
+  assert.deepEqual(missingTwins(openStateRules('@layer legacy { .m:popover-open { opacity: 1 } }'), twinIn('pages')), [], 'ein hoeherer deckt');
 });
 
 test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => {
@@ -1369,11 +1393,18 @@ test('ensurePopoverApi() als Programm: laedt nur ohne die API, und ein Ladefehle
   }
 });
 
-test('jede Regel des offenen Popovers hat ihren Zwilling fuer den Polyfill in reset.css', () => {
-  /** @type {Map<string, Map<string, string>>} */
+test('jede Regel des offenen Popovers hat ihren Zwilling fuer den Polyfill in reset.css, in ihrer Schicht', () => {
+  /** @type {Map<string, Map<string, TwinValue>>} */
   const open = new Map();
+  const resetTwins = polyfillTwins(read('public/styles/reset.css'));
+  /** @type {string[]} */
+  const missing = [];
   for (const file of appStylesheets()) {
-    for (const [key, props] of openStateRules(read(file))) open.set(key, new Map([...(open.get(key) ?? []), ...props]));
+    // Je Blatt, damit jede Regel ihre eigene Schicht traegt: ein Seitenblatt in
+    // `@layer pages` braucht seinen Zwilling in reset.css in `@layer pages`.
+    const own = openStateRules(read(file));
+    for (const [key, props] of own) open.set(key, new Map([...(open.get(key) ?? []), ...props]));
+    missing.push(...missingTwins(own, resetTwins).map((m) => `${file}: ${m}`));
   }
   for (const known of ['popover-menu', 'filter-popover', 'ydp-popover', 'documents-context-menu']) {
     assert.ok(open.has(`.${known}.\\:popover-open`), `Reichweite: keine Regel .${known}:popover-open gefunden`);
@@ -1381,10 +1412,10 @@ test('jede Regel des offenen Popovers hat ihren Zwilling fuer den Polyfill in re
   // Reichweite in @media und an einer Bedingung (#2650).
   assert.ok([...open.keys()].some((key) => key.startsWith('@media')), 'Reichweite: keine Regel in @media gelesen');
   assert.ok([...open.keys()].some((key) => key.includes(':has(.\\:popover-open)')), 'Reichweite: keine :has(:popover-open)-Regel gelesen');
-  const twins = polyfillTwins(read('public/styles/reset.css'));
-  assert.deepEqual(missingTwins(open, twins), [],
+  assert.deepEqual(missing.sort(), [],
     'Mit dem Popover-Polyfill traegt ein offenes Popover die Klasse `.\\:popover-open`, `:popover-open` gilt dort nicht. '
-    + 'Diese Zwillinge fehlen im Block `@supports not selector(:popover-open)` in reset.css - das Menue stuende offen, aber unsichtbar');
+    + 'Diese Zwillinge fehlen im Block `@supports not selector(:popover-open)` in reset.css, in der Schicht ihres Blatts '
+    + 'oder hoeher - das Menue stuende offen, aber unsichtbar');
   const base = [...eachRule(read('public/styles/reset.css'))]
     .find((r) => r.selector === '[popover].\\:popover-open' && r.at.length === 1 && POPOVER_FALLBACK_AT.test(r.at[0]));
   assert.ok(base, 'reset.css: `[popover].\\:popover-open` im Rueckfall-Block fehlt');
@@ -1567,6 +1598,9 @@ function fallbackProblem(entry, fallbackRules) {
     const ds = declarations(rule.body).filter((d) => family(d.property) === family(entry.property));
     if (!ds.length) return `${part}: setzt ${entry.property} nicht`;
     if (ds.some((d) => /color-mix\(/i.test(d.value))) return `${part}: der Rueckfall nimmt selbst color-mix()`;
+    if (entry.layer !== undefined && layerRank(rule.layer) < layerRank(entry.layer)) {
+      return `${part}: steht in @layer ${rule.layer}, die Quelle in @layer ${entry.layer} - die Quelle gewinnt unabhaengig von der Spezifitaet`;
+    }
     if (!higher(specificity(part), specificity(entry.selector))) {
       return `${part}: Spezifitaet (${specificity(part).join(",")}) schlaegt ${entry.selector} (${specificity(entry.selector).join(",")}) nicht`;
     }
@@ -1599,6 +1633,10 @@ test('Leser: Spezifitaet und color-mix-Rueckfaelle (erfundene Faelle)', () => {
   const media = { ...entry, media: '@media (min-width: 768px)' };
   assert.match(fallbackProblem(media, rules(`${at} { :root .a { background-color: var(--x); } }`)), /unter @media/);
   assert.equal(fallbackProblem(media, rules(`${at} { @media (min-width: 768px) { :root .a { background-color: var(--x); } } }`)), null);
+  // Schicht: die Quelle steht in `pages`, ein Rueckfall aus `legacy` verliert unabhaengig von der Spezifitaet.
+  const inPages = { ...entry, layer: 'pages' };
+  assert.match(fallbackProblem(inPages, rules(`@layer legacy { ${at} { :root .a { background-color: var(--x); } } }`)), /@layer legacy/);
+  assert.equal(fallbackProblem(inPages, rules(`@layer pages { ${at} { :root .a { background-color: var(--x); } } }`)), null);
 });
 
 test('ohne color-mix() bleibt lesbar, was nur an der Tonung hing: die Rueckfaelle stehen im Basis-Blatt (#2184)', () => {
@@ -1624,7 +1662,7 @@ test('ohne color-mix() bleibt lesbar, was nur an der Tonung hing: die Rueckfaell
       problems.push(`${entry.file}: ${entry.selector} { ${entry.property}: color-mix(...) } besteht nicht mehr - Eintrag und Rueckfall streichen`);
       continue;
     }
-    const problem = fallbackProblem(entry, fallbackRules);
+    const problem = fallbackProblem({ ...entry, layer: source.layer }, fallbackRules);
     if (problem) problems.push(`${entry.file}: ${entry.selector}${entry.media ? ` (${entry.media})` : ''} - ${problem} (${entry.why})`);
   }
   assert.ok(COLOR_MIX_FALLBACKS.length >= 20, 'Reichweite: die Liste ist geschrumpft');
