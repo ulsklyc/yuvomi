@@ -1268,7 +1268,12 @@ function polyfillTwins(css) {
  */
 const LAYER_ORDER = [...(/^@layer\s+([^;{]+);/m.exec(read('public/styles/tokens.css'))?.[1] ?? '')
   .split(',').map((name) => name.trim()), ''];
-const layerRank = (/** @type {string} */ layer) => LAYER_ORDER.indexOf(layer.split('.')[0]);
+/** Der Rang einer Schicht; ein Name, den tokens.css nicht deklariert, ist ein Fehler, kein stiller Rang -1. */
+const layerRank = (/** @type {string} */ layer) => {
+  const rank = LAYER_ORDER.indexOf(layer.split('.')[0]);
+  if (rank < 0) throw new Error(`@layer ${layer} steht nicht in der Schichtfolge von tokens.css (${LAYER_ORDER.join(', ')})`);
+  return rank;
+};
 
 /**
  * Was an den Zwillingen fehlt: `<Schluessel> { prop }` je fehlender Eigenschaft.
@@ -1345,6 +1350,8 @@ test('Leser: Polyfill-Importe und Zwillinge des offenen Zustands (erfundene Fael
   assert.deepEqual(missingTwins(inPages, unlayered), [], 'die Basisebene ohne Schicht steht ueber jeder Schicht');
   assert.deepEqual(missingTwins(openStateRules('.m:popover-open { opacity: 1 }'), twinIn('extensions')), ['.m.\\:popover-open { opacity }'],
     'gegen eine ungeschichtete Regel deckt keine Schicht');
+  assert.throws(() => missingTwins(openStateRules('@layer pagez { .m:popover-open { opacity: 1 } }'), twinIn('pages')), /@layer pagez/,
+    'ein unbekannter Schichtname faellt auf, statt den Rang still auszulassen');
 });
 
 test('der Popover-Polyfill laedt nur dynamisch und nur hinter der Probe', () => {
