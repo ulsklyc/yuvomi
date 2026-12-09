@@ -195,7 +195,7 @@ export const PAGES = {
     },
   },
   documents: {
-    module: '/pages/documents.js',
+    module: '/pages/documents/index.js',
     style: '/styles/documents.css',
     states: {
       'admin': { role: 'admin' },

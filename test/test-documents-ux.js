@@ -12,11 +12,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { eachRule, globalHiddenRule } from './css-rules.js';
+import { documentsSource } from './page-files.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(resolve(HERE, rel), 'utf8');
 
-const page = read('../public/pages/documents.js');
+const page = documentsSource();
 const css = read('../public/styles/documents.css');
 const chipCss = read('../public/styles/filter-chip.css');
 const indexHtml = read('../public/index.html');
@@ -1266,7 +1267,7 @@ test('der Ansichtsumschalter ist das Kanon-Segment (D1) und so hoch wie Suche un
   // D1 (Critique 2026-10-16) ist der Umschalter `.segmented` in der Icon-
   // Variante; die Kopfhoehe rechnet panel.css fuer jedes Kopf-Segment (Naht +
   // Rand von --target-base bzw. --target-md abgezogen), nicht dieses Modul.
-  const page = readFileSync(new URL('../public/pages/documents.js', import.meta.url), 'utf8');
+  const page = documentsSource();
   assert.match(page, /<div class="documents-local-only segmented segmented--icons documents-view-toggle" role="group"/, 'das Segment der Shell');
   assert.match(page, /class="segmented__item documents-view-toggle__btn\$\{state\.view === 'grid' \? ' is-active' : ''\}"/, 'Eintraege der Shell, aktiv per is-active');
   const own = [...eachRule(css)].filter((rule) => /\.documents-view-toggle(?:__btn(?:--active)?)?$/.test(rule.selector.trim())
@@ -2154,7 +2155,7 @@ test('R20: der Leerzustand nimmt im Raster die ganze Breite, und der Titel haelt
  * Finger; welcher steht, entscheidet `hover: none` (reset.css). */
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
-    ['../public/pages/documents.js', 'documents.dropzoneTitle'],
+    ['../public/pages/documents/dialogs/document.ts', 'documents.dropzoneTitle'],
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
     ['../public/settings/pages/admin-backup.js', 'settings.backupDropzoneTitle'],
     ['../public/settings/pages/modules-install.js', 'settings.installModuleDropzoneTitle'],

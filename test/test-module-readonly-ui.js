@@ -85,6 +85,7 @@ const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 /** @typedef {import('../public/pages/calendar/series-scope.ts').ApiErrorLike} ApiErrorLike */
 /** @typedef {import('../public/pages/calendar/series-scope.ts').AttachmentState} AttachmentState */
+/** @typedef {import('../public/pages/documents/types.ts').FamilyDocument} FamilyDocument */
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
 const { __test: notes } = await import('../public/pages/notes.js');
 const { __test: contacts } = await import('../public/pages/contacts.js');
@@ -5517,17 +5518,17 @@ test('Termin-Lesepopup: ein fremder privater Anhang zeigt denselben Hinweis wie 
 globalThis.localStorage = globalThis.localStorage ?? {
   getItem: () => null, setItem() {}, removeItem() {}, clear() {},
 };
-const { __test: documentsPage } = await import('../public/pages/documents.js');
+const { __test: documentsPage } = await import('../public/pages/documents/index.ts');
 
 test('Dokument-Betrachter: Bearbeiten nur mit Schreibrecht auf die Dokumente', () => {
-  const doc = {
+  const doc = /** @type {FamilyDocument} */ (/** @type {unknown} */ ({
     id: 31, name: 'Pass', category: 'identity', mime_type: 'image/png', file_size: 1200,
     storage_backend: 'local', visibility: 'family', status: 'active',
     // Seit #1265 fragt der Stift auch die Besitzregel: das Dokument gehoert
     // der Person, die hier sitzt. Das fremde Dokument faehrt
     // test-inventory-documents-readonly-ui.js.
     created_by: 7,
-  };
+  }));
   const besitzerZuvor = documentsPage.state.currentUserId;
   documentsPage.state.currentUserId = 7;
   const bearbeiten = /data-action="edit-document"/;
@@ -5800,7 +5801,7 @@ test('R8 H14: Dokument-Auswahl ist ein Auswahlkreis mit Objektnamen, keine nativ
   // Seit #1265 traegt nur ein Dokument einen Kreis, das die Person verwalten
   // darf (Besitzregel): beide Dokumente hier gehoeren ihr.
   st.currentUserId = 7;
-  st.allDocuments = [{ id: 4, name: 'Mietvertrag.pdf', created_by: 7 }, { id: 5, name: 'x', created_by: 7 }];
+  st.allDocuments = [/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 4, name: 'Mietvertrag.pdf', created_by: 7 })), /** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 5, name: 'x', created_by: 7 }))];
   // Eigenes document: die Sammelaktions-Pille sucht ihre Schicht - ohne Shell
   // gibt es keine, und der Test darf nicht vom Rest eines frueheren leben.
   const echtesDocument = globalThis.document;
@@ -5808,19 +5809,19 @@ test('R8 H14: Dokument-Auswahl ist ein Auswahlkreis mit Objektnamen, keine nativ
   try {
     st.selectMode = true;
     st.selected = new Set([4]);
-    const an = documentsPage.renderSelectBox({ id: 4, name: 'Mietvertrag.pdf', created_by: 7 });
+    const an = documentsPage.renderSelectBox(/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 4, name: 'Mietvertrag.pdf', created_by: 7 })));
     assert.doesNotMatch(an, /type="checkbox"/);
     assert.match(an, /<button type="button" class="select-circle select-circle--on"/);
     assert.match(an, /data-select-id="4" aria-pressed="true"/);
     assert.match(an, /aria-label="documents\.selectDocument\{&quot;name&quot;:&quot;Mietvertrag\.pdf&quot;\}"/);
-    assert.match(documentsPage.renderSelectBox({ id: 5, name: 'x', created_by: 7 }), /aria-pressed="false"/);
+    assert.match(documentsPage.renderSelectBox(/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 5, name: 'x', created_by: 7 }))), /aria-pressed="false"/);
 
     documentsPage.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
     const kreis = schalterKnoten({ 'aria-pressed': 'false' });
     const karte = schalterKnoten();
     karte.dataset.id = '5';
     karte.querySelector = (sel) => (sel === '[data-select-id]' ? kreis : null);
-    documentsPage.toggleDocumentSelection(karte);
+    documentsPage.toggleDocumentSelection(/** @type {HTMLElement} */ (/** @type {unknown} */ (karte)));
     assert.ok(st.selected.has(5));
     assert.equal(kreis.attrs['aria-pressed'], 'true');
     assert.ok(kreis.klassen.has('select-circle--on'));

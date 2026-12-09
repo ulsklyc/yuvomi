@@ -47,6 +47,7 @@ export function expiryDueSoon(daysUntil, doc) {
  * dateStatus() mit dem Vorlauf dieses Dokuments statt der festen Schwelle.
  * @param {{ state: 'valid'|'expiring'|'expired', endDateKey: string, days: number } | null} status
  * @param {{ expiry_reminder_days?: number|null }} doc
+ * @returns {{ state: 'valid'|'expiring'|'expired', endDateKey: string, days: number } | null}
  */
 export function documentExpiryStatus(status, doc) {
   if (!status || status.state === 'expired') return status;

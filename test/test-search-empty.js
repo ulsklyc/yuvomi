@@ -55,7 +55,7 @@ test('gerendert: Chip mit escaptem Begriff, kein Begriff im Satz, ein Knopf', ()
 const MODULES = ['tasks', 'pantry', 'recipes', 'documents', 'inventory', 'contacts', 'notes', 'birthdays', 'calendar'];
 test('jede Seite mit Suche nimmt den Baustein, kein eigener Dialekt', () => {
   for (const name of MODULES) {
-    const page = name === 'calendar' ? pageSource('calendar') : read(`../public/pages/${name}.js`);
+    const page = pageSource(name);
     assert.match(page, /\b(?:searchEmptyHTML|searchEmptyEl|searchEmptyOptions|mountSearchEmpty)\(/, `${name}: baut die leere Suche nicht ueber den Baustein`);
     assert.doesNotMatch(page, /t\('[a-z]+\.(?:noResultsDescription|searchNoResults|emptySearchTitle|emptySearchDescription|resetSearch|noResultsCreatorDescription)'/,
       `${name}: eigener Text fuer die leere Suche`);

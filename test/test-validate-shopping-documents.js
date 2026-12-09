@@ -50,10 +50,10 @@ for (const key of ['DOCUMENT_STORAGE_LOCAL_PATH', 'WEBDAV_URL', 'WEBDAV_USERNAME
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createShoppingDocumentsApp } from './shopping-documents-app.js';
 import { assertArrayLimit } from './array-limit-cases.js';
 import { MAX_SHOPPING_ITEMS, MAX_ORDER_ROWS } from '../server/openapi/array-limits.js';
+import { documentsSource } from './page-files.js';
 
 const dbmod = await import('../server/db.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
@@ -560,7 +560,7 @@ test('the own callers: both document PUTs of the page send every required field 
   /** @type {string[]} */
   const required = spec.paths['/api/v1/documents/{id}'].put.requestBody.content['application/json'].schema.required;
   assert.deepEqual(required, ['allowed_member_ids']);
-  const calls = documentPuts(readFileSync(new URL('../public/pages/documents.js', import.meta.url), 'utf8'));
+  const calls = documentPuts(documentsSource());
   // moveSelected() and saveDocument().
   assert.equal(calls.length, 2, `the document PUTs found ${JSON.stringify(calls)}`);
   for (const found of calls) {

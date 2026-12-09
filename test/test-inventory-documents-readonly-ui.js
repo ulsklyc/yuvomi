@@ -51,7 +51,8 @@ if (!globalThis.navigator?.pdfViewerEnabled) {
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: inventory } = await import('../public/pages/inventory.js');
-const { __test: documents, render: renderDocuments } = await import('../public/pages/documents.js');
+const { __test: documents, render: renderDocuments } = await import('../public/pages/documents/index.ts');
+/** @typedef {Parameters<typeof documents.saveDocument>[2]} FolderUploadPanel */
 
 async function withAccess(modules, fn, { admin = false } = {}) {
   setPermissions({ admin, modules, widgets: {}, capabilities: {} });
@@ -389,7 +390,7 @@ async function mitDokumenten(patch, fn) {
     selectMode: false, selected: new Set(), view: 'list',
   }, patch);
   // Die Seite fehlt: jede Zeichnung findet keinen Traeger und kehrt um.
-  documents.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [], isConnected: false });
+  documents.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ querySelector: () => null, querySelectorAll: () => [], isConnected: false })));
   try {
     return await fn();
   } finally {
@@ -564,7 +565,7 @@ test('Dokumente: die Mehrfachauswahl nimmt nur, was die Person verwalten darf', 
     const kreisFremd = documents.renderSelectBox(dokument());
     const kreisEigen = documents.renderSelectBox(eigenes());
     // Der Tipp auf die fremde Karte waehlt nichts aus.
-    documents.toggleDocumentSelection({ dataset: { id: '9' }, querySelector: () => null, classList: { toggle() {} } });
+    documents.toggleDocumentSelection(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ dataset: { id: '9' }, querySelector: () => null, classList: { toggle() {} } })));
     const nachTipp = [...documents.state.selected];
     // Und selbst ein eingeschmuggelter Eintrag kommt bei keiner Sammelaktion an.
     documents.state.selected = new Set([9, 10]);
@@ -613,7 +614,7 @@ async function archivSeite(search) {
     return await mitDokumenten({ status: 'archived', selectMode: true, selected: new Set([7]), allDocuments: [], documents: [] }, async () => {
       const ende = new AbortController();
       try {
-        const liste = await aufrufe(() => renderDocuments(seite(), { user: { id: ICH }, signal: ende.signal }));
+        const liste = await aufrufe(() => renderDocuments(/** @type {HTMLElement} */ (/** @type {unknown} */ (seite())), { user: { id: ICH }, signal: ende.signal }));
         return {
           liste, status: documents.state.status, auswahl: documents.state.selectMode, gewaehlt: documents.state.selected.size,
         };
@@ -651,7 +652,7 @@ async function mitSeite({ user, docs = [dokument(), eigenes()] } = {}, fn) {
     const s = seite();
     const ende = new AbortController();
     try {
-      await aufrufe(() => renderDocuments(s, { user, signal: ende.signal }), {
+      await aufrufe(() => renderDocuments(/** @type {HTMLElement} */ (/** @type {unknown} */ (s)), { user, signal: ende.signal }), {
         'GET /documents?status=active': { data: docs },
         'GET /documents/folders': { data: ORDNER },
         'GET /family/members': { data: [{ id: ICH, display_name: 'Mira' }, { id: ANDERE, display_name: 'Jonas' }] },
@@ -718,7 +719,7 @@ test('Dokumente bei `read`: die Ordnerleiste traegt weder „+" noch Kebab, und 
   };
   const zeichne = (modules) => withAccess(modules, () => mitSeite({ user: { id: ICH } }, async (s) => {
     const knopf = anker();
-    const gebaut = await mitElementen(() => documents.openFolderMenu(ORDNER[0], knopf));
+    const gebaut = await mitElementen(() => documents.openFolderMenu(ORDNER[0], /** @type {HTMLElement} */ (/** @type {unknown} */ (knopf))));
     const menues = gebaut.filter((el) => el.getAttribute('popover') !== null);
     return { kopf: s.html, ordner: s.ordner(), menues: menues.map((el) => el.innerHTML), knopf: knopf.attribute };
   }));
@@ -755,7 +756,7 @@ test('Dokumente ohne Popover-API: das Ordner-Menue haengt kein Panel ein und wir
     const vorher = globalThis.document.body.childNodes.length;
     let fehler = null;
     await mitElementen(async () => {
-      try { await documents.openFolderMenu(ORDNER[0], knopf); } catch (err) { fehler = err; }
+      try { await documents.openFolderMenu(ORDNER[0], /** @type {HTMLElement} */ (/** @type {unknown} */ (knopf))); } catch (err) { fehler = err; }
     }, { popoverApi: false });
     return { fehler, eingehaengt: globalThis.document.body.childNodes.length - vorher };
   }));
@@ -798,8 +799,8 @@ test('Dokumente: „Alle auswaehlen" nimmt nur Verwaltbares, und die Pille nennt
     const s = seite('<div id="documents-list"></div>');
     const pille = new MiniElement('div');
     const finde = globalThis.document.getElementById;
-    documents.setContainerForTest(s);
-    globalThis.document.getElementById = (id) => (id === 'bulk-pill-layer' ? pille : null);
+    documents.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (s)));
+    globalThis.document.getElementById = (id) => (id === 'bulk-pill-layer' ? /** @type {HTMLElement} */ (/** @type {unknown} */ (pille)) : null);
     try {
       let alle;
       await mitElementen(() => {
@@ -860,7 +861,7 @@ test('Dokumente: der direkte Aufruf des Speicherns sendet nichts ohne Verwaltung
     const inhalte = [];
     let verhindert = 0;
     const ereignis = { target: formular, preventDefault() { verhindert += 1; } };
-    await aufrufe(() => documents.saveDocument(ereignis, doc, felder()), {}, inhalte);
+    await aufrufe(() => documents.saveDocument(/** @type {Event} */ (/** @type {unknown} */ (ereignis)), doc, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (felder()))), {}, inhalte);
     return { gesendet: inhalte.map(([was, rumpf]) => [was, rumpf.name]), verhindert, fehler: formular.querySelector('#document-error').textContent };
   }));
   // Das Hochladen liest die Datei ueber FileReader; den gibt es in Node nicht.

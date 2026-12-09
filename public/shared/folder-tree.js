@@ -194,9 +194,10 @@ export function buildFolderTree(folders) {
 /**
  * Der Baum als flache Liste in Anzeigereihenfolge, mit Tiefe je Zeile.
  *
- * @param {Folder[]} folders
+ * @template {Folder} F
+ * @param {F[]} folders
  * @param {{expanded?: Set<number>|null}} [opts]  `null` = alles aufgeklappt
- * @returns {Array<{folder: Folder, children: Array, depth: number}>}
+ * @returns {Array<{folder: F, children: Array, depth: number}>}
  */
 export function flattenFolderTree(folders, { expanded = null } = {}) {
   const rows = [];

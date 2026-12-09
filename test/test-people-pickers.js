@@ -377,7 +377,7 @@ test('schedule: members and existing plan owners stay on offer', () => {
 // --------------------------------------------------------------------------
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-const { __test: documents } = await import('../public/pages/documents.js');
+const { __test: documents } = await import('../public/pages/documents/index.ts');
 const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
 
 test('calendar: editing an event keeps its stored visibility in the form when at most one member is listed', () => {
