@@ -963,7 +963,7 @@ test('Verschwindet die Löschvormerkung während des Abrufs, legt der Inbound ni
   const broken = fakeClient({ objects: listed });
   const fetch = broken.fetchCalendarObjects;
   let gone = false;
-  broken.fetchCalendarObjects = async (args) => {
+  broken.fetchCalendarObjects = async (/** @type {any} */ args) => {
     db.exec('ALTER TABLE caldav_todo_pending_deletions RENAME TO caldav_todo_pending_deletions_gone');
     gone = true;
     return fetch(args);
@@ -985,7 +985,7 @@ test('Verschwindet die Löschvormerkung während des Abrufs, legt der Inbound ni
   // Der nächste Lauf mit lesbarer Tabelle holt die Löschung nach.
   const client = fakeClient({ objects: listed });
   await syncWith({ createClient: async () => client });
-  assert.deepStrictEqual(db.prepare('SELECT external_uid FROM tasks').all().map((r) => r.external_uid),
+  assert.deepStrictEqual(db.prepare('SELECT external_uid FROM tasks').all().map((/** @type {any} */ r) => r.external_uid),
     ['todo-2@test'], 'nur der neue Eintrag kommt an');
   assert.strictEqual(client.calls.deleted.length, 1, 'die Löschung geht raus');
   assert.strictEqual(pendingDeletions(db, accountId, 'tasks').length, 0);
