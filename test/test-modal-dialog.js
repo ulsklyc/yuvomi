@@ -558,7 +558,7 @@ test('die FAB-Blaetter der Module oeffnen gestuft', async () => {
     ['health', 'openPeriodModal', /staged:\s*!isEdit/],
   ];
   for (const [file, fn, expected] of callers) {
-    const src = file === 'calendar' || file === 'health' ? pageSource(file) : readFileSync(new URL(`../public/pages/${file}.js`, import.meta.url), 'utf8');
+    const src = pageSource(file);
     const start = src.search(new RegExp(`(?:^|\\n)(?:export )?(?:async )?function ${fn}\\(`));
     assert.ok(start >= 0, `${file}.js: ${fn} fehlt`);
     const next = src.slice(start + 1).search(/\n(?:export )?(?:async )?function /);
