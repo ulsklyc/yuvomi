@@ -20,6 +20,21 @@ import {
   isExpiringOrOverdue,
 } from '../filters.ts';
 import { documentSubject } from './card.ts';
+import type { DocumentMember, FamilyDocument } from '../types.ts';
+
+/** A row of the folder browser: the two fixed rows and the folders of the tree. */
+interface FolderBrowserItem {
+  id: string;
+  name: string;
+  icon: string;
+  managed: boolean;
+  depth: number;
+  branch?: boolean;
+  open?: boolean;
+}
+
+/** A person of the person filter: a subject of a document or a household member. */
+type SubjectPerson = NonNullable<ReturnType<typeof documentSubject>> | DocumentMember;
 
 // Facetten-Zähler: jede Achse zählt unter Berücksichtigung der jeweils ANDEREN
 // Achse, aber nicht ihrer selbst. Dadurch führt kein sichtbarer Zähler ins Leere
@@ -45,7 +60,7 @@ export function visibleAllFolderRows() {
  * Helfer fuer jede Ordner-Auswahl, auch fuer den Neuaufbau nach "gibt es nicht
  * mehr", damit beide nicht auseinanderlaufen.
  */
-export function folderOptionLabel(row) {
+export function folderOptionLabel(row: { depth: number; folder: { name?: string } }): string {
   return `${'  '.repeat(row.depth)}${row.folder.name}`;
 }
 
@@ -54,26 +69,26 @@ export function folderOptionLabel(row) {
  * wohnt in utils/document-facets.js und laeuft dort als Programm. Die Person
  * gehoert zum Geltungsbereich beider Achsen (#1705), sonst fuehrt ein Zaehler ins
  * Leere. */
-export function folderCounts() {
+export function folderCounts(): Map<string, number> {
   return folderFacetCounts(state.allDocuments, state.folders, {
     query: state.query,
-    inScope: (doc) => matchesCategory(doc) && matchesPerson(doc),
+    inScope: (doc: FamilyDocument) => matchesCategory(doc) && matchesPerson(doc),
     subtreeOf: folderSubtree,
   });
 }
 
-function inCategoryScope(doc) {
+function inCategoryScope(doc: FamilyDocument): boolean {
   return matchesFolder(doc) && matchesPerson(doc);
 }
 
-export function categoryCounts() {
+export function categoryCounts(): Map<string, number> {
   return categoryFacetCounts(state.allDocuments, { query: state.query, inScope: inCategoryScope });
 }
 
 /* WELCHE Chips stehen, entscheidet der Bestand, nicht die Suche: sonst sprangen
  * die Chips bei jedem Tastendruck heraus und herein, und die Zeile unter dem
  * Finger ordnete sich neu. Die ZAHL daran folgt der Suche (categoryCounts). */
-export function presentCategories() {
+export function presentCategories(): Map<string, number> {
   return categoryFacetCounts(state.allDocuments, { inScope: inCategoryScope });
 }
 
@@ -88,8 +103,8 @@ export function presentCategories() {
 // Angleichung am selben Abend war "Alle" hier ungetoent - optisch "aus",
 // fuer den Screenreader "an", und als einzige Chipreihe der App anders als
 // Notizen, Inventar, Kontakte und Vorrat.
-export function renderCategoryChips() {
-  const host = docState._container?.querySelector('#documents-category');
+export function renderCategoryChips(): void {
+  const host = docState._container?.querySelector<HTMLElement>('#documents-category');
   if (!host) return;
   const counts = categoryCounts();
   const present = presentCategories();
@@ -119,8 +134,8 @@ export function renderCategoryChips() {
  * dieselbe Zeilen-Grammatik wie die Ordner darueber; die Zeile traegt
  * `data-category` wie der Chip, und die Wahl laeuft ueber denselben Weg.
  */
-export function renderCategoryBrowser() {
-  const host = docState._container?.querySelector('#documents-category-browser');
+export function renderCategoryBrowser(): void {
+  const host = docState._container?.querySelector<HTMLElement>('#documents-category-browser');
   if (!host) return;
   const counts = categoryCounts();
   const present = presentCategories();
@@ -153,7 +168,7 @@ export function renderCategoryBrowser() {
   // allein ("Schule" statt "Alle Dokumente · Schule"), sonst hinter dem Ordner.
   // Mit dem Zeichen der Kategorie: "Schule" heisst im Seed auch ein Ordner.
   const name = state.category ? (labels[state.category] ?? state.category) : '';
-  const facet = docState._container.querySelector('#documents-folder-chip-facet');
+  const facet = docState._container!.querySelector<HTMLElement>('#documents-folder-chip-facet');
   if (facet) {
     facet.replaceChildren();
     if (name) {
@@ -161,7 +176,7 @@ export function renderCategoryBrowser() {
       if (window.lucide) lucide.createIcons({ el: facet });
     }
   }
-  const toggle = docState._container.querySelector('#documents-folder-toggle');
+  const toggle = docState._container!.querySelector('#documents-folder-toggle');
   toggle?.toggleAttribute('data-category-active', Boolean(state.category));
   toggle?.toggleAttribute('data-category-only', Boolean(state.category) && !state.folderId);
 }
@@ -173,8 +188,8 @@ export function renderCategoryBrowser() {
 // dauerhaft sichtbarer Filter, der ins Leere fuehrt, waere Rauschen wie bei
 // den Kategorien oben. Der aktive Filter bleibt auch bei 0 stehen, aus
 // demselben Grund wie dort - er soll waehrend der Benutzung nicht wegspringen.
-export function renderExpiringChip() {
-  const host = docState._container?.querySelector('#documents-expiring-filter');
+export function renderExpiringChip(): void {
+  const host = docState._container?.querySelector<HTMLElement>('#documents-expiring-filter');
   if (!host) return;
   const count = expiringCount();
   host.replaceChildren();
@@ -190,13 +205,13 @@ export function renderExpiringChip() {
 }
 
 /** Die Personen, die im geladenen Bestand vorkommen, in der Haushaltsreihenfolge. */
-function subjectPeople() {
-  const people = new Map();
+function subjectPeople(): SubjectPerson[] {
+  const people = new Map<number, SubjectPerson>();
   for (const doc of state.allDocuments) {
     const person = documentSubject(doc);
     if (person && !people.has(person.id)) people.set(person.id, person);
   }
-  const rank = (person) => {
+  const rank = (person: SubjectPerson) => {
     const index = state.members.findIndex((member) => member.id === person.id);
     return index === -1 ? state.members.length : index;
   };
@@ -210,8 +225,8 @@ function subjectPeople() {
  * gewaehlte Person bleibt stehen, auch wenn sie im Archiv nicht vorkommt, sonst
  * gaebe es keinen Weg zurueck.
  */
-export function renderPersonChip() {
-  const host = docState._container?.querySelector('#documents-person-filter');
+export function renderPersonChip(): void {
+  const host = docState._container?.querySelector<HTMLElement>('#documents-person-filter');
   if (!host) return;
   host.replaceChildren();
   const people = subjectPeople();
@@ -222,8 +237,8 @@ export function renderPersonChip() {
   }
   const chosen = people.find((person) => person.id === state.personId) ?? null;
   const label = t('documents.personFilterLabel');
-  const check = (on) => `<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
-  const item = (id, text, on) => `
+  const check = (on: boolean) => `<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
+  const item = (id: number | string, text: string, on: boolean) => `
     <button type="button" role="menuitemradio" aria-checked="${on}" class="popover-menu__item" data-person-choice="${id}">
       ${check(on)}<span>${esc(text)}</span>
     </button>`;
@@ -245,8 +260,8 @@ export function renderPersonChip() {
   if (window.lucide) lucide.createIcons({ el: host });
 }
 
-export function renderFolderBrowser() {
-  const browser = docState._container.querySelector('#documents-folder-browser');
+export function renderFolderBrowser(): void {
+  const browser = docState._container!.querySelector<HTMLElement>('#documents-folder-browser');
   if (!browser) return;
   const counts = folderCounts();
   // Neun Nullen im leeren Archiv waren Rauschen (Re-Critique 2026-09-25): ohne
@@ -258,7 +273,7 @@ export function renderFolderBrowser() {
    * Die beiden festen Zeilen sind KEINE Ordner und tragen deshalb weder das
    * eine noch das andere - "alle Dokumente" ist kein Vorfahre von irgendwas.
    */
-  const items = [
+  const items: FolderBrowserItem[] = [
     { id: '', name: t('documents.allDocuments'), icon: 'folders', managed: false, depth: 0 },
     { id: '__none', name: t('documents.noFolder'), icon: 'folder-x', managed: false, depth: 0 },
     ...visibleFolderRows().map((row) => ({
@@ -319,7 +334,7 @@ export function renderFolderBrowser() {
 
   // Der Auslöser trägt den Ordner, in dem man steht - unterhalb Tablet ist er
   // die einzige sichtbare Zeile der Auswahl.
-  const toggleLabel = docState._container?.querySelector('.documents-folder-browser__toggle-label');
+  const toggleLabel = docState._container?.querySelector<HTMLElement>('.documents-folder-browser__toggle-label');
   if (toggleLabel) {
     toggleLabel.textContent = items.find((i) => String(state.folderId) === i.id)?.name ?? items[0].name;
   }

@@ -48,7 +48,13 @@ import { documentsToolsMenuHtml, syncToolsMenu } from './views/tools-menu.ts';
 
 export { __test } from './test-hooks.ts';
 
-export async function render(container, context = {}) {
+/** The part of the router context this page reads. */
+interface DocumentsRouteContext {
+  user?: { id: number } | null;
+  signal?: AbortSignal;
+}
+
+export async function render(container: HTMLElement, context: DocumentsRouteContext = {}) {
   docState._container = container;
   docState._paperlessFolders = null;
   state.currentUserId = context.user?.id ?? null;
@@ -214,8 +220,8 @@ export async function render(container, context = {}) {
   renderDocuments();
   openLinkedDocument();
   const paperlessFolders = await mountPaperlessFolders({
-    sidebar: container.querySelector('#paperless-folder-nav'),
-    content: container.querySelector('#paperless-folder-content'),
+    sidebar: container.querySelector<HTMLElement>('#paperless-folder-nav')!,
+    content: container.querySelector<HTMLElement>('#paperless-folder-content')!,
     accounts: state.dmsAccounts.filter((/** @type {{provider: string}} */ a) => a.provider === 'paperless'),
     canManage: state.isAdmin && !readOnly(),
     members: state.members,
@@ -259,7 +265,7 @@ function openLinkedDocument() {
   if (doc) openDocumentViewer(doc);
 }
 
-function linkedDocumentId() {
+function linkedDocumentId(): number | null {
   return Number(new URLSearchParams(globalThis.location?.search ?? '').get('open')) || null;
 }
 

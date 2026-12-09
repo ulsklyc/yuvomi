@@ -39,7 +39,7 @@ export function exitSelectMode() {
   const refocus = Boolean(document.activeElement?.closest?.('.list-bulkbar'));
   clearBulkPill();
   renderDocuments();
-  if (refocus) docState._container.querySelector('.documents-tools-btn')?.focus();
+  if (refocus) docState._container!.querySelector<HTMLElement>('.documents-tools-btn')?.focus();
 }
 
 /**

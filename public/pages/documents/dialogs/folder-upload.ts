@@ -20,8 +20,79 @@ import { errorText, stillShown, PageProblem, readFileAsDataUrl, isSelectedFolder
 import { loadFolders, loadDocuments } from '../data.ts';
 import { offerCurrentFolders } from '../errors.ts';
 import { renderAll } from '../views/frame.ts';
+import type { FamilyDocument } from '../types.ts';
 
-const FOLDER_UPLOAD_REASON_KEYS = {
+/** A folder of the plan (utils/folder-upload.js, buildFolderUploadPlan). */
+interface FolderUploadPlanFolder {
+  key: string;
+  name: string;
+  action: string;
+  resolution: string | null;
+}
+
+/** A file of the plan (utils/folder-upload.js, buildFolderUploadPlan). */
+interface FolderUploadPlanFile {
+  relativePath: string;
+  uploadOriginalName: string;
+  action: string;
+  reason: string | null;
+  resolution?: string | null;
+}
+
+/** The plan of a folder upload as buildFolderUploadPlan returns it. */
+interface FolderUploadPlan {
+  rootName: string;
+  folders: FolderUploadPlanFolder[];
+  files: FolderUploadPlanFile[];
+  folderConflicts: FolderUploadPlanFolder[];
+  fileConflicts: FolderUploadPlanFile[];
+  rejected: FolderUploadPlanFile[];
+  counts: { upload: number; createFolders: number; rejected: number };
+}
+
+/** The entry a progress event or a failure names: a plan folder or a plan file. */
+interface FolderUploadItemRef {
+  relativePath?: string;
+  key?: string;
+  name?: string;
+}
+
+/** A failed step of the executor (executeFolderUploadPlan). */
+interface FolderUploadFailure {
+  item?: FolderUploadItemRef;
+  reason?: string;
+  error?: unknown;
+}
+
+/** The outcome of executeFolderUploadPlan. */
+interface FolderUploadResult {
+  uploaded: unknown[];
+  skipped: unknown[];
+  rejected: unknown[];
+  failed: FolderUploadFailure[];
+  cancelled: boolean;
+  folderGone?: { ref: string; error: unknown };
+}
+
+/** The folder upload of one document dialog, kept on its panel (bindFolderUpload). */
+interface FolderUploadState {
+  files: File[];
+  documents: FamilyDocument[];
+  timestamp: string;
+  folderDefault: string;
+  fileDefault: string;
+  folderOverrides: Record<string, string>;
+  plan: FolderUploadPlan | null;
+  ready: boolean;
+  running: boolean;
+  cancelled: boolean;
+  completed: boolean;
+}
+
+/** The panel of the document dialog, carrying its folder upload. */
+export type FolderUploadPanel = HTMLElement & { _folderUpload?: FolderUploadState };
+
+const FOLDER_UPLOAD_REASON_KEYS: Record<string, string> = {
   'missing-relative-path': 'documents.folderUpload.reasonMissingPath',
   'unsafe-path': 'documents.folderUpload.reasonUnsafePath',
   'empty-file': 'documents.folderUpload.reasonEmptyFile',
@@ -33,8 +104,8 @@ const FOLDER_UPLOAD_REASON_KEYS = {
   'rate-limited': 'documents.folderUpload.reasonRateLimited',
 };
 
-function folderUploadReason(reason) {
-  const key = FOLDER_UPLOAD_REASON_KEYS[reason];
+function folderUploadReason(reason: string | null) {
+  const key = FOLDER_UPLOAD_REASON_KEYS[reason as string];
   return key ? t(key) : (reason || t('common.unknownError'));
 }
 
@@ -44,8 +115,8 @@ function folderUploadReason(reason) {
  * Satz der App (#1909). `reason` traegt dann den Text des Fehlers - der
  * Server-Satz oder eine Entwicklermeldung - und wird nie gezeigt.
  */
-export function folderUploadFailureText(failure) {
-  const key = FOLDER_UPLOAD_REASON_KEYS[failure?.reason];
+export function folderUploadFailureText(failure: FolderUploadFailure | null | undefined) {
+  const key = FOLDER_UPLOAD_REASON_KEYS[failure?.reason as string];
   if (key) return t(key);
   return failure?.error ? errorText(failure.error) : t('common.unknownError');
 }
@@ -53,13 +124,13 @@ export function folderUploadFailureText(failure) {
 async function loadUploadConflictDocuments() {
   const counterpartStatus = state.status === 'active' ? 'archived' : 'active';
   const counterpart = await api.get(`/documents?status=${counterpartStatus}`);
-  const byId = new Map();
-  for (const doc of [...state.allDocuments, ...(counterpart.data || [])]) byId.set(doc.id, doc);
+  const byId = new Map<number, FamilyDocument>();
+  for (const doc of [...state.allDocuments, ...((counterpart.data || []) as FamilyDocument[])]) byId.set(doc.id, doc);
   return [...byId.values()];
 }
 
-function folderUploadTargetId(form) {
-  const value = Number(form.querySelector('#document-folder')?.value);
+function folderUploadTargetId(form: Element) {
+  const value = Number(form.querySelector<HTMLSelectElement>('#document-folder')?.value);
   return Number.isInteger(value) && value > 0 ? value : null;
 }
 
@@ -67,13 +138,13 @@ export function effectiveUploadMb() {
   return Math.max(1, Math.floor((state.maxFileSize || maxUploadBytes()) / (1024 * 1024)));
 }
 
-function folderUploadChoiceOptions(value, firstValue, firstLabel, secondValue, secondLabel) {
+function folderUploadChoiceOptions(value: string | null, firstValue: string, firstLabel: string, secondValue: string, secondLabel: string) {
   return `
     <option value="${firstValue}" ${value === firstValue ? 'selected' : ''}>${firstLabel}</option>
     <option value="${secondValue}" ${value === secondValue ? 'selected' : ''}>${secondLabel}</option>`;
 }
 
-function folderUploadTreeHtml(plan) {
+function folderUploadTreeHtml(plan: FolderUploadPlan) {
   const rows = [
     ...plan.folders.map((folder) => ({
       path: folder.key,
@@ -105,16 +176,16 @@ function folderUploadTreeHtml(plan) {
   </ul>`;
 }
 
-function renderFolderUploadPreview(panel) {
+function renderFolderUploadPreview(panel: FolderUploadPanel): FolderUploadPlan | null {
   const upload = panel._folderUpload;
   const form = panel.querySelector('#document-form');
-  const host = panel.querySelector('#document-folder-upload-preview');
+  const host = panel.querySelector<HTMLElement>('#document-folder-upload-preview');
   if (!upload?.files?.length || !form || !host) {
     if (host) host.hidden = true;
     return null;
   }
 
-  const plan = buildFolderUploadPlan(upload.files, {
+  const plan: FolderUploadPlan = buildFolderUploadPlan(upload.files, {
     folders: state.folders,
     documents: upload.documents,
     targetFolderId: folderUploadTargetId(form),
@@ -202,7 +273,7 @@ function renderFolderUploadPreview(panel) {
  * abgelehnt, sagt er stattdessen, dass ein Administrator die Grenze anheben
  * kann - vorher stand dieser Satz als dritter Hinweis in der Vorschau.
  */
-function setSizeHint(panel, mode, plan = null) {
+function setSizeHint(panel: HTMLElement, mode: string, plan: FolderUploadPlan | null = null) {
   const hint = panel.querySelector('#document-size-hint');
   if (!hint) return;
   const size = effectiveUploadMb();
@@ -221,13 +292,13 @@ function canPickDirectory() {
   if (hasWebkitDirectory) input.webkitdirectory = true;
   return supportsDirectoryUpload({
     hasWebkitDirectory: hasWebkitDirectory && input.webkitdirectory === true,
-    platform: navigator.userAgentData?.platform || navigator.platform || '',
+    platform: (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || '',
     userAgent: navigator.userAgent || '',
     maxTouchPoints: navigator.maxTouchPoints || 0,
   });
 }
 
-function setFolderUploadControlsDisabled(panel, disabled) {
+function setFolderUploadControlsDisabled(panel: HTMLElement, disabled: boolean) {
   for (const selector of [
     '#document-file',
     '#document-folder-input',
@@ -237,17 +308,17 @@ function setFolderUploadControlsDisabled(panel, disabled) {
     '[data-file-conflict-default]',
     '[data-folder-conflict-key]',
   ]) {
-    panel.querySelectorAll(selector).forEach((control) => {
+    panel.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>(selector).forEach((control) => {
       control.disabled = disabled;
     });
   }
 }
 
-export function requestFolderUploadCancel(panel) {
+export function requestFolderUploadCancel(panel: FolderUploadPanel | null | undefined) {
   const upload = panel?._folderUpload;
   if (!upload?.running || upload.cancelled) return false;
   upload.cancelled = true;
-  const cancel = panel.querySelector('[data-folder-upload-cancel]');
+  const cancel = panel!.querySelector<HTMLButtonElement>('[data-folder-upload-cancel]');
   if (cancel) {
     cancel.disabled = true;
     cancel.setAttribute('aria-disabled', 'true');
@@ -255,14 +326,14 @@ export function requestFolderUploadCancel(panel) {
   return true;
 }
 
-export function bindFolderUpload(panel) {
+export function bindFolderUpload(panel: FolderUploadPanel & { _folderUpload: FolderUploadState }) {
   const form = panel.querySelector('#document-form');
-  const fileInput = panel.querySelector('#document-file');
-  const folderInput = panel.querySelector('#document-folder-input');
-  const folderChoice = panel.querySelector('#document-folder-choice');
-  const preview = panel.querySelector('#document-folder-upload-preview');
-  const selected = panel.querySelector('#document-selected-file');
-  const nameGroup = panel.querySelector('#document-name')?.closest('.form-group');
+  const fileInput = panel.querySelector<HTMLInputElement>('#document-file');
+  const folderInput = panel.querySelector<HTMLInputElement>('#document-folder-input');
+  const folderChoice = panel.querySelector<HTMLElement>('#document-folder-choice');
+  const preview = panel.querySelector<HTMLElement>('#document-folder-upload-preview');
+  const selected = panel.querySelector<HTMLElement>('#document-selected-file');
+  const nameGroup = panel.querySelector('#document-name')?.closest<HTMLElement>('.form-group');
   if (!form || !fileInput || !folderInput || !preview) return false;
 
   panel._folderUpload = {
@@ -295,7 +366,7 @@ export function bindFolderUpload(panel) {
     panel._folderUpload.ready = false;
     preview.hidden = true;
     setSizeHint(panel, 'files');
-    const submit = panel.querySelector('#document-submit');
+    const submit = panel.querySelector<HTMLButtonElement>('#document-submit');
     if (submit) {
       submit.disabled = false;
       submit.textContent = t('documents.uploadAction');
@@ -312,7 +383,7 @@ export function bindFolderUpload(panel) {
     panel._folderUpload.folderOverrides = {};
     panel._folderUpload.ready = false;
     panel._folderUpload.completed = false;
-    const submit = panel.querySelector('#document-submit');
+    const submit = panel.querySelector<HTMLButtonElement>('#document-submit');
     if (submit) submit.disabled = true;
     if (nameGroup) nameGroup.hidden = true;
     setSizeHint(panel, 'folder');
@@ -327,7 +398,7 @@ export function bindFolderUpload(panel) {
       renderFolderUploadPreview(panel);
       if (submit) submit.disabled = false;
     } catch (error) {
-      const formError = form.querySelector('#document-error');
+      const formError = form.querySelector<HTMLElement>('#document-error')!;
       formError.textContent = errorText(error);
       formError.hidden = false;
     }
@@ -338,42 +409,42 @@ export function bindFolderUpload(panel) {
     if (panel._folderUpload.files.length) renderFolderUploadPreview(panel);
   });
 
-  preview.addEventListener('change', (event) => {
+  preview.addEventListener('change', (event: Event) => {
     if (panel._folderUpload.running) return;
-    const target = event.target;
+    const target = event.target as HTMLSelectElement;
     if (target.matches('[data-folder-conflict-default]')) {
       panel._folderUpload.folderDefault = target.value;
       panel._folderUpload.folderOverrides = {};
     } else if (target.matches('[data-file-conflict-default]')) {
       panel._folderUpload.fileDefault = target.value;
     } else if (target.matches('[data-folder-conflict-key]')) {
-      panel._folderUpload.folderOverrides[target.dataset.folderConflictKey] = target.value;
+      panel._folderUpload.folderOverrides[target.dataset.folderConflictKey as string] = target.value;
     } else {
       return;
     }
     renderFolderUploadPreview(panel);
   });
 
-  preview.addEventListener('click', (event) => {
-    if (event.target.closest('[data-folder-upload-close]')) closeModal({ force: true });
-    const cancel = event.target.closest('[data-folder-upload-cancel]');
+  preview.addEventListener('click', (event: MouseEvent) => {
+    if ((event.target as Element).closest('[data-folder-upload-close]')) closeModal({ force: true });
+    const cancel = (event.target as Element).closest('[data-folder-upload-cancel]');
     if (cancel) requestFolderUploadCancel(panel);
   });
 
   return directorySupported;
 }
 
-function updateFolderUploadProgress(panel, event, completed, total) {
+function updateFolderUploadProgress(panel: HTMLElement, event: { item?: FolderUploadItemRef; status: string }, completed: number, total: number) {
   const host = panel.querySelector('#folder-upload-progress');
   if (!host) return;
   const path = event.item?.relativePath || event.item?.key || event.item?.name || '';
   host.textContent = t('documents.folderUpload.progress', { current: completed, total, name: path });
-  const row = Array.from(panel.querySelectorAll('[data-upload-path]'))
+  const row = Array.from(panel.querySelectorAll<HTMLElement>('[data-upload-path]'))
     .find((item) => item.dataset.uploadPath === path);
   if (row) row.dataset.uploadStatus = event.status;
 }
 
-function renderFolderUploadResult(panel, plan, result) {
+function renderFolderUploadResult(panel: HTMLElement, plan: FolderUploadPlan, result: FolderUploadResult) {
   const host = panel.querySelector('#document-folder-upload-preview');
   if (!host) return;
   const failures = result.failed || [];
@@ -410,13 +481,13 @@ function renderFolderUploadResult(panel, plan, result) {
 }
 
 /** Die Optionen der Ordnerauswahl im Dokument-Dialog, in der Reihenfolge beim Oeffnen. */
-export function documentFolderOptionsHtml(goneId = '') {
+export function documentFolderOptionsHtml(goneId: string = ''): string {
   return state.folders.filter((folder) => String(folder.id) !== goneId)
     .map((folder) => `<option value="${folder.id}">${esc(folder.name)}</option>`).join('');
 }
 
 /** Die Plan-Referenz des gewaehlten Ziels, wie buildFolderUploadPlan sie vergibt. */
-function folderUploadTargetRef(form) {
+function folderUploadTargetRef(form: Element | null) {
   const id = form ? folderUploadTargetId(form) : null;
   return id === null ? 'root' : `id:${id}`;
 }
@@ -432,10 +503,10 @@ function folderUploadTargetRef(form) {
  *
  * @returns {Promise<boolean>} ob das gewaehlte Ziel selbst verschwunden ist
  */
-async function offerFolderUploadRetry(panel, gone, owner) {
-  const upload = panel._folderUpload;
+async function offerFolderUploadRetry(panel: FolderUploadPanel, gone: { ref: string }, owner: HTMLElement | null) {
+  const upload = panel._folderUpload!;
   const form = panel.querySelector('#document-form');
-  const select = form?.querySelector('#document-folder');
+  const select = form?.querySelector<HTMLSelectElement>('#document-folder') as HTMLSelectElement | null;
   setFolderUploadControlsDisabled(panel, false);
   const targetGone = gone.ref === folderUploadTargetRef(form);
   if (targetGone) {
@@ -464,7 +535,7 @@ async function offerFolderUploadRetry(panel, gone, owner) {
   return targetGone;
 }
 
-export async function saveFolderUpload(panel, payload) {
+export async function saveFolderUpload(panel: FolderUploadPanel, payload: Record<string, unknown>) {
   const upload = panel._folderUpload;
   if (!upload?.ready) throw new PageProblem(t('common.unknownError'));
   const owner = docState._container;
@@ -475,7 +546,7 @@ export async function saveFolderUpload(panel, payload) {
   upload.running = true;
   upload.cancelled = false;
   setFolderUploadControlsDisabled(panel, true);
-  const cancel = panel.querySelector('[data-folder-upload-cancel]');
+  const cancel = panel.querySelector<HTMLButtonElement>('[data-folder-upload-cancel]');
   if (cancel) {
     cancel.hidden = false;
     cancel.disabled = false;
@@ -483,7 +554,7 @@ export async function saveFolderUpload(panel, payload) {
   const total = plan.counts.createFolders + plan.counts.upload;
   let completed = 0;
 
-  let result;
+  let result: FolderUploadResult;
   try {
     result = await executeFolderUploadPlan(plan, {
       createFolder: async ({ name, parentId }) => {

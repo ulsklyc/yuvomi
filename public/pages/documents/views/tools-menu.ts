@@ -26,15 +26,15 @@ import { renderDocuments } from './list.ts';
  * etwas anderes ist als "Name" - der alte Zusatz "(A-Z)" war damit eine
  * Falschauskunft und ist aus dem Label gewichen.
  */
-export function documentsToolsMenuHtml() {
+export function documentsToolsMenuHtml(): string {
   const label = t('documents.toolsMenuLabel');
-  const sortLabels = {
+  const sortLabels: Record<string, string> = {
     updated: t('documents.sortUpdated'),
     name: t('documents.sortName'),
     size: t('documents.sortSize'),
     expiring: t('documents.sortExpiring'),
   };
-  const check = (on) => `<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
+  const check = (on: boolean) => `<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
   const directions = [
     ['asc', t('documents.sortAscending'), 'arrow-up-narrow-wide'],
     ['desc', t('documents.sortDescending'), 'arrow-down-wide-narrow'],
@@ -117,31 +117,31 @@ export function documentsToolsMenuHtml() {
 }
 
 /** Haken und aria-checked im offenen Menue nachziehen, ohne es neu zu bauen. */
-export function syncToolsMenu() {
-  const menu = docState._container?.querySelector('#documents-tools-menu');
+export function syncToolsMenu(): void {
+  const menu = docState._container?.querySelector<HTMLElement>('#documents-tools-menu');
   if (!menu) return;
-  const paint = (item, on) => {
+  const paint = (item: HTMLElement, on: boolean) => {
     item.setAttribute('aria-checked', String(on));
     item.querySelector('.popover-menu__item-check')?.classList.toggle('popover-menu__item-check--hidden', !on);
   };
-  menu.querySelectorAll('[data-view-choice]').forEach((item) => paint(item, item.dataset.viewChoice === state.view));
-  menu.querySelectorAll('[data-sort]').forEach((item) => paint(item, item.dataset.sort === state.sort));
-  menu.querySelectorAll('[data-sort-direction]').forEach((item) => paint(item, item.dataset.sortDirection === state.sortDirection));
-  const select = menu.querySelector('[data-action="enter-select"]');
+  menu.querySelectorAll<HTMLElement>('[data-view-choice]').forEach((item) => paint(item, item.dataset.viewChoice === state.view));
+  menu.querySelectorAll<HTMLElement>('[data-sort]').forEach((item) => paint(item, item.dataset.sort === state.sort));
+  menu.querySelectorAll<HTMLElement>('[data-sort-direction]').forEach((item) => paint(item, item.dataset.sortDirection === state.sortDirection));
+  const select = menu.querySelector<HTMLButtonElement>('[data-action="enter-select"]');
   if (select) {
     select.disabled = state.selectMode;
     // Ohne ein Dokument, das diese Person verwalten darf, gaebe es nichts
     // auszuwaehlen (Besitzregel, mayManage) - dann kein Einstieg.
     const nothingToSelect = !state.selectMode && !state.allDocuments.some(mayManage);
     select.hidden = nothingToSelect;
-    const separator = menu.querySelector('[data-select-separator]');
+    const separator = menu.querySelector<HTMLElement>('[data-select-separator]');
     if (separator) separator.hidden = nothingToSelect;
   }
   // Die Sammel-Eintraege gibt es nur waehrend der Auswahl; Archivieren erst
   // mit einem Dokument darin, und im Archiv heisst es Wiederherstellen.
-  const all = menu.querySelector('[data-action="select-all"]');
+  const all = menu.querySelector<HTMLElement>('[data-action="select-all"]');
   if (all) all.hidden = !state.selectMode;
-  const archive = menu.querySelector('[data-action="select-archive"]');
+  const archive = menu.querySelector<HTMLButtonElement>('[data-action="select-archive"]');
   if (archive) {
     archive.hidden = !state.selectMode;
     archive.disabled = !state.selectMode || state.selected.size === 0;
@@ -152,7 +152,7 @@ export function syncToolsMenu() {
   }
 }
 
-function setSort(sort, direction) {
+function setSort(sort: string, direction?: string): void {
   state.sort = SORTS.includes(sort) ? sort : 'updated';
   state.sortDirection = direction === 'asc' || direction === 'desc' ? direction : defaultSortDirection(state.sort);
   try {
@@ -166,17 +166,17 @@ function setSort(sort, direction) {
   renderDocuments();
 }
 
-export function bindToolsMenu() {
-  installPopoverMenus(docState._container);
-  const menu = docState._container.querySelector('#documents-tools-menu');
+export function bindToolsMenu(): void {
+  installPopoverMenus(docState._container!);
+  const menu = docState._container!.querySelector<HTMLElement>('#documents-tools-menu');
   menu?.addEventListener('click', (e) => {
-    const item = e.target.closest('.popover-menu__item');
+    const item = (e.target as Element).closest<HTMLButtonElement>('.popover-menu__item');
     if (!item || item.disabled) return;
     if (item.dataset.viewChoice) {
       // Derselbe Weg wie der Umschalter im Kopf: sein Klick-Handler haelt
       // Zustand, Speicher und Zeichnung an EINER Stelle.
       if (item.dataset.viewChoice !== state.view) {
-        docState._container.querySelector(`.documents-view-toggle [data-view="${item.dataset.viewChoice}"]`)?.click();
+        docState._container!.querySelector<HTMLElement>(`.documents-view-toggle [data-view="${item.dataset.viewChoice}"]`)?.click();
       }
       syncToolsMenu();
     } else if (item.dataset.sort) {
@@ -187,11 +187,11 @@ export function bindToolsMenu() {
     } else if (readOnly()) {
       // Ansicht und Sortierung oben sind Lesen; alles ab hier ist die Auswahl.
     } else if (item.dataset.action === 'enter-select') {
-      docHooks.enterSelectMode();
+      docHooks.enterSelectMode!();
     } else if (item.dataset.action === 'select-all') {
-      docHooks.toggleSelectAll();
+      docHooks.toggleSelectAll!();
     } else if (item.dataset.action === 'select-archive') {
-      docHooks.archiveSelected();
+      docHooks.archiveSelected!();
     }
   });
 }

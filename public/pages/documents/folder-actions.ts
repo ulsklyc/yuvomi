@@ -29,8 +29,42 @@ import { reportError } from './errors.ts';
 import { folderSubtree, applyFilters } from './filters.ts';
 import { visibleAllFolderRows, folderOptionLabel } from './views/facets.ts';
 import { renderAll } from './views/frame.ts';
+import type { DocumentFolder } from './types.ts';
 
-export function openFolderMenu(folder, anchorBtn) {
+/** How a folder with documents goes (the folder-delete choice dialog). */
+type FolderDeleteChoice = 'unfile' | 'delete';
+
+/** GET /documents/folders/:id/delete-impact (server/routes/documents/folders.ts). */
+interface FolderDeleteImpact {
+  id: number;
+  removed_folders: number;
+  documents: number;
+  can_delete_documents: boolean;
+  linked_records?: Record<string, number | null>;
+  snapshot: string;
+}
+
+/** A document the folder deletion could not remove. */
+interface FolderDeleteFailure {
+  id: number;
+  name: string;
+  failure_stage: 'storage' | 'database' | 'concurrency' | string;
+  storage_code?: string;
+  error_code?: string;
+}
+
+/** DELETE /documents/folders/:id (200, or 207 when the folder stays). */
+interface FolderDeleteResult {
+  id: number;
+  removed_folders: number;
+  unfiled_documents?: number;
+  deleted_documents: number;
+  failed_documents?: FolderDeleteFailure[];
+  contents_changed?: boolean;
+  folder_deleted: boolean;
+}
+
+export function openFolderMenu(folder: DocumentFolder, anchorBtn: HTMLElement) {
   // Alle vier Eintraege schreiben (Unterordner, Umbenennen, Verschieben,
   // Loeschen) - bei `read` gibt es das Menue nicht.
   if (readOnly()) return;
@@ -48,7 +82,7 @@ export function openFolderMenu(folder, anchorBtn) {
     <button class="documents-context-menu__item documents-context-menu__item--danger" type="button" role="menuitem" data-menu-action="delete">
       <i data-lucide="trash-2" aria-hidden="true"></i><span>${t('documents.deleteFolder')}</span>
     </button>
-  `, async (action) => {
+  `, async (action: string) => {
     if (action === 'subfolder') openFolderModal({ parentId: folder.id });
     else if (action === 'rename') await renameFolder(folder);
     else if (action === 'move') await moveFolder(folder);
@@ -64,7 +98,7 @@ export function openFolderMenu(folder, anchorBtn) {
  * ziehen kann. Der Server weist das ohnehin ab - eine Auswahl, die eine Absage
  * anbietet, ist trotzdem eine schlechte Auswahl.
  */
-export async function moveFolder(folder) {
+export async function moveFolder(folder: DocumentFolder) {
   if (readOnly()) return;
   const forbidden = folderSubtree(folder.id);
   const options = [
@@ -93,7 +127,7 @@ export async function moveFolder(folder) {
   }
 }
 
-export async function renameFolder(folder) {
+export async function renameFolder(folder: DocumentFolder) {
   if (readOnly()) return;
   const newName = await promptModal(t('documents.renameFolder'), folder.name);
   if (!newName || newName === folder.name) return;
@@ -112,7 +146,7 @@ export async function renameFolder(folder) {
   }
 }
 
-function folderDeleteChoice(folder, impact) {
+function folderDeleteChoice(folder: DocumentFolder, impact: FolderDeleteImpact): Promise<FolderDeleteChoice | null> {
   const descendants = Math.max(0, Number(impact.removed_folders) - 1);
   const documents = Math.max(0, Number(impact.documents));
   const linkedRecordLabels = [
@@ -130,7 +164,7 @@ function folderDeleteChoice(folder, impact) {
     .join(' · ');
   return new Promise((resolve) => {
     let resolved = false;
-    const finish = (value) => {
+    const finish = (value: FolderDeleteChoice | null) => {
       if (resolved) return;
       resolved = true;
       closeModal({ force: true });
@@ -173,13 +207,13 @@ function folderDeleteChoice(folder, impact) {
   });
 }
 
-export async function deleteFolder(folder) {
+export async function deleteFolder(folder: DocumentFolder) {
   if (readOnly()) return;
   const owner = docState._container;
   // Die Frage entsteht erst aus der Vorschau (#2134): wer inzwischen einen
   // Dialog geoeffnet oder die Seite verlassen hat, bekommt sie nicht daruebergelegt.
   const context = captureOpenContext();
-  let impact;
+  let impact: FolderDeleteImpact;
   try {
     const response = await api.get(`/documents/folders/${folder.id}/delete-impact`);
     impact = response.data;
@@ -189,7 +223,7 @@ export async function deleteFolder(folder) {
   }
   if (!isModalContextCurrent(context)) return;
 
-  let choice;
+  let choice: FolderDeleteChoice | null;
   if (impact.documents > 0 || !impact.can_delete_documents) {
     choice = await folderDeleteChoice(folder, impact);
   } else {
@@ -213,17 +247,17 @@ export async function deleteFolder(folder) {
       folderIds: selectedSubtree,
       message: t('documents.folderDeletedWithDocumentsToast', { count: impact.documents }),
       schedule: scheduleUndoableDelete,
-      requestDelete: ({ keepalive }) => (
+      requestDelete: ({ keepalive }: { keepalive: boolean }) => (
         commitFolderDeletion(folder, impact, choice, { keepalive })
       ),
       isViewActive: () => stillShown(owner),
-      applyResult: (result) => (
+      applyResult: (result: FolderDeleteResult) => (
         applyFolderDeleteResult(result, choice, selectedSubtree, { owner, showSuccess: false })
       ),
-      handleError: (err) => handleFolderDeleteError(err, folder, { delayed: true, owner }),
+      handleError: (err: unknown) => handleFolderDeleteError(err, folder, { delayed: true, owner }),
       // The server deletion has already succeeded at this point. A failed
       // refresh must not restore records that no longer exist server-side.
-      handleApplyError: (err) => {
+      handleApplyError: (err: unknown) => {
         reportError(err, { owner });
       },
       render: () => {
@@ -243,7 +277,12 @@ export async function deleteFolder(folder) {
   }
 }
 
-async function commitFolderDeletion(folder, impact, choice, { keepalive = false } = {}) {
+async function commitFolderDeletion(
+  folder: DocumentFolder,
+  impact: FolderDeleteImpact,
+  choice: FolderDeleteChoice,
+  { keepalive = false }: { keepalive?: boolean } = {},
+): Promise<FolderDeleteResult> {
   const expectedSnapshot = choice === 'delete'
     ? `&expected_snapshot=${encodeURIComponent(impact.snapshot)}`
     : '';
@@ -257,11 +296,11 @@ async function commitFolderDeletion(folder, impact, choice, { keepalive = false 
 }
 
 async function applyFolderDeleteResult(
-  result,
-  choice,
-  selectedSubtree,
-  { owner = null, showSuccess = true } = {},
-) {
+  result: FolderDeleteResult,
+  choice: FolderDeleteChoice,
+  selectedSubtree: Set<number>,
+  { owner = null, showSuccess = true }: { owner?: HTMLElement | null; showSuccess?: boolean } = {},
+): Promise<boolean> {
   const hasNonConcurrencyFailure = result.failed_documents
     ?.some((failure) => failure.failure_stage !== 'concurrency');
   if (result.folder_deleted === false && result.contents_changed && hasNonConcurrencyFailure) {
@@ -300,13 +339,17 @@ async function applyFolderDeleteResult(
   return false;
 }
 
-async function handleFolderDeleteError(err, folder, { delayed = false, owner = null } = {}) {
+async function handleFolderDeleteError(
+  err: unknown,
+  folder: DocumentFolder,
+  { delayed = false, owner = null }: { delayed?: boolean; owner?: HTMLElement | null } = {},
+) {
   await handleFolderDeleteFailure({
     err,
     delayed,
     translate: t,
-    showToast: (...args) => window.yuvomi?.showToast(...args),
+    showToast: (...args: unknown[]) => window.yuvomi?.showToast(...args),
     refreshImpact: () => deleteFolder(folder),
-    reportOther: (error) => reportError(error, { owner }),
+    reportOther: (error: unknown) => reportError(error, { owner }),
   });
 }

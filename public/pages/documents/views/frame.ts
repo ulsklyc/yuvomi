@@ -18,7 +18,7 @@ import { renderDocuments } from './list.ts';
 
 // Alle abhängigen Flächen nach einer Datenänderung neu zeichnen. Die Facetten-
 // Zähler (Kategorie + Ordner) hängen voneinander ab, deshalb nie einzeln aufrufen.
-export function renderAll({ motion = false } = {}) {
+export function renderAll({ motion = false }: { motion?: boolean } = {}): void {
   renderPersonChip();
   renderCategoryChips();
   renderExpiringChip();
@@ -35,8 +35,8 @@ export function renderAll({ motion = false } = {}) {
  * ein Knopf, der nichts tut, ist eine Zusage, die er nicht einloest. Sie traegt
  * `aria-current="page"`, wie es die Breadcrumb-Praxis vorsieht.
  */
-function renderBreadcrumb() {
-  const host = docState._container?.querySelector('#documents-breadcrumb');
+function renderBreadcrumb(): void {
+  const host = docState._container?.querySelector<HTMLElement>('#documents-breadcrumb');
   if (!host) return;
 
   const id = Number(state.folderId);
@@ -63,16 +63,16 @@ function renderBreadcrumb() {
  * selbst (Leerzustand, Skelett). Ohne Hash in der Adresse - der Sprung ist
  * ein Fokuswechsel, kein Ort, zu dem Zurueck fuehren soll.
  */
-export function skipToDocuments(event) {
+export function skipToDocuments(event: Event): void {
   event.preventDefault();
-  const remote = docState._container?.querySelector('#paperless-folder-content');
+  const remote = docState._container?.querySelector<HTMLElement>('#paperless-folder-content');
   if (remote && !remote.hidden) {
-    const target = remote.querySelector('.paperless-folder__title') || remote;
+    const target = remote.querySelector<HTMLElement>('.paperless-folder__title') || remote;
     target.setAttribute('tabindex', '-1');
     target.focus();
     return;
   }
-  const list = docState._container?.querySelector('#documents-list');
+  const list = docState._container?.querySelector<HTMLElement>('#documents-list');
   if (!list) return;
   repairRovingStops(list);
   const stop = firstRovingStop(list);
@@ -86,12 +86,12 @@ export function skipToDocuments(event) {
 
 // Der Button liegt fest im Markup (hidden) und wird hier nur freigeschaltet —
 // so verschiebt das Nachladen der Konten die Kopfzeile nicht mehr.
-export function renderDmsHeaderBtn() {
-  const btn = docState._container.querySelector('#documents-dms-link-btn');
+export function renderDmsHeaderBtn(): void {
+  const btn = docState._container!.querySelector<HTMLElement>('#documents-dms-link-btn');
   if (!btn) return;
   btn.hidden = !state.dmsAccounts.length;
   if (!btn.hidden && !btn.dataset.wired) {
     btn.dataset.wired = 'true';
-    btn.addEventListener('click', () => docHooks.openDmsLinkModal());
+    btn.addEventListener('click', () => docHooks.openDmsLinkModal!());
   }
 }

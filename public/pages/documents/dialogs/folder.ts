@@ -31,7 +31,7 @@ import { renderAll } from '../views/frame.ts';
  * immer einen darin. Die Auswahl bleibt sichtbar, damit die Voreinstellung
  * eine Ansage ist und keine Ueberraschung.
  */
-export function openFolderModal({ parentId = null } = {}) {
+export function openFolderModal({ parentId = null }: { parentId?: number | null } = {}) {
   if (readOnly()) return;
   const preselected = parentId ?? (Number.isInteger(Number(state.folderId)) && Number(state.folderId) > 0
     ? Number(state.folderId)
@@ -64,10 +64,10 @@ export function openFolderModal({ parentId = null } = {}) {
       </form>
     `,
     onSave(panel) {
-      panel.querySelector('#document-folder-form')?.addEventListener('submit', async (event) => {
+      panel.querySelector('#document-folder-form')?.addEventListener('submit', async (event: Event) => {
         event.preventDefault();
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
+        if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement | null))) return;
         const error = panel.querySelector('#document-folder-error');
         const input = panel.querySelector('#document-folder-name');
         const parentSelect = panel.querySelector('#document-folder-parent');

@@ -31,7 +31,7 @@ export const __test = {
   // R8 H14: der Auswahlkreis als Programm (Markup und Tipp).
   state, renderSelectBox, toggleDocumentSelection,
   categoryCounts, folderCounts, presentCategories,
-  setContainerForTest(container, { built = false } = {}) {
+  setContainerForTest(container: HTMLElement | null, { built = false }: { built?: boolean } = {}) {
     docState._container = container;
     if (built) docState._built = container;
   },

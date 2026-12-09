@@ -20,12 +20,13 @@ import { docState, state } from '../state.ts';
 import { mayManage } from '../access.ts';
 import { categoryLabels, CATEGORY_ICONS, formatFileSize } from '../common.ts';
 import { expiryStatusOf } from '../filters.ts';
+import type { FamilyDocument } from '../types.ts';
 
 // `showSize` aus, wenn die Ansicht die Größe bereits in einer eigenen Spalte
 // führt (Listenzeile) — sonst stünde sie doppelt in derselben Zeile.
-function renderMeta(doc, { showSize = true, stats = '' } = {}) {
+function renderMeta(doc: FamilyDocument, { showSize = true, stats = '' }: { showSize?: boolean; stats?: string } = {}): string {
   const labels = categoryLabels();
-  const categoryLabel = labels[doc.category] || doc.category;
+  const categoryLabel = labels[doc.category as string] || doc.category;
   // Der Ordner-Chip entfaellt, wenn der Ordner die Kategorie wiederholt, und im
   // gewaehlten Ordner selbst (showsFolderChip, utils/document-facets.js).
   const folderChip = showsFolderChip(doc, categoryLabel, state.folderId);
@@ -40,7 +41,7 @@ function renderMeta(doc, { showSize = true, stats = '' } = {}) {
     ${expiryChipHtml(doc)}
     ${subjectMetaHtml(doc)}
     ${stats}
-    <span><i data-lucide="${CATEGORY_ICONS[doc.category] || 'folder'}" aria-hidden="true"></i>${categoryLabel}</span>
+    <span><i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'folder'}" aria-hidden="true"></i>${categoryLabel}</span>
     ${folderChip ? `<span><i data-lucide="folder" aria-hidden="true"></i>${esc(doc.folder_name)}</span>` : ''}
     ${hidesPrivacyControls('documents') || !showsVisibility(doc.visibility) ? '' : `<span><i data-lucide="${doc.visibility === 'private' ? 'lock' : 'user-check'}" aria-hidden="true"></i>${t(`documents.visibility.${doc.visibility}`)}</span>`}
     ${showSize ? `<span>${formatFileSize(doc.file_size)}</span>` : ''}
@@ -51,7 +52,7 @@ function renderMeta(doc, { showSize = true, stats = '' } = {}) {
 // Kompaktes Vorschaubild (Issue #533): nur DMS-Dokumente mit vorhandenem Konto,
 // deren Provider Thumbnails liefert. Papra hat keinen Thumb-Endpoint -> gar nicht
 // erst anfragen, damit keine ins Leere laufenden 415-Requests entstehen.
-function docSupportsThumbnail(doc) {
+function docSupportsThumbnail(doc: FamilyDocument): boolean {
   return documentStorageBackend(doc) === 'dms'
     && Boolean(doc.dms_account_id)
     && doc.dms_provider === 'paperless';
@@ -62,8 +63,8 @@ function docSupportsThumbnail(doc) {
 // das Glyph stehen (Fallback auf die bisherige Darstellung). Lokale Bilder und
 // PDFs bringen ihr Bild erst mit wireLocalThumbs() - hier steht nur die Glyphe,
 // die es verdecken kann.
-function renderDocIconSlot(doc) {
-  const icon = `<i data-lucide="${CATEGORY_ICONS[doc.category] || 'file'}" aria-hidden="true"></i>`;
+function renderDocIconSlot(doc: FamilyDocument): string {
+  const icon = `<i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'file'}" aria-hidden="true"></i>`;
   const dms = docSupportsThumbnail(doc);
   if (!dms && !documentThumbKind(doc)) return icon;
   const glyph = `<span class="document-thumb__glyph" data-thumb-icon>${icon}</span>`;
@@ -75,7 +76,7 @@ function renderDocIconSlot(doc) {
 
 /* Der Rahmen eines Vorschaubilds, in Zeile (42px-Kachel) und Karte (grosse
  * Flaeche oben). `data-local-thumb` meldet ihn bei wireLocalThumbs() an. */
-function renderThumbSlot(doc, className) {
+function renderThumbSlot(doc: FamilyDocument, className: string): string {
   const local = documentThumbKind(doc) ? ' data-local-thumb' : '';
   return `<div class="${className} document-thumb"${local}>${renderDocIconSlot(doc)}</div>`;
 }
@@ -86,8 +87,8 @@ function renderThumbSlot(doc, className) {
  * der Liste liest man am Zeichen, WAS es ist (Medizin, Schule, Finanzen) -
  * das Bild gehoert der Rasteransicht und dem Betrachter. Die Zeile laedt
  * damit auch keine Vorschauen mehr. */
-function renderRowGlyph(doc) {
-  return `<div class="document-row__icon"><i data-lucide="${CATEGORY_ICONS[doc.category] || 'file'}" aria-hidden="true"></i></div>`;
+function renderRowGlyph(doc: FamilyDocument): string {
+  return `<div class="document-row__icon"><i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'file'}" aria-hidden="true"></i></div>`;
 }
 
 /* HANDSCHRIFT DES MODULS (Critique 2026-09-25, Entscheidung 2): ein lokales
@@ -95,15 +96,15 @@ function renderRowGlyph(doc) {
  * wenn der Rahmen in die Naehe des Blicks kommt; was diese Seite schon einmal
  * gerendert hat, steht beim naechsten Neuzeichnen (Filter, Suche, Ansicht)
  * sofort wieder da. Speicher, Warteschlange und Grenzen: utils/document-thumbs.js. */
-export function wireLocalThumbs(root) {
+export function wireLocalThumbs(root: Element): void {
   docState._thumbObserver?.disconnect();
   docState._thumbObserver = null;
   if (!docState._thumbs || docState._pageController?.signal.aborted) return;
-  const waiting = [];
-  root.querySelectorAll('[data-local-thumb]').forEach((slot) => {
+  const waiting: HTMLElement[] = [];
+  root.querySelectorAll<HTMLElement>('[data-local-thumb]').forEach((slot) => {
     const doc = documentForThumbSlot(slot);
     if (!doc) return;
-    const known = docState._thumbs.peek(doc);
+    const known = docState._thumbs!.peek(doc);
     if (known) showLocalThumb(slot, known, { fresh: false });
     else if (known === undefined) waiting.push(slot);
   });
@@ -114,12 +115,12 @@ export function wireLocalThumbs(root) {
       observer.unobserve(entry.target);
       const doc = documentForThumbSlot(entry.target);
       if (!doc) continue;
-      docState._thumbs.load(doc).then((url) => {
-        if (url) showLocalThumb(entry.target, url, { fresh: true });
+      docState._thumbs!.load(doc).then((url: string | null) => {
+        if (url) showLocalThumb(entry.target as HTMLElement, url, { fresh: true });
       });
     }
   }, { root: scrollRootOf(root), rootMargin: '240px 0px' });
-  waiting.forEach((slot) => docState._thumbObserver.observe(slot));
+  waiting.forEach((slot) => docState._thumbObserver!.observe(slot));
 }
 
 /* Der Vorlauf (rootMargin) wirkt nur am Wurzel-Element des Observers. Die
@@ -127,19 +128,19 @@ export function wireLocalThumbs(root) {
  * `.app-content`) - mit dem Fenster als Wurzel schnitte der Scroller den
  * Vorlauf ab, und eine Karte laedt erst, wenn sie schon im Bild steht. */
 /** @param {Element} el */
-function scrollRootOf(el) {
+function scrollRootOf(el: Element): HTMLElement | null {
   for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
     if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
   }
   return null;
 }
 
-function documentForThumbSlot(slot) {
-  const id = Number(slot.closest('[data-id]')?.dataset.id);
+function documentForThumbSlot(slot: Element): FamilyDocument | null {
+  const id = Number(slot.closest<HTMLElement>('[data-id]')?.dataset.id);
   return state.allDocuments.find((doc) => doc.id === id) || null;
 }
 
-function showLocalThumb(slot, url, { fresh }) {
+function showLocalThumb(slot: HTMLElement, url: string, { fresh }: { fresh: boolean }): void {
   // Ein Rahmen, den ein Neuzeichnen inzwischen ersetzt hat, bekommt nichts mehr.
   if (!slot.isConnected || slot.querySelector('.document-thumb__img')) return;
   const img = document.createElement('img');
@@ -155,15 +156,15 @@ function showLocalThumb(slot, url, { fresh }) {
   slot.classList.add('document-thumb--ready');
 }
 
-export function fileTypeLabel(filename) {
+export function fileTypeLabel(filename: string | null | undefined): string {
   const ext = String(filename || '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
   return ext ? ext.toUpperCase() : '';
 }
 
 // Zeigt das geladene Thumbnail und blendet den Glyph-Fallback aus. Deckt auch den
 // Cache-Fall ab, in dem das Bild schon vor dem Listener-Bind fertig geladen ist.
-export function wireThumbnails(root) {
-  root.querySelectorAll('img[data-thumb]').forEach((img) => {
+export function wireThumbnails(root: ParentNode): void {
+  root.querySelectorAll<HTMLImageElement>('img[data-thumb]').forEach((img) => {
     const reveal = () => {
       if (!img.naturalWidth) { img.remove(); return; }
       img.hidden = false;
@@ -179,14 +180,14 @@ export function wireThumbnails(root) {
   });
 }
 
-export function uploadBackendLabel(backend) {
+export function uploadBackendLabel(backend: string | null | undefined): string {
   if (backend === 'webdav') return t('documents.storageWebdav');
   if (backend === 'google_drive') return t('documents.storageGoogleDrive');
   if (backend === 'local_folder') return t('documents.storageLocalFolder');
   return t('documents.storageLocal');
 }
 
-export function uploadTargetIcon(backend) {
+export function uploadTargetIcon(backend: string | null | undefined): string {
   if (backend === 'google_drive') return 'cloud-upload';
   if (backend === 'webdav') return 'cloud';
   if (backend === 'local_folder') return 'folder';
@@ -204,7 +205,7 @@ export function uploadTargetIcon(backend) {
  * der Chip die Kurzform ("Abgelaufen", "Noch 5 Tage"); die Langform bleibt
  * fuer Screenreader im Text und fuer den Zeiger im title (documents.css,
  * .doc-badge__full). */
-function expiryChipHtml(doc) {
+function expiryChipHtml(doc: FamilyDocument): string {
   const spec = expiryChipSpec(expiryStatusOf(doc));
   if (!spec) return '';
   const full = esc(t(spec.key, spec.params));
@@ -220,7 +221,7 @@ function expiryChipHtml(doc) {
  * Schluessel (utils/date-format.js) - kein Umweg ueber einen Zeitpunkt, der je
  * nach Zone auf den Vortag kippt; das Jahr steht nur ausserhalb des laufenden.
  */
-export function expiryViewerHtml(doc) {
+export function expiryViewerHtml(doc: FamilyDocument): string {
   const spec = expiryViewerSpec(expiryStatusOf(doc));
   if (!spec) return '';
   const text = esc(t(spec.key, { date: dateText(spec.dateKey) }));
@@ -235,7 +236,7 @@ export function expiryViewerHtml(doc) {
  * ist die Identitaetsfarbe, der Name steht daneben: die Angabe traegt auch ohne
  * Farbe. Sagt nichts darueber, wer das Dokument sieht.
  */
-export function documentSubject(doc) {
+export function documentSubject(doc: FamilyDocument | null | undefined) {
   if (!doc?.subject_user_id) return null;
   return {
     id: doc.subject_user_id,
@@ -245,7 +246,7 @@ export function documentSubject(doc) {
   };
 }
 
-export function subjectMetaHtml(doc) {
+export function subjectMetaHtml(doc: FamilyDocument | null | undefined): string {
   const person = documentSubject(doc);
   if (!person) return '';
   return `<span class="document-subject-mark"><span aria-hidden="true">${renderAvatarStack([person], { size: 16, maxVisible: 1 })}</span><span class="document-subject-mark__name">${esc(person.display_name)}</span></span>`;
@@ -257,7 +258,7 @@ export function subjectMetaHtml(doc) {
  * geht. Jetzt teilen sich alle Orte eine neutrale Kapsel und unterscheiden
  * sich an Glyphe und Text. Farbe behaelt nur, was einen Zustand meldet: "DMS
  * nicht verfuegbar" in Gefahr-Ton. */
-function storageBadgeHtml(doc) {
+function storageBadgeHtml(doc: FamilyDocument): string {
   const backend = documentStorageBackend(doc);
   if (backend === 'webdav') {
     return `<span class="doc-badge doc-badge--webdav"><i data-lucide="server" aria-hidden="true"></i>${t('documents.storageWebdav')}</span>`;
@@ -297,7 +298,7 @@ function storageBadgeHtml(doc) {
 // angelegt hat, oder von einem Admin (mayManage). Fuer alle anderen - `read`
 // aufs Modul oder ein fremdes Dokument - gibt es ihn nicht; Ansehen und
 // Herunterladen sind Lesen und bleiben.
-export function renderActions(doc) {
+export function renderActions(doc: FamilyDocument): string {
   return `
     ${rowActionHtml({ icon: 'eye', action: 'view', label: t('documents.viewNamed', { name: doc.name }), attrs: { 'data-id': doc.id, tabindex: '0', title: t('documents.viewAction') } })}
     ${rowActionHtml({ icon: 'download', href: `/api/v1/documents/${doc.id}/download`, label: t('documents.downloadNamed', { name: doc.name }), attrs: { download: true, tabindex: '-1', title: t('documents.downloadAction') } })}
@@ -310,7 +311,7 @@ export function renderActions(doc) {
  * behaelt damit ihr Auge: dort raeumt documents.css es sonst weg, weil das
  * Menue „Ansehen" fuehrt - ohne Menue waere die Zeile fuer die Tastatur zu.
  */
-function readBarAttr(doc) {
+function readBarAttr(doc: FamilyDocument): string {
   return mayManage(doc) ? '' : ' data-read-bar';
 }
 
@@ -322,7 +323,7 @@ function readBarAttr(doc) {
 // getoenten Kachel - die einzige ungestaltete Auswahl neben den Kontakten.
 // Ein Knopf mit `aria-pressed` und dem Dokumentnamen im Label; der Tipp
 // laeuft wie jeder Tipp auf die Karte durch `handleDocumentAction`.
-export function renderSelectBox(doc) {
+export function renderSelectBox(doc: FamilyDocument): string {
   // Auswaehlen heisst hier: gleich verschieben, archivieren oder loeschen. Ein
   // Dokument, das diese Person nicht verwalten darf, traegt keinen Kreis.
   if (!state.selectMode || !mayManage(doc)) return '';
@@ -344,7 +345,7 @@ export function renderSelectBox(doc) {
  * Leerraum dafuer. Die Beschreibung steht, wenn es eine gibt. Das Datum steht
  * links neben der Leiste, solange die Karte breit genug ist (documents.css,
  * .document-card__foot). */
-export function renderGridCard(doc) {
+export function renderGridCard(doc: FamilyDocument): string {
   const selected = state.selectMode && state.selected.has(doc.id);
   return `
     <article class="document-card${selected ? ' is-selected' : ''}" data-id="${doc.id}">
@@ -365,7 +366,7 @@ export function renderGridCard(doc) {
 // Die Zeile trägt bewusst mehr als die Karte: Datum und Größe stehen als eigene
 // Spalten rechts. Vorher zeigte die Listenansicht kein Datum — der Wechsel von
 // Raster auf Liste nahm Information weg, statt Dichte zu gewinnen.
-export function renderListItem(doc) {
+export function renderListItem(doc: FamilyDocument): string {
   const selected = state.selectMode && state.selected.has(doc.id);
   return `
     <article class="list-row document-row${selected ? ' is-selected' : ''}" data-id="${doc.id}">

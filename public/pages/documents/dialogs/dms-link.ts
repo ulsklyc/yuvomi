@@ -22,6 +22,15 @@ import { reportError } from '../errors.ts';
 import { fileTypeLabel, wireThumbnails } from '../views/card.ts';
 import { renderAll } from '../views/frame.ts';
 
+/** A hit of the DMS search (DmsSearchResult in server/openapi/schemas/documents.ts). */
+interface DmsSearchItem {
+  id: string;
+  title: string;
+  created?: string;
+  filename?: string | null;
+  url?: string;
+}
+
 // --------------------------------------------------------
 // DMS Link Modal
 // --------------------------------------------------------
@@ -41,7 +50,7 @@ export function openDmsLinkModal() {
 
       // ASN-Hinweis ist Paperless-spezifisch (Discussion #511): nur einblenden,
       // wenn das aktive Konto ein Paperless-ngx ist (Papra kennt keine ASN).
-      const providerOf = (id) => state.dmsAccounts.find((a) => String(a.id) === String(id))?.provider;
+      const providerOf = (id: number) => state.dmsAccounts.find((a) => String(a.id) === String(id))?.provider;
       const hint = document.createElement('p');
       hint.className = 'form-hint dms-search-hint';
       hint.textContent = t('documents.dmsAsnHint');
@@ -59,7 +68,7 @@ export function openDmsLinkModal() {
         accountSelect.id = 'dms-account-select';
         for (const account of state.dmsAccounts) {
           const option = document.createElement('option');
-          option.value = account.id;
+          option.value = account.id as unknown as string;
           option.textContent = account.name;
           accountSelect.appendChild(option);
         }
@@ -92,8 +101,8 @@ export function openDmsLinkModal() {
         placeholder: t('documents.dmsSearchPlaceholder'),
         clearLabel: t('common.searchClear'),
       }));
-      const searchField = searchHost.firstElementChild;
-      const input = searchField.querySelector('#dms-search');
+      const searchField = searchHost.firstElementChild!;
+      const input = searchField.querySelector<HTMLInputElement>('#dms-search')!;
 
       const results = document.createElement('ul');
       results.id = 'dms-results';
@@ -106,7 +115,7 @@ export function openDmsLinkModal() {
       // Ein Netzwerk-/Serverfehler ist kein leeres Suchergebnis: der alte Code
       // zeigte für beides „Keine Treffer im DMS", sodass ein toter DMS-Server wie
       // ein leerer aussah. Fehler bekommen jetzt eigene Copy und einen Retry.
-      const showSearchError = (q) => {
+      const showSearchError = (q: string) => {
         results.replaceChildren();
         const li = document.createElement('li');
         li.className = 'dms-results__error';
@@ -122,7 +131,7 @@ export function openDmsLinkModal() {
         results.appendChild(li);
       };
 
-      const runDmsSearch = async (q) => {
+      const runDmsSearch = async (q: string) => {
         results.setAttribute('aria-busy', 'true');
         results.replaceChildren();
         const loading = document.createElement('li');
@@ -153,7 +162,7 @@ export function openDmsLinkModal() {
   });
 }
 
-function renderDmsResults(container, items, accountId) {
+function renderDmsResults(container: HTMLElement, items: DmsSearchItem[] | null | undefined, accountId: number) {
   container.replaceChildren();
   if (!items || !items.length) {
     const li = document.createElement('li');
@@ -173,14 +182,14 @@ function renderDmsResults(container, items, accountId) {
     // große Vorschau im Modal - erst dort entscheidet man, ob es das richtige
     // Dokument ist. Ohne Thumbnail bleibt es beim Direktlink ins DMS.
     const canOpen = /^https?:\/\//i.test(item.url || '');
-    let media;
+    let media: HTMLElement & { type?: string; disabled?: boolean; href?: string; target?: string; rel?: string };
     if (supportsThumb) {
       media = document.createElement('button');
       media.type = 'button';
       media.className = 'dms-result__media dms-result__media--action';
       setMediaAffordance(media, t('documents.dmsPreviewOpen'));
       media.addEventListener('click', () => {
-        const thumb = media.querySelector('img[data-thumb]');
+        const thumb = media.querySelector<HTMLImageElement>('img[data-thumb]');
         if (thumb && !thumb.hidden) {
           openDmsPreview({ item, src: thumb.src, canOpen, onLink: () => linkDmsDocument(item, accountId) });
         } else if (canOpen) {
@@ -190,7 +199,7 @@ function renderDmsResults(container, items, accountId) {
     } else if (canOpen) {
       media = document.createElement('a');
       media.className = 'dms-result__media dms-result__media--link';
-      media.href = item.url;
+      media.href = item.url as string;
       media.target = '_blank';
       media.rel = 'noopener noreferrer';
       setMediaAffordance(media, t('documents.dmsOpenExternal'));
@@ -264,14 +273,14 @@ function renderDmsResults(container, items, accountId) {
 // Titel und Screenreader-Label einer Vorschaukachel gemeinsam setzen - beide
 // beschreiben dieselbe Aktion und dürfen nie auseinanderlaufen.
 /** @param {HTMLElement} el @param {string} label */
-function setMediaAffordance(el, label) {
+function setMediaAffordance(el: HTMLElement, label: string) {
   el.title = label;
   el.setAttribute('aria-label', label);
 }
 
 // Verknüpft ein DMS-Dokument mit der Dokumentenliste. Gibt true bei Erfolg zurück,
 // damit der auslösende Button im Fehlerfall wieder bedienbar wird.
-export async function linkDmsDocument(item, accountId) {
+export async function linkDmsDocument(item: DmsSearchItem, accountId: number | string) {
   const modalContext = captureModalContext();
   const owner = /** @type {HTMLElement | null} */ (docState._container);
   try {
@@ -302,10 +311,10 @@ export async function linkDmsDocument(item, accountId) {
 // Große Vorschau über dem Auswahl-Modal (Issue #536): die Kachel in der Liste
 // bleibt kompakt, das Dokument wird trotzdem lesbar geprüft, bevor man verknüpft.
 // Bewusst kein zweites openModal - das Modal-System hält genau ein Overlay.
-function openDmsPreview({ item, src, canOpen, onLink }) {
+function openDmsPreview({ item, src, canOpen, onLink }: { item: DmsSearchItem; src: string; canOpen: boolean; onLink: () => Promise<boolean> }) {
   const panel = document.querySelector('#shared-modal-overlay .modal-panel');
   if (!panel) return;
-  const opener = document.activeElement;
+  const opener = document.activeElement as HTMLElement | null;
 
   const layer = document.createElement('div');
   layer.className = 'dms-preview';
@@ -343,7 +352,7 @@ function openDmsPreview({ item, src, canOpen, onLink }) {
   if (canOpen) {
     const open = document.createElement('a');
     open.className = 'btn btn--secondary';
-    open.href = item.url;
+    open.href = item.url as string;
     open.target = '_blank';
     open.rel = 'noopener noreferrer';
     open.textContent = t('documents.dmsOpenExternal');
@@ -376,7 +385,7 @@ function openDmsPreview({ item, src, canOpen, onLink }) {
   // Capture-Phase: das Modal schließt auf Escape über einen Listener am document.
   // Hier wird das Ereignis abgefangen, damit Escape zuerst nur die Vorschau
   // schließt und nicht gleich die ganze Auswahl wegräumt.
-  const onKey = (e) => {
+  const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
     e.stopPropagation();
     dismiss();

@@ -3,26 +3,26 @@
  */
 
 import { DOCUMENT_SORTS, defaultSortDirection } from '/utils/document-facets.js';
-
+import type { DocumentsHooks, DocumentsPageState, DocumentsPageVars, SortDirection } from './types.ts';
 
 // Sortierschlüssel der Liste (utils/document-facets.js). `updated` spiegelt
 // die Server-Reihenfolge (ORDER BY updated_at DESC) und bleibt daher der Default.
 export const SORTS = DOCUMENT_SORTS;
 
-function readStoredSort() {
+function readStoredSort(): string {
   const sort = localStorage.getItem('yuvomi-documents-sort');
-  return SORTS.includes(sort) ? sort : 'updated';
+  return SORTS.includes(sort as string) ? sort as string : 'updated';
 }
 
 /* Die Richtung ist umkehrbar (Critique 2026-09-25, P2) und wird mit dem
  * Schluessel gemerkt. Fehlt sie oder ist sie kaputt, gilt die natuerliche
  * Richtung des Schluessels - nie eine Richtung, die zu einem ANDEREN gehoerte. */
-function readStoredSortDirection(sort) {
+function readStoredSortDirection(sort: string): SortDirection {
   const direction = localStorage.getItem('yuvomi-documents-sort-dir');
   return direction === 'asc' || direction === 'desc' ? direction : defaultSortDirection(sort);
 }
 
-export const state = {
+export const state: DocumentsPageState = {
   isAdmin: false,
   allDocuments: [],
   documents: [],
@@ -92,11 +92,10 @@ export function persistExpandedFolders() {
   }
 }
 
-export const docState = {
-  /** @type {Awaited<ReturnType<typeof mountPaperlessFolders>> | null} */
+export const docState: DocumentsPageVars = {
   _paperlessFolders: null,
 
-  /** The legacy page controller receives its DOM container from the router. @type {any} */
+  // The page container the router hands to render().
   _container: null,
 
   // Der Container, dessen erster Aufbau fertig ist (applyFolderDeleteResult, #2005).
@@ -127,4 +126,17 @@ export const docState = {
 };
 
 // Calls from a lower part up to a higher one; index.ts installs them.
-export const docHooks = {};
+export const docHooks: DocumentsHooks = {
+  archiveSelected: null,
+  clearSearch: null,
+  enterSelectMode: null,
+  moveSelected: null,
+  openDmsLinkModal: null,
+  openDocumentModal: null,
+  openFolderModal: null,
+  renderViewerFallback: null,
+  resetFilters: null,
+  syncToolsMenu: null,
+  toggleSelectAll: null,
+  updateSelectUI: null,
+};

@@ -12,7 +12,7 @@ export const SUBJECT_INPUT = 'document_subject';
 
 // Warum Teilen fuer ein Dokument nicht geht - je Antwort von fileShareSupport()
 // genau EIN Satz, der die zutreffende Ursache nennt (Re-Critique 2026-09-25).
-export const SHARE_NOTE_KEYS = {
+export const SHARE_NOTE_KEYS: Record<string, string> = {
   type: 'documents.shareUnsupportedType',
   insecure: 'documents.shareInsecure',
   browser: 'documents.shareBrowserUnsupported',
@@ -29,7 +29,7 @@ export const applyLatestMembersResponse = createLatestResponseApplier();
 export const applyLatestMetaOptionsResponse = createLatestResponseApplier();
 
 
-export const CATEGORY_ICONS = {
+export const CATEGORY_ICONS: Record<string, string> = {
   medical: 'heart-pulse',
   school: 'graduation-cap',
   identity: 'badge-check',
@@ -46,7 +46,7 @@ export const CATEGORY_ICONS = {
   other: 'folder',
 };
 
-export function categoryLabels() {
+export function categoryLabels(): Record<string, string> {
   return Object.fromEntries(CATEGORIES.map((category) => [category, t(`documents.category.${category}`)]));
 }
 
@@ -57,7 +57,9 @@ export function categoryLabels() {
  * irgendeines Fehlers zu lesen.
  */
 export class PageProblem extends Error {
-  constructor(sentence) {
+  declare sentence: string;
+
+  constructor(sentence: string) {
     super(sentence);
     this.name = 'PageProblem';
     this.sentence = sentence;
@@ -71,7 +73,7 @@ export class PageProblem extends Error {
  * Servers kommt nie an - bis #1909 stand er hier vorn, auf Englisch, was auch
  * immer die Sprache der App war.
  */
-export function errorText(err) {
+export function errorText(err: unknown): string {
   if (err instanceof PageProblem) return err.sentence;
   return errorSentence(err, 'common.unknownError');
 }
@@ -84,22 +86,22 @@ export function errorText(err) {
  * Nachladen in eine Seite, die niemand mehr sieht, und zoege den Fokus auf
  * der neuen Seite weg.
  */
-export function stillShown(owner) {
-  return Boolean(owner) && docState._container === owner && owner.isConnected === true;
+export function stillShown(owner: HTMLElement | null | undefined): boolean {
+  return Boolean(owner) && docState._container === owner && owner!.isConnected === true;
 }
 
-export const isSelectedFolderGone = (err) => isGone(err) && err.data.reason === 'documents_selected_folder_not_found';
+export const isSelectedFolderGone = (err: unknown): boolean => isGone(err) && (err as { data: { reason?: string } }).data.reason === 'documents_selected_folder_not_found';
 
-export function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
+export function readFileAsDataUrl(file: Blob): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onload = () => resolve(reader.result as string);
     reader.onerror = () => reject(new PageProblem(t('documents.fileReadError')));
     reader.readAsDataURL(file);
   });
 }
 
-export function formatFileSize(bytes) {
+export function formatFileSize(bytes: number | null | undefined): string {
   // Fehlende/unbekannte Größe (z. B. DMS-verknüpfte Dokumente) → „—" statt „0 KB",
   // das wie ein leeres Dokument aussähe.
   if (bytes == null) return '-';

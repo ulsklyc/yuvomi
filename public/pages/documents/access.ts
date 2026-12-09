@@ -5,6 +5,7 @@
 import { isPermAdmin } from '/permissions.js';
 import { mayWritePath } from '/utils/module-access.js';
 import { state } from './state.ts';
+import type { FamilyDocument } from './types.ts';
 
 /**
  * Darf dieses Konto in die Dokumente schreiben? Regel 1 in
@@ -22,7 +23,7 @@ import { state } from './state.ts';
  * KEIN WANDTABLETT: ein Display fuehrt `documents` nicht in seiner Scope-Liste
  * (server/display-scopes.js) und erreicht diese Seite nicht.
  */
-export function readOnly() {
+export function readOnly(): boolean {
   return !mayWritePath('/documents');
 }
 
@@ -41,7 +42,7 @@ export function readOnly() {
  * `state.isAdmin` kommt vom Server (`/documents/meta/options`), `isPermAdmin()`
  * aus `/auth/me`; beide meinen dieselbe Rolle, eines genuegt.
  */
-export function mayManage(doc) {
+export function mayManage(doc: FamilyDocument | null | undefined): boolean {
   if (!doc || readOnly()) return false;
   if (isPermAdmin() || state.isAdmin === true) return true;
   return state.currentUserId != null && Number(doc.created_by) === Number(state.currentUserId);

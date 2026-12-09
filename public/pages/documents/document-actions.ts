@@ -20,11 +20,12 @@ import { openDocumentViewer } from './dialogs/viewer.ts';
 import { reportError } from './errors.ts';
 import { applyFilters } from './filters.ts';
 import { renderAll } from './views/frame.ts';
+import type { FamilyDocument } from './types.ts';
 
 // Overflow-Menü einer Dokumentkarte/-zeile: Sekundäraktionen aus der Aktionszeile
 // (bearbeiten, archivieren, an DMS senden, löschen) — hält die Zeile auf zwei
 // Primäraktionen (Ansehen/Download) + Kebab begrenzt.
-export function openDocumentMenu(doc, anchorBtn) {
+export function openDocumentMenu(doc: FamilyDocument, anchorBtn: HTMLElement) {
   // Ohne Verwaltungsrecht hat das Menue keinen Eintrag ausser „Ansehen" - dann
   // gibt es den Kebab gar nicht (renderActions) und das Auge bleibt stehen.
   if (!mayManage(doc)) return;
@@ -36,7 +37,7 @@ export function openDocumentMenu(doc, anchorBtn) {
   // wer per Tastatur kommt, landet auf dem Kebab, und ohne diesen Eintrag
   // waere das Dokument ohne Maus nicht zu oeffnen (Codex-Review zu PR #754).
   const eye = anchorBtn.closest('[role="toolbar"]')?.querySelector('[data-action="view"]');
-  const viewShown = eye?.getClientRects().length > 0;
+  const viewShown = eye?.getClientRects().length! > 0;
   openContextMenu(anchorBtn, `
     ${viewShown ? '' : `
     <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="view">
@@ -59,11 +60,11 @@ export function openDocumentMenu(doc, anchorBtn) {
     <button class="documents-context-menu__item documents-context-menu__item--danger" type="button" role="menuitem" data-menu-action="delete">
       <i data-lucide="trash-2" aria-hidden="true"></i><span>${t('common.delete')}</span>
     </button>
-  `, (action) => runDocumentAction(action, doc));
+  `, (action: string) => runDocumentAction(action, doc));
 }
 
 /** Ein Tipp im Auswahlmodus: das Dokument in die Auswahl oder heraus. */
-export function toggleDocumentSelection(card) {
+export function toggleDocumentSelection(card: HTMLElement | null) {
   if (!card) return;
   const id = Number(card.dataset.id);
   // Der Tipp auf eine Karte ohne Kreis waehlt nichts aus (Besitzregel).
@@ -77,41 +78,41 @@ export function toggleDocumentSelection(card) {
     box.setAttribute('aria-pressed', String(next));
   }
   card.classList.toggle('is-selected', next);
-  docHooks.updateSelectUI();
+  docHooks.updateSelectUI!();
 }
 
-export function handleDocumentAction(e) {
+export function handleDocumentAction(e: Event) {
   // Im Auswahlmodus ist die ganze Karte/Zeile ein Umschalter - der Kreis ist
   // die sichtbare Anzeige, nicht das einzige Ziel (Fitts' Law auf Touch).
   if (state.selectMode) {
-    toggleDocumentSelection(e.target.closest('[data-id]'));
+    toggleDocumentSelection((e.target as Element).closest<HTMLElement>('[data-id]'));
     return;
   }
-  const menuBtn = e.target.closest('[data-action="menu"]');
+  const menuBtn = (e.target as Element).closest<HTMLElement>('[data-action="menu"]');
   if (menuBtn) {
     const doc = state.documents.find((item) => String(item.id) === String(menuBtn.dataset.id));
     if (doc) openDocumentMenu(doc, menuBtn);
     return;
   }
   // Klick auf Karte/Zeile (nicht auf einen Button/Link) → Viewer öffnen
-  if (!e.target.closest('[data-action]') && !e.target.closest('a') && !e.target.closest('.btn')) {
-    const card = e.target.closest('[data-id]');
+  if (!(e.target as Element).closest('[data-action]') && !(e.target as Element).closest('a') && !(e.target as Element).closest('.btn')) {
+    const card = (e.target as Element).closest<HTMLElement>('[data-id]');
     if (card) {
       const doc = state.documents.find((item) => String(item.id) === String(card.dataset.id));
       if (doc) openDocumentViewer(doc);
     }
     return;
   }
-  const btn = e.target.closest('[data-action]');
+  const btn = (e.target as Element).closest<HTMLElement>('[data-action]');
   if (!btn) return;
   const doc = state.documents.find((item) => String(item.id) === String(btn.dataset.id));
-  if (doc) runDocumentAction(btn.dataset.action, doc);
+  if (doc) runDocumentAction(btn.dataset.action!, doc);
 }
 
 /** Was jedes Konto darf, das die Seite sieht. Alles andere fragt mayManage(). */
 export const READ_SAFE_ACTIONS = new Set(['view']);
 
-export async function runDocumentAction(action, doc) {
+export async function runDocumentAction(action: string, doc: FamilyDocument) {
   // POSITIVLISTE, zweite Linie hinter dem Markup: eine morgen ergaenzte
   // Menue-Aktion ist ohne Verwaltungsrecht standardmaessig zu (Regel 2).
   if (!READ_SAFE_ACTIONS.has(action) && !mayManage(doc)) return;
@@ -119,7 +120,7 @@ export async function runDocumentAction(action, doc) {
   if (action === 'edit') openDocumentModal(doc);
   if (action === 'move') {
     state.selected = new Set([doc.id]);
-    await docHooks.moveSelected();
+    await docHooks.moveSelected!();
     state.selected.clear();
     return;
   }
@@ -167,7 +168,7 @@ export async function runDocumentAction(action, doc) {
 // die Reihenfolge stellt applyFilters() über die aktive Sortierung wieder her
 // (früher wurde hier fest nach Namen sortiert, was die Datums-Sortierung des
 // Servers zerschoss).
-export function deleteDocuments(docs) {
+export function deleteDocuments(docs: FamilyDocument[]) {
   // Vor dem optimistischen Entfernen: sonst verschwaende die Karte, und der
   // Server gaebe sie nach dem Rueckgaengig-Fenster mit einer Fehlermeldung zurueck.
   docs = docs.filter(mayManage);
@@ -182,7 +183,7 @@ export function deleteDocuments(docs) {
   // Im Raster haelt die Nachbarkarte die Zeilenhoehe - dort gleiten die
   // Nachbarn in die Luecke (FLIP in redrawList).
   const leaving = state.view === 'list'
-    ? [...(owner?.querySelectorAll('#documents-list .document-row[data-id]') ?? [])]
+    ? [...(owner?.querySelectorAll<HTMLElement>('#documents-list .document-row[data-id]') ?? [])]
       .filter((row) => ids.has(Number(row.dataset.id)))
     : [];
   Promise.all(leaving.map((row) => collapseRow(row))).then(() => {

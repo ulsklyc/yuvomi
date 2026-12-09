@@ -30,6 +30,8 @@ import { loadDocuments } from '../data.ts';
 import { saveFolderUpload, documentFolderOptionsHtml } from './folder-upload.ts';
 import { reportError, offerCurrentFolders } from '../errors.ts';
 import { renderAll } from '../views/frame.ts';
+import type { FolderUploadPanel } from './folder-upload.ts';
+import type { FamilyDocument } from '../types.ts';
 
 /**
  * Der Fehler der Dateiwahl steht AN DER ABLAGE (Re-Critique 2026-10-17, P1).
@@ -45,9 +47,9 @@ import { renderAll } from '../views/frame.ts';
  * Ansage per Alarm-Rolle). Platziert wird sie hinter der Ablage, weil der
  * Input sr-only IN ihr liegt. Die naechste Dateiwahl raeumt den Fehler weg.
  */
-export function reportDropzoneError(form, message) {
+export function reportDropzoneError(form: Element, message: string) {
   const dropzone = form.querySelector('#document-dropzone');
-  const input = form.querySelector('#document-file');
+  const input = form.querySelector<HTMLInputElement>('#document-file');
   if (!dropzone || !input) return false;
   reportFieldError(dropzone, message, { focus: false, live: false });
   // reportFieldError markiert, was es bekommt - hier das Label. Zustand und
@@ -72,43 +74,43 @@ export function reportDropzoneError(form, message) {
   return false;
 }
 
-export async function saveDocument(event, doc, panel) {
+export async function saveDocument(event: Event, doc: FamilyDocument | null | undefined, panel: FolderUploadPanel) {
   if (doc ? !mayManage(doc) : readOnly()) { event?.preventDefault?.(); return; }
   event.preventDefault();
   // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
-  if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
+  if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement | null))) return;
   // Der Dialog dieser Handlung, vor jeder Anfrage gemerkt (reportError).
   const modalContext = captureModalContext();
   const owner = docState._container;
-  const form = event.target;
-  const error = form.querySelector('#document-error');
+  const form = event.target as HTMLFormElement;
+  const error = form.querySelector<HTMLElement>('#document-error')!;
   // Die Fußzeile mit dem Submit-Button wird beim Öffnen ans Panel gehoben
   // (#543), liegt also außerhalb des Formular-DOM - deshalb über das Panel
   // referenzieren. form.querySelector fände hier null, und submit.disabled
   // würfe einen unbehandelten TypeError (→ generischer Fehler-Toast statt
   // Speichern).
-  const submit = panel.querySelector('#document-submit');
+  const submit = panel.querySelector<HTMLButtonElement>('#document-submit')!;
   error.hidden = true;
   submit.disabled = true;
   try {
-    const visibility = form.querySelector('#document-visibility').value;
-    const expiresAt = form.querySelector('#document-expires-at').value || null;
+    const visibility = form.querySelector<HTMLSelectElement>('#document-visibility')!.value;
+    const expiresAt = form.querySelector<HTMLInputElement>('#document-expires-at')!.value || null;
     const payload = {
-      name: form.querySelector('#document-name').value.trim(),
-      description: form.querySelector('#document-description').value.trim() || null,
-      category: form.querySelector('#document-category').value,
+      name: form.querySelector<HTMLInputElement>('#document-name')!.value.trim(),
+      description: form.querySelector<HTMLTextAreaElement>('#document-description')!.value.trim() || null,
+      category: form.querySelector<HTMLSelectElement>('#document-category')!.value,
       // Als Zahl (#2810): der Wert eines <select> ist Text.
-      folder_id: form.querySelector('#document-folder').value ? Number(form.querySelector('#document-folder').value) : null,
+      folder_id: form.querySelector<HTMLSelectElement>('#document-folder')!.value ? Number(form.querySelector<HTMLSelectElement>('#document-folder')!.value) : null,
       visibility,
-      status: form.querySelector('#document-status').value,
+      status: form.querySelector<HTMLSelectElement>('#document-status')!.value,
       expires_at: expiresAt,
       // Ohne Datum keine Erinnerung: das versteckte Feld darf keinen alten Wert mitschicken.
-      expiry_reminder_days: expiresAt && form.querySelector('#document-expiry-reminder-days').value !== ''
-        ? Number(form.querySelector('#document-expiry-reminder-days').value)
+      expiry_reminder_days: expiresAt && form.querySelector<HTMLInputElement>('#document-expiry-reminder-days')!.value !== ''
+        ? Number(form.querySelector<HTMLInputElement>('#document-expiry-reminder-days')!.value)
         : null,
       subject_user_id: getSelectedUserIds(form, SUBJECT_INPUT)[0] ?? null,
       allowed_member_ids: visibility === 'restricted'
-        ? Array.from(form.querySelectorAll('.document-member-picker input:checked')).map((input) => Number(input.value))
+        ? Array.from(form.querySelectorAll<HTMLInputElement>('.document-member-picker input:checked')).map((input) => Number(input.value))
         : [],
     };
     if (doc) {
@@ -116,12 +118,12 @@ export async function saveDocument(event, doc, panel) {
       await api.put(`/documents/${doc.id}`, payload);
       window.yuvomi?.showToast(t('documents.savedToast'), 'success');
     } else {
-      const folderFiles = Array.from(form.querySelector('#document-folder-input')?.files || []);
+      const folderFiles = Array.from(form.querySelector<HTMLInputElement>('#document-folder-input')?.files || []);
       if (folderFiles.length) {
         await saveFolderUpload(panel, payload);
         return;
       }
-      const files = Array.from(form.querySelector('#document-file').files || []);
+      const files = Array.from(form.querySelector<HTMLInputElement>('#document-file')!.files || []);
       if (!files.length) {
         reportDropzoneError(form, t('documents.fileRequired'));
         return;
@@ -179,7 +181,7 @@ export async function saveDocument(event, doc, panel) {
     error.hidden = false;
     if (isSelectedFolderGone(err)) {
       // Dieselbe Reihenfolge wie beim Oeffnen (openDocumentModal): die Liste.
-      await offerCurrentFolders(form.querySelector('#document-folder'), 'documents.noFolder',
+      await offerCurrentFolders(form.querySelector<HTMLSelectElement>('#document-folder'), 'documents.noFolder',
         documentFolderOptionsHtml, owner);
     }
   } finally {

@@ -42,7 +42,7 @@ export function isShareableMime(mime) {
 
 /**
  * Warum Teilen für dieses Dokument (nicht) geht.
- * @param {{ name?: string, mime_type?: string }} doc
+ * @param {{ name?: string, mime_type?: string | null }} doc
  * @param {{ navigator?: object, secure?: boolean, FileCtor?: typeof File }} [env] nur für Tests
  * @returns {'ok'|'type'|'insecure'|'browser'}
  *   'ok'       - Browser kann eine Datei dieses Typs teilen

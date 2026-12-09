@@ -33,12 +33,15 @@ export function matchesDocumentQuery(doc, query) {
  * (der gewaehlte Ordner): jede Achse zaehlt unter der anderen, nie unter sich
  * selbst - sonst schrumpfte die eigene Wahl die eigene Liste auf einen Eintrag.
  *
+ * @template {{ category?: string | null }} T
+ * @param {T[]} docs
+ * @param {{ query?: string, inScope?: (doc: T) => boolean }} [opts]
  * @returns {Map<string, number>}  `''` = alle Kategorien zusammen
  */
 export function categoryFacetCounts(docs, { query = '', inScope = () => true } = {}) {
   const scope = docs.filter((doc) => inScope(doc) && matchesDocumentQuery(doc, query));
   const counts = new Map([['', scope.length]]);
-  for (const doc of scope) counts.set(doc.category, (counts.get(doc.category) || 0) + 1);
+  for (const doc of scope) counts.set(/** @type {string} */ (doc.category), (counts.get(/** @type {string} */ (doc.category)) || 0) + 1);
   return counts;
 }
 
@@ -91,11 +94,13 @@ export function defaultSortDirection(sort) {
  * waere sonst Zufall - und umgedreht stuenden sie oben und verdraengten genau
  * die Dokumente, nach denen man sortiert hat.
  *
- * @param {object[]} docs
+ * @template {object} T
+ * @param {T[]} docs
  * @param {object}   opts
  * @param {string}   opts.sort       einer aus DOCUMENT_SORTS
  * @param {'asc'|'desc'} [opts.direction]  Standard: `defaultSortDirection(sort)`
  * @param {string}   [opts.locale]
+ * @returns {T[]}
  */
 export function sortDocuments(docs, { sort = 'updated', direction, locale } = {}) {
   const key = DOCUMENT_SORTS.includes(sort) ? sort : 'updated';

@@ -4,6 +4,16 @@
 
 import { t } from '/i18n.js';
 import { docHooks } from '../state.ts';
+import type { FamilyDocument } from '../types.ts';
+
+/** What the teardown has to release; filled while the PDF loads. */
+interface PdfRenderState {
+  destroyed: boolean;
+  pdf: { destroy(): unknown } | null;
+  observer: IntersectionObserver | null;
+  resizeObs: ResizeObserver | null;
+  resizeTimer: ReturnType<typeof setTimeout> | null;
+}
 
 // Maximal gleichzeitig gehaltene gerenderte Seiten-Canvases (LRU). Begrenzt den Speicher
 // auch bei sehr großen PDFs auf Mobilgeräten; nicht sichtbare Seiten fallen auf Platzhalter zurück.
@@ -13,8 +23,8 @@ const PDF_MAX_RENDERED = 6;
 // sichtbare/nahe Seiten werden auf Canvas gezeichnet, entfernte per LRU wieder freigegeben.
 // Gibt eine synchrone Teardown-Funktion zurück (Worker/Dokument freigeben, Observer trennen),
 // die beim Schließen des Modals aufgerufen wird. Fällt bei Fehlern auf Tab/Download zurück.
-export function renderPdfPages(container, previewUrl, doc, downloadUrl) {
-  const state = { destroyed: false, pdf: null, observer: null, resizeObs: null, resizeTimer: null };
+export function renderPdfPages(container: HTMLElement | null, previewUrl: string, doc: FamilyDocument, downloadUrl: string): () => void {
+  const state: PdfRenderState = { destroyed: false, pdf: null, observer: null, resizeObs: null, resizeTimer: null };
   const teardown = () => {
     state.destroyed = true;
     if (state.observer) { state.observer.disconnect(); state.observer = null; }
@@ -27,7 +37,7 @@ export function renderPdfPages(container, previewUrl, doc, downloadUrl) {
   // Live-Region + Slots aus der Markup-Vorlage (renderViewerContent).
   const content = container.querySelector('[data-pdf-content]') || container;
   const liveEl = container.querySelector('[data-pdf-live]');
-  const indicatorEl = container.querySelector('[data-pdf-indicator]');
+  const indicatorEl = container.querySelector<HTMLElement>('[data-pdf-indicator]');
   const loadingTextEl = container.querySelector('[data-pdf-loading-text]');
   // Nur der Modal-Body scrollt (kein verschachtelter Scroller): Observer misst gegen ihn.
   const scrollRoot = container.closest('.modal-panel__body');
@@ -36,7 +46,7 @@ export function renderPdfPages(container, previewUrl, doc, downloadUrl) {
     if (state.destroyed) return;
     if (indicatorEl) indicatorEl.hidden = true;
     content.replaceChildren();
-    content.insertAdjacentHTML('beforeend', docHooks.renderViewerFallback(doc, {
+    content.insertAdjacentHTML('beforeend', docHooks.renderViewerFallback!(doc, {
       hint: t('documents.viewerPdfFallbackHint'), icon: 'alert-triangle', alert: true,
     }));
     if (window.lucide) window.lucide.createIcons({ el: content });
@@ -57,7 +67,7 @@ export function renderPdfPages(container, previewUrl, doc, downloadUrl) {
         standardFontDataUrl: '/vendor/pdfjs/standard_fonts/',
       });
       // Fortschritt in die Ladeanzeige spiegeln (große/langsame Dateien).
-      loadingTask.onProgress = (progress) => {
+      loadingTask.onProgress = (progress: { loaded: number; total?: number } | null) => {
         if (state.destroyed || !loadingTextEl) return;
         const total = progress && progress.total;
         if (!total) return;
@@ -82,12 +92,12 @@ export function renderPdfPages(container, previewUrl, doc, downloadUrl) {
       const firstUnit = firstPage.getViewport({ scale: 1 });
       const defaultRatio = firstUnit.width / firstUnit.height;
 
-      const wrappers = new Map();
-      const rendered = new Map();
-      const inFlight = new Set();
-      const failed = new Set();
-      const visible = new Set();
-      const order = [];
+      const wrappers = new Map<number, HTMLDivElement>();
+      const rendered = new Map<number, HTMLCanvasElement>();
+      const inFlight = new Set<number>();
+      const failed = new Set<number>();
+      const visible = new Set<number>();
+      const order: number[] = [];
 
       // Das Poster der ersten Seite zieht in ihren Platzhalter um und bleibt,
       // bis die Seite gezeichnet ist (renderPage ersetzt den Inhalt).
@@ -113,7 +123,7 @@ export function renderPdfPages(container, previewUrl, doc, downloadUrl) {
         });
       };
 
-      const renderPage = async (n) => {
+      const renderPage = async (n: number) => {
         if (state.destroyed || rendered.has(n) || inFlight.has(n) || failed.has(n)) return;
         inFlight.add(n);
         try {
@@ -136,7 +146,7 @@ export function renderPdfPages(container, previewUrl, doc, downloadUrl) {
           order.push(n);
           // LRU: entfernte Seiten auf Platzhalter zurücksetzen, Speicher freigeben.
           while (order.length > PDF_MAX_RENDERED) {
-            const old = order.shift();
+            const old = order.shift()!;
             if (old === n || !rendered.has(old)) continue;
             const oldWrap = wrappers.get(old);
             if (oldWrap) oldWrap.replaceChildren();
@@ -164,12 +174,12 @@ export function renderPdfPages(container, previewUrl, doc, downloadUrl) {
 
       state.observer = new IntersectionObserver((entries) => {
         for (const entry of entries) {
-          const n = Number(entry.target.dataset.page);
+          const n = Number((entry.target as HTMLElement).dataset.page);
           if (entry.isIntersecting) { visible.add(n); renderPage(n); } else { visible.delete(n); }
         }
         updateIndicator();
       }, { root: scrollRoot || null, rootMargin: '300px 0px' });
-      wrappers.forEach((wrap) => state.observer.observe(wrap));
+      wrappers.forEach((wrap) => state.observer!.observe(wrap));
       renderPage(1);
 
       // Sichtbaren Seitenindikator freischalten + Ladeende für Screenreader ankündigen.
@@ -197,7 +207,7 @@ export function renderPdfPages(container, previewUrl, doc, downloadUrl) {
           });
         }, 150);
       });
-      state.resizeObs.observe(container);
+      state.resizeObs!.observe(container);
     } catch (err) {
       showFallback();
     }

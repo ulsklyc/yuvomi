@@ -14,8 +14,9 @@ import { docState, docHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { closeContextMenu } from '../context-menu.ts';
 import { renderListItem, renderGridCard, wireThumbnails, wireLocalThumbs } from './card.ts';
+import type { FamilyDocument } from '../types.ts';
 
-export function filteredDocuments() {
+export function filteredDocuments(): FamilyDocument[] {
   if (!state.query) return state.documents;
   return state.documents.filter((doc) => matchesDocumentQuery(doc, state.query));
 }
@@ -30,7 +31,7 @@ export function filteredDocuments() {
  * getrennt über den `+`-Kombinator. Die RASTERANSICHT bleibt ein Raster aus
  * Objekten mit eigenem Medium - die benannte Ausnahme der Zeilenlisten-Regel.
  */
-export function listClasses() {
+export function listClasses(): string {
   return [
     'documents-list',
     'documents-local-only',
@@ -44,8 +45,8 @@ export function listClasses() {
 // dieselbe Skeleton-Sprache wie beim Erstaufbau, statt die veraltete Liste
 // stumm stehen zu lassen. `aria-busy` schaltet die Grid/Flex-Ansicht via CSS
 // auf full-width-Block. renderDocuments() räumt beides wieder ab.
-export function showDocumentsLoading() {
-  const list = docState._container?.querySelector('#documents-list');
+export function showDocumentsLoading(): void {
+  const list = docState._container?.querySelector<HTMLElement>('#documents-list');
   if (!list) return;
   list.className = listClasses();
   list.setAttribute('aria-busy', 'true');
@@ -53,7 +54,7 @@ export function showDocumentsLoading() {
   list.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 6, lines: 2 }));
 }
 
-function hasActiveFilter() {
+function hasActiveFilter(): boolean {
   return Boolean(state.category) || Boolean(state.folderId) || state.expiringSoon || Boolean(state.personId);
 }
 
@@ -61,25 +62,25 @@ function hasActiveFilter() {
 // behauptete „Noch keine Dokumente", während der Ordner-Browser daneben 6 zählte,
 // und bot mit „Hochladen" die falsche Reparatur an. Jeder Zustand nennt jetzt die
 // tatsächliche Ursache und die Aktion, die sie auflöst.
-function otherStatus() {
+function otherStatus(): string {
   return state.status === 'active' ? 'archived' : 'active';
 }
 
-function otherStatusHits() {
+function otherStatusHits(): number {
   const hits = state.otherStatusHits;
   return hits && hits.status === state.status && hits.query === state.query ? hits.count : 0;
 }
 
-async function probeOtherStatusSearch() {
+async function probeOtherStatusSearch(): Promise<void> {
   const { query, status } = state;
   const hits = state.otherStatusHits;
   if (hits && hits.status === status && hits.query === query) return;
   const token = ++docState.otherStatusProbe;
-  let docs;
+  let docs: FamilyDocument[];
   try {
     docs = (await api.get(`/documents?status=${encodeURIComponent(otherStatus())}`)).data || [];
   } catch (err) {
-    if (err?.name !== 'ApiError') throw err;
+    if ((err as Error | null)?.name !== 'ApiError') throw err;
     return;
   }
   if (token !== docState.otherStatusProbe || state.query !== query || state.status !== status) return;
@@ -168,7 +169,7 @@ export function emptyStateFor() {
   };
 }
 
-function renderEmptyState(list) {
+function renderEmptyState(list: HTMLElement): void {
   const empty = emptyStateFor();
   const actions = empty.actions.map((action) => ({
     label: action.label,
@@ -196,10 +197,10 @@ function renderEmptyState(list) {
       actions,
     });
   }
-  list.querySelector('#documents-empty-upload')?.addEventListener('click', () => docHooks.openDocumentModal());
-  list.querySelector('#documents-empty-folder')?.addEventListener('click', () => docHooks.openFolderModal());
-  list.querySelector('#documents-empty-clear-search')?.addEventListener('click', () => docHooks.clearSearch());
-  list.querySelector('#documents-empty-reset')?.addEventListener('click', () => docHooks.resetFilters());
+  list.querySelector('#documents-empty-upload')?.addEventListener('click', () => docHooks.openDocumentModal!());
+  list.querySelector('#documents-empty-folder')?.addEventListener('click', () => docHooks.openFolderModal!());
+  list.querySelector('#documents-empty-clear-search')?.addEventListener('click', () => docHooks.clearSearch!());
+  list.querySelector('#documents-empty-reset')?.addEventListener('click', () => docHooks.resetFilters!());
   list.querySelector('#documents-empty-active')?.addEventListener('click', () => docState._statusTablist?.setActive('active', { focus: true }));
   list.querySelector('#documents-empty-other-status')?.addEventListener('click', () => docState._statusTablist?.setActive(otherStatus(), { focus: true }));
   if (state.query) probeOtherStatusSearch();
@@ -212,8 +213,8 @@ const DOCUMENT_ITEM = ':is(.document-card, .document-row)[data-id]';
  * und was dadurch die Stelle wechselt, gleitet (utils/list-motion.js). Filter,
  * Suche, Ordner- und Ansichtswechsel zeichnen ohne Bewegung neu - dort
  * wechselt die Frage, nicht die Liste. */
-export function renderDocuments({ motion = false } = {}) {
-  const list = docState._container.querySelector('#documents-list');
+export function renderDocuments({ motion = false }: { motion?: boolean } = {}): void {
+  const list = docState._container!.querySelector<HTMLElement>('#documents-list');
   if (motion && list) {
     redrawList(list, drawDocuments, { selector: DOCUMENT_ITEM, keyAttr: 'data-id' });
     return;
@@ -222,18 +223,18 @@ export function renderDocuments({ motion = false } = {}) {
   if (list) stagger(list.querySelectorAll('.document-card, .document-row'), { host: list });
 }
 
-function drawDocuments() {
+function drawDocuments(): void {
   // Jeder Rerender (Moduswechsel, Filter, Löschen) ersetzt die Karten samt
   // Menü-Anker. Ein offenes Kontextmenü hinge sonst als Geister-Popover im
   // Top-Layer, weil weder Scroll- noch Resize-Listener feuern.
   closeContextMenu();
-  const list = docState._container.querySelector('#documents-list');
+  const list = docState._container!.querySelector<HTMLElement>('#documents-list');
   if (!list) return;
   list.removeAttribute('aria-busy');
   const docs = filteredDocuments();
   list.className = listClasses();
   // Der Einstieg in die Auswahl haengt an den geladenen Dokumenten (mayManage).
-  docHooks.syncToolsMenu();
+  docHooks.syncToolsMenu!();
   if (!docs.length) {
     renderEmptyState(list);
     return;

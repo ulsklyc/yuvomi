@@ -13,6 +13,7 @@ import { DOCUMENT_DEFAULT_VISIBILITY } from '/utils/document-facets.js';
 import { SUBJECT_INPUT } from '../common.ts';
 import { state } from '../state.ts';
 import { documentSubject } from '../views/card.ts';
+import type { DocumentMember, FamilyDocument } from '../types.ts';
 
 /**
  * Die Freigabe-Kaestchen: Haushaltsmitglieder und dazu, wer an diesem Dokument
@@ -20,16 +21,16 @@ import { documentSubject } from '../views/card.ts';
  * angehakten Kaestchen - ein fehlendes Kaestchen entzoege beim Speichern den
  * Zugriff. Namen bestehender Freigaben kommen aus dem Kontenverzeichnis.
  */
-export function memberOptions(selected = []) {
+export function memberOptions(selected: number[] = []) {
   const selectedSet = new Set(selected.map(String));
   const granted = selected
     .map((id) => (state.directory ?? []).find((person) => Number(person.id) === Number(id)))
-    .filter(Boolean);
+    .filter(Boolean) as DocumentMember[];
   // PERSONEN ALS CHIPS (Critique R24, D4 people-checkbox): dieselbe Form wie
   // renderUserMultiSelect - Scheibe, Name, eine Trefferflaeche je Person -
   // statt 13px-Kaestchen mit Namen daneben. Gelesen wird weiter ueber
   // `.document-member-picker input:checked`.
-  return withChosenPeople(state.members, granted).map((member) => {
+  return (withChosenPeople(state.members, granted) as DocumentMember[]).map((member) => {
     const color = safeHexColor(member.avatar_color);
     const inner = member.avatar_data ? `<img src="${esc(member.avatar_data)}" alt="" loading="lazy">` : esc(initials(member.display_name));
     return `
@@ -42,9 +43,9 @@ export function memberOptions(selected = []) {
 }
 
 /** Das Sichtbarkeitsfeld des Dokument-Dialogs. */
-export function subjectPickerHtml(doc) {
+export function subjectPickerHtml(doc: FamilyDocument | null | undefined) {
   const person = documentSubject(doc);
-  const people = withChosenPeople(state.members, person ? [person] : []);
+  const people = withChosenPeople(state.members, person ? [person] : []) as DocumentMember[];
   // Im Solo-Haushalt fragt die Auswahl nach etwas mit einer einzigen Antwort;
   // verborgen, nicht entfernt, dieselbe Regel wie "Wer kocht".
   const hidden = isSoloHousehold() && people.length <= 1;
@@ -63,23 +64,23 @@ export function subjectPickerHtml(doc) {
  * drei Zweige wie `documentVisibleSql()`, nur als Vorschau: entschieden wird auf
  * dem Server bei der Zustellung.
  */
-export function syncSubjectAccess(panel, doc) {
-  const note = panel.querySelector('#document-subject-access');
+export function syncSubjectAccess(panel: HTMLElement, doc: FamilyDocument | null | undefined) {
+  const note = panel.querySelector<HTMLElement>('#document-subject-access');
   if (!note) return;
-  const form = panel.querySelector('#document-form');
+  const form = panel.querySelector('#document-form')!;
   const personId = getSelectedUserIds(form, SUBJECT_INPUT)[0] ?? null;
-  const visibility = form.querySelector('#document-visibility').value;
+  const visibility = form.querySelector<HTMLSelectElement>('#document-visibility')!.value;
   const granted = visibility === 'restricted'
-    && [...form.querySelectorAll('.document-member-picker input:checked')].some((input) => Number(input.value) === personId);
+    && [...form.querySelectorAll<HTMLInputElement>('.document-member-picker input:checked')].some((input) => Number(input.value) === personId);
   const mayOpen = !personId || personId === (doc?.created_by ?? state.currentUserId) || visibility === 'family' || granted;
   note.hidden = mayOpen;
   if (mayOpen) return;
-  const name = withChosenPeople(state.members, doc ? [documentSubject(doc)].filter(Boolean) : [])
+  const name = (withChosenPeople(state.members, doc ? [documentSubject(doc)].filter(Boolean) as NonNullable<ReturnType<typeof documentSubject>>[] : []) as DocumentMember[])
     .find((member) => member.id === personId)?.display_name ?? '';
   note.textContent = t('documents.subjectNoAccess', { name });
 }
 
-export function documentVisibilityFieldHtml(doc) {
+export function documentVisibilityFieldHtml(doc: FamilyDocument | null | undefined) {
   return `<div class="form-group"${hidesPrivacyControls('documents') ? ' hidden' : ''}>
             <label class="label" for="document-visibility">${t('documents.visibilityLabel')}</label>
             <select class="input" id="document-visibility">

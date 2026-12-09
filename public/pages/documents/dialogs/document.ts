@@ -16,14 +16,16 @@ import { saveDocument, reportDropzoneError } from './document-save.ts';
 import { effectiveUploadMb, requestFolderUploadCancel, bindFolderUpload } from './folder-upload.ts';
 import { state } from '../state.ts';
 import { uploadTargetIcon, uploadBackendLabel } from '../views/card.ts';
+import type { FolderUploadPanel } from './folder-upload.ts';
+import type { FamilyDocument } from '../types.ts';
 
-export function openDocumentModal(doc = /** @type {Record<string, any> | null} */ (null)) {
+export function openDocumentModal(doc: FamilyDocument | null = /** @type {Record<string, any> | null} */ (null)) {
   // DER EINE RIEGEL fuer Hochladen und Bearbeiten: FAB, Leerzustand,
   // Tastenkuerzel „n" (klickt den FAB), Menue und Stift im Betrachter enden
   // hier. Anlegen braucht das Modulrecht, Bearbeiten dazu die Besitzregel.
   if (doc ? !mayManage(doc) : readOnly()) return;
   const isEdit = !!doc;
-  let modalPanel = null;
+  let modalPanel: FolderUploadPanel | null = null;
 
   // Kontextbezogener Upload: ist im Browser ein echter Ordner gewählt, wird er
   // im Modal vorausgewählt (weiterhin änderbar). „Alle Ordner"/„Kein Ordner"
@@ -194,16 +196,16 @@ export function openDocumentModal(doc = /** @type {Record<string, any> | null} *
       syncSubjectAccess(panel, doc);
       bindDropzone(panel);
       bindFolderUpload(panel);
-      form.addEventListener('submit', (event) => saveDocument(event, doc, panel));
+      form.addEventListener('submit', (event: Event) => saveDocument(event, doc, panel));
     },
   });
 }
 
-function bindDropzone(panel) {
-  const dropzone = panel.querySelector('#document-dropzone');
+function bindDropzone(panel: HTMLElement) {
+  const dropzone = panel.querySelector<HTMLElement>('#document-dropzone');
   holdDocumentAttachStyle(dropzone);
-  const input = panel.querySelector('#document-file');
-  const selected = panel.querySelector('#document-selected-file');
+  const input = panel.querySelector<HTMLInputElement>('#document-file');
+  const selected = panel.querySelector<HTMLElement>('#document-selected-file');
   const nameField = panel.querySelector('#document-name');
   if (!dropzone || !input || !selected) return;
 
@@ -217,7 +219,7 @@ function bindDropzone(panel) {
       : files.length > 1
         ? t('documents.selectedFilesLabel', { count: files.length })
         : '';
-    const group = nameField?.closest('.form-group');
+    const group = nameField?.closest<HTMLElement>('.form-group');
     if (group) group.hidden = files.length > 1;
     // DIE GROESSE GLEICH BEI DER WAHL (R23 S10, Critique G4 P3 "Groessenpruefung
     // vorab"). Zu gross meldete sich erst beim Absenden - nachdem Name,
@@ -233,18 +235,18 @@ function bindDropzone(panel) {
 
   input.addEventListener('change', syncSelectedFile);
   ['dragenter', 'dragover'].forEach((eventName) => {
-    dropzone.addEventListener(eventName, (event) => {
+    dropzone.addEventListener(eventName, (event: Event) => {
       event.preventDefault();
       dropzone.classList.add('document-dropzone--active');
     });
   });
   ['dragleave', 'drop'].forEach((eventName) => {
-    dropzone.addEventListener(eventName, (event) => {
+    dropzone.addEventListener(eventName, (event: Event) => {
       event.preventDefault();
       dropzone.classList.remove('document-dropzone--active');
     });
   });
-  dropzone.addEventListener('drop', (event) => {
+  dropzone.addEventListener('drop', (event: DragEvent) => {
     if (input.disabled) return;
     const files = Array.from(event.dataTransfer?.files || []);
     if (!files.length) return;

@@ -24,6 +24,11 @@
  */
 import { esc } from '/utils/html.js';
 
+/**
+ * The options are described in the comment above the import.
+ * @param {{ id?: string, label?: string, placeholder?: string, value?: string, clearLabel?: string, className?: string }} [opts]
+ * @returns {string}
+ */
 export function renderPageSearch({ id, label, placeholder, value = '', clearLabel = '', className = '' } = {}) {
   const ph = placeholder ?? label ?? '';
   const lbl = label ?? placeholder ?? '';

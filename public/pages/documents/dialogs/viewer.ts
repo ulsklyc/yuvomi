@@ -20,6 +20,7 @@ import { categoryLabels, CATEGORY_ICONS, formatFileSize, SHARE_NOTE_KEYS } from 
 import { renderPdfPages } from './viewer-pdf.ts';
 import { expiryViewerHtml, subjectMetaHtml } from '../views/card.ts';
 import { filteredDocuments } from '../views/list.ts';
+import type { FamilyDocument } from '../types.ts';
 
 // --------------------------------------------------------
 // Document Viewer
@@ -37,10 +38,10 @@ import { filteredDocuments } from '../views/list.ts';
  * Die Sichtbarkeit folgt derselben Haushaltsregel wie das Feld im Dialog
  * (hidesPrivacyControls): wo es dort nicht steht, steht es hier nicht.
  */
-export function viewerDetailsHtml(doc) {
+export function viewerDetailsHtml(doc: FamilyDocument) {
   if (mayManage(doc)) return '';
   const names = (doc.allowed_member_ids || [])
-    .map((id) => [...(state.directory ?? []), ...state.members].find((person) => Number(person.id) === Number(id))?.display_name)
+    .map((id: number) => [...(state.directory ?? []), ...state.members].find((person) => Number(person.id) === Number(id))?.display_name)
     .filter(Boolean);
   const showsPrivacy = !hidesPrivacyControls('documents');
   const rows = [
@@ -69,7 +70,7 @@ export function viewerDetailsHtml(doc) {
  * stiller Sprung vom letzten zum ersten Beleg laese sich als "die Liste ist
  * kuerzer, als ich dachte".
  */
-function viewerNeighbours(doc) {
+function viewerNeighbours(doc: FamilyDocument) {
   const docs = filteredDocuments();
   const index = docs.findIndex((item) => String(item.id) === String(doc.id));
   if (index < 0) return { prev: null, next: null };
@@ -83,10 +84,10 @@ function viewerStepKeys() {
 }
 
 /** @param {HTMLElement} panel */
-function bindViewerMenu(panel) {
+function bindViewerMenu(panel: HTMLElement) {
   installPopoverMenus(panel);
   /** @type {Record<string, string>} */
-  const VIEWER_MENU_TARGETS = {
+  const VIEWER_MENU_TARGETS: Record<string, string> = {
     'viewer-tags': '[data-action="paperless-tags"]',
     'viewer-dms': '.doc-viewer__dms-link',
     'viewer-open-tab': 'a.document-viewer__action[target="_blank"]',
@@ -94,7 +95,7 @@ function bindViewerMenu(panel) {
     'viewer-share': '[data-action="share"]',
     'viewer-download': '[data-viewer-download]',
   };
-  const menu = /** @type {HTMLElement | null} */ (panel.querySelector('#document-viewer-more-menu'));
+  const menu = /** @type {HTMLElement | null} */ (panel.querySelector<HTMLElement>('#document-viewer-more-menu'));
   if (!menu) return;
   menu.addEventListener('click', (event) => {
     const item = event.target instanceof Element ? event.target.closest('.popover-menu__item[data-action]') : null;
@@ -112,9 +113,9 @@ function bindViewerMenu(panel) {
  * @param {Element|null} [carry.opener] - beim Blaettern der Ausloeser in der
  *   Liste, den der vorige Betrachter weiterreicht
  */
-export function openDocumentViewer(doc, { opener: listOpener = null } = {}) {
+export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = null }: { opener?: HTMLElement | null } = {}) {
   const paperless = documentStorageBackend(doc) === 'dms' && doc.dms_provider === 'paperless';
-  const categoryLabel = categoryLabels()[doc.category] || doc.category;
+  const categoryLabel = categoryLabels()[doc.category as string] || doc.category;
   const previewUrl = `/api/v1/documents/${doc.id}/preview`;
   const downloadUrl = `/api/v1/documents/${doc.id}/download`;
   // Defense-in-Depth: nur http(s)-Deep-Links rendern, niemals javascript:/data:-Schemata
@@ -124,9 +125,9 @@ export function openDocumentViewer(doc, { opener: listOpener = null } = {}) {
     : '';
 
   // pdf.js-Viewer hält Worker + Dokument im Speicher; beim Schließen freigeben.
-  let pdfTeardown = null;
+  let pdfTeardown: (() => void) | null = null;
   // Der Fokus-Waechter des eingebauten PDF-Betrachters (keepFocusOutOfUnclickedPdf).
-  let releasePdfFocus = null;
+  let releasePdfFocus: (() => void) | null = null;
 
   // Teilen über das Teilen-Menü des Geräts (D#1014). Ob es geht, steht beim
   // Öffnen fest - utils/web-share.js beantwortet Typ und Browser in einer
@@ -141,12 +142,12 @@ export function openDocumentViewer(doc, { opener: listOpener = null } = {}) {
   // selbst vorgeschlagen hat.
   const shareSupport = fileShareSupport(doc);
   const shareAbort = new AbortController();
-  let shareFile = null;
+  let shareFile: File | null = null;
   // Der Ausloeser des Betrachters - fuer den Wechsel nach "Bearbeiten" und das
   // Blaettern (unten). Nach einem Schritt ist der fokussierte Knopf einer des
   // VORIGEN Betrachters, der mit ihm verschwindet; dann gilt der Ausloeser in
   // der Liste, den der vorige Betrachter weiterreicht (Codex zu #2142).
-  const trigger = document.activeElement;
+  const trigger = document.activeElement as HTMLElement | null;
   const opener = listOpener ?? trigger;
   // Per Tastatur geoeffnet? Die letzte Eingabe sagt es (modal.js,
   // lastInputWasKeyboard) - derselbe Zeuge wie der Erstfokus der Dialoge. Der
@@ -189,11 +190,11 @@ export function openDocumentViewer(doc, { opener: listOpener = null } = {}) {
           <button type="button" class="btn btn--ghost btn--sm document-viewer__info-toggle"
                   aria-expanded="false" aria-controls="document-viewer-root"
                   aria-label="${t('common.showDetails')}" title="${t('common.showDetails')}">
-            <i data-lucide="${CATEGORY_ICONS[doc.category] || 'folder'}" aria-hidden="true"></i>
+            <i data-lucide="${CATEGORY_ICONS[doc.category as keyof typeof CATEGORY_ICONS] || 'folder'}" aria-hidden="true"></i>
             <span>${categoryLabel}</span>
             <i data-lucide="chevron-down" class="document-viewer__info-chevron" aria-hidden="true"></i>
           </button>
-          <span class="document-viewer__category"><i data-lucide="${CATEGORY_ICONS[doc.category] || 'folder'}" aria-hidden="true"></i>${categoryLabel}</span>
+          <span class="document-viewer__category"><i data-lucide="${CATEGORY_ICONS[doc.category as keyof typeof CATEGORY_ICONS] || 'folder'}" aria-hidden="true"></i>${categoryLabel}</span>
           ${doc.folder_name && !folderRepeatsCategory(doc.folder_name, categoryLabel) ? `<span><i data-lucide="folder" aria-hidden="true"></i>${esc(doc.folder_name)}</span>` : ''}
           <span>${formatFileSize(doc.file_size)}</span>
           ${expiryViewerHtml(doc)}
@@ -297,7 +298,7 @@ export function openDocumentViewer(doc, { opener: listOpener = null } = {}) {
       // Speichern landete er dann auf der Seitenwurzel statt an der Zeile.
       panel.querySelector('[data-action="edit-document"]')?.addEventListener('click', () => {
         if (opener?.isConnected && opener !== document.body) opener.focus();
-        docHooks.openDocumentModal(doc);
+        docHooks.openDocumentModal!(doc);
       });
       wireViewerStage(panel, doc);
       panel.querySelector('[data-action="paperless-tags"]')?.addEventListener('click', () => {
@@ -315,13 +316,13 @@ export function openDocumentViewer(doc, { opener: listOpener = null } = {}) {
       // - dort gehoeren die Pfeile dem Element.
       // Der Schritt reicht den Ausloeser in der Liste weiter (Codex zu #2142,
       // der Fokus geht vor dem naechsten Dialog an ihn - siehe dort).
-      const step = (target) => { if (target) openDocumentViewer(target, { opener }); };
+      const step = (target: FamilyDocument | null) => { if (target) openDocumentViewer(target, { opener }); };
       panel.querySelector('[data-action="viewer-prev"]')?.addEventListener('click', () => step(prevDoc));
       panel.querySelector('[data-action="viewer-next"]')?.addEventListener('click', () => step(nextDoc));
-      panel.addEventListener('keydown', (e) => {
+      panel.addEventListener('keydown', (e: KeyboardEvent) => {
         if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
         if (e.key !== stepKeys.prev && e.key !== stepKeys.next) return;
-        if (e.target?.closest?.('input, textarea, select, [contenteditable="true"], [data-pdf-pages], [role="toolbar"]')) return;
+        if ((e.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"], [data-pdf-pages], [role="toolbar"]')) return;
         const target = e.key === stepKeys.prev ? prevDoc : nextDoc;
         if (!target) return;
         e.preventDefault();
@@ -353,8 +354,8 @@ export function openDocumentViewer(doc, { opener: listOpener = null } = {}) {
   });
 
   // Datei im Hintergrund holen; der Knopf wird erst frei, wenn sie da ist.
-  function prepareShare(panel) {
-    const btn = panel.querySelector('[data-action="share"]');
+  function prepareShare(panel: HTMLElement) {
+    const btn = panel.querySelector<HTMLButtonElement>('[data-action="share"]');
     if (!btn) return;
     fetch(downloadUrl, { credentials: 'same-origin', signal: shareAbort.signal })
       .then((res) => {
@@ -362,11 +363,11 @@ export function openDocumentViewer(doc, { opener: listOpener = null } = {}) {
         return res.blob();
       })
       .then((blob) => {
-        shareFile = new File([blob], doc.original_name || doc.name, { type: doc.mime_type });
+        shareFile = new File([blob], doc.original_name || doc.name, { type: doc.mime_type as string | undefined });
         btn.disabled = false;
         btn.removeAttribute('aria-busy');
         // Der Eintrag im Mehr-Menue (schmal) wird mit dem Knopf frei.
-        const menuItem = panel.querySelector('#document-viewer-more-menu [data-action="viewer-share"]');
+        const menuItem = panel.querySelector<HTMLButtonElement>('#document-viewer-more-menu [data-action="viewer-share"]');
         if (menuItem) menuItem.disabled = false;
         // Der Name ("<Dokument> teilen") steht schon; nur der Hinweis wechselt.
         btn.title = t('documents.shareAction');
@@ -402,7 +403,7 @@ const PDF_EMBED_FRAGMENT = '#toolbar=0&navpanes=0&view=Fit&zoom=page-fit';
  * (data:-URL aus dem Seitenspeicher, nie ein Abruf). `null`, wenn es keine gibt -
  * dann steht nur das Ladezeichen da.
  */
-function viewerPoster(doc) {
+function viewerPoster(doc: FamilyDocument) {
   const url = docState._thumbs?.peek(doc);
   return typeof url === 'string' && url.startsWith('data:image/') ? url : null;
 }
@@ -420,9 +421,9 @@ function viewerStageStatusHtml() {
  * das Bild blendet ueber das Poster, Poster und Ladezeichen treten zurueck.
  * Ein Bild aus dem Cache ist beim Verdrahten schon `complete`.
  */
-function wireViewerStage(panel, doc) {
+function wireViewerStage(panel: HTMLElement, doc: FamilyDocument) {
   const stage = panel.querySelector('.document-viewer__stage[data-stage-loading]');
-  const img = stage?.querySelector('img.document-viewer__image:not(.document-viewer__poster)');
+  const img = stage?.querySelector<HTMLImageElement>('img.document-viewer__image:not(.document-viewer__poster)');
   if (!stage || !img) return;
   const done = () => stage.removeAttribute('data-stage-loading');
   // EIN KAPUTTES BILD IST KEINE BUEHNE (R24, Critique G4 P2-1). Bei `error`
@@ -447,7 +448,7 @@ function wireViewerStage(panel, doc) {
   img.addEventListener('error', failed, { once: true });
 }
 
-function renderViewerContent(doc, previewUrl, downloadUrl) {
+function renderViewerContent(doc: FamilyDocument, previewUrl: string, downloadUrl: string) {
   const kind = previewKind(doc.mime_type);
   if (kind === 'pdf') {
     if (canRenderPdfNatively()) {
@@ -523,7 +524,7 @@ function renderViewerContent(doc, previewUrl, downloadUrl) {
 // pdf.js-Renderfehler-Fallback ab. Die Aktionen (Download, für PDFs "In neuem Tab öffnen")
 // liegen in der Meta-Leiste des Viewers und sind immer sichtbar -> keine doppelten Buttons hier.
 // `alert` macht den Fehlerpfad als Live-Region für Screenreader hörbar.
-export function renderViewerFallback(doc, { hint, icon = 'file-x', alert = false } = {}) {
+export function renderViewerFallback(doc: FamilyDocument, { hint, icon = 'file-x', alert = false }: { hint?: string; icon?: string; alert?: boolean } = {}): string {
   return `
     <div class="document-viewer__unsupported"${alert ? ' role="alert"' : ''}>
       <span class="document-viewer__unsupported-icon">
@@ -535,7 +536,7 @@ export function renderViewerFallback(doc, { hint, icon = 'file-x', alert = false
   `;
 }
 
-function renderViewerUnsupported(doc) {
+function renderViewerUnsupported(doc: FamilyDocument) {
   return renderViewerFallback(doc, { hint: t('documents.viewerDownloadHint') });
 }
 
@@ -579,20 +580,20 @@ function renderViewerUnsupported(doc) {
  * @param {boolean} [opts.keyboard] - wurde der Betrachter per Tastatur geoeffnet
  * @returns {() => void} haengt die Listener wieder ab
  */
-function keepFocusOutOfUnclickedPdf(panel, { keyboard = false } = {}) {
+function keepFocusOutOfUnclickedPdf(panel: HTMLElement, { keyboard = false }: { keyboard?: boolean } = {}) {
   const frame = panel?.querySelector?.('.document-viewer__pdf');
   if (!frame || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};
 
   let onKeyboard = keyboard;
-  let lastInside = null;
-  let lastPoint = null;
+  let lastInside: HTMLElement | null = null;
+  let lastPoint: { x: number; y: number } | null = null;
   // Nimmt sich der Betrachter den Fokus immer wieder, ist nach drei Runden
   // Schluss - bis zur naechsten Eingabe des Nutzers.
   let returned = 0;
-  const onFocusIn = (e) => { if (e.target !== frame) lastInside = e.target; };
+  const onFocusIn = (e: FocusEvent) => { if (e.target !== frame) lastInside = e.target as HTMLElement | null; };
   const onKeyDown = () => { onKeyboard = true; returned = 0; };
   const onPointerDown = () => { onKeyboard = false; returned = 0; };
-  const onPointerMove = (e) => {
+  const onPointerMove = (e: PointerEvent) => {
     const moved = lastPoint && (lastPoint.x !== e.screenX || lastPoint.y !== e.screenY);
     lastPoint = { x: e.screenX, y: e.screenY };
     if (moved) onKeyboard = false;
@@ -605,7 +606,7 @@ function keepFocusOutOfUnclickedPdf(panel, { keyboard = false } = {}) {
     // Nicht im blur selbst: der Fokuswechsel ist dann noch nicht abgeschlossen.
     setTimeout(() => {
       if (document.activeElement !== frame || !frame.isConnected) return;
-      const target = lastInside?.isConnected ? lastInside : panel.querySelector('.modal-panel__close');
+      const target = lastInside?.isConnected ? lastInside : panel.querySelector<HTMLElement>('.modal-panel__close');
       target?.focus?.();
     }, 0);
   };

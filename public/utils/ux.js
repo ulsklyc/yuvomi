@@ -949,7 +949,7 @@ export function offerUndo({ message, undo, onError, label, duration = 5000, pend
  * Re-Render via replaceChildren/insertAdjacentHTML ändert scrollWidth, ohne
  * dass sich die Elementgröße ändert — der RO allein sähe das nicht).
  *
- * @param {HTMLElement} el
+ * @param {HTMLElement | null} el
  * @param {Object} [opts]
  * @param {'x'|'y'} [opts.axis='x']
  * @returns {{ update: () => void, destroy: () => void }}

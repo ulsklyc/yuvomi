@@ -53,7 +53,7 @@ function paperlessMediaPath(folderId, documentId, action) {
 
 /** Mount the Documents saved-view browser. */
 /** @param {{sidebar: HTMLElement, content: HTMLElement, accounts?: {id: number, name: string}[], canManage?: boolean,
- * members?: {id: number, display_name: string, avatar_color: string}[], userId?: number | null, signal?: AbortSignal,
+ * members?: {id: number, display_name: string, avatar_color?: string | null}[], userId?: number | null, signal?: AbortSignal,
  * onActiveChange?: (active: boolean, folder?: import('../../types/paperless.d.ts').Folder) => void}} options */
 export async function mountPaperlessFolders({ sidebar, content, accounts = [], canManage = false, members = [], userId = null,
   signal, onActiveChange = () => {} }) {
@@ -203,7 +203,7 @@ export async function mountPaperlessFolders({ sidebar, content, accounts = [], c
   return { close, refresh };
 }
 
-/** @param {{canManage: boolean, alive: () => boolean, accounts: {id: number, name: string}[], members: {id: number, display_name: string, avatar_color: string}[],
+/** @param {{canManage: boolean, alive: () => boolean, accounts: {id: number, name: string}[], members: {id: number, display_name: string, avatar_color?: string | null}[],
  * userId: number | null, signal?: AbortSignal, options: AddEventListenerOptions, refresh: () => Promise<void>,
  * show: (folder: import('../../types/paperless.d.ts').Folder, page?: number) => Promise<void>, close: () => void,
  * activeFolder: () => import('../../types/paperless.d.ts').Folder | null}} context */
