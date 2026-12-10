@@ -1047,3 +1047,130 @@ test('die Probe auf die andere Ansicht schluckt eine API-Antwort, aber keinen Pr
   }
   assert.equal(loose.some((reason) => reason instanceof TypeError), true, 'ein Programmierfehler bleibt sichtbar');
 });
+
+// ---------------------------------------------------------------------------
+// Was die Vorlagen beim Neuzeichnen tragen (Dokumente 2c-1: lit-html). Der
+// Tipp im Auswahlmodus und der Chip schalten Klassen auch direkt; diese Faelle
+// zeichnen danach neu und messen, was die Vorlage selbst setzt.
+// ---------------------------------------------------------------------------
+
+test('neu gezeichnet traegt die Auswahl Kreis, Namen und Markierung - in Zeile und Karte', async () => {
+  await withDocuments({ documents: DOCS }, async (page) => {
+    await page.tap('#documents-tools-menu [data-action="enter-select"]');
+    await page.tap('.document-row [data-select-id="1"]');
+    await page.search('police');
+    const row = /** @type {FakeEl} */ (page.container.querySelector('.document-row[data-id="1"]'));
+    const circle = /** @type {FakeEl} */ (row.querySelector('[data-select-id="1"]'));
+    assert.deepEqual([row.classList.contains('is-selected'), circle.classList.contains('select-circle--on'), circle.getAttribute('aria-pressed')], [true, true, 'true'], 'die Zeile aus der Vorlage');
+    assert.equal(circle.getAttribute('aria-label'), 'documents.selectDocument{"name":"Police Hausrat"}', 'der Kreis nennt sein Dokument');
+    assert.equal(page.container.querySelector('.document-row[data-id="4"]')?.classList.contains('is-selected'), false, 'nur das gewaehlte');
+    await page.tap('.documents-view-toggle__btn[data-view="grid"]');
+    const card = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="1"]'));
+    assert.deepEqual([card.classList.contains('is-selected'), card.querySelector('[data-select-id="1"]')?.classList.contains('select-circle--on')], [true, true], 'die Karte aus der Vorlage');
+    await page.tap('.documents-view-toggle__btn[data-view="list"]');
+  });
+});
+
+test('eine gespeicherte Rasterwahl steht beim Aufbau gedrueckt im Segment', async () => {
+  await withDocuments({ documents: DOCS }, async (page) => {
+    // Die Wahl liest state.ts beim Laden des Moduls; hier steht sie im Zustand, und die Seite baut neu auf.
+    page.state.view = 'grid';
+    const { render } = await import('../public/pages/documents/index.ts');
+    await render(/** @type {any} */ (page.container), { user: /** @type {any} */ ({ id: 1, role: 'admin', display_name: 'Ada' }) });
+    await settle(40);
+    const pressed = [...page.container.querySelectorAll('.documents-view-toggle__btn')].map((el) => `${el.dataset.view}:${el.getAttribute('aria-pressed')}`);
+    assert.deepEqual(pressed, ['grid:true', 'list:false']);
+    await page.tap('.documents-view-toggle__btn[data-view="list"]');
+  });
+});
+
+test('in der Karte steht die Glyphe als Platzhalter vor dem Vorschaubild - lokal wie bei Paperless', async () => {
+  const dms = documentRow({ id: 7, name: 'Scan', original_name: 's.pdf', storage_backend: 'dms', dms_account_id: 3, dms_provider: 'paperless' });
+  await withDocuments({ documents: [dms, DOCS[0]] }, async (page) => {
+    await page.tap('.documents-view-toggle__btn[data-view="grid"]');
+    const media = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="7"] .document-card__media'));
+    const glyph = /** @type {FakeEl} */ (media.querySelector('.document-thumb__glyph[data-thumb-icon]'));
+    assert.ok(glyph?.querySelector('i[data-lucide]'), 'die Glyphe im Platzhalter');
+    assert.equal(media.querySelector('img.document-thumb__img')?.getAttribute('src'), '/api/v1/documents/7/thumbnail');
+    const local = /** @type {FakeEl} */ (page.container.querySelector('.document-card[data-id="1"] .document-card__media'));
+    assert.ok(local.querySelector('.document-thumb__glyph[data-thumb-icon] i[data-lucide]'), 'die lokale PDF: die Glyphe, die ihr Bild spaeter verdeckt');
+    assert.equal(local.querySelector('img'), null, 'ihr Bild bringt erst wireLocalThumbs()');
+    await page.tap('.documents-view-toggle__btn[data-view="list"]');
+  });
+});
+
+test('Kategorie- und Fristen-Chip tragen ihre Wahl aus der Vorlage, der Ordner-Chip nennt Ordner und Kategorie', async () => {
+  const expiring = documentRow({ id: 9, name: 'Ausweis', original_name: 'aw.pdf', category: 'insurance', folder_id: 10, folder_name: 'Versicherungen', expires_at: '2026-10-01' });
+  await withDocuments({ documents: [...DOCS, expiring], folders: FOLDERS, now: '2026-09-25T10:00:00' }, async (page) => {
+    await page.tap('#documents-category [data-category="insurance"]');
+    const chip = /** @type {FakeEl} */ (page.container.querySelector('#documents-category [data-category="insurance"]'));
+    assert.deepEqual([chip.getAttribute('aria-pressed'), page.container.querySelector('#documents-category [data-category="vehicle"]')?.getAttribute('aria-pressed')], ['true', 'false']);
+    const facet = /** @type {FakeEl} */ (page.container.querySelector('#documents-folder-chip-facet'));
+    assert.notEqual(facet.querySelector('.documents-folder-chip__facet-name')?.textContent?.trim() ?? '', '', 'die Kategorie mit Namen');
+    assert.equal(facet.textContent?.includes('·'), false, 'ohne Ordner kein Trenner');
+    await page.tap('#documents-folder-browser [data-folder-select="10"]');
+    assert.equal(page.container.querySelector('#documents-folder-chip-facet')?.textContent?.includes('·'), true, 'hinter dem Ordner der Trenner');
+    await page.tap('#documents-expiring-filter [data-expiring-toggle]');
+    const toggle = /** @type {FakeEl} */ (page.container.querySelector('#documents-expiring-filter [data-expiring-toggle]'));
+    assert.deepEqual([toggle.classList.contains('filter-chip--active'), toggle.getAttribute('aria-pressed')], [true, 'true']);
+    await page.tap('#documents-expiring-filter [data-expiring-toggle]');
+    await page.tap('#documents-folder-browser [data-folder-select=""]');
+    await page.tap('#documents-category [data-category=""]');
+  });
+});
+
+test('der gewaehlte Personen-Chip zeigt den Avatar der Person statt des Zeichens', async () => {
+  const people = [
+    documentRow({ id: 41, name: 'Pass Ada', original_name: 'pa.pdf', subject_user_id: 1, subject_name: 'Ada' }),
+    documentRow({ id: 42, name: 'Pass Bo', original_name: 'pb.pdf', subject_user_id: 2, subject_name: 'Bo' }),
+  ];
+  // Der Loader ersetzt renderAvatarStack durch einen Haken; hier zeichnet er eine Scheibe.
+  const hooks = { __renderAvatarStack: (/** @type {{ display_name: string }[]} */ users) => `<span class="avatar-stack">${users[0].display_name}</span>` };
+  await withDocuments({ documents: people, hooks }, async (page) => {
+    await page.tap('#documents-person-menu [data-person-choice="2"]');
+    const chip = /** @type {FakeEl} */ (page.container.querySelector('#documents-person-filter .filter-chip'));
+    const avatar = /** @type {FakeEl} */ (chip.querySelector('span[aria-hidden="true"]'));
+    assert.equal(avatar?.querySelector('.avatar-stack')?.textContent, 'Bo', 'der Avatar der gewaehlten Person steht im Chip');
+    assert.equal(chip.querySelector('[data-lucide="user-round"]'), null);
+    await page.tap('#documents-person-menu [data-person-choice=""]');
+  });
+});
+
+test('der Statuswechsel zeigt das Skelett, bis die andere Liste da ist', async () => {
+  /** @type {(value: unknown) => void} */
+  let release = () => {};
+  const pending = new Promise((resolve) => { release = resolve; });
+  await withDocuments({ documents: DOCS, answers: { '/documents?status=archived': () => pending } }, async (page) => {
+    /** @type {FakeEl} */ (page.container.querySelector('#documents-status [data-tab-id="archived"]')).click();
+    await settle(5);
+    const list = /** @type {FakeEl} */ (page.container.querySelector('#documents-list'));
+    assert.deepEqual([list.getAttribute('aria-busy'), list.querySelectorAll('.skeleton-list').length], ['true', 1]);
+    release({ data: [] });
+    await settle(20);
+    assert.equal(list.querySelector('.skeleton-list'), null, 'danach die Liste');
+    await page.tap('#documents-status [data-tab-id="active"]');
+  });
+});
+
+test('das Zeilen-Menue: Wiederherstellen im Archiv, An DMS senden nur fuer lokale Dokumente mit Konto', async () => {
+  const menuOf = async (/** @type {any} */ page) => {
+    /** @type {FakeEl} */ (page.container.querySelector('.document-row [data-action="menu"]')).click();
+    await settle();
+    return /** @type {FakeEl} */ (page.doc.body.querySelector('.documents-context-menu'));
+  };
+  const base = { is_admin: true, max_file_size: 5242880, allowed_mime_types: ['application/pdf'], active_upload_backend: 'local' };
+  await withDocuments({ documents: DOCS, options: { ...base, dms_accounts: [{ id: 3, name: 'Paperless', provider: 'paperless' }] } }, async (page) => {
+    const menu = await menuOf(page);
+    assert.equal(menu.querySelector('[data-menu-action="push-dms"]')?.textContent?.trim(), 'documents.pushToDms');
+    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action="archive"]'));
+    assert.deepEqual([archive.querySelector('i')?.getAttribute('data-lucide'), archive.textContent?.trim()], ['archive', 'documents.archiveAction']);
+  });
+  await withDocuments({ documents: [], archived: DOCS.map((doc) => ({ ...doc, status: 'archived' })) }, async (page) => {
+    await page.tap('#documents-status [data-tab-id="archived"]');
+    const menu = await menuOf(page);
+    assert.equal(menu.querySelector('[data-menu-action="push-dms"]'), null, 'ohne Konto kein DMS-Eintrag');
+    const archive = /** @type {FakeEl} */ (menu.querySelector('[data-menu-action="archive"]'));
+    assert.deepEqual([archive.querySelector('i')?.getAttribute('data-lucide'), archive.textContent?.trim()], ['archive-restore', 'documents.restoreAction']);
+    await page.tap('#documents-status [data-tab-id="active"]');
+  });
+});

@@ -15,7 +15,8 @@ import {
   beginModalOpen,
 } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { handleFolderDeleteFailure, scheduleFolderDeleteWithUndo } from '/utils/document-folder-delete.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -68,7 +69,7 @@ export function openFolderMenu(folder: DocumentFolder, anchorBtn: HTMLElement) {
   // Alle vier Eintraege schreiben (Unterordner, Umbenennen, Verschieben,
   // Loeschen) - bei `read` gibt es das Menue nicht.
   if (readOnly()) return;
-  openContextMenu(anchorBtn, `
+  openContextMenu(anchorBtn, html`
     <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="subfolder">
       <i data-lucide="folder-plus" aria-hidden="true"></i><span>${t('documents.newSubfolder')}</span>
     </button>
@@ -174,29 +175,32 @@ function folderDeleteChoice(folder: DocumentFolder, impact: FolderDeleteImpact):
     openSharedModal({
       title: t('documents.deleteFolderConfirm', { name: folder.name }),
       size: 'sm',
-      content: `
-        <p class="modal-confirm__detail">${esc(t('documents.deleteFolderImpact', {
+      mount(body: HTMLElement) {
+        draw(body, html`
+        <p class="modal-confirm__detail">${t('documents.deleteFolderImpact', {
           documents,
           folders: descendants,
-        }))}</p>
-        ${linkedRecords ? `
+        })}</p>
+        ${linkedRecords ? html`
           <p class="modal-confirm__detail">
-            ${esc(t('documents.deleteFolderLinkedRecords'))}<br>${esc(linkedRecords)}
-          </p>` : ''}
-        ${impact.can_delete_documents ? '' : `
+            ${t('documents.deleteFolderLinkedRecords')}<br>${linkedRecords}
+          </p>` : nothing}
+        ${impact.can_delete_documents ? nothing : html`
           <p class="modal-confirm__detail" id="documents-folder-delete-unavailable">
-            ${esc(t('documents.deleteFolderDocumentsUnavailable'))}
+            ${t('documents.deleteFolderDocumentsUnavailable')}
           </p>`}
         <div class="modal-actions modal-actions--stack">
           <button type="button" class="btn btn--primary" id="documents-folder-delete-unfile">
-            ${esc(t('documents.deleteFolderKeepDocuments', { count: documents }))}
+            ${t('documents.deleteFolderKeepDocuments', { count: documents })}
           </button>
           <button type="button" class="btn btn--danger" id="documents-folder-delete-documents"
-                  ${impact.can_delete_documents ? '' : 'disabled aria-describedby="documents-folder-delete-unavailable"'}>
-            ${esc(t('documents.deleteFolderWithDocuments', { count: documents }))}
+                  ?disabled=${!impact.can_delete_documents}
+                  aria-describedby=${impact.can_delete_documents ? nothing : 'documents-folder-delete-unavailable'}>
+            ${t('documents.deleteFolderWithDocuments', { count: documents })}
           </button>
-          <button type="button" class="btn btn--secondary" id="documents-folder-delete-cancel">${esc(t('common.cancel'))}</button>
-        </div>`,
+          <button type="button" class="btn btn--secondary" id="documents-folder-delete-cancel">${t('common.cancel')}</button>
+        </div>`);
+      },
       onClose: () => finish(null),
       onSave(panel) {
         panel.querySelector('#documents-folder-delete-unfile')?.addEventListener('click', () => finish('unfile'));

@@ -7,6 +7,8 @@ import { t } from '/i18n.js';
 import { stagger } from '/utils/ux.js';
 import { redrawList } from '/utils/list-motion.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { mountEmptyState, mountSearchEmpty } from '/utils/empty-state.js';
 import { repairRovingStops, wireRovingToolbars } from '/utils/roving-toolbar.js';
 import { matchesDocumentQuery } from '/utils/document-facets.js';
@@ -50,8 +52,7 @@ export function showDocumentsLoading(): void {
   if (!list) return;
   list.className = listClasses();
   list.setAttribute('aria-busy', 'true');
-  list.replaceChildren();
-  list.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 6, lines: 2 }));
+  draw(list, html`${foreign(renderSkeletonList({ rows: 6, lines: 2 }))}`);
 }
 
 function hasActiveFilter(): boolean {
@@ -239,8 +240,7 @@ function drawDocuments(): void {
     renderEmptyState(list);
     return;
   }
-  list.replaceChildren();
-  list.insertAdjacentHTML('beforeend', docs.map((doc) => state.view === 'list' ? renderListItem(doc) : renderGridCard(doc)).join(''));
+  draw(list, html`${docs.map((doc) => state.view === 'list' ? renderListItem(doc) : renderGridCard(doc))}`);
   if (window.lucide) lucide.createIcons({ el: list });
   wireRovingToolbars(list);
   repairRovingStops(list);

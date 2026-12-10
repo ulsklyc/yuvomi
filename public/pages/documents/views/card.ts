@@ -5,6 +5,8 @@
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.js';
 // Im Solo-Haushalt hat „Wer darf das sehen" genau eine Antwort - gefragt wird
 // dann nicht (utils/household.js). Das Feld bleibt im DOM und behaelt seinen
@@ -24,7 +26,7 @@ import type { FamilyDocument } from '../types.ts';
 
 // `showSize` aus, wenn die Ansicht die Größe bereits in einer eigenen Spalte
 // führt (Listenzeile) — sonst stünde sie doppelt in derselben Zeile.
-function renderMeta(doc: FamilyDocument, { showSize = true, stats = '' }: { showSize?: boolean; stats?: string } = {}): string {
+function renderMeta(doc: FamilyDocument, { showSize = true, stats = nothing }: { showSize?: boolean; stats?: Markup } = {}): Markup {
   const labels = categoryLabels();
   const categoryLabel = labels[doc.category as string] || doc.category;
   // Der Ordner-Chip entfaellt, wenn der Ordner die Kategorie wiederholt, und im
@@ -37,15 +39,16 @@ function renderMeta(doc: FamilyDocument, { showSize = true, stats = '' }: { show
   // Reihenfolge ist damit die Rangfolge: Ablauf, Art, Ablageort, Sichtbarkeit -
   // letztere nur, wenn sie vom Standard abweicht (showsVisibility). Die Person
   // (#1705) folgt dem Ablauf: "Reisepass, John" ist die Angabe, die Zeilen trennt.
-  return `
-    ${expiryChipHtml(doc)}
-    ${subjectMetaHtml(doc)}
+  // Bruecke bis Dokumente 2c-2: subjectMetaHtml ist noch der String, den der Betrachter einsetzt.
+  return html`
+    ${expiryChipMarkup(doc)}
+    ${foreign(subjectMetaHtml(doc))}
     ${stats}
     <span><i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'folder'}" aria-hidden="true"></i>${categoryLabel}</span>
-    ${folderChip ? `<span><i data-lucide="folder" aria-hidden="true"></i>${esc(doc.folder_name)}</span>` : ''}
-    ${hidesPrivacyControls('documents') || !showsVisibility(doc.visibility) ? '' : `<span><i data-lucide="${doc.visibility === 'private' ? 'lock' : 'user-check'}" aria-hidden="true"></i>${t(`documents.visibility.${doc.visibility}`)}</span>`}
-    ${showSize ? `<span>${formatFileSize(doc.file_size)}</span>` : ''}
-    ${storageBadgeHtml(doc)}
+    ${folderChip ? html`<span><i data-lucide="folder" aria-hidden="true"></i>${doc.folder_name}</span>` : nothing}
+    ${hidesPrivacyControls('documents') || !showsVisibility(doc.visibility) ? nothing : html`<span><i data-lucide="${doc.visibility === 'private' ? 'lock' : 'user-check'}" aria-hidden="true"></i>${t(`documents.visibility.${doc.visibility}`)}</span>`}
+    ${showSize ? html`<span>${formatFileSize(doc.file_size)}</span>` : nothing}
+    ${storageBadgeMarkup(doc)}
   `;
 }
 
@@ -63,22 +66,19 @@ function docSupportsThumbnail(doc: FamilyDocument): boolean {
 // das Glyph stehen (Fallback auf die bisherige Darstellung). Lokale Bilder und
 // PDFs bringen ihr Bild erst mit wireLocalThumbs() - hier steht nur die Glyphe,
 // die es verdecken kann.
-function renderDocIconSlot(doc: FamilyDocument): string {
-  const icon = `<i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'file'}" aria-hidden="true"></i>`;
+function renderDocIconSlot(doc: FamilyDocument): Markup {
+  const icon = html`<i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'file'}" aria-hidden="true"></i>`;
   const dms = docSupportsThumbnail(doc);
   if (!dms && !documentThumbKind(doc)) return icon;
-  const glyph = `<span class="document-thumb__glyph" data-thumb-icon>${icon}</span>`;
+  const glyph = html`<span class="document-thumb__glyph" data-thumb-icon>${icon}</span>`;
   if (!dms) return glyph;
-  return glyph
-    + `<img class="document-thumb__img" data-thumb="clickable" src="/api/v1/documents/${doc.id}/thumbnail"`
-    + ` alt="" loading="lazy" width="42" height="42" hidden>`;
+  return html`${glyph}<img class="document-thumb__img" data-thumb="clickable" src="/api/v1/documents/${doc.id}/thumbnail" alt="" loading="lazy" width="42" height="42" hidden>`;
 }
 
 /* Der Rahmen eines Vorschaubilds, in Zeile (42px-Kachel) und Karte (grosse
  * Flaeche oben). `data-local-thumb` meldet ihn bei wireLocalThumbs() an. */
-function renderThumbSlot(doc: FamilyDocument, className: string): string {
-  const local = documentThumbKind(doc) ? ' data-local-thumb' : '';
-  return `<div class="${className} document-thumb"${local}>${renderDocIconSlot(doc)}</div>`;
+function renderThumbSlot(doc: FamilyDocument, className: string): Markup {
+  return html`<div class="${className} document-thumb" ?data-local-thumb=${Boolean(documentThumbKind(doc))}>${renderDocIconSlot(doc)}</div>`;
 }
 
 /* IN DER LISTE STEHT DAS KATEGORIE-GLYPH, KEINE VORSCHAU (R18, 2026-10-07).
@@ -87,8 +87,8 @@ function renderThumbSlot(doc: FamilyDocument, className: string): string {
  * der Liste liest man am Zeichen, WAS es ist (Medizin, Schule, Finanzen) -
  * das Bild gehoert der Rasteransicht und dem Betrachter. Die Zeile laedt
  * damit auch keine Vorschauen mehr. */
-function renderRowGlyph(doc: FamilyDocument): string {
-  return `<div class="document-row__icon"><i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'file'}" aria-hidden="true"></i></div>`;
+function renderRowGlyph(doc: FamilyDocument): Markup {
+  return html`<div class="document-row__icon"><i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'file'}" aria-hidden="true"></i></div>`;
 }
 
 /* HANDSCHRIFT DES MODULS (Critique 2026-09-25, Entscheidung 2): ein lokales
@@ -205,12 +205,12 @@ export function uploadTargetIcon(backend: string | null | undefined): string {
  * der Chip die Kurzform ("Abgelaufen", "Noch 5 Tage"); die Langform bleibt
  * fuer Screenreader im Text und fuer den Zeiger im title (documents.css,
  * .doc-badge__full). */
-function expiryChipHtml(doc: FamilyDocument): string {
+function expiryChipMarkup(doc: FamilyDocument): Markup {
   const spec = expiryChipSpec(expiryStatusOf(doc));
-  if (!spec) return '';
-  const full = esc(t(spec.key, spec.params));
-  const short = esc(t(spec.shortKey, spec.params));
-  return `<span class="doc-badge doc-badge--${spec.tone}" title="${full}"><i data-lucide="calendar-clock" aria-hidden="true"></i><span class="doc-badge__full">${full}</span><span class="doc-badge__short" aria-hidden="true">${short}</span></span>`;
+  if (!spec) return nothing;
+  const full = t(spec.key, spec.params);
+  const short = t(spec.shortKey, spec.params);
+  return html`<span class="doc-badge doc-badge--${spec.tone}" title="${full}"><i data-lucide="calendar-clock" aria-hidden="true"></i><span class="doc-badge__full">${full}</span><span class="doc-badge__short" aria-hidden="true">${short}</span></span>`;
 }
 
 /**
@@ -258,27 +258,27 @@ export function subjectMetaHtml(doc: FamilyDocument | null | undefined): string 
  * geht. Jetzt teilen sich alle Orte eine neutrale Kapsel und unterscheiden
  * sich an Glyphe und Text. Farbe behaelt nur, was einen Zustand meldet: "DMS
  * nicht verfuegbar" in Gefahr-Ton. */
-function storageBadgeHtml(doc: FamilyDocument): string {
+function storageBadgeMarkup(doc: FamilyDocument): Markup {
   const backend = documentStorageBackend(doc);
   if (backend === 'webdav') {
-    return `<span class="doc-badge doc-badge--webdav"><i data-lucide="server" aria-hidden="true"></i>${t('documents.storageWebdav')}</span>`;
+    return html`<span class="doc-badge doc-badge--webdav"><i data-lucide="server" aria-hidden="true"></i>${t('documents.storageWebdav')}</span>`;
   }
   if (backend === 'google_drive') {
-    return `<span class="doc-badge doc-badge--google-drive"><i data-lucide="cloud" aria-hidden="true"></i>${t('documents.storageGoogleDrive')}</span>`;
+    return html`<span class="doc-badge doc-badge--google-drive"><i data-lucide="cloud" aria-hidden="true"></i>${t('documents.storageGoogleDrive')}</span>`;
   }
   if (backend === 'dms' && !doc.dms_account_id) {
-    return `<span class="doc-badge doc-badge--unavailable"><i data-lucide="unplug" aria-hidden="true"></i>${t('documents.storageDmsUnavailable')}</span>`;
+    return html`<span class="doc-badge doc-badge--unavailable"><i data-lucide="unplug" aria-hidden="true"></i>${t('documents.storageDmsUnavailable')}</span>`;
   }
   if (backend === 'dms') {
-    return `<span class="doc-badge doc-badge--dms"><i data-lucide="archive" aria-hidden="true"></i>${t('documents.storageDms')}</span>`;
+    return html`<span class="doc-badge doc-badge--dms"><i data-lucide="archive" aria-hidden="true"></i>${t('documents.storageDms')}</span>`;
   }
   // Folder-backed local documents carry a storage_key; they are a non-default
   // target and earn a badge. The in-DB BLOB default (no key) stays badge-less so
   // a badge remains a meaningful signal.
   if (backend === 'local' && doc.storage_key) {
-    return `<span class="doc-badge doc-badge--folder"><i data-lucide="hard-drive" aria-hidden="true"></i>${t('documents.storageLocalFolder')}</span>`;
+    return html`<span class="doc-badge doc-badge--folder"><i data-lucide="hard-drive" aria-hidden="true"></i>${t('documents.storageLocalFolder')}</span>`;
   }
-  return '';
+  return nothing;
 }
 
 // Zwei Primäraktionen (Ansehen/Download) bleiben in der Zeile; alles Weitere
@@ -298,21 +298,22 @@ function storageBadgeHtml(doc: FamilyDocument): string {
 // angelegt hat, oder von einem Admin (mayManage). Fuer alle anderen - `read`
 // aufs Modul oder ein fremdes Dokument - gibt es ihn nicht; Ansehen und
 // Herunterladen sind Lesen und bleiben.
-export function renderActions(doc: FamilyDocument): string {
-  return `
-    ${rowActionHtml({ icon: 'eye', action: 'view', label: t('documents.viewNamed', { name: doc.name }), attrs: { 'data-id': doc.id, tabindex: '0', title: t('documents.viewAction') } })}
-    ${rowActionHtml({ icon: 'download', href: `/api/v1/documents/${doc.id}/download`, label: t('documents.downloadNamed', { name: doc.name }), attrs: { download: true, tabindex: '-1', title: t('documents.downloadAction') } })}
-    ${mayManage(doc) ? rowActionHtml({ icon: 'ellipsis', action: 'menu', label: t('common.moreActionsNamed', { name: doc.name }), attrs: { 'data-id': doc.id, tabindex: '-1', title: t('nav.more'), 'aria-haspopup': 'menu', 'aria-expanded': 'false' } }) : ''}
+export function renderActions(doc: FamilyDocument): Markup {
+  return html`
+    ${foreign(rowActionHtml({ icon: 'eye', action: 'view', label: t('documents.viewNamed', { name: doc.name }), attrs: { 'data-id': doc.id, tabindex: '0', title: t('documents.viewAction') } }))}
+    ${foreign(rowActionHtml({ icon: 'download', href: `/api/v1/documents/${doc.id}/download`, label: t('documents.downloadNamed', { name: doc.name }), attrs: { download: true, tabindex: '-1', title: t('documents.downloadAction') } }))}
+    ${mayManage(doc) ? foreign(rowActionHtml({ icon: 'ellipsis', action: 'menu', label: t('common.moreActionsNamed', { name: doc.name }), attrs: { 'data-id': doc.id, tabindex: '-1', title: t('nav.more'), 'aria-haspopup': 'menu', 'aria-expanded': 'false' } })) : nothing}
   `;
 }
 
 /**
- * Kennzeichen einer Aktionsleiste OHNE Kebab. Die kompakte Zeile unter 30rem
- * behaelt damit ihr Auge: dort raeumt documents.css es sonst weg, weil das
- * Menue „Ansehen" fuehrt - ohne Menue waere die Zeile fuer die Tastatur zu.
+ * Die Aktionsleiste einer Karte oder Zeile. `data-read-bar` kennzeichnet eine
+ * Leiste OHNE Kebab. Die kompakte Zeile unter 30rem behaelt damit ihr Auge:
+ * dort raeumt documents.css es sonst weg, weil das Menue „Ansehen" fuehrt -
+ * ohne Menue waere die Zeile fuer die Tastatur zu.
  */
-function readBarAttr(doc: FamilyDocument): string {
-  return mayManage(doc) ? '' : ' data-read-bar';
+function actionBar(doc: FamilyDocument, className: string): Markup {
+  return html`<div class="${className}" role="toolbar" aria-label="${t('documents.actionsFor', { name: doc.name })}" ?data-read-bar=${!mayManage(doc)}>${renderActions(doc)}</div>`;
 }
 
 // Auswahlkreis im Icon-Slot: im Auswahlmodus ersetzt er die Einzelaktionen,
@@ -323,15 +324,15 @@ function readBarAttr(doc: FamilyDocument): string {
 // getoenten Kachel - die einzige ungestaltete Auswahl neben den Kontakten.
 // Ein Knopf mit `aria-pressed` und dem Dokumentnamen im Label; der Tipp
 // laeuft wie jeder Tipp auf die Karte durch `handleDocumentAction`.
-export function renderSelectBox(doc: FamilyDocument): string {
+export function renderSelectBox(doc: FamilyDocument): Markup {
   // Auswaehlen heisst hier: gleich verschieben, archivieren oder loeschen. Ein
   // Dokument, das diese Person nicht verwalten darf, traegt keinen Kreis.
-  if (!state.selectMode || !mayManage(doc)) return '';
+  if (!state.selectMode || !mayManage(doc)) return nothing;
   const on = state.selected.has(doc.id);
-  return `
+  return html`
     <button type="button" class="select-circle${on ? ' select-circle--on' : ''}"
             data-select-id="${doc.id}" aria-pressed="${on}"
-            aria-label="${esc(t('documents.selectDocument', { name: doc.name }))}">
+            aria-label="${t('documents.selectDocument', { name: doc.name })}">
       <i data-lucide="check" class="select-circle__check" aria-hidden="true"></i>
     </button>`;
 }
@@ -345,19 +346,19 @@ export function renderSelectBox(doc: FamilyDocument): string {
  * Leerraum dafuer. Die Beschreibung steht, wenn es eine gibt. Das Datum steht
  * links neben der Leiste, solange die Karte breit genug ist (documents.css,
  * .document-card__foot). */
-export function renderGridCard(doc: FamilyDocument): string {
+export function renderGridCard(doc: FamilyDocument): Markup {
   const selected = state.selectMode && state.selected.has(doc.id);
-  return `
+  return html`
     <article class="document-card${selected ? ' is-selected' : ''}" data-id="${doc.id}">
       ${renderThumbSlot(doc, 'document-card__media')}
       <div class="document-card__body">
-        <h2 class="document-card__title" title="${esc(doc.name)}">${esc(doc.name)}</h2>
-        ${doc.description ? `<p class="document-card__description">${esc(doc.description)}</p>` : ''}
+        <h2 class="document-card__title" title="${doc.name}">${doc.name}</h2>
+        ${doc.description ? html`<p class="document-card__description">${doc.description}</p>` : nothing}
         <div class="document-card__meta">${renderMeta(doc)}</div>
       </div>
       <div class="document-card__foot">
         <span class="document-card__date">${dateText(doc.updated_at)}</span>
-        ${state.selectMode ? renderSelectBox(doc) : `<div class="document-card__actions" role="toolbar" aria-label="${esc(t('documents.actionsFor', { name: doc.name }))}"${readBarAttr(doc)}>${renderActions(doc)}</div>`}
+        ${state.selectMode ? renderSelectBox(doc) : actionBar(doc, 'document-card__actions')}
       </div>
     </article>
   `;
@@ -366,27 +367,27 @@ export function renderGridCard(doc: FamilyDocument): string {
 // Die Zeile trägt bewusst mehr als die Karte: Datum und Größe stehen als eigene
 // Spalten rechts. Vorher zeigte die Listenansicht kein Datum — der Wechsel von
 // Raster auf Liste nahm Information weg, statt Dichte zu gewinnen.
-export function renderListItem(doc: FamilyDocument): string {
+export function renderListItem(doc: FamilyDocument): Markup {
   const selected = state.selectMode && state.selected.has(doc.id);
-  return `
+  return html`
     <article class="list-row document-row${selected ? ' is-selected' : ''}" data-id="${doc.id}">
       ${state.selectMode && mayManage(doc) ? renderSelectBox(doc) : renderRowGlyph(doc)}
       <div class="list-row__main document-row__body">
-        <h2 class="list-row__name document-row__title">${esc(doc.name)}</h2>
+        <h2 class="list-row__name document-row__title">${doc.name}</h2>
         ${/* DATUM UND GROESSE AUCH SCHMAL (R22, D11): unter 30rem faellt die
              Spalte rechts (documents.css), und die Zeile trug nur noch
              Kategorie und Ordner. Dieselben zwei Angaben stehen dann in der
              Metazeile hinter dem Ablauf und VOR der Kategorie: die nennt das
              Zeichen am Zeilenanfang schon, sie darf als Erste weichen (bei
              "Versicherung" fiel sonst das Datum aus der Zeile). Breit ist
-             diese Fassung aus dem Baum. */ ''}
-        <div class="list-row__meta document-row__meta">${renderMeta(doc, { showSize: false, stats: `<span class="document-row__meta-stats">${dateText(doc.updated_at)} · ${formatFileSize(doc.file_size)}</span>` })}</div>
+             diese Fassung aus dem Baum. */ nothing}
+        <div class="list-row__meta document-row__meta">${renderMeta(doc, { showSize: false, stats: html`<span class="document-row__meta-stats">${dateText(doc.updated_at)} · ${formatFileSize(doc.file_size)}</span>` })}</div>
       </div>
       <div class="document-row__stats">
         <span class="document-row__date">${dateText(doc.updated_at)}</span>
         <span class="document-row__size">${formatFileSize(doc.file_size)}</span>
       </div>
-      ${state.selectMode ? '' : `<div class="document-row__actions" role="toolbar" aria-label="${esc(t('documents.actionsFor', { name: doc.name }))}"${readBarAttr(doc)}>${renderActions(doc)}</div>`}
+      ${state.selectMode ? nothing : actionBar(doc, 'document-row__actions')}
     </article>
   `;
 }

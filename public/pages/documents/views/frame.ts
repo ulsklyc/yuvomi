@@ -3,7 +3,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { folderPath } from '/shared/folder-tree.js';
 import { firstRovingStop, repairRovingStops } from '/utils/roving-toolbar.js';
 import { docState, docHooks, state } from '../state.ts';
@@ -45,17 +46,17 @@ function renderBreadcrumb(): void {
   host.replaceChildren();
   if (!chain.length) return;
 
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     <button type="button" class="documents-breadcrumb__crumb" data-folder-select="">
-      ${esc(t('documents.allDocuments'))}
+      ${t('documents.allDocuments')}
     </button>
     ${chain.map((folder, i) => {
     const last = i === chain.length - 1;
-    const sep = '<span class="documents-breadcrumb__sep" aria-hidden="true">/</span>';
-    return sep + (last
-      ? `<span class="documents-breadcrumb__crumb documents-breadcrumb__crumb--current" aria-current="page">${esc(folder.name)}</span>`
-      : `<button type="button" class="documents-breadcrumb__crumb" data-folder-select="${folder.id}">${esc(folder.name)}</button>`);
-  }).join('')}`);
+    const sep = html`<span class="documents-breadcrumb__sep" aria-hidden="true">/</span>`;
+    return html`${sep}${last
+      ? html`<span class="documents-breadcrumb__crumb documents-breadcrumb__crumb--current" aria-current="page">${folder.name}</span>`
+      : html`<button type="button" class="documents-breadcrumb__crumb" data-folder-select="${folder.id}">${folder.name}</button>`}`;
+  })}`);
 }
 
 /**

@@ -45,6 +45,7 @@ process.env.DOCUMENT_STORAGE_LOCAL_PATH = storageRoot;
 
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
 const { installMiniDom } = await import('./mini-dom.js');
+const { litDocument, nodesMarkup } = await import('./lit-markup.js');
 installMiniDom();
 const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
@@ -538,7 +539,10 @@ function feld(werte, selector) {
     value: typeof wert === 'string' ? wert : '', files: Array.isArray(wert) ? wert : [],
     disabled: false, hidden: false, textContent: '', html: null, focused: 0, dataset: {},
     focus() { this.focused += 1; },
-    replaceChildren() { this.html = ''; },
+    // Gezeichnet (lit, utils/lit-draw.ts) wie als String (insertAdjacentHTML): `html` merkt das Markup.
+    ownerDocument: litDocument,
+    /** @param {unknown[]} nodes */
+    replaceChildren(...nodes) { this.html = nodesMarkup(nodes); },
     insertAdjacentHTML(_where, html) { this.html = (this.html ?? '') + html; },
     addEventListener() {}, setAttribute() {}, removeAttribute() {},
     querySelector: () => null, querySelectorAll: () => [],
@@ -637,6 +641,7 @@ test('Seite: neuer Ordner - der Fall steht im Formular, der gewaehlte Elternordn
     if (refilled) {
       assert.equal(parent.value, '', 'die Auswahl steht auf der obersten Ebene');
       assert.equal(parent.focused, 1, 'und traegt den Fokus');
+      assert.match(parent.html ?? '', /^<option value(="")?>documents\.folderRootLevel<\/option>/, 'zuerst die oberste Ebene, mit ihrem Namen');
       assert.match(parent.html ?? '', /Auto/, 'die aktuellen Ordner stehen zur Wahl');
       assert.doesNotMatch(parent.html ?? '', /Wohnung/, 'der geloeschte nicht mehr');
     }
@@ -796,6 +801,7 @@ test('Seite: Dokument speichern in einen Ordner, den es nicht mehr gibt - der Di
   const select = form.querySelector('#document-folder');
   assert.equal(select.value, '');
   assert.equal(select.focused, 1);
+  assert.match(select.html ?? '', /^<option value(="")?>documents\.noFolder<\/option>/, 'zuerst "kein Ordner", mit seinem Namen');
   assert.match(select.html ?? '', /Auto/);
   assert.doesNotMatch(select.html ?? '', /Wohnung/);
 });

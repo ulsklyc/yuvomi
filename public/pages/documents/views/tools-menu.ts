@@ -3,7 +3,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import type { Markup } from '/utils/lit-draw.ts';
 import { foldSearchItem, installPopoverMenus } from '/utils/popover-menu.js';
 import { defaultSortDirection } from '/utils/document-facets.js';
 import { docState, docHooks, state, SORTS } from '../state.ts';
@@ -26,7 +27,7 @@ import { renderDocuments } from './list.ts';
  * etwas anderes ist als "Name" - der alte Zusatz "(A-Z)" war damit eine
  * Falschauskunft und ist aus dem Label gewichen.
  */
-export function documentsToolsMenuHtml(): string {
+export function documentsToolsMenuMarkup(): Markup {
   const label = t('documents.toolsMenuLabel');
   const sortLabels: Record<string, string> = {
     updated: t('documents.sortUpdated'),
@@ -34,28 +35,28 @@ export function documentsToolsMenuHtml(): string {
     size: t('documents.sortSize'),
     expiring: t('documents.sortExpiring'),
   };
-  const check = (on: boolean) => `<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
+  const check = (on: boolean) => html`<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
   const directions = [
     ['asc', t('documents.sortAscending'), 'arrow-up-narrow-wide'],
     ['desc', t('documents.sortDescending'), 'arrow-down-wide-narrow'],
   ];
-  return `
+  return html`
     <button type="button" class="documents-local-only btn btn--secondary btn--icon page-tools-btn documents-tools-btn popover-menu__trigger"
             popovertarget="documents-tools-menu" aria-haspopup="menu" aria-expanded="false"
-            aria-label="${esc(label)}" title="${esc(label)}">
+            aria-label="${label}" title="${label}">
       ${/* EIN ZEICHEN FUER DAS MENUE DES KOPFS (R24, G4-Quer-P2-1): die
            Ellipse wie in jedem anderen Modul. Die Pfeile nannten nur einen der
            drei Inhalte (Ansicht, Sortierung, Auswahl) und standen am selben
-           Platz wie das „..." von Inventar und Kontakten. */ ''}
+           Platz wie das „..." von Inventar und Kontakten. */ nothing}
       <i data-lucide="ellipsis" class="icon-md" aria-hidden="true"></i>
     </button>
-    <div class="popover-menu documents-tools-menu" id="documents-tools-menu" popover role="menu" aria-label="${esc(label)}">
+    <div class="popover-menu documents-tools-menu" id="documents-tools-menu" popover role="menu" aria-label="${label}">
       ${/* DIE LUPE UNTER 390px (#2443): dieses Menue ist von Hand gebaut, der
-           Eintrag kommt trotzdem aus dem Baustein. */ ''}
+           Eintrag kommt trotzdem aus dem Baustein. */ nothing}
       ${(() => {
         const fold = foldSearchItem({ input: 'documents-search', label: t('documents.searchPlaceholder') });
-        return `<button type="button" role="menuitem" class="popover-menu__item" data-action="${fold.action}" data-fold-search="${fold.attrs['data-fold-search']}">
-          <i data-lucide="${fold.icon}" class="icon-md" aria-hidden="true"></i><span>${esc(fold.label)}</span>
+        return html`<button type="button" role="menuitem" class="popover-menu__item" data-action="${fold.action}" data-fold-search="${fold.attrs['data-fold-search']}">
+          <i data-lucide="${fold.icon}" class="icon-md" aria-hidden="true"></i><span>${fold.label}</span>
         </button>`;
       })()}
       ${/* ANSICHT IM MENUE, NUR UNTER 768px (R16, Kopfregel mobil 1a). Der
@@ -63,55 +64,55 @@ export function documentsToolsMenuHtml(): string {
            Werkzeugzeile; als Einfachauswahl im Menue (wie die Ansichtswahl
            des Kalenders) bleiben Lupe und Menue uebrig, und die stehen in
            der Titelzeile. documents.css blendet je Breite EINEN der beiden
-           Wege aus. */ ''}
+           Wege aus. */ nothing}
       <div class="popover-menu__group documents-tools-menu__view" role="group" aria-labelledby="documents-tools-view-label">
-        <div class="popover-menu__label" id="documents-tools-view-label">${esc(t('documents.viewToggle'))}</div>
+        <div class="popover-menu__label" id="documents-tools-view-label">${t('documents.viewToggle')}</div>
         ${[['grid', t('documents.gridView'), 'layout-grid'], ['list', t('documents.listView'), 'list']].map(([view, text, icon]) => {
           const on = state.view === view;
-          return `
+          return html`
         <button type="button" role="menuitemradio" aria-checked="${on}" class="popover-menu__item" data-view-choice="${view}">
-          ${check(on)}<span>${esc(text)}</span><i data-lucide="${icon}" class="icon-md popover-menu__item-trail" aria-hidden="true"></i>
+          ${check(on)}<span>${text}</span><i data-lucide="${icon}" class="icon-md popover-menu__item-trail" aria-hidden="true"></i>
         </button>`;
-        }).join('')}
+        })}
       </div>
       <div class="popover-menu__separator documents-tools-menu__view" role="separator"></div>
       <div class="popover-menu__group" role="group" aria-labelledby="documents-tools-sort-label">
-        <div class="popover-menu__label" id="documents-tools-sort-label">${esc(t('documents.sortLabel'))}</div>
+        <div class="popover-menu__label" id="documents-tools-sort-label">${t('documents.sortLabel')}</div>
         ${SORTS.map((sort) => {
           const on = state.sort === sort;
-          return `
+          return html`
         <button type="button" role="menuitemradio" aria-checked="${on}" class="popover-menu__item" data-sort="${sort}">
-          ${check(on)}<span>${esc(sortLabels[sort])}</span>
+          ${check(on)}<span>${sortLabels[sort]}</span>
         </button>`;
-        }).join('')}
+        })}
       </div>
       <div class="popover-menu__separator" role="separator"></div>
       <div class="popover-menu__group" role="group" aria-labelledby="documents-tools-direction-label">
-        <div class="popover-menu__label" id="documents-tools-direction-label">${esc(t('documents.sortDirectionLabel'))}</div>
+        <div class="popover-menu__label" id="documents-tools-direction-label">${t('documents.sortDirectionLabel')}</div>
         ${directions.map(([direction, text, icon]) => {
           const on = state.sortDirection === direction;
-          return `
+          return html`
         <button type="button" role="menuitemradio" aria-checked="${on}" class="popover-menu__item" data-sort-direction="${direction}">
-          ${check(on)}<span>${esc(text)}</span><i data-lucide="${icon}" class="icon-md popover-menu__item-trail" aria-hidden="true"></i>
+          ${check(on)}<span>${text}</span><i data-lucide="${icon}" class="icon-md popover-menu__item-trail" aria-hidden="true"></i>
         </button>`;
-        }).join('')}
+        })}
       </div>
       ${/* DIE MEHRFACHAUSWAHL IST NUR FUER HANDLUNGEN DA (Verschieben,
            Archivieren, Loeschen) und faellt bei `read` samt Trennlinie weg
            (#1265). Mit Schreibrecht, aber ohne ein eigenes Dokument in der
-           Ansicht blendet syncToolsMenu den Einstieg aus. */ ''}
-      ${readOnly() ? '' : `
+           Ansicht blendet syncToolsMenu den Einstieg aus. */ nothing}
+      ${readOnly() ? nothing : html`
       <div class="popover-menu__separator" role="separator" data-select-separator></div>
       <button type="button" role="menuitem" class="popover-menu__item" data-action="enter-select">
-        <i data-lucide="list-checks" class="icon-md" aria-hidden="true"></i><span>${esc(t('documents.selectLabel'))}</span>
+        <i data-lucide="list-checks" class="icon-md" aria-hidden="true"></i><span>${t('documents.selectLabel')}</span>
       </button>
       ${/* Waehrend der Auswahl: was nicht in die einzeilige Pille passt
-           (syncToolsMenu blendet es ein, wie Ablegen in den Aufgaben). */ ''}
+           (syncToolsMenu blendet es ein, wie Ablegen in den Aufgaben). */ nothing}
       <button type="button" role="menuitem" class="popover-menu__item" data-action="select-all" hidden>
-        <i data-lucide="check-check" class="icon-md" aria-hidden="true"></i><span>${esc(t('documents.selectAll'))}</span>
+        <i data-lucide="check-check" class="icon-md" aria-hidden="true"></i><span>${t('documents.selectAll')}</span>
       </button>
       <button type="button" role="menuitem" class="popover-menu__item" data-action="select-archive" hidden>
-        <i data-lucide="archive" class="icon-md" aria-hidden="true"></i><span>${esc(t('documents.archiveAction'))}</span>
+        <i data-lucide="archive" class="icon-md" aria-hidden="true"></i><span>${t('documents.archiveAction')}</span>
       </button>`}
     </div>`;
 }

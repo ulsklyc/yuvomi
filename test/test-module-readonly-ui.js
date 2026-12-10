@@ -5809,12 +5809,12 @@ test('R8 H14: Dokument-Auswahl ist ein Auswahlkreis mit Objektnamen, keine nativ
   try {
     st.selectMode = true;
     st.selected = new Set([4]);
-    const an = documentsPage.renderSelectBox(/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 4, name: 'Mietvertrag.pdf', created_by: 7 })));
+    const an = markupOf(documentsPage.renderSelectBox(/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 4, name: 'Mietvertrag.pdf', created_by: 7 }))));
     assert.doesNotMatch(an, /type="checkbox"/);
     assert.match(an, /<button type="button" class="select-circle select-circle--on"/);
     assert.match(an, /data-select-id="4" aria-pressed="true"/);
     assert.match(an, /aria-label="documents\.selectDocument\{&quot;name&quot;:&quot;Mietvertrag\.pdf&quot;\}"/);
-    assert.match(documentsPage.renderSelectBox(/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 5, name: 'x', created_by: 7 }))), /aria-pressed="false"/);
+    assert.match(markupOf(documentsPage.renderSelectBox(/** @type {FamilyDocument} */ (/** @type {unknown} */ ({ id: 5, name: 'x', created_by: 7 })))), /aria-pressed="false"/);
 
     documentsPage.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
     const kreis = schalterKnoten({ 'aria-pressed': 'false' });

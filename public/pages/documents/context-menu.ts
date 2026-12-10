@@ -2,6 +2,7 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
+import { draw, type Markup } from '/utils/lit-draw.ts';
 import { docState } from './state.ts';
 
 // --------------------------------------------------------
@@ -18,9 +19,9 @@ export function closeContextMenu(): void {
   try { el.hidePopover(); } catch { /* war schon zu */ }
 }
 
-// `itemsHtml` liefert die <button role="menuitem" data-menu-action="…">-Einträge,
+// `items` liefert die <button role="menuitem" data-menu-action="…">-Einträge,
 // `onAction(action)` wird nach dem Schließen mit dem gewählten Wert aufgerufen.
-export function openContextMenu(anchorBtn: HTMLElement, itemsHtml: string, onAction: (action: string) => void): void {
+export function openContextMenu(anchorBtn: HTMLElement, items: Markup, onAction: (action: string) => void): void {
   closeContextMenu();
   const menu = document.createElement('div');
   // Ohne Popover-API ist das Menue nicht verfuegbar (#2107, docs/installation.md):
@@ -30,16 +31,16 @@ export function openContextMenu(anchorBtn: HTMLElement, itemsHtml: string, onAct
   menu.className = 'documents-context-menu';
   menu.setAttribute('role', 'menu');
   menu.setAttribute('popover', 'auto');
-  menu.insertAdjacentHTML('beforeend', itemsHtml);
+  draw(menu, items);
   document.body.appendChild(menu);
   if (window.lucide) lucide.createIcons({ el: menu });
 
-  const items = () => Array.from(menu.querySelectorAll<HTMLElement>('[data-menu-action]'));
+  const menuItems = () => Array.from(menu.querySelectorAll<HTMLElement>('[data-menu-action]'));
 
   menu.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
     e.preventDefault();
-    const list = items();
+    const list = menuItems();
     if (!list.length) return;
     const current = list.indexOf(document.activeElement as HTMLElement);
     let next: number;
@@ -84,7 +85,7 @@ export function openContextMenu(anchorBtn: HTMLElement, itemsHtml: string, onAct
   docState._contextMenu = { el: menu, anchorBtn };
   window.addEventListener('resize', closeContextMenu, true);
   window.addEventListener('scroll', closeContextMenu, true);
-  items()[0]?.focus();
+  menuItems()[0]?.focus();
 }
 
 // Rechtsbündig unter dem Auslöser, mit Kipp-Logik nach oben und Rand-Klemmung,
