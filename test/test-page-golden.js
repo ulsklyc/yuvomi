@@ -655,6 +655,34 @@ test('normaliser: a measured custom property is masked, a fixed length is not', 
   }
 });
 
+test('normaliser: the detail popover\'s placement is masked, a plain element\'s is not', async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const [popover, title, plain] = /** @type {[string, string, string]} */ (await page.evaluate(`(() => {
+      const serialize = ${serializeDocument.toString()};
+      const root = document.getElementById('component-root');
+      const draw = (className) => {
+        root.replaceChildren();
+        const el = document.createElement('div');
+        el.className = className;
+        el.setAttribute('style', 'top: 714.969px; left: 8px; transform-origin: 0px 100%');
+        root.append(el);
+        return serialize();
+      };
+      return [draw('detail-popover'), draw('detail-popover__title'), draw('meal-card')];
+    })()`));
+    assert.match(popover, /style="top: measured; left: measured; transform-origin: measured 100%;"/);
+    assert.match(title, /style="top: 714\.969px; left: 8px; transform-origin: 0px 100%;"/, 'only the popover itself, not its parts');
+    assert.match(plain, /style="top: 714\.969px; left: 8px; transform-origin: 0px 100%;"/);
+  } finally {
+    await context.close();
+  }
+});
+
 test('normaliser: a different text on one side is a different master', async () => {
   const [asString, withLit] = await drawBothWays({ litText: 'Bread' });
   assert.notEqual(withLit, asString);

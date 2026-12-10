@@ -57,9 +57,10 @@
  *     measurements there (text widths), which follow the machine's fonts -
  *     macOS and the Linux runner differ by 1.6 px on the same flag. A fixed
  *     length (`width: 28px`) stays.
- *   - every px length inside `style` of a popover or a segment indicator as
- *     `measured`: the page places them from the box of another element
- *     (`left`, `top`, `transform-origin`, `transform`), and without the app's
+ *   - every px length inside `style` of a popover, the detail view's popover
+ *     or a segment indicator as `measured`: the page places them from the
+ *     box of another element (`left`, `top`, `transform-origin`,
+ *     `transform`), and without the app's
  *     sheets that box follows the browser's own form controls, which differ
  *     between macOS and the Linux runner.
  * Event listeners and properties other than these are not in the master.
@@ -122,7 +123,11 @@ export function serializeDocument() {
         // field before the calendar's filter button is 24 px wider on the
         // Linux runner than on macOS. Where they land under the real sheets
         // is the computed-style master's business.
-        if (el.hasAttribute('popover') || el.classList.contains('seg-indicator')) {
+        // The detail view's popover (components/detail-view.js) is one too, without
+        // the attribute: placed above its card, its `top` follows every box above
+        // the card and its own height, and the meal plan's Saturday card landed
+        // 1 px higher on the Linux runner (first CI run of #3197).
+        if (el.hasAttribute('popover') || el.classList.contains('seg-indicator') || el.classList.contains('detail-popover')) {
           value = value.replace(/-?[\d.]+px/g, 'measured');
         }
       }
