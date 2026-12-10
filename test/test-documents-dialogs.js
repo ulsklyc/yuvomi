@@ -743,8 +743,10 @@ test('Betrachter: Teilen holt die Datei beim Oeffnen und gibt den Knopf erst fre
     assert.equal(/** @type {FakeEl} */ (panel.querySelector('#document-viewer-more-menu [data-action="viewer-share"]')).disabled, false, 'der Menue-Eintrag wird mit frei');
     assert.equal(panel.querySelector('.document-viewer__note'), null, 'wo Teilen geht, kein Hinweis');
     btn.click();
+    // Noch im Klick, vor jedem Takt: ein await davor verbraucht auf iOS die
+    // transiente Nutzeraktivierung, und share() wird abgelehnt.
+    assert.equal(browser.shared.length, 1, 'der Klick muendet ohne Umweg in share()');
     await settle();
-    assert.equal(browser.shared.length, 1, 'der Klick muendet in share()');
     const data = /** @type {any} */ (browser.shared[0]);
     assert.equal(data.title, 'Police Hausrat');
     assert.equal(data.files[0].name, 'scan.pdf', 'die Datei traegt ihren Originalnamen');
