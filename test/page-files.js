@@ -177,7 +177,7 @@ export const SPLIT_EXPENSES_PART_ORDER = [
   'views/category-filter.ts', 'views/totals.ts', 'views/expenses.ts', 'recurring-model.ts', 'views/recurring.ts',
   'dialogs/recurring-missed.ts', 'views/activity.ts', 'group-actions.ts', 'dialogs/split-form.ts', 'split-values.ts',
   'dialogs/group-defaults.ts', 'dialogs/member.ts', 'dialogs/group.ts', 'dialogs/expense.ts', 'dialogs/recurring.ts',
-  'dialogs/settlement.ts', 'test-hooks.ts',
+  'dialogs/settlement.ts', 'test-hooks.ts', 'types.ts',
 ];
 
 /**

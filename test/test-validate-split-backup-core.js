@@ -48,7 +48,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 // @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
 import { splitExpensesSource } from './page-files.js';

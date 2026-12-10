@@ -107,7 +107,7 @@ function hauptteil() {
     removeAttribute() {}, replaceChildren() { html = ''; }, insertAdjacentHTML(_p, m) { html += m; },
     querySelector: () => null, querySelectorAll: () => [],
   };
-  split.renderMainForTest({ querySelector: (sel) => (sel === '#split-main' ? main : null) });
+  split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-main' ? main : null) }));
   return html;
 }
 
@@ -159,7 +159,7 @@ function filterBuehne(antwort) {
   const zurueck = gruppe();
   const gets = [];
   const box = { html: '', replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, m) { this.html += m; }, querySelector: () => null };
-  split.setContainerForTest({ querySelector: (sel) => (sel === '#split-expense-list' ? box : null) });
+  split.setContainerForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-expense-list' ? box : null) }));
   globalThis.__apiStub = {
     get: async (path) => {
       gets.push(path);
@@ -240,9 +240,9 @@ test('R24 E12: der Ausgabe-Dialog waehlt aus den Budget-Kategorien, neu "Ohne Ka
     const neu = kategorieWahl(dialogInhalt(() => split.openExpenseModal(null)));
     assert.deepEqual(neu, ['*', 'wohnen_x', 'essen_x', 'reise_x']);
     const bestand = { id: 9, title: 'Faehre', amount: '30.00', currency: 'EUR', payer_id: 1, budget_category: 'reise_x', split_method: 'equal', splits: [], attachments: [] };
-    assert.equal(kategorieWahl(dialogInhalt(() => split.openExpenseModal(bestand))).find((v) => v.startsWith('*')), '*reise_x');
+    assert.equal(kategorieWahl(dialogInhalt(() => split.openExpenseModal(/** @type {any} */ (bestand)))).find((v) => v.startsWith('*')), '*reise_x');
     const geloescht = { ...bestand, budget_category: 'weg_x' };
-    assert.equal(kategorieWahl(dialogInhalt(() => split.openExpenseModal(geloescht))).find((v) => v.startsWith('*')), '*weg_x', 'eine im Budget geloeschte Kategorie bleibt waehlbar statt still zu wechseln');
+    assert.equal(kategorieWahl(dialogInhalt(() => split.openExpenseModal(/** @type {any} */ (geloescht)))).find((v) => v.startsWith('*')), '*weg_x', 'eine im Budget geloeschte Kategorie bleibt waehlbar statt still zu wechseln');
   } finally { zurueck(); }
 });
 
@@ -251,8 +251,8 @@ test('R24 E12: der Serien-Dialog waehlt die Kategorie ebenso', () => {
   try {
     assert.equal(kategorieWahl(dialogInhalt(() => split.openRecurringModal(null))).find((v) => v.startsWith('*')), '*');
     const serie = { id: 4, title: 'Miete', amount: '900.00', currency: 'EUR', payer_id: 1, budget_category: 'wohnen_x', split_method: 'equal', frequency: 'monthly', next_run_date: '2026-11-01', participants: [1, 3], can_edit: true };
-    split.state.recurring = [serie];
-    assert.equal(kategorieWahl(dialogInhalt(() => split.openRecurringModal(serie))).find((v) => v.startsWith('*')), '*wohnen_x');
+    split.state.recurring = [/** @type {any} */ (serie)];
+    assert.equal(kategorieWahl(dialogInhalt(() => split.openRecurringModal(/** @type {any} */ (serie)))).find((v) => v.startsWith('*')), '*wohnen_x');
   } finally { zurueck(); }
 });
 
@@ -268,21 +268,21 @@ test('R24 E12: die Serie sendet ihre Budget-Kategorie, beim Bearbeiten nur, wenn
       querySelectorAll: () => [],
       querySelector: () => null,
     });
-    assert.equal(split.readRecurringForm(form('reise_x')).budget_category, 'reise_x');
-    assert.equal(split.readRecurringForm(form('')).budget_category, null);
-    const gezeigt = split.readRecurringForm(form('wohnen_x'));
+    assert.equal(split.readRecurringForm(/** @type {any} */ (form('reise_x'))).budget_category, 'reise_x');
+    assert.equal(split.readRecurringForm(/** @type {any} */ (form(''))).budget_category, null);
+    const gezeigt = split.readRecurringForm(/** @type {any} */ (form('wohnen_x')));
     const serie = { participants: [] };
-    assert.deepEqual(split.changedRecurringFields(gezeigt, split.readRecurringForm(form('reise_x')), serie), { budget_category: 'reise_x' });
-    assert.deepEqual(split.changedRecurringFields(gezeigt, split.readRecurringForm(form('wohnen_x')), serie), {}, 'unveraendert geht nichts hinaus');
+    assert.deepEqual(split.changedRecurringFields(gezeigt, split.readRecurringForm(/** @type {any} */ (form('reise_x'))), /** @type {any} */ (serie)), { budget_category: 'reise_x' });
+    assert.deepEqual(split.changedRecurringFields(gezeigt, split.readRecurringForm(/** @type {any} */ (form('wohnen_x'))), /** @type {any} */ (serie)), {}, 'unveraendert geht nichts hinaus');
   } finally { globalThis.FormData = vorher; }
 });
 
 test('R24 E12: die Leseansichten nennen die Budget-Kategorie', () => {
   const zurueck = gruppe();
   try {
-    const ausgabe = split.expenseReadSections({ title: 'Faehre', amount: '30.00', currency: 'EUR', budget_category: 'reise_x', splits: [], attachments: [] });
+    const ausgabe = split.expenseReadSections(/** @type {any} */ ({ title: 'Faehre', amount: '30.00', currency: 'EUR', budget_category: 'reise_x', splits: [], attachments: [] }));
     assert.ok(ausgabe.some((s) => s.label === 'splitExpenses.categoryLabel' && s.value === 'Reise' && s.icon === 'tag'));
-    const serie = split.recurringReadSections({ title: 'Miete', amount: '900.00', currency: 'EUR', budget_category: 'wohnen_x', frequency: 'monthly', participants: [] });
+    const serie = split.recurringReadSections(/** @type {any} */ ({ title: 'Miete', amount: '900.00', currency: 'EUR', budget_category: 'wohnen_x', frequency: 'monthly', participants: [] }));
     assert.ok(serie.some((s) => s.label === 'splitExpenses.categoryLabel' && s.value === 'Wohnen'));
   } finally { zurueck(); }
 });
@@ -346,7 +346,7 @@ test('R24 G4-Budget-P1-1: Absenden ohne Beteiligte nennt den Grund an der ersten
   };
   const panel = { querySelector: (sel) => felder[sel] ?? null, querySelectorAll: () => [] };
   try {
-    assert.equal(split.reportSplitProblem(panel), true);
+    assert.equal(split.reportSplitProblem(/** @type {any} */ (panel)), true);
     assert.equal(gemeldet[0]?.input, erste);
     assert.equal(gemeldet[0]?.text, 'splitExpenses.participantsRequired');
   } finally { delete globalThis.__reportFieldError; }
@@ -362,14 +362,14 @@ test('R24 E1: der Tipp auf eine Ausgabe oeffnet das Leseblatt, mit Schreibrecht 
   const klick = { target: { closest: (sel) => (sel === '[data-expenses-more]' ? null : zeile) } };
   try {
     setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
-    split.onExpenseListClick(klick);
+    split.onExpenseListClick(/** @type {any} */ (klick));
     assert.ok(optionen, 'das Leseblatt geht auf');
     assert.equal(editor, null, 'nicht das Formular');
     assert.equal(optionen.title, 'Faehre');
     assert.deepEqual(optionen.actions.map((a) => [a.id, a.variant]), [['split-read-edit', 'primary']]);
     optionen = null;
     split.state.groupStatus = 'archived';
-    split.onExpenseListClick(klick);
+    split.onExpenseListClick(/** @type {any} */ (klick));
     assert.deepEqual(optionen.actions, [], 'im Archiv ohne Fuss');
   } finally { clearPermissions(); delete globalThis.__openDetailView; delete globalThis.__openModal; zurueck(); }
 });
@@ -382,7 +382,7 @@ test('R24 G4-Aufteilung-P2-6: eine eigene Schuld steht EINMAL - als Kennzahl mit
     assert.equal(split.renderBalances(), '', 'keine zweite Zeile mit demselben Satz');
     const glance = { html: '', replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, m) { this.html += m; }, querySelector: () => null, querySelectorAll: () => [] };
     const summary = { html: '', classList: { contains: () => false }, replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, m) { this.html += m; } };
-    split.renderSummaryForTest({ querySelector: (sel) => ({ '#split-glance': glance, '#split-summary': summary }[sel] ?? null) });
+    split.renderSummaryForTest(/** @type {any} */ ({ querySelector: (sel) => ({ '#split-glance': glance, '#split-summary': summary }[sel] ?? null) }));
     assert.match(glance.html, /splitExpenses\.debtYouOwe\{[^}]*Emma[^}]*\}/, 'die Kurzzeile nennt das Gegenueber');
     assert.match(summary.html, /splitExpenses\.debtYouOwe\{[^}]*Emma[^}]*\}/, 'die Karte ebenso');
     // Zwei Schulden: die Liste fuehrt, die Kennzahl bleibt die Richtung.

@@ -8,6 +8,7 @@ import { esc } from '/utils/html.js';
 import { state } from '../state.ts';
 import { defaultSplitValues } from '../split-values.ts';
 import { decimalString, numberValue, percentTotal } from './split-form.ts';
+import type { SplitGroup, SplitPayloadEntry } from '../types.ts';
 
 /**
  * Standard-Aufteilungs-Editor im Gruppen-Modal (#517). Bietet Methode +
@@ -15,12 +16,12 @@ import { decimalString, numberValue, percentTotal } from './split-form.ts';
  * 'exact' ist bewusst nicht wählbar - exakte Beträge hängen vom Ausgabenbetrag
  * ab, ein fixer Default ergibt keinen Sinn. Erst ab zwei Mitgliedern sichtbar.
  */
-export function renderGroupDefaults(group) {
+export function renderGroupDefaults(group: SplitGroup | null): string {
   const members = state.groupMembers.length ? state.groupMembers : state.members;
   if (members.length < 2) return '';
   const method = group?.default_split_method || 'equal';
-  const values = defaultSplitValues(group);
-  const opt = (value, label) => `<option value="${value}" ${value === method ? 'selected' : ''}>${label}</option>`;
+  const values: Record<string, string> = defaultSplitValues(group);
+  const opt = (value: string, label: string) => `<option value="${value}" ${value === method ? 'selected' : ''}>${label}</option>`;
   return `
     <fieldset class="split-defaults">
       <legend>${t('splitExpenses.defaultSplit')}</legend>
@@ -35,7 +36,7 @@ export function renderGroupDefaults(group) {
         return `
         <div class="split-participant-row" data-default-row="${id}">
           <span>${esc(member.display_name)}</span>
-          <input class="form-input split-default-value" name="default_value_${id}" inputmode="decimal" aria-label="${esc(member.display_name)} ${t('splitExpenses.splitValue')}" value="${esc(values[id] ?? '')}">
+          <input class="form-input split-default-value" name="default_value_${id}" inputmode="decimal" aria-label="${esc(member.display_name)} ${t('splitExpenses.splitValue')}" value="${esc(values[String(id)] ?? '')}">
         </div>`;
       }).join('')}
       <p class="form-hint" id="split-default-hint" role="status"></p>
@@ -48,11 +49,11 @@ export function renderGroupDefaults(group) {
  * Gruppe nur, wenn eine percentage-Config ausgefüllt ist, aber nicht 100 ergibt.
  * Leere Werte = keine Vorbelegung (erlaubt).
  */
-export function updateGroupDefaults(panel) {
-  const select = panel.querySelector('[name="default_split_method"]');
+export function updateGroupDefaults(panel: HTMLElement): boolean {
+  const select = panel.querySelector<HTMLSelectElement>('[name="default_split_method"]');
   if (!select) return true;
   const method = select.value;
-  const rows = [...panel.querySelectorAll('.split-default-value')];
+  const rows = [...panel.querySelectorAll<HTMLInputElement>('.split-default-value')];
   rows.forEach((input) => {
     input.hidden = method === 'equal';
     if (method === 'percentage') input.placeholder = '50';
@@ -83,14 +84,14 @@ export function updateGroupDefaults(panel) {
  * Baut aus den Default-Wert-Feldern die default_split_config für die API und
  * entfernt die flachen default_value_*-Felder aus dem Payload.
  */
-export function collectGroupDefaults(form, data) {
-  const method = form.querySelector('[name="default_split_method"]')?.value;
+export function collectGroupDefaults(form: HTMLElement, data: Record<string, unknown>): void {
+  const method = form.querySelector<HTMLSelectElement>('[name="default_split_method"]')?.value;
   Object.keys(data).forEach((key) => { if (key.startsWith('default_value_')) delete data[key]; });
   if (!method) return;
   data.default_split_method = method;
-  const config = [];
+  const config: SplitPayloadEntry[] = [];
   if (method === 'percentage' || method === 'shares') {
-    form.querySelectorAll('.split-default-value').forEach((input) => {
+    form.querySelectorAll<HTMLInputElement>('.split-default-value').forEach((input) => {
       const raw = decimalString(input.value);
       if (!raw) return;
       const uid = Number(input.name.replace('default_value_', ''));

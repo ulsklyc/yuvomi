@@ -16,6 +16,7 @@ import { loadInitial } from './data.ts';
 import { openExpenseModal } from './dialogs/expense.ts';
 import { groupsPanelHeadHtml } from './views/groups.ts';
 import { bindShell, renderAll } from './shell.ts';
+import type { SplitPrefill, SplitRenderOptions } from './types.ts';
 
 // The hooks of state.ts (splitHooks): lower parts reload and draw through them.
 splitHooks.renderAll = renderAll;
@@ -24,11 +25,11 @@ export { __test } from './test-hooks.ts';
 export { canAddSplitExpense, openNewSplitExpense } from './shell.ts';
 export { debtSentence } from './common.ts';
 
-export function prefillSplitExpense(data) {
+export function prefillSplitExpense(data: SplitPrefill | null | undefined) {
   splitState._pendingPrefill = data ?? null;
 }
 
-export async function render(container, { user, embedded = false, onAddableChange = null } = {}) {
+export async function render(container: HTMLElement, { user, embedded = false, onAddableChange = null }: SplitRenderOptions = {}) {
   splitState._container = container;
   splitState._embedded = embedded;
   splitState._onAddableChange = onAddableChange;
@@ -126,7 +127,7 @@ export async function render(container, { user, embedded = false, onAddableChang
   `);
   if (window.lucide) lucide.createIcons({ el: splitState._container });
   // Eingebettet verdrahtet budget.js die Menues an seiner Seitenwurzel.
-  if (!embedded) installPopoverMenus(splitState._container);
+  if (!embedded) installPopoverMenus(splitState._container!);
   await loadInitial();
   bindShell();
   renderAll();

@@ -4,14 +4,15 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, captureOpenContext, isModalContextCurrent, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, beginModalOpen, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { t, dateInputPlaceholder, parseDateInput, isDateInputValid } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { state, splitHooks } from '../state.ts';
 import { readOnly } from '../common.ts';
 import { loadGroupData, loadGroups, loadMemberCandidates } from '../data.ts';
+import type { MemberCandidate } from '../types.ts';
 
-function memberCandidateOptions(candidates = []) {
+function memberCandidateOptions(candidates: MemberCandidate[] = []): string {
   return candidates
     .filter((candidate) => !candidate.in_group)
     .map((candidate) => {
@@ -21,7 +22,7 @@ function memberCandidateOptions(candidates = []) {
     }).join('');
 }
 
-function formatDateWhileTyping(value) {
+function formatDateWhileTyping(value: string | null | undefined): string {
   const placeholder = dateInputPlaceholder();
   const separator = placeholder.includes('/') ? '/' : placeholder.includes('.') ? '.' : '-';
   const digits = String(value || '').replace(/\D/g, '').slice(0, 8);
@@ -39,9 +40,9 @@ export async function openMemberModal() {
   if (readOnly()) return;
   // Kommen die Kandidaten erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   const candidates = await loadMemberCandidates();
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   openSharedModal({
     title: t('splitExpenses.addMember'),
     content: `
@@ -57,16 +58,16 @@ export async function openMemberModal() {
         </div>
       </form>
     `,
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-member')?.addEventListener('click', () => closeModal());
       panel.querySelector('#split-new-guest')?.addEventListener('click', () => openGuestModal());
-      panel.querySelector('#split-member-form')?.addEventListener('submit', async (e) => {
+      panel.querySelector('#split-member-form')?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
         // Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
-        const data = Object.fromEntries(new FormData(panel.querySelector('#split-member-form')));
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
+        const data: Record<string, unknown> = Object.fromEntries(new FormData(panel.querySelector<HTMLFormElement>('#split-member-form')!));
         const [source, id] = String(data.member_ref || '').split(':');
         delete data.member_ref;
         if (source === 'contact') data.contact_id = Number(id);
@@ -79,7 +80,7 @@ export async function openMemberModal() {
         closeModal({ force: true, context: dialog });
         await loadGroups();
         await loadGroupData();
-        splitHooks.renderAll();
+        splitHooks.renderAll!();
         if (ownDialog) refocusAfterRender();
       });
     },
@@ -107,22 +108,22 @@ export function openGuestModal() {
         </div>
       </form>
     `,
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-guest')?.addEventListener('click', () => closeModal());
-      const birthDateInput = panel.querySelector('[name="birth_date"]');
+      const birthDateInput = panel.querySelector<HTMLInputElement>('[name="birth_date"]');
       birthDateInput?.addEventListener('input', () => {
-        birthDateInput.value = formatDateWhileTyping(birthDateInput.value);
+        birthDateInput!.value = formatDateWhileTyping(birthDateInput.value);
       });
-      panel.querySelector('#split-guest-form')?.addEventListener('submit', async (e) => {
+      panel.querySelector('#split-guest-form')?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
         // Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
-        const form = panel.querySelector('#split-guest-form');
-        const birthDateRaw = form.querySelector('[name="birth_date"]')?.value || '';
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
+        const form = panel.querySelector<HTMLFormElement>('#split-guest-form')!;
+        const birthDateRaw = form.querySelector<HTMLInputElement>('[name="birth_date"]')?.value || '';
         if (!isDateInputValid(birthDateRaw)) return;
-        const data = Object.fromEntries(new FormData(form));
+        const data: Record<string, unknown> = Object.fromEntries(new FormData(form));
         data.birth_date = parseDateInput(birthDateRaw) || null;
         const dialog = captureModalContext();
         await api.post(`/split-expenses/groups/${state.activeGroupId}/guests`, data);
@@ -138,7 +139,7 @@ export function openGuestModal() {
         state.groupMembers = groupMembers.data || [];
         await loadGroups();
         await loadGroupData();
-        splitHooks.renderAll();
+        splitHooks.renderAll!();
         if (ownDialog) refocusAfterRender();
       });
     },

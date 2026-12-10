@@ -15,13 +15,14 @@ import { openExpenseModal } from './dialogs/expense.ts';
 import { renderSummary } from './views/summary.ts';
 import { renderGroups, syncGroupSwitch } from './views/groups.ts';
 import { renderMain } from './views/main.ts';
+import type { GroupStatus } from './types.ts';
 
 export function bindShell() {
-  splitState._container.querySelector('[data-action="add-group"]')?.addEventListener('click', () => openGroupModal());
-  splitState._container.querySelector('#split-add-expense')?.addEventListener('click', () => openExpenseModal());
+  splitState._container!.querySelector('[data-action="add-group"]')?.addEventListener('click', () => openGroupModal());
+  splitState._container!.querySelector('#split-add-expense')?.addEventListener('click', () => openExpenseModal());
   findPageFab('split-fab')?.addEventListener('click', () => openExpenseModal());
   // 250ms wie vorher: die Suche laedt die Gruppen vom Server neu.
-  splitState._groupSearch = wirePageSearch(splitState._container, {
+  splitState._groupSearch = wirePageSearch(splitState._container!, {
     id: 'split-group-search',
     delay: 250,
     onQuery: async (value) => {
@@ -31,12 +32,12 @@ export function bindShell() {
       renderAll();
     },
   });
-  splitState._statusTablist = wireTablist(splitState._container.querySelector('#split-status-filter'), {
+  splitState._statusTablist = wireTablist(splitState._container!.querySelector('#split-status-filter'), {
     activeId: state.groupStatus,
     activeClass: 'is-active',
     mode: 'select',
     onChange: async (id) => {
-      state.groupStatus = id;
+      state.groupStatus = id as GroupStatus;
       state.activeGroupId = null;
       await loadGroups();
       await loadGroupData();
@@ -44,14 +45,14 @@ export function bindShell() {
     },
   });
   // Gleitende Auswahl-Kapsel wie jede Segmentleiste (Kanon, Runde 7 D8).
-  const statusBar = splitState._container.querySelector('#split-status-filter');
+  const statusBar = splitState._container!.querySelector<HTMLElement>('#split-status-filter');
   if (statusBar) attachSegmentIndicator(statusBar);
-  splitState._container.querySelector('#split-group-switch')?.addEventListener('click', () => {
+  splitState._container!.querySelector('#split-group-switch')?.addEventListener('click', () => {
     splitState._groupPickerOpen = !splitState._groupPickerOpen;
     syncGroupSwitch();
   });
-  splitState._container.querySelector('#split-groups')?.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-group-id]');
+  splitState._container!.querySelector('#split-groups')?.addEventListener('click', async (e) => {
+    const btn = (e.target as Element).closest<HTMLElement>('[data-group-id]');
     if (!btn) return;
     state.activeGroupId = Number(btn.dataset.groupId);
     // Gewaehlt ist gewaehlt: die Zeile klappt wieder zu, die Ausgaben stehen.
@@ -76,8 +77,8 @@ export function renderAll({ motion = false } = {}) {
 function renderStatusFilter() {
   // Zustand über die geteilte Verhaltensschicht spiegeln (sync löst kein
   // onChange aus) statt Klassen und ARIA von Hand nachzuziehen.
-  splitState._statusTablist?.sync(state.groupStatus);
-  const addExpense = splitState._container.querySelector('#split-add-expense');
+  splitState._statusTablist?.sync!(state.groupStatus);
+  const addExpense = splitState._container!.querySelector<HTMLElement>('#split-add-expense');
   if (addExpense) addExpense.hidden = isArchivedView();
   const fab = findPageFab('split-fab');
   if (fab) fab.hidden = isArchivedView();

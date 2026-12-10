@@ -19,7 +19,7 @@ import { loadGroupData, loadGroups, refreshDashboard } from './data.ts';
  * Tiefe des Verlaufs (loadGroupData): wer auf Seite drei storniert, sieht die
  * Zahlung danach dort als storniert, statt auf die erste Seite zurueckzufallen.
  */
-export async function reverseSettlement(settlementId) {
+export async function reverseSettlement(settlementId: number) {
   if (readOnly()) return;
   const settlement = state.activity.find((item) => item.settlement?.id === settlementId)?.settlement;
   if (!settlement?.can_reverse || settlement.reversed_at) return;
@@ -34,7 +34,7 @@ export async function reverseSettlement(settlementId) {
   } finally {
     await refreshDashboard();
     await loadGroupData();
-    splitHooks.renderAll();
+    splitHooks.renderAll!();
     refocusAfterRender();
   }
 }
@@ -47,7 +47,7 @@ export async function reverseSettlement(settlementId) {
  * "Allgemein" (und was unbekannt ist) bleibt neutral - der Rest der Liste
  * sagt es ueber das Zeichen.
  */
-export async function archiveGroup(groupId) {
+export async function archiveGroup(groupId: number) {
   if (readOnly()) return;
   const confirmed = await confirmModal(t('splitExpenses.archiveGroupConfirm'), {
     confirmLabel: t('splitExpenses.archiveGroup'),
@@ -57,7 +57,7 @@ export async function archiveGroup(groupId) {
   await refreshDashboard();
   await loadGroups();
   await loadGroupData();
-  splitHooks.renderAll();
+  splitHooks.renderAll!();
   refocusAfterRender();
 }
 
@@ -66,7 +66,7 @@ export async function archiveGroup(groupId) {
  * Bewusst ohne Rückfrage: der Schritt ist verlustfrei und über Archivieren
  * jederzeit umkehrbar.
  */
-export async function restoreGroup(groupId) {
+export async function restoreGroup(groupId: number) {
   if (readOnly()) return;
   await api.post(`/split-expenses/groups/${groupId}/unarchive`, {});
   state.groupStatus = 'active';
@@ -74,10 +74,10 @@ export async function restoreGroup(groupId) {
   await refreshDashboard();
   await loadGroups();
   await loadGroupData();
-  splitHooks.renderAll();
+  splitHooks.renderAll!();
 }
 
-export async function deleteGroup(groupId) {
+export async function deleteGroup(groupId: number) {
   if (readOnly()) return;
   const confirmed = await confirmModal(t('splitExpenses.deleteGroupConfirm'), {
     danger: true,
@@ -89,6 +89,6 @@ export async function deleteGroup(groupId) {
   await refreshDashboard();
   await loadGroups();
   await loadGroupData();
-  splitHooks.renderAll();
+  splitHooks.renderAll!();
   refocusAfterRender();
 }

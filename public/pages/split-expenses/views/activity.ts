@@ -13,6 +13,7 @@ import { isArchivedView, money, paymentParams, readOnly } from '../common.ts';
 import { ACTIVITY_PAGE, activityPath, nextActivityCursor } from '../data.ts';
 import { reverseSettlement } from '../group-actions.ts';
 import { jumpToRecurring } from './recurring.ts';
+import type { ActivityItem } from '../types.ts';
 
 /**
  * "Mehr laden" im Verlauf (#1309): die naechste Seite hinter dem Cursor,
@@ -46,7 +47,7 @@ export async function loadMoreActivity() {
   if (generation !== splitState._activityGeneration || groupId !== state.activeGroupId) return;
   state.activityLoadingMore = false;
   const seen = new Set(state.activity.map((item) => item.id));
-  state.activity = [...state.activity, ...(res?.data || []).filter((item) => !seen.has(item.id))];
+  state.activity = [...state.activity, ...(res?.data || []).filter((item: ActivityItem) => !seen.has(item.id))];
   state.activityCursor = nextActivityCursor(res);
   renderActivityBox({ keepFocus: hadFocus });
 }
@@ -85,7 +86,7 @@ export function renderActivity() {
  */
 const LEDGER_REPAIR_ACTIVITY = new Set(['ledger_restored', 'ledger_removed']);
 
-function restoredDetail(item) {
+function restoredDetail(item: ActivityItem) {
   if (!LEDGER_REPAIR_ACTIVITY.has(item.type) || !item.metadata?.title) return '';
   const { title, amount, currency } = item.metadata;
   const sum = amount != null && currency ? ` · ${money(amount, currency)}` : '';
@@ -111,7 +112,7 @@ function restoredDetail(item) {
  */
 const EXPENSE_ACTIVITY = new Set(['expense_created', 'expense_edited', 'expense_deleted', 'comment_added', 'recurring_created', 'recurring_generated', 'recurring_auto_paused', 'recurring_edited', 'recurring_deleted']);
 
-function expenseDetail(item) {
+function expenseDetail(item: ActivityItem) {
   if (!EXPENSE_ACTIVITY.has(item.type)) return '';
   const { title: snapshotTitle, amount, currency } = item.metadata || {};
   const loaded = !snapshotTitle && item.type === 'comment_added' && item.entity_type === 'expense' && item.entity_id != null
@@ -132,7 +133,7 @@ function expenseDetail(item) {
  * UTC, und `slice(0, 10)` darauf waere der UTC-Tag - 23:30 UTC in Berlin ist
  * schon der naechste Tag.
  */
-function activityItemHtml(item, actionable) {
+function activityItemHtml(item: ActivityItem, actionable: boolean) {
   const settlement = item.settlement;
   const params = settlement ? paymentParams(settlement) : null;
   // Eine geloeschte Ausgabe (#1382) bleibt im Verlauf lesbar: der Eintrag, der
@@ -143,7 +144,7 @@ function activityItemHtml(item, actionable) {
   // sagt nur, ob es die Ausgabe noch gibt.
   const expenseGone = Boolean(item.expense?.deleted_at) && item.type !== 'expense_deleted';
   const detail = settlement
-    ? `<span class="split-activity-payment">${esc(t('splitExpenses.paymentDetail', params))}</span>`
+    ? `<span class="split-activity-payment">${esc(t('splitExpenses.paymentDetail', params!))}</span>`
     : restoredDetail(item) || expenseDetail(item);
   let reversed = '';
   if (settlement?.reversed_at) {
@@ -152,7 +153,7 @@ function activityItemHtml(item, actionable) {
     reversed = `<span class="split-activity-reversed">${esc(t('splitExpenses.expenseDeleted'))}</span>`;
   }
   let action = settlement?.can_reverse && !settlement.reversed_at && actionable
-    ? `<button type="button" class="btn btn--secondary split-reverse-payment" data-reverse-settlement="${settlement.id}" aria-label="${esc(t('splitExpenses.reversePaymentLabel', params))}">${esc(t('splitExpenses.reversePayment'))}</button>`
+    ? `<button type="button" class="btn btn--secondary split-reverse-payment" data-reverse-settlement="${settlement.id}" aria-label="${esc(t('splitExpenses.reversePaymentLabel', params!))}">${esc(t('splitExpenses.reversePayment'))}</button>`
     : '';
   // "Automatisch pausiert" fuehrt zu seiner Serie (#1647): dort steht der
   // Grund, und wer darf, repariert sie. Hinsehen ist Lesen - der Knopf steht
@@ -189,15 +190,15 @@ function renderActivityBox({ keepFocus = false } = {}) {
   box.replaceChildren();
   box.insertAdjacentHTML('beforeend', renderActivity());
   if (!keepFocus) return;
-  (box.querySelector('[data-activity-more]') || box.querySelector('.split-activity-list'))?.focus?.();
+  (box.querySelector<HTMLElement>('[data-activity-more]') || box.querySelector<HTMLElement>('.split-activity-list'))?.focus?.();
 }
 
 /** Delegierter Klick im Verlauf: "Mehr laden" liest, der einzige Schreibweg dort ist das Storno. */
-export function onActivityClick(e) {
-  if (e.target.closest('[data-activity-more]')) return loadMoreActivity();
-  const jump = e.target.closest('[data-recurring-jump]');
+export function onActivityClick(e: Event) {
+  if ((e.target as Element).closest<HTMLElement>('[data-activity-more]')) return loadMoreActivity();
+  const jump = (e.target as Element).closest<HTMLElement>('[data-recurring-jump]');
   if (jump) return jumpToRecurring(Number(jump.dataset.recurringJump));
-  const btn = e.target.closest('[data-reverse-settlement]');
+  const btn = (e.target as Element).closest<HTMLElement>('[data-reverse-settlement]');
   if (!btn) return undefined;
   return reverseSettlement(Number(btn.dataset.reverseSettlement));
 }

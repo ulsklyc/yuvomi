@@ -4,7 +4,9 @@
  * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
  */
 
-export const state = {
+import type { SplitModuleState, SplitPageState } from './types.ts';
+
+export const state: SplitPageState = {
   meta: null,
   dashboard: null,
   groups: [],
@@ -46,7 +48,7 @@ export const state = {
   user: null,
 };
 
-export const splitState = {
+export const splitState: SplitModuleState = {
   _container: null,
 
   // Eingebettet (siehe render) sinkt die ganze Gliederung um eine Stufe: der Tab-Titel
@@ -95,6 +97,6 @@ export const splitState = {
 };
 
 /** Functions of a higher part that a lower part calls; index.ts installs them. */
-export const splitHooks = {
+export const splitHooks: { renderAll: ((options?: { motion?: boolean }) => void) | null } = {
   renderAll: null,
 };

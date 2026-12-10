@@ -12,6 +12,7 @@ import { dateText } from '/utils/date-format.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { todayKey } from '/shared/date.js';
 import { amountFieldHtml } from '/utils/amount-field.js';
 import { keptConversion } from '/utils/split-conversion.js';
@@ -21,6 +22,7 @@ import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
 import { loadGroupData, pendingExpenseDeletes, refreshDashboard } from '../data.ts';
 import { collectSplitPayload, decimalString, editedExpenses, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireSplitFields } from './split-form.ts';
 import { openGroupModal } from './group.ts';
+import type { ExpenseDraft, SplitExpense, SplitPrefill } from '../types.ts';
 
 /**
  * Die Zeilen der Leseansicht einer Ausgabe (#1265 P7): was der
@@ -28,7 +30,7 @@ import { openGroupModal } from './group.ts';
  * jeder Person, Notizen und Belege. Die Belege gehoeren dem Dokumente-Modul und
  * fragen dessen Recht (`attachmentLinksNode`); leere Zeilen fallen weg.
  */
-export function expenseReadSections(expense) {
+export function expenseReadSections(expense: SplitExpense) {
   const method = expense.split_method || 'equal';
   const shares = (expense.splits || [])
     .map((split) => `${split.display_name || ''}: ${money(split.amount, split.currency || expense.currency)}`)
@@ -55,11 +57,11 @@ export function expenseReadSections(expense) {
  * EIN Primaerknopf "Bearbeiten" (withPrimaryEdit). Bei `budget: read` und im
  * Archiv dieselbe Ansicht ohne Fuss (P1-Muster).
  */
-export function openExpenseReadView(expense, { editable = false } = {}) {
+export function openExpenseReadView(expense: SplitExpense, { editable = false } = {}) {
   const actions = editable ? withPrimaryEdit([], {
     id: 'split-read-edit',
     label: t('common.edit'),
-    onClick: async ({ close } = {}) => {
+    onClick: async ({ close }: { close?: (options?: { force?: boolean }) => Promise<unknown> } = {}) => {
       await (close ?? closeDetailView)({ force: true });
       openExpenseModal(expense);
     },
@@ -73,15 +75,15 @@ export function openExpenseReadView(expense, { editable = false } = {}) {
   });
 }
 
-export function openExpenseModal(expense = null, prefill = null) {
+export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = null, prefill: SplitPrefill | null = null) {
   // Der Riegel steht VOR jeder Vorbereitung: der Anlegeweg (auch die Uebergabe
   // aus dem Budget) entfaellt, eine bestehende Ausgabe geht als Leseansicht auf.
   if (readOnly()) {
-    if (expense?.id) openExpenseReadView(expense);
+    if (expense?.id) openExpenseReadView(expense as SplitExpense);
     return;
   }
   if (!state.activeGroupId) return openGroupModal();
-  const group = state.groups.find((g) => g.id === state.activeGroupId);
+  const group = state.groups.find((g) => g.id === state.activeGroupId)!;
   const isEdit = Boolean(expense && expense.id);
   // Eine Vorbelegung aus dem Budget (#1057) verhaelt sich wie eine NEUE Ausgabe,
   // deren Felder schon ausgefuellt sind - nicht wie eine bearbeitete.
@@ -95,7 +97,7 @@ export function openExpenseModal(expense = null, prefill = null) {
   }
   // Neue Ausgaben starten mit der Standard-Aufteilung der Gruppe (#517),
   // bestehende mit ihrer eigenen gespeicherten Aufteilung.
-  const method = isEdit ? (expense.split_method || 'equal') : (group.default_split_method || 'equal');
+  const method = isEdit ? (expense!.split_method || 'equal') : (group.default_split_method || 'equal');
   // `null` heisst "Standard-Aufteilung der Gruppe". Eine Vorbelegung aus dem
   // Budget nennt dagegen genau die Zustaendigen (#1057) - aber nur die, die
   // auch in DIESER Gruppe sind: eine Person, die im Haushalt zustaendig ist,
@@ -106,14 +108,14 @@ export function openExpenseModal(expense = null, prefill = null) {
     ? prefill.participantIds.filter((id) => state.groupMembers.some((m) => Number(m.id ?? m.user_id) === Number(id)))
     : [];
   const selectedIds = isEdit
-    ? (expense.splits || []).map((s) => s.user_id)
+    ? (expense!.splits || []).map((s) => s.user_id)
     : (prefilledIds.length ? prefilledIds : null);
-  const splitValues = isEdit ? deriveSplitValues(expense) : defaultSplitValues(group);
+  const splitValues = isEdit ? deriveSplitValues(expense as SplitExpense) : defaultSplitValues(group);
   // Der vorbelegte Tag ist „heute" und geht deshalb nach der Anzeigezone - aus
   // der Browser-Uhr gebaut trug eine neue Ausgabe abends in einer anderen Zone
   // den Nachbartag (#829, Nachlese #851).
   const today = todayKey();
-  const methodOption = (value, label) => `<option value="${value}" ${value === method ? 'selected' : ''}>${label}</option>`;
+  const methodOption = (value: string, label: string) => `<option value="${value}" ${value === method ? 'selected' : ''}>${label}</option>`;
   const currency = expense?.currency || group.default_currency;
   /* EIN GERUEST FUER JEDES GELD (Critique R24 G4-Budget-P1-1, D1 + D8): wie
    * die Buchung beginnt die Ausgabe mit dem Betrag, die Waehrung als Wahl im
@@ -130,13 +132,13 @@ export function openExpenseModal(expense = null, prefill = null) {
       <form id="split-expense-form" class="split-form" novalidate>
         <div class="form-field">
           <label class="form-label" for="split-amount">${t('splitExpenses.amount')}${REQUIRED_MARK}</label>
-          ${amountFieldHtml({ id: 'split-amount', name: 'amount', currency, value: expense?.amount || '', currencies: state.meta.currencies, describedBy: 'split-amount-reason' })}
+          ${amountFieldHtml({ id: 'split-amount', name: 'amount', currency, value: expense?.amount || '', currencies: state.meta!.currencies, describedBy: 'split-amount-reason' })}
         </div>
         <p class="form-hint form-hint--danger" id="split-amount-reason" role="status" hidden></p>
         <label class="form-field"><span class="form-label">${t('splitExpenses.titleLabel')}${REQUIRED_MARK}</span><input class="form-input" name="title" required maxlength="200" value="${esc(expense?.title || '')}"></label>
         <div class="split-form-row">
           <label class="form-field"><span class="form-label">${t('splitExpenses.date')}</span><yuvomi-datepicker name="expense_date" type="date" value="${esc(expense?.expense_date || today)}"></yuvomi-datepicker></label>
-          <label class="form-field"><span class="form-label">${t('splitExpenses.paidBy')}</span><select class="form-input" name="payer_id">${memberOptions(isEdit ? expense.payer_id : state.user?.id)}</select></label>
+          <label class="form-field"><span class="form-label">${t('splitExpenses.paidBy')}</span><select class="form-input" name="payer_id">${memberOptions(isEdit ? expense!.payer_id : state.user?.id)}</select></label>
         </div>
         <div class="split-form-row">
           <label class="form-field"><span class="form-label">${t('splitExpenses.splitMethod')}</span><select class="form-input" name="split_method">
@@ -152,13 +154,13 @@ export function openExpenseModal(expense = null, prefill = null) {
         ${advancedSection(`
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000">${esc(expense?.description || '')}</textarea></label>
         ${renderDocumentAttachField({
-          attachments: isEdit ? (expense.attachments || []) : [],
+          attachments: isEdit ? (expense!.attachments || []) : [],
           label: t('splitExpenses.receiptsLabel'),
           hint: t('splitExpenses.receiptsHint'),
           icon: 'receipt',
         })}`, {
           hint: t('splitExpenses.moreDetailsHint'),
-          open: isEdit && (Boolean(expense.description) || (expense.attachments?.length ?? 0) > 0),
+          open: isEdit && (Boolean(expense!.description) || (expense!.attachments?.length ?? 0) > 0),
         })}
         <div class="modal-panel__footer modal-panel__footer--plain">
           ${isEdit ? `<button class="btn btn--danger-outline" type="button" id="split-delete-expense">
@@ -171,20 +173,20 @@ export function openExpenseModal(expense = null, prefill = null) {
         </div>
       </form>
     `,
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       // Belege (#583): landen als Dokumente im Dokumente-Modul, benannt nach der
       // Ausgabe - ein Kassenbon soll dort auffindbar bleiben.
       const receipts = bindDocumentAttachField(panel, {
         category: 'finance',
         folderKey: 'splitExpenses',
         folderName: t('documents.splitExpensesFolder'),
-        documentName: (file) => t('splitExpenses.receiptDocumentName', {
-          title: panel.querySelector('[name="title"]').value.trim() || file.name,
+        documentName: (file: File) => t('splitExpenses.receiptDocumentName', {
+          title: panel.querySelector<HTMLInputElement>('[name="title"]')!.value.trim() || file.name,
           group: group?.name || '',
         }),
       });
       panel.querySelector('#split-cancel-expense')?.addEventListener('click', () => closeModal());
-      if (isEdit) editedExpenses.set(panel, expense);
+      if (isEdit) editedExpenses.set(panel, expense as SplitExpense);
       wireSplitFields(panel, '#split-expense-form');
       panel.querySelector('#split-delete-expense')?.addEventListener('click', async () => {
         if (readOnly()) return;
@@ -192,48 +194,48 @@ export function openExpenseModal(expense = null, prefill = null) {
         // kein Behaelter. Sie geht sofort aus der Liste, geloescht wird erst mit
         // dem Ende der Toast-Frist - bis dahin rechnen die Salden mit ihr.
         closeModal({ force: true, context: captureModalContext() });
-        const id = expense.id;
+        const id = expense!.id!;
         pendingExpenseDeletes.add(id);
         state.expenses = state.expenses.filter((entry) => entry.id !== id);
         await collapseSplitRow(`expense-${id}`);
-        splitHooks.renderAll({ motion: true });
+        splitHooks.renderAll!({ motion: true });
         refocusAfterRender();
         scheduleUndoableDelete({
-          commit: async ({ keepalive } = {}) => {
+          commit: async ({ keepalive }: { keepalive?: boolean } = {}) => {
             await api.delete(`/split-expenses/expenses/${id}`, { keepalive });
             pendingExpenseDeletes.delete(id);
             await refreshDashboard();
             await loadGroupData();
-            splitHooks.renderAll({ motion: true });
+            splitHooks.renderAll!({ motion: true });
             refocusAfterRender();
           },
-          restore: async (err) => {
+          restore: async (err?: unknown) => {
             pendingExpenseDeletes.delete(id);
-            if (err) window.yuvomi?.showToast(errorSentence(err), 'danger');
+            if (err) showToast(errorSentence(err), 'danger');
             await loadGroupData();
-            splitHooks.renderAll({ motion: true });
+            splitHooks.renderAll!({ motion: true });
             refocusAfterRender();
           },
-          message: expense.title ? t('common.deletedNamed', { name: expense.title }) : t('splitExpenses.expenseDeleted'),
+          message: expense!.title ? t('common.deletedNamed', { name: expense!.title }) : t('splitExpenses.expenseDeleted'),
         });
       });
-      panel.querySelector('#split-expense-form')?.addEventListener('submit', async (e) => {
+      panel.querySelector('#split-expense-form')?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
         // Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         if (reportSplitProblem(panel)) return;
-        const form = panel.querySelector('#split-expense-form');
-        const data = Object.fromEntries(new FormData(form));
+        const form = panel.querySelector<HTMLFormElement>('#split-expense-form')!;
+        const data = Object.fromEntries(new FormData(form)) as Record<string, string>;
         data.amount = decimalString(data.amount);
-        const expenseCurrency = form.querySelector('[name="currency"]')?.value || group.default_currency;
+        const expenseCurrency = form.querySelector<HTMLSelectElement>('[name="currency"]')?.value || group.default_currency;
         if (rejectSplitAmounts(form, expenseCurrency,
-          { original: isEdit ? expense.amount : null, originalCurrency: isEdit ? expense.currency : null,
+          { original: isEdit ? expense!.amount : null, originalCurrency: isEdit ? expense!.currency : null,
             shareBasis: shareBasis(panel, expenseCurrency) })) return;
         const { participants, splits } = collectSplitPayload(form);
         // IDs als Zahl (#2810): Ziffern-Text nimmt der Server nur noch als Altform.
-        const payload = { ...data, payer_id: Number(data.payer_id), participants, splits };
+        const payload: Record<string, unknown> = { ...data, payer_id: Number(data.payer_id), participants, splits };
         const dialog = captureModalContext();
         // commit() lädt wartende Dateien erst jetzt hoch: ein abgebrochenes
         // Formular hinterlässt keine verwaiste Datei im Dokumente-Modul.
@@ -243,7 +245,7 @@ export function openExpenseModal(expense = null, prefill = null) {
           // als eigener Schluessel, nie `undefined` (test:validate-split-backup-core
           // liest diesen Aufruf gegen `required`).
           const kept = keptConversion(expense, data.amount, expenseCurrency);
-          await api.put(`/split-expenses/expenses/${expense.id}`, {
+          await api.put(`/split-expenses/expenses/${expense!.id}`, {
             ...payload,
             title: data.title,
             amount: data.amount,
@@ -262,7 +264,7 @@ export function openExpenseModal(expense = null, prefill = null) {
         closeModal({ force: true, context: dialog });
         await refreshDashboard();
         await loadGroupData();
-        splitHooks.renderAll({ motion: true });
+        splitHooks.renderAll!({ motion: true });
         if (ownDialog) refocusAfterRender();
       });
     },

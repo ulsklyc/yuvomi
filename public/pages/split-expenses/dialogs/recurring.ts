@@ -18,18 +18,19 @@ import { frequencyLabel, mayActOnRecurring, recurringSplitValues, recurringState
 import { loadGroupData } from '../data.ts';
 import { collectSplitPayload, decimalString, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, wireSplitFields } from './split-form.ts';
 import { recurringPastDateChoice } from './recurring-missed.ts';
+import type { RecurringForm, SplitRecurring } from '../types.ts';
 
 /**
  * Die Zeilen der Leseansicht einer Serie - was der Bearbeiten-Dialog zeigt,
  * ohne Felder. Die Aufteilung steht als Eingabe da, wie die Serie sie fuehrt:
  * bei "gleich" nur die Namen, sonst Name und Wert.
  */
-export function recurringReadSections(recurring) {
+export function recurringReadSections(recurring: SplitRecurring) {
   const method = recurring.split_method || 'equal';
   const names = new Map(state.groupMembers.map((m) => [Number(m.id ?? m.user_id), m.display_name]));
-  const values = recurringSplitValues(recurring);
+  const values: Record<string, string> = recurringSplitValues(recurring);
   const people = (recurring.participants || [])
-    .map((id) => [names.get(Number(id)) || '', values[id]])
+    .map((id): [string, string | undefined] => [names.get(Number(id)) || '', values[String(id)]])
     .map(([name, value]) => (value != null && value !== '' ? `${name}: ${value}` : name))
     .filter(Boolean)
     .join('\n');
@@ -47,7 +48,7 @@ export function recurringReadSections(recurring) {
   ];
 }
 
-function openRecurringReadView(recurring) {
+function openRecurringReadView(recurring: SplitRecurring) {
   return openDetailView({
     title: recurring.title,
     size: 'sm',
@@ -68,31 +69,31 @@ function openRecurringReadView(recurring) {
  * hier laeuft dieselbe Formularpruefung wie bei der Ausgabe (wireSplitFields),
  * damit die Ablehnung am Feld steht statt englisch in einer Meldung.
  */
-export function openRecurringModal(recurring = null) {
+export function openRecurringModal(recurring: SplitRecurring | null = null) {
   const isEdit = Boolean(recurring && recurring.id);
-  if (isEdit ? !mayActOnRecurring(recurring) : (readOnly() || isArchivedView())) {
-    if (isEdit) openRecurringReadView(recurring);
+  if (isEdit ? !mayActOnRecurring(recurring!) : (readOnly() || isArchivedView())) {
+    if (isEdit) openRecurringReadView(recurring!);
     return;
   }
   const group = state.groups.find((g) => g.id === state.activeGroupId);
   if (!group) return;
-  const method = isEdit ? (recurring.split_method || 'equal') : (group.default_split_method || 'equal');
-  const selectedIds = isEdit ? (recurring.participants || []) : null;
-  const splitValues = isEdit ? recurringSplitValues(recurring) : defaultSplitValues(group);
+  const method = isEdit ? (recurring!.split_method || 'equal') : (group.default_split_method || 'equal');
+  const selectedIds = isEdit ? (recurring!.participants || []) : null;
+  const splitValues = isEdit ? recurringSplitValues(recurring!) : defaultSplitValues(group);
   const currency = recurring?.currency || group.default_currency;
   const frequency = recurring?.frequency || 'monthly';
-  const stateText = isEdit ? recurringStateText(recurring) : '';
+  const stateText = isEdit ? recurringStateText(recurring!) : '';
   // Ein Zahler, der die Gruppe verlassen hat, steht nicht unter den
   // Mitgliedern. Ohne eigene Option zeigte das Feld das ERSTE Mitglied, und ein
   // Speichern, das nur den Titel meint, wechselte still den Zahler. Er bleibt
   // deshalb vorbelegt und gekennzeichnet, bis jemand bewusst einen anderen
   // waehlt - speichern laesst sich die Serie mit ihm nicht (siehe submit).
-  const formerPayerId = isEdit && !state.groupMembers.some((m) => Number(m.id ?? m.user_id) === Number(recurring.payer_id))
-    ? Number(recurring.payer_id)
+  const formerPayerId = isEdit && !state.groupMembers.some((m) => Number(m.id ?? m.user_id) === Number(recurring!.payer_id))
+    ? Number(recurring!.payer_id)
     : null;
   const formerPayer = formerPayerId == null ? ''
-    : `<option value="${formerPayerId}" selected>${esc(`${recurring.payer_name || ''} (${t('settings.memberFormerBadge')})`)}</option>`;
-  const option = (value, label, selected) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${label}</option>`;
+    : `<option value="${formerPayerId}" selected>${esc(`${recurring!.payer_name || ''} (${t('settings.memberFormerBadge')})`)}</option>`;
+  const option = (value: string, label: string, selected: string) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${label}</option>`;
   // Dasselbe Geldgeruest wie die Ausgabe (openExpenseModal): Betrag mit der
   // Waehrung im Suffix zuerst, dann Titel, Rhythmus und Termin, Zahler.
   openSharedModal({
@@ -100,10 +101,10 @@ export function openRecurringModal(recurring = null) {
     initialFocus: isEdit ? 'edit' : 'first-field',
     content: `
       <form id="split-recurring-form" class="split-form" novalidate>
-        ${stateText ? `<p class="form-hint field-hint--warn" role="status"><i data-lucide="${recurringStateIcon(recurring)}" aria-hidden="true"></i><span>${esc(stateText)}</span></p>` : ''}
+        ${stateText ? `<p class="form-hint field-hint--warn" role="status"><i data-lucide="${recurringStateIcon(recurring!)}" aria-hidden="true"></i><span>${esc(stateText)}</span></p>` : ''}
         <div class="form-field">
           <label class="form-label" for="split-recurring-amount">${t('splitExpenses.amount')}${REQUIRED_MARK}</label>
-          ${amountFieldHtml({ id: 'split-recurring-amount', name: 'amount', currency, value: recurring?.amount || '', currencies: state.meta.currencies, describedBy: 'split-amount-reason' })}
+          ${amountFieldHtml({ id: 'split-recurring-amount', name: 'amount', currency, value: recurring?.amount || '', currencies: state.meta!.currencies, describedBy: 'split-amount-reason' })}
         </div>
         <p class="form-hint form-hint--danger" id="split-amount-reason" role="status" hidden></p>
         <label class="form-field"><span class="form-label">${t('splitExpenses.titleLabel')}${REQUIRED_MARK}</span><input class="form-input" name="title" required maxlength="200" value="${esc(recurring?.title || '')}"></label>
@@ -114,7 +115,7 @@ export function openRecurringModal(recurring = null) {
           <label class="form-field"><span class="form-label">${t('splitExpenses.recurring.nextDate')}</span><yuvomi-datepicker name="next_run_date" type="date" value="${esc(recurring?.next_run_date || todayKey())}"></yuvomi-datepicker></label>
         </div>
         <div class="split-form-row">
-          <label class="form-field"><span class="form-label">${t('splitExpenses.paidBy')}</span><select class="form-input" name="payer_id">${formerPayer}${memberOptions(isEdit ? recurring.payer_id : state.user?.id)}</select></label>
+          <label class="form-field"><span class="form-label">${t('splitExpenses.paidBy')}</span><select class="form-input" name="payer_id">${formerPayer}${memberOptions(isEdit ? recurring!.payer_id : state.user?.id)}</select></label>
           <label class="form-field"><span class="form-label">${t('splitExpenses.categoryLabel')}</span><select class="form-input" name="budget_category">${categoryOptions(recurring?.budget_category ?? null)}</select></label>
         </div>
         <label class="form-field"><span class="form-label">${t('splitExpenses.splitMethod')}</span><select class="form-input" name="split_method">
@@ -142,10 +143,10 @@ export function openRecurringModal(recurring = null) {
         </div>
       </form>
     `,
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-recurring')?.addEventListener('click', () => closeModal());
       wireSplitFields(panel, '#split-recurring-form');
-      const form = panel.querySelector('#split-recurring-form');
+      const form = panel.querySelector<HTMLFormElement>('#split-recurring-form');
       // Was der Dialog beim Oeffnen ZEIGT. Gesendet wird beim Bearbeiten nur,
       // was davon abweicht (changedRecurringFields).
       const shown = isEdit && form ? readRecurringForm(form) : null;
@@ -153,7 +154,7 @@ export function openRecurringModal(recurring = null) {
       // steht, und die Liste wird dabei neu geladen: gefragt wird deshalb die
       // Serie, wie sie JETZT in der Liste steht, nicht die von beim Oeffnen.
       const mayStillAct = () => (isEdit
-        ? mayActOnRecurring(state.recurring.find((item) => item.id === recurring.id))
+        ? mayActOnRecurring(state.recurring.find((item) => item.id === recurring!.id))
         : !readOnly() && !isArchivedView());
       // Ein zweites Absenden, waehrend das erste unterwegs ist (zweimal Enter),
       // legte eine zweite Serie an.
@@ -169,40 +170,40 @@ export function openRecurringModal(recurring = null) {
         if (!confirmed || !mayStillAct() || busy) return;
         busy = true;
         try {
-          await api.delete(`/split-expenses/recurring/${recurring.id}`);
+          await api.delete(`/split-expenses/recurring/${recurring!.id}`);
         } finally {
           busy = false;
         }
         await loadGroupData();
-        await collapseSplitRow(`recurring-${recurring.id}`);
-        splitHooks.renderAll({ motion: true });
+        await collapseSplitRow(`recurring-${recurring!.id}`);
+        splitHooks.renderAll!({ motion: true });
         refocusAfterRender();
       });
-      form?.addEventListener('submit', async (e) => {
+      form?.addEventListener('submit', async (e: SubmitEvent) => {
         e.preventDefault();
         if (readOnly()) return;
         if (!mayStillAct() || busy) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
         // Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(form))) return;
+        if (reportFieldErrors(constraintErrors(form!))) return;
         if (reportSplitProblem(panel)) return;
-        const chosenCurrency = form.querySelector('[name="currency"]')?.value || group.default_currency;
-        if (rejectSplitAmounts(form, chosenCurrency,
-          { original: isEdit ? recurring.amount : null, originalCurrency: isEdit ? recurring.currency : null })) return;
-        const now = readRecurringForm(form);
+        const chosenCurrency = form!.querySelector<HTMLSelectElement>('[name="currency"]')?.value || group.default_currency;
+        if (rejectSplitAmounts(form!, chosenCurrency,
+          { original: isEdit ? recurring!.amount : null, originalCurrency: isEdit ? recurring!.currency : null })) return;
+        const now = readRecurringForm(form!);
         // Der ausgetretene Zahler steht noch im Feld: der Server wiese die
         // Serie ab (die ganze Serie wird geprueft), und zwar englisch und
         // ortlos. Der Grund steht deshalb hier, am Feld, das ihn behebt.
         if (formerPayerId != null && Number(now.payer_id) === formerPayerId) {
-          reportFieldError(form.querySelector('[name="payer_id"]'), t('splitExpenses.recurring.reason.not_a_member'));
+          reportFieldError(form!.querySelector<HTMLSelectElement>('[name="payer_id"]'), t('splitExpenses.recurring.reason.not_a_member'));
           return;
         }
-        const payload = isEdit ? changedRecurringFields(shown, now, recurring) : now;
+        const payload = isEdit ? changedRecurringFields(shown!, now, recurring!) : now;
         // Ein Termin vor heute fragt, bevor die Luecke gebucht wird (#1748).
         // Der Riegel steht auch waehrend der Frage; danach wird Recht und
         // Archiv neu gefragt wie beim Loeschen.
         busy = true;
-        let missed;
+        let missed: Awaited<ReturnType<typeof recurringPastDateChoice>>;
         try {
           missed = await recurringPastDateChoice(now, payload, isEdit ? recurring : null);
         } finally {
@@ -215,15 +216,16 @@ export function openRecurringModal(recurring = null) {
         try {
           // Nichts geaendert: kein Aufruf, kein Verlaufseintrag "bearbeitet".
           if (isEdit && Object.keys(payload).length === 0) { /* nur schliessen */ }
-          else if (isEdit) await api.put(`/split-expenses/recurring/${recurring.id}`, sent);
+          else if (isEdit) await api.put(`/split-expenses/recurring/${recurring!.id}`, sent);
           else await api.post(`/split-expenses/groups/${state.activeGroupId}/recurring`, sent);
         } catch (err) {
           // Der Termin liegt nicht nach der letzten Buchung (der Server haelt
           // einen gebuchten Tag fest): der Satz dazu steht am Datumsfeld, der
           // Dialog bleibt offen.
-          if (err?.data?.reason === 'next_run_not_after_last_booking') {
-            reportFieldError(form.querySelector('[name="next_run_date"]'),
-              t('splitExpenses.recurring.dateBooked', { date: dateText(err.data.last_booked) }));
+          const failure = err as { data?: { reason?: string, last_booked?: string } } | null;
+          if (failure?.data?.reason === 'next_run_not_after_last_booking') {
+            reportFieldError(form!.querySelector<HTMLElement>('[name="next_run_date"]'),
+              t('splitExpenses.recurring.dateBooked', { date: dateText(failure.data.last_booked) }));
             return;
           }
           throw err;
@@ -235,7 +237,7 @@ export function openRecurringModal(recurring = null) {
         const ownDialog = isOwnModalOpen(dialog);
         closeModal({ force: true, context: dialog });
         await loadGroupData();
-        splitHooks.renderAll({ motion: true });
+        splitHooks.renderAll!({ motion: true });
         if (ownDialog) refocusAfterRender();
       });
     },
@@ -243,8 +245,8 @@ export function openRecurringModal(recurring = null) {
 }
 
 /** Das Serienformular als Aufruf-Koerper: nur die Felder der Route, in ihrer Schreibweise. */
-export function readRecurringForm(form) {
-  const data = Object.fromEntries(new FormData(form));
+export function readRecurringForm(form: HTMLFormElement): RecurringForm {
+  const data = Object.fromEntries(new FormData(form)) as Record<string, string>;
   const { participants, splits } = collectSplitPayload(form);
   return {
     title: String(data.title ?? ''),
@@ -280,12 +282,12 @@ export function readRecurringForm(form) {
  * die Serie dann schon ohne ihn, und Speichern schreibt, was er zeigt - das ist
  * die Reparatur einer Serie, die deshalb nicht bucht.
  */
-export function changedRecurringFields(shown, now, recurring) {
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const ids = (list) => (list || []).map(Number).sort((a, b) => a - b);
-  const out = {};
-  for (const key of ['title', 'payer_id', 'frequency', 'next_run_date', 'budget_category', 'description']) {
-    if (!same(shown[key], now[key])) out[key] = now[key];
+export function changedRecurringFields(shown: RecurringForm, now: RecurringForm, recurring: SplitRecurring): Partial<RecurringForm> {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const ids = (list: Array<number | string> | null | undefined) => (list || []).map(Number).sort((a, b) => a - b);
+  const out: Partial<RecurringForm> = {};
+  for (const key of ['title', 'payer_id', 'frequency', 'next_run_date', 'budget_category', 'description'] as const) {
+    if (!same(shown[key], now[key])) (out as Record<string, unknown>)[key] = now[key];
   }
   if (!same(shown.amount, now.amount) || !same(shown.currency, now.currency)) {
     out.amount = now.amount;

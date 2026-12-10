@@ -11,6 +11,7 @@ import { state, splitState } from '../state.ts';
 import { categoryDotHtml, categoryLabel, isArchivedView, money, readOnly, setHtml } from '../common.ts';
 import { EXPENSE_PAGE, expensesKeyOf, expensesPath, nextExpenseCursor } from '../data.ts';
 import { openExpenseReadView } from '../dialogs/expense.ts';
+import type { SplitExpense } from '../types.ts';
 
 /**
  * "Mehr laden" unter den Ausgaben (#2108), dasselbe Verhalten wie im Verlauf:
@@ -42,7 +43,7 @@ export async function loadMoreExpenses() {
   if (generation !== splitState._activityGeneration || key !== state.expensesKey) return;
   state.expensesLoadingMore = false;
   const seen = new Set(state.expenses.map((item) => item.id));
-  state.expenses = [...state.expenses, ...(res?.data || []).filter((item) => !seen.has(item.id))];
+  state.expenses = [...state.expenses, ...(res?.data || []).filter((item: SplitExpense) => !seen.has(item.id))];
   state.expensesCursor = nextExpenseCursor(res);
   renderExpenseBox({ keepFocus: hadFocus });
 }
@@ -51,13 +52,13 @@ export async function loadMoreExpenses() {
  * Delegierter Klick in der Ausgabenliste: "Mehr laden" liest (#2108), eine
  * Zeile oeffnet ihre Ausgabe.
  */
-export function onExpenseListClick(e) {
-  if (e.target.closest('[data-expenses-more]')) return loadMoreExpenses();
+export function onExpenseListClick(e: Event) {
+  if ((e.target as Element).closest<HTMLElement>('[data-expenses-more]')) return loadMoreExpenses();
   // Zwei Wege, je nach Markup: `data-expense-view` liest (Archiv und
   // `budget: read`), `data-expense-id` bearbeitet. Den zweiten gibt es bei
   // `read` gar nicht - und fragt openExpenseModal() trotzdem, verzweigt es
   // selbst in die Leseansicht.
-  const btn = e.target.closest('[data-expense-view], [data-expense-id]');
+  const btn = (e.target as Element).closest<HTMLElement>('[data-expense-view], [data-expense-id]');
   if (!btn) return undefined;
   const expense = state.expenses.find((item) => item.id === Number(btn.dataset.expenseView ?? btn.dataset.expenseId));
   if (!expense) return undefined;
@@ -129,5 +130,5 @@ export function renderExpenseBox({ keepFocus = false } = {}) {
   setHtml(box, renderExpenses(isArchivedView() || readOnly()));
   if (typeof window !== 'undefined' && window.lucide) lucide.createIcons({ el: box });
   if (!keepFocus) return;
-  (box.querySelector('[data-expenses-more]') || box.querySelector('.split-expense-rows'))?.focus?.();
+  (box.querySelector<HTMLElement>('[data-expenses-more]') || box.querySelector<HTMLElement>('.split-expense-rows'))?.focus?.();
 }

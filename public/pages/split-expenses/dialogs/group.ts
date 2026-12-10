@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, captureOpenContext, isModalContextCurrent, isOwnModalOpen } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, beginModalOpen, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { state, splitHooks } from '../state.ts';
@@ -12,8 +12,9 @@ import { readOnly } from '../common.ts';
 import { loadGroupData, loadGroups, loadMemberCandidates } from '../data.ts';
 import { participantChip } from './split-form.ts';
 import { collectGroupDefaults, renderGroupDefaults, updateGroupDefaults } from './group-defaults.ts';
+import type { MemberCandidate, SplitGroup } from '../types.ts';
 
-function renderGroupMemberEditor(candidates = []) {
+function renderGroupMemberEditor(candidates: MemberCandidate[] = []): string {
   if (!candidates.length) return '';
   return `
     <div class="form-field user-ms split-members" data-ms-name="group_members" role="group" aria-labelledby="split-members-label">
@@ -32,9 +33,9 @@ function renderGroupMemberEditor(candidates = []) {
   `;
 }
 
-async function syncEditedGroupMembers(group, form) {
+async function syncEditedGroupMembers(group: SplitGroup | null, form: HTMLElement): Promise<void> {
   if (!group) return;
-  const selected = new Set([...form.querySelectorAll('input[name="group_members"]:checked')].map((input) => input.value));
+  const selected = new Set([...form.querySelectorAll<HTMLInputElement>('input[name="group_members"]:checked')].map((input) => input.value));
   const candidates = state.memberCandidates || [];
   const currentUserIds = new Set(state.groupMembers.map((member) => Number(member.user_id)));
   for (const candidate of candidates) {
@@ -55,15 +56,15 @@ async function syncEditedGroupMembers(group, form) {
   }
 }
 
-export async function openGroupModal(group = null) {
+export async function openGroupModal(group: SplitGroup | null = null): Promise<void> {
   if (readOnly()) return;
   const currency = state.meta?.default_currency || 'EUR';
   const isEdit = Boolean(group);
   // Kommen die Kandidaten erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   const candidates = isEdit ? await loadMemberCandidates() : [];
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   openSharedModal({
     title: isEdit ? t('splitExpenses.editGroup') : t('splitExpenses.addGroup'),
     initialFocus: isEdit ? 'edit' : 'first-field',
@@ -71,8 +72,8 @@ export async function openGroupModal(group = null) {
       <form id="split-group-form" class="split-form" novalidate>
         <label class="form-field"><span class="form-label">${t('splitExpenses.name')}${REQUIRED_MARK}</span><input class="form-input" name="name" required maxlength="200" value="${esc(group?.name || '')}"></label>
         <label class="form-field"><span class="form-label">${t('splitExpenses.description')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000">${esc(group?.description || '')}</textarea></label>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.type')}</span><select class="form-input" name="type">${state.meta.group_types.map((type) => `<option value="${type}" ${type === group?.type ? 'selected' : ''}>${t(`splitExpenses.groupType.${type}`)}</option>`).join('')}</select></label>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.currency')}</span><select class="form-input" name="default_currency">${state.meta.currencies.map((c) => `<option value="${c}" ${c === (group?.default_currency || currency) ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.type')}</span><select class="form-input" name="type">${state.meta!.group_types.map((type) => `<option value="${type}" ${type === group?.type ? 'selected' : ''}>${t(`splitExpenses.groupType.${type}`)}</option>`).join('')}</select></label>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.currency')}</span><select class="form-input" name="default_currency">${state.meta!.currencies.map((c) => `<option value="${c}" ${c === (group?.default_currency || currency) ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
         ${isEdit ? renderGroupMemberEditor(candidates) : ''}
         ${isEdit ? renderGroupDefaults(group) : ''}
         <div class="modal-panel__footer modal-panel__footer--plain">
@@ -81,27 +82,27 @@ export async function openGroupModal(group = null) {
         </div>
       </form>
     `,
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-group')?.addEventListener('click', () => closeModal());
       panel.querySelector('[name="default_split_method"]')?.addEventListener('change', () => updateGroupDefaults(panel));
-      panel.querySelectorAll('.split-default-value').forEach((input) => input.addEventListener('input', () => updateGroupDefaults(panel)));
+      panel.querySelectorAll<HTMLInputElement>('.split-default-value').forEach((input) => input.addEventListener('input', () => updateGroupDefaults(panel)));
       updateGroupDefaults(panel);
-      panel.querySelector('#split-group-form')?.addEventListener('submit', async (e) => {
+      panel.querySelector('#split-group-form')?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
         // Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(e.currentTarget))) return;
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         if (!updateGroupDefaults(panel)) {
           const first = panel.querySelector('.split-default-value:not([hidden])');
           reportFieldErrors([[first, panel.querySelector('#split-default-hint')?.textContent || t('splitExpenses.defaultSplitInvalid')]]);
           return;
         }
-        const form = panel.querySelector('#split-group-form');
-        const data = Object.fromEntries(new FormData(form));
+        const form = panel.querySelector<HTMLFormElement>('#split-group-form')!;
+        const data: Record<string, unknown> = Object.fromEntries(new FormData(form));
         collectGroupDefaults(form, data);
         const dialog = captureModalContext();
-        if (isEdit) await api.patch(`/split-expenses/groups/${group.id}`, data);
+        if (isEdit) await api.patch(`/split-expenses/groups/${group!.id}`, data);
         else await api.post('/split-expenses/groups', data);
         if (isEdit) await syncEditedGroupMembers(group, form);
         // Neue Gruppen sind aktiv - aus dem Archiv heraus angelegt bliebe die
@@ -113,7 +114,7 @@ export async function openGroupModal(group = null) {
         closeModal({ force: true, context: dialog });
         await loadGroups();
         await loadGroupData();
-        splitHooks.renderAll();
+        splitHooks.renderAll!();
         if (ownDialog) refocusAfterRender();
       });
     },

@@ -87,10 +87,10 @@ export function renderRecurring(asList = false) {
 }
 
 /** Delegierter Klick in der Serienliste. */
-export function onRecurringClick(e) {
-  const toggle = e.target.closest('[data-recurring-toggle]');
+export function onRecurringClick(e: Event) {
+  const toggle = (e.target as Element).closest<HTMLElement>('[data-recurring-toggle]');
   if (toggle) return toggleRecurring(Number(toggle.dataset.recurringToggle));
-  const row = e.target.closest('[data-recurring-view], [data-recurring-id]');
+  const row = (e.target as Element).closest<HTMLElement>('[data-recurring-view], [data-recurring-id]');
   if (!row) return undefined;
   const recurring = state.recurring.find((item) => item.id === Number(row.dataset.recurringView ?? row.dataset.recurringId));
   if (!recurring) return undefined;
@@ -100,8 +100,8 @@ export function onRecurringClick(e) {
 }
 
 /** Vom Verlaufseintrag "automatisch pausiert" zur Zeile der Serie. */
-export function jumpToRecurring(id) {
-  const row = splitState._container?.querySelector(`[data-recurring-id="${id}"], [data-recurring-view="${id}"]`);
+export function jumpToRecurring(id: number) {
+  const row = splitState._container?.querySelector<HTMLElement>(`[data-recurring-id="${id}"], [data-recurring-view="${id}"]`);
   if (!row) return;
   row.scrollIntoView?.({ block: 'center' });
   row.focus?.();
@@ -114,14 +114,14 @@ export function jumpToRecurring(id) {
  * versaeumten nachbuchen. Ohne versaeumte Termine setzt der Knopf direkt fort.
  * Abbrechen laesst die Serie pausiert.
  */
-export async function toggleRecurring(id) {
+export async function toggleRecurring(id: number) {
   const recurring = state.recurring.find((item) => item.id === id);
   if (!mayActOnRecurring(recurring) || splitState._recurringToggleBusy) return;
   let body = {};
-  if (recurring.paused_at) {
+  if (recurring!.paused_at) {
     body = { missed: 'skip' };
-    if (recurring.missed_count > 0) {
-      const answer = await recurringResumeChoice(recurring);
+    if (recurring!.missed_count! > 0) {
+      const answer = await recurringResumeChoice(recurring!);
       if (answer !== 'skip' && answer !== 'book') return;
       body = { missed: answer };
       // Erst wenn die Frage ganz zu ist (mobil laeuft eine Animation): ihr
@@ -136,7 +136,7 @@ export async function toggleRecurring(id) {
   } finally {
     splitState._recurringToggleBusy = false;
     await loadGroupData();
-    splitHooks.renderAll();
+    splitHooks.renderAll!();
     // Pausiert <-> laeuft tauscht Zeichen und Termin an derselben Zeile (gleich
     // hoch seit R17): sie blendet ihren neuen Zustand ein statt umzuspringen.
     swapContent(splitState._container?.querySelector(`#split-main [data-row-key="recurring-${id}"]`) ?? null, null);
@@ -144,6 +144,6 @@ export async function toggleRecurring(id) {
     // umgekehrt). Wer ihn bedient hat, behaelt ihn unter dem Finger bzw. dem
     // Tastaturfokus, statt auf den Seitenanfang zu fallen. Hier schliesst kein
     // Dialog, also greift der Merker von refocusAfterRender() nicht.
-    splitState._container?.querySelector(`[data-recurring-toggle="${id}"]`)?.focus?.();
+    splitState._container?.querySelector<HTMLElement>(`[data-recurring-toggle="${id}"]`)?.focus?.();
   }
 }

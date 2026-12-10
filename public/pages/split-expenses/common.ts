@@ -11,6 +11,7 @@ import { isNavModuleReadOnly } from '/permissions.js';
 import { categoryPaint } from '/utils/budget-category-colors.js';
 import { budgetCategoryLabel } from '/utils/category-labels.js';
 import { state, splitState } from './state.ts';
+import type { Settlement, SplitDebt, SplitGroup } from './types.ts';
 
 /**
  * Darf dieser Nutzer hier schreiben? (#467, #1265 P7)
@@ -31,7 +32,7 @@ export function readOnly() {
   return isNavModuleReadOnly('budget');
 }
 
-export function setHtml(element, html) {
+export function setHtml(element: Element, html: string) {
   element.replaceChildren();
   element.insertAdjacentHTML('beforeend', html);
 }
@@ -40,7 +41,7 @@ export function setHtml(element, html) {
 // P0). Geteilte Ausgaben tragen die Rolle `plain`: ein Rechnungsposten der
 // Gruppe ist keine Bewegung auf dem Konto des Betrachters, wer ihn ausgelegt
 // hat, hat eine Forderung und kein Minus. Die Rollentabelle steht in money.js.
-export function money(amount, currency) {
+export function money(amount: string | number | null | undefined, currency: string) {
   const n = Number(amount || 0);
   if (!Number.isFinite(n)) return `${amount} ${currency}`;
   return formatMoney(n, currency);
@@ -52,21 +53,21 @@ export function money(amount, currency) {
  * "Haushalt · Haushalt · 2 Mitglieder" in der Wahl. Gleicht der Typ dem
  * Namen, faellt er weg; das Zeichen der Kachel sagt ihn weiter.
  */
-export function groupTypeLabel(group) {
+export function groupTypeLabel(group: SplitGroup) {
   const label = t(`splitExpenses.groupType.${group.type}`);
   const same = String(group.name ?? '').trim().toLocaleLowerCase(getLocale()) === String(label).trim().toLocaleLowerCase(getLocale());
   return same ? '' : label;
 }
 
-export function groupIcon(type) {
-  return {
+export function groupIcon(type: string) {
+  return ({
     household: 'home',
     couple: 'heart',
     travel: 'plane',
     event: 'party-popper',
     shopping: 'shopping-cart',
     general: 'users',
-  }[type] || 'users';
+  } as Record<string, string>)[type] || 'users';
 }
 
 export function isSplitGuest() {
@@ -78,7 +79,7 @@ export function isArchivedView() {
 }
 
 /** Klappt die Zeile `key` aus, bevor die Gruppe ohne sie neu gezeichnet wird. */
-export function collapseSplitRow(key) {
+export function collapseSplitRow(key: string) {
   return collapseRow(splitState._container?.querySelector(`#split-main [data-row-key="${key}"]`) ?? null);
 }
 
@@ -91,7 +92,7 @@ export function collapseSplitRow(key) {
  * Platzhaltern, damit jede Sprache ihre Wortstellung hat (vorher Name + Verb
  * + Name zusammengesetzt).
  */
-export function debtSentence(debt, userId = state.user?.id) {
+export function debtSentence(debt: SplitDebt, userId: number | string | null | undefined = state.user?.id) {
   const me = userId == null ? null : Number(userId);
   if (me != null && Number(debt.from_user_id) === me) return t('splitExpenses.debtYouOwe', { name: debt.to_name });
   if (me != null && Number(debt.to_user_id) === me) return t('splitExpenses.debtOwesYou', { name: debt.from_name });
@@ -108,14 +109,14 @@ export function debtSentence(debt, userId = state.user?.id) {
  * (categoryPaint, budget-category-colors.js) wie im Journal. `null` ist "ohne
  * Kategorie".
  */
-export function categoryLabel(key) {
+export function categoryLabel(key: string | null | undefined) {
   if (!key || key === 'none') return t('splitExpenses.noCategory');
   const known = state.budgetCategories.find((c) => c.key === key);
   return budgetCategoryLabel(key, known?.name ?? key, t);
 }
 
 /** Der Punkt einer Kategorie: Farbe (und Zweitkanal) wie im Budget-Journal, ohne Kategorie neutral. */
-export function categoryDotHtml(key) {
+export function categoryDotHtml(key: string | null | undefined) {
   const { color, texture } = key
     ? categoryPaint(null, key, state.budgetCategories.map((c) => c.key))
     : { color: null, texture: null };
@@ -124,7 +125,7 @@ export function categoryDotHtml(key) {
 }
 
 /** Die Wahl der Kategorie in den Dialogen: "Ohne Kategorie" und die Ausgaben-Kategorien des Budgets. */
-export function categoryOptions(selected = null) {
+export function categoryOptions(selected: string | null = null) {
   const value = selected || '';
   const list = state.budgetCategories.map((c) => c.key);
   const keys = value && !list.includes(value) ? [...list, value] : list;
@@ -143,7 +144,7 @@ export function groupCategories() {
 }
 
 /** Die Werte, die Zeile, Knopf und Rueckfrage einer Zahlung nennen (#1309). */
-export function paymentParams(settlement) {
+export function paymentParams(settlement: Settlement) {
   return {
     payer: settlement.payer_name || '',
     payee: settlement.payee_name || '',

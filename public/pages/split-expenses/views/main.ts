@@ -22,6 +22,7 @@ import { onExpenseListClick, renderExpenses } from './expenses.ts';
 import { openCategoryFilter, renderCategoryFilter } from './category-filter.ts';
 import { onRecurringClick, renderRecurring } from './recurring.ts';
 import { onActivityClick, renderActivity } from './activity.ts';
+import type { SplitGroup } from '../types.ts';
 
 /**
  * EIN Werkzeug-Menue fuer die Gruppe (Critique 2026-09-25, Muster „one tools
@@ -49,7 +50,7 @@ export function groupToolsTriggerHtml() {
 export function groupToolsMenuHtml() {
   if (isSplitGuest()) return '';
   const label = t('common.moreActions');
-  const item = (id, icon, text, danger = false) => `
+  const item = (id: string, icon: string, text: string, danger = false) => `
       <button type="button" role="menuitem" class="popover-menu__item${danger ? ' popover-menu__item--danger' : ''}" id="${id}">
         <i data-lucide="${icon}" class="icon-md" aria-hidden="true"></i><span>${esc(text)}</span>
       </button>`;
@@ -74,7 +75,7 @@ const SPLIT_ROW = '[data-row-key]';
  * `#split-main` - die Abschnitte darin baut jedes Zeichnen neu. Gruppen- und
  * Archivwechsel zeichnen ohne Bewegung neu: dort wechselt die Frage. */
 export function renderMain({ motion = false } = {}) {
-  const main = splitState._container.querySelector('#split-main');
+  const main = splitState._container!.querySelector<HTMLElement>('#split-main')!;
   if (motion) {
     redrawList(main, () => drawMain(main), { selector: SPLIT_ROW, keyAttr: 'data-row-key' });
     return;
@@ -83,7 +84,7 @@ export function renderMain({ motion = false } = {}) {
   stagger(main.querySelectorAll('.split-expense, .split-debt, .split-activity-item'), { host: main });
 }
 
-function drawMain(main) {
+function drawMain(main: HTMLElement) {
   main.removeAttribute('aria-busy');
   const group = state.groups.find((g) => g.id === state.activeGroupId);
   // Die Suche ohne Treffer steht EINMAL, an der Liste, die gesucht wurde
@@ -212,10 +213,10 @@ function drawMain(main) {
   main.querySelector('#split-archive-group')?.addEventListener('click', () => archiveGroup(group.id));
   main.querySelector('#split-delete-group')?.addEventListener('click', () => deleteGroup(group.id));
   main.querySelector('#split-settle')?.addEventListener('click', () => openSettlementModal());
-  const settleButton = main.querySelector('#split-settle');
+  const settleButton = main.querySelector<HTMLButtonElement>('#split-settle');
   // Gefiltert kann die Liste leer sein, obwohl die Gruppe Ausgaben hat.
   if (settleButton) settleButton.disabled = state.expenses.length === 0 && !state.category;
-  main.querySelector('#split-category-filter')?.addEventListener('click', (e) => openCategoryFilter(e.currentTarget));
+  main.querySelector('#split-category-filter')?.addEventListener('click', (e) => openCategoryFilter(e.currentTarget as HTMLElement));
   main.querySelector('#split-invite')?.addEventListener('click', () => openMemberModal());
   main.querySelector('.split-activity')?.addEventListener('click', onActivityClick);
   main.querySelector('#split-expense-list')?.addEventListener('click', onExpenseListClick);
@@ -237,7 +238,7 @@ const GROUP_META_NAMES = 5;
  * Plural-Schluessel. Alles geht als Text durch esc() - Namen und Waehrung sind
  * Daten, und t() liefert kein Markup.
  */
-export function groupMetaHtml(group) {
+export function groupMetaHtml(group: SplitGroup) {
   const members = state.groupMembers || [];
   const method = group.default_split_method || 'equal';
   const values = defaultSplitValues(group);
@@ -249,11 +250,11 @@ export function groupMetaHtml(group) {
   // Intl („60%" in en-US, „60 %" in de-DE), nicht aus einem festen Literal.
   const percent = getNumberFormat({ style: 'percent', maximumFractionDigits: 2 });
   const number = getNumberFormat({ maximumFractionDigits: 2 });
-  const preset = (value) => (method === 'percentage'
+  const preset = (value: string) => (method === 'percentage'
     ? percent.format(Number(value) / 100)
     : number.format(Number(value)));
   const presets = members
-    .map((m) => [m.display_name, values[m.user_id ?? m.id]])
+    .map((m) => [m.display_name, values[(m.user_id ?? m.id)!]])
     .filter(([, value]) => value != null && value !== '')
     .map(([name, value]) => `${name} ${preset(value)}`);
   const methodLabel = t(`splitExpenses.split${method.charAt(0).toUpperCase()}${method.slice(1)}`);

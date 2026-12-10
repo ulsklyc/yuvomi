@@ -4156,7 +4156,7 @@ test('Abos, Darlehen, Aufteilung: EINE Glance-Zeile (R14 P1); Abos und Darlehen 
   });
   const el = (box) => ({ set innerHTML(v) { box.html = v; }, replaceChildren() { box.html = ''; }, insertAdjacentHTML(_p, v) { box.html += v; }, querySelector: () => null });
   try {
-    splitGlance.renderSummaryForTest({ querySelector: (sel) => (sel === '#split-summary' ? el(summary) : sel === '#split-glance' ? el(slot) : null) });
+    splitGlance.renderSummaryForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-summary' ? el(summary) : sel === '#split-glance' ? el(slot) : null) }));
   } finally {
     Object.assign(splitGlance.state, vorherSplit);
   }
@@ -5917,7 +5917,7 @@ test('R17/E5: Kurzzeile und Karten zeigen den Saldo der GEWAEHLTEN Gruppe, die S
       balances: { balances: balances.slice(0, 2), simplified_debts: [] },
       meta: { currencies: ['EUR'], default_currency: 'EUR' },
     });
-    splitGlance.renderSummaryForTest(container);
+    splitGlance.renderSummaryForTest(/** @type {any} */ (container));
     assert.match(boxen.glance.html, /24,14/, 'die Kurzzeile nennt den Saldo der Gruppe');
     assert.doesNotMatch(boxen.glance.html, /196,14/, 'nicht die Summe aller Gruppen');
     // D8 (Critique R21): eine Schuld in der Gruppe ist kein Alarm - Textfarbe.
@@ -5928,7 +5928,7 @@ test('R17/E5: Kurzzeile und Karten zeigen den Saldo der GEWAEHLTEN Gruppe, die S
 
     // Im Archiv zaehlen die Summen des Servers nicht mit: die Zeile faellt.
     splitGlance.state.groupStatus = 'archived';
-    splitGlance.renderSummaryForTest(container);
+    splitGlance.renderSummaryForTest(/** @type {any} */ (container));
     assert.equal(boxen.total.hidden, true);
   } finally {
     Object.assign(splitGlance.state, vorher);

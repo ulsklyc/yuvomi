@@ -50,7 +50,7 @@ export function renderCategoryTotals() {
  * Salden, wie seit R17 (sieben Summenzeilen davor kosteten mobil rund 600px).
  * Ohne Ausgaben gibt es nichts zu summieren, und beide Abschnitte entfallen.
  */
-export function renderTotalsSections(SectionTag) {
+export function renderTotalsSections(SectionTag: string) {
   const members = renderMemberTotals();
   const categories = renderCategoryTotals();
   return `${members ? `

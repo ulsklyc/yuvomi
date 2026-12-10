@@ -6,6 +6,7 @@
 import { api } from '/api.js';
 import { state, splitState } from './state.ts';
 import { isSplitGuest } from './common.ts';
+import type { ActivityCursor, ActivityItem, ExpenseCursor, PagedAnswer, SplitExpense, SplitGroup } from './types.ts';
 
 export async function loadInitial() {
   const calls = [
@@ -36,7 +37,7 @@ export async function loadInitial() {
 }
 
 /** Gruppe aus `?group=` - nur eine, die in der geladenen Liste steht. */
-export function groupFromQuery(search, groups) {
+export function groupFromQuery(search: string | null | undefined, groups: SplitGroup[]) {
   const id = Number(new URLSearchParams(search || '').get('group'));
   return Number.isInteger(id) && id > 0 && groups.some((g) => g.id === id) ? id : null;
 }
@@ -54,7 +55,7 @@ export async function loadGroups() {
 export const ACTIVITY_PAGE = 12;
 const ACTIVITY_MAX_PAGE = 100;
 
-export function activityPath(groupId, limit, cursor = null) {
+export function activityPath(groupId: number, limit: number, cursor: ActivityCursor | null = null) {
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) {
     params.set('before_at', cursor.before_at);
@@ -63,10 +64,10 @@ export function activityPath(groupId, limit, cursor = null) {
   return `/split-expenses/groups/${groupId}/activity?${params}`;
 }
 
-export const nextActivityCursor = (res) => (res?.pagination?.has_more ? res.pagination.next_cursor ?? null : null);
+export const nextActivityCursor = (res: PagedAnswer<ActivityItem, ActivityCursor> | null | undefined) => (res?.pagination?.has_more ? res.pagination.next_cursor ?? null : null);
 
 /** Liegt `item` in der Reihenfolge des Servers (created_at absteigend, id aufsteigend) bei oder hinter `tail`? */
-function atOrPast(item, tail) {
+function atOrPast(item: ActivityItem, tail: ActivityItem) {
   if (item.created_at !== tail.created_at) return item.created_at < tail.created_at;
   return item.id >= tail.id;
 }
@@ -79,13 +80,13 @@ function atOrPast(item, tail) {
  * wurde, aus dem Blick zu nehmen. Doppelte IDs fallen heraus, falls sich
  * zwischen zwei Seiten etwas verschoben hat.
  */
-async function fetchActivity(groupId, { depth = ACTIVITY_PAGE, tail = null } = {}) {
-  const first = await api.get(activityPath(groupId, Math.min(Math.max(depth, ACTIVITY_PAGE), ACTIVITY_MAX_PAGE)));
+async function fetchActivity(groupId: number, { depth = ACTIVITY_PAGE, tail = null }: { depth?: number, tail?: ActivityItem | null } = {}) {
+  const first: PagedAnswer<ActivityItem, ActivityCursor> = await api.get(activityPath(groupId, Math.min(Math.max(depth, ACTIVITY_PAGE), ACTIVITY_MAX_PAGE)));
   const items = [...(first.data || [])];
   let cursor = nextActivityCursor(first);
   while (tail && cursor && !(items.length && atOrPast(items[items.length - 1], tail))) {
     // eslint-disable-next-line no-await-in-loop
-    const more = await api.get(activityPath(groupId, ACTIVITY_MAX_PAGE, cursor));
+    const more: PagedAnswer<ActivityItem, ActivityCursor> = await api.get(activityPath(groupId, ACTIVITY_MAX_PAGE, cursor));
     const seen = new Set(items.map((item) => item.id));
     items.push(...(more.data || []).filter((item) => !seen.has(item.id)));
     cursor = nextActivityCursor(more);
@@ -98,7 +99,7 @@ async function fetchActivity(groupId, { depth = ACTIVITY_PAGE, tail = null } = {
 export const EXPENSE_PAGE = 30;
 const EXPENSE_MAX_PAGE = 100;
 
-export function expensesPath(groupId, category, limit, cursor = null) {
+export function expensesPath(groupId: number, category: string, limit: number, cursor: ExpenseCursor | null = null) {
   const params = new URLSearchParams({ limit: String(limit) });
   if (category) params.set('budget_category', category);
   if (cursor) {
@@ -111,13 +112,13 @@ export function expensesPath(groupId, category, limit, cursor = null) {
 
 // Ein Cursor statt `offset`: loescht jemand zwischen zwei Seiten eine Ausgabe
 // weiter oben, rutschte die naechste ungesehene unter die Zeilenzahl und fehlte.
-export const nextExpenseCursor = (res) => (res?.pagination?.has_more ? res.pagination.next_cursor ?? null : null);
+export const nextExpenseCursor = (res: PagedAnswer<SplitExpense, ExpenseCursor> | null | undefined) => (res?.pagination?.has_more ? res.pagination.next_cursor ?? null : null);
 
 /** Die Frage, zu der eine geladene Ausgabenliste gehoert: Gruppe und Kategoriefilter. */
-export const expensesKeyOf = (groupId, category) => `${groupId}|${category || ''}`;
+export const expensesKeyOf = (groupId: number, category: string) => `${groupId}|${category || ''}`;
 
 /** Liegt `item` in der Reihenfolge der Route (Datum, Anlage, id - je absteigend) bei oder hinter `tail`? */
-function expenseAtOrPast(item, tail) {
+function expenseAtOrPast(item: SplitExpense, tail: SplitExpense) {
   if (item.expense_date !== tail.expense_date) return item.expense_date < tail.expense_date;
   if (item.created_at !== tail.created_at) return item.created_at < tail.created_at;
   return item.id <= tail.id;
@@ -130,13 +131,13 @@ function expenseAtOrPast(item, tail) {
  * unten nicht auf die ersten 30 zurueck. Doppelte IDs fallen heraus, falls sich
  * zwischen zwei Seiten etwas verschoben hat.
  */
-async function fetchExpenses(groupId, category, { depth = EXPENSE_PAGE, tail = null } = {}) {
-  const first = await api.get(expensesPath(groupId, category, Math.min(Math.max(depth, EXPENSE_PAGE), EXPENSE_MAX_PAGE)));
+async function fetchExpenses(groupId: number, category: string, { depth = EXPENSE_PAGE, tail = null }: { depth?: number, tail?: SplitExpense | null } = {}) {
+  const first: PagedAnswer<SplitExpense, ExpenseCursor> = await api.get(expensesPath(groupId, category, Math.min(Math.max(depth, EXPENSE_PAGE), EXPENSE_MAX_PAGE)));
   const items = [...(first.data || [])];
   let cursor = nextExpenseCursor(first);
   while (tail && cursor && !(items.length && expenseAtOrPast(items[items.length - 1], tail))) {
     // eslint-disable-next-line no-await-in-loop
-    const more = await api.get(expensesPath(groupId, category, EXPENSE_MAX_PAGE, cursor));
+    const more: PagedAnswer<SplitExpense, ExpenseCursor> = await api.get(expensesPath(groupId, category, EXPENSE_MAX_PAGE, cursor));
     const seen = new Set(items.map((item) => item.id));
     items.push(...(more.data || []).filter((item) => !seen.has(item.id)));
     cursor = nextExpenseCursor(more);
@@ -198,7 +199,7 @@ export async function loadGroupData() {
 }
 
 /** Ausgaben in der Ruecknahmefrist: lokal weg, am Server noch da (R23, D6). */
-export const pendingExpenseDeletes = new Set();
+export const pendingExpenseDeletes = new Set<number>();
 
 export async function loadMemberCandidates() {
   if (isSplitGuest() || !state.activeGroupId) {

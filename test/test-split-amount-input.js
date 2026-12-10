@@ -228,7 +228,7 @@ test('P2b: eine Zahlung prueft den Betrag ebenfalls vor dem Senden', async () =>
 /** Der Grund unter dem Betrag, nachdem das Feld verlassen wurde. */
 function grundNach(eingabe, currency = 'KRW') {
   const { panel, felder } = formular({ amount: eingabe, currency });
-  const gueltig = split.validateSplitForm(panel, { reveal: true });
+  const gueltig = split.validateSplitForm(/** @type {any} */ (panel), { reveal: true });
   const grund = felder['#split-amount-reason'];
   return { gueltig, gesperrt: felder['#split-save-expense'].disabled, text: grund.hidden ? '' : grund.textContent, felder, panel };
 }
@@ -265,18 +265,18 @@ test('P2c: der Grund erscheint erst nach dem Verlassen des Feldes und geht beim 
     const { panel, felder } = formular({ amount: '0', currency: 'KRW' });
     const grund = felder['#split-amount-reason'];
     // Beim Tippen: "0" ist der Anfang von "0.5" - gesperrt, aber noch still.
-    assert.equal(split.validateSplitForm(panel), false);
+    assert.equal(split.validateSplitForm(/** @type {any} */ (panel)), false);
     assert.notEqual(felder['#split-save-expense'].disabled, true, 'der Primaerknopf bleibt bedienbar (R24, D4)');
     assert.equal(grund.hidden, true, 'waehrend des Tippens kein Fehlertext');
-    split.validateSplitForm(panel, { reveal: true });
+    split.validateSplitForm(/** @type {any} */ (panel), { reveal: true });
     assert.equal(grund.hidden, false);
     // Steht er einmal da, folgt er der Eingabe ...
     felder['[name="amount"]'].value = '10,000';
-    split.validateSplitForm(panel);
+    split.validateSplitForm(/** @type {any} */ (panel));
     assert.match(grund.textContent, /^common\.amountGrouped/);
     // ... und verschwindet mit dem Fehler.
     felder['[name="amount"]'].value = '10000';
-    split.validateSplitForm(panel);
+    split.validateSplitForm(/** @type {any} */ (panel));
     assert.equal(grund.hidden, true);
     assert.equal(felder['[name="amount"]'].getAttribute('aria-invalid'), 'false');
   });
@@ -310,7 +310,7 @@ test('P2c: das Markup traegt den Platz fuer den Grund', async () => {
 test('P2d: die laufende Summe folgt Region und Waehrung', () => {
   const summe = (locale, opts) => unter(locale, () => {
     const { panel, felder } = formular(opts);
-    split.validateSplitForm(panel);
+    split.validateSplitForm(/** @type {any} */ (panel));
     return felder['#split-method-hint'].textContent;
   });
   const total = (text) => JSON.parse(text.slice(text.indexOf('splitExpenses.splitCurrentTotal') + 'splitExpenses.splitCurrentTotal'.length)).total;
@@ -335,7 +335,7 @@ test('P2d: die Summe der Standard-Aufteilung einer Gruppe ebenfalls', () => {
       })[sel] ?? null,
       querySelectorAll: (sel) => (sel === '.split-default-value' ? zeilen : []),
     };
-    split.updateGroupDefaults(panel);
+    split.updateGroupDefaults(/** @type {any} */ (panel));
     assert.equal(hint.textContent, 'splitExpenses.defaultSplitInvalid splitExpenses.splitCurrentTotal{"total":"33,5 %"}');
   });
 });
@@ -377,11 +377,11 @@ test('Bestandsschutz endet am Waehrungswechsel: 12.50 EUR, auf JPY umgestellt, b
   });
   await unter('en-US', async () => {
     // Unveraenderte Waehrung: der Altbetrag neben dem Raster bleibt speicherbar.
-    const alt = await speichern(() => split.openExpenseModal(bestand('JPY')), formular({ amount: '12.50', currency: 'JPY' }).panel, { currency: 'JPY' });
+    const alt = await speichern(() => split.openExpenseModal(/** @type {any} */ (bestand('JPY'))), formular({ amount: '12.50', currency: 'JPY' }).panel, { currency: 'JPY' });
     assert.equal(alt.gesendet[0]?.daten.amount, '12.50', 'Positivfall');
 
     const { panel, felder } = formular({ amount: '12.50', currency: 'JPY' });
-    const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(bestand('EUR')), panel);
+    const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(/** @type {any} */ (bestand('EUR'))), panel);
     assert.deepEqual(gesendet, []);
     assert.equal(gemeldet[0]?.input, felder['[name="amount"]']);
     assert.match(gemeldet[0]?.text ?? '', /^common\.amountPrecisionRequired\{"currency":"JPY"/);
@@ -436,20 +436,20 @@ test('Bearbeiten belegt den Betrag in der Schreibweise der Region vor, nicht in 
   // Der Server liefert "12.50". Das Feld daneben zeigt als Platzhalter "0,00" -
   // und stand trotzdem mit Punkt da.
   await unter('de', async () => {
-    const content = await geoeffnet(() => split.openExpenseModal(bestandsAusgabe()));
+    const content = await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (bestandsAusgabe())));
     assert.match(content, /<input[^>]*name="amount"[^>]*placeholder="0,00"/, 'der Platzhalter macht die Schreibweise vor');
     assert.equal(vorbelegt(content, 'amount'), '12,50');
   });
   await unter('en-US', async () => {
-    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(bestandsAusgabe())), 'amount'), '12.50');
+    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (bestandsAusgabe()))), 'amount'), '12.50');
   });
   await unter('fa', async () => {
-    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(bestandsAusgabe())), 'amount'), '۱۲٫۵۰',
+    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (bestandsAusgabe()))), 'amount'), '۱۲٫۵۰',
       'bis in die Ziffern, wie der Platzhalter');
   });
   await unter('de', async () => {
     const yen = bestandsAusgabe({ amount: '1300', amount_minor: 1300, currency: 'JPY' });
-    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(yen), { currency: 'JPY' }), 'amount'), '1300');
+    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (yen)), { currency: 'JPY' }), 'amount'), '1300');
   });
 });
 
@@ -457,9 +457,9 @@ test('Hin- und Rueckweg: der vorbelegte Betrag geht unveraendert wieder an den S
   for (const locale of ['de', 'en-US', 'fa', 'fr']) {
     await unter(locale, async () => {
       const ausgabe = bestandsAusgabe();
-      const feld = vorbelegt(await geoeffnet(() => split.openExpenseModal(ausgabe)), 'amount');
+      const feld = vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (ausgabe))), 'amount');
       // Genau dieser Text steht im Feld, wenn nur der Titel geaendert wird.
-      const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(ausgabe), formular({ amount: feld }).panel);
+      const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(/** @type {any} */ (ausgabe)), formular({ amount: feld }).panel);
       assert.deepEqual(gemeldet, [], `${locale}: "${feld}" wird nicht abgewiesen`);
       assert.equal(gesendet[0]?.pfad, '/split-expenses/expenses/5');
       assert.equal(gesendet[0]?.daten.amount, '12.50', `${locale}: "${feld}"`);
@@ -482,7 +482,7 @@ test('Die Uebergabe aus dem Budget belegt den Betrag ebenfalls in der Schreibwei
 
 test('Bearbeiten belegt auch die Genau-Betraege und Prozente in der Schreibweise der Region vor', async () => {
   await unter('de', async () => {
-    const genau = await geoeffnet(() => split.openExpenseModal(bestandsAusgabe({ split_method: 'exact' })));
+    const genau = await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (bestandsAusgabe({ split_method: 'exact' }))));
     assert.equal(vorbelegt(genau, 'split_value_1'), '6,25');
     assert.equal(vorbelegt(genau, 'split_value_3'), '6,25');
 
@@ -493,12 +493,12 @@ test('Bearbeiten belegt auch die Genau-Betraege und Prozente in der Schreibweise
         { user_id: 3, amount: '6.67', amount_minor: 667, currency: 'EUR' },
       ],
     });
-    const prozent = await geoeffnet(() => split.openExpenseModal(drittel));
+    const prozent = await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (drittel)));
     assert.equal(vorbelegt(prozent, 'split_value_1'), '33,3');
     assert.equal(vorbelegt(prozent, 'split_value_3'), '66,7');
     // Und die Formularpruefung liest sie wieder: die Summe ist 100.
     const { panel, felder } = formular({ amount: '10,00', method: 'percentage', teilnehmer: { 1: '33,3', 3: '66,7' } });
-    assert.equal(split.validateSplitForm(panel), true);
+    assert.equal(split.validateSplitForm(/** @type {any} */ (panel)), true);
     assert.equal(felder['#split-save-expense'].disabled, false);
   });
 });
@@ -531,8 +531,8 @@ test('Hin- und Rueckweg am Rand des Zahlenraums: unveraendert speichern zieht ke
   const gross = bestandsAusgabe({ amount: '90071992547409.91', amount_minor: 9007199254740991 });
   for (const locale of ['de', 'en-US', 'fa']) {
     await unter(locale, async () => {
-      const feld = vorbelegt(await geoeffnet(() => split.openExpenseModal(gross)), 'amount');
-      const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(gross), formular({ amount: feld }).panel);
+      const feld = vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (gross))), 'amount');
+      const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(/** @type {any} */ (gross)), formular({ amount: feld }).panel);
       assert.deepEqual(gemeldet, [], `${locale}: "${feld}"`);
       assert.equal(gesendet[0]?.daten.amount, '90071992547409.91', `${locale}: "${feld}"`);
     });
@@ -573,7 +573,7 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speicherweg schliesst nur mit dem
         hidden: false, removeAttribute() {}, setAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {},
         querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
       };
-      split.setContainerForTest({ querySelector: () => leer, querySelectorAll: () => [], isConnected: true });
+      split.setContainerForTest(/** @type {any} */ ({ querySelector: () => leer, querySelectorAll: () => [], isConnected: true }));
       // Das Neuzeichnen sucht den FAB im Dokument und baut Leerzustaende als Knoten.
       const miniDomAbraeumen = installMiniDom();
       try {
@@ -590,7 +590,7 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speicherweg schliesst nur mit dem
           `${label}: den Fokus traegt nur zurueck, wessen Dialog eben zuging - sonst gehoert er dem anderen Dialog`);
       } finally {
         miniDomAbraeumen();
-        split.setContainerForTest(null);
+        split.setContainerForTest(/** @type {any} */ (null));
         delete globalThis.__modalContextId;
         delete globalThis.__isOwnModalOpen;
         delete globalThis.__closeModal;

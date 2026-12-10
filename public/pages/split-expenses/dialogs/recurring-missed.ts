@@ -9,6 +9,10 @@ import { dateText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
 import { nextRunNotBefore } from '/shared/interval-date.js';
+import type { SplitRecurring } from '../types.ts';
+
+/** The answer of the question about missed dates; null when cancelled. */
+type MissedAnswer = 'skip' | 'book' | null;
 
 /**
  * DIE FRAGE BEIM FORTSETZEN - ein eigener Dialog mit zwei beschrifteten
@@ -28,7 +32,7 @@ import { nextRunNotBefore } from '/shared/interval-date.js';
  * Loest zu 'skip' | 'book' | null. Escape, X, Overlay und "Abbrechen" liefern
  * null - die Serie bleibt dann pausiert.
  */
-export function recurringResumeChoice(recurring) {
+export function recurringResumeChoice(recurring: SplitRecurring): Promise<MissedAnswer> {
   return recurringMissedChoice({
     title: t('splitExpenses.recurring.missedQuestion'),
     detail: t('splitExpenses.recurring.missedDetail', { count: recurring.missed_count, date: dateText(recurring.next_run_date) }),
@@ -44,10 +48,10 @@ export function recurringResumeChoice(recurring) {
  * Entscheidung gleich aussieht: der Satz, "ab dem naechsten Termin" als
  * Hauptknopf (die Vorgabe `missed: skip`), "ab `from` nachbuchen", Abbrechen.
  */
-function recurringMissedChoice({ title, detail, skipLabel, from }) {
+function recurringMissedChoice({ title, detail, skipLabel, from }: { title: string, detail: string, skipLabel: string, from: string }): Promise<MissedAnswer> {
   return new Promise((resolve) => {
     let resolved = false;
-    const finish = (value) => {
+    const finish = (value: MissedAnswer) => {
       if (resolved) return;
       resolved = true;
       closeModal({ force: true });
@@ -67,9 +71,9 @@ function recurringMissedChoice({ title, detail, skipLabel, from }) {
           <button type="button" class="btn btn--secondary" id="split-resume-cancel">${esc(t('common.cancel'))}</button>
         </div>`,
       onClose: () => finish(null),
-      onSave(panel) {
-        for (const button of panel.querySelectorAll('[data-resume]')) {
-          button.addEventListener('click', () => finish(button.dataset.resume));
+      onSave(panel: HTMLElement) {
+        for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-resume]')) {
+          button.addEventListener('click', () => finish(button.dataset.resume as MissedAnswer));
         }
         panel.querySelector('#split-resume-cancel')?.addEventListener('click', () => finish(null));
       },
@@ -93,7 +97,7 @@ function recurringMissedChoice({ title, detail, skipLabel, from }) {
  * der Dialog bleibt offen, nichts wird gesendet). Die Frage steht ueber dem
  * Formular (`askOverModal`), das danach mit seiner Eingabe zurueckkommt.
  */
-export async function recurringPastDateChoice(now, payload, recurring) {
+export async function recurringPastDateChoice(now: { next_run_date?: string | null, frequency: string }, payload: { next_run_date?: string | null }, recurring: SplitRecurring | null): Promise<MissedAnswer | undefined> {
   if (recurring && (payload.next_run_date === undefined || recurring.paused_at)) return undefined;
   const date = String(now.next_run_date || '');
   const today = todayKey();

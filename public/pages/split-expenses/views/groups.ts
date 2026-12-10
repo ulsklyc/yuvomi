@@ -19,7 +19,7 @@ import { isGroupSearchMiss } from './summary.ts';
  * Funktion, damit der Test das echte Markup liest statt eines Selektors,
  * den er sich selbst zurueckgibt (#2119).
  */
-export function groupsPanelHeadHtml(embedded) {
+export function groupsPanelHeadHtml(embedded: boolean) {
   return `
           <div class="split-panel-head section-toolbar">
             <${embedded ? 'h3' : 'h2'} class="split-panel-title u-section-title">${t('splitExpenses.groups')}<span class="list-group__count split-panel-count" id="split-group-count"></span></${embedded ? 'h3' : 'h2'}>
@@ -47,8 +47,8 @@ export function groupsPanelHeadHtml(embedded) {
  * laegen Leerzustand, Suche und „+" hinter einem Knopf ohne Namen.
  */
 export function syncGroupSwitch() {
-  const panel = splitState._container.querySelector('.split-groups-panel');
-  const btn = splitState._container.querySelector('#split-group-switch');
+  const panel = splitState._container!.querySelector('.split-groups-panel');
+  const btn = splitState._container!.querySelector('#split-group-switch');
   // `classList` mitgeprueft, wie beim Aufklapper der Kennzahlen: ein Aufrufer
   // ohne gebaute Seite (Storno aus dem Verlauf im Test) hat hier nichts zu tun.
   if (!panel?.classList || !btn) return;
@@ -69,7 +69,7 @@ export function syncGroupSwitch() {
 
 export function renderGroups() {
   syncGroupSwitch();
-  const el = splitState._container.querySelector('#split-groups');
+  const el = splitState._container!.querySelector('#split-groups')!;
   if (isGroupSearchMiss()) {
     setHtml(el, searchEmptyHTML({ query: state.query, className: 'split-empty-inline', resetAttrs: { 'data-split-reset-search': '' } }));
     el.querySelector('[data-split-reset-search]')?.addEventListener('click', async () => {
@@ -77,7 +77,7 @@ export function renderGroups() {
       state.query = '';
       await loadGroups();
       await loadGroupData();
-      splitHooks.renderAll();
+      splitHooks.renderAll!();
       splitState._groupSearch?.input?.focus();
     });
     return;

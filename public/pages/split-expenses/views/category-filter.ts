@@ -29,7 +29,7 @@ export function renderCategoryFilter() {
   return filterButtonHtml({ id: 'split-category-filter', count: active ? 1 : 0, className: 'split-category-filter' });
 }
 
-export function openCategoryFilter(button) {
+export function openCategoryFilter(_button: HTMLElement) {
   const present = groupCategories();
   const active = state.category || '';
   const offered = active && !present.includes(active) ? [...present, active] : present;
@@ -39,11 +39,11 @@ export function openCategoryFilter(button) {
   ].join('');
   const panel = openFilterSheet({
     groups: [{ heading: t('splitExpenses.categoryLabel'), html: `<div class="filter-panel__chips" role="group" aria-label="${esc(t('splitExpenses.categoryFilter'))}">${chips}</div>` }],
-    anchor: () => splitState._container?.querySelector('#split-category-filter'),
+    anchor: () => splitState._container?.querySelector<HTMLElement>('#split-category-filter') ?? null,
     onReset: () => setCategoryFilter(''),
   });
   panel?.addEventListener('click', async (e) => {
-    const chip = e.target.closest('.filter-chip[data-filter="split-category"]');
+    const chip = (e.target as Element).closest<HTMLElement>('.filter-chip[data-filter="split-category"]');
     if (!chip) return;
     const value = chip.dataset.value || '';
     panel.querySelectorAll('.filter-chip[data-filter="split-category"]').forEach((el) => {
@@ -62,12 +62,12 @@ export function openCategoryFilter(button) {
  * geladen war. Neu gezeichnet werden die Liste und der Zaehler am Knopf; der
  * Knopf selbst bleibt (Fokus, offenes Popover).
  */
-export async function setCategoryFilter(category) {
+export async function setCategoryFilter(category: string) {
   const known = category === 'none' || state.budgetCategories.some((c) => c.key === category)
     || groupCategories().includes(category);
   state.category = category && known ? category : '';
   await loadGroupData();
   renderExpenseBox();
-  const button = splitState._container?.querySelector('#split-category-filter');
+  const button = splitState._container?.querySelector<HTMLElement>('#split-category-filter');
   if (button) syncFilterButton(button, state.category ? 1 : 0);
 }

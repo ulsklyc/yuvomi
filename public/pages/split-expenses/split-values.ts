@@ -4,6 +4,7 @@
  */
 
 import { amountToInput, toStoredNumber } from '/utils/money.js';
+import type { DefaultSplitEntry, ExpenseSplit, SplitExpense, SplitGroup } from './types.ts';
 
 /**
  * Rekonstruiert die pro-Teilnehmer Split-Eingabewerte aus einer gespeicherten
@@ -18,14 +19,14 @@ import { amountToInput, toStoredNumber } from '/utils/money.js';
  * von toDecimalString, und ein Feld, das "12.50" vorbelegt und "0,00" als
  * Platzhalter zeigt, widerspricht sich selbst.
  */
-export function deriveSplitValues(expense) {
+export function deriveSplitValues(expense: SplitExpense) {
   const method = expense.split_method;
   const splits = expense.splits || [];
-  const values = {};
+  const values: Record<string, string> = {};
   if (method === 'exact') {
     for (const split of splits) values[split.user_id] = amountToInput(split.amount, split.currency || expense.currency);
   } else if (method === 'percentage') {
-    const totalMinor = splits.reduce((sum, split) => sum + Math.abs(Number(split.amount_minor || 0)), 0) || 1;
+    const totalMinor = splits.reduce((sum: number, split: ExpenseSplit) => sum + Math.abs(Number(split.amount_minor || 0)), 0) || 1;
     let acc = 0;
     splits.forEach((split, index) => {
       if (index === splits.length - 1) {
@@ -46,7 +47,7 @@ export function deriveSplitValues(expense) {
   return values;
 }
 
-function splitGcd(a, b) {
+function splitGcd(a: number, b: number): number {
   return b === 0 ? a : splitGcd(b, a % b);
 }
 
@@ -55,7 +56,7 @@ function splitGcd(a, b) {
  * als JSON-String ([{ user_id, percentage }] bzw. [{ user_id, shares }]); dieser
  * Helfer parst tolerant in ein Array.
  */
-function parseSplitConfig(raw) {
+function parseSplitConfig(raw: SplitGroup['default_split_config']): DefaultSplitEntry[] {
   if (!raw) return [];
   if (Array.isArray(raw)) return raw;
   try {
@@ -71,10 +72,10 @@ function parseSplitConfig(raw) {
  * Split-Eingabewerte, mit denen eine neue Ausgabe vorbelegt wird. Nur für
  * percentage/shares relevant; equal/exact brauchen keine Werte.
  */
-export function defaultSplitValues(group) {
+export function defaultSplitValues(group: SplitGroup | null | undefined) {
   const method = group?.default_split_method;
   if (method !== 'percentage' && method !== 'shares') return {};
-  const values = {};
+  const values: Record<string, string> = {};
   for (const entry of parseSplitConfig(group?.default_split_config)) {
     values[entry.user_id] = method === 'shares' ? String(entry.shares) : String(entry.percentage);
   }

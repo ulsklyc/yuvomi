@@ -386,7 +386,6 @@ test('formatMoney: `digits` ersetzt die Stellen der Waehrung, ohne Option bleibt
 });
 
 test('jeder Speicherweg der Aufteilung verlangt einen Betrag', async () => {
-  const { readFileSync } = await import('node:fs');
   const quelle = splitExpensesSource();
   // Seit #1647 liegen die Aufrufe fuer Betrag und Genau-Anteile in
   // rejectSplitAmounts(), das Ausgabe und Serie teilen - dort heisst der

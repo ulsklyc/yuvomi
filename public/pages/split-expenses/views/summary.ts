@@ -8,6 +8,7 @@ import { esc } from '/utils/html.js';
 import { metricGlanceHtml, wireMetricGlance } from '/utils/metric-glance.js';
 import { state, splitState } from '../state.ts';
 import { debtSentence, isArchivedView, money, setHtml } from '../common.ts';
+import type { BalanceRow, CurrencyTotal } from '../types.ts';
 
 /**
  * Pure: der eigene Saldo in der GEWAEHLTEN Gruppe, in der Form der
@@ -17,9 +18,9 @@ import { debtSentence, isArchivedView, money, setHtml } from '../common.ts';
  * negativ schuldet man. Wer in der Gruppe keinen Saldo hat, bekommt zwei leere
  * Listen.
  */
-export function ownGroupBalance(balances = state.balances?.balances ?? [], userId = state.user?.id) {
+export function ownGroupBalance(balances: BalanceRow[] = state.balances?.balances ?? [], userId: number | null | undefined = state.user?.id) {
   const own = userId == null ? [] : balances.filter((row) => Number(row.user_id) === Number(userId));
-  const part = (sign) => own
+  const part = (sign: number) => own
     .filter((row) => Math.sign(Number(row.net_minor ?? Number(row.net) * 100)) === sign)
     .map((row) => ({ amount: String(row.net).replace(/^-/, ''), currency: row.currency }));
   return { owed: part(1), owing: part(-1) };
@@ -27,7 +28,7 @@ export function ownGroupBalance(balances = state.balances?.balances ?? [], userI
 
 /** Die eigene Summe ueber alle aktiven Gruppen (Dashboard des Servers), in der Form von ownGroupBalance(). */
 function allGroupsBalance() {
-  const rows = (list) => (list || []).map((row) => ({ amount: String(row.amount).replace(/^-/, ''), currency: row.currency }));
+  const rows = (list: CurrencyTotal[] | undefined) => (list || []).map((row) => ({ amount: String(row.amount).replace(/^-/, ''), currency: row.currency }));
   return { owed: rows(state.dashboard?.total_owed), owing: rows(state.dashboard?.total_owing) };
 }
 
@@ -37,8 +38,8 @@ export function isGroupSearchMiss() {
 }
 
 /** "24,14 € · 12,00 $" aus Summenzeilen; ohne Zeile die Null in der Standardwaehrung. */
-function totalsText(rows) {
-  return rows.length ? rows.map((r) => money(r.amount, r.currency)).join(' · ') : money(0, state.meta.default_currency);
+function totalsText(rows: CurrencyTotal[]) {
+  return rows.length ? rows.map((r) => money(r.amount, r.currency)).join(' · ') : money(0, state.meta!.default_currency);
 }
 
 /**
@@ -47,7 +48,7 @@ function totalsText(rows) {
  * sie: die Summen des Servers zaehlen die aktiven Gruppen.
  */
 function renderGroupsTotal() {
-  const el = splitState._container.querySelector('#split-groups-total');
+  const el = splitState._container!.querySelector<HTMLElement>('#split-groups-total');
   if (!el) return;
   const owed = state.dashboard?.total_owed || [];
   const owing = state.dashboard?.total_owing || [];
@@ -81,7 +82,7 @@ export function foldedDebt() {
 }
 
 export function renderSummary() {
-  const summary = splitState._container.querySelector('#split-summary');
+  const summary = splitState._container!.querySelector<HTMLElement>('#split-summary')!;
   // DIE KURZZEILE GEHOERT DER GEWAEHLTEN GRUPPE (Entscheidung R17, E5). Bis R17
   // stand hier die Summe ueber alle Gruppen - "Du schuldest 196,14 €" direkt
   // ueber dem Saldo der Gruppe "Linda schuldet Alex 24,14 €": zwei Zahlen fuer
@@ -99,7 +100,7 @@ export function renderSummary() {
   // nicht im Vorzeichen - deshalb der Ton explizit statt aus der Zahl.
   // Die Zahl der Gruppen steht auch am Kopf der Liste, die sie zaehlt - mobil
   // ist sie dort die einzige (split-expenses.css, R10 L11).
-  const count = splitState._container.querySelector('#split-group-count');
+  const count = splitState._container!.querySelector('#split-group-count');
   if (count) count.textContent = String(state.groups.length);
   const owedText = totalsText(owed);
   const owingText = totalsText(owing);
@@ -108,7 +109,7 @@ export function renderSummary() {
   // zaehlt (`#split-group-count`). Die Kurzzeile (nur schmal, direkt ueber der
   // Gruppenwahl, die den Namen traegt) nennt sie nicht (R19).
   const group = state.groups.find((g) => g.id === state.activeGroupId)?.name;
-  const inGroup = (plain, scoped) => (group ? t(scoped, { group }) : t(plain));
+  const inGroup = (plain: string, scoped: string) => (group ? t(scoped, { group }) : t(plain));
   /* EINE SALDO-AUSSAGE (R22, D9). Bis dahin standen beide Richtungen da, und
    * gross die erste: mobil "Du bekommst 0,00 €" in Display-Groesse, klein
    * daneben "Du schuldest 24,14 €", am Desktop zwei 210px-Karten, eine davon
@@ -117,7 +118,7 @@ export function renderSummary() {
    * Gruppe in zwei Waehrungen in beide Richtungen steht, sieht beide. */
   const both = owed.length > 0 && owing.length > 0;
   const folded = both ? null : foldedDebt();
-  const lead = folded
+  const lead: { text?: string, label?: string, scoped?: string, value: string, tone: 'positive' | 'neutral' } = folded
     ? {
       text: debtSentence(folded),
       value: money(folded.amount, folded.currency),
@@ -128,14 +129,14 @@ export function renderSummary() {
     : owed.length
       ? { label: 'splitExpenses.youAreOwed', scoped: 'splitExpenses.youAreOwedInGroup', value: owedText, tone: 'positive' }
       : { label: 'splitExpenses.balanced', scoped: 'splitExpenses.balancedInGroup', value: owedText, tone: 'neutral' };
-  const glance = splitState._container.querySelector('#split-glance');
+  const glance = splitState._container!.querySelector('#split-glance');
   if (glance) {
     const expanded = summary?.classList?.contains('is-expanded') ?? false;
     // Eine Zahl: die Kurzzeile ohne Aufklapper (metric-glance.js) - die Karte
     // darunter wiederholte nur dieselbe Zahl mit dem Gruppennamen.
     setHtml(glance, metricGlanceHtml({
       ...(both ? { id: 'split-glance-more', controls: 'split-summary', expanded } : {}),
-      label: lead.text ?? t(lead.label),
+      label: lead.text ?? t(lead.label!),
       value: lead.value,
       tone: lead.tone,
       // Eine offene Schuld in der Gruppe ist Alltag, kein Alarm (Critique R21,
@@ -146,7 +147,7 @@ export function renderSummary() {
   }
   // DER TON GILT DEM BETRAG, NICHT DER KARTE (Critique 2026-10-05, R16): Null
   // ist weder Gewinn noch Schuld.
-  const card = (label, value, tone) => `
+  const card = (label: string, value: string, tone: string) => `
     <div class="metric-card${tone === 'positive' ? ' metric-card--positive' : ''}">
       <div class="metric-card__label">${esc(label)}</div>
       <div class="metric-card__value">${value}</div>
@@ -154,5 +155,5 @@ export function renderSummary() {
   setHtml(summary, both
     ? card(inGroup('splitExpenses.youAreOwed', 'splitExpenses.youAreOwedInGroup'), owedText, 'positive')
       + card(inGroup('splitExpenses.youOwe', 'splitExpenses.youOweInGroup'), owingText, 'neutral')
-    : card(lead.text ?? inGroup(lead.label, lead.scoped), lead.value, lead.tone));
+    : card(lead.text ?? inGroup(lead.label!, lead.scoped!), lead.value, lead.tone));
 }

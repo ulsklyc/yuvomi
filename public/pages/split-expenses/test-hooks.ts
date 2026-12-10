@@ -40,13 +40,13 @@ export const __test = {
   validateSplitForm, updateGroupDefaults, openSettlementModal,
   // Wiederkehrende Ausgaben (#1647, test-split-recurring-ui.js).
   renderRecurring, onRecurringClick, toggleRecurring, openRecurringModal, recurringReadSections, recurringSplitValues, changedRecurringFields,
-  renderMainForTest(container) { splitState._container = container; renderMain(); },
-  renderGroupsForTest(container) { splitState._container = container; renderGroups(); },
-  bindShellForTest(container) { splitState._container = container; bindShell(); splitState._statusTablist = null; },
+  renderMainForTest(container: HTMLElement) { splitState._container = container; renderMain(); },
+  renderGroupsForTest(container: HTMLElement) { splitState._container = container; renderGroups(); },
+  bindShellForTest(container: HTMLElement) { splitState._container = container; bindShell(); splitState._statusTablist = null; },
   // #2119: der Kopf der Gruppenliste als echtes Markup (test-split-recurring-ui.js).
   groupsPanelHeadHtml,
   // R10 L11: die Gruppenzahl steht am Kopf der Liste (test-split-activity-ui.js).
-  renderSummaryForTest(container) { splitState._container = container; renderSummary(); },
+  renderSummaryForTest(container: HTMLElement) { splitState._container = container; renderSummary(); },
   // R17/E5: der eigene Saldo der gewaehlten Gruppe und die Summe aller Gruppen.
   ownGroupBalance, groupToolsTriggerHtml,
   // R24 (Critique G4): eine Saldo-Aussage mit Namen, Leseblatt (E1), Absenden
@@ -57,5 +57,5 @@ export const __test = {
   // #1997: Mitglied und Gast speichern schliessen nur ihren eigenen Dialog
   // (test-split-amount-input.js).
   openMemberModal, openGuestModal,
-  setContainerForTest(container) { splitState._container = container; },
+  setContainerForTest(container: HTMLElement) { splitState._container = container; },
 };

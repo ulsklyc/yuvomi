@@ -596,7 +596,7 @@ function splitHauptteil({ archiviert = false } = {}) {
     insertAdjacentHTML(_p, m) { html += m; }, querySelector: () => null, querySelectorAll: () => [],
   };
   try {
-    split.renderMainForTest({ querySelector: (sel) => (sel === '#split-main' ? main : null) });
+    split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-main' ? main : null) }));
   } finally { Object.assign(split.state, vorher); }
   return html;
 }
@@ -725,13 +725,13 @@ async function stornoFahren(modus, { bestaetigt = true } = {}) {
       activeGroupId: 2, groupStatus: 'active', user: null, activity: [zahlung()],
       groups: [{ id: 2, name: 'Urlaub Ostsee', type: 'trip', description: '' }], meta: { currencies: ['EUR'], default_currency: 'EUR' },
     });
-    split.renderMainForTest({ querySelector: () => leer });
+    split.renderMainForTest(/** @type {any} */ ({ querySelector: () => leer }));
     Object.assign(split.state, { activity: [zahlung()] });
     const html = withAccess({ budget: 'write' }, () => split.renderActivity());
     // Nicht ueber withAccess(): der Helfer raeumt synchron auf, also am ERSTEN
     // await - der Rest des Handlers liefe dann mit geraeumten Rechten.
     setPermissions({ admin: false, modules: { budget: modus }, widgets: {}, capabilities: {} });
-    await split.onActivityClick(klickAus(html));
+    await split.onActivityClick(/** @type {any} */ (klickAus(html)));
   } finally {
     clearPermissions();
     delete globalThis.__apiStub;
@@ -765,7 +765,7 @@ test('Stornieren: renderMain haengt den Klick an den Verlauf, den es selbst zeic
     expenses: [], balances: { balances: [], simplified_debts: [] }, activity: [zahlung()],
   });
   try {
-    withAccess({ budget: 'write' }, () => split.renderMainForTest({ querySelector: (sel) => (sel === '#split-main' ? main : null) }));
+    withAccess({ budget: 'write' }, () => split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-main' ? main : null) })));
   } finally { Object.assign(split.state, vorher); }
   assert.match(html, /<div class="split-activity">[\s\S]*data-reverse-settlement="7"/);
   assert.deepEqual(lauscher, [['click', split.onActivityClick]]);
@@ -802,7 +802,7 @@ test('Keine Gruppe mit `budget: read`: der Titel bleibt, „Erstelle eine Gruppe
     let html = '';
     const el = { replaceChildren() { html = ''; }, insertAdjacentHTML(_p, m) { html += m; } };
     Object.assign(split.state, { groups: [], groupStatus: 'active' });
-    split.renderGroupsForTest({ querySelector: (sel) => (sel === '#split-groups' ? el : null) });
+    split.renderGroupsForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-groups' ? el : null) }));
     return html;
   });
   try {
@@ -1328,19 +1328,19 @@ test('Ausgabe: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs - ohne Ha
     'splitExpenses.receiptsLabel': [[/Rechnung\.pdf/], belegLink(5, 'Rechnung.pdf')],
   };
   try {
-    const editor = withAccess({ budget: 'write', documents: 'read' }, () => modalOptionen(() => split.openExpenseModal(ausgabe)));
-    const lesend = withAccess({ budget: 'read', documents: 'read' }, () => detailOptionen(() => split.openExpenseModal(ausgabe)));
+    const editor = withAccess({ budget: 'write', documents: 'read' }, () => modalOptionen(() => split.openExpenseModal(/** @type {any} */ (ausgabe))));
+    const lesend = withAccess({ budget: 'read', documents: 'read' }, () => detailOptionen(() => split.openExpenseModal(/** @type {any} */ (ausgabe))));
     keineHandlung(lesend, 'Ausgabe');
     assert.equal(lesend.title, 'Ferienwohnung');
     jederWert(werte, editor.content, zeilen(lesend.sections), 'Ausgabe');
 
     withAccess({ budget: 'read', documents: 'none' }, () => (
-      assert.equal(zeilen(split.expenseReadSections(ausgabe))['splitExpenses.receiptsLabel'], undefined)));
-    assert.equal(withAccess({ budget: 'read' }, () => modalOptionen(() => split.openExpenseModal(ausgabe))), null,
+      assert.equal(zeilen(split.expenseReadSections(/** @type {any} */ (ausgabe)))['splitExpenses.receiptsLabel'], undefined)));
+    assert.equal(withAccess({ budget: 'read' }, () => modalOptionen(() => split.openExpenseModal(/** @type {any} */ (ausgabe)))), null,
       'kein Editor daneben');
     // Die Uebergabe aus dem Budget ist eine NEUE Ausgabe - bei `read` fuehrt sie nirgends hin.
     assert.equal(withAccess({ budget: 'read' }, () => detailOptionen(() => split.openExpenseModal(null, { title: 'Wasser' }))), null);
-    const leer = withAccess({ budget: 'read' }, () => zeilen(split.expenseReadSections({ ...ausgabe, description: '', attachments: [], splits: [] })));
+    const leer = withAccess({ budget: 'read' }, () => zeilen(split.expenseReadSections(/** @type {any} */ ({ ...ausgabe, description: '', attachments: [], splits: [] }))));
     for (const k of ['splitExpenses.notes', 'splitExpenses.receiptsLabel', 'splitExpenses.participants']) {
       assert.equal(leer[k], undefined, `${k} ohne Wert`);
     }
@@ -1366,14 +1366,14 @@ test('Belege ohne Dokumentenrecht: keine Zeile, kein Hinweis, kein Link ins Leer
           const label = `documents: ${documents}, attachments: ${JSON.stringify(attachments)}`;
           assert.equal(zeilen(budget.entryReadSections(buchung({ attachments })))['budget.receiptsLabel'], undefined,
             `Buchung, ${label}: keine Zeile`);
-          assert.equal(zeilen(split.expenseReadSections({ ...ausgabe, attachments }))['splitExpenses.receiptsLabel'], undefined,
+          assert.equal(zeilen(split.expenseReadSections(/** @type {any} */ ({ ...ausgabe, attachments })))['splitExpenses.receiptsLabel'], undefined,
             `Ausgabe, ${label}: keine Zeile`);
           assert.deepEqual(inventory.attachmentDetailEntries(attachments), [], `Inventar, ${label}: keine Zeile`);
         }
       });
     }
     withAccess({ budget: 'read', documents: 'read' }, () => {
-      const gemischt = zeilen(split.expenseReadSections({ ...ausgabe, attachments: [verdeckt, beleg] }))['splitExpenses.receiptsLabel'];
+      const gemischt = zeilen(split.expenseReadSections(/** @type {any} */ ({ ...ausgabe, attachments: [verdeckt, beleg] })))['splitExpenses.receiptsLabel'];
       assert.equal(gemischt.childNodes.length, 1, 'neben einem sichtbaren Beleg steht kein Zeichen');
       assert.equal(gemischt.childNodes[0].href, '/api/v1/documents/5/preview');
       assert.deepEqual(inventory.attachmentDetailEntries([verdeckt, beleg]).map((e) => e.href), ['/api/v1/documents/5/preview']);
@@ -1465,7 +1465,7 @@ test('das Paar dazu: mit Schreibrecht oeffnen dieselben drei Einstiege den Edito
     for (const [wer, oeffnen] of [
       ['Buchung', () => budget.openBudgetModal({ mode: 'edit', entry: buchung({ attachments: [] }) })],
       ['Abo', () => abos.openSubscriptionModal(abo())],
-      ['Ausgabe', () => split.openExpenseModal({ ...ausgabe, attachments: [] })],
+      ['Ausgabe', () => split.openExpenseModal(/** @type {any} */ ({ ...ausgabe, attachments: [] }))],
     ]) {
       withAccess({ budget: 'write' }, () => {
         let lesen = null;
@@ -1576,7 +1576,7 @@ function gruppenKopf(g, members, modus) {
     insertAdjacentHTML(_p, m) { html += m; }, querySelector: () => null, querySelectorAll: () => [],
   };
   try {
-    withAccess({ budget: modus }, () => split.renderMainForTest({ querySelector: (sel) => (sel === '#split-main' ? main : null) }));
+    withAccess({ budget: modus }, () => split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-main' ? main : null) })));
   } finally { Object.assign(split.state, vorher); }
   return html;
 }
@@ -1608,7 +1608,7 @@ test('Gruppenkopf bei `budget: read`: Waehrung, Standardaufteilung und Mitgliede
   globalThis.__openModal = (opts) => { editor = opts; };
   try {
     setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
-    await split.openGroupModal(gruppe());
+    await split.openGroupModal(/** @type {any} */ (gruppe()));
   } finally {
     clearPermissions();
     delete globalThis.__apiStub;
