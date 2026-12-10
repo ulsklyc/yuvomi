@@ -1,0 +1,79 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/housekeeping/dashboard?timezone=Europe%2FBerlin 200
+# GET /api/v1/housekeeping/decay-tasks 200
+# GET /api/v1/housekeeping/task-templates 200
+# GET /api/v1/housekeeping/visits 200
+# GET /api/v1/housekeeping/workers?timezone=Europe%2FBerlin 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <section aria-labelledby="housekeeping-title" class="app-page app-page--columns app-page--dashboard housekeeping-page" data-composition="dashboard" data-tab="staff">
+    <header class="housekeeping-toolbar page-toolbar page-toolbar--narrow page-toolbar--tabs-title">
+      <h1 class="page-toolbar__title" id="housekeeping-title">
+        Haushaltshilfe
+      </h1>
+      <div class="housekeeping-period page-toolbar__center" hidden id="housekeeping-period">
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Haushaltshilfe-Navigation" class="has-seg-indicator housekeeping-tabs page-toolbar__bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="dashboard" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Besuche
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="tasks" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Arbeiten
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="reports" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Berichte
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-current="page" aria-selected="true" class="housekeeping-tab sub-tab sub-tab--active" data-seg-active data-tab-id="staff" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Haushaltshilfen
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="housekeeping-content" data-popover-menus="true" id="housekeeping-content">
+      <div class="page-columns">
+        <div class="page-columns__main">
+          <section class="housekeeping-section">
+            <h2 class="sr-only">
+              Haushaltshilfen
+            </h2>
+            <div class="housekeeping-card">
+              <div class="housekeeping-staff-list">
+                <article class="housekeeping-staff-row" data-select-worker="1">
+                  <div class="housekeeping-avatar" style="background: rgb(147, 51, 234);">
+                    H
+                  </div>
+                  <button class="housekeeping-staff-row__select" type="button">
+                    <strong>
+                      helper
+                    </strong>
+                    <span>
+                    </span>
+                  </button>
+                  <button aria-label="Profil öffnen: helper" class="row-action" data-open-worker="1" type="button">
+                    <i aria-hidden="true" data-lucide="id-card">
+                    </i>
+                  </button>
+                </article>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <button class="page-fab" data-dock-label="Aufgabe" hidden id="housekeeping-fab" style="display: none;" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </section>
+</main>
