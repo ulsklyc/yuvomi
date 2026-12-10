@@ -416,7 +416,7 @@ test('Sprungziel: das Budget oeffnet den Reiter aus ?tab=, und nur einen, den es
 });
 
 test('Sprungziel: die geteilten Ausgaben waehlen die Gruppe aus ?group=, wenn der Betrachter sie hat', async () => {
-  const { __test: split } = await import('../public/pages/split-expenses.js');
+  const { __test: split } = await import('../public/pages/split-expenses/index.ts');
   const groups = [{ id: 3 }, { id: 7 }];
   assert.equal(split.groupFromQuery('?tab=split-expenses&group=7', groups), 7);
   assert.equal(split.groupFromQuery('?group=99', groups), null, 'eine fremde oder archivierte Gruppe wird nicht erraten');

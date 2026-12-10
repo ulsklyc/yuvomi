@@ -12,7 +12,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource, splitExpensesSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
@@ -20,7 +20,7 @@ const budget = read('../public/pages/budget.js');
 const stats = read('../public/pages/budget-stats.js');
 const plans = read('../public/pages/budget-plans.js');
 const subscriptions = read('../public/pages/subscriptions.js');
-const splitExpenses = read('../public/pages/split-expenses.js');
+const splitExpenses = splitExpensesSource();
 const housekeeping = read('../public/pages/housekeeping.js');
 const money = read('../public/utils/money.js');
 const layoutCss = read('../public/styles/layout.css');
@@ -3068,7 +3068,7 @@ test('Betraege im Budget-Modul stehen in tabular-nums (benannt und aus dem Marku
   const wrapped = new RegExp(String.raw`<\w+\s+class="([^"]*)"[^>]*>\s*<\w+[^>]*>\s*` + amountFn, 'g');
   const derived = new Set();
   for (const page of pages) {
-    const src = read(`../public/pages/${page}`);
+    const src = page === 'split-expenses.js' ? splitExpensesSource() : read(`../public/pages/${page}`);
     for (const re of [direct, wrapped]) {
       for (const m of src.matchAll(re)) {
         const first = m[1].split(/\s+/).find((cls) => cls && !cls.includes('$'));
@@ -4106,7 +4106,7 @@ test('Darlehen tragen eine Flaeche wie jede Karte, ohne Hover-Sprung (Re-Critiqu
  * Aufteilung; die Darlehen-Summenzeile („2 aktiv · 175.444,93 € offen")
  * wiederholte die Karte RESTSCHULD und entfaellt. */
 const { __test: abosGlance } = await import('../public/pages/subscriptions.js');
-const { __test: splitGlance } = await import('../public/pages/split-expenses.js');
+const { __test: splitGlance } = await import('../public/pages/split-expenses/index.ts');
 
 function glanceVorDetails(html, id, controls) {
   const glance = html.indexOf('<div class="row-carrier budget-glance');
@@ -5175,7 +5175,7 @@ test('R16: formatMonthYear kennt die Kurzform des Monats', async () => {
  * erste Ausgabe y=975. Schmal ist die Gruppenwahl jetzt EINE Zeile, die die
  * Liste aufklappt, und der Gruppenkopf nur noch die Aktionszeile (y=499). */
 test('R16 Aufteilung: schmal ist die Gruppenwahl eine Zeile, die die Liste aufklappt', () => {
-  const src = read('../public/pages/split-expenses.js');
+  const src = splitExpensesSource();
   const css = read('../public/styles/split-expenses.css');
   assert.match(src, /<button type="button" class="split-group-switch" id="split-group-switch"\s+aria-expanded="false" aria-controls="split-groups-body">/);
   assert.match(src, /<div class="split-groups-body" id="split-groups-body">[\s\S]*id="split-status-filter"[\s\S]*id="split-groups"/,
@@ -5232,7 +5232,7 @@ test('R16 Budget: "Darlehenstransaktionen" ist eine Ueberschrift auf der Buehne,
 });
 
 test('R16 Aufteilung: null ist weder Gewinn noch Schuld - der Ton haengt am Betrag', () => {
-  const src = read('../public/pages/split-expenses.js');
+  const src = splitExpensesSource();
   // Seit R22 (D9) EINE Kartenform: der Ton haengt an der Richtung der Zahl,
   // "Du bekommst" mit Betrag gruen, Schuld und "Ausgeglichen" in Textfarbe.
   assert.match(src, /class="metric-card\$\{tone === 'positive' \? ' metric-card--positive' : ''\}"/);
@@ -7658,7 +7658,7 @@ test('R22 D4: Abos und Aufteilung tragen den Kennzahl-Slot ab dem ersten Bild in
   assert.match(subs, /<div class="subscriptions-summary" id="subscriptions-summary">\$\{[^}]*\}\$\{metricGlanceSkeletonHtml\(\{ lead: true, controls: false, flows: 2, everywhere: true \}\)\}\s*<\/div>/,
     'Abos: der Kennzahl-Slot steht leer, bis die Daten kommen - seit R24 E2 als statische Zeile in jeder Breite');
   assert.match(metricGlanceSkeletonHtml({ lead: true, controls: false, everywhere: true }), /budget-glance--everywhere/, 'das Skelett steht in derselben Breite wie die Zeile');
-  const split = withoutCommentsKeepingLines(read('../public/pages/split-expenses.js'));
+  const split = withoutCommentsKeepingLines(splitExpensesSource());
   assert.match(split, /<div id="split-glance">\$\{[^}]*\}\$\{metricGlanceSkeletonHtml\(\)\}<\/div>/, 'Aufteilung: die Kurzzeile steht leer, bis die Daten kommen');
   // EINE Karte seit R22 (D9: eine Saldo-Aussage).
   assert.match(split, /id="split-summary">\$\{metricCardsSkeletonHtml\(1, \{ note: false, tag: 'div' \}\)\}<\/section>/, 'Aufteilung: die Kennzahlkarte steht leer, bis die Daten kommen');
@@ -7746,7 +7746,7 @@ test('R22 D9: Konto, Abo und Ausgabe der Aufteilung beginnen mit derselben Lead-
   }
   assert.match(read('../public/pages/budget.js'), /class="budget-account__icon budget-tile"/);
   assert.match(read('../public/pages/subscriptions.js'), /class="subscription-card__brand budget-tile"/);
-  const split = read('../public/pages/split-expenses.js');
+  const split = splitExpensesSource();
   // Seit R24 (E12) tragen Ausgabe, Serie und Summe je Kategorie den PUNKT der
   // Budget-Kategorie wie das Journal, keine Icon-Mulde mehr.
   assert.doesNotMatch(split, /split-expense__icon/);

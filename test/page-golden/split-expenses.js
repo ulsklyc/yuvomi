@@ -10,7 +10,7 @@ export const order = 6;
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/split-expenses.js',
+  module: '/pages/split-expenses/index.js',
   // The app draws the page only inside the budget (budget.js, tab "split-expenses"), so its
   // sheet arrives through budget.css's @import, with the budget's own rules after it. They
   // style shared parts (the currency select of .budget-amount-field); without them that

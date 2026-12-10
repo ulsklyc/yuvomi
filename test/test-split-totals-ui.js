@@ -22,7 +22,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: split } = await import('../public/pages/split-expenses.js');
+const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 test.after(() => miniDomAbraeumen());
 

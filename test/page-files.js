@@ -60,6 +60,8 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  * @returns {string}
  */
 export function pageSource(module, dir = PAGES_DIR) {
+  // TRANSITIONAL (split expenses PR 3 removes it): the page as the text readers knew it.
+  if (module === 'split-expenses' && dir === PAGES_DIR) return splitExpensesSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -165,7 +167,41 @@ export function healthSource() {
 }
 
 /**
- * TRANSITIONAL (goes with healthSource): the code as Node runs it, with the room the types
+ * The parts of the split expenses page in the order their code first stood in
+ * split-expenses.js before the cut (views/groups.ts ahead of index.ts: the group list head
+ * stood before render()) (phase 4 C, split expenses PR 2). A part missing here
+ * throws in splitExpensesSource().
+ */
+export const SPLIT_EXPENSES_PART_ORDER = [
+  'state.ts', 'views/groups.ts', 'index.ts', 'common.ts', 'data.ts', 'shell.ts', 'views/summary.ts', 'views/main.ts',
+  'views/category-filter.ts', 'views/totals.ts', 'views/expenses.ts', 'recurring-model.ts', 'views/recurring.ts',
+  'dialogs/recurring-missed.ts', 'views/activity.ts', 'group-actions.ts', 'dialogs/split-form.ts', 'split-values.ts',
+  'dialogs/group-defaults.ts', 'dialogs/member.ts', 'dialogs/group.ts', 'dialogs/expense.ts', 'dialogs/recurring.ts',
+  'dialogs/settlement.ts', 'test-hooks.ts',
+];
+
+/**
+ * TRANSITIONAL: the split expenses page as the suites that read split-expenses.js as text
+ * knew it, before it was cut into public/pages/split-expenses/ (phase 4 C, split expenses
+ * PR 2). The parts in SPLIT_EXPENSES_PART_ORDER, typed code as Node runs it with the room
+ * of the types closed up (typesClosedUp, as healthSource), the module lets read through
+ * `splitState.` and the redraw through `splitHooks.` written bare again, and the `export `
+ * the cut put before a shared name dropped. Goes with the split expenses text readers
+ * (split expenses PR 3).
+ * @returns {string}
+ */
+export function splitExpensesSource() {
+  const dir = join(PAGES_DIR, 'split-expenses');
+  const missing = pageSourceFiles(dir).filter((file) => !SPLIT_EXPENSES_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`splitExpensesSource: parts without a place in SPLIT_EXPENSES_PART_ORDER: ${missing.join(', ')}`);
+  return SPLIT_EXPENSES_PART_ORDER.map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
+    .join('\n')
+    .replace(/\bsplit(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!(async )?function (render|prefillSplitExpense|canAddSplitExpense|openNewSplitExpense|debtSentence)\b|const __test\b)/gm, '');
+}
+
+/**
+ * TRANSITIONAL (goes with healthSource and splitExpensesSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and

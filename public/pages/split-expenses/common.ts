@@ -1,0 +1,152 @@
+/**
+ * Helpers every part shares: rights, money, group labels, categories, row keys.
+ * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
+ */
+
+import { t, getLocale } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { collapseRow } from '/utils/list-motion.js';
+import { formatMoney } from '/utils/money.js';
+import { isNavModuleReadOnly } from '/permissions.js';
+import { categoryPaint } from '/utils/budget-category-colors.js';
+import { budgetCategoryLabel } from '/utils/category-labels.js';
+import { state, splitState } from './state.ts';
+
+/**
+ * Darf dieser Nutzer hier schreiben? (#467, #1265 P7)
+ *
+ * `budget`, nicht ein eigenes Modul: `server/scopes.js` fuehrt
+ * `split-expenses` als zweiten Praefix von `budget`, und die Rechte kennen
+ * keinen Schluessel `split-expenses` - eine Frage danach fiele still auf
+ * `write` (die Falle, in die `birthdays.js` in P1 lief). Dasselbe gilt fuer
+ * einen Gast: auch seine Schreibwege misst der Server an `budget`.
+ *
+ * NICHT zu verwechseln mit dem Archiv (`isArchivedView()`): das ist eine
+ * Eigenschaft der GRUPPE, dies eine des NUTZERS. Beide fuehren zur selben
+ * Leseansicht, aber aus verschiedenen Gruenden - und nur das Archiv bietet
+ * „Wiederherstellen" an, weil das dort ein Schreibrecht voraussetzt, das
+ * der Nutzer hat.
+ */
+export function readOnly() {
+  return isNavModuleReadOnly('budget');
+}
+
+export function setHtml(element, html) {
+  element.replaceChildren();
+  element.insertAdjacentHTML('beforeend', html);
+}
+
+// Format aus utils/money.js - EINE Quelle für das ganze Budget-Modul (Critique
+// P0). Geteilte Ausgaben tragen die Rolle `plain`: ein Rechnungsposten der
+// Gruppe ist keine Bewegung auf dem Konto des Betrachters, wer ihn ausgelegt
+// hat, hat eine Forderung und kein Minus. Die Rollentabelle steht in money.js.
+export function money(amount, currency) {
+  const n = Number(amount || 0);
+  if (!Number.isFinite(n)) return `${amount} ${currency}`;
+  return formatMoney(n, currency);
+}
+
+/**
+ * DER TYP EINER GRUPPE, WENN ER ETWAS SAGT (R22, D9). Die Gruppe "Haushalt"
+ * vom Typ Haushalt stand als "Haushalt / Haushalt" im Kopf und als
+ * "Haushalt · Haushalt · 2 Mitglieder" in der Wahl. Gleicht der Typ dem
+ * Namen, faellt er weg; das Zeichen der Kachel sagt ihn weiter.
+ */
+export function groupTypeLabel(group) {
+  const label = t(`splitExpenses.groupType.${group.type}`);
+  const same = String(group.name ?? '').trim().toLocaleLowerCase(getLocale()) === String(label).trim().toLocaleLowerCase(getLocale());
+  return same ? '' : label;
+}
+
+export function groupIcon(type) {
+  return {
+    household: 'home',
+    couple: 'heart',
+    travel: 'plane',
+    event: 'party-popper',
+    shopping: 'shopping-cart',
+    general: 'users',
+  }[type] || 'users';
+}
+
+export function isSplitGuest() {
+  return state.user?.access_scope === 'split_guest';
+}
+
+export function isArchivedView() {
+  return state.groupStatus === 'archived';
+}
+
+/** Klappt die Zeile `key` aus, bevor die Gruppe ohne sie neu gezeichnet wird. */
+export function collapseSplitRow(key) {
+  return collapseRow(splitState._container?.querySelector(`#split-main [data-row-key="${key}"]`) ?? null);
+}
+
+/**
+ * EIN SALDO AUS SICHT DESSEN, DER LIEST (Re-Critique 2026-10-17, A4 P3). Hier
+ * stand fuer jede Zeile "<Name> schuldet <Name>", auch fuer die eigene: Linda
+ * las "Linda Johnson schuldet Alex Johnson". Wer selbst beteiligt ist, liest
+ * "Du schuldest Alex Johnson" bzw. "Alex Johnson schuldet dir"; zwischen zwei
+ * anderen bleibt der Satz mit beiden Namen - als EIN Schluessel mit beiden
+ * Platzhaltern, damit jede Sprache ihre Wortstellung hat (vorher Name + Verb
+ * + Name zusammengesetzt).
+ */
+export function debtSentence(debt, userId = state.user?.id) {
+  const me = userId == null ? null : Number(userId);
+  if (me != null && Number(debt.from_user_id) === me) return t('splitExpenses.debtYouOwe', { name: debt.to_name });
+  if (me != null && Number(debt.to_user_id) === me) return t('splitExpenses.debtOwesYou', { name: debt.from_name });
+  return t('splitExpenses.debtOwes', { from: debt.from_name, to: debt.to_name });
+}
+
+/**
+ * DIE KATEGORIE IST EINE BUDGET-KATEGORIE (R24, E12; Critique
+ * G4-Aufteilung-P2-6). Bis R24 fuehrte die Aufteilung zwoelf eigene Schluessel
+ * mit Icon-Mulden neben den Budget-Kategorien mit Farbpunkt - wer im selben
+ * Modul vom Eintrag zur Ausgabe wechselte, las zwei Codierungen fuer dieselbe
+ * Frage. Jetzt derselbe Katalog (budget_categories, Typ Ausgabe), derselbe Name
+ * (budgetCategoryLabel) und derselbe Punkt in der Farbe der Katalogstelle
+ * (categoryPaint, budget-category-colors.js) wie im Journal. `null` ist "ohne
+ * Kategorie".
+ */
+export function categoryLabel(key) {
+  if (!key || key === 'none') return t('splitExpenses.noCategory');
+  const known = state.budgetCategories.find((c) => c.key === key);
+  return budgetCategoryLabel(key, known?.name ?? key, t);
+}
+
+/** Der Punkt einer Kategorie: Farbe (und Zweitkanal) wie im Budget-Journal, ohne Kategorie neutral. */
+export function categoryDotHtml(key) {
+  const { color, texture } = key
+    ? categoryPaint(null, key, state.budgetCategories.map((c) => c.key))
+    : { color: null, texture: null };
+  const paint = color ? ` style="--entry-color:${color}"${texture ? ` data-texture="${texture}"` : ''}` : '';
+  return `<span class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot" aria-hidden="true"${paint}></span>`;
+}
+
+/** Die Wahl der Kategorie in den Dialogen: "Ohne Kategorie" und die Ausgaben-Kategorien des Budgets. */
+export function categoryOptions(selected = null) {
+  const value = selected || '';
+  const list = state.budgetCategories.map((c) => c.key);
+  const keys = value && !list.includes(value) ? [...list, value] : list;
+  return `<option value=""${value ? '' : ' selected'}>${esc(t('splitExpenses.noCategory'))}</option>`
+    + keys.map((key) => `<option value="${esc(key)}"${key === value ? ' selected' : ''}>${esc(categoryLabel(key))}</option>`).join('');
+}
+
+/**
+ * Die Kategorien, die in der Gruppe vorkommen (#1941), groesste Summe zuerst;
+ * 'none' fuer Ausgaben ohne. Quelle sind die Summen des Servers, nicht die
+ * geladene Seite der Liste - eine Kategorie weiter unten fehlte sonst im Filter.
+ */
+export function groupCategories() {
+  const keys = (state.balances?.budget_category_totals || []).map((row) => row.budget_category || 'none');
+  return [...new Set(keys)];
+}
+
+/** Die Werte, die Zeile, Knopf und Rueckfrage einer Zahlung nennen (#1309). */
+export function paymentParams(settlement) {
+  return {
+    payer: settlement.payer_name || '',
+    payee: settlement.payee_name || '',
+    amount: money(settlement.amount, settlement.currency),
+  };
+}

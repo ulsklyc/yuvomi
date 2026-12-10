@@ -40,6 +40,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { splitExpensesSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -54,7 +55,7 @@ const { pathAccess } = await import('../public/utils/module-access.js');
 const { __test: budget } = await import('../public/pages/budget.js');
 const { __test: plans } = await import('../public/pages/budget-plans.js');
 const { __test: abos } = await import('../public/pages/subscriptions.js');
-const { __test: split } = await import('../public/pages/split-expenses.js');
+const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 /** Rechte setzen, messen, aufraeumen (synchron, wie withAccess in P1/P2). */
 function withAccess(modules, fn) {
@@ -66,7 +67,7 @@ const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?
 const BUDGET_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
 const PLANS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget-plans.js', import.meta.url), 'utf8'));
 const ABOS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/subscriptions.js', import.meta.url), 'utf8'));
-const SPLIT_CODE = ohneKommentare(readFileSync(new URL('../public/pages/split-expenses.js', import.meta.url), 'utf8'));
+const SPLIT_CODE = ohneKommentare(splitExpensesSource());
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
 
 /** Eine Funktion aus dem kommentarfreien Quelltext (bis zur ersten `}` am Zeilenanfang). */

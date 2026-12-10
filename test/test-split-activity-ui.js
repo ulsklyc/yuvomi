@@ -20,6 +20,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { splitExpensesSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -30,7 +31,7 @@ const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { setDisplayTimeZone, _resetDisplayTimeZoneCache } = await import('../public/shared/timezone.js');
-const { __test: split } = await import('../public/pages/split-expenses.js');
+const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 test.after(() => miniDomAbraeumen());
 
@@ -757,7 +758,7 @@ test('die Gruppenzahl steht am Kopf der Liste, die Kennzahlen nennen ihre Gruppe
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/split-expenses.css', import.meta.url), 'utf8');
   assert.ok(![...eachRule(css)].some((r) => r.selector.includes('.split-summary-groups')), 'keine Regel fuer eine Karte, die es nicht mehr gibt');
-  const src = readFileSync(new URL('../public/pages/split-expenses.js', import.meta.url), 'utf8');
+  const src = splitExpensesSource();
   assert.match(src, /class="split-panel-title u-section-title">\$\{t\('splitExpenses\.groups'\)\}<span class="list-group__count split-panel-count" id="split-group-count">/);
 });
 
@@ -806,7 +807,7 @@ test('Gruppensuche ohne Treffer: Such-Leerzustand einmal, Kennzahl aus allen Gru
 // immer laufen.
 test('Einstieg ohne Gruppe leert die Salden der zuletzt gesehenen Gruppe', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/split-expenses.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  const src = splitExpensesSource().replace(/^\s*\/\/.*$/gm, '');
   const fn = src.slice(src.indexOf('async function loadInitial()'), src.indexOf('async function loadGroupData()'));
   assert.ok(fn.length > 0, 'loadInitial nicht gefunden - der Scanner greift nicht');
   assert.doesNotMatch(fn, /if\s*\(state\.activeGroupId\)\s*await loadGroupData\(\)/, 'nicht nur mit aktiver Gruppe');
@@ -816,7 +817,7 @@ test('Einstieg ohne Gruppe leert die Salden der zuletzt gesehenen Gruppe', async
 // Re-Critique 2026-10-17 (A4 P3): ein Saldo liest sich aus Sicht dessen, der
 // die Seite offen hat. Linda las "Linda Johnson schuldet Alex Johnson".
 test('R20: der eigene Saldo heisst "Du schuldest ..." bzw. "... schuldet dir", fremde nennen beide', async () => {
-  const { debtSentence } = await import('../public/pages/split-expenses.js');
+  const { debtSentence } = await import('../public/pages/split-expenses/index.ts');
   const debt = { from_user_id: 1, from_name: 'Linda Johnson', to_user_id: 2, to_name: 'Alex Johnson' };
   assert.equal(debtSentence(debt, 1), 'splitExpenses.debtYouOwe{"name":"Alex Johnson"}');
   assert.equal(debtSentence(debt, '2'), 'splitExpenses.debtOwesYou{"name":"Linda Johnson"}');
