@@ -10,6 +10,8 @@ import { readRowHintHtml } from '/utils/read-row.js';
 import { dayLongName } from '../common.ts';
 import { mealCanTransfer, readOnly } from '../access.ts';
 import { mealCookMarkHtml } from '../cook.ts';
+import type { Meal } from '../types.ts';
+import type { mealTypeList } from '/utils/meal-types.js';
 
 /**
  * Ist das Rezeptmodul fuer diesen Haushalt ueberhaupt erreichbar?
@@ -23,7 +25,13 @@ function recipesReachable() {
   return !window.yuvomi?.isModuleDisabled?.('recipes');
 }
 
-export function renderSlot(date, type, mealsForDay, dayCol, typeRow) {
+export function renderSlot(
+  date: string,
+  type: ReturnType<typeof mealTypeList>[number],
+  mealsForDay: Meal[],
+  dayCol: number,
+  typeRow: number,
+) {
   const meals = mealsForDay.filter((m) => m.meal_type === type.key);
   // Explizite Grid-Platzierung fürs Desktop-Board (day-column/day-slots werden
   // dort zu display:contents); mobil ohne Wirkung, da die Slots im Fluss liegen.

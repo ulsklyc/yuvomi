@@ -10,6 +10,7 @@ import { isSoloHousehold } from '/utils/household.js';
 import { state } from '../state.ts';
 import { loadMembers } from '../data.ts';
 import { mealCook } from '../cook.ts';
+import type { Meal } from '../types.ts';
 
 /** Name des Koch-Wahlfelds im Mahlzeit-Dialog (`data-ms-name`). */
 const COOK_INPUT = 'meal_cook';
@@ -29,18 +30,18 @@ const COOK_INPUT = 'meal_cook';
  * Antwort. Das Feld bleibt im DOM und behaelt seinen Wert, der Absende-Pfad
  * liest es unveraendert - dieselbe Regel wie "Zugewiesen an" bei den Aufgaben.
  */
-export function cookPickerHtml(meal) {
+export function cookPickerHtml(meal: Meal | null | undefined) {
   const cook = mealCook(meal);
   const people = withChosenPeople(state.members, cook ? [cook] : []);
   const hidden = isSoloHousehold() && people.length <= 1;
   return `
     <div class="form-group meal-modal__cook"${hidden ? ' hidden' : ''}>
-      ${renderUserMultiSelect(people, cook ? [cook.id] : [], COOK_INPUT, 'meals.cookLabel', 'userMultiSelect.nobody')}
+      ${renderUserMultiSelect(people as Parameters<typeof renderUserMultiSelect>[0], cook ? [cook.id] : [], COOK_INPUT, 'meals.cookLabel', 'userMultiSelect.nobody')}
     </div>`;
 }
 
 /** Die im Dialog gewaehlte Koch-id oder null ("Niemand"). */
-export function selectedCookId(overlay) {
+export function selectedCookId(overlay: Element) {
   return getSelectedUserIds(overlay, COOK_INPUT)[0] ?? null;
 }
 
@@ -62,7 +63,7 @@ export function selectedCookId(overlay) {
  * programmatische Umstellen in showCookForScope() loest kein Ereignis aus und
  * setzt den Merker nicht.
  */
-export function wireCookPicker(panel) {
+export function wireCookPicker(panel: HTMLElement) {
   bindUserMultiSelect(panel, COOK_INPUT, { single: true });
   panel.querySelector(`.user-ms[data-ms-name="${COOK_INPUT}"]`)?.addEventListener('change', () => {
     if (state.modal) state.modal.cookTouched = true;
@@ -83,12 +84,12 @@ export function wireCookPicker(panel) {
  * Eine beruehrte Auswahl bleibt beim Wechsel des Umfangs, wie sie ist. Setzt
  * `checked` direkt und loest kein `change` aus - siehe wireCookPicker().
  */
-export function showCookForScope(panel, meal) {
+export function showCookForScope(panel: HTMLElement, meal: Meal | null | undefined) {
   if (!meal?.recurrence_template_id || state.modal?.cookTouched) return;
-  const scope = panel.querySelector('#modal-edit-scope')?.value || 'single';
+  const scope = panel.querySelector<HTMLSelectElement>('#modal-edit-scope')?.value || 'single';
   const shown = (scope === 'series' ? meal.recurrence_cook_user_id : meal.cook_user_id) ?? null;
-  const boxes = [...panel.querySelectorAll(`[data-ms-input="${COOK_INPUT}"]`)];
-  const isNone = (box) => box.classList.contains('user-ms__none');
+  const boxes = [...panel.querySelectorAll<HTMLInputElement>(`[data-ms-input="${COOK_INPUT}"]`)];
+  const isNone = (box: HTMLInputElement) => box.classList.contains('user-ms__none');
   if (shown !== null && !boxes.some((box) => !isNone(box) && Number(box.value) === shown)) return;
   for (const box of boxes) box.checked = isNone(box) ? shown === null : Number(box.value) === shown;
 }
@@ -106,10 +107,10 @@ export function showCookForScope(panel, meal) {
  * laeuft deshalb ueber swapFieldsKeepingDirtyBase(), samt der Vorauswahl aus
  * showCookForScope(): sie gehoert zum Ausgangsstand der neuen Felder.
  */
-export async function refreshCookPicker(panel, meal) {
+export async function refreshCookPicker(panel: HTMLElement, meal: Meal | null | undefined) {
   const opened = state.modal;
   await loadMembers();
-  if (!state.members.length || state.modal !== opened || opened.cookTouched) return;
+  if (!state.members.length || state.modal !== opened || opened!.cookTouched) return;
   const old = panel.querySelector('.meal-modal__cook');
   if (!old) return;
   swapFieldsKeepingDirtyBase(panel, () => {

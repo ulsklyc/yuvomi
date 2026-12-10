@@ -67,35 +67,35 @@ export function mealsLayoutHtml() {
 function setWeekBusy() {
   // Sichtbares Lade-Feedback beim Wochenwechsel (dimmt das Raster via CSS,
   // meldet Screenreadern „busy"), bis renderWeekGrid das Attribut wieder entfernt.
-  mealsState._container.querySelector('#week-grid')?.setAttribute('aria-busy', 'true');
+  mealsState._container!.querySelector('#week-grid')?.setAttribute('aria-busy', 'true');
 }
 
 /* Die neue Woche kommt von der Seite, zu der man blaettert (swapPeriod,
  * utils/period-stepper.js) - vorher ein harter Schnitt nach dem Laden. */
-function swapWeek(step) {
+function swapWeek(step: number) {
   swapPeriod(mealsState._container?.querySelector('#week-grid') ?? null, step, renderWeekGrid);
 }
 
 export function wireNav() {
   // Links/Rechts blaettern am Stepper (utils/period-stepper.js, Critique R21).
-  wirePeriodArrowKeys(mealsState._container.querySelector('#week-prev')?.parentElement ?? null);
-  mealsState._container.querySelector('#week-prev')?.addEventListener('click', async () => {
+  wirePeriodArrowKeys(mealsState._container!.querySelector('#week-prev')?.parentElement ?? null);
+  mealsState._container!.querySelector('#week-prev')?.addEventListener('click', async () => {
     setWeekBusy();
-    await loadWeek(addDays(state.currentWeek, -7));
+    await loadWeek(addDays(state.currentWeek!, -7));
     swapWeek(-1);
   });
 
-  mealsState._container.querySelector('#week-next')?.addEventListener('click', async () => {
+  mealsState._container!.querySelector('#week-next')?.addEventListener('click', async () => {
     setWeekBusy();
-    await loadWeek(addDays(state.currentWeek, 7));
+    await loadWeek(addDays(state.currentWeek!, 7));
     swapWeek(1);
   });
 
-  mealsState._container.querySelector('#week-today')?.addEventListener('click', async () => {
+  mealsState._container!.querySelector('#week-today')?.addEventListener('click', async () => {
     const weekBegin = getWeekStartOf(todayKey());
     if (weekBegin === state.currentWeek) return;
     // "Heute" kommt von dort, wo die laufende Woche liegt (Schluessel als Text).
-    const towards = weekBegin < state.currentWeek ? -1 : 1;
+    const towards = weekBegin < state.currentWeek! ? -1 : 1;
     setWeekBusy();
     await loadWeek(weekBegin);
     swapWeek(towards);
@@ -103,5 +103,5 @@ export function wireNav() {
 
   // Bei `read` steht der Eintrag nicht im Markup; openRandomizeModal() traegt
   // den Riegel fuer einen Knoten, den ein Rechtewechsel ueberholt hat.
-  mealsState._container.querySelector('[data-action="randomize-plan"]')?.addEventListener('click', openRandomizeModal);
+  mealsState._container!.querySelector('[data-action="randomize-plan"]')?.addEventListener('click', openRandomizeModal);
 }

@@ -80,20 +80,13 @@ export interface HouseholdMember {
   avatar_data?: string | null;
 }
 
-/** How the meal dialog was opened (openMealModal). */
-export interface MealModalOptions {
-  mode: 'create' | 'edit';
-  date?: string;
-  mealType?: string;
-  meal?: Meal;
-  recipeId?: number;
-  fromSlot?: boolean;
-}
+/** How the meal dialog was opened (openMealModal): a new meal for a slot, or a meal to edit. */
+export type MealModalOptions =
+  | { mode: 'create'; date?: string; mealType?: string; meal?: undefined; recipeId?: number; fromSlot?: boolean }
+  | { mode: 'edit'; date?: string; mealType?: string; meal: Meal; recipeId?: undefined; fromSlot?: undefined };
 
 /** The open meal dialog: its options and whether the cook was picked in it. */
-export interface MealModalState extends MealModalOptions {
-  cookTouched: boolean;
-}
+export type MealModalState = MealModalOptions & { cookTouched: boolean };
 
 export interface MealsPageState {
   currentWeek: string | null;

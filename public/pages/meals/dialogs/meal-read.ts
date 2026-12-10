@@ -16,6 +16,7 @@ import { mealCanTransfer, readOnly } from '../access.ts';
 import { mealCook } from '../cook.ts';
 import { transferMeal } from '../meal-actions.ts';
 import { recipeIngredientsOf } from './meal-form.ts';
+import type { Meal } from '../types.ts';
 
 // --------------------------------------------------------
 // Modal
@@ -38,7 +39,7 @@ import { recipeIngredientsOf } from './meal-form.ts';
  * Serie kennt nur diesen einen Rhythmus (`repeat_weekly` in
  * server/routes/meals.js); kommt ein zweiter dazu, braucht er sein eigenes Wort.
  */
-export function mealReadHtml(meal) {
+export function mealReadHtml(meal: Meal) {
   const typeLabel = MEAL_TYPES().find((mt) => mt.key === meal.meal_type)?.label ?? '';
   // Ohne eigene Zutaten gelten die des Rezepts (recipeIngredientsOf, R23 D13).
   const ownOrRecipe = meal.ingredients?.length ? meal.ingredients : recipeIngredientsOf(meal);
@@ -84,11 +85,11 @@ export function mealReadHtml(meal) {
  * und beide Rechte stehen. Bei `meals: read` dieselbe Ansicht ohne Fuss
  * (Regel 9). Loeschen bleibt im Formular (benannte Ausnahme der Karte).
  */
-export function openMealReadModal(meal, anchor = null) {
+export function openMealReadModal(meal: Meal, anchor: HTMLElement | null = null) {
   const body = document.createElement('div');
   body.insertAdjacentHTML('beforeend', mealReadHtml(meal));
   const ro = readOnly();
-  const leave = (next) => async ({ close } = {}) => {
+  const leave = (next: () => unknown) => async ({ close }: { close?: (opts: { force: boolean }) => unknown } = {}) => {
     await (close ?? closeDetailView)({ force: true });
     next();
   };

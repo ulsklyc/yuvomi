@@ -51,15 +51,15 @@ export function wireRailToggle() {
   // Der Schalter ist ein Eintrag im Werkzeugmenue (Kopfregel mobil) - vorher
   // ein loses Icon im Kopf. Der Haken traegt den Zustand, den dort das
   // Icon-Paar panel-right-open/-close trug.
-  const item = mealsState._container.querySelector('.popover-menu__item[data-action="toggle-rail"]');
-  const layout = mealsState._container.querySelector('.meals-layout');
+  const item = mealsState._container!.querySelector('.popover-menu__item[data-action="toggle-rail"]');
+  const layout = mealsState._container!.querySelector('.meals-layout');
   if (!item || !layout) {
     // Ohne Schalter keine Entscheidung - die Breite steht trotzdem fest.
     mealsState._railSettled = true;
-    revealToday(mealsState._container.querySelector('#week-grid'));
+    revealToday(mealsState._container!.querySelector('#week-grid'));
     return;
   }
-  const toolbar = mealsState._container.querySelector('.meals-toolbar');
+  const toolbar = mealsState._container!.querySelector('.meals-toolbar');
 
   const apply = (hidden) => {
     layout.classList.toggle('meals-layout--rail-hidden', hidden);
@@ -94,7 +94,7 @@ export function wireRailToggle() {
   // Jetzt steht die Breite des Boards fest - erst jetzt die Frage, ob „heute"
   // verdeckt ist (revealToday).
   mealsState._railSettled = true;
-  revealToday(mealsState._container.querySelector('#week-grid'));
+  revealToday(mealsState._container!.querySelector('#week-grid'));
 
   item.addEventListener('click', () => {
     hidden = !layout.classList.contains('meals-layout--rail-hidden');
@@ -104,7 +104,7 @@ export function wireRailToggle() {
 }
 
 export function renderRecipeSidebar() {
-  const sidebar = mealsState._container.querySelector('#recipe-sidebar');
+  const sidebar = mealsState._container!.querySelector('#recipe-sidebar');
   if (!sidebar) return;
   sidebar.replaceChildren();
 
@@ -245,7 +245,7 @@ export function renderRecipeSidebar() {
 }
 
 export function wireRecipeSidebar() {
-  const sidebar = mealsState._container.querySelector('#recipe-sidebar');
+  const sidebar = mealsState._container!.querySelector('#recipe-sidebar');
   if (!sidebar || sidebar.dataset.eventsWired) return;
   sidebar.dataset.eventsWired = 'true';
 

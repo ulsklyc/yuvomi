@@ -47,7 +47,7 @@ export function emptyWeekOptions() {
 }
 
 export function renderWeekGrid() {
-  const grid = mealsState._container.querySelector('#week-grid');
+  const grid = mealsState._container!.querySelector<HTMLElement>('#week-grid');
   if (!grid) return;
 
   updateWeekLabel();
@@ -89,7 +89,7 @@ export function renderWeekGrid() {
     return;
   }
 
-  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(state.currentWeek, i));
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(state.currentWeek!, i));
   const dayNames = DAY_NAMES();
   // Default-Typ für den mobilen Per-Tag-Add-Button (Modal lässt den Typ ändern).
   const firstType = state.visibleMealTypes[0] ?? 'lunch';
@@ -114,7 +114,7 @@ export function renderWeekGrid() {
     const todayClass  = isToday(date) ? 'day-header--today' : '';
     // zonedWeekday statt `new Date(key + 'T00:00:00').getDay()`: derselbe Wert,
     // aber ohne den Umweg ueber ein Date der Browser-Zone (#829 Teil 3).
-    const dayNameIndex = (zonedWeekday(date) + 6) % 7;
+    const dayNameIndex = ((zonedWeekday(date) as number) + 6) % 7;
     // Spalte 1 ist die Gutter-Spalte, Zeile 1 die Kopfzeile — Inhalte ab 2.
     const dayCol = dayIndex + 2;
 
@@ -169,7 +169,7 @@ export function renderWeekGrid() {
  * der Entscheidung tut diese Funktion deshalb nichts; wireRailToggle() ruft
  * sie danach selbst.
  */
-export function revealToday(grid) {
+export function revealToday(grid: HTMLElement | null | undefined) {
   if (!mealsState._railSettled || !grid) return;
   // Auf schmalen Viewports (gestapelte Tage) den heutigen Tag in den Blick scrollen.
   if (window.matchMedia?.('(max-width: 639px)').matches) {
@@ -202,7 +202,7 @@ export function revealToday(grid) {
   }
 }
 
-export function wireGrid(grid) {
+export function wireGrid(grid: HTMLElement) {
   // Delegation am stabilen #week-grid nur EINMAL binden. renderWeekGrid läuft bei
   // jedem Wochenwechsel erneut, ersetzt aber nur die Kinder (replaceChildren) —
   // ohne Guard akkumulierten click/keydown/pointerdown-Listener und feuerten
@@ -235,11 +235,11 @@ export function wireGrid(grid) {
   wireDragDrop(grid);
 }
 
-export async function onGridClick(e) {
-  const btn = e.target.closest('[data-action]');
+export async function onGridClick(e: MouseEvent) {
+  const btn = (e.target as Element).closest<HTMLElement>('[data-action]');
   if (!btn) return;
 
-  const action = btn.dataset.action;
+  const action = btn.dataset.action!;
 
   // Der eine Riegel fuer alle Aktionen darunter (siehe READ_SAFE_ACTIONS): das
   // Markup nimmt die Affordanz, die Positivliste den Effekt - auch fuer einen
@@ -247,7 +247,7 @@ export async function onGridClick(e) {
   if (readOnly() && !READ_SAFE_ACTIONS.has(action)) return;
 
   if (action === 'meal-details') {
-    const meal = state.meals.find((m) => m.id === parseInt(btn.dataset.mealId, 10));
+    const meal = state.meals.find((m) => m.id === parseInt(btn.dataset.mealId!, 10));
     if (meal) openMealReadModal(meal, btn);
     return;
   }
@@ -278,20 +278,20 @@ export async function onGridClick(e) {
   }
 
   if (action === 'edit-meal') {
-    const mealId = parseInt(btn.dataset.mealId, 10);
+    const mealId = parseInt(btn.dataset.mealId!, 10);
     const meal   = state.meals.find((m) => m.id === mealId);
     if (meal) openMealModal({ mode: 'edit', meal, date: meal.date, mealType: meal.meal_type });
     return;
   }
 
   if (action === 'transfer-meal') {
-    await transferMeal(parseInt(btn.dataset.mealId, 10), btn);
+    await transferMeal(parseInt(btn.dataset.mealId!, 10), btn as HTMLButtonElement);
   }
 }
 
-function onGridDragOver(e) {
+function onGridDragOver(e: DragEvent) {
   if (!mealsState._dragRecipeId || readOnly()) return;
-  const slot = e.target.closest('.meal-slot');
+  const slot = (e.target as Element).closest<HTMLElement>('.meal-slot');
   if (!slot) return;
   const recipe = state.recipes.find((entry) => entry.id === mealsState._dragRecipeId);
   // Ziehen ist eine Entscheidung des Nutzers, nicht der Automatik: ein Rezept
@@ -302,10 +302,10 @@ function onGridDragOver(e) {
   slot.classList.add('meal-slot--drop-target');
 }
 
-async function onGridDrop(e) {
+async function onGridDrop(e: DragEvent) {
   if (readOnly()) { mealsState._dragRecipeId = null; return; }
   if (!mealsState._dragRecipeId) return;
-  const slot = e.target.closest('.meal-slot');
+  const slot = (e.target as Element).closest<HTMLElement>('.meal-slot');
   const recipeId = mealsState._dragRecipeId;
   mealsState._dragRecipeId = null;
   clearRecipeDropTargets();
@@ -318,12 +318,12 @@ async function onGridDrop(e) {
     const confirmed = await confirmModal(t('meals.replaceExistingConfirm'), { confirmLabel: t('common.confirm') });
     if (!confirmed) return;
   }
-  await addRecipeToSlot(recipe, slot.dataset.date, slot.dataset.type, { replaceMeals: slotMeals });
+  await addRecipeToSlot(recipe, slot.dataset.date!, slot.dataset.type!, { replaceMeals: slotMeals });
   // Nur nach der Rueckfrage: in einen leeren Platz gezogen schliesst kein
   // Dialog, und das Nachfassen griffe auf den Merker eines frueheren zurueck (#1083).
   if (slotMeals.length) refocusAfterRender();
 }
 
 export function clearRecipeDropTargets() {
-  mealsState._container.querySelectorAll('.meal-slot--drop-target').forEach((slot) => slot.classList.remove('meal-slot--drop-target'));
+  mealsState._container!.querySelectorAll('.meal-slot--drop-target').forEach((slot) => slot.classList.remove('meal-slot--drop-target'));
 }
