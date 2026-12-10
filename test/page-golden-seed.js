@@ -34,6 +34,7 @@ export function seedPageExtras({ db, ids, shift, dates }) {
   seedTasksPage({ db, ids, shift, dates });
   seedDocumentsPage({ db, ids });
   seedSplitExpensesPage({ db, ids, shift, dates });
+  seedMealsPage({ db, ids, shift, dates });
 }
 
 /**
@@ -239,4 +240,75 @@ function seedSplitExpensesPage({ db, ids, shift, dates }) {
   const archive = insertGroup.get('golden.split.archive', null, 'event', 'archived', stamp(6), admin, stamp(1), stamp(6)).id;
   insertMember.run(archive, admin, 'owner', admin, stamp(1), stamp(1));
   expense(archive, 'golden.split.party', 1500, admin, 'leisure', [admin], 1);
+}
+
+/**
+ * A filled week for the meal plan, around the two meals of today that the
+ * overview seed already holds (breakfast and lunch): a dinner from a recipe
+ * with a cook, a lunch with its own ingredients all on the shopping list and
+ * an external recipe link, a breakfast from a second recipe, two dinners in
+ * one slot, a weekly series with its own ingredients (one of three on the
+ * list) and a snack. Three weeks later one lunch in the week that runs from
+ * March into April. Two recipes with ingredients and meal types of their own
+ * fill the recipe rail.
+ *
+ * No row on today: the overview reads today's meals (meals-slices.ts). The
+ * series is one week long and its meal of that week is already here:
+ * `GET /meals` writes the missing meals of a series as it reads
+ * (materializeRecurringMeals), and a meal written by one state would move the
+ * ids and the cards of the next. Titles without the search token, so the
+ * search masters do not see them.
+ * @param {{ db: Database, ids: Record<string, number>,
+ *           shift: (key: string, days: number) => string,
+ *           dates: { today: string } }} options
+ */
+function seedMealsPage({ db, ids, shift, dates }) {
+  const { admin, member } = ids;
+  // The household week starts on Monday (no preference in the seed).
+  const monday = shift(dates.today, -((new Date(`${dates.today}T00:00:00Z`).getUTCDay() + 6) % 7));
+  const day = (/** @type {number} */ offset) => shift(monday, offset);
+
+  const insertRecipe = db.prepare(`
+    INSERT INTO recipes (title, notes, meal_types, servings, created_by) VALUES (?, ?, ?, ?, ?) RETURNING id
+  `);
+  const insertRecipeIngredient = db.prepare(`
+    INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, ?, ?, ?)
+  `);
+  const stew = insertRecipe.get('golden.recipe.stew', 'golden.recipe.stew.notes', 'dinner', 4, admin).id;
+  insertRecipeIngredient.run(stew, 'golden.ingredient.beef', '500 g', 'Fleisch & Fisch');
+  insertRecipeIngredient.run(stew, 'golden.ingredient.carrot', '3', 'Obst & Gemüse');
+  insertRecipeIngredient.run(stew, 'golden.ingredient.onion', '2', 'Obst & Gemüse');
+  const porridge = insertRecipe.get('golden.recipe.porridge', null, 'breakfast,snack', 2, admin).id;
+  insertRecipeIngredient.run(porridge, 'golden.ingredient.oats', '100 g', 'Sonstiges');
+  insertRecipeIngredient.run(porridge, 'golden.ingredient.milk', '300 ml', 'Milchprodukte');
+
+  const insertMeal = db.prepare(`
+    INSERT INTO meals (date, meal_type, title, notes, recipe_url, recipe_id, recurrence_template_id, cook_user_id, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+  `);
+  const insertIngredient = db.prepare(`
+    INSERT INTO meal_ingredients (meal_id, name, quantity, category, on_shopping_list) VALUES (?, ?, ?, ?, ?)
+  `);
+  insertMeal.get(day(0), 'dinner', 'golden.meal.stew', null, null, stew, null, member, admin);
+  const soup = insertMeal.get(day(1), 'lunch', 'golden.meal.soup', 'golden.meal.soup.notes', 'https://example.org/golden-soup',
+    null, null, null, admin).id;
+  insertIngredient.run(soup, 'golden.ingredient.potato', '1 kg', 'Obst & Gemüse', 1);
+  insertIngredient.run(soup, 'golden.ingredient.leek', '1', 'Obst & Gemüse', 1);
+  insertMeal.get(day(3), 'breakfast', 'golden.meal.porridge', null, null, porridge, null, null, admin);
+  insertMeal.get(day(4), 'dinner', 'golden.meal.pizza', null, null, null, null, null, admin);
+  insertMeal.get(day(4), 'dinner', 'golden.meal.salad', null, null, null, null, null, admin);
+
+  const saturday = day(5);
+  const series = db.prepare(`
+    INSERT INTO meal_recurrence_templates (start_date, end_date, weekday, meal_type, title, cook_user_id, created_by)
+    VALUES (?, ?, 6, 'dinner', 'golden.meal.weekly', ?, ?) RETURNING id
+  `).get(saturday, saturday, admin, admin).id;
+  const weekly = insertMeal.get(saturday, 'dinner', 'golden.meal.weekly', null, null, null, series, admin, admin).id;
+  insertIngredient.run(weekly, 'golden.ingredient.rice', '250 g', 'Sonstiges', 1);
+  insertIngredient.run(weekly, 'golden.ingredient.tofu', '400 g', 'Sonstiges', 0);
+  insertIngredient.run(weekly, 'golden.ingredient.pepper', '2', 'Obst & Gemüse', 0);
+  insertMeal.get(day(6), 'snack', 'golden.meal.cake', null, null, null, null, null, admin);
+
+  // Wednesday of the week from 30 March to 5 April.
+  insertMeal.get(day(23), 'lunch', 'golden.meal.april', null, null, null, null, null, admin);
 }

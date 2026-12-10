@@ -270,6 +270,42 @@ export const PAGES = {
       'admin-category-filter': { role: 'admin', actions: ['[data-group-id="3"]', '#split-category-filter'] },
     },
   },
+  meals: {
+    module: '/pages/meals.js',
+    style: '/styles/meals.css',
+    states: {
+      // No member, child or caregiver state: meals are the household's, and every
+      // role that may write draws the admin's page byte for byte. No display state:
+      // a display has no meals scope (server/display-scopes.js).
+      'admin': { role: 'admin' },
+      'admin-mobile': { role: 'admin', device: 'mobile' },
+      // Reads only: no recipe rail, no FAB, no tools menu, a card opens for reading.
+      'member-read': { role: 'member_read' },
+      'member-none': {
+        role: 'member_none',
+        console: [/^\[Meals\] loadWeek Fehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
+      },
+      'admin-error': {
+        role: 'admin',
+        stubs: [['GET', '/api/v1/meals', { error: 'Internal server error.', code: 500 }, 500]],
+        console: [/^\[Meals\] loadWeek Fehler: ApiError: Internal server error\.$/],
+      },
+      // The other weeks: the one before is empty, the third after runs from March into April.
+      'admin-empty-week': { role: 'admin', actions: ['#week-prev'] },
+      'admin-month-change': { role: 'admin', actions: ['#week-next', '#week-next', '#week-next'] },
+      // The page's own dialogs (plan E3). The meals of page-golden-seed.js: 3 the stew from a
+      // recipe, 8 the weekly series with its own ingredients.
+      'admin-new-meal': { role: 'admin', actions: ['#fab-new-meal'] },
+      'admin-detail': { role: 'admin', actions: ['.meal-card__open[data-meal-id="3"]'] },
+      'admin-mobile-detail': { role: 'admin', device: 'mobile', actions: ['.meal-card__open[data-meal-id="3"]'] },
+      'admin-edit-recipe-meal': { role: 'admin', actions: ['.meal-card__open[data-meal-id="3"]', '#meal-read-edit'] },
+      'admin-edit-series': { role: 'admin', actions: ['.meal-card__open[data-meal-id="8"]', '#meal-read-edit'] },
+      'admin-randomize': { role: 'admin', actions: ['.popover-menu__item[data-action="randomize-plan"]'] },
+      // The choice of the shopping list (the seed has many), before anything is written.
+      'admin-transfer': { role: 'admin', actions: ['[data-action="transfer-meal"][data-meal-id="8"]'] },
+      'member-read-detail': { role: 'member_read', actions: ['.meal-card__open[data-meal-id="8"]'] },
+    },
+  },
 };
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
