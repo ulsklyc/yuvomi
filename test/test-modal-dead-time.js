@@ -665,6 +665,32 @@ test('Erfolgsantwort, waehrend der eigene Dialog unter einer Rueckfrage geparkt 
   assert.equal(a.closed, true, 'der gespeicherte Dialog blieb nach dem Abbrechen der Rueckfrage offen');
 });
 
+test('Fehlerantwort, waehrend der eigene Dialog geparkt liegt: isModalContextCurrent sagt schon "nicht aktuell", closeModal({ context }) schliesst ihn beim Zurueckholen', async () => {
+  // Der Fehlerweg der Dokumente fragte vor dem Schliessen isModalContextCurrent().
+  // Die Rueckfrage laeuft selbst durch openModal() und loest den Kontext damit
+  // ab - der geparkte Dialog galt als fremd, blieb nach "Abbrechen" offen und
+  // zeigte ein Ziel, das es nicht mehr gibt. Beide Haelften stehen hier am echten
+  // Modul: die Ursache und der Weg, der sie nicht hat.
+  await freshDocument({ width: 1024 });
+  withLocation();
+  globalThis.matchMedia = () => /** @type {MediaQueryList} */ (/** @type {unknown} */ ({ matches: true }));
+  const a = openDialog({ openedAt: 0 });
+  const dialog = captureModalContext();
+  let aktuellWaehrendGeparkt = null;
+  let frageZuDurchFehler = null;
+  await askOverModal(async () => {
+    const frage = openDialog({ openedAt: 1000 });
+    aktuellWaehrendGeparkt = isModalContextCurrent(dialog);
+    await closeModal({ force: true, context: dialog }); // die 404 kommt an
+    frageZuDurchFehler = frage.closed;
+    await closeModal({ force: true }); // "Abbrechen"
+    return 'abgebrochen';
+  });
+  assert.equal(aktuellWaehrendGeparkt, false, 'Vorbedingung: der Kontext gilt waehrend des Parkens als abgeloest');
+  assert.equal(frageZuDurchFehler, false, 'die Fehlerantwort hat die Rueckfrage geschlossen');
+  assert.equal(a.closed, true, 'der Dialog mit dem verschwundenen Ziel blieb nach "Abbrechen" offen');
+});
+
 test('ein Dialog in seiner Schliess-Animation gehoert dem Ablauf nicht mehr (#1997, Codex an #2021)', async () => {
   // Der Nutzer schliesst den Verwalten-Dialog bewusst; die Antwort kommt
   // waehrend des Ausgangs. activeOverlay zeigt bis _doClose() noch auf den

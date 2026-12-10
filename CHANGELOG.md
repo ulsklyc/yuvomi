@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **A document dialog whose item disappeared closes even when a question lay on top of it.** If
+  you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
+  an answer that the document or folder no longer exists left the dialog open after Cancel, still
+  showing the item that was gone. The dialog now closes as soon as it comes back, as it already
+  did after a successful save.
 - **Going to another page while the current one still loads keeps the new address.** With a
   dialog open on a page that was still loading, tapping another page closed the dialog, and
   the browser's step back for that dialog landed after the new page's address: the new page was

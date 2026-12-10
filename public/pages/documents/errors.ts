@@ -2,7 +2,7 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { closeModal, refocusAfterRender, isModalContextCurrent } from '/components/modal.js';
+import { closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { isGone } from '/utils/friendly-error.js';
@@ -11,7 +11,7 @@ import { loadFolders, loadDocuments, loadMetaOptions } from './data.ts';
 import { renderDmsHeaderBtn, renderAll } from './views/frame.ts';
 import { showToast } from '/utils/toast-show.js';
 
-type ModalContext = Parameters<typeof isModalContextCurrent>[0];
+type ModalContext = ReturnType<typeof captureModalContext>;
 
 /**
  * EIN WEG FUER DIE FEHLER-TOASTS DER SEITE (#1909). Sagt der Grund, dass es das
@@ -22,13 +22,16 @@ type ModalContext = Parameters<typeof isModalContextCurrent>[0];
  * (`captureModalContext()` vor der Anfrage): geschlossen wird nur, wenn genau
  * dieser Dialog noch offen ist. Hat der Nutzer ihn inzwischen geschlossen, die
  * Seite gewechselt oder einen anderen geoeffnet, bleibt das so (Codex an #1994).
+ * Das entscheidet closeModal({ context }) in components/modal.js, wie auf den
+ * Erfolgswegen derselben Handlungen (#1997); liegt der Dialog geparkt unter
+ * einer Rueckfrage, geht er zu, sobald er zurueck ist.
  *
  * KEIN "SCHON GELOESCHT" ALS ERFOLG. Anders als im Einkauf sagt die 404 eines
  * Dokuments zweierlei: geloescht, ODER die Sichtbarkeit wurde geaendert und die
  * Zeile steht noch. Ein Loeschen mit diesem Grund laeuft deshalb wie jede
  * andere Handlung hier durch: der Satz, und die Seite zeigt, was wirklich steht.
  */
-type ReportOptions = { owner?: HTMLElement | null; dialog?: ModalContext };
+type ReportOptions = { owner?: HTMLElement | null; dialog?: ModalContext | null };
 
 export async function reportError(err: unknown, { owner = null, dialog = null }: ReportOptions = {}): Promise<void> {
   showToast(errorText(err), 'danger');
@@ -40,7 +43,7 @@ export async function reportError(err: unknown, { owner = null, dialog = null }:
   // nichts mehr gezeichnet (Review zu #1994). `owner` merkt die Aufrufstelle
   // VOR ihrer Anfrage: hier gelesen, waere es nach "verlassen und zurueck"
   // schon der neue Container (Codex an #2001).
-  if (dialog && isModalContextCurrent(dialog)) await closeModal({ force: true });
+  if (dialog) await closeModal({ force: true, context: dialog });
   if (!stillShown(owner)) return;
   try {
     await Promise.all([loadFolders(), loadDocuments(), loadMetaOptions()]);
