@@ -38,10 +38,15 @@
  *      `npm run build:browser-tests` (then only that, the hook is the
  *      script's own declaration);
  *   2. otherwise its own text names one of them, or `npm run <other>` (followed);
- *   3. a test file it runs imports test/dist-build.js (the shipped build:
- *      `build`) or a browser harness (test/component-harness.js,
- *      test/document-guards-harness.js: `build:browser-tests`), directly or
- *      through a helper under test/.
+ *   3. a test file it runs reaches, directly or through helpers anywhere
+ *      under test/ (subfolders included), one of the files in READS_DIST:
+ *      test/dist-build.js or the server itself (server/index.js imported,
+ *      or started as a process: a path built from 'server', 'index.js', as
+ *      test/helpers/server-process.js and the start suites do; a text reader
+ *      names 'server/index.js' in one piece) read the shipped build (`build`; the server refuses the test layout without
+ *      YUVOMI_BUILD_LAYOUT=modules, server/utils/frontend-dir.js); a browser
+ *      harness (test/component-harness.js, test/document-guards-harness.js)
+ *      reads the test layout (`build:browser-tests`).
  * The command itself runs as `npm run -s <name>`, hooks included (a build is
  * one to two seconds; building twice is cheaper than a blind run).
  *
@@ -66,8 +71,16 @@ import { fileURLToPath } from 'node:url';
  */
 
 const BUILDS = ['build', 'build:browser-tests'];
-/** @type {Record<string, string>} */
-const HARNESS = { 'dist-build.js': 'build', 'component-harness.js': 'build:browser-tests', 'document-guards-harness.js': 'build:browser-tests' };
+/**
+ * The files that read dist/, by path from the repository root, and the build each needs.
+ * @type {Record<string, string>}
+ */
+const READS_DIST = {
+  'test/dist-build.js': 'build',
+  'server/index.js': 'build',
+  'test/component-harness.js': 'build:browser-tests',
+  'test/document-guards-harness.js': 'build:browser-tests',
+};
 const TAIL_LINES = 40;
 const USAGE = 'Usage: node scripts/mutate.mjs --mutants <list.json> --report <out.json> --run <npm-script> [--run ...] [--timeout <s>] [--cwd <repo>] [--plan]';
 
@@ -82,19 +95,23 @@ function namedBuilds(text) {
 }
 
 /**
- * A file and its relative imports under test/, transitively.
+ * A file and what it reaches by relative import (static or `import()`): every target,
+ * followed further only while it lies under test/ (app code is a leaf: of it only
+ * server/index.js reads dist/, and that is in READS_DIST).
  * @param {string} file
+ * @param {string} testDir absolute path of test/ with a trailing separator
  * @param {Set<string>} [seen]
  * @returns {Set<string>}
  */
-function importsOf(file, seen = new Set()) {
-  if (seen.has(file) || !existsSync(file)) return seen;
+function importsOf(file, testDir, seen = new Set()) {
+  if (seen.has(file)) return seen;
   seen.add(file);
+  if (!file.startsWith(testDir) || !existsSync(file)) return seen;
   const src = readFileSync(file, 'utf8');
+  // Starts the server as a child process: join(ROOT, 'server', 'index.js').
+  if (/['"]server['"]\s*,\s*['"]index\.js['"]/.test(src)) seen.add(path.join(path.dirname(testDir), 'server', 'index.js'));
   for (const m of src.matchAll(/(?:from|import)\s*\(?\s*['"](\.\.?\/[^'"]+)['"]/g)) {
-    const target = path.resolve(path.dirname(file), m[1]);
-    // Only helpers under test/: app code (../public, ../server) never builds dist/.
-    if (path.basename(path.dirname(target)) === 'test') importsOf(target, seen);
+    importsOf(path.resolve(path.dirname(file), m[1]), testDir, seen);
   }
   return seen;
 }
@@ -127,8 +144,8 @@ export function buildsFor(name, scripts, cwd, seen = new Set()) {
     }
     for (const m of text.matchAll(/\btest\/[\w./-]+\.m?js\b/g)) {
       if (/test-browser-loader\.mjs$/.test(m[0])) continue;
-      for (const file of importsOf(path.join(cwd, m[0]))) {
-        const b = HARNESS[path.basename(file)];
+      for (const file of importsOf(path.join(cwd, m[0]), path.join(cwd, 'test') + path.sep)) {
+        const b = READS_DIST[path.relative(cwd, file).split(path.sep).join('/')];
         if (b) add(b);
       }
     }
