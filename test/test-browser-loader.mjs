@@ -418,7 +418,9 @@ const STUBS = {
     // Suiten, die pruefen wollen, WANN eine Seite vibriert (im Moment des
     // Tipps, nicht nach der Serverantwort), setzen globalThis.__vibrateStub.
     export const vibrate = (pattern) => { globalThis.__vibrateStub?.(pattern); };
-    export const wireScrollFade = () => ({ update: () => {}, destroy: () => {} });
+    // Wer pruefen will, WELCHE Leiste den Scroll-Fade bekommt, setzt
+    // globalThis.__scrollFadeStub = (el, opts) => {}.
+    export const wireScrollFade = (el, opts) => { globalThis.__scrollFadeStub?.(el, opts); return { update: () => {}, destroy: () => {} }; };
     // Tests, die das Undo-Fenster selbst schliessen oder zuruecknehmen wollen,
     // setzen globalThis.__undoStub = (opts) => {} und bekommen commit/restore
     // in die Hand - dasselbe Muster wie __apiStub in /api.js.
