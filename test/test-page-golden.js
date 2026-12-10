@@ -32,6 +32,11 @@
  * markup the page left behind, so a cut keeps both. A rejection the state
  * does not name fails it, and so does a named one that does not come.
  *
+ * A page that the app only draws inside another one (split expenses inside the
+ * budget) names the options its host passes to `render()` in `params`
+ * (`{ embedded: true }`); a state may override them, to keep the standalone
+ * branch drawn as well.
+ *
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
  * (STYLE_PROPS in test/page-golden.js) go to
@@ -62,8 +67,8 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 const LOCALE = 'de';
 
 /**
- * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[], rejects?: RegExp }} State
- * @typedef {{ module: string, style: string, states: Record<string, State> }} PageSpec
+ * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[], rejects?: RegExp, params?: Record<string, unknown> }} State
+ * @typedef {{ module: string, style: string, params?: Record<string, unknown>, states: Record<string, State> }} PageSpec
  */
 
 /**
@@ -225,6 +230,43 @@ export const PAGES = {
       'admin-edit': { role: 'admin', actions: ['[data-action="menu"][data-id="21"]', '[data-menu-action="edit"]'] },
     },
   },
+  'split-expenses': {
+    module: '/pages/split-expenses.js',
+    style: '/styles/split-expenses.css',
+    // The app draws the page only inside the budget (budget.js, tab "split-expenses").
+    params: { embedded: true },
+    states: {
+      // Debts in two currencies (golden.group of overview-golden-seed.js, first in the list).
+      'admin': { role: 'admin' },
+      'admin-mobile': { role: 'admin', device: 'mobile' },
+      // Owes instead of being owed.
+      'member': { role: 'member' },
+      // In no group, may create one.
+      'caregiver': { role: 'caregiver' },
+      // No budget right; the child draws the same.
+      'member-none': { role: 'member_none', rejects: /^ApiError: Du hast keinen Zugriff auf dieses Modul\.$/ },
+      // Reads the budget only: the trip of page-golden-seed.js without tools.
+      'member-read': { role: 'member_read' },
+      // Bound to one group (visibility-matrix-seed.js).
+      'split-guest': { role: 'split_guest' },
+      'admin-error': {
+        role: 'admin',
+        stubs: [['GET', '/api/v1/split-expenses/groups', { error: 'Internal server error.', code: 500 }, 500]],
+        rejects: /^ApiError: Internal server error\.$/,
+      },
+      'admin-archived': { role: 'admin', actions: ['#split-status-filter [data-tab-id="archived"]'] },
+      // The page's own dialogs (plan E3). A new expense opens from the page's own button only
+      // standalone (embedded the budget's FAB opens it), so this state keeps that branch drawn.
+      'admin-new-expense': { role: 'admin', params: { embedded: false }, actions: ['#split-add-expense'] },
+      'admin-expense-view': { role: 'admin', actions: ['[data-expense-id]'] },
+      'admin-settle': { role: 'admin', actions: ['#split-settle'] },
+      'admin-edit-group': { role: 'admin', actions: ['#split-edit-group'] },
+      // The trip of page-golden-seed.js (id 3): categories, payment, series and history,
+      // drawn under its series dialog and under its category filter.
+      'admin-edit-recurring': { role: 'admin', actions: ['[data-group-id="3"]', '#split-recurring-list [data-recurring-id]'] },
+      'admin-category-filter': { role: 'admin', actions: ['[data-group-id="3"]', '#split-category-filter'] },
+    },
+  },
 };
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
@@ -357,7 +399,7 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       window.__goldenController = controller;
       window.__goldenRejected = null;
       try {
-        await mod.render(root, { user: ctx.user, signal: controller.signal });
+        await mod.render(root, { ...${JSON.stringify({ ...spec.params, ...state.params })}, user: ctx.user, signal: controller.signal });
       } catch (err) {
         window.__goldenRejected = String(err);
       }

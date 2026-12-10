@@ -1,0 +1,125 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/meta 403
+# GET /api/v1/preferences 403
+# GET /api/v1/split-expenses/dashboard 200
+# GET /api/v1/split-expenses/groups 200
+# GET /api/v1/split-expenses/meta 200
+<main id="component-root">
+  <div class="app-page app-page--split split-page" data-composition="split">
+    <h2 class="sr-only">
+      Aufteilung
+    </h2>
+    <div class="split-layout">
+      <aside class="split-groups-panel split-groups-panel--open">
+        <button aria-controls="split-groups-body" aria-expanded="true" class="split-group-switch" id="split-group-switch" type="button">
+          <span class="budget-tile split-group__avatar">
+            <i aria-hidden="true" data-lucide="users-round">
+            </i>
+          </span>
+          <span class="split-group__body">
+            <span class="sr-only">
+              Gruppen:
+            </span>
+            <span class="split-group__name">
+              Gruppen
+            </span>
+          </span>
+          <i aria-hidden="true" class="icon-md split-group-switch__chevron" data-lucide="chevron-down">
+          </i>
+        </button>
+        <div class="split-groups-body" id="split-groups-body">
+          <div class="section-toolbar split-panel-head">
+            <h3 class="split-panel-title u-section-title">
+              Gruppen
+              <span class="list-group__count split-panel-count" id="split-group-count">
+                0
+              </span>
+            </h3>
+            <label class="page-search split-search" for="split-group-search">
+              <span class="page-search__label sr-only">
+                Gruppen durchsuchen
+              </span>
+              <span class="page-search__control">
+                <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+                </i>
+                <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="split-group-search" placeholder="Gruppen durchsuchen" spellcheck="false" type="search">
+                <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                  <i aria-hidden="true" data-lucide="x">
+                  </i>
+                </button>
+              </span>
+            </label>
+          </div>
+          <div aria-label="Status" class="has-seg-indicator segmented split-status-filter u-scroll-fade" id="split-status-filter" role="radiogroup">
+            <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+            </span>
+            <button aria-checked="true" class="is-active segmented__item" data-seg-active data-tab-id="active" role="radio" tabindex="0" type="button">
+              Aktiv
+            </button>
+            <button aria-checked="false" class="segmented__item" data-tab-id="archived" role="radio" tabindex="-1" type="button">
+              Archiviert
+            </button>
+          </div>
+          <p class="split-groups-total" hidden id="split-groups-total">
+            <span class="split-groups-total__label">
+              Alle Gruppen
+            </span>
+            <span class="split-groups-total__part">
+              Ausgeglichen
+            </span>
+          </p>
+          <div class="split-groups" id="split-groups">
+            <div class="empty-state split-empty-inline">
+              <i aria-hidden="true" class="empty-state__icon" data-lucide="receipt-text">
+              </i>
+              <h2 class="empty-state__title">
+                Noch keine Ausgabengruppen
+              </h2>
+              <p class="empty-state__description">
+                Erstelle eine Haushalts-, Reise-, Event- oder Einkaufsgruppe.
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div class="split-main-column">
+        <div id="split-glance">
+          <div class="budget-glance row-carrier">
+            <div class="budget-glance__row budget-glance__row--static">
+              <span class="budget-glance__lead">
+                <span class="budget-glance__label">
+                  Ausgeglichen
+                </span>
+                <span class="budget-glance__value budget-glance__value--neutral">
+                  0,00 €
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <section class="budget-glance-details metric-grid" id="split-summary">
+          <div class="metric-card">
+            <div class="metric-card__label">
+              Ausgeglichen
+            </div>
+            <div class="metric-card__value">
+              0,00 €
+            </div>
+          </div>
+        </section>
+        <div class="split-main" id="split-main">
+          <div class="empty-state split-main-empty">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="users-round">
+            </i>
+            <h2 class="empty-state__title">
+              Noch keine Ausgabengruppen
+            </h2>
+            <p class="empty-state__description">
+              Erstelle eine Haushalts-, Reise-, Event- oder Einkaufsgruppe.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
