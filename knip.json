@@ -16,6 +16,7 @@
     "public/pages/**/*.js",
     "public/settings/pages/**/*.js",
     "test/test-*.js",
+    "test/page-golden/*.js",
     "test/*.mjs",
     "scripts/**/*.{js,mjs,ts}",
     "tools/**/*.{js,mjs}",
