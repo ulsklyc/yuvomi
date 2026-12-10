@@ -31,8 +31,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { sheet, parseHtml, DESKTOP, PHONE } from './css-cascade.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -430,15 +429,20 @@ test('Dokumente: der Kebab folgt dem Dokument - `read` nie, `write` nur am eigen
   assert.equal(hatKebab(admin.zeile), true, 'ein Admin verwaltet jedes Dokument, wie am Server');
 });
 
-test('Dokumente: die Zeile behaelt ihr Auge, wenn kein Kebab da ist', () => {
+test('Dokumente: die Zeile behaelt ihr Auge, wenn kein Kebab da ist', async () => {
   // In der Zeile faellt das Auge weg, weil das Kebab-Menue „Ansehen" fuehrt
   // (seit R21 in jeder Breite, D10). Ohne Kebab waere die Zeile dann fuer die
-  // Tastatur zu.
-  const css = readFileSync(new URL('../public/styles/documents.css', import.meta.url), 'utf8');
-  const versteckt = [...eachRule(css)].filter((rule) => /\[data-action="view"\]/.test(rule.selector) && /display:\s*none/.test(rule.body));
-  assert.equal(versteckt.length, 1, 'genau eine Regel blendet das Auge aus');
-  assert.match(versteckt[0].selector, /\.document-row__actions:not\(\[data-read-bar\]\)/,
-    'und sie nimmt die kebablose Leiste aus');
+  // Tastatur zu. Gemessen an der gezeichneten Zeile, durch die Kaskade von
+  // documents.css (test/css-cascade.js).
+  const zeile = async (modules, doc) => parseHtml(await withAccess(modules, () => mitDokumenten({}, () => documents.renderListItem(doc))));
+  const css = sheet('documents.css');
+  for (const env of [DESKTOP, PHONE]) {
+    const lesen = await zeile(LESEN, dokument());
+    assert.notEqual(css.value(lesen.querySelector('.document-row__actions [data-action="view"]'), 'display', { env }), 'none', 'ohne Kebab bleibt das Auge');
+    assert.equal(css.value(lesen.querySelector('.document-row__actions a[download]'), 'display', { env }), 'none', 'dafuer EIN Knopf: Herunterladen bietet der Betrachter');
+    const mein = await zeile(SCHREIBEN, eigenes());
+    assert.equal(css.value(mein.querySelector('.document-row__actions [data-action="view"]'), 'display', { env }), 'none', 'Gegenfall: mit Kebab fuehrt das Menue „Ansehen"');
+  }
 });
 
 test('Dokumente bei `read`: keine Mehrfachauswahl, und der Leerzustand laedt zu nichts ein', async () => {
