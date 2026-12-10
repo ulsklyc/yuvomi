@@ -304,7 +304,6 @@ const LATE_MODAL_BESTAND = {
     'pages/contacts.js': 0,
     'pages/housekeeping.js': 0,
     'pages/inventory.js': 0,
-    'pages/meals.js': 0,
     'pages/pantry.js': 0,
     'pages/rewards.js': 0,
     'pages/schedule.js': 0,
