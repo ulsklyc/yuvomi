@@ -35,7 +35,7 @@ export function openRandomizeModal() {
     onSave(panel) {
       const replaceBox = panel.querySelector('#meal-randomize-replace');
       const preview = panel.querySelector('#meal-randomize-preview');
-      const runBtn = panel.querySelector('#meal-randomize-run');
+      const runBtn = panel.querySelector<HTMLButtonElement>('#meal-randomize-run');
 
       // Rein clientseitig: buildRandomMealAssignments rechnet auf dem bereits
       // geladenen Wochen- und Rezeptbestand, kostet also keinen Roundtrip.
@@ -72,10 +72,10 @@ export function openRandomizeModal() {
   });
 }
 
-export async function runRandomize(panel) {
+export async function runRandomize(panel: HTMLElement) {
   if (readOnly()) return;
-  const replaceExisting = Boolean(panel.querySelector('#meal-randomize-replace')?.checked);
-  const runBtn = panel.querySelector('#meal-randomize-run');
+  const replaceExisting = Boolean(panel.querySelector<HTMLInputElement>('#meal-randomize-replace')?.checked);
+  const runBtn = panel.querySelector<HTMLButtonElement>('#meal-randomize-run')!;
   const plan = buildRandomMealAssignments({
     weekStart: state.currentWeek,
     visibleMealTypes: state.visibleMealTypes,
@@ -98,9 +98,9 @@ export async function runRandomize(panel) {
   const dialog = captureModalContext();
   try {
     await api.post('/meals/apply-plan', { assignments: plan.assignments.map((assignment) => assignment.payload), replace_existing: replaceExisting });
-    await reloadAfterSave(() => loadWeek(state.currentWeek));
+    await reloadAfterSave(() => loadWeek(state.currentWeek!));
     closeModal({ force: true, context: dialog });
-    mealsHooks.renderWeekGrid();
+    mealsHooks.renderWeekGrid!();
     window.yuvomi?.showToast(t('meals.randomizeSuccess', { count: plan.assignments.length }), 'success');
   } catch (err) {
     runBtn.disabled = false;

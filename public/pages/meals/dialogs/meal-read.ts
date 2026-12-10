@@ -103,7 +103,7 @@ export function openMealReadModal(meal, anchor = null) {
   ], {
     id: 'meal-read-edit',
     label: t('common.edit'),
-    onClick: leave(() => mealsHooks.openMealModal({ mode: 'edit', meal, date: meal.date, mealType: meal.meal_type })),
+    onClick: leave(() => mealsHooks.openMealModal!({ mode: 'edit', meal, date: meal.date, mealType: meal.meal_type })),
   });
   openDetailView({
     title: meal.title,

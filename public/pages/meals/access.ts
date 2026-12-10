@@ -5,6 +5,7 @@
 
 import { mayTransferMealToShopping } from '/utils/kitchen-transfer.js';
 import { mayWritePath } from '/utils/module-access.js';
+import type { Meal } from './types.ts';
 
 /**
  * Darf dieses Konto in den Essensplan schreiben? Regel 1 in
@@ -40,7 +41,7 @@ export const READ_SAFE_ACTIONS = new Set(['meal-details', 'open-recipe', 'open-l
  * Hat die Mahlzeit Zutaten, die noch nicht auf einer Liste stehen, und darf
  * dieses Konto sie dorthin schicken? Dieselbe Regel wie der Wagen der Karte.
  */
-export function mealCanTransfer(meal) {
+export function mealCanTransfer(meal: Meal) {
   const ownCount = meal.ingredients?.length ?? 0;
   const ingDone = meal.ingredients?.filter((i) => i.on_shopping_list).length ?? 0;
   const recipeCount = ownCount === 0 ? (meal.recipe_ingredient_count ?? 0) : 0;

@@ -27,7 +27,7 @@ mealsHooks.openMealModal = openMealModal;
 
 export { __test } from './test-hooks.ts';
 
-export async function render(container, { user }) {
+export async function render(container: HTMLElement, { user }: { user?: { role?: string } | null }) {
   mealsState._container = container;
   mealsState._railSettled = false;
   container.replaceChildren();
@@ -62,7 +62,7 @@ export async function render(container, { user }) {
   if (window.lucide) lucide.createIcons({ el: container });
   renderKitchenTabsBar(container, '/meals');
   setKitchenTabsTrailing(null);
-  installPopoverMenus(container.querySelector('.meals-toolbar'));
+  installPopoverMenus(container.querySelector<HTMLElement>('.meals-toolbar')!);
 
   const today = todayKey();
   // Standardwochenanfang (Montag) als sofortiger Platzhalter, bevor die
@@ -108,7 +108,7 @@ export async function render(container, { user }) {
 function openMealFromQuery() {
   const raw = new URLSearchParams(window.location.search).get('open');
   if (!raw || !/^\d+$/.test(raw)) return;
-  const btn = mealsState._container?.querySelector(`.meal-card__open[data-meal-id="${raw}"]`);
+  const btn = mealsState._container?.querySelector<HTMLElement>(`.meal-card__open[data-meal-id="${raw}"]`);
   if (!btn) return;
   btn.closest('.meal-card')?.scrollIntoView({ block: 'nearest' });
   btn.click();

@@ -4,11 +4,13 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
+import type { MealsHooks, MealsPageState, MealsPageVars } from './types.ts';
+
 // --------------------------------------------------------
 // State
 // --------------------------------------------------------
 
-export const state = {
+export const state: MealsPageState = {
   currentWeek:      null,   // YYYY-MM-DD (erster Tag der Haushaltswoche)
   weekStart:        1,      // JS-getDay()-Wert des Haushaltswochenstarts (1 = Mo)
   meals:            [],
@@ -25,7 +27,7 @@ export const state = {
 };
 
 /** The module lets of the page, as fields: a part that reassigns one writes it here. */
-export const mealsState = {
+export const mealsState: MealsPageVars = {
   // Container-Referenz für Hilfsfunktionen (wird in render() gesetzt)
   _container: null,
 
@@ -41,7 +43,7 @@ export const mealsState = {
 };
 
 /** Functions of a higher part that a lower part calls; index.ts installs them. */
-export const mealsHooks = {
+export const mealsHooks: MealsHooks = {
   renderWeekGrid: null,
   renderRecipeSidebar: null,
   openMealModal: null,

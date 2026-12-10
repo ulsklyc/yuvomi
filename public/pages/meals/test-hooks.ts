@@ -49,7 +49,7 @@ export const __test = {
   // Wrapper laesst den TATSAECHLICHEN Render-Pfad laufen (mit einem
   // uebergebenen Test-Container statt des Modul-internen `_container`), damit
   // der Test die echte Verdrahtung prueft, nicht ihre Textform.
-  renderWeekGridForTest(container) {
+  renderWeekGridForTest(container: HTMLElement) {
     mealsState._container = container;
     renderWeekGrid();
   },
@@ -64,7 +64,7 @@ export const __test = {
   // Blick" wird als Programm gefahren (test-meals.js, „Montag").
   revealToday,
   wireRailToggle,
-  setContainerForTest(container) { mealsState._container = container; mealsState._railSettled = false; },
+  setContainerForTest(container: HTMLElement) { mealsState._container = container; mealsState._railSettled = false; },
   // #1290: der Transfer in den Einkauf braucht BEIDE Schreibrechte - Markup
   // (Kachel und Dialog) und der Handler werden als Programm gefahren
   // (test-kitchen-transfer-ui.js).

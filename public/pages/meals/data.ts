@@ -14,7 +14,7 @@ import { getWeekStartOf } from './common.ts';
 // API-Wrapper
 // --------------------------------------------------------
 
-export async function loadWeek(week) {
+export async function loadWeek(week: string) {
   const currentWeek = getWeekStartOf(week);
   state.currentWeek = currentWeek;
   try {

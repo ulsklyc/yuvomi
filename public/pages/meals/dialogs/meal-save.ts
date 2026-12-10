@@ -13,6 +13,7 @@ import { state, mealsHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { loadWeek } from '../data.ts';
 import { selectedCookId } from './meal-cook.ts';
+import type { ModalContext } from '../types.ts';
 
 /**
  * `context` (aus captureModalContext() VOR der Anfrage): nur DIESEN Dialog
@@ -20,7 +21,7 @@ import { selectedCookId } from './meal-cook.ts';
  * mit ihm `state.modal`, das dann schon seine Absicht traegt: ein zweiter
  * Mahlzeit-Dialog stuende sonst ohne sie da, und sein Speichern liefe ins Leere.
  */
-export function closeModal({ force = false, context = null } = {}) {
+export function closeModal({ force = false, context = null }: { force?: boolean; context?: ModalContext | null } = {}) {
   const own = !context || isOwnModalOpen(context);
   closeSharedModal({ force, context });
   if (own) state.modal = null;
@@ -111,11 +112,11 @@ export async function saveModal(overlay) {
       }
 
       // Aktualisierte Woche laden
-      await reloadAfterSave(() => loadWeek(state.currentWeek));
+      await reloadAfterSave(() => loadWeek(state.currentWeek!));
     }
 
     closeModal({ force: true, context: dialog });
-    mealsHooks.renderWeekGrid();
+    mealsHooks.renderWeekGrid!();
     // Das Ergebnis, nicht der Dialogtitel: „Mahlzeit hinzufügen" als
     // Erfolgsmeldung liest sich wie eine Aufforderung (R16).
     window.yuvomi?.showToast(mode === 'create' ? t('meals.mealSaved') : t('meals.mealUpdated'), 'success');

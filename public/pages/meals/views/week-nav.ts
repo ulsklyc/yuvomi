@@ -32,7 +32,7 @@ import { loadPreferences } from '../data.ts';
  */
 const NARROW_WEEK_LABEL_QUERY = '(max-width: 639px)';
 
-export function formatWeekLabel(monday) {
+export function formatWeekLabel(monday: string) {
   const sunday = addDays(monday, 6);
   const narrow = window.matchMedia?.(NARROW_WEEK_LABEL_QUERY).matches;
   // Unter 640px faellt das Jahr an BEIDEN Enden weg (`formatDayMonth`): die
@@ -134,7 +134,7 @@ export function weekNavHtml() {
  * jedem Wochenwechsel) das Icon nicht unnoetig neu erzeugt.
  */
 export function syncTodayButton(root = mealsState._container) {
-  const btn = root?.querySelector('#week-today');
+  const btn = root?.querySelector<HTMLButtonElement>('#week-today');
   if (!btn) return;
   const isCurrent = state.currentWeek === getWeekStartOf(todayKey());
   // Verbergen, Fokus-Uebergabe und `inert`: die eine Regel in period-stepper.js.
@@ -161,7 +161,7 @@ export function syncTodayButton(root = mealsState._container) {
 
 // Lädt Präferenzen, berechnet den korrekten Wochenanfang für `today`,
 // setzt state.currentWeek und syncTodayButton(). Exportiert für Tests.
-export async function startWeek(today) {
+export async function startWeek(today: string) {
   await loadPreferences();
   const weekBegin = getWeekStartOf(today);
   state.currentWeek = weekBegin;
@@ -182,6 +182,6 @@ export async function startWeek(today) {
  */
 export function updateWeekLabel() {
   const label = mealsState._container?.querySelector('#week-label');
-  if (label) label.textContent = formatWeekLabel(state.currentWeek);
+  if (label) label.textContent = formatWeekLabel(state.currentWeek!);
   syncTodayButton();
 }

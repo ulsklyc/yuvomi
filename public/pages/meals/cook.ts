@@ -7,6 +7,7 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { state } from './state.ts';
+import type { Meal } from './types.ts';
 
 /**
  * Der Koch einer Mahlzeit als Person, wie `renderAvatarStack()` und
@@ -18,7 +19,7 @@ import { state } from './state.ts';
  * haengt es nicht mehr an jede Zeile. Ein Koch, der kein Mitglied (mehr) ist,
  * steht dort nicht und zeigt seine Initialen auf seiner Farbe.
  */
-export function mealCook(meal) {
+export function mealCook(meal: Meal | null | undefined) {
   if (!meal?.cook_user_id) return null;
   return {
     id: meal.cook_user_id,
@@ -34,7 +35,7 @@ export function mealCook(meal) {
  * Knopf waeren zwei Initialen sein ganzer Beitrag zum Namen. Ohne Koch nichts:
  * eine Mahlzeit ohne Koch sieht aus wie bisher.
  */
-export function mealCookMarkHtml(meal, { size = 20 } = {}) {
+export function mealCookMarkHtml(meal: Meal, { size = 20 } = {}) {
   const cook = mealCook(meal);
   if (!cook) return '';
   return `<span class="meal-card__cook">${renderAvatarStack([cook], { size, maxVisible: 1 })}<span class="sr-only">${esc(t('meals.cookNamed', { name: cook.display_name }))}</span></span>`;

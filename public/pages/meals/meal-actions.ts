@@ -27,7 +27,7 @@ export async function addRecipeToSlot(recipe, date, mealType, { replaceMeals = [
       const res = await api.post('/meals', payload);
       state.meals.push(res.data);
     }
-    mealsHooks.renderWeekGrid();
+    mealsHooks.renderWeekGrid!();
   } catch (err) {
     window.yuvomi?.showToast(errorSentence(err), 'danger');
   }
@@ -141,8 +141,8 @@ export async function deleteMeal(mealId, { scope } = {}) {
     if (choice === 'series' || choice === 'future') {
       try {
         await api.delete(`/meals/${mealId}?scope=${choice}`);
-        await loadWeek(state.currentWeek);
-        mealsHooks.renderWeekGrid();
+        await loadWeek(state.currentWeek!);
+        mealsHooks.renderWeekGrid!();
         refocusAfterRender();
         window.yuvomi?.showToast(
           choice === 'future' ? t('meals.seriesEndedToast') : t('meals.seriesDeletedToast'),
@@ -165,7 +165,7 @@ export async function deleteMeal(mealId, { scope } = {}) {
       await api.delete(`/meals/${mealId}`, { keepalive });
       if (keepalive) return; // Seite verschwindet — kein UI-Refresh mehr
       state.meals = state.meals.filter((m) => m.id !== mealId);
-      mealsHooks.renderWeekGrid();
+      mealsHooks.renderWeekGrid!();
     },
     restore: (err) => {
       if (itemEl) itemEl.style.display = '';
@@ -192,8 +192,8 @@ export async function transferMeal(mealId, btn) {
   try {
     const res = await api.post(`/meals/${mealId}/to-shopping-list`, { listId: target.id });
     if (res.data.transferred > 0) {
-      await reloadAfterSave(() => loadWeek(state.currentWeek));
-      mealsHooks.renderWeekGrid();
+      await reloadAfterSave(() => loadWeek(state.currentWeek!));
+      mealsHooks.renderWeekGrid!();
       // Der Toast nennt die ZIEL-Liste. „5 Zutaten übernommen." sagte nicht, wohin -
       // und bei mehreren Listen ist genau das die Frage, die offen bleibt (Critique
       // 2026-07-30, P1). Der Kreislauf endet nicht mit „übernommen", sondern in
@@ -209,16 +209,16 @@ export async function transferMeal(mealId, btn) {
         addedIds: res.data.added_ids ?? [],
         ingredientIds: res.data.ingredient_ids ?? [],
         onUndone: async () => {
-          await loadWeek(state.currentWeek);
-          mealsHooks.renderWeekGrid();
+          await loadWeek(state.currentWeek!);
+          mealsHooks.renderWeekGrid!();
         },
       });
     } else {
       // Alles stand schon darauf (R23, D2) - die Kachel zeigt danach keinen
       // Uebernahme-Knopf mehr, die Zutaten gelten als uebernommen.
       if (res.data.skipped > 0) {
-        await reloadAfterSave(() => loadWeek(state.currentWeek));
-        mealsHooks.renderWeekGrid();
+        await reloadAfterSave(() => loadWeek(state.currentWeek!));
+        mealsHooks.renderWeekGrid!();
       }
       window.yuvomi?.showToast(t('kitchen.transferAllPresent'), 'info');
     }

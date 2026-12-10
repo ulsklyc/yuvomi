@@ -165,7 +165,7 @@ export function openMealModal(opts) {
         try {
           const created = await api.post('/recipes', { title, notes, recipe_url, ingredients });
           state.recipes.push(created.data);
-          mealsHooks.renderRecipeSidebar();
+          mealsHooks.renderRecipeSidebar!();
 
           if (recipeSelect) {
             const option = document.createElement('option');
@@ -218,10 +218,10 @@ export function openMealModal(opts) {
         try {
           const res = await api.post(`/meals/${state.modal.meal.id}/to-shopping-list`, { listId });
           if (res.data.transferred > 0) {
-            await reloadAfterSave(() => loadWeek(state.currentWeek));
+            await reloadAfterSave(() => loadWeek(state.currentWeek!));
             // Nur diesen Dialog (#1997).
             closeModal({ force: true, context: dialog });
-            mealsHooks.renderWeekGrid();
+            mealsHooks.renderWeekGrid!();
             // Dieselbe Meldung, Standzeit und Rücknahme wie am Slot-Knopf: es ist
             // derselbe Transfer, nur ein anderer Auslöser.
             announceTransfer({
@@ -233,8 +233,8 @@ export function openMealModal(opts) {
               addedIds: res.data.added_ids ?? [],
               ingredientIds: res.data.ingredient_ids ?? [],
               onUndone: async () => {
-                await loadWeek(state.currentWeek);
-                mealsHooks.renderWeekGrid();
+                await loadWeek(state.currentWeek!);
+                mealsHooks.renderWeekGrid!();
                 refocusAfterRender();
               },
             });
@@ -243,9 +243,9 @@ export function openMealModal(opts) {
             // trotzdem als uebernommen, also zeichnet die Woche neu, und der
             // Dialog schliesst - es gibt nichts mehr zu tun.
             if (res.data.skipped > 0) {
-              await reloadAfterSave(() => loadWeek(state.currentWeek));
+              await reloadAfterSave(() => loadWeek(state.currentWeek!));
               closeModal({ force: true, context: dialog });
-              mealsHooks.renderWeekGrid();
+              mealsHooks.renderWeekGrid!();
             } else {
               btn.disabled = false;
             }

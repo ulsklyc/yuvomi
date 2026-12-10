@@ -64,7 +64,7 @@ export function renderWeekGrid() {
       retryLabel: t('common.retry'),
       onRetry: async () => {
         grid.setAttribute('aria-busy', 'true');
-        await loadWeek(state.currentWeek);
+        await loadWeek(state.currentWeek!);
         renderWeekGrid();
       },
     });
