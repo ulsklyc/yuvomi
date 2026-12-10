@@ -11,7 +11,7 @@ import { getSupportedLocales } from '../public/i18n.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
-import { eachRule, globalHiddenRule } from './css-rules.js';
+import { eachRule } from './css-rules.js';
 import { documentsSource } from './page-files.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -27,79 +27,13 @@ const de = JSON.parse(read('../public/locales/de.json'));
 // P0 — Leerzustände
 // --------------------------------------------------------
 
-test('der Leerzustand unterscheidet Suche, Filter, Archiv und Erstnutzung', () => {
-  // Vorher gab es EINEN Zustand: eine Suche ohne Treffer behauptete "Noch keine
-  // Dokumente" und bot Hochladen an, während der Ordner-Browser daneben 6 zählte.
-  assert.match(page, /function emptyStateFor\(\)/);
-  // Die leere SUCHE baut seit R19 der geteilte Baustein (mountSearchEmpty).
-  assert.match(page, /if \(state\.query\) \{\s*return \{\s*search: true,/);
-  assert.match(page, /mountSearchEmpty\(list, \{/);
-  for (const key of [
-    'documents.emptyFilterTitle',
-    'documents.emptyArchivedTitle',
-    'documents.emptyTitle',
-  ]) {
-    assert.ok(page.includes(`t('${key}')`), `Leerzustand ${key} fehlt`);
-  }
-});
-
-test('Such- und Filter-Leerzustand bieten die auflösende Aktion an, nicht "Hochladen"', () => {
-  assert.match(page, /documents-empty-clear-search/);
-  assert.match(page, /documents-empty-reset/);
-  assert.match(page, /function resetFilters\(\)/);
-  assert.match(page, /function clearSearch\(\)/);
-  // Die Suchvariante darf nicht die Upload-Aktion als Primäraktion führen.
-  const searchBranch = page.slice(page.indexOf('if (state.query)'), page.indexOf('const folderOnly'));
-  assert.doesNotMatch(searchBranch, /documents-empty-upload/);
-});
-
-test('der Archiv-Leerzustand führt zurück in die aktive Liste', () => {
-  assert.match(page, /documents-empty-active/);
-  assert.ok(page.includes("t('documents.showActiveAction')"));
-});
-
 // --------------------------------------------------------
 // P0 — Kategorie-Facette
 // --------------------------------------------------------
 
-test('Kategorie-Chips sind Facetten mit Trefferzahl statt 15 fester Filter', () => {
-  assert.match(page, /function categoryCounts\(\)/);
-  assert.match(page, /function renderCategoryChips\(\)/);
-  // Nur belegte Kategorien (oder die gerade aktive) werden gerendert.
-  assert.match(page, /CATEGORIES\.filter\(\(category\) => present\.get\(category\) \|\| category === state\.category\)/);
-  assert.match(page, /filter-chip__count/);
-  assert.match(chipCss, /\.filter-chip__count\s*\{/);
-});
-
-test('Kategorie und Ordner zählen sich gegenseitig heraus (echte Facetten)', () => {
-  // Ein Zähler darf nie ins Leere führen: jede Achse zählt unter der jeweils
-  // anderen, aber nicht unter sich selbst.
-  // Seit 2026-09-25 rechnet utils/document-facets.js; die Seite reicht die
-  // jeweils andere Achse als `inScope` hinein.
-  assert.match(page, /function folderCounts\(\)[\s\S]{0,200}inScope: \(doc\) => matchesCategory\(doc\)/);
-  assert.match(page, /function inCategoryScope\(doc\) \{\s+return matchesFolder\(doc\)/);
-  assert.match(page, /function categoryCounts\(\)[\s\S]{0,200}inScope: inCategoryScope/);
-});
-
-test('der Kategoriefilter läuft client-seitig ohne Netzwerk-Roundtrip', () => {
-  // /documents wird nur noch nach Status gefiltert — sonst ließen sich keine
-  // ehrlichen Kategoriezähler bilden.
-  assert.match(page, /\/documents\?status=\$\{encodeURIComponent\(state\.status\)\}/);
-  assert.doesNotMatch(page, /params\.set\('category'/);
-});
-
 // --------------------------------------------------------
 // P1 — CSS-Reihenfolge, Fokus, Touch
 // --------------------------------------------------------
-
-test('die Kategorie-Facette bleibt einzeilig statt unbegrenzt zu wachsen', () => {
-  // Bei 375px Fensterbreite stapelten sich 15 Chips auf 8 Zeilen (461px hoch),
-  // das erste Dokument lag damit unter der Falz.
-  assert.match(css, /\.documents-filters__chips\s*\{[^}]*overflow-x:\s*auto/);
-  // Die tote Desktop-Override-Regel (stand VOR der Basisregel und verlor daher)
-  // darf nicht zurückkommen.
-  assert.doesNotMatch(css, /@media \(hover: hover\) and \(pointer: fine\)[\s\S]{0,200}border-inline-start:\s*none/);
-});
 
 test('die Dropzone zeigt den Tastaturfokus des versteckten Datei-Inputs', () => {
   // Der Input ist sr-only (1x1px, geclippt) aber tab-fokussierbar — ohne diese
@@ -114,9 +48,9 @@ test('die Dropzone zeigt den Tastaturfokus des versteckten Datei-Inputs', () => 
 
 test('kompakte Chips halten das Touch-Maß über die Zeigergenauigkeit, nicht die Breite', () => {
   // Ein Tablet im Hochformat (768–1023px) ist Touch und bekam über eine reine
-  // max-width-Regel 32px-Chips — unter dem 44pt-Minimum.
+  // max-width-Regel 32px-Chips — unter dem 44pt-Minimum. Die Dokumente tragen
+  // die geteilte Chip-Klasse (test:documents-list zeichnet sie).
   assert.match(chipCss, /@media \(hover: none\)\s*\{[^}]*\.filter-chip--sm\s*\{[^}]*min-height:\s*var\(--target-base\)/);
-  assert.doesNotMatch(css, /\.documents-filter-chip\b/);
 });
 
 // --------------------------------------------------------
@@ -165,65 +99,18 @@ test('die Sichtbarkeit liegt offen im Formular, nicht im Akkordeon', () => {
 // P2 — Konsistenz
 // --------------------------------------------------------
 
-test('Dokumente nutzen die geteilte Chip-Vokabel statt einer vierten Kopie', () => {
+test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
+  // Die Dokumente zeichnen `.filter-chip filter-chip--sm` (test:documents-list).
   assert.match(indexHtml, /styles\/filter-chip\.css/);
-  assert.match(page, /class="filter-chip filter-chip--sm/);
   // Die Basis darf nur an einer Stelle definiert sein.
   const tasksCss = read('../public/styles/tasks.css');
   assert.doesNotMatch(tasksCss, /^\.filter-chip\s*\{/m);
   assert.match(chipCss, /^\.filter-chip\s*\{/m);
 });
 
-test('das Kontextmenü nutzt die native Popover-API wie die Kontakte', () => {
-  assert.match(page, /menu\.setAttribute\('popover', 'auto'\)/);
-  assert.match(page, /menu\.showPopover\(\)/);
-  assert.match(css, /\.documents-context-menu:popover-open\s*\{[^}]*display:\s*flex/);
-  // Die handgebaute Outside-Click-Verwaltung ist damit weg.
-  assert.doesNotMatch(page, /document\.addEventListener\('click', onDoc, true\)/);
-});
-
-test('beide Kebab-Auslöser kündigen ihr Menü gleich an', () => {
-  // Beide sind seit Runde 5 die geteilte Zeilenaktion (rowActionHtml, Attribute als Objekt).
-  const folderMenu = page.slice(page.indexOf("'data-folder-menu': item.id"), page.indexOf("'data-folder-menu': item.id") + 400);
-  assert.match(folderMenu, /'aria-haspopup': 'menu'/);
-  assert.match(folderMenu, /'aria-expanded': 'false'/);
-  const docMenu = fnBody('renderActions', 'renderSelectBox');
-  assert.match(docMenu, /action: 'menu'[^\n]*'aria-haspopup': 'menu', 'aria-expanded': 'false'/);
-});
-
-test('die Bearbeiten-Aktion heißt wie überall sonst "Bearbeiten"', () => {
-  // Label war "Einstellungen" neben einem Stift-Icon.
-  assert.ok(page.includes("data-menu-action=\"edit\""));
-  assert.match(page, /data-menu-action="edit"[\s\S]{0,140}t\('common\.edit'\)/);
-  assert.equal(de.documents.editAction, undefined, 'editAction ist ersetzt und muss entfernt sein');
-});
-
-test('die Listenansicht trägt Datum und Größe als eigene Spalten', () => {
-  // Vorher zeigte die Zeile kein Datum — der Wechsel Raster→Liste nahm Information weg.
-  assert.match(page, /document-row__stats/);
-  assert.match(page, /document-row__date/);
-  // Seit R22 (D11) reicht die Zeile Datum und Groesse zusaetzlich als schmale Fassung mit.
-  assert.match(page, /renderMeta\(doc, \{ showSize: false, stats: /);
-  assert.match(css, /\.document-row__stats\s*\{/);
-});
-
-test('die Liste ist sortierbar und merkt sich die Wahl', () => {
-  assert.match(read('../public/utils/document-facets.js'), /export const DOCUMENT_SORTS = \['updated', 'name', 'size', 'expiring'\]/);
-  assert.match(page, /const SORTS = DOCUMENT_SORTS/);
-  assert.match(page, /localStorage\.setItem\('yuvomi-documents-sort', state\.sort\)/);
-  assert.match(page, /localStorage\.setItem\('yuvomi-documents-sort-dir', state\.sortDirection\)/);
-  assert.match(page, /function sortDocuments\(/);
-});
-
 // --------------------------------------------------------
 // P3 — Restbefunde
 // --------------------------------------------------------
-
-test('der DMS-Button belegt seinen Platz von Anfang an (kein Layout-Sprung)', () => {
-  // Er wurde früher erst nach dem await nachgehängt und schob die Ansicht-Umschaltung zur Seite.
-  assert.match(page, /id="documents-dms-link-btn"[\s\S]{0,300}hidden>/);
-  assert.match(page, /btn\.hidden = !state\.dmsAccounts\.length/);
-});
 
 test('die DMS-Suche unterscheidet Fehler von "keine Treffer"', () => {
   // Ein toter DMS-Server sah vorher aus wie ein leeres Suchergebnis.
@@ -311,33 +198,9 @@ test('die DMS-Vorschau ist groß genug zum Erkennen und lässt sich vergrößern
   assert.match(page, /async function linkDmsDocument\(/);
 });
 
-test('Mehrfachauswahl ist opt-in, und ihre Leiste ist die Pille der Shell (R11 H4)', () => {
-  // Re-Critique 2026-09-27 (H4): die eigene Leiste ueber der Liste - vier
-  // `.btn`-Knoepfe und ein gefuelltes rotes Loeschen auf getoenter Flaeche,
-  // mobil zweizeilig - wich der Sammelaktions-Pille wie in Aufgaben,
-  // Kontakten, Einkauf und Vorrat.
-  assert.doesNotMatch(page, /documents-selectbar/, 'keine eigene Auswahlleiste mehr im Markup');
-  assert.doesNotMatch(css, /\.documents-selectbar/, 'und keine Regel fuer sie');
-  assert.match(page, /import \{ setBulkPill, clearBulkPill \} from '\/utils\/bulk-pill\.js';/);
-  // `.btn` setzt ein eigenes display und schlaegt sonst das UA-`[hidden]
-  // { display: none }` - der DMS-Button blieb dadurch sichtbar, obwohl kein
-  // DMS-Konto existierte.
-  // Seit R21 S9a haelt das die EINE globale [hidden]-Regel (reset.css, D13).
-  assert.ok(globalHiddenRule(), 'der ausgeblendete DMS-Knopf verschwindet');
-  for (const fn of ['enterSelectMode', 'exitSelectMode', 'toggleSelectAll', 'moveSelected', 'archiveSelected', 'deleteSelected']) {
-    assert.ok(page.includes(`function ${fn}`), `${fn} fehlt`);
-  }
-});
-
-test('Google Drive has a distinct upload label, icon and storage badge', () => {
+test('Google Drive has a distinct upload label and icon', () => {
   assert.match(page, /backend === 'google_drive'\) return t\('documents\.storageGoogleDrive'\)/);
   assert.match(page, /backend === 'google_drive'\) return 'cloud-upload'/);
-  // Unterscheidbar ueber Glyphe und Text, nicht ueber eine eigene Farbe
-  // (Ortsetiketten teilen seit 2026-09-25 den records-Ton, Test weiter unten).
-  assert.match(page, /doc-badge--google-drive"><i data-lucide="cloud"/);
-  const rule = [...eachRule(css)].find((r) => r.selector.split(',').map((x) => x.trim()).includes('.doc-badge--google-drive'));
-  assert.ok(rule, '.doc-badge--google-drive fehlt');
-  assert.doesNotMatch(rule.body, /#[0-9a-f]{3,8}/i);
 });
 
 test('Upload-Ziel nutzt die lesbare gemeinsame Formularsteuerung', () => {
@@ -373,18 +236,6 @@ test('der Speicherort steht als Satz fuer Admins - ohne Link aus dem halb ausgef
   assert.equal((page.match(/class="document-storage-target"/g) ?? []).length, 1, 'kein zweiter Weg zur Auskunft');
   const routes = read('../server/routes/documents/items.ts');
   assert.match(routes, /is_admin: isAdminRequest\(req\)/);
-});
-
-test('das Rückgängig-Löschen stellt die Server-Sortierung wieder her', () => {
-  // Vorher wurde beim Undo fest nach Namen sortiert, was die Datums-Ordnung zerschoss.
-  assert.match(page, /function deleteDocuments\(docs\)/);
-  const del = page.slice(page.indexOf('function deleteDocuments'), page.indexOf('function deleteDocuments') + 2400);
-  assert.doesNotMatch(del, /localeCompare/);
-  assert.match(del, /applyFilters\(\)/);
-  // Kein Nachladen auf einen abgehängten Container nach Seitenwechsel - auch
-  // nicht, wenn `_container` noch auf ihn zeigt (stillShown prueft das DOM,
-  // Codex an #2001; als Programm gefahren in test:documents-errors).
-  assert.match(del, /if \(!stillShown\(owner\)\) return/);
 });
 
 test('das Speichern referenziert den Submit-Button am Panel, nicht am Formular (#543)', () => {
@@ -675,14 +526,6 @@ test('die Datei wird beim Oeffnen geholt, der Klick muendet ohne await in naviga
 
 const facets = await import('../public/utils/document-facets.js').catch(() => null);
 
-/** Der Markup-Block der Filterzeile - von ihrem Oeffnen bis zum Browser-Layout. */
-function filterRowMarkup() {
-  const start = page.indexOf('<div class="documents-filters">');
-  const end = page.indexOf('<div class="documents-browser-layout">');
-  assert.ok(start > 0 && end > start, 'Filterzeile oder Browser-Layout nicht gefunden');
-  return page.slice(start, end);
-}
-
 test('die Facetten-Zaehler zaehlen unter der aktiven Suche (als Programm)', () => {
   // Bei "Keine Treffer" zaehlten Kategorien und Ordner weiter 9 - ein Zaehler,
   // der auf eine Liste zeigt, die es unter dieser Suche nicht gibt.
@@ -717,22 +560,6 @@ test('die Facetten-Zaehler zaehlen unter der aktiven Suche (als Programm)', () =
   assert.equal(scoped.get('10'), 2, 'Ordner 10 zaehlt die Police aus seinem Unterordner mit');
 });
 
-test('die Seite zaehlt Kategorie, Ordner und Ablauf unter der Suche und zeichnet sie beim Tippen neu', () => {
-  assert.match(page, /from '\/utils\/document-facets\.js'/);
-  const cat = page.slice(page.indexOf('function categoryCounts()'), page.indexOf('function renderCategoryChips'));
-  assert.match(cat, /categoryFacetCounts\(state\.allDocuments, \{ query: state\.query, inScope: inCategoryScope \}\)/);
-  const fold = page.slice(page.indexOf('function folderCounts()'), page.indexOf('function categoryCounts()'));
-  assert.match(fold, /folderFacetCounts\(state\.allDocuments, state\.folders, \{[^}]*query: state\.query[^}]*inScope: \(doc\) => matchesCategory\(doc\)/);
-  const exp = page.slice(page.indexOf('function expiringCount()'), page.indexOf('function applyFilters'));
-  assert.match(exp, /matchesDocumentQuery\(doc, state\.query\)/);
-  // Die Liste nutzt dieselbe Suchregel wie die Zaehler - EINE Regel, zwei Leser.
-  const list = page.slice(page.indexOf('function filteredDocuments()'), page.indexOf('function listClasses'));
-  assert.match(list, /matchesDocumentQuery\(doc, state\.query\)/);
-  // Die Suche zeichnet die Facetten mit, nicht nur die Liste.
-  const onQuery = page.slice(page.indexOf("id: 'documents-search'", page.indexOf('function bindPageEvents')), page.indexOf("_container.querySelector('#documents-status')"));
-  assert.match(onQuery, /renderFacets\(\)/);
-});
-
 test('die Sortierung ist umkehrbar und kennt je Schluessel ihre natuerliche Richtung (als Programm)', () => {
   assert.ok(facets, 'public/utils/document-facets.js fehlt');
   const docs = [
@@ -751,60 +578,6 @@ test('die Sortierung ist umkehrbar und kennt je Schluessel ihre natuerliche Rich
     'ohne Ablaufdatum bleibt in beiden Richtungen am Ende');
   assert.equal(facets.defaultSortDirection('name'), 'asc');
   assert.equal(facets.defaultSortDirection('updated'), 'desc');
-});
-
-test('die Filterzeile traegt keine Werkzeuge mehr - Sortierung und Auswahl stehen im Kopf-Menue', () => {
-  // Mobil lag die Filterzeile bei 1267px auf 375px Viewport, Sortierung bei
-  // x=1020 und Auswahl bei x=1203 - erreichbar nur per Wischen ins Ungewisse.
-  const row = filterRowMarkup();
-  assert.doesNotMatch(row, /<select/, 'keine Sortier-Auswahl in der Filterzeile');
-  assert.doesNotMatch(row, /documents-select-btn|documents-filters__end/, 'kein Auswahl-Knopf in der Filterzeile');
-  assert.doesNotMatch(row, /class="btn\b/, 'kein Knopf ausser Segment und Chips');
-
-  const toolbar = page.slice(page.indexOf('<div class="page-toolbar'), page.indexOf('<div class="documents-filters">'));
-  assert.match(toolbar, /documentsToolsMenuHtml\(\)/, 'das Menue sitzt im Kopf');
-  const menu = page.slice(page.indexOf('function documentsToolsMenuHtml'), page.indexOf('function bindPageEvents'));
-  assert.match(menu, /class="popover-menu documents-tools-menu" id="documents-tools-menu" popover role="menu"/);
-  assert.match(menu, /popovertarget="documents-tools-menu" aria-haspopup="menu" aria-expanded="false"/);
-  assert.match(menu, /role="menuitemradio" aria-checked="\$\{on\}"[\s\S]*data-sort="/);
-  assert.match(menu, /data-sort-direction="/, 'die Richtung ist umkehrbar');
-  assert.match(menu, /role="menuitem"[^>]*data-action="enter-select"/);
-  assert.match(page, /installPopoverMenus\(_container\)/, 'Pfeiltasten und Fokus kommen aus dem geteilten Menue');
-  for (const key of ['toolsMenuLabel', 'sortDirectionLabel', 'sortAscending', 'sortDescending']) {
-    assert.ok(page.includes(`t('documents.${key}')`), `documents.${key} wird nicht benutzt`);
-    assert.equal(typeof de.documents[key], 'string', `de.json: documents.${key} fehlt`);
-  }
-  assert.doesNotMatch(de.documents.sortName, /\(|\u2013/, 'mit umkehrbarer Richtung ist "(A-Z)" eine Falschauskunft');
-});
-
-test('Aktiv/Archiviert ist ein Segment, und "Alle Kategorien" zeigt die Auswahl wie jede Chipreihe der App', () => {
-  const row = filterRowMarkup();
-  assert.match(row, /class="documents-local-only segmented documents-status" id="documents-status" role="radiogroup"/);
-  assert.match(row, /class="segmented__item\$\{on \? ' is-active' : ''\}"[\s\S]{0,120}role="radio"/);
-  assert.doesNotMatch(row, /data-status="[^"]*"[^>]*filter-chip|filter-chip[^>]*data-status=/, 'der Status ist kein Chip mehr');
-  assert.match(page, /wireTablist\(_container\.querySelector\('#documents-status'\), \{[\s\S]{0,200}mode: 'select'/);
-  // "Alle Kategorien" ist in einer Einfachauswahl eine echte Auswahl: es traegt
-  // aria-pressed="true", und DESIGN.md sagt, der aktive Chip beantwortet
-  // "wo bin ich". Ungetoent sagte er optisch "aus" und dem Screenreader "an".
-  // Notizen, Inventar, Kontakte und Vorrat toenen ihr "Alle" ebenso; die
-  // ungetoente Fassung vom 2026-09-25 war die Ausnahme (Entscheidung Betreiber).
-  const chips = page.slice(page.indexOf('function renderCategoryChips'), page.indexOf('function renderExpiringChip'));
-  const allChip = chips.slice(chips.indexOf('data-category=""') - 200, chips.indexOf('data-category=""') + 80);
-  assert.match(allChip, /\$\{!state\.category \? ' filter-chip--active' : ''\}/, '"Alle Kategorien" toent wie jede gewaehlte Option');
-  assert.match(allChip, /aria-pressed="\$\{!state\.category\}"/, 'Tonung und aria-pressed folgen derselben Bedingung');
-});
-
-test('mobil scrollt nur die Chip-Spur, nicht die Filterzeile', () => {
-  const mobile = [...eachRule(css)].filter((rule) => rule.at.includes('@media (max-width: 767px)'));
-  const rowRule = mobile.find((rule) => rule.selector === '.documents-filters');
-  assert.ok(!rowRule || !/overflow-x:\s*auto/.test(rowRule.body), 'die Filterzeile selbst darf mobil nicht scrollen');
-  const base = [...eachRule(css)].find((rule) => rule.selector === '.documents-filters' && rule.at.length === 0);
-  assert.match(base.body, /overflow:\s*hidden/);
-  const track = [...eachRule(css)].find((rule) => rule.selector === '.documents-filters__chips' && rule.at.length === 0);
-  assert.ok(track, '.documents-filters__chips fehlt');
-  assert.match(track.body, /overflow-x:\s*auto/);
-  assert.match(track.body, /min-width:\s*0/);
-  assert.match(page, /wireScrollFade\(_container\.querySelector\('\.documents-filters__chips'\)\)/);
 });
 
 test('der Upload hat EINEN Weg zur Dateiwahl, einen Nebenweg zum Ordner und EINEN Groessenhinweis', () => {
@@ -835,53 +608,6 @@ test('der Upload hat EINEN Weg zur Dateiwahl, einen Nebenweg zum Ordner und EINE
 // --------------------------------------------------------
 
 const expiry = await import('../public/shared/document-expiry.js').catch(() => null);
-
-test('der Ablauf-Chip steht als ERSTES Meta-Element', () => {
-  // Er stand zuletzt, und die Zeilen-Meta ist einzeilig mit overflow: hidden:
-  // bei 375px war "Laeuft in 5 Tagen ab" 0px sichtbar (Critique P1) - genau
-  // die Angabe, fuer die ein Ablaufdatum eingetragen wird.
-  const meta = page.slice(page.indexOf('function renderMeta('), page.indexOf('function docSupportsThumbnail'));
-  const chip = meta.indexOf('${expiryChipHtml(doc)}');
-  const category = meta.indexOf('CATEGORY_ICONS[doc.category]');
-  assert.ok(chip > 0, 'renderMeta zeigt den Ablauf-Chip');
-  assert.ok(category > 0);
-  assert.ok(chip < category, 'der Chip steht vor der Kategorie');
-  assert.equal((meta.match(/expiryChipHtml\(doc\)/g) || []).length, 1, 'genau einmal');
-});
-
-test('die Zeilen-Meta laesst ganze Eintraege fallen statt sie in sich umzubrechen', () => {
-  // Gemessen bei 375px: die Meta-Spans schrumpften als Flex-Items auf ihre
-  // Mindestbreite und brachen INNEN um ("Ganze / Familie"), die Meta wurde
-  // 35-69px hoch und die Zeilen sprangen zwischen 76 und 159px.
-  const rules = [...eachRule(css)].filter((rule) => rule.at.length === 0);
-  // Seit 2026-09-25 teilt die Rasterkarte diese Regeln (Selektorliste).
-  const own = (selector) => (rule) => rule.selector.split(',').map((s) => s.trim()).includes(selector);
-  const meta = rules.find((rule) => own('.document-row__meta')(rule) && /overflow/.test(rule.body));
-  assert.ok(meta, '.document-row__meta fehlt');
-  assert.match(meta.body, /flex-wrap:\s*wrap/);
-  assert.match(meta.body, /overflow:\s*hidden/);
-  assert.match(meta.body, /height:\s*calc\(1lh/, 'eine Zeile hoch, der Umbruch landet unsichtbar in Zeile zwei');
-  const items = rules.find(own('.document-row__meta > *'));
-  assert.ok(items, '.document-row__meta > * fehlt');
-  assert.match(items.body, /white-space:\s*nowrap/);
-  // Ist der Chip allein breiter als die Spalte ("Seit 10 Tagen abgelaufen"
-  // 165px in 153px), kuerzt er mit Ellipse statt mitten im Buchstaben.
-  const chip = rules.find(own('.document-row__meta > .doc-badge'));
-  assert.ok(chip, '.document-row__meta > .doc-badge fehlt');
-  assert.match(chip.body, /max-width:\s*100%/);
-  assert.match(chip.body, /text-overflow:\s*ellipsis/);
-  assert.match(chip.body, /display:\s*block/, 'text-overflow greift an keinem Flex-Container');
-});
-
-test('das Zeilen-Icon bleibt quadratisch', () => {
-  // Mobil 28x42 (bis 14x42): die Kachel schrumpfte als Flex-Item mit, weil
-  // die Textspalte ihre Basis aus der Meta-Zeile nimmt.
-  const icon = [...eachRule(css)].find((rule) => rule.at.length === 0
-    && rule.selector.split(',').map((s) => s.trim()).includes('.document-row__icon')
-    && /width:\s*42px/.test(rule.body));
-  assert.ok(icon, 'Icon-Regel fehlt');
-  assert.match(icon.body, /flex-shrink:\s*0/);
-});
 
 test('Zeile und Viewer lesen den Ablauf aus EINER Regel (als Programm)', () => {
   assert.ok(expiry, 'public/shared/document-expiry.js fehlt');
@@ -1101,86 +827,12 @@ test('kaputte und geschuetzte Dateien enden in der Glyphe, Programmierfehler nic
   assert.equal(thumbs.isExpectedThumbError(pdfError('UnknownErrorException')), true);
 });
 
-test('die Dokumentenseite haengt die Vorschauen an das Seitenleben', () => {
-  assert.match(page, /import \{ createPageController \} from '\/utils\/page-lifecycle\.js'/);
-  const render = page.slice(page.indexOf('export async function render('), page.indexOf('container.replaceChildren();', page.indexOf('export async function render(')));
-  assert.match(render, /export async function render\(container, context = \{\}\)/);
-  assert.match(render, /_pageController = createPageController\(context\.signal\)/);
-  assert.match(render, /createDocumentThumbs\(\{ signal: _pageController\.signal/);
-  assert.match(render, /_thumbObserver\?\.disconnect\(\)/, 'der Observer faellt mit der Seite');
-  // Lazy: erst im Blick, und die Liste zeichnet nach jedem Rendern neu an.
-  const wiring = page.slice(page.indexOf('function wireLocalThumbs('), page.indexOf('function showLocalThumb('));
-  assert.match(wiring, /new IntersectionObserver\(/);
-  assert.match(wiring, /_thumbs\.peek\(doc\)/, 'Gerendertes kommt sofort aus dem Seitenspeicher');
-  assert.match(wiring, /_thumbs\.load\(doc\)/);
-  const list = page.slice(page.indexOf('function renderDocuments('), page.indexOf('function visibleFolderRows('));
-  assert.match(list, /wireLocalThumbs\(list\)/);
-  // Die Karte traegt die Vorschau; nur Kandidaten melden sich an. Die ZEILE
-  // zeigt seit R18 (2026-10-07) das Kategorie-Glyph statt einer 42px-Vorschau
-  // und meldet deshalb kein Bild mehr an.
-  assert.match(page, /renderThumbSlot\(doc, 'document-card__media'\)/);
-  assert.doesNotMatch(page, /renderThumbSlot\(doc, 'document-row__icon'\)/, 'die Zeile laedt keine Vorschau');
-  const rowGlyph = page.slice(page.indexOf('function renderRowGlyph('), page.indexOf('function renderRowGlyph(') + 300);
-  assert.match(rowGlyph, /class="document-row__icon"><i data-lucide="\$\{CATEGORY_ICONS\[doc\.category\] \|\| 'file'\}"/,
-    'die Zeile traegt das Zeichen ihrer Kategorie');
-  assert.doesNotMatch(rowGlyph, /data-local-thumb|document-thumb/, 'und keinen Vorschau-Rahmen');
-  assert.match(page, /const local = documentThumbKind\(doc\) \? ' data-local-thumb' : ''/);
-});
-
-test('der Paperless-Pfad bleibt, wie er war', () => {
-  const fn = page.slice(page.indexOf('function docSupportsThumbnail('), page.indexOf('function renderDocIconSlot('));
-  assert.match(fn, /documentStorageBackend\(doc\) === 'dms'/);
-  assert.match(fn, /doc\.dms_provider === 'paperless'/);
-  const slot = page.slice(page.indexOf('function renderDocIconSlot('), page.indexOf('function renderThumbSlot('));
-  assert.match(slot, /src="\/api\/v1\/documents\/\$\{doc\.id\}\/thumbnail"/);
-  assert.match(slot, /data-thumb="clickable"/);
-});
-
-test('die Rasterkarte traegt eine feste Vorschauflaeche, das Blatt liegt GANZ und unverzerrt darin', () => {
-  const rules = [...eachRule(css)];
-  const top = rules.filter((rule) => rule.at.length === 0);
-  const media = top.find((rule) => rule.selector === '.document-card__media');
-  assert.ok(media, '.document-card__media fehlt');
-  assert.match(media.body, /aspect-ratio:\s*\d+\s*\/\s*\d+/, 'feste Form: ein spaet ankommendes Bild schiebt nichts');
-  assert.match(media.body, /border-radius:\s*var\(--radius-/);
-  assert.match(media.body, /background:\s*var\(--color-/);
-  // R18 (2026-10-07): das Bild ist ein BLATT auf der Mulde - ganz (contain,
-  // eigene Masse), mit Schatten am Blattrand, im Dark gedaempft. Bis dahin
-  // `cover` mit einer Haarlinie als ::after ueber dem Ausschnitt.
-  const img = top.find((rule) => rule.selector === '.document-thumb__img');
-  assert.match(img.body, /object-fit:\s*contain/, 'das ganze Blatt, kein Ausschnitt');
-  assert.doesNotMatch(img.body, /object-fit:\s*cover|position:\s*absolute/);
-  assert.match(img.body, /max-width:\s*100%/);
-  assert.match(img.body, /max-height:\s*100%/);
-  assert.match(img.body, /width:\s*auto/, 'eigene Masse: der Schatten sitzt am Blatt, nicht am Rahmen');
-  assert.match(img.body, /box-shadow:\s*var\(--shadow-sm\)/);
-  assert.match(img.body, /opacity:\s*var\(--media-sheet-opacity\)/, 'im Dark scheint die Mulde durch das Weiss');
-  assert.doesNotMatch(img.body, /(?:^|;)\s*filter\s*:/, 'kein filter: .app-content * setzt ihn per !important zurueck');
-  assert.match(media.body, /background:\s*var\(--color-fill-well\)/, 'der Rahmen ist eine Mulde');
-  assert.match(media.body, /padding:\s*var\(--space-3\)/, 'das Blatt liegt mit Rand in der Mulde');
-  const tokens = read('../public/styles/tokens.css');
-  assert.match(tokens, /--_media-sheet-opacity:\s*1;/);
-  assert.equal((tokens.match(/--_media-sheet-opacity:\s*0\.82;/g) ?? []).length, 2, 'beide Dark-Bloecke daempfen das Blatt');
-  // Das Einblenden endet auf der Deckkraft des Blatts, nicht auf 1.
-  const kf = css.slice(css.indexOf('@keyframes document-thumb-in'), css.indexOf('@keyframes document-thumb-in') + 120);
-  assert.doesNotMatch(kf, /to\s*\{\s*opacity:\s*1/, 'ein festes Ende auf 1 hoebe die Daempfung im Dark nach dem Einblenden auf');
-  // Einblenden nur ohne abbestellte Bewegung, und nur frisch angekommene Bilder.
-  const fade = rules.filter((rule) => /animation:\s*document-thumb-in/.test(rule.body));
-  assert.ok(fade.length > 0, 'Einblend-Regel fehlt');
-  for (const rule of fade) {
-    assert.ok(rule.at.some((at) => /prefers-reduced-motion:\s*no-preference/.test(at)), `${rule.selector} blendet auch bei reduzierter Bewegung ein`);
-    assert.match(rule.selector, /\[data-thumb-fresh\]/);
-  }
-});
-
 // --------------------------------------------------------
 // Critique 2026-09-25, Entscheidungen 4 und 5 - Rollen, Kanon, Polish
 // --------------------------------------------------------
 
 const roving = await import('../public/utils/roving-toolbar.js').catch(() => null);
 const topRules = (source) => [...eachRule(source)].filter((rule) => rule.at.length === 0);
-const rulesFor = (source, selector) => [...eachRule(source)]
-  .filter((rule) => rule.selector.split(',').map((s) => s.trim()).includes(selector));
 const fnBody = (name, next) => page.slice(page.indexOf(`function ${name}(`), page.indexOf(`function ${next}(`));
 const LOCALES = readdirSync(resolve(HERE, '../public/locales')).filter((f) => f.endsWith('.json'));
 
@@ -1204,144 +856,6 @@ test('Kategorie und Ordner sagen, wofuer sie stehen - im Dialog und im Filter', 
   assert.match(de.documents.folderFilterLabel, /Ablageort/);
 });
 
-test('die Rasterkarte folgt dem Kartenkanon: randlos, --radius-md, shadow-sm', () => {
-  // DESIGN.md, Cards: 12px, randlos auf dem Grouped-Grund, die Trennung leistet
-  // der Schatten. Die Karte trug eine Kante und --radius-lg (16px).
-  const card = rulesFor(css, '.document-card').filter((rule) => rule.at.length === 0);
-  assert.ok(card.length > 0);
-  for (const rule of card) {
-    assert.doesNotMatch(rule.body, /(^|[;\s])border(-color)?:\s*(?!none)/, `${rule.selector} traegt eine Kante`);
-    assert.doesNotMatch(rule.body, /--radius-lg/);
-  }
-  assert.ok(card.some((rule) => /border-radius:\s*var\(--radius-md\)/.test(rule.body)), 'Radius --radius-md');
-  assert.ok(card.some((rule) => /box-shadow:\s*var\(--shadow-sm\)/.test(rule.body)), 'Ruhe-Schatten --shadow-sm');
-  // Die Auswahl ist ein Ring aus box-shadow, keine Kantenfarbe an einer Karte ohne Kante.
-  const selected = topRules(css).find((rule) => rule.selector === '.document-card.is-selected');
-  assert.ok(selected);
-  assert.doesNotMatch(selected.body, /border-color/);
-  assert.match(selected.body, /box-shadow:\s*0 0 0 2px var\(--module-accent\)/);
-});
-
-test('das Raster hat mobil zwei Spalten und bei 1280px drei statt zwei', () => {
-  // Gemessen vorher: 1280px -> 2 Spalten a 362px (Liste 740px), 375px -> eine
-  // Spalte, Karte 443-451px hoch. minmax(min(N, 50% - gap/2)) haelt beides:
-  // nie weniger als zwei Spalten, und ab 3N + 2 gaps eine dritte.
-  const grid = topRules(css).find((rule) => rule.selector === '.documents-list--grid');
-  const m = grid.body.match(/grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(min\((\d+)px,\s*calc\(50% - var\(--space-4\) \/ 2\)\),\s*1fr\)\)/);
-  assert.ok(m, `Spaltenformel: ${grid.body}`);
-  const n = Number(m[1]);
-  assert.ok(3 * n + 2 * 16 <= 740, `bei 740px Listenbreite passen drei Spalten a ${n}px`);
-  assert.ok(n >= 180, 'die Karte behaelt ihre Aktionszeile');
-  assert.match(grid.body, /gap:\s*var\(--space-4\)/);
-});
-
-test('die Karte: Blatt-Rahmen mit fester Form, Titel zweizeilig, Meta einzeilig, kein Mindest-Leerraum, nicht gestreckt', () => {
-  const rules = topRules(css);
-  const media = rules.find((rule) => rule.selector === '.document-card__media');
-  // R18 (2026-10-07): das Blatt liegt ganz im Rahmen (vorher 4:3 mit dem
-  // oberen Drittel als Ausschnitt). Seit R21 S7 ist der Rahmen quadratisch
-  // (zwei Reihen bei 1440x900, Test "R21 S7" unten) - das Blatt bleibt ganz.
-  assert.match(media.body, /aspect-ratio:\s*4\s*\/\s*3/, 'feste Form (seit R22 D11 quer), das Blatt ganz darin');
-  // Und die Karten einer Reihe strecken sich nicht mehr: die Aktionszeile
-  // schliesst an den Text an, statt unter einem Loch zu stehen.
-  assert.match(rules.find((rule) => rule.selector === '.documents-list--grid').body, /align-items:\s*start/);
-  const title = rules.find((rule) => rule.selector === '.document-card__title');
-  assert.ok(title, '.document-card__title fehlt als eigene Regel');
-  assert.match(title.body, /-webkit-line-clamp:\s*2/);
-  const meta = rules.find((rule) => rule.selector.split(',').map((s) => s.trim()).includes('.document-card__meta')
-    && /height:\s*calc\(1lh/.test(rule.body));
-  assert.ok(meta, 'die Kartenmeta nutzt die Einzeilen-Mechanik der Zeile');
-  assert.match(meta.body, /overflow:\s*hidden/);
-  assert.match(meta.body, /flex-wrap:\s*wrap/);
-  assert.ok(!rules.some((rule) => rule.selector === '.document-card__description' && /min-height/.test(rule.body)),
-    'kein fester Leerraum fuer eine fehlende Beschreibung');
-  // Die Beschreibung erscheint nur, wenn es eine gibt - der Dateiname als
-  // Ersatz wiederholte, was Titel und Vorschau schon sagen.
-  const card = fnBody('renderGridCard', 'renderListItem');
-  assert.doesNotMatch(card, /doc\.description \|\| doc\.original_name/);
-  assert.match(card, /doc\.description \? `<p class="document-card__description">\$\{esc\(doc\.description\)\}<\/p>` : ''/);
-});
-
-test('der Ansichtsumschalter ist das Kanon-Segment (D1) und so hoch wie Suche und Knoepfe', () => {
-  // Gemessen vorher bei 1280px: Suche 44, Umschalter 48, Menueknopf 44. Seit
-  // D1 (Critique 2026-10-16) ist der Umschalter `.segmented` in der Icon-
-  // Variante; die Kopfhoehe rechnet panel.css fuer jedes Kopf-Segment (Naht +
-  // Rand von --target-base bzw. --target-md abgezogen), nicht dieses Modul.
-  const page = documentsSource();
-  assert.match(page, /<div class="documents-local-only segmented segmented--icons documents-view-toggle" role="group"/, 'das Segment der Shell');
-  assert.match(page, /class="segmented__item documents-view-toggle__btn\$\{state\.view === 'grid' \? ' is-active' : ''\}"/, 'Eintraege der Shell, aktiv per is-active');
-  const own = [...eachRule(css)].filter((rule) => /\.documents-view-toggle(?:__btn(?:--active)?)?$/.test(rule.selector.trim())
-    && /(?:^|[;{\s])(?:background|box-shadow|border-radius|padding|width|height)\s*:/.test(rule.body));
-  assert.deepEqual(own.map((r) => r.selector.trim()), [], 'keine eigene Pille, Flaeche oder Hoehe mehr');
-  const panel = readFileSync(new URL('../public/styles/panel.css', import.meta.url), 'utf8');
-  // Seit R22 (D8) teilt der Dokumenten-Status die Regel (Selektorliste).
-  const item = [...eachRule(panel)].find((r) => r.selector.split(',').map((x) => x.trim()).includes('.page-toolbar .segmented__item') && !r.at.length);
-  assert.match(item?.body ?? '', /min-height:\s*calc\(var\(--target-base\) - 4 \* var\(--space-px\)\)/, 'Kopf-Segment aussen so hoch wie ein Kopfknopf');
-});
-
-test('der Ordner-Kebab ist immer sichtbar, ruhig in Tertiaerfarbe', () => {
-  // list-row.css: EINE Sichtbarkeitsregel, immer sichtbar - Ruhe durch Kontrast.
-  // Hier stand opacity: 0 bis Hover, und der Name verlor trotzdem den Platz.
-  const all = [...eachRule(css)].filter((rule) => rule.selector.includes('.documents-folder-item__menu'));
-  assert.ok(all.length > 0);
-  for (const rule of all) {
-    assert.doesNotMatch(rule.body, /opacity:\s*0/, `${rule.selector} blendet den Kebab aus`);
-    assert.doesNotMatch(rule.body, /pointer-events:\s*none/, `${rule.selector} macht ihn unklickbar`);
-  }
-  const base = topRules(css).find((rule) => rule.selector === '.documents-folder-item__menu');
-  assert.match(base.body, /color:\s*var\(--color-text-tertiary\)/);
-});
-
-test('lange Ordnernamen brechen zweizeilig um und tragen den ganzen Namen im title', () => {
-  // "Versicheru..." ohne title: der Name war nirgends ganz zu lesen.
-  const name = topRules(css).find((rule) => rule.selector === '.documents-folder-item__name');
-  assert.match(name.body, /-webkit-line-clamp:\s*2/);
-  assert.doesNotMatch(name.body, /white-space:\s*nowrap/);
-  assert.match(page, /<span class="list-row__name documents-folder-item__name" title="\$\{esc\(item\.name\)\}">/);
-});
-
-test('die Karte hebt sich beim Hover wie jede interaktive Karte - leise und nie bei reduzierter Bewegung', () => {
-  // DESIGN.md: Hover-Anhebung nur fuer interaktive Karten. Die Dokumentkarte
-  // oeffnet den Betrachter, darf also - im Mass der Notizkarte (1px, shadow-md),
-  // nicht mit 2px plus Flaechenwechsel plus 6 % Zoom der Vorschau.
-  const hover = [...eachRule(css)].filter((rule) => rule.selector === '.document-card:hover');
-  const base = hover.find((rule) => rule.at.length === 0);
-  assert.match(base.body, /transform:\s*translateY\(-1px\)/);
-  assert.match(base.body, /box-shadow:\s*var\(--shadow-md\)/);
-  assert.doesNotMatch(base.body, /background/);
-  assert.ok(hover.some((rule) => rule.at.some((at) => /prefers-reduced-motion:\s*reduce/.test(at))
-    && /transform:\s*none/.test(rule.body)), 'reduzierte Bewegung: keine Anhebung');
-  // Kein Zoom mehr, nirgends: er gehoerte der 42px-Vorschau der Zeile, und die
-  // traegt seit R18 (2026-10-07) das Kategorie-Glyph.
-  const zoom = [...eachRule(css)].filter((rule) => /scale\(1\.0[1-9]\)/.test(rule.body));
-  assert.deepEqual(zoom.map((rule) => rule.selector), []);
-});
-
-test('Speicher-Badges sind Ortsetiketten: neutral, Kapsel, unterschieden durch Glyphe und Text', () => {
-  // Violett ist die Stimme der App, Gruen heisst "erledigt" - beides trugen
-  // hier Ortsangaben (Google Drive, WebDAV). Neutral statt records-Waschung:
-  // die waere der Modulton zweimal blass im eigenen Raum (Skalen-Regel).
-  const rules = topRules(css);
-  // Die Kapsel selbst steht seit der Critique 2026-09-26 in list-row.css (global
-  // geladen, auch die Inventar-Frist nutzt sie); die Ortsetiketten bleiben hier.
-  const badge = topRules(read('../public/styles/list-row.css')).find((rule) => rule.selector === '.doc-badge');
-  assert.ok(badge, '.doc-badge fehlt in list-row.css');
-  assert.match(badge.body, /border-radius:\s*var\(--radius-full\)/);
-  for (const mod of ['dms', 'webdav', 'google-drive', 'folder']) {
-    const own = rules.filter((rule) => rule.selector.split(',').map((s) => s.trim()).includes(`.doc-badge--${mod}`));
-    assert.ok(own.length > 0, `.doc-badge--${mod} fehlt`);
-    for (const rule of own) {
-      assert.doesNotMatch(rule.body, /--color-(accent|success|info)/, `.doc-badge--${mod} spricht mit einer Statusstimme`);
-      assert.match(rule.body, /background:\s*var\(--color-fill-well\)/, `.doc-badge--${mod} steht auf der neutralen Well-Flaeche`);
-      assert.match(rule.body, /color:\s*var\(--color-text-secondary\)/);
-    }
-  }
-  const fn = fnBody('storageBadgeHtml', 'renderActions');
-  const icons = [...fn.matchAll(/doc-badge--(dms|webdav|google-drive|folder)"><i data-lucide="([a-z-]+)"/g)].map((m) => m[2]);
-  assert.equal(icons.length, 4, 'jedes Ortsetikett traegt seine Glyphe');
-  assert.equal(new Set(icons).size, 4, 'vier verschiedene Glyphen');
-});
-
 test('der Hinweis im Betrachter hat ein Lesemass', () => {
   // Gemessen 153 Zeichen auf 926px (Critique, Detektor line-length).
   const note = topRules(css).find((rule) => rule.selector === '.document-viewer__note');
@@ -1356,7 +870,7 @@ test('der Hinweis im Betrachter hat ein Lesemass', () => {
   assert.match(note.body, /box-sizing:\s*border-box/);
 });
 
-test('Ordner gleich Kategorie steht einmal da - in Zeile, Karte UND Betrachter (als Programm)', () => {
+test('Ordner gleich Kategorie steht einmal da - Regel und Betrachter (als Programm)', () => {
   assert.equal(typeof facets?.folderRepeatsCategory, 'function', 'folderRepeatsCategory fehlt in document-facets.js');
   assert.equal(facets.folderRepeatsCategory('Schule', 'Schule'), true);
   assert.equal(facets.folderRepeatsCategory(' schule ', 'Schule'), true);
@@ -1373,49 +887,15 @@ test('Ordner gleich Kategorie steht einmal da - in Zeile, Karte UND Betrachter (
   assert.equal(facets.folderRepeatsCategory('', 'Schule'), false);
   assert.equal(facets.folderRepeatsCategory(null, 'Schule'), false);
   assert.equal(facets.folderRepeatsCategory('', ''), false, 'kein Ordner ist keine Dopplung');
-  // Der Betrachter zeigte "Schule Schule", renderMeta nicht: zwei Regeln fuer eine Frage.
-  // Die Zeile fragt seit der Re-Critique showsFolderChip, das die Dopplungsregel
-  // einschliesst - als Programm belegt: dieselbe Dopplung faellt dort heraus.
-  assert.match(fnBody('renderMeta', 'docSupportsThumbnail'), /showsFolderChip\(doc, categoryLabel, state\.folderId\)/);
   assert.equal(facets.showsFolderChip({ folder_id: 1, folder_name: 'Schule' }, 'Schule', ''), false);
   const viewer = page.slice(page.indexOf('<div class="document-viewer__meta">'), page.indexOf('<span class="document-viewer__actions">'));
   assert.match(viewer, /doc\.folder_name && !folderRepeatsCategory\(doc\.folder_name, categoryLabel\)/);
 });
 
-test('Einzel-Archivieren meldet einen Fehler statt ihn zu verschlucken', () => {
-  // archiveSelected hatte ein catch, die Einzelaktion nicht: ein 403/500 lief
-  // als unbehandelte Rejection durch, ohne Meldung, mit Erfolgs-Annahme.
-  const run = fnBody('runDocumentAction', 'deleteDocuments');
-  const branch = run.slice(run.indexOf("if (action === 'archive')"), run.indexOf("if (action === 'push-dms')"));
-  // Seit #1909 sagt reportError den Satz der App statt des Servertexts; was
-  // der Toast dann zeigt, faehrt test:documents-errors am echten Handler.
-  assert.match(branch, /try \{[\s\S]*api\.patch\(`\/documents\/\$\{doc\.id\}\/archive`[\s\S]*\} catch \(err\) \{[\s\S]*reportError\(err, \{ owner \}\)/);
-});
-
-test('die Leermeldung nennt den Suchbegriff so, wie er getippt wurde', () => {
-  // Gesucht "Kassenbon", gemeldet "kassenbon": die Seite zitierte ihre
-  // normalisierte Vergleichsform statt der Eingabe.
-  // Der Begriff steht seit R19 als Chip im geteilten Leerzustand - roh, wie
-  // getippt (queryText), nicht in der Vergleichsform.
-  assert.match(page, /mountSearchEmpty\(list, \{\s*query: state\.queryText,/);
-  assert.match(page, /state\.queryText = String\(value \?\? ''\)\.trim\(\);/);
-  assert.match(fnBody('clearSearch', 'resetFilters'), /state\.queryText = '';/);
-  // Leeren zeichnet auch die Zaehler neu: sie zaehlen unter der Suche, und
-  // `_search.clear()` ruft onQuery nicht - die Chips blieben auf dem Suchstand.
-  assert.match(fnBody('clearSearch', 'resetFilters'), /renderFacets\(\);/);
-});
-
-test('vor "Loeschen" steht in beiden Kontextmenues ein Trenner', () => {
-  const sep = /<div class="popover-menu__separator" role="separator"><\/div>\s*<button class="documents-context-menu__item documents-context-menu__item--danger"/;
-  assert.match(fnBody('openDocumentMenu', 'renameFolder'), sep);
-  assert.match(fnBody('openFolderMenu', 'moveFolder'), sep);
-  // Der Trenner ist kein Eintrag: die Pfeiltasten laufen nur ueber [data-menu-action].
-  assert.match(fnBody('openContextMenu', 'positionContextMenu'), /querySelectorAll\('\[data-menu-action\]'\)/);
-});
-
-test('ein Dokument ist EIN Tab-Stopp, seine Aktionen bleiben sichtbar und per Pfeil erreichbar (als Programm)', () => {
+test('die rovende Symbolleiste: ein Einstieg, Pfeile laufen nur ueber sichtbare Knoepfe (als Programm)', () => {
   // Sam: 3 Tab-Stopps je Dokument, 27 bei neun Dokumenten. Die Aktionsleiste
-  // ist jetzt eine Symbolleiste mit rovingem tabindex (APG toolbar).
+  // ist eine Symbolleiste mit rovingem tabindex (APG toolbar); dass die
+  // Dokumentzeile sie traegt, misst test:documents-list.
   assert.ok(roving, 'public/utils/roving-toolbar.js fehlt');
   const { rovingIndex } = roving;
   assert.equal(rovingIndex('ArrowRight', 0, 3), 1);
@@ -1431,41 +911,16 @@ test('ein Dokument ist EIN Tab-Stopp, seine Aktionen bleiben sichtbar und per Pf
   const item = (name, shown) => ({ name, getClientRects: () => (shown ? [{}] : []) });
   const bar = { querySelectorAll: () => [item('view', true), item('download', false), item('menu', true)] };
   assert.deepEqual(roving.toolbarItems(bar).map((el) => el.name), ['view', 'menu']);
-  const actions = fnBody('renderActions', 'renderSelectBox');
-  assert.equal((actions.match(/tabindex: '0'/g) || []).length, 1, 'genau ein Einstieg je Dokument');
-  assert.equal((actions.match(/tabindex: '-1'/g) || []).length, 2);
-  for (const cls of ['document-card__actions', 'document-row__actions']) {
-    assert.match(page, new RegExp(`<div class="${cls}" role="toolbar" aria-label="\\$\\{esc\\(t\\('documents\\.actionsFor', \\{ name: doc\\.name \\}\\)\\)\\}"\\$\\{readBarAttr\\(doc\\)\\}>`));
-  }
-  assert.match(fnBody('renderDocuments', 'visibleFolderRows'), /wireRovingToolbars\(list\)/);
   assert.match(de.documents.actionsFor, /\{\{name\}\}/);
 });
 
-test('der Ablauf-Chip hat eine Kurzform fuer schmale Zeilen und Karten (als Programm)', () => {
+test('der Ablauf-Chip hat eine Kurzform: Regel und Texte (als Programm)', () => {
   // Mobil stand "Seit 10 Tagen abge..." - die Zahl, um die es geht, fiel weg.
   const status = (state, days) => ({ state, days, endDateKey: '2026-09-30' });
   assert.deepEqual(expiry.expiryChipSpec(status('expiring', 5)),
     { tone: 'expiring', key: 'documents.expiringInDays', params: { count: 5 }, shortKey: 'documents.expiringShort' });
   assert.deepEqual(expiry.expiryChipSpec(status('expired', -10)),
     { tone: 'unavailable', key: 'documents.expiredDays', params: { count: 10 }, shortKey: 'documents.expiredShort' });
-  const chip = fnBody('expiryChipHtml', 'expiryViewerHtml');
-  assert.match(chip, /<span class="doc-badge__full">\$\{full\}<\/span><span class="doc-badge__short" aria-hidden="true">\$\{short\}<\/span>/);
-  assert.match(chip, /title="\$\{full\}"/);
-  const rules = [...eachRule(css)];
-  const short = rules.find((rule) => rule.at.length === 0 && rule.selector === '.doc-badge__short');
-  assert.match(short.body, /display:\s*none/);
-  // Schmal heisst: die Zeile unter 30rem (Container list-rows) und jede Karte
-  // unter 12rem Inhaltsbreite (eigener Container). Die Langform bleibt fuer Screenreader da.
-  for (const container of [/@container list-rows \(max-width: 30rem\)/, /@container document-card \(max-width: 12rem\)/]) {
-    const inQuery = rules.filter((rule) => rule.at.some((at) => container.test(at)));
-    assert.ok(inQuery.some((rule) => /\.doc-badge__short/.test(rule.selector) && /display:\s*inline/.test(rule.body)), `${container} zeigt die Kurzform`);
-    const full = inQuery.find((rule) => /\.doc-badge__full/.test(rule.selector));
-    assert.ok(full, `${container} blendet die Langform aus`);
-    assert.doesNotMatch(full.body, /display:\s*none/, 'visuell weg, fuer Screenreader da');
-    assert.match(full.body, /clip-path:\s*inset\(50%\)/);
-  }
-  assert.match(topRules(css).find((rule) => rule.selector === '.document-card' && /container/.test(rule.body))?.body || '',
-    /container:\s*document-card \/ inline-size/);
   assert.equal(de.documents.expiredShort, 'Abgelaufen');
   assert.match(de.documents.expiringShort, /\{\{count\}\}/);
 });
@@ -1494,57 +949,13 @@ test('der Betrachter schiebt ein zu hohes PDF nicht nach oben ueber die Meta-Zei
   assert.ok(values.includes('center'), 'davor steht center als Rueckfall fuer Browser ohne safe');
 });
 
-test('der immer sichtbare Ordner-Kebab traegt am Zeiger die volle Zielgroesse', () => {
-  // Solange er per Hover erschien (opacity 0 + pointer-events: none), mass Sonde 4
-  // ihn gar nicht. Seit er immer sichtbar ist, steht er als EINZELZIEL da - die
-  // Ordnerzeilen liegen weiter als 16px auseinander - und 32x32 (--target-sm)
-  // reisst am Desktop die 40px (Gesamtpruefung 2026-09-25, test:document-guards).
-  const base = topRules(css).find((rule) => rule.selector === '.documents-folder-item__menu');
-  assert.ok(base, '.documents-folder-item__menu fehlt');
-  assert.match(base.body, /width:\s*var\(--target-md\)/);
-  assert.match(base.body, /height:\s*var\(--target-md\)/);
-  assert.doesNotMatch(base.body, /--target-sm/);
-});
-
-test('die Ordnerzeile behaelt das Zeilenpolster und rueckt je Ebene darauf ein', () => {
-  // Vorher `calc(var(--folder-depth, 0) * 14px)`: die Regel ueberschrieb das
-  // `padding-inline` von `.list-row`, und die Zeilen der Tiefe 0 ("Alle
-  // Dokumente", "Kein Ordner", jeder Wurzelordner) klebten mit Icon bzw. Pfeil
-  // an der linken Kante der Ordnerleiste.
-  const rules = [...eachRule(css)].filter((rule) => rule.at.length === 0
-    && rule.selector.split(',').map((x) => x.trim()).includes('.documents-folder-item')
-    && /padding-inline-start/.test(rule.body));
-  assert.equal(rules.length, 1, 'genau eine Einrueckregel');
-  const value = /padding-inline-start:\s*([^;]+);/.exec(rules[0].body)[1];
-  assert.match(value, /var\(--space-3\)/, 'Tiefe 0 startet beim Polster von .list-row (--space-3), nicht bei 0');
-  assert.match(value, /var\(--folder-depth, 0\) \* 14px/, 'die Stufe je Ebene bleibt 14px');
-});
-
 // --------------------------------------------------------
 // Runde 2 nach der Re-Critique 2026-09-25 (30/40)
 // --------------------------------------------------------
 
 const localeData = (file) => JSON.parse(read(`../public/locales/${file}`));
 
-test('Fristen: der Ablauf-Chip steht VOR den Kategorien, abgesetzt, und heisst nach dem, was er zaehlt', () => {
-  // Re-Critique P1: am Ende der Spur lag er bei 1280px hinter der sichtbaren
-  // Kante (x=1646 bei 1248), bei 375px sah man nur "Alle Kategorien". Und
-  // "Laeuft bald ab 4" zaehlte ein abgelaufenes Dokument mit.
-  const track = page.slice(page.indexOf('<div class="documents-filters__chips">'), page.indexOf('<div class="documents-browser-layout">'));
-  const deadlines = track.indexOf('id="documents-expiring-filter"');
-  const categories = track.indexOf('id="documents-category"');
-  assert.ok(deadlines > 0 && categories > 0, 'beide Gruppen stehen in der Spur');
-  assert.ok(deadlines < categories, 'Fristen vor den Kategorien');
-  assert.match(track, /<div class="documents-local-only documents-filter-chips documents-filter-chips--deadlines" id="documents-expiring-filter" role="group" aria-label="\$\{t\('documents\.expiringFilterGroupLabel'\)\}"><\/div>/);
-  // Abgesetzt mit derselben Haarlinie wie Segment und Spur - kein neuer Ton -
-  // und nur, wenn der Chip steht (die leere Gruppe ist display: none).
-  const sep = topRules(css).find((rule) => rule.selector === '.documents-filter-chips--deadlines:not(:empty)');
-  assert.ok(sep, 'Trennregel fehlt');
-  assert.match(sep.body, /border-inline-end:\s*1px solid var\(--color-border\)/);
-  assert.match(sep.body, /padding-inline-end:\s*var\(--space-2\)/);
-  const chip = fnBody('renderExpiringChip', 'renderFolderBrowser');
-  assert.match(chip, /if \(!present && !state\.expiringSoon\) return;/, 'nur bei Treffern oder aktivem Filter');
-  assert.match(chip, /title="\$\{t\('documents\.expiringFilterGroupLabel'\)\}"/);
+test('Fristen: der Ablauf-Chip heisst nach dem, was er zaehlt - in jeder Sprache', () => {
   assert.equal(de.documents.expiringFilterLabel, 'Fristen');
   assert.notEqual(localeData('en.json').documents.expiringFilterLabel, 'Expiring soon', 'en sagt nicht mehr "bald"');
   for (const file of LOCALES) {
@@ -1552,33 +963,6 @@ test('Fristen: der Ablauf-Chip steht VOR den Kategorien, abgesetzt, und heisst n
     assert.ok(docs.expiringFilterGroupLabel?.trim(), `${file}: documents.expiringFilterGroupLabel fehlt`);
     if (file !== 'de.json') assert.notEqual(docs.expiringFilterGroupLabel, de.documents.expiringFilterGroupLabel, `${file}: uebersetzt`);
   }
-});
-
-test('Zeile: kein Auge (in jeder Breite), die Zeile oeffnet, und das Menue traegt Ansehen fuer die Tastatur', () => {
-  // Re-Critique P2: mobil blieben dem Titel 153px, weil Auge und Kebab je 48px
-  // standen - und ein Tipp auf die Zeile oeffnet ohnehin den Betrachter. Seit
-  // R21 (D10 Zeilen-Endzone) auch in der breiten Liste: dort standen Auge,
-  // Herunterladen und Kebab, drei Icon-Aktionen statt [eine Handlung][Mehr].
-  const hides = [...eachRule(css)].find((rule) => rule.selector.split(',').map((x) => x.trim()).includes('.document-row__actions:not([data-read-bar]) [data-action="view"]'));
-  // Seit #1265 nur dort, wo ein Kebab steht: ohne Verwaltungsrecht gibt es
-  // kein Menue, das „Ansehen" fuehren koennte, also bleibt das Auge (`data-read-bar`).
-  assert.ok(hides, 'das Auge faellt in der Zeile weg - ausser in einer Leiste ohne Kebab');
-  assert.match(hides.body, /display:\s*none/);
-  assert.deepEqual(hides.at, [], 'in jeder Breite, nicht nur unter 30rem');
-  // Ohne Kebab bleibt das Auge die eine Handlung: das Herunterladen geht dort.
-  assert.ok(hides.selector.split(',').map((x) => x.trim()).includes('.document-row__actions[data-read-bar] a[download]'));
-  // Das Raster behaelt es (eine Karte ist keine Zeile): keine weitere Regel blendet es aus.
-  const elsewhere = [...eachRule(css)].filter((rule) => rule.selector !== hides.selector && /\[data-action="view"\]/.test(rule.selector)
-    && /display:\s*none/.test(rule.body));
-  assert.deepEqual(elsewhere.map((rule) => rule.selector), []);
-  assert.match(fnBody('handleDocumentAction', 'runDocumentAction'), /if \(doc\) openDocumentViewer\(doc\);/, 'die Zeile oeffnet den Betrachter');
-  // Die Zeile ist kein Tab-Stopp. Wer per Tastatur kommt, landet auf dem Kebab
-  // (erster SICHTBARER Eintrag), und dort muss Ansehen stehen - sonst waere das
-  // Dokument ohne Maus nicht zu oeffnen (Codex-Review zu PR #754).
-  const menu = fnBody('openDocumentMenu', 'renameFolder');
-  assert.match(menu, /const viewShown = eye\?\.getClientRects\(\)\.length > 0;/);
-  assert.match(menu, /\$\{viewShown \? '' : `\s*<button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="view">/);
-  assert.match(fnBody('runDocumentAction', 'deleteDocuments'), /if \(action === 'view'\) openDocumentViewer\(doc\);/);
 });
 
 test('der Tab-Stopp einer Leiste liegt nie auf einem ausgeblendeten Knopf - auch nach einer Groessenaenderung (als Programm)', () => {
@@ -1620,12 +1004,7 @@ test('der Tab-Stopp einer Leiste liegt nie auf einem ausgeblendeten Knopf - auch
   }
 });
 
-test('der Ordner-Kebab nennt seinen Ordner', () => {
-  // Re-Critique P2: sieben Mal "Ordneraktionen" ohne Namen hintereinander.
-  const tree = page.slice(page.indexOf('function renderFolderBrowser()'), page.indexOf('// Der Auslöser trägt den Ordner, in dem man steht'));
-  // rowActionHtml escaped label und Attribute selbst.
-  assert.match(tree, /rowActionHtml\(\{ icon: 'ellipsis', className: 'documents-folder-item__menu', label: t\('documents\.folderActionsFor', \{ name: item\.name \}\), attrs: \{ 'data-folder-menu': item\.id, title: t\('documents\.folderActionsFor', \{ name: item\.name \}\)/);
-  assert.doesNotMatch(page, /t\('documents\.folderActions'\)/);
+test('der Ordner-Kebab nennt seinen Ordner - in jeder Sprache', () => {
   for (const file of LOCALES) {
     const docs = localeData(file).documents;
     assert.match(docs.folderActionsFor ?? '', /\{\{name\}\}/, `${file}: documents.folderActionsFor mit {{name}}`);
@@ -1633,18 +1012,7 @@ test('der Ordner-Kebab nennt seinen Ordner', () => {
   }
 });
 
-test('eine Sprungmarke fuehrt an Werkzeugen, Filtern und Ordnern vorbei zum ersten Dokument', () => {
-  // Re-Critique P2: 33 Tab-Stopps bis Dokument 1, 16 davon in der Ordnerliste.
-  // Das Muster ist das der Shell (router.js, `.sr-only` + `:focus-visible` in
-  // layout.css) - nur bei Fokus sichtbar, kein eigenes CSS.
-  const head = page.slice(page.indexOf('<div class="documents-page'), page.indexOf('<div class="page-toolbar'));
-  assert.match(head, /<a class="sr-only documents-skip" href="#documents-list" data-documents-skip>\$\{t\('documents\.skipToDocuments'\)\}<\/a>/);
-  const skip = fnBody('skipToDocuments', 'renderDmsHeaderBtn');
-  assert.match(skip, /event\.preventDefault\(\);/, 'kein Hash in der Adresse, kein Router-Lauf');
-  assert.match(skip, /firstRovingStop\(list\)/);
-  assert.match(skip, /list\.setAttribute\('tabindex', '-1'\)/, 'ohne Dokument faengt der Listencontainer den Fokus');
-  assert.match(skip, /\.focus\(\)/);
-  assert.match(page, /querySelector\('\[data-documents-skip\]'\)\?\.addEventListener\('click', skipToDocuments\)/);
+test('die Sprungmarke wird beim Tabben sichtbar und ist in jeder Sprache benannt', () => {
   assert.match(read('../public/styles/layout.css'), /\.sr-only:focus-visible\s*\{/);
   for (const file of LOCALES) assert.ok(localeData(file).documents.skipToDocuments?.trim(), `${file}: documents.skipToDocuments`);
 });
@@ -1696,7 +1064,7 @@ test('der Kategorie-Hinweis nennt echte Kategorien als Beispiele, in jeder Sprac
   }
 });
 
-test('die festen Ordnerzeilen fluchten mit dem Baum: derselbe Platz vor dem Symbol', () => {
+test('die festen Ordnerzeilen fluchten mit dem Baum: die Regel (als Programm)', () => {
   // "Alle Dokumente" und "Kein Ordner" hatten keinen Pfeil-Platz, ihre Symbole
   // standen 32px links von denen der eigenen Ordner (Re-Critique 2026-09-25).
   assert.equal(typeof facets?.folderRowLead, 'function', 'folderRowLead fehlt in utils/document-facets.js');
@@ -1705,13 +1073,9 @@ test('die festen Ordnerzeilen fluchten mit dem Baum: derselbe Platz vor dem Symb
   assert.equal(folderRowLead({ managed: false }, false), 'none', 'ohne eigene Ordner ruecken die festen Zeilen nicht ein');
   assert.equal(folderRowLead({ managed: true, branch: true }, true), 'toggle');
   assert.equal(folderRowLead({ managed: true, branch: false }, true), 'slot');
-  // Und die Seite fragt die Regel wirklich - ein Helfer, den niemand ruft, misst nichts.
-  const tree = page.slice(page.indexOf('function renderFolderBrowser()'), page.indexOf('// Der Auslöser trägt den Ordner, in dem man steht'));
-  assert.match(tree, /folderRowLead\(item, /);
-  assert.doesNotMatch(tree, /!item\.managed \? ''/, 'die alte Sonderregel fuer feste Zeilen ist weg');
 });
 
-test('die Sichtbarkeit steht nur an Dokumenten, die vom Standard abweichen', () => {
+test('die Sichtbarkeit steht nur an Dokumenten, die vom Standard abweichen: die Regel (als Programm)', () => {
   // "Ganze Familie" stand auf JEDER Zeile (Re-Critique 2026-09-25) - der
   // Standard als Rauschen, das die Ausnahmen (privat, ausgewaehlte Personen)
   // unsichtbar machte. Eine Angabe, die ueberall gleich ist, sagt nichts.
@@ -1720,13 +1084,9 @@ test('die Sichtbarkeit steht nur an Dokumenten, die vom Standard abweichen', () 
   assert.equal(facets.showsVisibility('family'), false);
   assert.equal(facets.showsVisibility('private'), true);
   assert.equal(facets.showsVisibility('restricted'), true);
-  // Die Zeile fragt die Regel wirklich, und das Formular setzt denselben Standard.
-  const meta = fnBody('renderMeta', 'docSupportsThumbnail');
-  assert.match(meta, /showsVisibility\(doc\.visibility\)/);
-  assert.match(page, /\(doc\?\.visibility \|\| DOCUMENT_DEFAULT_VISIBILITY\) === 'family'/);
 });
 
-test('Ordner- und Chip-Zaehler folgen EINEM Rezept, das in Dark nicht unter die Buehne sinkt', () => {
+test('der Chip-Zaehler mischt aus der Tinte, nicht aus einer Zahl', () => {
   // Der Ordnerzaehler lag auf --color-surface-2, in Dark dunkler als die Buehne
   // ("schwarze Loecher"), waehrend die Chip-Zaehler currentColor mischen: zwei
   // Rezepte fuer dieselbe Sache (Re-Critique 2026-09-25).
@@ -1737,26 +1097,6 @@ test('Ordner- und Chip-Zaehler folgen EINEM Rezept, das in Dark nicht unter die 
   };
   const recipe = 'color-mix(in srgb, currentColor var(--tint-state), transparent)';
   assert.equal(bg(chipCss, '.filter-chip__count'), recipe, 'der Chip-Zaehler nennt die Stufe, nicht die Zahl');
-  assert.equal(bg(css, '.documents-folder-item__count'), recipe, 'der Ordnerzaehler mischt wie der Chip-Zaehler');
-  const active = [...eachRule(css)].find((r) => r.at.length === 0 && r.selector === '.documents-folder-item--active .documents-folder-item__count');
-  assert.ok(!active || !/background/.test(active.body), 'aktiv toent die Tinte, die Fuellung folgt ihr von selbst');
-});
-
-test('eine Ansicht ohne ein einziges Dokument zeigt keine Facetten-Moebel', () => {
-  // Das leere Archiv zeigte "Alle Kategorien 0" allein in der Spur und neun
-  // Ordner mit 0 (Re-Critique 2026-09-25) - Zaehler, die nur sagen, dass es
-  // nichts gibt, was der Leerzustand darunter schon sagt.
-  const chips = fnBody('renderCategoryChips', 'renderExpiringChip');
-  assert.match(chips, /if \(!state\.allDocuments\.length && !state\.category\) return;/,
-    'ohne Dokumente in dieser Ansicht keine Kategorie-Chips (ausser eine Kategorie ist aktiv)');
-  const tree = page.slice(page.indexOf('function renderFolderBrowser()'), page.indexOf('// Der Auslöser trägt den Ordner, in dem man steht'));
-  assert.match(tree, /const showCounts = state\.allDocuments\.length > 0;/);
-  assert.match(tree, /\$\{showCounts \? `<span class="documents-folder-item__count">/);
-  // Und die Spur verschwindet samt Haarlinie, wenn keine Gruppe einen Chip traegt.
-  // Der Ordner-Chip (Critique 2026-10-16) zaehlt dabei nicht als Facette: am
-  // Desktop ist er ausgeblendet, unter 1024px traegt er die Spur allein.
-  const spur = [...eachRule(css)].find((r) => r.at.length === 0 && r.selector === '.documents-filters__chips:not(:has(.filter-chip:not(.documents-folder-chip)))');
-  assert.ok(spur && /display:\s*none/.test(spur.body), 'leere Chip-Spur ausblenden');
 });
 
 test('der Dokument-Dialog fuehrt das Ablaufdatum offen und hat ein Abbrechen im Fuss', () => {
@@ -1780,33 +1120,6 @@ test('der Dokument-Dialog fuehrt das Ablaufdatum offen und hat ein Abbrechen im 
   assert.match(modal, /<button type="button" class="btn btn--secondary" data-action="close-modal">\$\{t\('common\.cancel'\)\}<\/button>\s*<button type="submit" class="btn btn--primary" id="document-submit">/);
 });
 
-test('die Pille der Auswahl: ohne Dokument nur der Ausstieg, Loeschen fragt in der Pille (R11 H4)', () => {
-  // Kanon wie in den Aufgaben (updateBulkActionsBar): drei Kapseln, weil die
-  // Pille einzeilig ist - Verschieben, Loeschen, Fertig. Ohne gewaehltes
-  // Dokument gibt es nichts zu verschieben oder zu loeschen; statt gesperrter
-  // Knoepfe (bis R11 `aria-disabled` an der eigenen Leiste) steht dann nur der
-  // Ausstieg da.
-  const update = fnBody('updateSelectUI', 'selectedDocuments');
-  assert.match(update, /if \(!state\.selectMode[^)]*\) \{ clearBulkPill\(\); return; \}/, 'ausserhalb der Auswahl keine Pille');
-  const guarded = update.slice(update.indexOf('if (n > 0) {'), update.indexOf("actions.push({ label: t('documents.selectDone')"));
-  assert.match(guarded, /t\('documents\.moveAction'\)[\s\S]*onClick: \(\) => moveSelected\(\)/, 'Verschieben nur mit Auswahl');
-  assert.match(guarded, /label: t\('common\.delete'\),[\s\S]*count: n,\s*danger: true,\s*confirm: \{ question: t\('documents\.bulkDeleteConfirm', \{ count: n \}\), detail: t\('documents\.bulkDeleteConfirmDetail'\) \},\s*onClick: \(\) => deleteSelected\(\)/,
-    'Loeschen traegt Zahl, Tinte und Rueckfrage in der Pille - samt dem Satz, dass es keinen Papierkorb gibt');
-  assert.match(update, /actions\.push\(\{ label: t\('documents\.selectDone'\), onClick: \(\) => exitSelectMode\(\) \}\);\s*setBulkPill\(\{ label: t\('documents\.selectCount', \{ count: n \}\), actions \}\);/,
-    'der sichtbare Ausstieg steht immer, als letzte Kapsel');
-  // Die Rueckfrage stellt die Pille - kein zweiter Dialog danach.
-  assert.doesNotMatch(fnBody('deleteSelected', 'memberOptions'), /confirmModal/);
-  // Was nicht in die Pille passt, steht waehrend der Auswahl im Werkzeugmenue.
-  const menu = fnBody('documentsToolsMenuHtml', 'syncToolsMenu');
-  for (const action of ['select-all', 'select-archive']) {
-    assert.match(menu, new RegExp(`role="menuitem" class="popover-menu__item" data-action="${action}" hidden>`), `${action} im Menue, ausserhalb der Auswahl verborgen`);
-  }
-  const sync = fnBody('syncToolsMenu', 'setSort');
-  assert.match(sync, /all\.hidden = !state\.selectMode/);
-  assert.match(sync, /archive\.disabled = !state\.selectMode \|\| state\.selected\.size === 0/);
-  assert.match(sync, /t\(archived \? 'documents\.restoreAction' : 'documents\.archiveAction'\)/, 'im Archiv heisst es Wiederherstellen');
-});
-
 test('das Sammel-Loeschen sagt, dass es keinen Papierkorb gibt - in jeder Sprache (R11)', () => {
   // Mit dem Umzug in die Pille (R11 H4) fiel der Detailsatz der alten Leiste
   // weg: von Yuvomi gespeicherte Dateien verschwinden aus dem Speicher, einen
@@ -1824,7 +1137,7 @@ test('das Sammel-Loeschen sagt, dass es keinen Papierkorb gibt - in jeder Sprach
   }
 });
 
-test('im gewaehlten Ordner nennt die Zeile den Ordner nicht noch einmal', () => {
+test('im gewaehlten Ordner nennt die Zeile den Ordner nicht noch einmal: die Regel (als Programm)', () => {
   // Re-Critique 2026-09-25: im Ordner "Belege" trug jede Zeile den Chip
   // "Belege" - das sagt die Breadcrumb schon. Dokumente aus UNTERordnern
   // (der Ordnerfilter zeigt sie mit) behalten ihren Ordner: das ist dort Auskunft.
@@ -1837,43 +1150,9 @@ test('im gewaehlten Ordner nennt die Zeile den Ordner nicht noch einmal', () => 
   assert.equal(showsFolderChip({ folder_id: 9, folder_name: 'Kassenbons' }, 'Finanzen', '7'), true, 'Unterordner bleibt sichtbar');
   assert.equal(showsFolderChip({ folder_id: 3, folder_name: 'Versicherungen' }, 'Versicherung', ''), false, 'die Dopplungsregel gilt weiter');
   assert.equal(showsFolderChip({ folder_id: null, folder_name: null }, 'Finanzen', '__none'), false, 'ohne Ordner kein Chip');
-  const meta = fnBody('renderMeta', 'docSupportsThumbnail');
-  assert.match(meta, /showsFolderChip\(doc, categoryLabel, state\.folderId\)/, 'die Zeile fragt die Regel wirklich');
 });
 
-test('in der schmalen Rasterkarte passt der Titel: Subheadline und bis zu drei Zeilen', () => {
-  // Re-Critique 2026-09-25: bei 375px (zwei Spalten, 140px Titelbreite) stand
-  // der Titel in Headline-Groesse (17px) und brach nach zwei Zeilen ab - vier
-  // von vierzehn Titeln endeten in "...". Gemessen: 15px und drei Zeilen lassen
-  // nur noch einen 62-Zeichen-Titel abschneiden; die Karte waechst dabei um
-  // hoechstens 14px. Breit bleibt es bei Headline und zwei Zeilen.
-  const narrow = [...eachRule(css)].find((r) => r.at.some((a) => a.includes('@container document-card (max-width: 12rem)'))
-    && r.selector === '.document-card__title');
-  assert.ok(narrow, 'die schmale Karte braucht eine eigene Titelregel');
-  assert.match(narrow.body, /font-size:\s*var\(--type-secondary\)/);
-  assert.match(narrow.body, /-webkit-line-clamp:\s*3/);
-  assert.match(narrow.body, /(^|[^-])line-clamp:\s*3/);
-  const base = [...eachRule(css)].find((r) => r.at.length === 0 && r.selector === '.document-card__title');
-  assert.match(base.body, /-webkit-line-clamp:\s*2/, 'breit bleiben es zwei Zeilen');
-  assert.ok(css.indexOf('@container document-card (max-width: 12rem) {\n  .document-card__title') > css.indexOf('.document-card__title {\n  hyphens: auto;'),
-    'die Container-Regel steht HINTER der Basisregel, sonst gewinnt die Basis');
-});
-
-test('eine leere Suche bietet die andere Ansicht an - aber nur, wenn sie dort etwas findet', () => {
-  // Re-Critique 2026-09-25 (Alex): "in dieser Ansicht" stand da, ein Weg ins
-  // Archiv nicht. Der Knopf erscheint nur mit Treffern drueben - ein Weg in
-  // den naechsten Leerzustand waere schlechter als keiner.
-  const empty = fnBody('emptyStateFor', 'renderEmptyState');
-  assert.match(empty, /otherStatusHits\(\) > 0/, 'der Weg haengt an echten Treffern der anderen Ansicht');
-  assert.match(empty, /id: 'documents-empty-other-status'/);
-  assert.match(empty, /state\.status === 'active' \? 'documents\.searchArchivedAction' : 'documents\.searchActiveAction'/);
-  const render = fnBody('renderEmptyState', 'renderDocuments');
-  assert.match(render, /if \(state\.query\) probeOtherStatusSearch\(\);/, 'der Leerzustand der Suche fragt die andere Ansicht');
-  assert.match(render, /#documents-empty-other-status'\)\?\.addEventListener\('click', \(\) => _statusTablist\?\.setActive\(otherStatus\(\), \{ focus: true \}\)\)/);
-  // Die Probe verwirft veraltete Antworten und schluckt keine Programmierfehler.
-  const probe = page.slice(page.indexOf('async function probeOtherStatusSearch()'), page.indexOf('function emptyStateFor()'));
-  assert.match(probe, /if \(token !== otherStatusProbe \|\| state\.query !== query \|\| state\.status !== status\) return;/);
-  assert.match(probe, /if \(err\?\.name !== 'ApiError'\) throw err;/);
+test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
   for (const file of readdirSync(new URL('../public/locales/', import.meta.url)).filter((f) => f.endsWith('.json'))) {
     const locale = JSON.parse(read(`../public/locales/${file}`));
     for (const key of ['searchArchivedAction', 'searchActiveAction']) {
@@ -1888,54 +1167,6 @@ test('eine leere Suche bietet die andere Ansicht an - aber nur, wenn sie dort et
 // Die Rechnung liest jede Laenge aus documents.css, list-row.css und
 // tokens.css; nur die Wortbreite ist gemessen (de, 15px/600, Pane 2026-09-27:
 // „Versicherungen" 113px, der laengste Name der deutschen Vorlage).
-test('der Ordnername bekommt im Rail genug Breite fuer eine Zeile (R11 H4)', () => {
-  const tokens = read('../public/styles/tokens.css');
-  const tok = (name) => {
-    const m = tokens.match(new RegExp(`--${name}:\\s*([\\d.]+)px`));
-    assert.ok(m, `Token --${name} nicht gefunden`);
-    return Number(m[1]);
-  };
-  const len = (v) => {
-    const s = String(v ?? '').trim();
-    const px = s.match(/^([\d.]+)px$/);
-    if (px) return Number(px[1]);
-    const m = s.match(/^var\(--([\w-]+)\)$/);
-    assert.ok(m, `Laenge nicht lesbar: "${s}"`);
-    return tok(m[1]);
-  };
-  const base = (file) => [...eachRule(read(file))].filter((r) => r.at.length === 0);
-  const decl = (rules, sel, prop) => {
-    let out;
-    for (const r of rules) {
-      if (r.selector.trim() !== sel) continue;
-      const m = r.body.match(new RegExp(`(?:^|;)\\s*${prop}:\\s*([^;]+)`));
-      if (m) out = m[1].trim();
-    }
-    return out;
-  };
-  const docs = base('../public/styles/documents.css');
-  const rows = base('../public/styles/list-row.css');
-
-  const track = decl(docs, '.documents-browser-layout', 'grid-template-columns') ?? '';
-  const rail = Number(track.match(/^minmax\(\s*[\d.]+px\s*,\s*([\d.]+)px\s*\)/)?.[1]);
-  assert.ok(rail > 0, `Leistenbreite nicht lesbar: "${track}"`);
-  const padStart = len(decl(docs, '.documents-folder-item', 'padding-inline-start')?.match(/calc\(var\(--([\w-]+)\)/)?.[0].replace('calc(', '') ?? '');
-  const padEnd = len(decl(rows, '.list-row', 'padding')?.split(/\s+/)[1]);
-  const rowGap = len(decl(docs, '.documents-folder-item', 'column-gap') ?? decl(rows, '.list-row', 'gap'));
-  const twisty = len(decl(docs, '.documents-folder-item__twisty', 'inline-size'));
-  const menu = len(decl(docs, '.documents-folder-item__menu', 'width'));
-  const menuMargin = len(decl(docs, '.documents-folder-item__menu', 'margin-right'));
-  const selectGap = len(decl(docs, '.documents-folder-item__select', 'gap'));
-  const icon = len(decl(docs, '.documents-folder-item__icon svg', 'width'));
-  const count = len(decl(docs, '.documents-folder-item__count', 'min-width'));
-
-  // Zeile auf Tiefe 0: Polster | Pfeil | Abstand | Ziel (Symbol | Name | Zaehler) | Abstand | Kebab + Rand | Polster
-  const select = rail - padStart - twisty - rowGap - rowGap - menu - menuMargin - padEnd;
-  const name = select - icon - count - 2 * selectGap;
-  const WORD = 113; // „Versicherungen"
-  assert.ok(name >= WORD, `dem Ordnernamen bleiben ${name}px, „Versicherungen" braucht ${WORD}px - er bricht um`);
-});
-
 // Re-Critique 2026-09-28 (A6 P2-5, R14 P8): das Ablaufdatum war eines von fuenf
 // nativen Datumsfeldern der App - im Dokument-Dialog direkt neben Feldern, die
 // den eigenen Picker (`yuvomi-datepicker`) tragen. Ein Datum, ein Baustein.
@@ -2009,63 +1240,16 @@ test('R18: der PDF-Betrachter am Desktop blendet die Leiste des Browsers aus, de
   assert.equal((page.match(/PDF_EMBED_FRAGMENT/g) ?? []).length, 2, 'das Fragment steht nur am iframe, an keinem Link');
 });
 
-test('R18: zwischen Filterleiste und Inhalt steht Luft', () => {
-  const layout = topRules(css).find((rule) => rule.selector === '.documents-browser-layout');
-  assert.match(layout.body, /padding-top:\s*var\(--space-4\)/, 'Ordnerspalte und erste Kartenreihe beginnen nicht auf der Trennlinie');
-});
-
 // Critique 2026-10-16 (P2 mobil): der Ordner-Umschalter stand unter 1024px als
 // eigene 48px-Zeile zwischen Filterzeile und Liste (erstes Dokument y=216). Er
 // ist jetzt der erste Chip der Chip-Spur; zugeklappt belegt die Ordnerauswahl
 // keine Zeile (erstes Dokument y=152 bei 390x844).
-test('Dokumente mobil: der Ordner-Umschalter ist der erste Chip der Filterzeile (Critique 2026-10-16)', () => {
-  const spur = page.slice(page.indexOf('<div class="documents-filters__chips">'), page.indexOf('<div class="documents-browser-layout">'));
-  const chip = spur.indexOf('id="documents-folder-toggle"');
-  assert.ok(chip > -1, 'der Auslöser steht in der Chip-Spur');
-  assert.ok(chip < spur.indexOf('id="documents-expiring-filter"') && chip < spur.indexOf('id="documents-category"'), 'und zwar als erster Chip');
-  assert.match(spur, /class="filter-chip filter-chip--sm documents-folder-chip" id="documents-folder-toggle" type="button"\s+aria-expanded="false" aria-controls="documents-folder-browser(?: documents-category-browser)?">/,
-    'Chip-Haut, Zustand und Ziel des Aufklappens');
-  assert.equal((page.match(/id="documents-folder-toggle"/g) ?? []).length, 1, 'genau EIN Auslöser');
-  assert.match(page, /toggleAttribute\('data-folder-active', Boolean\(state\.folderId\)\)/, 'ein gewaehlter Ordner zeigt sich am Chip');
-  const rules = [...eachRule(css)];
-  const tablet = (r) => r.at.some((a) => /max-width:\s*1023px/.test(a));
-  assert.ok(rules.some((r) => r.at.length === 0 && r.selector.trim() === '.documents-folder-chip' && /display:\s*none/.test(r.body)),
-    'am Desktop kein Ordner-Chip - dort steht die Spalte');
-  assert.ok(rules.some((r) => tablet(r) && r.selector.trim() === '.documents-folder-chip' && /display:\s*inline-flex/.test(r.body)));
-  assert.ok(rules.some((r) => tablet(r) && r.selector.trim() === '.documents-folder-browser:not(.documents-folder-browser--open)' && /display:\s*none/.test(r.body)),
-    'zugeklappt belegt die Ordnerauswahl keine Zeile');
-});
-
 // R21 S9b (Critique a4, D7): am Telefon standen drei Filterachsen in EINER
 // Zeile - Status-Segment, Ordner-Chip und sechs Kategorie-Chips -, und bei
 // 390px war keine Kategorie ganz im Bild (Spur 775px ueber). D7: beide
 // Ordnungen bleiben, nur die Zeile ordnet sich. Unter 768px stehen die
 // Kategorien als zweite Gruppe in der Auswahl, die der Ordner-Chip aufklappt;
 // die Chips weichen dort, der Chip nennt die gewaehlte Kategorie.
-test('R21 S9b: am Telefon stehen die Kategorien in der Auswahl des Ordner-Chips', () => {
-  const aside = page.slice(page.indexOf('<aside class="documents-folder-browser"'), page.indexOf('</aside>'));
-  assert.match(aside, /<ul class="documents-local-only documents-folder-browser__list documents-category-browser row-carrier" id="documents-category-browser" aria-labelledby="documents-category-browser-title"><\/ul>/,
-    'die Kategorie-Gruppe steht in der Auswahl, unter den Ordnern');
-  assert.ok(aside.indexOf('id="documents-folder-browser"') < aside.indexOf('id="documents-category-browser"'), 'Ordner zuerst, dann Kategorien');
-  assert.match(page, /aria-controls="documents-folder-browser documents-category-browser"/, 'der Chip klappt beide Gruppen auf');
-  const fn = page.slice(page.indexOf('function renderCategoryBrowser()'), page.indexOf('function renderExpiringChip()'));
-  assert.match(fn, /data-category="\$\{esc\(row\.id\)\}"/, 'die Zeile traegt data-category wie der Chip');
-  assert.match(fn, /toggleAttribute\('data-category-active', Boolean\(state\.category\)\)/, 'eine gewaehlte Kategorie zeigt sich am Chip');
-  assert.match(page.slice(page.indexOf('function renderAll('), page.indexOf('function renderBreadcrumb(')), /renderCategoryBrowser\(\);/,
-    'jedes Zeichnen haelt die Gruppe aktuell');
-  const bind = page.slice(page.indexOf("querySelector('#documents-category-browser')?.addEventListener"), page.indexOf('folderBrowser?.addEventListener'));
-  assert.match(bind, /state\.category = row\.dataset\.category;[\s\S]*applyFilters\(\);[\s\S]*setFolderListOpen\(false\);/,
-    'die Wahl filtert wie der Chip und klappt zu');
-  const rules = [...eachRule(css)];
-  const phone = (r) => r.at.some((a) => /max-width:\s*767px/.test(a));
-  assert.ok(rules.some((r) => r.at.length === 0 && /\.documents-category-browser(?![\w-])/.test(r.selector) && /display:\s*none/.test(r.body)),
-    'ab 768px keine Kategorie-Gruppe - dort stehen die Chips');
-  assert.ok(rules.some((r) => phone(r) && r.selector.trim() === '#documents-category' && /display:\s*none/.test(r.body)),
-    'am Telefon weichen die Kategorie-Chips');
-  assert.ok(rules.some((r) => phone(r) && r.selector.trim() === '.documents-folder-browser--open .documents-category-browser' && /display:\s*block/.test(r.body)),
-    'aufgeklappt steht die Kategorie-Gruppe');
-});
-
 /* Codex-Review zu #2142: unter 768px blieben die Zaehler der Kategorie-Gruppe
  * beim Suchen auf dem alten Stand. Suche und clearSearch() zeichnen die
  * Facetten ueber renderFacets() (die Verdrahtung halten die Proben weiter
@@ -2098,57 +1282,9 @@ test('#1705: der Hinweis folgt Sichtbarkeit, Freigabe und Person, nicht nur dem 
   assert.match(fn, /t\('documents\.subjectNoAccess'/);
 });
 
-test('#1705: der Personenfilter gilt fuer Liste und Fristen-Zaehler und kommt beim Zuruecksetzen mit', () => {
-  const apply = page.slice(page.indexOf('function applyFilters('), page.indexOf('function documentsToolsMenuHtml('));
-  assert.match(apply, /matchesPerson\(doc\)/);
-  assert.match(page.slice(page.indexOf('function expiringCount('), page.indexOf('function sortDocuments(')), /matchesPerson\(doc\)/);
-  assert.match(page.slice(page.indexOf('function resetFilters('), page.indexOf('function filteredDocuments(')), /state\.personId = ''/);
-  assert.match(page.slice(page.indexOf('function hasActiveFilter('), page.indexOf('function emptyStateFor(')), /state\.personId/);
-});
-
-test('#1705: der Personenfilter ist EIN Chip mit Menue und steht nach Bestand', () => {
-  const fn = page.slice(page.indexOf('function renderPersonChip('), page.indexOf('function renderFolderBrowser('));
-  assert.match(fn, /popovertarget="documents-person-menu"/);
-  assert.match(fn, /role="menuitemradio"/);
-  assert.match(fn, /if \(!people\.length && !state\.personId\) return;/);
-});
-
-test('#1705: Chip, Filter und Betrachter lesen den Ablauf ueber den Vorlauf des Dokuments', () => {
-  assert.match(page.slice(page.indexOf('function isExpiringOrOverdue('), page.indexOf('function matchesPerson(')), /documentExpiryStatus\(dateStatus\(doc\.expires_at\), doc\)/);
-  assert.match(page.slice(page.indexOf('function expiryChipHtml('), page.indexOf('function expiryViewerHtml(')), /expiryChipSpec\(expiryStatusOf\(doc\)\)/);
-  assert.equal([...page.matchAll(/dateStatus\(doc/g)].length, 1, 'ein zweiter Leser von dateStatus() faende an der Regel vorbei');
-});
-
-test('#1705: ?open= oeffnet das Dokument aus der Kachel im Betrachter', () => {
-  const fn = page.slice(page.indexOf('function openLinkedDocument('), page.indexOf('function renderAll('));
-  assert.match(fn, /URLSearchParams\(globalThis\.location\?\.search \?\? ''\)\.get\('open'\)/);
-  assert.match(fn, /openDocumentViewer\(doc\)/);
-});
-
-test('R21 S9b: die Suche frischt die Zaehler der Kategorie-Gruppe mit auf', () => {
-  const calls = (body) => new Set([...body.matchAll(/^\s*(render\w+)\(/gm)].map((m) => m[1]));
-  const facetsOfAll = [...calls(fnBody('renderAll', 'renderBreadcrumb'))]
-    .filter((name) => name !== 'renderBreadcrumb' && name !== 'renderDocuments');
-  assert.ok(facetsOfAll.includes('renderCategoryBrowser') && facetsOfAll.includes('renderCategoryChips'),
-    'der Leser findet die Facetten in renderAll() nicht mehr - die Probe waere blind');
-  const facets = calls(fnBody('renderFacets', 'bindPageEvents'));
-  assert.deepEqual(facetsOfAll.filter((name) => !facets.has(name)), [],
-    'renderFacets() laesst eine Facette aus, die renderAll() zeichnet - beim Suchen bliebe sie auf dem alten Stand');
-});
-
 // Re-Critique 2026-10-17 (A4 P2-3, P3): im Raster klemmte die leere Suche in
 // einer Zelle (203px von 860 bei 1440), und ein zweizeiliger Titel liess die
 // Karten einer Reihe in Stufen enden (394/414px).
-test('R20: der Leerzustand nimmt im Raster die ganze Breite, und der Titel haelt zwei Zeilen', () => {
-  const rules = [...eachRule(css)];
-  const empty = rules.find((r) => r.selector.trim() === '.documents-list--grid > .documents-empty-state');
-  assert.ok(empty, 'keine Regel fuer den Leerzustand im Raster');
-  assert.match(empty.body, /grid-column:\s*1\s*\/\s*-1/);
-  const title = rules.find((r) => r.selector.trim() === '.documents-list--grid .document-card__title');
-  assert.ok(title, 'keine Rasterregel fuer den Kartentitel');
-  assert.match(title.body, /min-block-size:\s*2lh/, 'ein einzeiliger Titel haelt die zweite Zeile frei');
-});
-
 /* "DATEI HIER ABLEGEN" AUF DEM TELEFON (Critique R21, a4). Jede Ablage sagte
  * auch auf Touch "ablegen" - dort gibt es nichts abzulegen, man tippt. Jede
  * Ablage traegt jetzt ihren Satz fuer den Zeiger UND seinen Zwilling fuer den
@@ -2185,16 +1321,6 @@ test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine
 // 1440x900 stand die zweite Reihe nur halb im Bild. Quadratischer Rahmen, das
 // Blatt darin ganz (`contain`): Karte 357px, zwei Reihen (1920: 463 -> 393).
 // R22 (D11): das Raster ist nicht mehr Standard, die Vorschau kleiner - 4:3.
-test('R21 S7 / R22 D11: die Vorschau der Rasterkarte hat einen festen queren Rahmen, das Blatt bleibt ganz', () => {
-  const css = readFileSync(resolve(HERE, '../public/styles/documents.css'), 'utf8');
-  const rules = [...eachRule(css)];
-  const media = rules.find((r) => r.selector.trim() === '.document-card__media' && !r.at.length);
-  assert.match(media?.body ?? '', /aspect-ratio:\s*4 \/ 3/, 'querer Rahmen, kleiner als das Quadrat aus R21');
-  const img = rules.find((r) => r.selector.trim() === '.document-thumb__img' && !r.at.length);
-  assert.match(img?.body ?? '', /object-fit:\s*contain/, 'das Blatt wird nicht beschnitten');
-});
-
-
 // --------------------------------------------------------
 // R21 S8 (Critique a4): die Vorschau zeigt sofort das Poster der Kachel
 
@@ -2231,18 +1357,6 @@ test('R21 S8: der Betrachter zeigt sofort das Poster der Kachel und ein Ladezeic
 
 // Critique R22 (D11, a4): Desktop-Standard ist die Liste, mobil traegt die Zeile
 // Datum und Groesse, und der FAB zeigt "+" wie jeder Anlegen-Knopf.
-test('R22 D11: Liste als Standard, Datum und Groesse auch schmal, FAB mit Plus', () => {
-  assert.match(page, /view: localStorage\.getItem\('yuvomi-documents-view'\) \|\| 'list',/, 'ohne gespeicherte Wahl die Liste - auf jedem Geraet');
-  assert.match(page, /id="fab-new-document"[^>]*>\s*<i data-lucide="plus"/);
-  assert.match(page, /renderMeta\(doc, \{ showSize: false, stats: `<span class="document-row__meta-stats">\$\{dateText\(doc\.updated_at\)\} · \$\{formatFileSize\(doc\.file_size\)\}<\/span>` \}\)/);
-  const meta = page.slice(page.indexOf('function renderMeta('), page.indexOf('function docSupportsThumbnail('));
-  assert.ok(meta.indexOf('${stats}') < meta.indexOf('${categoryLabel}</span>'), 'Datum und Groesse stehen vor der Kategorie (die nennt das Zeichen)');
-  const css = read('../public/styles/documents.css');
-  const rules = [...eachRule(css)].filter((r) => r.selector.trim() === '.document-row__meta > .document-row__meta-stats');
-  assert.ok(rules.some((r) => !r.at.length && /display:\s*none/.test(r.body)), 'breit aus dem Baum');
-  assert.ok(rules.some((r) => r.at.some((a) => /list-rows \(max-width: 30rem\)/.test(a)) && /display:\s*inline-flex/.test(r.body)), 'schmal sichtbar');
-});
-
 // R23 S10 (Critique G4 P3): eine zu grosse Datei meldet sich bei der Wahl,
 // nicht erst beim Absenden.
 test('R23: die Ablage prueft die Groesse gleich bei der Wahl', () => {

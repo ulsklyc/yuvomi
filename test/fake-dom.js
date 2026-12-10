@@ -128,7 +128,7 @@ export function parseCompound(compound) {
   if (cached) return cached;
   /** @type {SelectorPart[]} */
   const parts = [];
-  const re = /(\*|[a-zA-Z][\w-]*)|\.((?:\\.|[\w-])+)|#([\w-]+)|\[([^\]=~|^$*\s]+)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+)))?\s*\]|::?([\w-]+)(?:\(((?:[^()]|\([^()]*\))*)\))?/g;
+  const re = /(\*|[a-zA-Z][\w-]*)|\.((?:\\.|[\w-])+)|#([\w-]+)|\[([^\]=~|^$*\s]+)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+)))?\s*\]|::?([\w-]+)(?:\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\))?/g;
   for (const m of compound.matchAll(re)) {
     if (m[1]) parts.push({ type: 'tag', name: m[1].toLowerCase() });
     else if (m[2]) parts.push({ type: 'class', name: m[2].replace(/\\(.)/g, '$1') });
