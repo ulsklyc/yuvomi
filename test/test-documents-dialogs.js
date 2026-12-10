@@ -872,16 +872,20 @@ test('Betrachter: das Poster der Kachel steht sofort da - beim Bild und auf der 
   };
   const image = documentRow({ id: 1, mime_type: 'image/jpeg', original_name: 'a.jpg' });
   await withDocuments({ documents: [image] }, async (page) => {
+    // Der Stub sitzt im Modulzustand: auch eine gescheiterte Pruefung gibt ihn zurueck.
     let undo = await thumbs('data:image/png;base64,AA');
-    let { panel } = await openViewer(page);
-    const stage = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__stage'));
-    assert.equal(stage.querySelector('.document-viewer__poster')?.getAttribute('src'), 'data:image/png;base64,AA');
-    assert.equal(stage.querySelector('.document-viewer__poster')?.getAttribute('aria-hidden'), 'true');
-    undo();
-    undo = await thumbs('blob:http://localhost/x');
-    ({ panel } = await openViewer(page));
-    assert.equal(panel.querySelector('.document-viewer__stage .document-viewer__poster'), null, 'nur ein gerastertes Bild ist ein Poster');
-    undo();
+    try {
+      let { panel } = await openViewer(page);
+      const stage = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__stage'));
+      assert.equal(stage.querySelector('.document-viewer__poster')?.getAttribute('src'), 'data:image/png;base64,AA');
+      assert.equal(stage.querySelector('.document-viewer__poster')?.getAttribute('aria-hidden'), 'true');
+      undo();
+      undo = await thumbs('blob:http://localhost/x');
+      ({ panel } = await openViewer(page));
+      assert.equal(panel.querySelector('.document-viewer__stage .document-viewer__poster'), null, 'nur ein gerastertes Bild ist ein Poster');
+    } finally {
+      undo();
+    }
   });
   const pdfjs = {
     getDocument: () => ({
@@ -900,13 +904,16 @@ test('Betrachter: das Poster der Kachel steht sofort da - beim Bild und auf der 
   };
   await withDocuments({ globals: { navigator: { pdfViewerEnabled: false } }, hooks: { __pdfjs: pdfjs } }, async (page) => {
     const undo = await thumbs('data:image/png;base64,PP');
-    await page.tap('[data-action="view"][data-id="1"]');
-    assert.match(page.opened.at(-1).content, /document-viewer__poster--page" src="data:image\/png;base64,PP"/, 'die erste Seite steht als Poster da');
-    const { panel } = page.openDialog();
-    for (let i = 0; i < 10 && !panel.querySelector('.document-viewer__pdf-page'); i += 1) await settle(20);
-    const first = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__pdf-page[data-page="1"]'));
-    assert.equal(first.querySelector('.document-viewer__poster--page')?.getAttribute('src'), 'data:image/png;base64,PP', 'das Poster zieht in den Platz der ersten Seite');
-    undo();
+    try {
+      await page.tap('[data-action="view"][data-id="1"]');
+      assert.match(page.opened.at(-1).content, /document-viewer__poster--page" src="data:image\/png;base64,PP"/, 'die erste Seite steht als Poster da');
+      const { panel } = page.openDialog();
+      for (let i = 0; i < 10 && !panel.querySelector('.document-viewer__pdf-page'); i += 1) await settle(20);
+      const first = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__pdf-page[data-page="1"]'));
+      assert.equal(first.querySelector('.document-viewer__poster--page')?.getAttribute('src'), 'data:image/png;base64,PP', 'das Poster zieht in den Platz der ersten Seite');
+    } finally {
+      undo();
+    }
   });
 });
 
@@ -1174,17 +1181,22 @@ test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Br
     const { docState } = await import('../public/pages/documents/state.ts');
     /** @type {Map<number, string>} */
     const memory = new Map();
+    const real = /** @type {any} */ (docState)._thumbs;
     /** @type {any} */ (docState)._thumbs = {
       peek: (/** @type {{ id: number }} */ d) => memory.get(d.id),
       load: async (/** @type {{ id: number }} */ d) => { memory.set(d.id, url); return url; },
       cancel() {},
     };
-    await page.tap('.documents-view-toggle__btn[data-view="grid"]');
-    await settle(20);
-    const slot = /** @type {FakeEl} */ (page.container.querySelector('[data-local-thumb]'));
-    assert.equal(/** @type {any} */ (slot.querySelector('.document-thumb__img'))?.src, url, 'die Vorschau steht in der Karte');
-    const stored = [...page.stage.localStore.map.values(), ...page.stage.sessionStore.map.values()];
-    assert.equal(stored.some((v) => String(v).includes('data:image')), false, 'kein Bild im local- oder sessionStorage');
-    assert.deepEqual(touched, [], 'weder IndexedDB noch Cache Storage');
+    try {
+      await page.tap('.documents-view-toggle__btn[data-view="grid"]');
+      await settle(20);
+      const slot = /** @type {FakeEl} */ (page.container.querySelector('[data-local-thumb]'));
+      assert.equal(/** @type {any} */ (slot.querySelector('.document-thumb__img'))?.src, url, 'die Vorschau steht in der Karte');
+      const stored = [...page.stage.localStore.map.values(), ...page.stage.sessionStore.map.values()];
+      assert.equal(stored.some((v) => String(v).includes('data:image')), false, 'kein Bild im local- oder sessionStorage');
+      assert.deepEqual(touched, [], 'weder IndexedDB noch Cache Storage');
+    } finally {
+      /** @type {any} */ (docState)._thumbs = real;
+    }
   });
 });
