@@ -19,13 +19,13 @@ import { openMealModal } from '../dialogs/meal.ts';
 import { clearRecipeDropTargets, revealToday } from './week-grid.ts';
 
 /** Rezept aus der Spalte in den Dialog "Mahlzeit hinzufuegen" (Klick/Enter). */
-export function planRecipeFromRail(recipeId) {
+export function planRecipeFromRail(recipeId: string | number | undefined) {
   if (readOnly()) return;
   const recipe = state.recipes.find((r) => r.id === Number(recipeId));
   if (!recipe) return;
   const { date, mealType } = railRecipeTarget({
     recipe,
-    weekStart: state.currentWeek,
+    weekStart: state.currentWeek!,
     today: todayKey(),
     hour: nowFields()?.hour ?? 12,
     visibleMealTypes: state.visibleMealTypes,
@@ -59,9 +59,9 @@ export function wireRailToggle() {
     revealToday(mealsState._container!.querySelector('#week-grid'));
     return;
   }
-  const toolbar = mealsState._container!.querySelector('.meals-toolbar');
+  const toolbar = mealsState._container!.querySelector('.meals-toolbar')!;
 
-  const apply = (hidden) => {
+  const apply = (hidden: boolean) => {
     layout.classList.toggle('meals-layout--rail-hidden', hidden);
     syncPopoverMenuItem(toolbar, 'toggle-rail', !hidden);
   };
@@ -200,7 +200,7 @@ export function renderRecipeSidebar() {
     if (recipe.source !== 'native') {
       const sourceBadgeEl = document.createElement('span');
       sourceBadgeEl.className = `source-badge source-badge--${recipe.source}`;
-      sourceBadgeEl.textContent = t(`recipes.source${recipe.source[0].toUpperCase()}${recipe.source.slice(1)}`);
+      sourceBadgeEl.textContent = t(`recipes.source${recipe.source![0].toUpperCase()}${recipe.source!.slice(1)}`);
       if (recipe.provider_account_name) sourceBadgeEl.title = recipe.provider_account_name;
       open.appendChild(sourceBadgeEl);
     }
@@ -245,26 +245,26 @@ export function renderRecipeSidebar() {
 }
 
 export function wireRecipeSidebar() {
-  const sidebar = mealsState._container!.querySelector('#recipe-sidebar');
+  const sidebar = mealsState._container!.querySelector<HTMLElement>('#recipe-sidebar');
   if (!sidebar || sidebar.dataset.eventsWired) return;
   sidebar.dataset.eventsWired = 'true';
 
   sidebar.addEventListener('dragstart', (e) => {
-    const card = e.target.closest('.recipe-sidebar__card');
+    const card = (e.target as Element).closest<HTMLElement>('.recipe-sidebar__card');
     if (!card) return;
     mealsState._dragRecipeId = Number(card.dataset.recipeId);
     card.classList.add('recipe-sidebar__card--dragging');
-    e.dataTransfer.effectAllowed = 'copy';
-    e.dataTransfer.setData('text/plain', card.dataset.recipeId);
+    e.dataTransfer!.effectAllowed = 'copy';
+    e.dataTransfer!.setData('text/plain', card.dataset.recipeId!);
   });
 
   sidebar.addEventListener('click', (e) => {
-    const open = e.target.closest('[data-action="plan-recipe"]');
+    const open = (e.target as Element).closest<HTMLElement>('[data-action="plan-recipe"]');
     if (open) planRecipeFromRail(open.dataset.recipeId);
   });
 
   sidebar.addEventListener('dragend', (e) => {
-    e.target.closest('.recipe-sidebar__card')?.classList.remove('recipe-sidebar__card--dragging');
+    (e.target as Element).closest('.recipe-sidebar__card')?.classList.remove('recipe-sidebar__card--dragging');
     mealsState._dragRecipeId = null;
     clearRecipeDropTargets();
   });

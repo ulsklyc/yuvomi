@@ -24,8 +24,9 @@ import { refreshCookPicker, showCookForScope, wireCookPicker } from './meal-cook
 import { buildModalContent, recipeIngredientsOf, recipeIngredientsToRows, wireMealTypeChips } from './meal-form.ts';
 import { closeModal, collectModalIngredients, saveModal } from './meal-save.ts';
 import { openMealReadModal } from './meal-read.ts';
+import type { MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
-export function openMealModal(opts) {
+export function openMealModal(opts: MealModalOptions) {
   // Der Riegel steht VOR jeder Vorbereitung, und er steht HIER, weil FAB,
   // Tagesknopf, leerer Platz, Leerzustand, Rezept-Spalte und Karte alle diesen
   // Weg nehmen: bei `read` geht fuer eine Mahlzeit die Leseansicht auf, und
@@ -65,14 +66,14 @@ export function openMealModal(opts) {
       const recipeSelect = panel.querySelector('#modal-recipe-id');
       const servingsSlot = panel.querySelector('#modal-servings-slot');
       const saveAsRecipeBtn = panel.querySelector('#modal-save-as-recipe');
-      let currentAppliedRecipe = null;
+      let currentAppliedRecipe: Recipe | null = null;
 
       // Die Zeilen aus dem angewandten Rezept, umgerechnet mit dem Faktor des
       // Portionen-Steppers (R24, E12; vorher ein Zahlenfeld mit Schritt 0,1).
-      const fillRowsFromRecipe = (recipe, factor) => {
+      const fillRowsFromRecipe = (recipe: Recipe, factor: number) => {
         ingList.replaceChildren();
         ingList.insertAdjacentHTML('beforeend', (recipe.ingredients || [])
-          .map((ing) => ingredientRowHTML({
+          .map((ing: MealIngredient) => ingredientRowHTML({
             name: ing.name,
             quantity: scaleQuantityText(ing.quantity ?? '', factor),
             category: ing.category ?? DEFAULT_CATEGORY_NAME,
@@ -85,7 +86,7 @@ export function openMealModal(opts) {
       // Der Stepper steht nur, solange ein Rezept die Zeilen gefuellt hat -
       // sonst gaebe es nichts umzurechnen, und ein Feld ohne Wirkung waere
       // genau das, was das Faktorfeld war.
-      const showServings = (recipe) => {
+      const showServings = (recipe: Recipe | null | undefined) => {
         if (!servingsSlot) return;
         servingsSlot.replaceChildren();
         servingsSlot.hidden = !recipe;
@@ -97,12 +98,12 @@ export function openMealModal(opts) {
         if (window.lucide) lucide.createIcons({ el: servingsSlot });
       };
       if (servingsSlot) {
-        wireServingsSteppers(servingsSlot, (_stepper, _value, factor) => {
+        wireServingsSteppers(servingsSlot, (_stepper: unknown, _value: unknown, factor: number) => {
           if (currentAppliedRecipe) fillRowsFromRecipe(currentAppliedRecipe, factor);
         });
       }
 
-      const applyRecipe = (recipeId) => {
+      const applyRecipe = (recipeId: string | number) => {
         const id = Number(recipeId);
         if (!id) {
           currentAppliedRecipe = null;
@@ -135,7 +136,7 @@ export function openMealModal(opts) {
 
       // Namensfeld als Combobox (Re-Kritik 2026-09-28, A4 P1-1): ein
       // Rezepttreffer geht denselben Weg wie die Rezeptauswahl darunter.
-      const chooseRecipe = (id) => {
+      const chooseRecipe = (id: number) => {
         if (recipeSelect) recipeSelect.value = String(id);
         applyRecipe(id);
       };
@@ -189,12 +190,12 @@ export function openMealModal(opts) {
         const row = tmp.firstElementChild;
         ingList.appendChild(row);
         if (window.lucide) lucide.createIcons({ el: ingList });
-        row.querySelector('input').focus();
+        row!.querySelector('input')!.focus();
       });
 
-      ingList.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-action="remove-ingredient"]');
-        if (btn) btn.closest('.ingredient-row').remove();
+      ingList.addEventListener('click', (e: MouseEvent) => {
+        const btn = (e.target as Element).closest('[data-action="remove-ingredient"]');
+        if (btn) btn.closest('.ingredient-row')!.remove();
       });
 
       // Einkaufslisten-Transfer. Ohne Liste steht hier statt des toten
@@ -288,12 +289,12 @@ export function openMealModal(opts) {
         // Die Frage parkt den Editor und gibt ihn zurueck: derselbe Dialog (#1997).
         const dialog = captureModalContext();
         let scope;
-        if (meal.recurrence_template_id) {
+        if (meal!.recurrence_template_id) {
           scope = await askOverModal(() => selectModal(...mealDeleteScopeQuestion()));
           if (scope === null || scope === undefined) return;
         }
         closeModal({ force: true, context: dialog });
-        deleteMeal(meal.id, { scope });
+        deleteMeal(meal!.id, { scope });
       });
       panel.querySelector('#modal-save').addEventListener('click', () => saveModal(panel));
       // Pflichtfelder melden sich beim Verlassen inline (geteiltes Muster).

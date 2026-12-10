@@ -13,17 +13,18 @@ import { ingredientRowHTML } from '/utils/ingredient-row.js';
 import { state } from '../state.ts';
 import { MEAL_TYPES, mealCategories } from '../common.ts';
 import { cookPickerHtml } from './meal-cook.ts';
+import type { Meal, MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
 /** Beschriftung des Zutaten-Aufklappers: "Zutaten · 6" (wie "Geplant · n" im Budget). */
 /* Die Mahlzeitart als Radiogruppe aus Chips (buildModalContent): Klick und
  * Pfeiltasten waehlen, das versteckte `#modal-type` haelt den Wert. Roving
  * tabindex wie beim Segment: EIN Tab-Halt, die Pfeile wandern. */
-export function wireMealTypeChips(panel) {
-  const group = panel.querySelector?.('#modal-type-chips');
-  const field = panel.querySelector?.('#modal-type');
+export function wireMealTypeChips(panel: HTMLElement) {
+  const group = panel.querySelector?.<HTMLElement>('#modal-type-chips');
+  const field = panel.querySelector?.<HTMLInputElement>('#modal-type');
   if (!group || !field) return;
-  const chips = () => [...group.querySelectorAll('[data-meal-type]')];
-  const select = (chip, { focus = false } = {}) => {
+  const chips = () => [...group.querySelectorAll<HTMLElement>('[data-meal-type]')];
+  const select = (chip: HTMLElement, { focus = false } = {}) => {
     for (const other of chips()) {
       const on = other === chip;
       other.setAttribute('aria-checked', String(on));
@@ -31,20 +32,20 @@ export function wireMealTypeChips(panel) {
       other.classList.toggle('filter-chip--active', on);
     }
     if (field.value !== chip.dataset.mealType) {
-      field.value = chip.dataset.mealType;
+      field.value = chip.dataset.mealType!;
       field.dispatchEvent(new Event('change', { bubbles: true }));
     }
     if (focus) chip.focus();
   };
-  group.addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-meal-type]');
+  group.addEventListener('click', (e: MouseEvent) => {
+    const chip = (e.target as Element).closest<HTMLElement>('[data-meal-type]');
     if (chip) select(chip);
   });
-  group.addEventListener('keydown', (e) => {
+  group.addEventListener('keydown', (e: KeyboardEvent) => {
     const list = chips();
-    const i = list.indexOf(document.activeElement);
+    const i = list.indexOf(document.activeElement as HTMLElement);
     if (i < 0) return;
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    const step = ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 } as Record<string, number>)[e.key];
     if (!step) return;
     e.preventDefault();
     const dir = getComputedStyle(group).direction === 'rtl' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') ? -step : step;
@@ -56,7 +57,7 @@ export function wireMealTypeChips(panel) {
  * Die Zutaten, die fuer eine Mahlzeit aus dem REZEPT gelten: nur solange sie
  * keine eigenen hat (dieselbe Regel wie der Server, mealPlanSource).
  */
-export function recipeIngredientsOf(meal) {
+export function recipeIngredientsOf(meal: Meal | null | undefined): MealIngredient[] {
   if (!meal?.recipe_id || meal.ingredients?.length) return [];
   const recipe = state.recipes.find((r) => r.id === meal.recipe_id);
   return Array.isArray(recipe?.ingredients) ? recipe.ingredients : [];
@@ -67,9 +68,9 @@ export function recipeIngredientsOf(meal) {
  * beim Tipp auf "Anpassen" und wenn ein anderes Rezept gewaehlt wird (das
  * die Zeilen ohnehin neu fuellt).
  */
-export function recipeIngredientsToRows(panel, ingredients = null) {
+export function recipeIngredientsToRows(panel: HTMLElement, ingredients: MealIngredient[] | null = null) {
   const block = panel.querySelector('#meal-recipe-ingredients');
-  const own = panel.querySelector('#meal-own-ingredients');
+  const own = panel.querySelector<HTMLElement>('#meal-own-ingredients');
   // Nur solange die Leseliste steht (die eigenen Zeilen verborgen sind).
   if (!block || !own || own.hidden !== true) return;
   const list = own.querySelector('#ingredient-list');
@@ -92,7 +93,7 @@ export function recipeIngredientsToRows(panel, ingredients = null) {
   block.prepend(label);
 }
 
-export function buildModalContent({ mode, date, mealType, meal, recipeId = null }) {
+export function buildModalContent({ mode, date, mealType, meal, recipeId = null }: MealModalOptions | { mode: 'create'; date?: string; mealType?: string; meal?: undefined; recipeId?: number | null }) {
   const isEdit   = mode === 'edit';
   const isRecurring = isEdit && meal.recurrence_template_id;
   // MAHLZEITART ALS CHIPS WIE IM REZEPT-DIALOG (Critique 2026-10-16, D4).
@@ -126,7 +127,7 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
   const canTransfer = hasIngOpen && mayTransferMealToShopping(meal.id);
 
   const chosenRecipeId = isEdit ? meal.recipe_id : recipeId;
-  const recipeOptionHtml = (r) => `<option value="${r.id}" ${chosenRecipeId === r.id ? 'selected' : ''}>${esc(r.title)}</option>`;
+  const recipeOptionHtml = (r: Recipe) => `<option value="${r.id}" ${chosenRecipeId === r.id ? 'selected' : ''}>${esc(r.title)}</option>`;
   // Optgroups nur, sobald gespiegelte Rezepte wirklich vorkommen: ohne Mirror-
   // Account bleibt die flache Liste von vorher unverändert (kein UI-Rauschen).
   const hasMirroredRecipes = state.recipes.some((r) => r.source !== 'native');
@@ -135,7 +136,7 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
     ? [
       `<option value="">${t('meals.savedRecipePlaceholder')}</option>`,
       `<optgroup label="${esc(t('recipes.sourceNative'))}">${state.recipes.filter((r) => r.source === 'native').map(recipeOptionHtml).join('')}</optgroup>`,
-      ...mirroredSources.map((s) => `<optgroup label="${esc(t(`recipes.source${s[0].toUpperCase()}${s.slice(1)}`))}">${state.recipes.filter((r) => r.source === s).map(recipeOptionHtml).join('')}</optgroup>`),
+      ...mirroredSources.map((s) => `<optgroup label="${esc(t(`recipes.source${s![0].toUpperCase()}${s!.slice(1)}`))}">${state.recipes.filter((r) => r.source === s).map(recipeOptionHtml).join('')}</optgroup>`),
     ].join('')
     : [
       `<option value="">${t('meals.savedRecipePlaceholder')}</option>`,

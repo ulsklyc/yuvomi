@@ -39,7 +39,7 @@ export function emptyWeekOptions() {
       icon: 'plus',
       onClick: () => openMealModal({
         mode: 'create',
-        date: state.currentWeek,
+        date: state.currentWeek!,
         mealType: state.visibleMealTypes[0] ?? 'lunch',
       }),
     },

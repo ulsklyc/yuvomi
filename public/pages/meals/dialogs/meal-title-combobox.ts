@@ -9,6 +9,9 @@ import { t } from '/i18n.js';
 import { state } from '../state.ts';
 import { mealTitleSuggestions } from '../plan-model.ts';
 
+/** One suggestion of the name field (mealTitleSuggestions). */
+type TitleSuggestion = ReturnType<typeof mealTitleSuggestions>[number];
+
 /**
  * Das Namensfeld als ARIA-1.2-Combobox mit Liste.
  *
@@ -20,17 +23,17 @@ import { mealTitleSuggestions } from '../plan-model.ts';
  * Rezepttreffer ruft `onRecipe` - der Dialog setzt dann Rezept, Zutaten und
  * `recipe_id` wie die Rezeptauswahl darunter.
  */
-export function wireMealTitleCombobox(panel, { onRecipe } = {}) {
-  const input = panel.querySelector('#modal-title');
-  const box = panel.querySelector('#modal-autocomplete');
+export function wireMealTitleCombobox(panel: HTMLElement, { onRecipe }: { onRecipe?: (recipeId: number) => void } = {}) {
+  const input = panel.querySelector<HTMLInputElement>('#modal-title');
+  const box = panel.querySelector<HTMLElement>('#modal-autocomplete');
   if (!input || !box) return;
-  let items = [];
+  let items: TitleSuggestion[] = [];
   let active = -1;
-  let timer;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let seq = 0;
-  const optionId = (i) => `modal-autocomplete-opt-${i}`;
+  const optionId = (i: number) => `modal-autocomplete-opt-${i}`;
 
-  const setActive = (index) => {
+  const setActive = (index: number) => {
     active = index;
     [...box.children].forEach((el, i) => {
       el.classList.toggle('meal-modal__autocomplete-item--active', i === index);
@@ -44,7 +47,7 @@ export function wireMealTitleCombobox(panel, { onRecipe } = {}) {
     input.setAttribute('aria-expanded', 'false');
     setActive(-1);
   };
-  const show = (list) => {
+  const show = (list: TitleSuggestion[]) => {
     items = list;
     box.replaceChildren(...list.map((s, i) => {
       const option = document.createElement('div');
@@ -70,7 +73,7 @@ export function wireMealTitleCombobox(panel, { onRecipe } = {}) {
     input.setAttribute('aria-expanded', 'true');
     setActive(-1);
   };
-  const pick = (index) => {
+  const pick = (index: number) => {
     const s = items[index];
     if (!s) return;
     input.value = s.title;
@@ -95,7 +98,7 @@ export function wireMealTitleCombobox(panel, { onRecipe } = {}) {
     }, 200);
   });
 
-  input.addEventListener('keydown', (e) => {
+  input.addEventListener('keydown', (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       if (box.hidden) return;
       // Die Liste schliessen, nicht den Dialog darum.
@@ -119,8 +122,8 @@ export function wireMealTitleCombobox(panel, { onRecipe } = {}) {
 
   // mousedown statt click: sonst nimmt der Blur des Feldes die Liste weg,
   // bevor der Klick ankommt. preventDefault haelt den Fokus im Feld.
-  box.addEventListener('mousedown', (e) => {
-    const option = e.target.closest?.('.meal-modal__autocomplete-item');
+  box.addEventListener('mousedown', (e: MouseEvent) => {
+    const option = (e.target as Element).closest?.<HTMLElement>('.meal-modal__autocomplete-item');
     if (!option) return;
     e.preventDefault();
     pick(Number(option.dataset.index));
