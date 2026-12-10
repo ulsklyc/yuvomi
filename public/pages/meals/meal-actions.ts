@@ -14,8 +14,17 @@ import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { state, mealsState, mealsHooks } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadWeek } from './data.ts';
+import type { Meal, Recipe } from './types.ts';
 
-export async function addRecipeToSlot(recipe, date, mealType, { replaceMeals = [] } = {}) {
+/** The moves of one meal card under way: what the server last confirmed, and the queue. */
+interface MealMoves {
+  confirmed: { date: string; meal_type: string } | null;
+  tail: Promise<unknown>;
+  latest: number;
+  pending: number;
+}
+
+export async function addRecipeToSlot(recipe: Recipe, date: string, mealType: string, { replaceMeals = [] }: { replaceMeals?: Meal[] } = {}) {
   if (readOnly()) return;
   try {
     const payload = mealPayloadFromRecipe(recipe, date, mealType);
@@ -56,9 +65,14 @@ export async function addRecipeToSlot(recipe, date, mealType, { replaceMeals = [
  * @param {string} targetType
  * @param {{ rerender?: () => void }} [opts]  nur fuer Tests
  */
-const _mealMoves = new Map(); // mealId -> { confirmed, tail, latest, pending }
+const _mealMoves = new Map<number, MealMoves>(); // mealId -> { confirmed, tail, latest, pending }
 
-export async function moveMeal(mealId, targetDate, targetType, { rerender = mealsHooks.renderWeekGrid } = {}) {
+export async function moveMeal(
+  mealId: number,
+  targetDate: string,
+  targetType: string,
+  { rerender = mealsHooks.renderWeekGrid! }: { rerender?: () => void } = {},
+) {
   // Zweite Linie hinter der fehlenden Verdrahtung (wireGrid): der Zug ist
   // optimistisch - ohne diesen Riegel spraenge die Karte um und nach dem 403
   // zurueck.
@@ -124,7 +138,7 @@ export function mealDeleteScopeQuestion() {
  * (der Editor fragt ihn ueber sich selbst, bevor er schliesst); ohne ihn
  * fragt die Funktion selbst.
  */
-export async function deleteMeal(mealId, { scope } = {}) {
+export async function deleteMeal(mealId: number, { scope }: { scope?: string } = {}) {
   // Vor der Serienfrage und vor dem Ausblenden der Karte: sonst verschwaende
   // sie, und das Rueckgaengig-Fenster endete im 403.
   if (readOnly()) return;
@@ -156,7 +170,7 @@ export async function deleteMeal(mealId, { scope } = {}) {
     // choice === 'single' → weiter mit der Undo-Löschung unten
   }
 
-  const itemEl = mealsState._container.querySelector(`.meal-card[data-meal-id="${mealId}"]`);
+  const itemEl = mealsState._container!.querySelector<HTMLElement>(`.meal-card[data-meal-id="${mealId}"]`);
   if (itemEl) itemEl.style.display = 'none';
 
   scheduleUndoableDelete({
@@ -178,7 +192,7 @@ export async function deleteMeal(mealId, { scope } = {}) {
 // Zutaten → Einkaufsliste (Quick-Transfer vom Slot aus)
 // --------------------------------------------------------
 
-export async function transferMeal(mealId, btn) {
+export async function transferMeal(mealId: number, btn: HTMLButtonElement | null) {
   // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js): der
   // Knopf fehlt ohne beide Rechte, und der Handler loest den Aufruf dann auch
   // nicht aus.

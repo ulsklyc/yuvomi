@@ -35,13 +35,13 @@ export function openRandomizeModal() {
     onSave(panel) {
       const replaceBox = panel.querySelector('#meal-randomize-replace');
       const preview = panel.querySelector('#meal-randomize-preview');
-      const runBtn = panel.querySelector<HTMLButtonElement>('#meal-randomize-run');
+      const runBtn = panel.querySelector('#meal-randomize-run');
 
       // Rein clientseitig: buildRandomMealAssignments rechnet auf dem bereits
       // geladenen Wochen- und Rezeptbestand, kostet also keinen Roundtrip.
       const updatePreview = () => {
         const plan = buildRandomMealAssignments({
-          weekStart: state.currentWeek,
+          weekStart: state.currentWeek!,
           visibleMealTypes: state.visibleMealTypes,
           meals: state.meals,
           recipes: state.recipes,
@@ -77,7 +77,7 @@ export async function runRandomize(panel: HTMLElement) {
   const replaceExisting = Boolean(panel.querySelector<HTMLInputElement>('#meal-randomize-replace')?.checked);
   const runBtn = panel.querySelector<HTMLButtonElement>('#meal-randomize-run')!;
   const plan = buildRandomMealAssignments({
-    weekStart: state.currentWeek,
+    weekStart: state.currentWeek!,
     visibleMealTypes: state.visibleMealTypes,
     meals: state.meals,
     recipes: state.recipes,
