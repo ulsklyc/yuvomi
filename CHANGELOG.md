@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The pantry has a wider overview with combined status and storage-location filters.**
+  Products stay grouped by category, with two columns where space allows. Status chips keep
+  their positions and counts, and storage locations can be searched in a filter panel that
+  opens as a sheet on phones. A fresh visit starts at All, and deleting the last match keeps
+  its filter selected with an empty-result message and Undo. Empty categories disappear,
+  while saved products stay available under Out of stock with a prefilled Restock action.
+  Short best-before dates omit the trailing dot, and landscape filters use less space.
+
 ### Fixed
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
   you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
