@@ -25,7 +25,13 @@ import { emptyWeekOptions, onGridClick, renderWeekGrid, revealToday, wireGrid } 
 import { planRecipeFromRail, renderRecipeSidebar, wireRailToggle, wireRecipeSidebar } from './views/recipe-rail.ts';
 import { mealsLayoutHtml, mealsToolsMenuHtml } from './views/frame.ts';
 
-export const __test = {
+/**
+ * Loosely typed on purpose: the suites hand in hand-built stand-ins for panels, events and
+ * rows, which the parts' own types (stage B) do not describe. Before the typing every
+ * parameter here was an implicit `any`, so this keeps the tests where they were. The pure
+ * plan helper keeps its type: the suites read its result.
+ */
+export const __test: Record<string, any> & { buildRandomMealAssignments: typeof buildRandomMealAssignments } = {
   buildRandomMealAssignments,
   // Verschieben per Ziehen (R16): optimistisch, mit Ruecksprung und Meldung.
   moveMeal,

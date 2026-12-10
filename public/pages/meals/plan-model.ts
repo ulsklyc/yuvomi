@@ -93,7 +93,7 @@ export function mealTitleSuggestions(
 }
 
 export function buildRandomMealAssignments({ weekStart, visibleMealTypes, meals, recipes, replaceExisting = false, pick = Math.random }: {
-  weekStart: string; visibleMealTypes: string[]; meals: (PlannedSlot & Pick<Meal, 'id'>)[]; recipes: Recipe[];
+  weekStart: string; visibleMealTypes: string[]; meals: (PlannedSlot & Pick<Meal, 'id'> & Partial<Meal>)[]; recipes: Recipe[];
   replaceExisting?: boolean; pick?: () => number;
 }) {
   const assignments: { date: string; mealType: string; recipe: Recipe; payload: ReturnType<typeof mealPayloadFromRecipe> }[] = [];

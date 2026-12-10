@@ -319,7 +319,7 @@ export function mealsSource() {
 
 /** The parts of the meals page in the order their code stood in meals.js; see mealsSource(). */
 const MEALS_PART_ORDER = [
-  'common.ts', 'state.ts', 'access.ts', 'common.ts#getWeekStartOf', 'plan-model.ts', 'views/recipe-rail.ts',
+  'common.ts', 'state.ts', 'types.ts', 'access.ts', 'common.ts#getWeekStartOf', 'plan-model.ts', 'views/recipe-rail.ts',
   'plan-model.ts#mealTitleSuggestions', 'dialogs/meal-title-combobox.ts', 'views/week-nav.ts', 'common.ts#isToday',
   'plan-model.ts#buildRandomMealAssignments', 'data.ts', 'cook.ts', 'data.ts#loadPreferences', 'views/week-nav.ts#weekNavHtml',
   'views/frame.ts', 'views/week-nav.ts#startWeek', 'index.ts', 'views/recipe-rail.ts#RAIL_STORAGE_KEY',
