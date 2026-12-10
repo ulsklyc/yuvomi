@@ -450,6 +450,9 @@ export class FakeElement {
   set hidden(v) { this.toggleAttribute('hidden', Boolean(v)); }
   get disabled() { return this.hasAttribute('disabled'); }
   set disabled(v) { this.toggleAttribute('disabled', Boolean(v)); }
+  // Wie Chromium am Datei-Input: die Ordnerwahl als gespiegeltes Attribut (`'webkitdirectory' in input`).
+  get webkitdirectory() { return this.hasAttribute('webkitdirectory'); }
+  set webkitdirectory(v) { this.toggleAttribute('webkitdirectory', Boolean(v)); }
   get checked() { return this.hasAttribute('checked'); }
   set checked(v) { this.toggleAttribute('checked', Boolean(v)); }
   get href() { return this.getAttribute('href') ?? ''; }
@@ -466,7 +469,11 @@ export class FakeElement {
     }
     return this.getAttribute('value') ?? '';
   }
-  set value(v) { this.setAttribute('value', v); }
+  set value(v) {
+    // Wie im Browser: ein leerer Wert leert die Auswahl eines Datei-Inputs.
+    if (this.tag === 'input' && this.getAttribute('type') === 'file' && String(v ?? '') === '') /** @type {any} */ (this).files = [];
+    this.setAttribute('value', v);
+  }
   get tabIndex() { return Number(this.getAttribute('tabindex') ?? -1); }
   set tabIndex(v) { this.setAttribute('tabindex', v); }
   /** @returns {string} */

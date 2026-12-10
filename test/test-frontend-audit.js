@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, documentsSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -7072,7 +7072,7 @@ test('responsive adaptation uses tablet space without crowding module toolbars',
   // Der Dokument-Kopf lehnt sich am kanonischen page-toolbar--wrap-Muster an
   // (Titel + Suche + Aktionen brechen bei Bedarf um), die Filter leben in einer
   // eigenen Zeile darunter — kein in die Kopfzeile gequetschter Filter-Block (#506).
-  const documentsPageSrc = documentsSource();
+  const documentsPageSrc = pageSource('documents');
   assert.match(documentsPageSrc, /class="page-toolbar page-toolbar--wrap(?: page-toolbar--title-tools)?(?: page-toolbar--fold-search)? documents-toolbar"/);
   assert.match(documentsPageSrc, /<div class="documents-filters">/);
   assert.match(
@@ -10670,7 +10670,7 @@ test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche
 });
 
 test('documents and navigation settings use progressive disclosure instead of stacked control cards', () => {
-  const documentsPage = documentsSource();
+  const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
   const navigationPage = read('../public/settings/pages/modules-navigation.js');
   const settingsCss = read('../public/styles/settings.css');

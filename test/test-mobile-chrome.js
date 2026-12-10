@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource, healthSource, documentsSource } from './page-files.js';
+import { pageSourceFiles, pageSource, healthSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -572,7 +572,7 @@ test('#2443: unter 390px falten Lupe und Werkzeug ins "...", eine Abfrage an der
   // nichts zu falten: dort bleibt die Lupe.
   const birthdays = read('../public/pages/birthdays.js');
   const notes = read('../public/pages/notes.js');
-  const documents = documentsSource();
+  const documents = pageSource('documents');
   assert.match(birthdays, /app-page--fold-head/, 'Geburtstage: Seitenwurzel');
   assert.match(birthdays, /foldSearch: Boolean\(tools\)/, 'Geburtstage: faltet nur mit Werkzeug');
   assert.match(birthdays, /foldSearch: \{ input: 'birthdays-search'/, 'Geburtstage: Eintrag');
@@ -1018,7 +1018,7 @@ test('R24: das Werkzeugmenue eines Kopfs ist ueberall die Ellipse mit page-tools
     }
   }
   assert.deepEqual(offenders, [], 'Kopf-Menues nehmen pageToolsMenuHtml (Kennklasse page-tools-btn, Ellipse)');
-  const docs = documentsSource();
+  const docs = pageSource('documents');
   const trigger = docs.match(/<button[^>]*documents-tools-btn[\s\S]*?<\/button>/)?.[0] ?? '';
   assert.match(trigger, /page-tools-btn/, 'Dokumente: Kennklasse des Kopf-Menues');
   assert.match(trigger, /data-lucide="ellipsis"/, 'Dokumente: die Ellipse, nicht die Sortierpfeile');

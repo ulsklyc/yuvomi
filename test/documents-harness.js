@@ -12,7 +12,8 @@
  * GRENZEN: Das Netz antwortet je Pfad aus `answers` (genauer Pfad zuerst, dann
  * der Pfad ohne Query), sonst mit einer leeren Liste. Ein Dialog oeffnet nicht
  * von selbst: `opened` sammelt, was openModal() bekam, und `openDialog()`
- * zeichnet seinen Inhalt in ein Panel und ruft dessen `onSave` wie das Modal.
+ * zeichnet seinen Inhalt in ein Panel, hebt die Fusszeile ans Panel und ruft
+ * dessen `onSave` wie das Modal.
  * Layout gibt es nicht (Breite nur fuer matchMedia).
  *
  * Ausfuehren: keine eigene Suite - Helfer der Dokumente-Suiten; sie
@@ -154,8 +155,11 @@ export async function renderDocuments({
     openDialog() {
       const config = opened.at(-1);
       if (!config) throw new Error('kein Dialog geoeffnet');
-      s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${config.content}</div></div></div>`);
+      s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${config.content}</div></div></div>`);
       const panel = /** @type {FakeElement} */ ([...s.doc.querySelectorAll('.modal-panel')].at(-1));
+      // Wie modal.js: die Fusszeile aus dem Inhalt steht am Panel, nicht im Formular (#543).
+      const footer = [...panel.querySelectorAll('.modal-panel__body .modal-panel__footer')].at(-1);
+      if (footer) panel.appendChild(footer);
       config.onSave?.(panel);
       return { panel, config };
     },

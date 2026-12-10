@@ -3,6 +3,12 @@
  *
  * Pinnt die Befunde des UX-Audits, damit sie nicht zurückfallen. Jeder Test
  * benennt das konkrete Fehlverhalten, das er verhindert — nicht nur die Regel.
+ *
+ * Seit Phase 4 Strang C (PR 3b) liest diese Suite keine Datei der
+ * Dokumentenseite mehr: was die Seite zeichnet und tut, misst
+ * test:documents-dialogs (und list, errors) am laufenden Programm. Hier stehen
+ * nur noch die Zusagen an fremde Dateien - Hilfsmodule, Server, Texte und
+ * geteilte Stylesheets - und die Programme dieser Hilfsmodule.
  */
 
 import test from 'node:test';
@@ -12,24 +18,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { eachRule } from './css-rules.js';
-import { documentsSource } from './page-files.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const read = (rel) => readFileSync(resolve(HERE, rel), 'utf8');
 
-const page = documentsSource();
-const css = read('../public/styles/documents.css');
 const chipCss = read('../public/styles/filter-chip.css');
 const indexHtml = read('../public/index.html');
 const de = JSON.parse(read('../public/locales/de.json'));
-
-// --------------------------------------------------------
-// P0 — Leerzustände
-// --------------------------------------------------------
-
-// --------------------------------------------------------
-// P0 — Kategorie-Facette
-// --------------------------------------------------------
 
 // --------------------------------------------------------
 // P1 — CSS-Reihenfolge, Fokus, Touch
@@ -57,44 +52,6 @@ test('kompakte Chips halten das Touch-Maß über die Zeigergenauigkeit, nicht di
 // P1 — Upload-Modal
 // --------------------------------------------------------
 
-test('das Namensfeld erzwingt beim Anlegen nichts, damit der Dateiname-Fallback greift', () => {
-  // `required` machte den vorhandenen Auto-Namen-Fallback unerreichbar.
-  assert.match(page, /id="document-name"[^>]*\$\{isEdit \? 'required'/);
-  assert.match(page, /file\.name\.replace\(\/\\\.\[\^\.\]\+\$\/, ''\)/);
-});
-
-test('die Datei steht im Anlege-Formular vor den Metadaten', () => {
-  const form = page.slice(page.indexOf('<form id="document-form"'), page.indexOf('id="document-error"'));
-  assert.ok(
-    form.indexOf('${isEdit ? \'\' : fileFieldHtml}') < form.indexOf('id="document-name"'),
-    'Die Datei muss vor dem Namensfeld stehen — sie liefert den Namen',
-  );
-});
-
-test('Kategorie-Default ist "Sonstiges", nicht die erste Listenposition', () => {
-  // Default war `medical` (erstes Element) — unaufmerksame Uploads landeten in
-  // der sensibelsten Kategorie.
-  assert.match(page, /\(doc\?\.category \|\| 'other'\) === category/);
-});
-
-test('der Upload akzeptiert mehrere Dateien und meldet Fortschritt', () => {
-  assert.match(page, /id="document-file" type="file" multiple/);
-  assert.match(page, /accept="\$\{esc\(state\.allowedMimeTypes\.join\(','\)\)\}"/);
-  assert.ok(page.includes("t('documents.uploadProgress'"));
-});
-
-test('Grenzwerte kommen vom Server statt aus einer Client-Kopie', () => {
-  assert.match(page, /state\.maxFileSize = Number\(res\.data\?\.max_file_size\)/);
-  assert.match(page, /state\.allowedMimeTypes = Array\.isArray\(res\.data\?\.allowed_mime_types\)/);
-});
-
-test('die Sichtbarkeit liegt offen im Formular, nicht im Akkordeon', () => {
-  // Sie ist das beworbene Kernversprechen ("steuere, wer jede Datei sehen darf").
-  const advanced = page.slice(page.indexOf('const advancedFieldsHtml'), page.indexOf('const fileFieldHtml'));
-  assert.doesNotMatch(advanced, /id="document-visibility"/);
-  assert.match(page, /id="document-visibility"/);
-});
-
 // --------------------------------------------------------
 // P2 — Konsistenz
 // --------------------------------------------------------
@@ -111,97 +68,6 @@ test('die geteilte Chip-Vokabel steht EINMAL, in filter-chip.css', () => {
 // --------------------------------------------------------
 // P3 — Restbefunde
 // --------------------------------------------------------
-
-test('die DMS-Suche unterscheidet Fehler von "keine Treffer"', () => {
-  // Ein toter DMS-Server sah vorher aus wie ein leeres Suchergebnis.
-  assert.match(page, /const showSearchError = \(q\) =>/);
-  assert.ok(page.includes("t('documents.dmsSearchError')"));
-  assert.ok(page.includes("t('common.retry')"));
-  assert.ok(page.includes("t('documents.dmsSearching')"));
-});
-
-test('das DMS-Suchfeld hat ein sichtbares Label', () => {
-  // Seit Runde 5 (2026-09-26) ist das Feld das geteilte Suchfeld: renderPageSearch
-  // benennt es ueber sein eigenes <label>; die sichtbare Zeile darueber traegt
-  // denselben Text und ist aria-hidden, damit der Name nicht doppelt ankommt.
-  const modal = page.slice(page.indexOf('function openDmsLinkModal('), page.indexOf('function renderDmsResults('));
-  assert.match(modal, /searchLabel\.textContent = t\('documents\.dmsSearchLabel'\);/);
-  assert.match(modal, /searchLabel\.setAttribute\('aria-hidden', 'true'\)/);
-  assert.match(modal, /renderPageSearch\(\{\s*id: 'dms-search',\s*label: t\('documents\.dmsSearchLabel'\)/);
-  assert.match(modal, /root\.append\(searchLabel, searchField,/);
-});
-
-test('die DMS-Verknüpfung erbt nicht stillschweigend das aktive Filter-Chip', () => {
-  const linkCall = page.slice(page.indexOf("api.post('/documents/dms/link'"), page.indexOf("api.post('/documents/dms/link'") + 260);
-  assert.match(linkCall, /category: 'other'/);
-  assert.doesNotMatch(linkCall, /state\.category/);
-});
-
-test('Ordnerlöschung bietet Behalten oder Mitlöschen mit exakten Server-Zahlen an', () => {
-  const block = page.slice(page.indexOf('function folderDeleteChoice('), page.indexOf('// `showSize`'));
-  assert.match(block, /delete-impact/);
-  assert.match(block, /modal-actions modal-actions--stack/);
-  assert.match(block, /documents-folder-delete-unfile/);
-  assert.match(block, /documents-folder-delete-documents/);
-  assert.match(block, /can_delete_documents/);
-  assert.match(block, /documents=\$\{choice\}/);
-  assert.match(block, /expected_documents=\$\{impact\.documents\}/);
-  assert.match(block, /expected_folders=\$\{impact\.removed_folders\}/);
-  assert.match(block, /choice === 'delete'[\s\S]*expected_snapshot=\$\{encodeURIComponent\(impact\.snapshot\)\}/);
-  assert.match(block, /const expectedSnapshot = choice === 'delete'[\s\S]*: '';/);
-  assert.match(block, /handleError: \(err\) => handleFolderDeleteError\(err, folder, \{ delayed: true, owner \}\)/);
-  assert.match(block, /catch \(err\) \{\s*await handleFolderDeleteError\(err, folder, \{ owner \}\);\s*\}/);
-  assert.match(block, /function handleFolderDeleteError[\s\S]{0,260}handleFolderDeleteFailure\(\{/);
-  assert.match(block, /result\.contents_changed[\s\S]*folderDeleteContentsChangedToast/);
-  assert.match(block, /failed_documents[\s\S]*failure_stage !== 'concurrency'/);
-  assert.match(block, /result\.folder_deleted === false && result\.contents_changed && hasNonConcurrencyFailure[\s\S]*folderDeleteContentsChangedWithFailuresToast/);
-  assert.match(block, /linked_records/);
-  for (const key of ['nav.calendar', 'nav.housekeeping', 'splitExpenses.title', 'nav.tasks', 'nav.budget', 'nav.inventory']) {
-    assert.ok(block.includes(`t('${key}')`), `linked-record module label ${key} is missing`);
-  }
-  assert.ok(block.includes("t('documents.deleteFolderKeepDocuments'"));
-  assert.ok(block.includes("t('documents.deleteFolderWithDocuments'"));
-});
-
-test('Ordner mit nur unsichtbaren Dokumenten erklärt die fehlende Löschoption', () => {
-  const block = page.slice(page.indexOf('async function deleteFolder(folder)'), page.indexOf('\nfunction openFolderModal'));
-  assert.match(block, /impact\.documents > 0\s*\|\|\s*!impact\.can_delete_documents/);
-});
-
-test('ein leerer Ordner bestätigt den exakten Null-Dokumente-Impact', () => {
-  const start = page.indexOf('if (impact.documents > 0 || !impact.can_delete_documents)');
-  const branch = page.slice(start, page.indexOf('if (!choice)', start));
-  assert.match(branch, /deleteFolderImpact/);
-  assert.match(branch, /documents:\s*0/);
-  assert.doesNotMatch(branch, /deleteFolderConfirmDetail|deleteFolderSubtreeDetail/);
-});
-
-test('die DMS-Vorschau ist groß genug zum Erkennen und lässt sich vergrößern (#536)', () => {
-  // 40x40 zeigte nur einen grauen Fleck: die Kachel steht jetzt im Seitenformat
-  // und der Seitenkopf bleibt sichtbar, statt mittig weggeschnitten zu werden.
-  const media = css.slice(css.indexOf('.dms-result__media {'), css.indexOf('.dms-result__media svg'));
-  assert.match(media, /width:\s*72px/);
-  assert.match(media, /height:\s*96px/);
-  assert.match(css, /\.dms-result__thumb\s*\{[^}]*object-position:\s*top/);
-
-  // Klick auf die Kachel öffnet die große Vorschau - kein zweites openModal,
-  // weil das Modal-System genau ein Overlay hält.
-  assert.match(page, /function openDmsPreview\(/);
-  assert.ok(page.includes("t('documents.dmsPreviewOpen')"));
-  const preview = page.slice(page.indexOf('function openDmsPreview('), page.indexOf('function readFileAsDataUrl'));
-  assert.doesNotMatch(preview, /openSharedModal|openModal\(/);
-  // Escape schließt zuerst nur die Vorschau (Capture-Phase vor dem Modal-Handler).
-  assert.match(preview, /addEventListener\('keydown', onKey, true\)/);
-  assert.match(preview, /e\.stopPropagation\(\)/);
-  // Verknüpfen ist direkt aus der Vorschau möglich und teilt sich den Pfad mit der Liste.
-  assert.ok(preview.includes("t('documents.dmsLinkBtn')"));
-  assert.match(page, /async function linkDmsDocument\(/);
-});
-
-test('Google Drive has a distinct upload label and icon', () => {
-  assert.match(page, /backend === 'google_drive'\) return t\('documents\.storageGoogleDrive'\)/);
-  assert.match(page, /backend === 'google_drive'\) return 'cloud-upload'/);
-});
 
 test('Upload-Ziel nutzt die lesbare gemeinsame Formularsteuerung', () => {
   const storageSettings = read('../public/settings/pages/documents-storage.js');
@@ -224,31 +90,11 @@ test('R24 D4: der Auswahl-Dialog der Belege sperrt "Uebernehmen" nicht, ohne Wah
   assert.match(attach, /if \(!selected\.size\) \{\s*reasonEl\.textContent = t\('documentAttach\.pickNone'\);\s*reasonEl\.hidden = false;/);
 });
 
-test('der Speicherort steht als Satz fuer Admins - ohne Link aus dem halb ausgefuellten Dialog (R24)', () => {
-  // Seit R10 (2026-09-27) ein Abschnitt im Modulblatt Dokumente; der Link
-  // zielt direkt dorthin, nicht ueber die Umleitung der Alt-Adresse.
-  // Seit R22 (D11) gehoert die ganze Auskunft dem Admin, nicht nur der Link:
-  // "Neue Dateien werden gespeichert in: Lokal" stand fuer jedes Mitglied da.
-  // Seit R24 (Critique G4-Dokumente-P3-2) ohne den Link "Speicher-Einstellungen":
-  // er verliess das halb ausgefuellte Formular.
-  assert.match(page, /\$\{state\.isAdmin \? `<p class="document-storage-target">[\s\S]*?documents\.activeUploadTarget[\s\S]*?<\/p>` : ''\}/);
-  assert.doesNotMatch(page, /document-storage-target__link|documents\.storageSettingsLink/);
-  assert.equal((page.match(/class="document-storage-target"/g) ?? []).length, 1, 'kein zweiter Weg zur Auskunft');
+test('die Optionen sagen dem Client, ob er Admin ist - der Speicherort-Satz haengt daran (R22)', () => {
+  // Den Satz selbst zeichnet test:documents-dialogs; hier steht nur die Quelle
+  // seiner Bedingung auf dem Server.
   const routes = read('../server/routes/documents/items.ts');
   assert.match(routes, /is_admin: isAdminRequest\(req\)/);
-});
-
-test('das Speichern referenziert den Submit-Button am Panel, nicht am Formular (#543)', () => {
-  // Der Modal-Footer mit dem Submit-Button wird beim Öffnen ans Panel gehoben und
-  // liegt außerhalb des Formular-DOM. form.querySelector('#document-submit') fände
-  // dann null, und submit.disabled würfe einen unbehandelten TypeError, der als
-  // generischer Fehler-Toast erscheint, statt das Dokument zu speichern.
-  assert.match(page, /async function saveDocument\(event, doc, panel\)/);
-  const save = page.slice(page.indexOf('async function saveDocument'), page.indexOf('async function saveDocument') + 1200);
-  assert.match(save, /panel\.querySelector\('#document-submit'\)/);
-  assert.doesNotMatch(save, /form\.querySelector\('#document-submit'\)/);
-  // Der Submit-Handler reicht das Panel an saveDocument durch.
-  assert.match(page, /saveDocument\(event, doc, panel\)/);
 });
 
 test('alle unterstützten Sprachen enthalten die Optionen für die Ordnerlöschung', () => {
@@ -292,100 +138,6 @@ test('alle unterstützten Sprachen enthalten die Optionen für die Ordnerlöschu
 // --------------------------------------------------------
 // Folder tree upload
 // --------------------------------------------------------
-
-test('folder upload is a separate choice and does not change the regular multi-file input', () => {
-  assert.match(page, /from '\/utils\/folder-upload\.js'/);
-  assert.match(page, /id="document-file" type="file" multiple/);
-  assert.match(page, /id="document-folder-input" type="file" webkitdirectory/);
-  assert.match(page, /supportsDirectoryUpload,/);
-  assert.match(page, /function canPickDirectory\(\)/);
-  assert.match(page, /navigator\.maxTouchPoints/);
-});
-
-test('folder upload offers its secondary link only when the browser supports it', () => {
-  // Since the 2026-09-25 critique the page head no longer carries a folder
-  // action: the link below the drop zone is the one way, and it opens the
-  // native picker within the same click (no timeout - browsers may block a
-  // delayed programmatic click).
-  const binding = page.slice(page.indexOf('function bindFolderUpload'), page.indexOf('function updateFolderUploadProgress'));
-  assert.match(binding, /const directorySupported = canPickDirectory\(\)/);
-  assert.match(binding, /folderChoice\.hidden = !directorySupported/);
-  assert.match(binding, /folderChoice\?\.addEventListener\('click', \(\) => folderInput\.click\(\)\)/);
-  assert.doesNotMatch(page, /initialUpload/);
-  assert.ok(page.includes("t('documents.folderUpload.chooseFolder')"));
-});
-
-test('folder upload shows one preview with conflicts and rejected files before writing', () => {
-  assert.match(page, /function renderFolderUploadPreview\(/);
-  assert.match(page, /id="document-folder-upload-preview"/);
-  assert.match(page, /data-folder-conflict-default/);
-  assert.match(page, /data-file-conflict-default/);
-  assert.match(page, /data-folder-conflict-key/);
-  assert.doesNotMatch(page, /data-file-conflict-key/);
-  assert.match(page, /folder-upload-tree/);
-  assert.match(page, /role="list"/);
-  assert.match(page, /role="listitem"/);
-  assert.doesNotMatch(page, /role="tree"|role="treeitem"/);
-  assert.match(page, /folder-upload-rejected/);
-  assert.match(page, /panel\._folderUpload\.ready = false/);
-  assert.match(page, /panel\._folderUpload\.ready = true/);
-});
-
-test('dropping files emits the ordinary input change path that clears a selected folder', () => {
-  const drop = page.slice(page.indexOf("dropzone.addEventListener('drop'"), page.indexOf('const FOLDER_UPLOAD_REASON_KEYS'));
-  assert.match(drop, /input\.dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\)/);
-  assert.doesNotMatch(drop, /syncSelectedFile\(\);/);
-  const normalFileChange = page.slice(page.indexOf("fileInput.addEventListener('change'"), page.indexOf("folderInput.addEventListener('change'"));
-  assert.match(normalFileChange, /submit\.textContent = t\('documents\.uploadAction'\)/);
-});
-
-test('folder conflict metadata reuses the already loaded status and fetches only its counterpart', () => {
-  const loader = page.slice(page.indexOf('async function loadUploadConflictDocuments'), page.indexOf('function folderUploadTargetId'));
-  assert.match(loader, /state\.allDocuments/);
-  assert.match(loader, /state\.status === 'active' \? 'archived' : 'active'/);
-  assert.doesNotMatch(loader, /Promise\.all/);
-});
-
-test('folder upload keeps sequential writes, exposes cancellation and preserves failures', () => {
-  assert.match(page, /executeFolderUploadPlan\(/);
-  assert.match(page, /function updateFolderUploadProgress\(/);
-  assert.match(page, /function renderFolderUploadResult\(/);
-  assert.match(page, /aria-live="polite"/);
-  assert.match(page, /data-folder-upload-cancel/);
-  assert.match(page, /shouldCancel:/);
-  assert.ok(page.includes("t('documents.folderUpload.failedTitle')"));
-  assert.match(page, /await loadUploadConflictDocuments\(\)/);
-  assert.match(page, /plan\.counts\.upload < 1 && plan\.counts\.createFolders < 1/);
-});
-
-test('running folder uploads freeze plan controls, cancel on modal close, and surface non-success outcomes', () => {
-  const modal = page.slice(page.indexOf('function openDocumentModal'), page.indexOf('function bindDropzone'));
-  assert.match(modal, /onClose\(\)\s*\{[\s\S]*requestFolderUploadCancel/);
-  const binding = page.slice(page.indexOf('function bindFolderUpload'), page.indexOf('function updateFolderUploadProgress'));
-  assert.match(binding, /if \(panel\._folderUpload\.running\) return/);
-  const save = page.slice(page.indexOf('async function saveFolderUpload'), page.indexOf('async function saveDocument'));
-  assert.match(save, /setFolderUploadControlsDisabled\(panel, true\)/);
-  assert.match(save, /folderUploadOutcome\(result\)/);
-  assert.match(save, /runRateLimitedOperation\([\s\S]*loadFolders\(\)[\s\S]*loadDocuments\(\)/);
-  assert.match(save, /catch \(refreshError\)[\s\S]*folderUploadOutcome\(result\)/);
-  assert.match(save, /outcome\.tone/);
-  assert.doesNotMatch(save, /uploadedToast', \{ count: result\.uploaded\.length \}\), 'success'/);
-  const result = page.slice(page.indexOf('function renderFolderUploadResult'), page.indexOf('async function saveFolderUpload'));
-  assert.match(result, /result\.cancelled[\s\S]*documents\.folderUpload\.cancelledDetail/);
-  assert.match(page, /'rate-limited': 'documents\.folderUpload\.reasonRateLimited'/);
-});
-
-test('folder preview avoids horizontal overflow on mobile', () => {
-  assert.match(css, /\.document-upload-meta\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap/);
-  assert.match(css, /\.folder-upload-preview\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/);
-  assert.match(css, /\.folder-upload-tree__item\s*\{[^}]*min-width:\s*0[^}]*padding-inline-start:\s*calc\(/);
-  const mobileConflictRule = [...eachRule(css)].find((rule) =>
-    rule.selector === '.folder-upload-conflict'
-      && rule.at.includes('@media (max-width: 639px)'),
-  );
-  assert.ok(mobileConflictRule, 'the conflict rule must live inside the mobile media query');
-  assert.match(mobileConflictRule.body, /grid-template-columns:\s*minmax\(0, 1fr\)/);
-});
 
 test('every supported locale contains the complete folder-upload text set', () => {
   const localeDir = resolve(HERE, '../public/locales');
@@ -484,37 +236,7 @@ test('fileShareSupport unterscheidet Typ, Kontext und Browser - und fragt canSha
   assert.equal(fileShareSupport(pdf, { navigator: { share() {}, canShare: () => false }, secure: false, FileCtor: FakeFile }), 'insecure');
 });
 
-test('Teilen gibt es nur im Viewer, gated ueber die eine Probe, nie ueber "share in navigator"', () => {
-  assert.match(page, /import \{ fileShareSupport \} from '\/utils\/web-share\.js'/);
-  assert.match(page, /const shareSupport = fileShareSupport\(doc\)/);
-  assert.doesNotMatch(page, /'share' in navigator/, 'das ist auch dort wahr, wo nur Links teilbar sind');
-  assert.doesNotMatch(page, /navigator\.share\b[^(]/, 'navigator.share wird aufgerufen, nicht abgefragt');
-  // Der Knopf existiert nur bei 'ok'; sonst steht die Erklaerung, kein toter Knopf.
-  // Seit R24 (G4-Dokumente-P3-3) ein Knopf mit Zeichen UND Wort.
-  assert.match(page, /\$\{shareSupport === 'ok' \? `\s*<button type="button" class="btn btn--secondary btn--sm document-viewer__action" data-action="share"/);
-  assert.match(page, /shareSupport !== 'ok' \? `<p class="document-viewer__note">\$\{t\(SHARE_NOTE_KEYS\[shareSupport\]\)\}<\/p>`/);
-  // Die Zeile bleibt bei Ansehen/Download/Kebab.
-  const actions = page.slice(page.indexOf('function renderActions(doc)'), page.indexOf('function renderSelectBox'));
-  assert.doesNotMatch(actions, /share/i, 'kein Teilen in der Zeile - dort zaehlt der Klick sofort und die Datei ist noch nicht da');
-});
-
-test('die Datei wird beim Oeffnen geholt, der Klick muendet ohne await in navigator.share()', () => {
-  const prep = page.slice(page.indexOf('function prepareShare(panel)'), page.indexOf('function renderViewerContent'));
-  assert.match(prep, /fetch\(downloadUrl, \{ credentials: 'same-origin', signal: shareAbort\.signal \}\)/, 'derselbe authentifizierte Endpunkt, abbrechbar');
-  assert.match(prep, /new File\(\[blob\], doc\.original_name \|\| doc\.name, \{ type: doc\.mime_type \}\)/);
-  const click = prep.slice(prep.indexOf("btn.addEventListener('click'"));
-  assert.doesNotMatch(click, /await|fetch\(/, 'zwischen Klick und share() darf nichts warten - iOS verbraucht sonst die Nutzeraktivierung');
-  assert.match(click, /navigator\.canShare\(\{ files: \[shareFile\] \}\)/, 'der Browser entscheidet zuletzt, mit der echten Datei');
-  assert.match(click, /navigator\.share\(\{ files: \[shareFile\], title: doc\.name \}\)/);
-  assert.match(click, /err\?\.name === 'AbortError'\) return/, 'ein geschlossenes Teilen-Menue ist kein Fehler');
-  // Beim Schliessen: Fetch abbrechen, Datei freigeben - der Viewer war bisher
-  // die einzige Stelle, die nie ein Dokument in den Speicher holte.
-  const close = page.slice(page.indexOf('onClose() {', page.indexOf('function openDocumentViewer')), page.indexOf('onSave(panel)', page.indexOf('function openDocumentViewer')));
-  assert.match(close, /shareAbort\.abort\(\)/);
-  assert.match(close, /shareFile = null/);
-  // Der Knopf startet gesperrt und beschaeftigt, bis die Datei da ist.
-  assert.match(page, /data-action="share" disabled aria-busy="true"/);
-  assert.match(prep, /btn\.disabled = false;\s*btn\.removeAttribute\('aria-busy'\)/);
+test('die Texte des Teilens stehen in de.json', () => {
   for (const key of ['shareAction', 'sharePreparing', 'shareUnsupportedType', 'shareInsecure', 'shareBrowserUnsupported', 'shareFailed']) {
     assert.equal(typeof de.documents[key], 'string', `de.json: documents.${key} fehlt`);
   }
@@ -580,25 +302,7 @@ test('die Sortierung ist umkehrbar und kennt je Schluessel ihre natuerliche Rich
   assert.equal(facets.defaultSortDirection('updated'), 'desc');
 });
 
-test('der Upload hat EINEN Weg zur Dateiwahl, einen Nebenweg zum Ordner und EINEN Groessenhinweis', () => {
-  // Vorher vier Wege (Kopf "Ordner hochladen", "Dateien auswaehlen", "Ordner
-  // auswaehlen", Drop-Zone) und zwei 5-MB-Hinweise untereinander.
-  assert.doesNotMatch(page, /id="documents-upload-folder"/, 'kein Kopfknopf "Ordner hochladen"');
-  assert.doesNotMatch(page, /document-upload-choices|document-upload-choice\b/, 'keine zwei Wahlknoepfe ueber der Drop-Zone');
-  const modal = page.slice(page.indexOf('function openDocumentModal'), page.indexOf('function bindDropzone'));
-  assert.equal((modal.match(/<label class="document-dropzone"[^>]*for="document-file"/g) || []).length, 1);
-  assert.match(modal, /<button type="button" class="document-folder-link" id="document-folder-choice"[^>]*hidden>/);
-  assert.equal((modal.match(/id="document-size-hint"/g) || []).length, 1);
-  const sizeHints = (page.match(/t\('documents\.(fileHint|folderUpload\.limitHint|folderUpload\.adminLimitHint)'/g) || []);
-  assert.ok(sizeHints.length >= 2, 'Datei- und Ordnermodus haben je ihren Text');
-  assert.doesNotMatch(modal, /documents\.fileHint[\s\S]{0,200}documents\.folderUpload\.limitHint/, 'nicht beide Hinweise nebeneinander');
-  const preview = page.slice(page.indexOf('function renderFolderUploadPreview'), page.indexOf('function canPickDirectory'));
-  assert.doesNotMatch(preview, /folder-upload-preview__limit/, 'die Vorschau wiederholt den Hinweis nicht');
-  const binding = page.slice(page.indexOf('function bindFolderUpload'), page.indexOf('function updateFolderUploadProgress'));
-  assert.match(binding, /folderChoice\.hidden = !directorySupported/, 'ohne Ordnerwahl im Browser kein Nebenlink');
-  assert.match(binding, /folderChoice\?\.addEventListener\('click', \(\) => folderInput\.click\(\)\)/);
-  assert.match(binding, /setSizeHint\(panel, 'folder'/);
-  assert.match(binding, /setSizeHint\(panel, 'files'\)/);
+test('der Nebenweg zum Ordner hat seinen Text in de.json', () => {
   assert.equal(typeof de.documents.folderUpload.chooseFolder, 'string');
   assert.match(de.documents.folderUpload.chooseFolder, /^oder /);
 });
@@ -630,18 +334,6 @@ test('Zeile und Viewer lesen den Ablauf aus EINER Regel (als Programm)', () => {
   for (const key of ['expiryValidUntil', 'expiryEndsOn', 'expiryEndedOn']) {
     assert.match(de.documents[key] || '', /\{\{date\}\}/, `documents.${key} traegt {{date}}`);
   }
-});
-
-test('der Viewer nennt das Ablaufdatum in seiner Meta-Zeile', () => {
-  const viewer = page.slice(page.indexOf('<div class="document-viewer__meta">'), page.indexOf('<span class="document-viewer__actions">'));
-  assert.match(viewer, /\$\{expiryViewerHtml\(doc\)\}/);
-  const fn = page.slice(page.indexOf('function expiryViewerHtml('), page.indexOf('function storageBadgeHtml'));
-  assert.match(fn, /expiryViewerSpec\(expiryStatusOf\(doc\)\)/);
-  // Das Datum ist ein Tagesschluessel: dateText() liest ihn als Schluessel,
-  // ein Umweg ueber new Date()/toISOString() kippte je nach Zone auf den Vortag.
-  assert.match(fn, /dateText\(spec\.dateKey\)/);
-  assert.doesNotMatch(fn, /new Date|toISOString/);
-  assert.match(fn, /esc\(/);
 });
 
 // --------------------------------------------------------
@@ -747,9 +439,6 @@ test('der Vorschau-Speicher lebt nur im Seitenspeicher', () => {
   assert.match(code, /cache:\s*'no-store'/);
   assert.match(code, /new Map\(\)/, 'der Speicher ist eine Map');
   // Die Seite reicht den Speicher an nichts Persistentes weiter.
-  const wiring = page.slice(page.indexOf('function wireLocalThumbs('), page.indexOf('function showLocalThumb('));
-  assert.ok(wiring.length > 0, 'wireLocalThumbs fehlt');
-  assert.doesNotMatch(wiring, /localStorage|sessionStorage|indexedDB|caches\./);
 });
 
 test('beim Verlassen der Seite faellt der Vorschau-Speicher (als Programm)', async () => {
@@ -832,45 +521,21 @@ test('kaputte und geschuetzte Dateien enden in der Glyphe, Programmierfehler nic
 // --------------------------------------------------------
 
 const roving = await import('../public/utils/roving-toolbar.js').catch(() => null);
-const topRules = (source) => [...eachRule(source)].filter((rule) => rule.at.length === 0);
-const fnBody = (name, next) => page.slice(page.indexOf(`function ${name}(`), page.indexOf(`function ${next}(`));
 const LOCALES = readdirSync(resolve(HERE, '../public/locales')).filter((f) => f.endsWith('.json'));
 
-test('Kategorie und Ordner sagen, wofuer sie stehen - im Dialog und im Filter', () => {
+test('Kategorie und Ordner sagen in de.json, wofuer sie stehen', () => {
   // Zwei Ordnungsachsen nebeneinander ("Versicherung" und "Versicherungen"),
   // und nirgends stand, wann welche gilt (Critique H10). Option A: beide
   // bleiben, die Rolle steht dabei - Art des Dokuments gegen Ablageort.
   // Seit R24 (G4-Dokumente-P3-2) stehen die Saetze hinter "Mehr dazu" (hintFoldHtml)
   // statt unter jedem Feld.
-  const modal = fnBody('openDocumentModal', 'bindDropzone');
-  assert.match(modal, /<select class="input" id="document-category">/);
-  assert.match(modal, /<select class="input" id="document-folder">/);
-  assert.match(modal, /hintFoldHtml\(\{\s*className: 'document-form__help',\s*moreHtml: \[isEdit \? '' : t\('documents\.nameHint'\), t\('documents\.categoryHint'\), t\('documents\.folderHint'\)\]/);
-  assert.doesNotMatch(modal, /id="document-(?:name|category|folder)-hint"/, 'kein Satz mehr unter jedem Feld');
-  assert.match(modal, /initialFocus: isEdit \? 'edit' : 'none'/, 'Hochladen holt keine Tastatur fuer den Namen');
-  assert.match(page, /id="documents-category" role="group" aria-label="\$\{t\('documents\.categoryFilterLabel'\)\}"/);
-  assert.match(page, /<aside class="documents-folder-browser" aria-label="\$\{t\('documents\.folderFilterLabel'\)\}">/);
   assert.match(de.documents.categoryHint, /Art/);
   assert.match(de.documents.folderHint, /Ablageort/);
   assert.match(de.documents.categoryFilterLabel, /Art des Dokuments/);
   assert.match(de.documents.folderFilterLabel, /Ablageort/);
 });
 
-test('der Hinweis im Betrachter hat ein Lesemass', () => {
-  // Gemessen 153 Zeichen auf 926px (Critique, Detektor line-length).
-  const note = topRules(css).find((rule) => rule.selector === '.document-viewer__note');
-  // Die volle Basis bricht den Hinweis in seine eigene Zeile; ein max-width
-  // kappte sie mit, und er rueckte neben die Aktionen. Das Mass kommt deshalb
-  // ueber die Polsterung jenseits von N ch.
-  assert.match(note.body, /flex-basis:\s*100%/);
-  assert.doesNotMatch(note.body, /max-width/);
-  const m = note.body.match(/padding-inline-end:\s*max\(0px,\s*calc\(100% - (\d+)ch\)\)/);
-  assert.ok(m, 'Lesemass in ch ueber padding-inline-end');
-  assert.ok(Number(m[1]) <= 60);
-  assert.match(note.body, /box-sizing:\s*border-box/);
-});
-
-test('Ordner gleich Kategorie steht einmal da - Regel und Betrachter (als Programm)', () => {
+test('Ordner gleich Kategorie steht einmal da - die Regel (als Programm)', () => {
   assert.equal(typeof facets?.folderRepeatsCategory, 'function', 'folderRepeatsCategory fehlt in document-facets.js');
   assert.equal(facets.folderRepeatsCategory('Schule', 'Schule'), true);
   assert.equal(facets.folderRepeatsCategory(' schule ', 'Schule'), true);
@@ -888,8 +553,6 @@ test('Ordner gleich Kategorie steht einmal da - Regel und Betrachter (als Progra
   assert.equal(facets.folderRepeatsCategory(null, 'Schule'), false);
   assert.equal(facets.folderRepeatsCategory('', ''), false, 'kein Ordner ist keine Dopplung');
   assert.equal(facets.showsFolderChip({ folder_id: 1, folder_name: 'Schule' }, 'Schule', ''), false);
-  const viewer = page.slice(page.indexOf('<div class="document-viewer__meta">'), page.indexOf('<span class="document-viewer__actions">'));
-  assert.match(viewer, /doc\.folder_name && !folderRepeatsCategory\(doc\.folder_name, categoryLabel\)/);
 });
 
 test('die rovende Symbolleiste: ein Einstieg, Pfeile laufen nur ueber sichtbare Knoepfe (als Programm)', () => {
@@ -934,19 +597,6 @@ test('kein Gedankenstrich in den Dokument- und Beleg-Texten, in keiner Sprache',
       if (typeof value === 'string') assert.doesNotMatch(value, /[\u2013\u2014]/, `${file}: documents.${key}`);
     }
   }
-});
-
-test('der Betrachter schiebt ein zu hohes PDF nicht nach oben ueber die Meta-Zeile', () => {
-  // Gemessen 375x812 (Gesamtpruefung 2026-09-25): der Rumpf ist flex:1 und zentriert,
-  // der iframe fest 65vh. Wird der Rumpf kuerzer als 65vh (Ablaufzeile + Teilen-Hinweis
-  // machen die Meta-Zeile hoch), laeuft der iframe zentriert nach BEIDEN Seiten ueber
-  // und deckt den Hinweis ab (iframe-Oberkante 340px, Hinweis bis 392px). `safe center`
-  // laesst den Ueberlauf nur nach unten zu, der Modal-Rumpf scrollt dann.
-  const body = topRules(css).find((rule) => rule.selector === '.document-viewer__body');
-  assert.ok(body, '.document-viewer__body fehlt');
-  const values = [...body.body.matchAll(/align-items:\s*([^;]+);/g)].map((m) => m[1].trim());
-  assert.equal(values.at(-1), 'safe center', 'die letzte align-items-Deklaration ist safe center');
-  assert.ok(values.includes('center'), 'davor steht center als Rueckfall fuer Browser ohne safe');
 });
 
 // --------------------------------------------------------
@@ -1017,10 +667,7 @@ test('die Sprungmarke wird beim Tabben sichtbar und ist in jeder Sprache benannt
   for (const file of LOCALES) assert.ok(localeData(file).documents.skipToDocuments?.trim(), `${file}: documents.skipToDocuments`);
 });
 
-test('der Teilen-Hinweis nennt die Ursache, die zutrifft - HTTPS nur, wenn es an der Verbindung liegt', () => {
-  const viewer = fnBody('openDocumentViewer', 'renderViewerContent');
-  assert.match(page, /const SHARE_NOTE_KEYS = \{\s*type: 'documents\.shareUnsupportedType',\s*insecure: 'documents\.shareInsecure',\s*browser: 'documents\.shareBrowserUnsupported',\s*\};/);
-  assert.match(viewer, /t\(SHARE_NOTE_KEYS\[shareSupport\]\)/);
+test('der Teilen-Hinweis nennt in jeder Sprache die Ursache - HTTPS nur, wenn es an der Verbindung liegt', () => {
   for (const file of LOCALES) {
     const docs = localeData(file).documents;
     assert.match(docs.shareInsecure ?? '', /HTTPS/, `${file}: shareInsecure nennt die Verbindung`);
@@ -1028,30 +675,6 @@ test('der Teilen-Hinweis nennt die Ursache, die zutrifft - HTTPS nur, wenn es an
     assert.doesNotMatch(docs.shareBrowserUnsupported, /HTTPS|HTTP/, `${file}: der Browser-Fall schickt niemanden zu HTTPS`);
     assert.equal(docs.shareUnavailable, undefined, `${file}: der Sammel-Schluessel ist weg`);
   }
-});
-
-test('der Betrachter bietet Bearbeiten an, schliesst sich dafuer und gibt den Ausloeser weiter', () => {
-  // Re-Critique (Alex): im Betrachter sah man den Fehler im Titel, musste aber
-  // schliessen, die Zeile wiederfinden und ueber den Kebab gehen.
-  const viewer = fnBody('openDocumentViewer', 'renderViewerContent');
-  const actions = viewer.slice(viewer.indexOf('<span class="document-viewer__actions">'), viewer.indexOf('document-viewer__note'));
-  // Die geteilte Zeilenaktion (Runde 5): Name mit Objekt, "<Dokument> bearbeiten".
-  // Seit #1265 fragt der Stift das DOKUMENT (Modulrecht UND Besitzregel), nicht
-  // nur das Modul; das Verhalten faehrt test-inventory-documents-readonly-ui.js.
-  // Seit R24 (G4-Dokumente-P3-3) mit Wort; der Name nennt das Dokument.
-  assert.match(actions, /\$\{mayManage\(doc\) \? `\s*<button type="button" class="btn btn--secondary btn--sm document-viewer__action" data-action="edit-document"\s+aria-label="\$\{esc\(t\('common\.editNamed', \{ name: doc\.name \}\)\)\}">\s*<i data-lucide="pencil" class="icon-md" aria-hidden="true"><\/i><span>\$\{t\('common\.edit'\)\}<\/span>/);
-  assert.match(actions, /<a class="btn btn--primary btn--sm document-viewer__action" href="\$\{downloadUrl\}" download data-viewer-download>\s*<i data-lucide="download"[^>]*><\/i><span>\$\{t\('documents\.downloadAction'\)\}<\/span>/, 'Herunterladen mit Wort, der eine Primaerknopf');
-  // Der Ausloeser des Betrachters wird VOR dem Oeffnen gemerkt; beim Wechsel
-  // bekommt er den Fokus zurueck, damit der Bearbeiten-Dialog ihn als seinen
-  // Ausloeser merkt (modal.js merkt document.activeElement). Mobil schliesst
-  // der Betrachter animiert, und der Fokus stuende sonst auf einem Knopf, der
-  // gleich aus dem DOM faellt. Nach einem Blaetterschritt ist es der Ausloeser
-  // in der Liste, den der vorige Betrachter weiterreicht (Codex zu #2142; das
-  // Verhalten faehrt test-documents-viewer-focus.js).
-  assert.match(viewer.slice(0, viewer.indexOf('openSharedModal({')), /const trigger = document\.activeElement;\s*const opener = listOpener \?\? trigger;/);
-  const edit = viewer.slice(viewer.indexOf("querySelector('[data-action=\"edit-document\"]')"));
-  assert.match(edit, /if \(opener\?\.isConnected && opener !== document\.body\) opener\.focus\(\);\s*openDocumentModal\(doc\);/);
-  assert.doesNotMatch(edit.slice(0, edit.indexOf('openDocumentModal(doc)')), /closeModal\(/, 'kein eigenes Schliessen: openModal ersetzt den Betrachter, EIN History-Marker');
 });
 
 test('der Kategorie-Hinweis nennt echte Kategorien als Beispiele, in jeder Sprache ihre eigenen', () => {
@@ -1099,27 +722,6 @@ test('der Chip-Zaehler mischt aus der Tinte, nicht aus einer Zahl', () => {
   assert.equal(bg(chipCss, '.filter-chip__count'), recipe, 'der Chip-Zaehler nennt die Stufe, nicht die Zahl');
 });
 
-test('der Dokument-Dialog fuehrt das Ablaufdatum offen und hat ein Abbrechen im Fuss', () => {
-  // Re-Critique 2026-09-25: das Datum, das Erinnerung und Fristen-Filter
-  // treibt, lag hinter "Weitere Einstellungen", und der Fuss hatte nur den
-  // Primaerknopf - anders als die Dialoge von Inventar und Haushaltshilfe.
-  const modal = page.slice(page.indexOf('function openDocumentModal('), page.indexOf('    onClose() {\n      requestFolderUploadCancel'));
-  const advanced = modal.slice(modal.indexOf('const advancedFieldsHtml = `'), modal.indexOf('`;', modal.indexOf('const advancedFieldsHtml = `')));
-  assert.doesNotMatch(advanced, /document-expires-at|document-expiry-reminder-days/, 'Ablauf gehoert nicht ins Akkordeon');
-  assert.match(modal, /\$\{expiryFieldsHtml\}\s*\$\{advancedSection\(/, 'das Ablaufdatum steht vor dem Akkordeon');
-  // Das zweite Raster haelt die Zeilenluft des ersten (12px), statt an dessen Hinweis zu stossen.
-  const expiryGrid = [...eachRule(css)].find((r) => r.at.length === 0 && r.selector === '.document-expiry-grid');
-  assert.ok(expiryGrid && /margin-top:\s*var\(--space-3\)/.test(expiryGrid.body), '.document-expiry-grid braucht den Rasterabstand');
-  assert.match(modal, /class="modal-grid modal-grid--2 document-expiry-grid"/);
-  assert.doesNotMatch(modal, /const advancedOpen = [^;]*expires_at/, 'das Datum oeffnet das Akkordeon nicht mehr');
-  // Die Erinnerungstage erscheinen erst mit einem Datum - ohne Datum gibt es nichts zu erinnern.
-  assert.match(modal, /id="document-expiry-reminder" \$\{doc\?\.expires_at \? '' : 'hidden'\}/);
-  assert.match(page, /reminderGroup\.hidden = !expiresInput\.value/);
-  assert.match(page, /expiry_reminder_days: expiresAt && form\.querySelector\('#document-expiry-reminder-days'\)\.value !== ''/);
-  // Der Fuss: Abbrechen ueber den Schliessweg des Modals, dann der Primaerknopf.
-  assert.match(modal, /<button type="button" class="btn btn--secondary" data-action="close-modal">\$\{t\('common\.cancel'\)\}<\/button>\s*<button type="submit" class="btn btn--primary" id="document-submit">/);
-});
-
 test('das Sammel-Loeschen sagt, dass es keinen Papierkorb gibt - in jeder Sprache (R11)', () => {
   // Mit dem Umzug in die Pille (R11 H4) fiel der Detailsatz der alten Leiste
   // weg: von Yuvomi gespeicherte Dateien verschwinden aus dem Speicher, einen
@@ -1161,137 +763,12 @@ test('die andere Ansicht der leeren Suche ist in jeder Sprache benannt', () => {
   }
 });
 
-// Re-Critique 2026-09-27 (R11 H4, A6 P2-7): im Ordner-Rail stand „Gesund-heit"
-// und „Versiche-rungen", auch bei 1440px - dem Namen blieben 73px. Die Regel:
-// ein mitgelieferter Ordnername steht bei voller Leistenbreite auf EINER Zeile.
-// Die Rechnung liest jede Laenge aus documents.css, list-row.css und
-// tokens.css; nur die Wortbreite ist gemessen (de, 15px/600, Pane 2026-09-27:
-// „Versicherungen" 113px, der laengste Name der deutschen Vorlage).
-// Re-Critique 2026-09-28 (A6 P2-5, R14 P8): das Ablaufdatum war eines von fuenf
-// nativen Datumsfeldern der App - im Dokument-Dialog direkt neben Feldern, die
-// den eigenen Picker (`yuvomi-datepicker`) tragen. Ein Datum, ein Baustein.
-test('das Ablaufdatum nutzt den Kanon-Datepicker statt eines nativen Datumsfelds', () => {
-  assert.doesNotMatch(page, /<input[^>]*type="date"/, 'kein natives Datumsfeld im Dokumente-Modul');
-  const picker = /<yuvomi-datepicker\b[^>]*\bid="document-expires-at"[^>]*>/.exec(page)?.[0] ?? '';
-  assert.ok(picker, 'das Ablaufdatum ist ein yuvomi-datepicker');
-  assert.match(picker, /\btype="date"/);
-  assert.match(picker, /\blabel="\$\{esc\(t\('documents\.expiresAtLabel'\)\)\}"/, 'der Picker benennt sein inneres Feld selbst');
-  // Beide Leser bleiben: das Einblenden der Erinnerungstage haengt am
-  // input-Ereignis, das Speichern liest `.value` (ISO-Schluessel).
-  assert.match(page, /expiresInput\.addEventListener\('input', \(\) => \{ reminderGroup\.hidden = !expiresInput\.value; \}\)/);
-  assert.match(page, /form\.querySelector\('#document-expires-at'\)\.value \|\| null/);
-});
-
-// ── R17 Schritt 5 (Critique 2026-10-07, A6 P2): der Betrachter am Telefon ────
-// Gemessen 390x844: Blatt 366x743 mit Rand, Dokument 332x460 (54 % der Hoehe),
-// davor 172px Meta samt Dauerhinweis. Jetzt vollflaechig (Dokument 390x694),
-// der Meta-Block ist eine Zeile, die aufklappt.
-test('der Betrachter ist schmal vollflaechig, und der Meta-Block klappt hinter der Kategorie auf', () => {
-  const rules = [...eachRule(css)].map((r) => ({ ...r, selector: r.selector.trim() }));
-  const at = (r, re) => r.at.some((a) => re.test(a));
-  const sheet = rules.find((r) => r.selector === '.modal-panel:has(.document-viewer)');
-  assert.ok(sheet && at(sheet, /max-width:\s*767px/), 'vollflaechig nur dort, wo Dialoge Blaetter sind (unter 768px)');
-  assert.match(sheet.body, /height:\s*100%/);
-  assert.match(sheet.body, /max-height:\s*none/, 'die 88-%-Kappung des Blatts gilt hier nicht');
-  assert.match(sheet.body, /border-radius:\s*0/);
-  const overlay = rules.find((r) => r.selector === '.modal-overlay:has(.document-viewer)');
-  assert.ok(overlay && at(overlay, /max-width:\s*767px/) && /padding:\s*0/.test(overlay.body), 'kein Rand um das Blatt');
-  const head = rules.find((r) => r.selector === '.modal-panel:has(.document-viewer) > .modal-panel__header');
-  assert.match(head?.body ?? '', /env\(safe-area-inset-top\)/, 'der Kopf weicht der Statusleiste');
-  const pdf = rules.find((r) => r.selector === '.document-viewer__pdf' && at(r, /max-width:\s*767px/));
-  assert.match(pdf?.body ?? '', /align-self:\s*stretch/, 'der PDF-Rahmen fuellt den Rest statt fester 65vh');
-
-  // Der Knopf: ausserhalb der schmalen Breite unsichtbar.
-  const base = rules.find((r) => r.at.length === 0 && r.selector.split(',').map((s) => s.trim()).includes('.document-viewer__info-toggle'));
-  assert.match(base?.body ?? '', /display:\s*none/, 'ab 640px gibt es den Knopf nicht');
-  const shown = rules.find((r) => r.selector === '.document-viewer__info-toggle' && at(r, /max-width:\s*639px/));
-  assert.match(shown?.body ?? '', /display:\s*inline-flex/);
-  assert.match(shown.body, /min-height:\s*var\(--target-base\)/, 'ein volles Ziel');
-  const hidden = rules.find((r) => at(r, /max-width:\s*639px/) && /:not\(\.document-viewer--info-open\)/.test(r.selector));
-  assert.ok(hidden && /display:\s*none/.test(hidden.body), 'eingeklappt blendet der Meta-Block aus');
-  assert.match(hidden.selector, /\.document-viewer__note/, 'samt Teilen-Hinweis');
-  assert.match(hidden.selector, /\.document-viewer__details/, 'und Lesezeilen');
-  assert.match(hidden.selector, /> span:not\(\.document-viewer__actions\):not\(\.document-viewer__pager\):not\(\.document-viewer__more\):not\(\.doc-badge\)/,
-    'die Aktionen (schmal: ihr Mehr-Menue, S10-F4), das Vor/Zurueck-Paar (R22) und ein Ablauf in Warnfarbe bleiben stehen');
-  // Die Regeln stehen NACH den Grundregeln des Betrachters (gleiche Spezifitaet).
-  assert.ok(css.lastIndexOf('.document-viewer__pdf {') > css.indexOf('height: 65vh'), 'die schmale Regel folgt der Grundregel');
-
-  const viewer = fnBody('openDocumentViewer', 'renderViewerContent');
-  assert.match(viewer, /<button type="button" class="btn btn--ghost btn--sm document-viewer__info-toggle"\s+aria-expanded="false" aria-controls="document-viewer-root"\s+aria-label="\$\{t\('common\.showDetails'\)\}"/,
-    'der Knopf ist ein Aufklapper mit Namen');
-  assert.match(viewer, /<div class="document-viewer" id="document-viewer-root">/);
-  assert.match(viewer, /infoToggle\.setAttribute\('aria-expanded', String\(open\)\)/);
-  assert.match(viewer, /classList\.toggle\('document-viewer--info-open', open\)/);
-  // Der Hinweis bleibt im Markup: SPEC.md (D#1014) sagt ihn zu.
-  assert.match(viewer, /class="document-viewer__note"/);
-});
-
-// --------------------------------------------------------
-// R18 (2026-10-07): Betrachter ohne fremde Werkzeugleiste, Luft unter der Filterleiste
-
-test('R18: der PDF-Betrachter am Desktop blendet die Leiste des Browsers aus, der neue Tab behaelt sie', () => {
-  // R19: die ganze Seite statt der Breite (FitH zeigte am Desktop ~44 % der Seite).
-  assert.match(page, /const PDF_EMBED_FRAGMENT = '#toolbar=0&navpanes=0&view=Fit&zoom=page-fit';/);
-  const viewer = page.slice(page.indexOf('function renderViewerContent('), page.indexOf('function renderViewerContent(') + 2200);
-  assert.match(viewer, /<iframe class="document-viewer__pdf" src="\$\{previewUrl\}\$\{PDF_EMBED_FRAGMENT\}"/,
-    'das Fragment haengt an der Adresse des eingebetteten Betrachters');
-  // "In neuem Tab oeffnen" traegt die nackte Adresse - dort bleiben Zoom und Druck des Browsers.
-  assert.match(page, /<a class="btn btn--secondary btn--sm document-viewer__action" href="\$\{esc\(previewUrl\)\}" target="_blank"/);
-  assert.equal((page.match(/PDF_EMBED_FRAGMENT/g) ?? []).length, 2, 'das Fragment steht nur am iframe, an keinem Link');
-});
-
-// Critique 2026-10-16 (P2 mobil): der Ordner-Umschalter stand unter 1024px als
-// eigene 48px-Zeile zwischen Filterzeile und Liste (erstes Dokument y=216). Er
-// ist jetzt der erste Chip der Chip-Spur; zugeklappt belegt die Ordnerauswahl
-// keine Zeile (erstes Dokument y=152 bei 390x844).
-// R21 S9b (Critique a4, D7): am Telefon standen drei Filterachsen in EINER
-// Zeile - Status-Segment, Ordner-Chip und sechs Kategorie-Chips -, und bei
-// 390px war keine Kategorie ganz im Bild (Spur 775px ueber). D7: beide
-// Ordnungen bleiben, nur die Zeile ordnet sich. Unter 768px stehen die
-// Kategorien als zweite Gruppe in der Auswahl, die der Ordner-Chip aufklappt;
-// die Chips weichen dort, der Chip nennt die gewaehlte Kategorie.
-/* Codex-Review zu #2142: unter 768px blieben die Zaehler der Kategorie-Gruppe
- * beim Suchen auf dem alten Stand. Suche und clearSearch() zeichnen die
- * Facetten ueber renderFacets() (die Verdrahtung halten die Proben weiter
- * oben), und das kannte die Gruppe nicht - nur renderAll() rief sie. EIN Leser
- * fuer beide Seiten: jede Facette, die renderAll() zeichnet, zeichnet auch
- * renderFacets(); eine morgen ergaenzte Facette faellt hier ebenso auf.
- */
-// #1705: die Person, um die es geht.
-test('#1705: der Dialog fragt nach der Person vor dem Ablaufdatum, eine oder niemand', () => {
-  const form = page.slice(page.indexOf('function openDocumentModal('), page.indexOf('function bindDropzone('));
-  assert.ok(form.indexOf('${subjectPickerHtml(doc)}') > -1, 'das Feld steht im Hauptbereich');
-  assert.ok(form.indexOf('${subjectPickerHtml(doc)}') < form.indexOf('${expiryFieldsHtml}'), 'direkt vor dem Ablaufdatum');
-  assert.ok(form.indexOf('${subjectPickerHtml(doc)}') < form.indexOf('${advancedSection('), 'nicht hinter "Mehr Details"');
-  assert.match(form, /bindUserMultiSelect\(panel, SUBJECT_INPUT, \{ single: true \}\)/);
-  assert.match(page, /subject_user_id: getSelectedUserIds\(form, SUBJECT_INPUT\)\[0\] \?\? null/);
-});
-
-test('#1705: die Auswahl kommt aus der Mitgliederliste, eine gespeicherte Person bleibt darin', () => {
-  const fn = page.slice(page.indexOf('function subjectPickerHtml('), page.indexOf('function syncSubjectAccess('));
-  assert.match(fn, /withChosenPeople\(state\.members, person \? \[person\] : \[\]\)/);
-  assert.match(fn, /isSoloHousehold\(\)/, 'im Solo-Haushalt verborgen wie "Wer kocht"');
-});
-
-test('#1705: der Hinweis folgt Sichtbarkeit, Freigabe und Person, nicht nur dem Oeffnen des Dialogs', () => {
-  const form = page.slice(page.indexOf('function openDocumentModal('), page.indexOf('function bindDropzone('));
-  assert.match(form, /form\.addEventListener\('change', \(\) => syncSubjectAccess\(panel, doc\)\)/);
-  const fn = page.slice(page.indexOf('function syncSubjectAccess('), page.indexOf('function documentVisibilityFieldHtml('));
-  assert.match(fn, /visibility === 'family'/);
-  assert.match(fn, /doc\?\.created_by \?\? state\.currentUserId/);
-  assert.match(fn, /t\('documents\.subjectNoAccess'/);
-});
-
-// Re-Critique 2026-10-17 (A4 P2-3, P3): im Raster klemmte die leere Suche in
-// einer Zelle (203px von 860 bei 1440), und ein zweizeiliger Titel liess die
-// Karten einer Reihe in Stufen enden (394/414px).
 /* "DATEI HIER ABLEGEN" AUF DEM TELEFON (Critique R21, a4). Jede Ablage sagte
  * auch auf Touch "ablegen" - dort gibt es nichts abzulegen, man tippt. Jede
  * Ablage traegt jetzt ihren Satz fuer den Zeiger UND seinen Zwilling fuer den
  * Finger; welcher steht, entscheidet `hover: none` (reset.css). */
 test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine Medienabfrage (Critique R21)', () => {
   const sites = [
-    ['../public/pages/documents/dialogs/document.ts', 'documents.dropzoneTitle'],
     ['../public/pages/calendar/event-form.ts', 'documents.dropzoneTitle'],
     ['../public/settings/pages/admin-backup.js', 'settings.backupDropzoneTitle'],
     ['../public/settings/pages/modules-install.js', 'settings.installModuleDropzoneTitle'],
@@ -1324,65 +801,11 @@ test('jede Ablage sagt auf Touch "tippen" statt "ablegen" - zwei Fassungen, eine
 // --------------------------------------------------------
 // R21 S8 (Critique a4): die Vorschau zeigt sofort das Poster der Kachel
 
-test('R21 S8: der Betrachter zeigt sofort das Poster der Kachel und ein Ladezeichen, nie eine leere Buehne', () => {
-  const content = fnBody('renderViewerContent', 'renderViewerFallback');
-  const image = content.slice(content.indexOf("if (kind === 'image')"), content.indexOf("if (kind === 'text')"));
-  assert.match(image, /const poster = viewerPoster\(doc\);/, 'das Bild nimmt das Poster der Kachel');
-  assert.match(image, /class="document-viewer__stage" data-stage-loading/);
-  assert.match(image, /class="document-viewer__image document-viewer__poster" src="\$\{esc\(poster\)\}" alt="" aria-hidden="true"/,
-    'das Poster traegt die Masse des Bildes (dieselbe Klasse) und schweigt fuer den Screenreader');
-  assert.match(image, /\$\{viewerStageStatusHtml\(\)\}/);
-  assert.doesNotMatch(image, /loading="lazy"/);
-  // Das Poster kommt aus dem Seitenspeicher der Kacheln, nie aus einem Abruf.
-  const poster = fnBody('viewerPoster', 'viewerStageStatusHtml');
-  assert.match(poster, /_thumbs\?\.peek\(doc\)/);
-  assert.match(poster, /startsWith\('data:image\/'\)/, 'nur ein gerastertes Bild (data:-URL) ist ein Poster');
-  // Das PDF am Telefon zeigt seine erste Seite, bis pdf.js sie gezeichnet hat.
-  const pdf = content.slice(content.indexOf('const pdfPoster = viewerPoster(doc);'), content.indexOf("if (kind === 'image')"));
-  assert.match(pdf, /document-viewer__poster document-viewer__poster--page/);
-  const pages = page.slice(page.indexOf('function renderPdfPages('));
-  assert.match(pages, /const poster = content\.querySelector\('\.document-viewer__poster--page'\);/);
-  assert.match(pages, /if \(n === 1 && poster\) wrap\.appendChild\(poster\);/, 'das Poster zieht in den Platz der ersten Seite');
-  // Die Buehne ist eine Zelle: Poster, Bild und Ladezeichen liegen uebereinander.
-  const rules = [...eachRule(css)];
-  const cell = rules.find((r) => r.selector.trim() === '.document-viewer__stage > *');
-  assert.match(cell?.body ?? '', /grid-area:\s*1 \/ 1/);
-  const hide = rules.find((r) => r.selector.includes('.document-viewer__stage[data-stage-loading] > .document-viewer__image:not(.document-viewer__poster)'));
-  assert.match(hide?.body ?? '', /opacity:\s*0/, 'das noch leere Bild deckte das Poster zu');
-  assert.ok(hide.selector.includes('.document-viewer__stage:not([data-stage-loading]) > .document-viewer__poster'),
-    'nach dem Laden tritt das Poster zurueck (ein Bild mit Transparenz liesse es sonst durchscheinen)');
-  const status = rules.find((r) => r.selector.trim() === '.document-viewer__stage:not([data-stage-loading]) > .document-viewer__stage-status');
-  assert.match(status?.body ?? '', /display:\s*none/);
-});
-
 // Critique R22 (D11, a4): Desktop-Standard ist die Liste, mobil traegt die Zeile
 // Datum und Groesse, und der FAB zeigt "+" wie jeder Anlegen-Knopf.
 // R23 S10 (Critique G4 P3): eine zu grosse Datei meldet sich bei der Wahl,
 // nicht erst beim Absenden.
-test('R23: die Ablage prueft die Groesse gleich bei der Wahl', () => {
-  const fn = page.slice(page.indexOf('function bindDropzone('), page.indexOf('function reportDropzoneError('));
-  assert.match(fn, /const tooBig = files\.find\(\(file\) => file\.size > maxSize\);/);
-  assert.match(fn, /setTimeout\(\(\) => reportDropzoneError\(form, t\('documents\.fileTooLargeNamed', \{ name: tooBig\.name \}\)\), 0\)/);
-});
-
 // R24 S10-F4 (Ulas 28.10.): schmal stehen die Handlungen des Betrachters im
 // Mehr-Menue, der Kopf ist EINE Zeile (Kategorie, Blaettern, Menue). Gemessen
 // 390px: Vorschau ab y206 -> y150. Die Eintraege loesen die Knoepfe der
 // breiten Leiste aus (ein Weg je Handlung, Teilen bleibt im Tipp).
-test('R24 S10-F4: schmal ein Mehr-Menue statt einer zweiten Knopfzeile, breit bleibt die Leiste', () => {
-  const viewer = fnBody('openDocumentViewer', 'renderViewerContent');
-  assert.match(viewer, /<span class="document-viewer__more">\$\{popoverMenuHtml\(\{\s*id: 'document-viewer-more-menu'/, 'ein Menue am Ende der Meta-Zeile');
-  for (const action of ['viewer-open-tab', 'viewer-edit', 'viewer-share', 'viewer-download']) {
-    assert.match(viewer, new RegExp(`action: '${action}'`), `${action} steht im Menue`);
-  }
-  assert.match(viewer, /bindViewerMenu\(panel\)/, 'der Betrachter bindet das Menue');
-  const menu = fnBody('bindViewerMenu', 'openDocumentViewer');
-  assert.match(menu, /'viewer-download': '\[data-viewer-download\]'/, 'der Eintrag loest den Knopf der Leiste aus');
-  assert.match(menu, /target\.click\(\);/, 'synchron im Tipp (Teilen, Herunterladen)');
-  const css = readFileSync(new URL('../public/styles/documents.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)];
-  const narrow = (r) => r.at.some((a) => /max-width:\s*639px/.test(a));
-  assert.match(rules.find((r) => !r.at.length && r.selector.trim() === '.document-viewer__meta > .document-viewer__more')?.body ?? '', /display:\s*none/, 'breit kein Menue');
-  assert.match(rules.find((r) => narrow(r) && r.selector.trim() === '.document-viewer__meta > .document-viewer__more')?.body ?? '', /display:\s*inline-flex/, 'schmal das Menue');
-  assert.match(rules.find((r) => narrow(r) && r.selector.trim() === '.document-viewer__meta > .document-viewer__actions')?.body ?? '', /display:\s*none/, 'schmal keine zweite Knopfzeile');
-});
