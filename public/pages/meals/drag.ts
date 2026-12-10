@@ -117,7 +117,7 @@ export function wireDragDrop(grid: HTMLElement) {
 
     async function onUp(ev: PointerEvent) {
       if (!dragging) { cleanup(); return; } // ohne Weg: ein Klick, er geht durch
-      const { mealId, sourceDate, sourceType, slot: sourceSlot } = dragging;
+      const { mealId, slot: sourceSlot } = dragging;
       cleanup(); // setzt dragging = null - Werte daher vorher destrukturieren
 
       // Nach einem echten Zug ist der folgende Klick keine Bitte zum

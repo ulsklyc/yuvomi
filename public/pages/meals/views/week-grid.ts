@@ -11,6 +11,7 @@ import { recipeAllowsMealType } from '/shared/recipe-meal-types.js';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.js';
 import { zonedWeekday } from '/shared/timezone.js';
 import { wireRecipeThumbs } from '/utils/recipe-thumb.js';
+import { navigate } from '/shell/navigation.ts';
 import { state, mealsState } from '../state.ts';
 import { DAY_NAMES, MEAL_TYPES, addDays, dayLongName, formatDayDate, isToday } from '../common.ts';
 import { READ_SAFE_ACTIONS, readOnly } from '../access.ts';
@@ -273,7 +274,7 @@ export async function onGridClick(e: MouseEvent) {
     e.stopPropagation();
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
-    window.yuvomi?.navigate(btn.getAttribute('href'));
+    navigate(btn.getAttribute('href')!);
     return;
   }
 

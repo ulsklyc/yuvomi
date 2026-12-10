@@ -11,6 +11,7 @@ import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferMe
 import { mealPayloadFromRecipe } from '/utils/recipe-to-meal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { state, mealsState, mealsHooks } from './state.ts';
 import { readOnly } from './access.ts';
 import { loadWeek } from './data.ts';
@@ -38,7 +39,7 @@ export async function addRecipeToSlot(recipe: Recipe, date: string, mealType: st
     }
     mealsHooks.renderWeekGrid!();
   } catch (err) {
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
   }
 }
 
@@ -109,7 +110,7 @@ export async function moveMeal(
       meal.meal_type = moves.confirmed.meal_type;
     }
     rerender();
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
   } finally {
     moves.pending -= 1;
     if (moves.pending === 0) _mealMoves.delete(mealId);
@@ -158,12 +159,12 @@ export async function deleteMeal(mealId: number, { scope }: { scope?: string } =
         await loadWeek(state.currentWeek!);
         mealsHooks.renderWeekGrid!();
         refocusAfterRender();
-        window.yuvomi?.showToast(
+        showToast(
           choice === 'future' ? t('meals.seriesEndedToast') : t('meals.seriesDeletedToast'),
           'success',
         );
       } catch (err) {
-        window.yuvomi?.showToast(errorSentence(err), 'danger');
+        showToast(errorSentence(err), 'danger');
       }
       return;
     }
@@ -183,7 +184,7 @@ export async function deleteMeal(mealId: number, { scope }: { scope?: string } =
     },
     restore: (err) => {
       if (itemEl) itemEl.style.display = '';
-      if (err) window.yuvomi?.showToast(errorSentence(err), 'danger');
+      if (err) showToast(errorSentence(err), 'danger');
     },
   });
 }
@@ -234,10 +235,10 @@ export async function transferMeal(mealId: number, btn: HTMLButtonElement | null
         await reloadAfterSave(() => loadWeek(state.currentWeek!));
         mealsHooks.renderWeekGrid!();
       }
-      window.yuvomi?.showToast(t('kitchen.transferAllPresent'), 'info');
+      showToast(t('kitchen.transferAllPresent'), 'info');
     }
   } catch (err) {
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
   } finally {
     // Die Kachel wird nach einem Erfolg neu gezeichnet; der Knopf hier ist dann
     // schon ersetzt. Das Zurücksetzen gilt dem Fehlerfall und dem Nichts-zu-tun-Fall.

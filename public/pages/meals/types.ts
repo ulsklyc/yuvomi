@@ -11,8 +11,6 @@ import type { captureModalContext } from '/components/modal.js';
 /** The dialog a request belongs to (captureModalContext() before the request). */
 export type ModalContext = ReturnType<typeof captureModalContext>;
 
-export type MealTypeKey = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-
 /** An ingredient of a meal or a recipe. */
 export interface MealIngredient {
   id?: number;
@@ -61,19 +59,19 @@ export interface Recipe {
 }
 
 /** A shopping list, the target of a transfer. */
-export interface ShoppingList {
+interface ShoppingList {
   id: number;
   name: string;
 }
 
 /** A shopping category for the ingredient rows. */
-export interface ShoppingCategory {
+interface ShoppingCategory {
   id?: number;
   name: string;
 }
 
 /** A member of the household, for the cook picker (#1679). */
-export interface HouseholdMember {
+interface HouseholdMember {
   id: number;
   display_name?: string;
   avatar_color?: string | null;
@@ -86,7 +84,7 @@ export type MealModalOptions =
   | { mode: 'edit'; date?: string; mealType?: string; meal: Meal; recipeId?: undefined; fromSlot?: undefined };
 
 /** The open meal dialog: its options and whether the cook was picked in it. */
-export type MealModalState = MealModalOptions & { cookTouched: boolean };
+type MealModalState = MealModalOptions & { cookTouched: boolean };
 
 export interface MealsPageState {
   currentWeek: string | null;

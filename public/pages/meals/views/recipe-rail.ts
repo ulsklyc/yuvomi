@@ -11,6 +11,7 @@ import { emptyStateEl } from '/utils/empty-state.js';
 import { syncPopoverMenuItem } from '/utils/popover-menu.js';
 import { nowFields } from '/shared/timezone.js';
 import { recipeThumbHtml, wireRecipeThumbs } from '/utils/recipe-thumb.js';
+import { navigate } from '/shell/navigation.ts';
 import { state, mealsState } from '../state.ts';
 import { recipeMealTypeOptions } from '../common.ts';
 import { readOnly } from '../access.ts';
@@ -132,7 +133,7 @@ export function renderRecipeSidebar() {
         tone: 'secondary',
         label: t('recipes.emptyAction'),
         icon: 'plus',
-        onClick: () => window.yuvomi?.navigate('/recipes'),
+        onClick: () => navigate('/recipes'),
       },
     }));
     if (window.lucide) window.lucide.createIcons({ el: sidebar });

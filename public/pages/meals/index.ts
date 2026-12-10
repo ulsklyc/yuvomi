@@ -27,7 +27,7 @@ mealsHooks.openMealModal = openMealModal;
 
 export { __test } from './test-hooks.ts';
 
-export async function render(container: HTMLElement, { user }: { user?: { role?: string } | null }) {
+export async function render(container: HTMLElement, { user: _user }: { user?: { role?: string } | null }) {
   mealsState._container = container;
   mealsState._railSettled = false;
   container.replaceChildren();

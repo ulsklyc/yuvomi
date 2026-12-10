@@ -12,6 +12,7 @@ import { mealCanTransfer, readOnly } from '../access.ts';
 import { mealCookMarkHtml } from '../cook.ts';
 import type { Meal } from '../types.ts';
 import type { mealTypeList } from '/utils/meal-types.js';
+import { isModuleDisabled } from '/shell/modules.ts';
 
 /**
  * Ist das Rezeptmodul fuer diesen Haushalt ueberhaupt erreichbar?
@@ -22,7 +23,7 @@ import type { mealTypeList } from '/utils/meal-types.js';
  * dem externen Link vorgeht, naehme er auch den noch mit (#936).
  */
 function recipesReachable() {
-  return !window.yuvomi?.isModuleDisabled?.('recipes');
+  return !isModuleDisabled('recipes');
 }
 
 export function renderSlot(

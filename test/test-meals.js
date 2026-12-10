@@ -1184,7 +1184,7 @@ test('onNarrowWeekLabelQueryChange() zeichnet die Wochen-Navigation neu, wenn de
 // frischen Laden von /meals sichtbar auf, bevor renderWeekGrid() ihn nach dem
 // ersten Laden wieder korrekt einstellt.
 test('render() synchronisiert „Heute" VOR dem ersten await, gegen das Aufblitzen (Befund 5)', () => {
-  const renderStart = mealsSource.indexOf('export async function render(container, { user }) {');
+  const renderStart = mealsSource.indexOf('export async function render(');
   assert(renderStart > -1, 'render() nicht gefunden');
   // Jedes await zaehlt, auch `const weekBegin = await startWeek(today);` -
   // ein Suchmuster nur fuer Zeilen, die mit `await` beginnen, uebersah es.

@@ -14,6 +14,7 @@ import { servingsStepperHtml, wireServingsSteppers } from '/utils/servings-stepp
 import { mayWritePath } from '/utils/module-access.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { state, mealsHooks } from '../state.ts';
 import { mealCategories } from '../common.ts';
 import { readOnly } from '../access.ts';
@@ -25,6 +26,23 @@ import { buildModalContent, recipeIngredientsOf, recipeIngredientsToRows, wireMe
 import { closeModal, collectModalIngredients, saveModal } from './meal-save.ts';
 import { openMealReadModal } from './meal-read.ts';
 import type { MealIngredient, MealModalOptions, Recipe } from '../types.ts';
+
+/** The own ingredient rows of the dialog: a new row from the button, removal from the row. */
+function wireIngredientRows(ingList: HTMLElement, addIngBtn: HTMLElement) {
+  addIngBtn.addEventListener('click', () => {
+    const tmp  = document.createElement('div');
+    tmp.insertAdjacentHTML('beforeend', ingredientRowHTML({ categories: mealCategories() }));
+    const row = tmp.firstElementChild;
+    ingList.appendChild(row!);
+    if (window.lucide) lucide.createIcons({ el: ingList });
+    row!.querySelector('input')!.focus();
+  });
+
+  ingList.addEventListener('click', (e: MouseEvent) => {
+    const btn = (e.target as Element).closest('[data-action="remove-ingredient"]');
+    if (btn) btn.closest('.ingredient-row')!.remove();
+  });
+}
 
 export function openMealModal(opts: MealModalOptions) {
   // Der Riegel steht VOR jeder Vorbereitung, und er steht HIER, weil FAB,
@@ -39,7 +57,7 @@ export function openMealModal(opts: MealModalOptions) {
   // `cookTouched`: hat jemand in DIESEM Dialog den Koch gewaehlt? Siehe
   // wireCookPicker() - mit jedem Oeffnen wieder false.
   state.modal = { ...opts, cookTouched: false };
-  const { mode, date, mealType, meal } = opts;
+  const { mode, meal } = opts;
   const isEdit = mode === 'edit';
 
   // Scheiterte der Abruf der Mitglieder beim Laden der Seite, ist die Liste
@@ -176,27 +194,15 @@ export function openMealModal(opts: MealModalOptions) {
             recipeSelect.value = String(created.data.id);
           }
 
-          window.yuvomi?.showToast(t('recipes.created'), 'success');
+          showToast(t('recipes.created'), 'success');
         } catch (err) {
-          window.yuvomi?.showToast(errorSentence(err), 'danger');
+          showToast(errorSentence(err), 'danger');
         } finally {
           saveAsRecipeBtn.disabled = false;
         }
       });
 
-      addIngBtn.addEventListener('click', () => {
-        const tmp  = document.createElement('div');
-        tmp.insertAdjacentHTML('beforeend', ingredientRowHTML({ categories: mealCategories() }));
-        const row = tmp.firstElementChild;
-        ingList.appendChild(row);
-        if (window.lucide) lucide.createIcons({ el: ingList });
-        row!.querySelector('input')!.focus();
-      });
-
-      ingList.addEventListener('click', (e: MouseEvent) => {
-        const btn = (e.target as Element).closest('[data-action="remove-ingredient"]');
-        if (btn) btn.closest('.ingredient-row')!.remove();
-      });
+      wireIngredientRows(ingList, addIngBtn);
 
       // Einkaufslisten-Transfer. Ohne Liste steht hier statt des toten
       // Auswahlfelds die geteilte Antwort samt Ausweg - `beforeLeave` schließt
@@ -250,10 +256,10 @@ export function openMealModal(opts: MealModalOptions) {
             } else {
               btn.disabled = false;
             }
-            window.yuvomi?.showToast(t('kitchen.transferAllPresent'), 'info');
+            showToast(t('kitchen.transferAllPresent'), 'info');
           }
         } catch (err) {
-          window.yuvomi?.showToast(errorSentence(err), 'danger');
+          showToast(errorSentence(err), 'danger');
           btn.disabled = false;
         }
       });

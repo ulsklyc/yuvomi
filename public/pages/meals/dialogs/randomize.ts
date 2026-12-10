@@ -9,6 +9,7 @@ import { t } from '/i18n.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { state, mealsHooks } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { loadWeek } from '../data.ts';
@@ -85,7 +86,7 @@ export async function runRandomize(panel: HTMLElement) {
   });
 
   if (!plan.assignments.length) {
-    window.yuvomi?.showToast(
+    showToast(
       plan.reason === 'week_full' ? t('meals.randomizeWeekFull') : t('meals.randomizeNoRecipes'),
       'info'
     );
@@ -101,9 +102,9 @@ export async function runRandomize(panel: HTMLElement) {
     await reloadAfterSave(() => loadWeek(state.currentWeek!));
     closeModal({ force: true, context: dialog });
     mealsHooks.renderWeekGrid!();
-    window.yuvomi?.showToast(t('meals.randomizeSuccess', { count: plan.assignments.length }), 'success');
+    showToast(t('meals.randomizeSuccess', { count: plan.assignments.length }), 'success');
   } catch (err) {
     runBtn.disabled = false;
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
   }
 }
