@@ -232,8 +232,11 @@ export const PAGES = {
   },
   'split-expenses': {
     module: '/pages/split-expenses.js',
-    style: '/styles/split-expenses.css',
-    // The app draws the page only inside the budget (budget.js, tab "split-expenses").
+    // The app draws the page only inside the budget (budget.js, tab "split-expenses"), so its
+    // sheet arrives through budget.css's @import, with the budget's own rules after it. They
+    // style shared parts (the currency select of .budget-amount-field); without them that
+    // select keeps the browser's native fill, which differs between macOS and Linux.
+    style: '/styles/budget.css',
     params: { embedded: true },
     states: {
       // Debts in two currencies (golden.group of overview-golden-seed.js, first in the list).

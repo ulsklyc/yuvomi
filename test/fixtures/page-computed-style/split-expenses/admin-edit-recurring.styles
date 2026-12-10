@@ -76,8 +76,33 @@ main#component-root
           text-align: center
           cursor: pointer
           span.budget-tile.split-group__avatar
+            display: grid
             box-sizing: border-box
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+            border-right-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+            border-bottom-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+            border-left-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+            border-top-left-radius: 12px
+            border-top-right-radius: 12px
+            border-bottom-right-radius: 12px
+            border-bottom-left-radius: 12px
+            background-color: color(srgb 0.419608 0.403922 0.372549 / 0.16)
+            overflow-x: hidden
+            overflow-y: hidden
+            flex-shrink: 0
+            align-items: center
+            justify-items: center
+            font-weight: 700
             i
+              display: block
               box-sizing: border-box
               pointer-events: none
               font-style: italic
@@ -537,12 +562,38 @@ main#component-root
               text-align: left
               cursor: pointer
               span.budget-tile.split-group__avatar
-                display: block
+                display: grid
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-right-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-bottom-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-left-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-top-left-radius: 12px
+                border-top-right-radius: 12px
+                border-bottom-right-radius: 12px
+                border-bottom-left-radius: 12px
+                background-color: color(srgb 0.419608 0.403922 0.372549 / 0.16)
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-shrink: 0
+                align-items: center
+                justify-items: center
+                font-weight: 700
                 i
+                  display: block
                   box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
                   pointer-events: none
                   font-style: italic
               span.split-group__body
@@ -593,12 +644,38 @@ main#component-root
               text-align: left
               cursor: pointer
               span.budget-tile.split-group__avatar
-                display: block
+                display: grid
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-right-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-bottom-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-left-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-top-left-radius: 12px
+                border-top-right-radius: 12px
+                border-bottom-right-radius: 12px
+                border-bottom-left-radius: 12px
+                background-color: color(srgb 0.419608 0.403922 0.372549 / 0.16)
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-shrink: 0
+                align-items: center
+                justify-items: center
+                font-weight: 700
                 i
+                  display: block
                   box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
                   pointer-events: none
                   font-style: italic
               span.split-group__body
@@ -1318,6 +1395,12 @@ main#component-root
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(194, 65, 12)
+                      flex-shrink: 0
                       align-self: center
                     div.split-expense__body
                       display: flex
@@ -1378,6 +1461,12 @@ main#component-root
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(41, 121, 137)
+                      flex-shrink: 0
                       align-self: center
                     div.split-expense__body
                       display: flex
@@ -1623,6 +1712,12 @@ main#component-root
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(41, 121, 137)
+                    flex-shrink: 0
                     align-self: center
                   div.split-expense__body
                     display: flex
@@ -1667,6 +1762,12 @@ main#component-root
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(194, 65, 12)
+                    flex-shrink: 0
                     align-self: center
                   div.split-expense__body
                     display: flex
@@ -1809,6 +1910,12 @@ main#component-root
                         min-width: auto
                         min-height: auto
                         margin-right: 12px
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(79, 77, 201)
+                        flex-shrink: 0
                         align-self: center
                         grid-column-start: 1
                         grid-row-start: 1
@@ -2428,14 +2535,15 @@ dialog#shared-modal-overlay.modal-overlay
               font-weight: 700
               line-height: 12px
           div.budget-amount-field.budget-amount-field--choice
+            position: relative
             box-sizing: border-box
             min-width: auto
             min-height: auto
             user-select: text
             input#split-recurring-amount.budget-amount-input.form-input
-              min-height: 40px
+              min-height: 48px
               padding-top: 8px
-              padding-right: 12px
+              padding-right: 89.8613px
               padding-bottom: 8px
               padding-left: 12px
               border-top-width: 1px
@@ -2457,12 +2565,39 @@ dialog#shared-modal-overlay.modal-overlay
               outline-offset: 2px
               box-shadow: color(srgb 0.423529 0.227451 0.929412 / 0.2) 0px 0px 0px 3px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
               user-select: text
-              line-height: 20.8px
+              font-size: 20px
+              font-weight: 600
+              font-variant-numeric: tabular-nums
+              line-height: 26px
               cursor: text
             select#split-recurring-amount-currency.budget-amount-field__unit.budget-amount-field__unit--choice
-              background-color: rgb(255, 255, 255)
-              line-height: normal
+              display: flex
+              position: absolute
+              padding-right: 24px
+              padding-left: 8px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgba(0, 0, 0, 0)
+              background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+              background-size: 12px 12px
+              background-position: calc(100% - 8px) 50%
+              background-repeat: no-repeat
+              appearance: none
+              color: rgb(99, 97, 91)
+              font-weight: 500
+              font-variant-numeric: tabular-nums
               white-space: pre
+              cursor: pointer
               option
                 box-sizing: border-box
                 min-width: 24px
@@ -2473,6 +2608,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2484,6 +2620,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2495,6 +2632,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2506,6 +2644,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2517,6 +2656,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2528,6 +2668,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2539,6 +2680,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2550,6 +2692,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2561,6 +2704,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2572,6 +2716,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2583,6 +2728,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2594,6 +2740,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2605,6 +2752,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2616,6 +2764,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2627,6 +2776,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2638,6 +2788,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2649,6 +2800,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2660,6 +2812,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2671,6 +2824,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2682,6 +2836,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2693,6 +2848,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2704,6 +2860,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2715,6 +2872,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2726,6 +2884,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2737,6 +2896,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2748,6 +2908,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2759,6 +2920,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2770,6 +2932,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2781,6 +2944,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2792,6 +2956,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2803,6 +2968,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2814,6 +2980,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2825,6 +2992,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2836,6 +3004,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2847,6 +3016,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2858,6 +3028,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2869,6 +3040,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2880,6 +3052,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2891,6 +3064,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2902,6 +3076,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2913,6 +3088,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2924,6 +3100,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2935,6 +3112,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2946,6 +3124,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2957,6 +3136,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2968,6 +3148,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2979,6 +3160,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -2990,6 +3172,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3001,6 +3184,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3012,6 +3196,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3023,6 +3208,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3034,6 +3220,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3045,6 +3232,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3056,6 +3244,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3067,6 +3256,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3078,6 +3268,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3089,6 +3280,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3100,6 +3292,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3111,6 +3304,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3122,6 +3316,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3133,6 +3328,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
               option
                 box-sizing: border-box
@@ -3144,6 +3340,7 @@ dialog#shared-modal-overlay.modal-overlay
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                font-weight: 400
                 white-space: nowrap
         p#split-amount-reason.form-hint.form-hint--danger
           display: none

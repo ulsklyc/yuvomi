@@ -76,8 +76,33 @@ main#component-root
           text-align: center
           cursor: pointer
           span.budget-tile.split-group__avatar
+            display: grid
             box-sizing: border-box
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+            border-right-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+            border-bottom-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+            border-left-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+            border-top-left-radius: 12px
+            border-top-right-radius: 12px
+            border-bottom-right-radius: 12px
+            border-bottom-left-radius: 12px
+            background-color: color(srgb 0.419608 0.403922 0.372549 / 0.16)
+            overflow-x: hidden
+            overflow-y: hidden
+            flex-shrink: 0
+            align-items: center
+            justify-items: center
+            font-weight: 700
             i
+              display: block
               box-sizing: border-box
               pointer-events: none
               font-style: italic
@@ -537,12 +562,38 @@ main#component-root
               text-align: left
               cursor: pointer
               span.budget-tile.split-group__avatar
-                display: block
+                display: grid
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-right-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-bottom-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-left-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-top-left-radius: 12px
+                border-top-right-radius: 12px
+                border-bottom-right-radius: 12px
+                border-bottom-left-radius: 12px
+                background-color: color(srgb 0.419608 0.403922 0.372549 / 0.16)
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-shrink: 0
+                align-items: center
+                justify-items: center
+                font-weight: 700
                 i
+                  display: block
                   box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
                   pointer-events: none
                   font-style: italic
               span.split-group__body
@@ -593,12 +644,38 @@ main#component-root
               text-align: left
               cursor: pointer
               span.budget-tile.split-group__avatar
-                display: block
+                display: grid
                 box-sizing: border-box
                 min-width: auto
                 min-height: auto
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-right-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-bottom-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-left-color: color(srgb 0.419608 0.403922 0.372549 / 0.5)
+                border-top-left-radius: 12px
+                border-top-right-radius: 12px
+                border-bottom-right-radius: 12px
+                border-bottom-left-radius: 12px
+                background-color: color(srgb 0.419608 0.403922 0.372549 / 0.16)
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-shrink: 0
+                align-items: center
+                justify-items: center
+                font-weight: 700
                 i
+                  display: block
                   box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
                   pointer-events: none
                   font-style: italic
               span.split-group__body
@@ -1340,6 +1417,12 @@ main#component-root
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(107, 103, 95)
+                      flex-shrink: 0
                       align-self: center
                     div.split-expense__body
                       display: flex
@@ -1400,6 +1483,12 @@ main#component-root
                       box-sizing: border-box
                       min-width: auto
                       min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(107, 103, 95)
+                      flex-shrink: 0
                       align-self: center
                     div.split-expense__body
                       display: flex
@@ -1816,6 +1905,12 @@ main#component-root
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(107, 103, 95)
+                    flex-shrink: 0
                     align-self: center
                   div.split-expense__body
                     display: flex
@@ -1860,6 +1955,12 @@ main#component-root
                     box-sizing: border-box
                     min-width: auto
                     min-height: auto
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(107, 103, 95)
+                    flex-shrink: 0
                     align-self: center
                   div.split-expense__body
                     display: flex
