@@ -8,19 +8,20 @@
 import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { datesForTemplateInRange, mealWeekday } from '../server/services/meal-recurrence.js';
-import { __test as mealsUi } from '../public/pages/meals.js';
+import { __test as mealsUi } from '../public/pages/meals/index.ts';
 import { toDecimalString } from '../public/utils/money.js';
 import { todayKey } from '../public/shared/date.js';
 import { t } from '../public/i18n.js';
 import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared/timezone.js';
 import { parseQuantity } from '../server/services/shopping-import.js';
 import { eachRule } from './css-rules.js';
+import { mealsSource as mealsPageSource } from './page-files.js';
 // Dieselben Module, die meals.js ueber den Loader sieht (browser-absolute Pfade):
 // das Griff-Label wird gegen genau das t()/esc() verglichen, das es erzeugt hat.
 import { t as pageT } from '/i18n.js';
 import { esc as pageEsc } from '/utils/html.js';
 
-const mealsSource = readFileSync(new URL('../public/pages/meals.js', import.meta.url), 'utf8');
+const mealsSource = mealsPageSource();
 
 let passed = 0;
 let failed = 0;
@@ -1390,7 +1391,8 @@ const _narrowWeekLabelListenerCalls = await (async () => {
     }),
   };
   try {
-    await import(`../public/pages/meals.js?narrow-week-label-listener-probe=${process.pid}-${Date.now()}`);
+    // The listener stands at the top of the week stepper part (meals/views/week-nav.ts).
+    await import(`../public/pages/meals/views/week-nav.ts?narrow-week-label-listener-probe=${process.pid}-${Date.now()}`);
   } finally {
     globalThis.window = zuvorWindow;
   }
@@ -1764,7 +1766,7 @@ test('D3 Kueche: alle vier Tab-Koepfe halten die Kante der Kuechen-Leiste, keine
   const pages = ['meals', 'recipes', 'pantry', 'shopping'];
   let heads = 0;
   for (const name of pages) {
-    const src = readFileSync(new URL(`../public/pages/${name}.js`, import.meta.url), 'utf8');
+    const src = name === 'meals' ? mealsSource : readFileSync(new URL(`../public/pages/${name}.js`, import.meta.url), 'utf8');
     const lists = [
       ...src.matchAll(/class="([^"]*\bpage-toolbar--in-group\b[^"]*)"/g),
       ...src.matchAll(/className\s*=\s*'([^']*\bpage-toolbar--in-group\b[^']*)'/g),

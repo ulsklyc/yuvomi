@@ -14,6 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { mealsSource } from './page-files.js';
 
 const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
 const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
@@ -195,7 +196,7 @@ test('Portionen: der Stepper nennt Portionen oder Menge, steht im Wert und sperr
 
 test('Portionen: Rezept-Leseblatt und Mahlzeit-Dialog tragen den Stepper, das Faktorfeld ist weg', () => {
   const recipes = read('pages/recipes.js');
-  const meals = read('pages/meals.js');
+  const meals = mealsSource();
   assert.match(recipes, /headExtraHtml: servingsStepperHtml\(\{/, 'der Stepper steht im Kopf der Zutaten');
   assert.match(recipes, /scaleQuantityText\(ing\.quantity \?\? '', factor\)/, 'die Mengen werden mit der Wahl gezeigt');
   assert.match(recipes, /body\.quantities = scaledIngredients\(recipe\.ingredients, factor\)/, 'die Einkaufsliste bekommt die umgerechneten Mengen');

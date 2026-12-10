@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
+import { pageSourceFiles, overviewBuildSource, pageSource, mealsSource } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -1338,7 +1338,7 @@ test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
   const recipes = await read('public/pages/recipes.js');
   assert.match(recipes, /externalHref\(recipe\.recipe_url\)/, 'recipes.js: Rezept-Link');
   assert.doesNotMatch(recipes, /link\.href = recipe\.recipe_url/, 'recipes.js: roher Wert als href');
-  const meals = await read('public/pages/meals.js');
+  const meals = mealsSource();
   assert.match(meals, /externalHref\(meal\.recipe_url\)/, 'meals.js: Rezept-Knopf der Mahlzeitkarte');
   assert.doesNotMatch(meals, /href="\$\{esc\(meal\.recipe_url\)\}"/, 'meals.js: roher Wert als href');
 });

@@ -95,7 +95,7 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 globalThis.window = globalThis.window ?? {};
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {} };
 
-const { __test: meals } = await import('../public/pages/meals.js');
+const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { todayKey } = await import('../public/shared/date.js');
 
 const PIZZA = {
@@ -428,8 +428,8 @@ test('Verschieben: gelingt der erste Zug und scheitert der zweite, bleibt das Zi
 });
 
 test('Speichern: die Quittung nennt das Ergebnis, nicht den Dialogtitel', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/meals.js', import.meta.url), 'utf8');
+  const { mealsSource } = await import('./page-files.js');
+  const src = mealsSource();
   // „Mahlzeit hinzufuegen" als Erfolgsmeldung liest sich wie eine Aufforderung.
   assert.doesNotMatch(src, /showToast\([^)]*t\('meals\.(addMealTitle|editMeal)'\)/);
   assert.match(src, /showToast\(mode === 'create' \? t\('meals\.mealSaved'\) : t\('meals\.mealUpdated'\), 'success'\)/);

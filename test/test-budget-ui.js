@@ -13,7 +13,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource, splitExpensesSource } from './page-files.js';
+import { pageSourceFiles, pageSource, splitExpensesSource, mealsSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
@@ -5297,8 +5297,8 @@ test('R16: der Zeitraum-Stepper ist ein Baustein - Reihenfolge, Namen, Reset-Reg
 test('R16: Kalender, Essensplan, Budget, Haushaltshilfe und Schichtplan bauen ihren Stepper nicht selbst', () => {
   const seiten = { calendar: 4, meals: 4, budget: 4, housekeeping: 4, schedule: 4 };
   for (const name of Object.keys(seiten)) {
-    const src = withoutHtmlComments(withoutComments(name === 'calendar' ? pageSource('calendar') : read(`../public/pages/${name}.js`)));
-    assert.match(src, /import \{ periodStepperHtml(?:, syncPeriodReset)?(?:, swapPeriod)?(?:, periodArrowKeys, wirePeriodArrowKeys)? \} from '\/utils\/period-stepper\.js';/, `${name}.js nimmt den Baustein`);
+    const src = withoutHtmlComments(withoutComments(name === 'calendar' ? pageSource('calendar') : name === 'meals' ? mealsSource() : read(`../public/pages/${name}.js`)));
+    assert.match(src, /import \{ periodStepperHtml(?:, syncPeriodReset)?(?:, swapPeriod)?(?:, periodArrowKeys)?(?:, wirePeriodArrowKeys)? \} from '\/utils\/period-stepper\.js';/, `${name}.js nimmt den Baustein`);
     assert.match(src, /periodStepperHtml\(\{\s*prev: \{[^}]*label:[\s\S]*?value: \{[\s\S]*?next: \{[^}]*label:[\s\S]*?reset: \{/, `${name}.js: prev, value, next, reset`);
     assert.doesNotMatch(src, /classList\.toggle\('is-current'/, `${name}.js fuehrt keine eigene Fassung der Reset-Regel`);
     assert.doesNotMatch(src, /\.inert = isCurrent/, `${name}.js setzt inert nicht selbst`);
@@ -7080,7 +7080,7 @@ test('der Buchungsdialog meldet ueber reportFieldErrors(entryFormErrors(...)) un
   for (const [file, marker] of [
     ['budget.js', "const balanceEl = panel.querySelector('#am-balance')"],
     ['calendar/event-save.ts', 'if (reportFieldErrors(fieldErrors)) return;'],
-    ['meals.js', 'if (reportFieldErrors(['],
+    ['meals/dialogs/meal-save.ts', 'if (reportFieldErrors(['],
     ['subscriptions.js', 'if (reportFieldErrors(fieldErrors)) return;'],
   ]) {
     assert.ok(readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8').includes(marker), `${file}: ${marker}`);

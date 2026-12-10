@@ -58,7 +58,7 @@ globalThis.__bindUserMultiSelect = picker.bindUserMultiSelect;
 
 const { setPermissions } = await import('../public/permissions.js');
 const { setHouseholdSize } = await import('../public/utils/household.js');
-const { __test: meals } = await import('../public/pages/meals.js');
+const { __test: meals } = await import('../public/pages/meals/index.ts');
 setPermissions({ admin: false, modules: { meals: 'write', shopping: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
 setHouseholdSize(4);
 
