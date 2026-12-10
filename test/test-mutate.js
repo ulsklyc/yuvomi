@@ -61,8 +61,12 @@ const files = {
   'src/value.js': SOURCE,
   // The "build": a copy into dist/, and a refusal the runner must call ERROR.
   'build.js': [
-    "import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';",
+    "import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';",
     "const src = readFileSync('src/value.js', 'utf8');",
+    // Counts its runs when asked to and refuses from the n-th on (the rebuild at the end).
+    'const count = process.env.MUTATE_BUILD_COUNT;',
+    "if (count) { const n = (existsSync(count) ? Number(readFileSync(count, 'utf8')) : 0) + 1; writeFileSync(count, String(n));",
+    "  if (n >= Number(process.env.MUTATE_FAIL_BUILD_AT)) { console.error('build refused at run', n); process.exit(1); } }",
     "if (src.includes('BREAK_BUILD')) { console.error('build refused'); process.exit(1); }",
     "mkdirSync('dist', { recursive: true });",
     "writeFileSync('dist/value.js', src);",
@@ -104,9 +108,12 @@ function writeList(name, list) {
   return path;
 }
 
-/** @param {string[]} args */
-function runMutate(args) {
-  return spawnSync(process.execPath, [SCRIPT, '--cwd', repo, ...args], { env, encoding: 'utf8', timeout: 120_000 });
+/**
+ * @param {string[]} args
+ * @param {Record<string, string>} [extraEnv]
+ */
+function runMutate(args, extraEnv = {}) {
+  return spawnSync(process.execPath, [SCRIPT, '--cwd', repo, ...args], { env: { ...env, ...extraEnv }, encoding: 'utf8', timeout: 120_000 });
 }
 
 const readSource = () => readFileSync(join(repo, 'src/value.js'), 'utf8');
@@ -129,6 +136,7 @@ test('KILLED, SURVIVED and ERROR, every file restored and the tree clean', () =>
     mutants: [
       { name: 'seen through the build', file: 'src/value.js', search: 'value = 1;', replace: 'value = 3;' },
       { name: 'not seen', file: 'src/value.js', search: "other = 'a'", replace: "other = 'b'" },
+      { name: 'a|b \\ c\nd', file: 'src/value.js', search: "other = 'a'", replace: "other = 'c'" },
       { name: 'build breaks', file: 'src/value.js', search: "other = 'a'", replace: "other = 'BREAK_BUILD'" },
       { name: 'search twice', file: 'src/value.js', search: 'export const', replace: 'const' },
     ],
@@ -144,13 +152,15 @@ test('KILLED, SURVIVED and ERROR, every file restored and the tree clean', () =>
     ['probe', 'value 1 -> 2', 'KILLED'],
     ['mutant', 'seen through the build', 'KILLED'],
     ['mutant', 'not seen', 'SURVIVED'],
+    ['mutant', 'a|b \\ c\nd', 'SURVIVED'],
     ['mutant', 'build breaks', 'ERROR'],
     ['mutant', 'search twice', 'ERROR'],
   ]);
-  assert.match(String(results[4].reason), /build build failed/);
-  assert.match(String(results[5].reason), /occurs 2 times/);
-  assert.deepEqual(counts, { KILLED: 1, SURVIVED: 1, ERROR: 2 });
+  assert.match(String(results[5].reason), /build build failed/);
+  assert.match(String(results[6].reason), /occurs 2 times/);
+  assert.deepEqual(counts, { KILLED: 1, SURVIVED: 2, ERROR: 2 });
   assert.match(readFileSync(join(out, 'full-report.md'), 'utf8'), /\| mutant \| not seen \| SURVIVED \|/);
+  assert.ok(readFileSync(join(out, 'full-report.md'), 'utf8').includes('| mutant | a\\|b \\\\ c d | SURVIVED |'), 'pipe, backslash and line break escaped in a cell');
   assert.equal(readSource(), SOURCE, 'the source is back byte for byte');
   assert.equal(readFileSync(join(repo, 'dist/value.js'), 'utf8'), SOURCE, 'dist/ rebuilt from the unmutated source');
   assert.equal(git(['status', '--porcelain']), '');
@@ -186,6 +196,21 @@ test('a command that leaves a file behind fails the end check', () => {
   } finally {
     rmSync(join(repo, 'litter.txt'), { force: true });
   }
+});
+
+test('a failed rebuild of the unmutated tree at the end aborts the run', () => {
+  // Builds: baseline (runner, hook), probe (runner, hook), then the rebuild at the end: the fifth.
+  const count = join(out, 'build-count');
+  rmSync(count, { force: true });
+  const report = join(out, 'rebuild-report.json');
+  const r = runMutate(['--mutants', writeList('rebuild', { probe: PROBE, mutants: [] }), '--report', report, '--run', 'test:dist'],
+    { MUTATE_BUILD_COUNT: count, MUTATE_FAIL_BUILD_AT: '5' });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.equal(readFileSync(count, 'utf8'), '5', 'the fifth build is the rebuild at the end');
+  const { results, aborted } = JSON.parse(readFileSync(report, 'utf8'));
+  assert.deepEqual(results.map((/** @type {{ status: string }} */ x) => x.status), ['GREEN', 'KILLED']);
+  assert.match(aborted, /the unmutated rebuild \(npm run build\) failed - dist\/ may still hold a mutant/);
+  assert.equal(readSource(), SOURCE);
 });
 
 test('a dirty tree is refused before anything runs', () => {

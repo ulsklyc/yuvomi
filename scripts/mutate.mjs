@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * @typedef {{ name?: string, file: string, search: string, replace: string }} Mutant
  * @typedef {{ name: string, builds: string[] }} Step
- * @typedef {{ status: 'KILLED' | 'SURVIVED' | 'ERROR', by?: string, reason?: string, log?: string, tail?: string }} Outcome
+ * @typedef {{ status: 'KILLED' | 'SURVIVED' | 'ERROR', by?: string, reason?: string, log?: string, tail?: string, fatal?: boolean }} Outcome
  * @typedef {{ run: string[], timeout: number, cwd: string, plan: boolean, mutants?: string, report?: string }} Options
  */
 
@@ -188,6 +188,12 @@ function gitDirty(cwd) {
 
 /** @param {string} text */
 const tail = (text) => text.split('\n').slice(-TAIL_LINES).join('\n');
+
+/**
+ * A Markdown table cell: backslash first, then the pipe, one line.
+ * @param {string} text
+ */
+const cell = (text) => text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
 /**
  * @param {string[]} argv
@@ -352,7 +358,8 @@ async function run(opts, plan) {
     } finally {
       restore();
     }
-    if (readFileSync(abs, 'utf8') !== original) throw new Error(`${m.file} differs from its backup after the restore`);
+    // Nothing after this may run on a tree that is not the original: the caller aborts.
+    if (readFileSync(abs, 'utf8') !== original) return { status: 'ERROR', reason: `${m.file} differs from its backup after the restore`, fatal: true };
     return outcome;
   };
 
@@ -369,7 +376,11 @@ async function run(opts, plan) {
     // dist/ must not stay built from the last mutant: the next suite would read it.
     if (builtFromMutant) {
       const last = plan.flatMap((p) => p.builds).at(-1);
-      if (last) await npm(last, 'rebuild-unmutated');
+      const rebuilt = last ? await npm(last, 'rebuild-unmutated') : null;
+      if (rebuilt && rebuilt.code !== 0) {
+        abort = `${abort ? `${abort}; ` : ''}the unmutated rebuild (npm run ${last}) failed - dist/ may still hold a mutant, see ${rebuilt.logPath}`;
+        code = 1;
+      }
     }
     const leftover = gitDirty(cwd);
     if (leftover) {
@@ -381,7 +392,7 @@ async function run(opts, plan) {
       counts: Object.fromEntries(['KILLED', 'SURVIVED', 'ERROR'].map((s) => [s, results.filter((r) => r.role === 'mutant' && r.status === s).length])),
     };
     writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
-    const rows = results.map((r) => `| ${r.role} | ${r.name.replace(/\|/g, '\\|')} | ${r.status} | ${r.by ?? ''} | ${(r.reason ?? '').replace(/\|/g, '\\|')} |`);
+    const rows = results.map((r) => `| ${r.role} | ${cell(r.name)} | ${r.status} | ${r.by ?? ''} | ${cell(r.reason ?? '')} |`);
     const table = ['| role | mutant | status | command | reason |', '| --- | --- | --- | --- | --- |', ...rows].join('\n');
     const summary = `KILLED ${report.counts.KILLED}, SURVIVED ${report.counts.SURVIVED}, ERROR ${report.counts.ERROR}${abort ? `\nABORTED: ${abort}` : ''}`;
     writeFileSync(`${reportPath.replace(/\.json$/, '')}.md`, `${table}\n\n${summary}\n`);
@@ -403,6 +414,7 @@ async function run(opts, plan) {
   console.log(`probe: ${probeName}`);
   const probe = await runMutant(list.probe, 'probe');
   results.push({ role: 'probe', name: probeName, file: list.probe.file, ...probe });
+  if (probe.fatal) return finish(1, probe.reason);
   if (probe.status !== 'KILLED') {
     return finish(1, `probe is ${probe.status}, not KILLED - the commands do not see the mutated file, every SURVIVED would be blind`);
   }
@@ -412,6 +424,7 @@ async function run(opts, plan) {
     const r = await runMutant(m, name);
     console.log(`${String(i + 1).padStart(3)}/${list.mutants.length} ${r.status.padEnd(8)} ${name}`);
     results.push({ role: 'mutant', name, file: m?.file, ...r });
+    if (r.fatal) return finish(1, r.reason);
   }
   return finish(0);
 }
