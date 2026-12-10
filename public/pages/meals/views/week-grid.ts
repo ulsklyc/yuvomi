@@ -6,7 +6,8 @@
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { stagger, wireScrollFade } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
 import { recipeAllowsMealType } from '/shared/recipe-meal-types.js';
 import { mountEmptyState, mountLoadError } from '/utils/empty-state.js';
 import { zonedWeekday } from '/shared/timezone.js';
@@ -103,14 +104,13 @@ export function renderWeekGrid() {
   // bleiben dort sichtbar und am Desktop als Screenreader-Text erhalten —
   // darum ist die Gutter-Spalte fürs Accessibility-Tree ein reines Duplikat
   // und wird mit aria-hidden ausgeblendet.
-  const gutterHTML = visibleTypes.map((type, ti) => `
+  const gutter = visibleTypes.map((type, ti) => html`
     <div class="week-gutter-label" data-type="${type.key}" style="--type-row: ${ti + 2}" aria-hidden="true">
-      <span class="week-gutter-label__text">${esc(type.label)}</span>
+      <span class="week-gutter-label__text">${type.label}</span>
     </div>
-  `).join('');
+  `);
 
-  grid.replaceChildren();
-  grid.insertAdjacentHTML('beforeend', gutterHTML + weekDays.map((date, dayIndex) => {
+  const days = weekDays.map((date, dayIndex) => {
     const mealsForDay = state.meals.filter((m) => m.date === date);
     const todayClass  = isToday(date) ? 'day-header--today' : '';
     // zonedWeekday statt `new Date(key + 'T00:00:00').getDay()`: derselbe Wert,
@@ -119,22 +119,24 @@ export function renderWeekGrid() {
     // Spalte 1 ist die Gutter-Spalte, Zeile 1 die Kopfzeile — Inhalte ab 2.
     const dayCol = dayIndex + 2;
 
-    return `
+    return html`
       <div class="day-column">
         <div class="day-header ${todayClass}" style="--day-col: ${dayCol}">
           <span class="day-header__name">${dayNames[dayNameIndex]}</span>
           <span class="day-header__date">${formatDayDate(date)}</span>
-          ${ro ? '' : `<button class="day-add" data-action="add-meal" data-date="${date}" data-type="${firstType}" aria-label="${esc(t('meals.addMealOnDay', { day: dayLongName(date) }))}">
+          ${ro ? nothing : html`<button class="day-add" data-action="add-meal" data-date="${date}" data-type="${firstType}" aria-label="${t('meals.addMealOnDay', { day: dayLongName(date) })}">
             <i data-lucide="plus" class="icon-md" aria-hidden="true"></i>
             <span class="day-add__label">${t('meals.addMealTitle')}</span>
           </button>`}
         </div>
         <div class="day-slots">
-          ${visibleTypes.map((type, ti) => renderSlot(date, type, mealsForDay, dayCol, ti + 2)).join('')}
+          ${visibleTypes.map((type, ti) => renderSlot(date, type, mealsForDay, dayCol, ti + 2))}
         </div>
       </div>
     `;
-  }).join(''));
+  });
+
+  draw(grid, html`${gutter}${days}`);
 
   grid.removeAttribute('aria-busy');
   if (window.lucide) lucide.createIcons({ el: grid });

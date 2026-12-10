@@ -23,6 +23,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -104,7 +105,7 @@ const mahlzeit = () => ({
   id: 11, title: 'Linsensuppe', date: '2026-09-21', meal_type: 'lunch',
   ingredients: [{ id: 1, name: 'Linsen', quantity: '200 g', on_shopping_list: 0 }],
 });
-const kachel = () => meals.renderSlot('2026-09-21', { key: 'lunch', label: 'Mittag' }, [mahlzeit()], 1, 1);
+const kachel = () => markupOf(meals.renderSlot('2026-09-21', { key: 'lunch', label: 'Mittag' }, [mahlzeit()], 1, 1));
 const dialog = () => {
   const zuvor = meals.state.lists;
   meals.state.lists = [LISTE];

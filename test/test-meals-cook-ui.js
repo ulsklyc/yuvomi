@@ -77,7 +77,7 @@ const mahlzeit = (over = {}) => ({
   ...over,
 });
 const mitBen = (over = {}) => mahlzeit({ cook_user_id: 2, cook_name: 'Ben', cook_color: '#34C759', ...over });
-const kachel = (meal) => meals.renderSlot('2026-10-07', MITTAG, [meal], 2, 2);
+const kachel = (meal) => markupOf(meals.renderSlot('2026-10-07', MITTAG, [meal], 2, 2));
 
 /** Der Abschnitt des Markups zwischen zwei Marken - leer, wenn die erste fehlt. */
 function abschnitt(html, von, bis) {
@@ -152,7 +152,7 @@ test('Wochenansicht: eine Mahlzeit mit Koch traegt seinen Avatar in der Meta-Zei
   assert.match(meta, /class="avatar-stack__item"/, 'als Avatar der geteilten Komponente');
   assert.match(meta, /background-color:#34C759/, 'in der Farbe der Person');
   assert.match(meta, /title="Ben"/);
-  assert.match(meta, /<span class="sr-only">meals\.cookNamed\{&quot;name&quot;:&quot;Ben&quot;\}<\/span>/,
+  assert.match(meta, /<span class="sr-only">meals\.cookNamed\{"name":"Ben"\}<\/span>/,
     'der Name geht als Satz mit - die Scheibe traegt ihn sonst nur als title');
   assert.match(meta, /meal-card__ingredients-count/, 'die Zutatenzahl bleibt daneben');
   assert.ok(meta.indexOf('meal-card__cook') < meta.indexOf('meal-card__ingredients-count'), 'der Avatar steht vor der Zutatenzahl');
@@ -201,15 +201,18 @@ test('Wochenansicht: ein Koch ohne Zutaten bekommt seine eigene Meta-Zeile; ein 
 
 test('Wochenansicht: der Name des Kochs laeuft durch esc()', async () => {
   const html = await withAccess(SCHREIBEN, () => kachel(mitBen({ cook_name: '<img src=x onerror=alert(1)>"' })));
-  assert.doesNotMatch(html, /<img src=x/, 'kein rohes Markup aus dem Namen');
-  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;&quot;/);
+  // The card draws with lit-html: the name is text (the serializer writes `<`
+  // as &lt; there, `"` as it is) and an attribute value of the avatar (written
+  // as it is). An element from the name would follow a tag's `>`.
+  assert.doesNotMatch(html, />\s*<img src=x/, 'kein rohes Markup aus dem Namen');
+  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;\\"/);
 });
 
 test('Wochenansicht bei `read`: der Koch bleibt als Zeichen an der Karte', async () => {
   const html = await withAccess(LESEN, () => kachel(mitBen()));
   assert.match(html, /data-action="meal-details"/, 'Vorbedingung: die Karte ist die Lesefassung');
   assert.match(html, /class="meal-card__cook"/, 'der Koch ist Zustand und bleibt');
-  assert.match(html, /meals\.cookNamed\{&quot;name&quot;:&quot;Ben&quot;\}/);
+  assert.match(html, /meals\.cookNamed\{"name":"Ben"\}/);
 });
 
 // -------------------------------------------------------------------------

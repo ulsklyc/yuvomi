@@ -9,7 +9,7 @@ import { state, mealsState } from './state.ts';
 import { getWeekStartOf } from './common.ts';
 import { READ_SAFE_ACTIONS } from './access.ts';
 import { loadMembers, loadPreferences, loadWeek } from './data.ts';
-import { mealCook, mealCookMarkHtml } from './cook.ts';
+import { mealCook, mealCookMark } from './cook.ts';
 import { buildRandomMealAssignments, mealTitleSuggestions, railRecipeTarget } from './plan-model.ts';
 import { formatWeekLabel, onNarrowWeekLabelQueryChange, startWeek, syncTodayButton, weekNavHtml } from './views/week-nav.ts';
 import { addRecipeToSlot, deleteMeal, moveMeal, transferMeal } from './meal-actions.ts';
@@ -101,7 +101,7 @@ export const __test: Record<string, any> & { buildRandomMealAssignments: typeof 
   // #1679: der Koch einer Mahlzeit - Zeichen an der Karte, Auswahl im Dialog,
   // Wert in der Leseansicht und der Absende-Pfad (test-meals-cook.js).
   mealCook,
-  mealCookMarkHtml,
+  mealCookMark,
   cookPickerHtml,
   loadMembers,
   showCookForScope,

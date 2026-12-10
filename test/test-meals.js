@@ -16,10 +16,14 @@ import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared
 import { parseQuantity } from '../server/services/shopping-import.js';
 import { eachRule } from './css-rules.js';
 import { mealsSource as mealsPageSource } from './page-files.js';
+import { markupOf } from './lit-markup.js';
 // Dieselben Module, die meals.js ueber den Loader sieht (browser-absolute Pfade):
 // das Griff-Label wird gegen genau das t()/esc() verglichen, das es erzeugt hat.
 import { t as pageT } from '/i18n.js';
 import { esc as pageEsc } from '/utils/html.js';
+
+/** A slot of the week grid as the markup the browser shows (renderSlot returns a template). */
+const renderSlotMarkup = (...args) => markupOf(mealsUi.renderSlot(...args));
 
 const mealsSource = mealsPageSource();
 
@@ -1518,7 +1522,7 @@ function dragFixture({ handleShown = true } = {}) {
 
 test('#1317: die Mahlzeit-Zeile traegt einen Ziehgriff mit benanntem Label, ausserhalb der Aktionsleiste', () => {
   const title = 'Pasta "al forno" & Salat';
-  const html = mealsUi.renderSlot('2026-09-21', { key: 'dinner', label: 'Abendessen' },
+  const html = renderSlotMarkup('2026-09-21', { key: 'dinner', label: 'Abendessen' },
     [{ id: 7, date: '2026-09-21', meal_type: 'dinner', title, ingredients: [] }], 1, 1);
   const handle = html.match(/<span class="meal-card__drag"[^>]*>[\s\S]*?<\/span>/);
   assert(handle, 'kein .meal-card__drag im Markup der Mahlzeit - ohne Griff hat der Finger keinen Ort, der das Ziehen besitzt');
@@ -1713,24 +1717,24 @@ test('Critique 2026-09-26: die Anlege-Knoepfe nennen ihren Tag, sieben Tage sind
   const type = { key: 'breakfast', label: 'Frühstück' };
   const labelsOf = (html) => [...html.matchAll(/data-action="add-meal"[\s\S]*?aria-label="([^"]*)"/g)].map((m) => m[1]);
   const week = ['2026-09-21', '2026-09-22', '2026-09-23', '2026-09-24', '2026-09-25', '2026-09-26', '2026-09-27'];
-  const empty = week.map((date) => labelsOf(mealsUi.renderSlot(date, type, [], 2, 2))[0]);
+  const empty = week.map((date) => labelsOf(renderSlotMarkup(date, type, [], 2, 2))[0]);
   assert(new Set(empty).size === 7, `sieben Tage, aber ${new Set(empty).size} verschiedene Namen: ${empty.join(' | ')}`);
   const monday = pageEsc(pageT('meals.addMealTypeOnDay', { type: type.label, day: pageT('calendar.dayLongMonday') }));
   assert(empty[0] === monday, `Montag heisst „${empty[0]}", erwartet „${monday}"`);
   // D5 (Critique 2026-10-16): das Plus steht nur in LEEREN Zellen. Unter einer
   // belegten lag eine gestrichelte „+"-Leiste - am Desktop 28 Plus je Woche.
   // Die zweite Mahlzeit in denselben Platz legt der FAB (Dialog mit Tag und Typ).
-  const filled = labelsOf(mealsUi.renderSlot('2026-09-27', type,
+  const filled = labelsOf(renderSlotMarkup('2026-09-27', type,
     [{ id: 3, date: '2026-09-27', meal_type: 'breakfast', title: 'Porridge', ingredients: [] }], 2, 2));
   assert(filled.length === 0, `eine belegte Zelle traegt wieder ein Plus: ${filled.join(' | ')}`);
   assert(!/meal-slot__add-more-btn/.test(mealsSource), 'kein Plus-Knopf fuer belegte Zellen mehr im Markup');
   // Der Tagesknopf (mobil) zieht denselben Namen, nur ohne Mahlzeittyp.
-  assert(/class="day-add"[^>]*aria-label="\$\{esc\(t\('meals\.addMealOnDay', \{ day: dayLongName\(date\) \}\)\)\}"/.test(mealsSource),
+  assert(/class="day-add"[^>]*aria-label="\$\{t\('meals\.addMealOnDay', \{ day: dayLongName\(date\) \}\)\}"/.test(mealsSource),
     'der Tagesknopf .day-add muss meals.addMealOnDay mit dem Tagesnamen tragen');
 });
 
 test('Critique 2026-09-26: die Kartenaktionen tragen mobil die Stufe der Zeilenaktionen, nicht 12px', () => {
-  const html = mealsUi.renderSlot('2026-09-21', { key: 'dinner', label: 'Abendessen' },
+  const html = renderSlotMarkup('2026-09-21', { key: 'dinner', label: 'Abendessen' },
     [{ id: 9, date: '2026-09-21', meal_type: 'dinner', title: 'Suppe', ingredients: [{ id: 1, name: 'Lauch', on_shopping_list: 0 }] }], 2, 2);
   const actions = html.slice(html.indexOf('class="meal-card__actions"'));
   // Probe, dass der Test die Karte liest: seit R18 (2026-10-07) traegt sie
@@ -1796,7 +1800,7 @@ test('D7 Essensplan: Kartenaktionen und "weitere Mahlzeit" sind dauerhaft sichtb
 // (-37 %), Zeile 74-102px -> 48-78px, ~6 -> ~11 Mahlzeiten je Bildschirm.
 // --------------------------------------------------------
 test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist markiert, "+" steht im Tageskopf', () => {
-  const html = mealsUi.renderSlot('2026-09-21', { key: 'dinner', label: 'Abendessen' },
+  const html = renderSlotMarkup('2026-09-21', { key: 'dinner', label: 'Abendessen' },
     [{ id: 7, date: '2026-09-21', meal_type: 'dinner', title: 'Spaghetti <Bolognese>', ingredients: [] }], 1, 1);
   const title = html.match(/<span class="meal-card__title">([\s\S]*?)<\/span>\s*(?:<span class="meal-card__meta"|<\/button>)/)?.[1] ?? '';
   assert(/^<span class="meal-card__type">Abendessen<\/span><span class="meal-card__title-text">Spaghetti &lt;Bolognese&gt;<\/span>/.test(title),

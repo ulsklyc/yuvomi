@@ -4,7 +4,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { state } from './state.ts';
 import type { Meal } from './types.ts';
@@ -35,8 +36,8 @@ export function mealCook(meal: Meal | null | undefined) {
  * Knopf waeren zwei Initialen sein ganzer Beitrag zum Namen. Ohne Koch nichts:
  * eine Mahlzeit ohne Koch sieht aus wie bisher.
  */
-export function mealCookMarkHtml(meal: Meal, { size = 20 } = {}) {
+export function mealCookMark(meal: Meal, { size = 20 } = {}): Markup {
   const cook = mealCook(meal);
-  if (!cook) return '';
-  return `<span class="meal-card__cook">${renderAvatarStack([cook], { size, maxVisible: 1 })}<span class="sr-only">${esc(t('meals.cookNamed', { name: cook.display_name }))}</span></span>`;
+  if (!cook) return nothing;
+  return html`<span class="meal-card__cook">${foreign(renderAvatarStack([cook], { size, maxVisible: 1 }))}<span class="sr-only">${t('meals.cookNamed', { name: cook.display_name })}</span></span>`;
 }

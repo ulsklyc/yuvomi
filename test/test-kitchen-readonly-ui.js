@@ -32,6 +32,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -145,6 +146,19 @@ function aktionenImBaum(el) {
 }
 
 /** Ein Knoten, der JEDEN Listener sammelt (der Mini-DOM merkt sich nur den letzten Typ). */
+/**
+ * Das Raster zeichnet die Woche mit lit (views/week-grid.ts, utils/lit-draw.ts):
+ * die Knoten entstehen im Dokument von lit-html und kommen hier als ihr Markup an.
+ */
+function mitLitKnoten(el) {
+  Object.assign(el, { ownerDocument: litDocument });
+  el.replaceChildren = (...nodes) => {
+    el.childNodes = [];
+    el.insertAdjacentHTML('beforeend', nodesMarkup(nodes));
+  };
+  return el;
+}
+
 function mitLauschern(el) {
   el.gehoert = [];
   el.handler = {};
@@ -203,8 +217,8 @@ const reichlich = () => mahlzeit({
   recipe_id: 21, recipe_url: 'https://example.org/linsen', notes: 'Mit Zitrone abschmecken',
   recurrence_template_id: 4, recurrence_end_date: '2026-12-30',
 });
-const kachel = (meal = mahlzeit()) => meals.renderSlot('2026-10-07', MITTAG, [meal], 2, 2);
-const leererPlatz = () => meals.renderSlot('2026-10-07', MITTAG, [], 2, 2);
+const kachel = (meal = mahlzeit()) => markupOf(meals.renderSlot('2026-10-07', MITTAG, [meal], 2, 2));
+const leererPlatz = () => markupOf(meals.renderSlot('2026-10-07', MITTAG, [], 2, 2));
 
 /** Den Zustand des Essensplans setzen und danach zuruecknehmen. */
 async function mitPlan(patch, fn) {
@@ -224,7 +238,7 @@ async function mitPlan(patch, fn) {
 
 /** Die Woche wirklich zeichnen: das Gitter ist ein Mini-Knoten, der Rest der Seite fehlt. */
 function wocheZeichnen() {
-  const grid = mitLauschern(new MiniElement('div'));
+  const grid = mitLitKnoten(mitLauschern(new MiniElement('div')));
   meals.setContainerForTest({ querySelector: (sel) => (sel === '#week-grid' ? grid : null), querySelectorAll: () => [] });
   meals.renderWeekGridForTest({ querySelector: (sel) => (sel === '#week-grid' ? grid : null), querySelectorAll: () => [] });
   return grid;
@@ -505,7 +519,7 @@ test('Essensplan: die Zieh-Verdrahtung folgt einem Rechtewechsel in beide Richtu
     try {
       // (1) Zuerst bei `read` gezeichnet, dann kommt das Schreibrecht: das naechste Zeichnen verdrahtet nach.
       rechte(LESEN);
-      const grid = mitLauschern(new MiniElement('div'));
+      const grid = mitLitKnoten(mitLauschern(new MiniElement('div')));
       const seite = { querySelector: (sel) => (sel === '#week-grid' ? grid : null), querySelectorAll: () => [] };
       meals.renderWeekGridForTest(seite);
       assert.deepEqual(grid.gehoert, ['click']);
