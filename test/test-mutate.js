@@ -55,10 +55,20 @@ const files = {
       'test:red': 'node -e "process.exit(1)"',
       'test:slow': 'node slow.js',
       'test:chain': 'npm run test:blind && npm run test:dist',
+      'test:deep': 'node --test test/test-deep.js',
+      'test:spawn': 'node --test test/test-spawn.js',
+      'test:text': 'node --test test/test-text.js',
       'test:litter': 'node -e "require(\'node:fs\').writeFileSync(\'litter.txt\', \'x\')"',
     },
   }, null, 2)}\n`,
   'src/value.js': SOURCE,
+  // For the derivation only (never run): a reader of the build two helpers deep, in a
+  // subfolder of test/; a start of the server as a child process; a text reader of it.
+  'test/dist-build.js': 'export const DIST = 1;\n',
+  'test/helpers/deep.js': "export { DIST } from '../dist-build.js';\n",
+  'test/test-deep.js': "import { DIST } from './helpers/deep.js';\n",
+  'test/test-spawn.js': "const SERVER = join(ROOT, 'server', 'index.js');\n",
+  'test/test-text.js': "const INDEX = readFileSync(resolve(ROOT, 'server/index.js'), 'utf8');\n",
   // The "build": a copy into dist/, and a refusal the runner must call ERROR.
   'build.js': [
     "import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';",
@@ -123,11 +133,16 @@ test('derives the builds from hooks, script text and the suites\' imports', () =
   assert.deepEqual(buildsFor('test:dist', fixture, repo), ['build'], 'a hook that builds');
   assert.deepEqual(buildsFor('test:blind', fixture, repo), [], 'nothing to build');
   assert.deepEqual(buildsFor('test:chain', fixture, repo), ['build'], 'a nested npm run is followed to its hook');
+  assert.deepEqual(buildsFor('test:deep', fixture, repo), ['build'], 'a helper in a subfolder of test/ is followed');
+  assert.deepEqual(buildsFor('test:spawn', fixture, repo), ['build'], 'the server started as a process reads the build');
+  assert.deepEqual(buildsFor('test:text', fixture, repo), [], 'a text reader of server/index.js starts nothing');
   const real = JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')).scripts;
   assert.deepEqual(buildsFor('test:page-golden', real, REPO), ['build:browser-tests'], 'the golden master reads the test layout');
   assert.deepEqual(buildsFor('test:frontend-audit', real, REPO), ['build'], 'imports test/dist-build.js, no hook');
   assert.deepEqual(buildsFor('test:built-app-browser', real, REPO), ['build'], 'the hook wins over the harness import');
   assert.deepEqual(buildsFor('test:with-env', real, REPO), [], 'a script test');
+  assert.deepEqual(buildsFor('test:overview-golden', real, REPO), ['build'], 'the golden server imports server/index.js (test/server-ready.js)');
+  assert.deepEqual(buildsFor('test:graceful-shutdown', real, REPO), ['build'], 'starts server/index.js as a child process');
 });
 
 test('KILLED, SURVIVED and ERROR, every file restored and the tree clean', () => {
