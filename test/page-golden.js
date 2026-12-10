@@ -374,8 +374,10 @@ export function serializeComputedStyle(props, inherited) {
   // (compared with body, the root would match it and every child its parent - Codex #3066).
   const root = /** @type {Element} */ (document.getElementById('component-root'));
   walk(root, null, 0);
-  // Dialogs a state opens live outside the root.
-  for (const dialog of document.querySelectorAll('body > dialog')) walk(dialog, null, 0);
+  // Dialogs a state opens live outside the root, and so does the desktop detail view:
+  // components/detail-view.js puts its popover on the body, not in a dialog, and the
+  // detail states drew the style master of the page without it (Codex on #3197).
+  for (const dialog of document.querySelectorAll('body > dialog, body > .detail-popover')) walk(dialog, null, 0);
   frame.remove();
   return `${lines.join('\n')}\n`;
 }
