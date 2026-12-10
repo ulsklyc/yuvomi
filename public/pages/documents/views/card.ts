@@ -4,7 +4,6 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { html, nothing } from 'lit-html';
 import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.js';
@@ -39,10 +38,9 @@ function renderMeta(doc: FamilyDocument, { showSize = true, stats = nothing }: {
   // Reihenfolge ist damit die Rangfolge: Ablauf, Art, Ablageort, Sichtbarkeit -
   // letztere nur, wenn sie vom Standard abweicht (showsVisibility). Die Person
   // (#1705) folgt dem Ablauf: "Reisepass, John" ist die Angabe, die Zeilen trennt.
-  // Bruecke bis Dokumente 2c-2: subjectMetaHtml ist noch der String, den der Betrachter einsetzt.
   return html`
     ${expiryChipMarkup(doc)}
-    ${foreign(subjectMetaHtml(doc))}
+    ${subjectMetaMarkup(doc)}
     ${stats}
     <span><i data-lucide="${CATEGORY_ICONS[doc.category as string] || 'folder'}" aria-hidden="true"></i>${categoryLabel}</span>
     ${folderChip ? html`<span><i data-lucide="folder" aria-hidden="true"></i>${doc.folder_name}</span>` : nothing}
@@ -221,14 +219,14 @@ function expiryChipMarkup(doc: FamilyDocument): Markup {
  * Schluessel (utils/date-format.js) - kein Umweg ueber einen Zeitpunkt, der je
  * nach Zone auf den Vortag kippt; das Jahr steht nur ausserhalb des laufenden.
  */
-export function expiryViewerHtml(doc: FamilyDocument): string {
+export function expiryViewerMarkup(doc: FamilyDocument): Markup {
   const spec = expiryViewerSpec(expiryStatusOf(doc));
-  if (!spec) return '';
-  const text = esc(t(spec.key, { date: dateText(spec.dateKey) }));
-  const icon = '<i data-lucide="calendar-clock" aria-hidden="true"></i>';
+  if (!spec) return nothing;
+  const text = t(spec.key, { date: dateText(spec.dateKey) });
+  const icon = html`<i data-lucide="calendar-clock" aria-hidden="true"></i>`;
   return spec.tone
-    ? `<span class="doc-badge doc-badge--${spec.tone}">${icon}${text}</span>`
-    : `<span>${icon}${text}</span>`;
+    ? html`<span class="doc-badge doc-badge--${spec.tone}">${icon}${text}</span>`
+    : html`<span>${icon}${text}</span>`;
 }
 
 /**
@@ -246,10 +244,10 @@ export function documentSubject(doc: FamilyDocument | null | undefined) {
   };
 }
 
-export function subjectMetaHtml(doc: FamilyDocument | null | undefined): string {
+export function subjectMetaMarkup(doc: FamilyDocument | null | undefined): Markup {
   const person = documentSubject(doc);
-  if (!person) return '';
-  return `<span class="document-subject-mark"><span aria-hidden="true">${renderAvatarStack([person], { size: 16, maxVisible: 1 })}</span><span class="document-subject-mark__name">${esc(person.display_name)}</span></span>`;
+  if (!person) return nothing;
+  return html`<span class="document-subject-mark"><span aria-hidden="true">${foreign(renderAvatarStack([person], { size: 16, maxVisible: 1 }))}</span><span class="document-subject-mark__name">${person.display_name}</span></span>`;
 }
 
 /* ORTSETIKETTEN SPRECHEN NEUTRAL, NICHT MIT EINER STATUSSTIMME (Critique

@@ -6,6 +6,7 @@
  */
 
 import type { mountPaperlessFolders } from '/components/paperless-folders.js';
+import type { Markup } from '/utils/lit-draw.ts';
 import type { createDocumentThumbs } from '/utils/document-thumbs.js';
 import type { wirePageSearch } from '/utils/page-search.js';
 import type { wireTablist } from '/utils/tablist.js';
@@ -133,7 +134,7 @@ export interface DocumentsHooks {
   openDmsLinkModal: (() => void) | null;
   openDocumentModal: ((doc?: FamilyDocument | null) => void) | null;
   openFolderModal: ((options?: { parentId?: number | null }) => void) | null;
-  renderViewerFallback: ((doc: FamilyDocument, options: { hint: string; icon?: string; alert?: boolean }) => string) | null;
+  renderViewerFallback: ((doc: FamilyDocument, options: { hint: string; icon?: string; alert?: boolean }) => Markup) | null;
   resetFilters: (() => void) | null;
   syncToolsMenu: (() => void) | null;
   toggleSelectAll: (() => void) | null;

@@ -4,8 +4,9 @@
 
 import { initials } from '/utils/initials.js';
 import { safeHexColor, getReadableTextColor } from '/utils/color.js';
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { foreign, lazyImage, fieldDefault } from '/utils/lit-draw.ts';
 import { hidesPrivacyControls, isSoloHousehold } from '/utils/household.js';
 import { withChosenPeople } from '/utils/people-picker.js';
 import { renderUserMultiSelect, getSelectedUserIds } from '/components/user-multi-select.js';
@@ -32,27 +33,27 @@ export function memberOptions(selected: number[] = []) {
   // `.document-member-picker input:checked`.
   return (withChosenPeople(state.members, granted) as DocumentMember[]).map((member) => {
     const color = safeHexColor(member.avatar_color);
-    const inner = member.avatar_data ? `<img src="${esc(member.avatar_data)}" alt="" loading="lazy">` : esc(initials(member.display_name));
-    return `
+    const inner = member.avatar_data ? lazyImage(member.avatar_data) : initials(member.display_name);
+    return html`
     <label class="user-ms__option">
-      <input type="checkbox" class="user-ms__checkbox" value="${member.id}" data-ms-input="document-members" ${selectedSet.has(String(member.id)) ? 'checked' : ''}>
+      <input type="checkbox" class="user-ms__checkbox" ${fieldDefault(String(member.id))} data-ms-input="document-members" ?checked=${selectedSet.has(String(member.id))}>
       <span class="user-ms__avatar" style="background-color:${color};color:${getReadableTextColor(color)}">${inner}</span>
-      <span class="user-ms__name">${esc(member.display_name)}</span>
+      <span class="user-ms__name">${member.display_name}</span>
     </label>`;
-  }).join('');
+  });
 }
 
 /** Das Sichtbarkeitsfeld des Dokument-Dialogs. */
-export function subjectPickerHtml(doc: FamilyDocument | null | undefined) {
+export function subjectPickerMarkup(doc: FamilyDocument | null | undefined) {
   const person = documentSubject(doc);
   const people = withChosenPeople(state.members, person ? [person] : []) as DocumentMember[];
   // Im Solo-Haushalt fragt die Auswahl nach etwas mit einer einzigen Antwort;
   // verborgen, nicht entfernt, dieselbe Regel wie "Wer kocht".
   const hidden = isSoloHousehold() && people.length <= 1;
-  return `
-    <div class="form-group document-subject"${hidden ? ' hidden' : ''}>
-      ${renderUserMultiSelect(people, person ? [person.id] : [], SUBJECT_INPUT, 'documents.subjectLabel', 'userMultiSelect.nobody')}
-      <p class="document-form__hint">${esc(t('documents.subjectHint'))}</p>
+  return html`
+    <div class="form-group document-subject" ?hidden=${hidden}>
+      ${foreign(renderUserMultiSelect(people, person ? [person.id] : [], SUBJECT_INPUT, 'documents.subjectLabel', 'userMultiSelect.nobody'))}
+      <p class="document-form__hint">${t('documents.subjectHint')}</p>
       <p class="document-form__hint form-hint--warning" id="document-subject-access" role="status" hidden></p>
     </div>`;
 }
@@ -80,13 +81,13 @@ export function syncSubjectAccess(panel: HTMLElement, doc: FamilyDocument | null
   note.textContent = t('documents.subjectNoAccess', { name });
 }
 
-export function documentVisibilityFieldHtml(doc: FamilyDocument | null | undefined) {
-  return `<div class="form-group"${hidesPrivacyControls('documents') ? ' hidden' : ''}>
+export function documentVisibilityFieldMarkup(doc: FamilyDocument | null | undefined) {
+  return html`<div class="form-group" ?hidden=${hidesPrivacyControls('documents')}>
             <label class="label" for="document-visibility">${t('documents.visibilityLabel')}</label>
             <select class="input" id="document-visibility">
-              <option value="family" ${(doc?.visibility || DOCUMENT_DEFAULT_VISIBILITY) === 'family' ? 'selected' : ''}>${t('documents.visibility.family')}</option>
-              <option value="restricted" ${doc?.visibility === 'restricted' ? 'selected' : ''}>${t('documents.visibility.restricted')}</option>
-              <option value="private" ${doc?.visibility === 'private' ? 'selected' : ''}>${t('documents.visibility.private')}</option>
+              <option value="family" ?selected=${(doc?.visibility || DOCUMENT_DEFAULT_VISIBILITY) === 'family'}>${t('documents.visibility.family')}</option>
+              <option value="restricted" ?selected=${doc?.visibility === 'restricted'}>${t('documents.visibility.restricted')}</option>
+              <option value="private" ?selected=${doc?.visibility === 'private'}>${t('documents.visibility.private')}</option>
             </select>
           </div>`;
 }

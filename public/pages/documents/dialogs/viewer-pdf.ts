@@ -2,7 +2,9 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
+import { draw } from '/utils/lit-draw.ts';
 import { docHooks } from '../state.ts';
 import type { FamilyDocument } from '../types.ts';
 
@@ -45,8 +47,7 @@ export function renderPdfPages(container: HTMLElement | null, previewUrl: string
   const showFallback = () => {
     if (state.destroyed) return;
     if (indicatorEl) indicatorEl.hidden = true;
-    content.replaceChildren();
-    content.insertAdjacentHTML('beforeend', docHooks.renderViewerFallback!(doc, {
+    draw(content, docHooks.renderViewerFallback!(doc, {
       hint: t('documents.viewerPdfFallbackHint'), icon: 'alert-triangle', alert: true,
     }));
     if (window.lucide) window.lucide.createIcons({ el: content });
@@ -160,11 +161,7 @@ export function renderPdfPages(container: HTMLElement | null, previewUrl: string
           const wrap = wrappers.get(n);
           if (wrap) {
             wrap.style.aspectRatio = '';
-            wrap.replaceChildren();
-            wrap.insertAdjacentHTML('beforeend',
-              `<div class="document-viewer__pdf-page-error">`
-              + `<i data-lucide="alert-triangle" aria-hidden="true"></i>`
-              + `<span>${t('documents.viewerPdfPageError')}</span></div>`);
+            draw(wrap, html`<div class="document-viewer__pdf-page-error"><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('documents.viewerPdfPageError')}</span></div>`);
             if (window.lucide) window.lucide.createIcons({ el: wrap });
           }
         } finally {

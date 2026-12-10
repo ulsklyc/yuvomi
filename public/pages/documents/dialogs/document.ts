@@ -2,16 +2,18 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
-import { openModal as openSharedModal, advancedSection } from '/components/modal.js';
-import { hintFoldHtml } from '/utils/hint-fold.js';
+import { html, nothing } from 'lit-html';
+import { openModal as openSharedModal } from '/components/modal.js';
+import { advancedSectionMarkup, hintFoldMarkup } from '/utils/fold-markup.ts';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { bindUserMultiSelect } from '/components/user-multi-select.js';
 import { maxUploadBytes } from '/utils/upload-limit.js';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';
 import { mayManage, readOnly } from '../access.ts';
 import { CATEGORIES, categoryLabels, SUBJECT_INPUT } from '../common.ts';
-import { documentVisibilityFieldHtml, memberOptions, subjectPickerHtml, syncSubjectAccess } from './document-fields.ts';
+import { documentVisibilityFieldMarkup, memberOptions, subjectPickerMarkup, syncSubjectAccess } from './document-fields.ts';
 import { saveDocument, reportDropzoneError } from './document-save.ts';
 import { effectiveUploadMb, requestFolderUploadCancel, bindFolderUpload } from './folder-upload.ts';
 import { state } from '../state.ts';
@@ -39,16 +41,16 @@ export function openDocumentModal(doc: FamilyDocument | null = /** @type {Record
   // und steht deshalb offen im Formular, nicht zugeklappt darunter.
   const advancedOpen = isEdit && (!!doc.description || doc.status === 'archived');
 
-  const advancedFieldsHtml = `
+  const advancedFields = html`
         <div class="form-group">
           <label class="label" for="document-description">${t('documents.descriptionLabel')}</label>
-          <textarea class="input" id="document-description" rows="3" maxlength="5000">${esc(doc?.description || '')}</textarea>
+          <textarea class="input" id="document-description" rows="3" maxlength="5000" .value=${doc?.description || ''}></textarea>
         </div>
         <div class="form-group">
           <label class="label" for="document-status">${t('documents.statusLabel')}</label>
           <select class="input" id="document-status">
-            <option value="active" ${doc?.status !== 'archived' ? 'selected' : ''}>${t('documents.statusActive')}</option>
-            <option value="archived" ${doc?.status === 'archived' ? 'selected' : ''}>${t('documents.statusArchived')}</option>
+            <option value="active" ?selected=${doc?.status !== 'archived'}>${t('documents.statusActive')}</option>
+            <option value="archived" ?selected=${doc?.status === 'archived'}>${t('documents.statusArchived')}</option>
           </select>
         </div>`;
 
@@ -58,20 +60,20 @@ export function openDocumentModal(doc: FamilyDocument | null = /** @type {Record
   // mit einem Datum - ohne Datum gibt es nichts zu erinnern, und das Formular
   // bleibt so kurz wie vorher. Der Huelle `.document-expiry-reminder` setzt
   // keine display-Regel, damit `hidden` greift.
-  const expiryFieldsHtml = `
+  const expiryFields = html`
         <div class="modal-grid modal-grid--2 document-expiry-grid">
           <div class="form-group">
             <label class="label" for="document-expires-at">${t('documents.expiresAtLabel')}</label>
             <!-- Kanon-Datepicker statt eines nativen Datumsfelds (Re-Critique
                  2026-09-28, A6 P2-5): .value liefert denselben ISO-Schluessel,
                  das input-Ereignis feuert wie vorher. -->
-            <yuvomi-datepicker id="document-expires-at" type="date" label="${esc(t('documents.expiresAtLabel'))}" value="${esc(doc?.expires_at || '')}"></yuvomi-datepicker>
+            <yuvomi-datepicker id="document-expires-at" type="date" label="${t('documents.expiresAtLabel')}" value="${doc?.expires_at || ''}"></yuvomi-datepicker>
           </div>
-          <div class="document-expiry-reminder" id="document-expiry-reminder" ${doc?.expires_at ? '' : 'hidden'}>
+          <div class="document-expiry-reminder" id="document-expiry-reminder" ?hidden=${!doc?.expires_at}>
             <div class="form-group">
               <label class="label" for="document-expiry-reminder-days">${t('documents.expiryReminderLabel')}</label>
               <input class="input" id="document-expiry-reminder-days" type="number" min="0" max="365" step="1"
-                     value="${esc(doc?.expiry_reminder_days ?? '')}" placeholder="${esc(t('documents.expiryReminderPlaceholder'))}">
+                     ${fieldDefault(String(doc?.expiry_reminder_days ?? ''))} placeholder="${t('documents.expiryReminderPlaceholder')}">
               <p class="document-form__hint">${t('documents.expiryReminderHint')}</p>
             </div>
           </div>
@@ -88,12 +90,12 @@ export function openDocumentModal(doc: FamilyDocument | null = /** @type {Record
   // gewaehlten Modus spricht (`setSizeHint`). Der Nebenlink ist ein Knopf und
   // kein <label>: er liegt ausserhalb der Drop-Zone, ist selbst fokussierbar
   // und oeffnet den Picker im selben Klick - die Nutzeraktivierung bleibt.
-  const fileFieldHtml = `
+  const fileField = html`
         <div class="form-group form-field">
           <label class="label" for="document-file">${t('documents.fileLabel')}</label>
           <label class="document-dropzone" id="document-dropzone" for="document-file">
             <input class="sr-only" id="document-file" type="file" multiple
-                   ${state.allowedMimeTypes?.length ? `accept="${esc(state.allowedMimeTypes.join(','))}"` : ''}>
+                   accept="${state.allowedMimeTypes?.length ? state.allowedMimeTypes.join(',') : nothing}">
             <span class="document-dropzone__icon">
               <i data-lucide="file-up" aria-hidden="true"></i>
             </span>
@@ -101,7 +103,7 @@ export function openDocumentModal(doc: FamilyDocument | null = /** @type {Record
             <span class="document-dropzone__file" id="document-selected-file" hidden></span>
           </label>
           <input class="sr-only" id="document-folder-input" type="file" webkitdirectory tabindex="-1"
-                 aria-label="${esc(t('documents.folderUpload.chooseFolder'))}">
+                 aria-label="${t('documents.folderUpload.chooseFolder')}">
           <div class="document-upload-meta">
             <p class="document-form__hint" id="document-size-hint">${t('documents.fileHint', { size: effectiveUploadMb() })}</p>
             <button type="button" class="document-folder-link" id="document-folder-choice" hidden>${t('documents.folderUpload.chooseFolder')}</button>
@@ -109,16 +111,16 @@ export function openDocumentModal(doc: FamilyDocument | null = /** @type {Record
           ${/* DER SPEICHERORT IST EINE AUSKUNFT FUER ADMINS (R22, D11). "Neue
                Dateien werden gespeichert in: Lokal" stand fuer jedes Mitglied
                im Dialog - eine Angabe, an der niemand ausser dem Admin etwas
-               aendern kann (Critique a4); fuer ihn fuehrt sie zur Einstellung. */ ''}
+               aendern kann (Critique a4); fuer ihn fuehrt sie zur Einstellung. */ nothing}
           ${/* ALS SATZ, OHNE LINK AUS DEM DIALOG (Critique R24 G4-Dokumente-P3-2):
                "Speicher-Einstellungen" verliess das halb ausgefuellte Formular.
-               Der Ort ist eine Auskunft; geaendert wird er in den Einstellungen. */ ''}
-          ${state.isAdmin ? `<p class="document-storage-target">
+               Der Ort ist eine Auskunft; geaendert wird er in den Einstellungen. */ nothing}
+          ${state.isAdmin ? html`<p class="document-storage-target">
             <i data-lucide="${uploadTargetIcon(state.activeUploadBackend)}" aria-hidden="true"></i>
             <span>${t('documents.activeUploadTarget', {
               target: uploadBackendLabel(state.activeUploadBackend),
             })}</span>
-          </p>` : ''}
+          </p>` : nothing}
           <section class="folder-upload-preview" id="document-folder-upload-preview" aria-live="polite" hidden></section>
         </div>`;
 
@@ -130,53 +132,55 @@ export function openDocumentModal(doc: FamilyDocument | null = /** @type {Record
     // Tastatur fuer ein Feld hoch, das leer bleiben darf. Bearbeiten: D4.
     initialFocus: isEdit ? 'edit' : 'none',
     size: 'lg',
-    content: `
+    mount(body: HTMLElement) {
+      draw(body, html`
       <form id="document-form" class="document-form" novalidate>
-        ${isEdit ? '' : fileFieldHtml}
+        ${isEdit ? nothing : fileField}
         <div class="modal-grid modal-grid--2">
           <div class="form-group">
-            <label class="label" for="document-name">${t('documents.nameLabel')}${isEdit ? REQUIRED_MARK : ''}</label>
-            <input class="input" id="document-name" name="name" maxlength="200" value="${esc(doc?.name || '')}"
-                   ${isEdit ? 'required' : `placeholder="${esc(t('documents.namePlaceholder'))}"`}>
+            <label class="label" for="document-name">${t('documents.nameLabel')}${isEdit ? foreign(REQUIRED_MARK) : nothing}</label>
+            <input class="input" id="document-name" name="name" maxlength="200" ${fieldDefault(doc?.name || '')}
+                   ?required=${isEdit} placeholder=${isEdit ? nothing : t('documents.namePlaceholder')}>
           </div>
           <div class="form-group">
             <label class="label" for="document-category">${t('documents.categoryLabel')}</label>
             <select class="input" id="document-category">
-              ${CATEGORIES.map((category) => `<option value="${category}" ${(doc?.category || 'other') === category ? 'selected' : ''}>${categoryLabels()[category]}</option>`).join('')}
+              ${CATEGORIES.map((category) => html`<option value="${category}" ?selected=${(doc?.category || 'other') === category}>${categoryLabels()[category]}</option>`)}
             </select>
           </div>
           <div class="form-group">
             <label class="label" for="document-folder">${t('documents.folderLabel')}</label>
             <select class="input" id="document-folder">
               <option value="">${t('documents.noFolder')}</option>
-              ${state.folders.map((folder) => `<option value="${folder.id}" ${presetFolderId === String(folder.id) ? 'selected' : ''}>${esc(folder.name)}</option>`).join('')}
+              ${state.folders.map((folder) => html`<option value="${folder.id}" ?selected=${presetFolderId === String(folder.id)}>${folder.name}</option>`)}
             </select>
           </div>
-          ${documentVisibilityFieldHtml(doc)}
+          ${documentVisibilityFieldMarkup(doc)}
         </div>
         ${/* DIE HILFEN STEHEN HINTER "MEHR DAZU" (Critique R24 G4-Dokumente-P3-2):
              unter Name, Kategorie und Ordner stand je ein Satz - zusammen
              hoeher als die Felder. Der Platzhalter sagt schon, dass der Name
-             aus der Datei kommt; die Erklaerungen sind einen Tipp entfernt. */ ''}
-        ${hintFoldHtml({
+             aus der Datei kommt; die Erklaerungen sind einen Tipp entfernt. */ nothing}
+        ${hintFoldMarkup({
           className: 'document-form__help',
-          moreHtml: [isEdit ? '' : t('documents.nameHint'), t('documents.categoryHint'), t('documents.folderHint')]
-            .filter(Boolean).map((text) => `<p class="form-hint">${esc(text)}</p>`).join(''),
+          more: [isEdit ? '' : t('documents.nameHint'), t('documents.categoryHint'), t('documents.folderHint')]
+            .filter(Boolean).map((text) => html`<p class="form-hint">${text}</p>`),
         })}
         <div class="document-member-picker" id="document-member-picker">
           <div class="label">${t('documents.allowedMembersLabel')}</div>
           <div class="document-member-picker__grid">${memberOptions(doc?.allowed_member_ids || [])}</div>
         </div>
-        ${subjectPickerHtml(doc)}
-        ${expiryFieldsHtml}
-        ${advancedSection(advancedFieldsHtml, { open: advancedOpen, hint: t('documents.moreDetailsHint') })}
+        ${subjectPickerMarkup(doc)}
+        ${expiryFields}
+        ${advancedSectionMarkup(advancedFields, { open: advancedOpen, hint: t('documents.moreDetailsHint') })}
         <div id="document-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
           <button type="submit" class="btn btn--primary" id="document-submit">${isEdit ? t('common.save') : t('documents.uploadAction')}</button>
         </div>
       </form>
-    `,
+    `);
+    },
     onClose() {
       requestFolderUploadCancel(modalPanel);
     },

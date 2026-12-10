@@ -28,7 +28,7 @@ import {
   errorText,
 } from '../common.ts';
 import { loadDocuments } from '../data.ts';
-import { saveFolderUpload, documentFolderOptionsHtml } from './folder-upload.ts';
+import { saveFolderUpload, documentFolderOptions } from './folder-upload.ts';
 import { reportError, offerCurrentFolders } from '../errors.ts';
 import { renderAll } from '../views/frame.ts';
 import type { FolderUploadPanel } from './folder-upload.ts';
@@ -183,7 +183,7 @@ export async function saveDocument(event: Event, doc: FamilyDocument | null | un
     if (isSelectedFolderGone(err)) {
       // Dieselbe Reihenfolge wie beim Oeffnen (openDocumentModal): die Liste.
       await offerCurrentFolders(form.querySelector<HTMLSelectElement>('#document-folder'), 'documents.noFolder',
-        documentFolderOptionsHtml, owner);
+        documentFolderOptions, owner);
     }
   } finally {
     // Nach einem fertigen Ordner-Upload traegt das Ergebnis seinen eigenen

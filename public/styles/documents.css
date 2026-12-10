@@ -1818,7 +1818,7 @@
  * beiden Seiten und deckte am Telefon den Hinweis ab (gemessen 375x812).
  * `center` davor ist der Rueckfall fuer Browser ohne `safe`. */
 /* Die Leseansicht fuer alle, die das Dokument nicht bearbeiten duerfen
- * (#1265, viewerDetailsHtml): was sonst nur der Bearbeiten-Dialog zeigt, als
+ * (#1265, viewerDetailsMarkup): was sonst nur der Bearbeiten-Dialog zeigt, als
  * Zeilen der geteilten Lesegrammatik (.detail-row, detail-view.css). Hier nur
  * der Abstand und die Trennlinie zur Vorschau darunter. */
 .document-viewer__details {

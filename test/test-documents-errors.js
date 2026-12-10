@@ -45,7 +45,7 @@ process.env.DOCUMENT_STORAGE_LOCAL_PATH = storageRoot;
 
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
 const { installMiniDom } = await import('./mini-dom.js');
-const { litDocument, nodesMarkup } = await import('./lit-markup.js');
+const { litDocument, mountedMarkup, nodesMarkup } = await import('./lit-markup.js');
 installMiniDom();
 const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
@@ -1020,7 +1020,7 @@ test('Seite: neuer Ordner, Elternordner weg - die neu aufgebaute Auswahl ist Zei
     get: (path) => (path === '/documents/folders' ? { data: tief } : { data: [] }),
     post: async () => { throw fehler(400, 'documents_selected_folder_not_found'); },
   }, async () => {
-    globalThis.__openModal = (opts) => { content = opts.content; opts.onSave(panel); };
+    globalThis.__openModal = (opts) => { content = mountedMarkup(opts); opts.onSave(panel); };
     try { page.openFolderModal(); } finally { delete globalThis.__openModal; }
     await submit({ preventDefault() {} });
   }));
@@ -1489,6 +1489,7 @@ test('Seite: Ordner hochladen, ein Ordner IM Ziel verschwindet - das Ziel bleibt
   const select = form.querySelector('#document-folder');
   assert.equal(select.value, '3', 'das gewaehlte Ziel gibt es noch und bleibt');
   assert.match(select.html ?? '', /Wohnung/);
+  assert.match(select.html ?? '', /<option value="3">/, 'die Optionen tragen ihre Ordner-Id');
   assert.equal(panel._folderUpload.completed, false);
   assert.equal(panel.querySelector('#document-submit').disabled, false);
   assert.equal(panel._folderUpload.plan.folders[0].action, 'create', 'Haus wird neu angelegt statt in den verschwundenen Ordner');

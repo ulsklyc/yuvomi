@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { withDocuments, documentRow, settle } from './documents-harness.js';
 import { sheet, px, at, hasState, PHONE, DESKTOP } from './css-cascade.js';
 import { FakeElement } from './fake-dom.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 
@@ -257,12 +258,15 @@ test('DMS: die Vorschau ist gross genug zum Erkennen und oeffnet ueber der Auswa
     const thumb = /** @type {any} */ (media.querySelector('img[data-thumb]'));
     assert.match(css.value(thumb, 'object-position') ?? '', /^top\b/, 'der Kopf der Seite, nicht ihre Mitte');
     assert.equal(media.getAttribute('aria-label'), 'documents.dmsPreviewOpen');
+    assert.ok(media.querySelector('.dms-result__glyph[data-thumb-icon] [data-lucide="file-text"]'), 'das Typzeichen steht, bis das Vorschaubild da ist');
+    assert.ok(media.querySelector('.dms-result__open [data-lucide="zoom-in"]'), 'die Lupe sagt, dass die Vorschau groesser wird');
     thumb.hidden = false;
     const dialogs = page.opened.length;
     media.click();
     await settle();
     const layer = /** @type {FakeEl} */ (panel.querySelector('.dms-preview'));
     assert.ok(layer, 'die Vorschau liegt im offenen Dialog');
+    assert.ok(layer.querySelector('.dms-preview__close [data-lucide="x"]'), 'Schliessen traegt sein Zeichen');
     assert.equal(page.opened.length, dialogs, 'kein zweites Modal');
     assert.equal(layer.querySelector('.dms-preview__actions .btn--primary')?.textContent, 'documents.dmsLinkBtn', 'verknuepfen geht auch aus der Vorschau');
     let modalSawEscape = false;
@@ -498,6 +502,10 @@ test('Ordner: die Vorschau zeigt Baum, Konflikte und Abgelehntes, bevor etwas ge
     assert.equal(tree.getAttribute('role'), 'list', 'eine Liste, kein Baum-Widget ohne Tastaturmodell');
     assert.ok(tree.querySelectorAll('[role="listitem"]').length > 0);
     assert.equal(preview.querySelectorAll('[role="tree"], [role="treeitem"]').length, 0);
+    const status = (/** @type {string} */ path) => tree.querySelector(`[data-upload-path="${path}"] .folder-upload-tree__status`)?.textContent;
+    assert.equal(status('Steuer'), 'documents.folderUpload.willMerge', 'der Ordner geht in den vorhandenen');
+    assert.equal(status('Steuer/a.pdf'), 'documents.folderUpload.willSkip', 'die vorhandene Datei bleibt');
+    assert.equal(status('Steuer/c.pdf'), 'documents.folderUpload.willUpload');
     assert.ok(preview.querySelector('[data-folder-conflict-default]'), 'Ordnerkonflikt: Vorgabe');
     assert.ok(preview.querySelector('[data-folder-conflict-key="Steuer"]'), 'und je Ordner');
     assert.ok(preview.querySelector('[data-file-conflict-default]'), 'Dateikonflikt: Vorgabe');
@@ -508,6 +516,14 @@ test('Ordner: die Vorschau zeigt Baum, Konflikte und Abgelehntes, bevor etwas ge
     assert.equal(panel.querySelector('#document-submit')?.textContent, 'documents.folderUpload.uploadAction{"count":1}');
     const nameGroup = /** @type {FakeEl | null} */ (panel.querySelector('#document-name'))?.closest('.form-group');
     assert.equal(nameGroup?.hidden, true, 'jede Datei traegt ihren Namen');
+    // Die Wahl bleibt nach dem Neuzeichnen stehen, auch die zweite Option.
+    const folderDefault = /** @type {FakeEl} */ (preview.querySelector('[data-folder-conflict-default]'));
+    folderDefault.value = 'duplicate';
+    folderDefault.dispatchEvent({ type: 'change', bubbles: true });
+    await settle();
+    assert.equal(/** @type {FakeEl} */ (preview.querySelector('[data-folder-conflict-default]')).hasAttribute('value'), false, 'neu gezeichnet');
+    assert.equal(/** @type {FakeEl} */ (preview.querySelector('[data-folder-conflict-default]')).value, 'duplicate');
+    assert.equal(/** @type {FakeEl} */ (preview.querySelector('[data-folder-conflict-key="Steuer"]')).value, 'duplicate', 'der Ordner folgt der Vorgabe');
   });
 });
 
@@ -657,6 +673,7 @@ test('Ordner hochladen: Abbrechen und Schliessen halten den Plan an, und ein Feh
     const result = /** @type {FakeEl} */ (panel.querySelector('.folder-upload-result'));
     assert.equal(result.querySelector('h3')?.textContent, 'documents.folderUpload.completedWithErrors');
     assert.equal(result.querySelector('.folder-upload-result__failures h4')?.textContent, 'documents.folderUpload.failedTitle');
+    assert.equal(result.querySelector('.folder-upload-result__failures li span')?.textContent, 'Neu/x.pdf', 'der Fehler nennt die Datei');
     assert.deepEqual(toasts.at(-1), ['documents.folderUpload.completedWithErrors', 'warning'], 'nie "hochgeladen" in Gruen');
   });
 });
@@ -749,7 +766,8 @@ test('Betrachter: Teilen holt die Datei beim Oeffnen und gibt den Knopf erst fre
   await withDocuments({ globals: browser.globals, yuvomi: { showToast: (/** @type {unknown[]} */ ...a) => { toasts.push(a); } } }, async (page) => {
     await page.tap('[data-action="view"][data-id="1"]');
     const config = page.opened.at(-1);
-    assert.match(config.content, /data-action="share" disabled aria-busy="true"/, 'beim Oeffnen gesperrt und beschaeftigt');
+    assert.match(mountedMarkup(config), /data-action="share" disabled aria-busy="true"/, 'beim Oeffnen gesperrt und beschaeftigt');
+    assert.match(mountedMarkup(config), /data-action="share"[^>]*title="documents\.sharePreparing"/, 'der Hinweis sagt, dass die Datei noch kommt');
     const { panel } = page.openDialog();
     await settle(20);
     assert.deepEqual(browser.fetched.map((f) => f.url), ['/api/v1/documents/1/download']);
@@ -827,12 +845,21 @@ test('Betrachter: die Meta-Zeile nennt das Ablaufdatum, und der Ordner steht nur
   await withDocuments({ documents: docs, now: '2026-12-10T12:00:00' }, async (page) => {
     let { panel } = await openViewer(page, 1);
     const meta = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__meta'));
-    assert.ok(meta.querySelector('[data-lucide="calendar-clock"]'), 'das Ablaufdatum steht im Betrachter');
+    const expiry = /** @type {FakeEl} */ (meta.querySelector('[data-lucide="calendar-clock"]')?.closest('span'));
+    assert.ok(expiry, 'das Ablaufdatum steht im Betrachter');
+    assert.match(expiry.textContent, /^documents\.expiryValidUntil\{"date":".+"\}$/, 'mit Satz und Datum');
+    assert.equal(expiry.classList.contains('doc-badge'), false, 'gueltig ist keine Statusmeldung');
     assert.ok([...meta.querySelectorAll('span')].some((s) => s.textContent === 'Steuer'), 'ein eigener Ordner steht da');
     ({ panel } = await openViewer(page, 2));
     const meta2 = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__meta'));
     assert.equal(meta2.querySelector('[data-lucide="folder"]'), null, 'Ordner gleich Kategorie steht einmal');
     assert.equal(meta2.querySelector('[data-lucide="calendar-clock"]'), null, 'ohne Datum keine Zeile');
+  });
+  await withDocuments({ documents: [documentRow({ id: 3, expires_at: '2026-11-01' })], now: '2026-12-10T12:00:00' }, async (page) => {
+    const { panel } = await openViewer(page, 3);
+    const expiry = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__meta [data-lucide="calendar-clock"]')?.closest('span'));
+    assert.equal(expiry?.getAttribute('class'), 'doc-badge doc-badge--unavailable', 'abgelaufen traegt den Ton');
+    assert.match(expiry.textContent, /^documents\.expiryEndedOn\{"date":".+"\}$/);
   });
 });
 
@@ -854,7 +881,7 @@ test('Betrachter: Bearbeiten oeffnet den Dialog, Herunterladen ist ein Download,
     /** @type {FakeEl} */ (panel.querySelector('[data-action="edit-document"]')).click();
     await settle();
     assert.equal(page.opened.length, before + 1);
-    assert.match(page.opened.at(-1).content, /id="document-form"/, 'der Bearbeiten-Dialog ersetzt den Betrachter');
+    assert.match(mountedMarkup(page.opened.at(-1)), /id="document-form"/, 'der Bearbeiten-Dialog ersetzt den Betrachter');
   });
 });
 
@@ -863,8 +890,9 @@ test('Betrachter: das eingebettete PDF ohne fremde Leiste, der neue Tab mit', as
     const { panel } = await openViewer(page);
     const frame = /** @type {FakeEl} */ (panel.querySelector('iframe.document-viewer__pdf'));
     assert.equal(frame.getAttribute('src'), '/api/v1/documents/1/preview#toolbar=0&navpanes=0&view=Fit&zoom=page-fit');
+    assert.equal(frame.getAttribute('title'), 'Police Hausrat', 'der Rahmen nennt das Dokument');
     const tab = /** @type {FakeEl} */ (panel.querySelector('a.document-viewer__action[target="_blank"]'));
-    assert.equal(String(tab.getAttribute('href')).includes('#'), false, 'der Tab behaelt die Leiste des Browsers');
+    assert.equal(tab.getAttribute('href'), '/api/v1/documents/1/preview', 'der Tab behaelt die Leiste des Browsers');
   });
 });
 
@@ -925,7 +953,7 @@ test('Betrachter: das Poster der Kachel steht sofort da - beim Bild und auf der 
     const undo = await thumbs('data:image/png;base64,PP');
     try {
       await page.tap('[data-action="view"][data-id="1"]');
-      assert.match(page.opened.at(-1).content, /document-viewer__poster--page" src="data:image\/png;base64,PP"/, 'die erste Seite steht als Poster da');
+      assert.match(mountedMarkup(page.opened.at(-1)), /<img class="document-viewer__poster document-viewer__poster--page"[^>]*\ssrc="data:image\/png;base64,PP"/, 'die erste Seite steht als Poster da');
       const { panel } = page.openDialog();
       // Die Seiten entstehen erst nach dem import() von pdf.js - auf den Zustand
       // warten, nicht auf Runden (CI-Wackler auf #3197, Node 26: 200 Runden reichten nicht).
@@ -1219,5 +1247,155 @@ test('Rasteransicht: eine Vorschau steht im Bild und nirgends im Speicher des Br
     } finally {
       /** @type {any} */ (docState)._thumbs = real;
     }
+  });
+});
+
+// --------------------------------------------------------
+// Die Faltungen (Phase 4, Dokumente 2c-2)
+// --------------------------------------------------------
+// Der Dokument-Dialog zeichnet "Weitere Angaben" und "Mehr dazu" mit den
+// Zwillingen aus utils/fold-markup.ts; modal.js und hint-fold.js bleiben ohne
+// lit-html. Diese Probe haelt jedes Paar gleich - gegen das echte Original,
+// nicht gegen den Stub des Testladers.
+test('die Faltungen: fold-markup zeichnet dasselbe wie advancedSection und hintFoldHtml', async () => {
+  const { advancedSection } = await import('../public/components/modal.js');
+  const { hintFoldHtml } = await import('../public/utils/hint-fold.js');
+  const { advancedSectionMarkup, hintFoldMarkup } = await import('../public/utils/fold-markup.ts');
+  const { html } = await import('lit-html');
+  const { parseHtml } = await import('./fake-dom.js');
+  // Leerraum am Rand eines Textes zeigt der Browser nicht (Block-Elemente); er faellt hier weg.
+  const norm = (/** @type {string} */ markup) => parseHtml(`<div>${markup}</div>`).children[0].innerHTML.replace(/>\s+/g, '>').replace(/\s+</g, '<');
+  const abschnitte = /** @type {Array<[string, { label?: string, open?: boolean, hint?: string }]>} */ ([
+    ['ohne Optionen', {}],
+    ['mit Label', { label: 'Details & <mehr>' }],
+    ['offen', { label: 'Details', open: true }],
+    ['mit Hinweis', { label: 'Details', hint: 'Muster "und" Verlauf' }],
+    ['offen mit Hinweis', { open: true, hint: 'Hinweis' }],
+  ]);
+  for (const [fall, optionen] of abschnitte) {
+    const original = norm(advancedSection('<p class="form-hint">Inhalt</p>', optionen));
+    assert.match(original, /form-advanced/, `${fall}: das Original ist gezeichnet`);
+    assert.equal(norm(markupOf(advancedSectionMarkup(html`<p class="form-hint">Inhalt</p>`, optionen))), original, `Weitere Angaben, ${fall}`);
+  }
+  const hinweise = /** @type {Array<[string, { lead?: string, className?: string }]>} */ ([
+    ['ohne Vorspann', {}],
+    ['mit Vorspann', { lead: 'Erst <das> & dann' }],
+    ['mit Klasse', { lead: 'Vorspann', className: 'document-hint' }],
+  ]);
+  for (const [fall, optionen] of hinweise) {
+    const original = norm(hintFoldHtml({ ...optionen, moreHtml: '<p class="form-hint">Mehr</p>' }));
+    assert.match(original, /settings-hint-fold__more/, `${fall}: das Original ist gezeichnet`);
+    assert.equal(norm(markupOf(hintFoldMarkup({ ...optionen, more: html`<p class="form-hint">Mehr</p>` }))), original, `Mehr dazu, ${fall}`);
+  }
+});
+
+// --------------------------------------------------------
+// Werte, die der Dialog vorbelegt (Phase 4, Dokumente 2c-2)
+// --------------------------------------------------------
+// Seit lit-html setzt der Dialog Auswahl und Feldwerte ueber Bindungen
+// (`?selected`, `.value`, fieldDefault). Diese Proben lesen, was danach im
+// Formular steht - die Mutanten auf jeder Bindung fallen hier.
+
+test('Bearbeiten: der Dialog steht auf den gespeicherten Werten des Dokuments', async () => {
+  const doc = documentRow({
+    description: 'Unterschrieben am 3. Mai', visibility: 'restricted', status: 'archived',
+    expires_at: '2030-01-01', expiry_reminder_days: 14, folder_id: 20, folder_name: 'Steuer',
+  });
+  await withDocuments({ documents: [doc], folders: STEUER }, async (page) => {
+    const { panel } = await openEdit(page, 1);
+    const value = (/** @type {string} */ sel) => /** @type {FakeEl} */ (panel.querySelector(sel)).value;
+    assert.equal(value('#document-name'), 'Police Hausrat');
+    assert.equal(value('#document-description'), 'Unterschrieben am 3. Mai');
+    assert.equal(value('#document-visibility'), 'restricted');
+    assert.equal(value('#document-status'), 'archived');
+    assert.equal(value('#document-folder'), '20');
+    assert.equal(/** @type {FakeEl} */ (panel.querySelector('#document-expires-at')).getAttribute('value'), '2030-01-01');
+    assert.equal(value('#document-expiry-reminder-days'), '14');
+    assert.equal(/** @type {FakeEl} */ (panel.querySelector('#document-expiry-reminder')).hidden, false, 'mit Datum steht die Erinnerung');
+  });
+});
+
+test('Hochladen im Ordner: der Ordner der Ansicht ist vorgewaehlt, Unterordner bekommt seinen Elternordner', async () => {
+  await withDocuments({ folders: FOLDERS }, async (page) => {
+    page.state.folderId = '11';
+    const { panel } = await openUpload(page);
+    assert.equal(/** @type {FakeEl} */ (panel.querySelector('#document-folder')).value, '11', 'das Ziel ist der Ordner, in dem man steht');
+  });
+  await withDocuments({ folders: FOLDERS }, async (page) => {
+    const item = /** @type {FakeEl} */ (page.container.querySelector('#documents-folder-browser [data-folder-select="10"]')?.closest('.documents-folder-item'));
+    /** @type {FakeEl} */ (item.querySelector('.documents-folder-item__menu')).click();
+    await settle();
+    /** @type {FakeEl} */ (page.doc.querySelector('.documents-context-menu [data-menu-action="subfolder"]')).click();
+    await settle();
+    const { panel } = page.openDialog();
+    assert.equal(/** @type {FakeEl} */ (panel.querySelector('#document-folder-parent')).value, '10', 'der neue Ordner haengt unter dem gewaehlten');
+  });
+});
+
+test('Betrachter: Paperless-Schlagworte und der Link ins DMS stehen am verknuepften Dokument', async () => {
+  const dms = documentRow({ storage_backend: 'dms', dms_provider: 'paperless', external_url: 'https://dms.example/d/9' });
+  await withDocuments({ documents: [dms] }, async (page) => {
+    const { panel } = await openViewer(page);
+    assert.ok(panel.querySelector('[data-action="paperless-tags"]'), 'Schlagworte bearbeiten');
+    assert.equal(panel.querySelector('a.doc-viewer__dms-link')?.getAttribute('href'), 'https://dms.example/d/9');
+  });
+});
+
+test('Betrachter: das Bild laedt die Vorschau und nennt das Dokument', async () => {
+  const image = documentRow({ mime_type: 'image/jpeg', original_name: 'a.jpg' });
+  await withDocuments({ documents: [image] }, async (page) => {
+    const { panel } = await openViewer(page);
+    const img = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__stage img.document-viewer__image:not(.document-viewer__poster)'));
+    assert.equal(img.getAttribute('src'), '/api/v1/documents/1/preview');
+    assert.equal(img.getAttribute('alt'), 'Police Hausrat');
+  });
+});
+
+test('Betrachter: Text kommt als Text, und scheitert das Holen, steht die Ersatzkarte', async () => {
+  const text = documentRow({ mime_type: 'text/plain', original_name: 'notiz.txt' });
+  for (const [fall, fetch] of /** @type {const} */ ([
+    ['geladen', async () => ({ ok: true, text: async () => '<b>Hallo</b>' })],
+    ['gescheitert', async () => { throw new Error('offline'); }],
+  ])) {
+    await withDocuments({ documents: [text], globals: { fetch } }, async (page) => {
+      await page.tap('[data-action="view"][data-id="1"]');
+      assert.match(mountedMarkup(page.opened.at(-1)), /class="document-viewer__loading" role="status"><i[^>]*><\/i>\s*notiz\.txt\s*<\/div>/, `${fall}: das Warten nennt die Datei`);
+      const { panel } = page.openDialog();
+      await settle(20);
+      const body = /** @type {FakeEl} */ (panel.querySelector('#document-viewer-body'));
+      if (fall === 'geladen') {
+        assert.equal(body.querySelector('pre.document-viewer__text')?.textContent, '<b>Hallo</b>', 'als Text, nie als Markup');
+      } else {
+        assert.equal(body.querySelector('.document-viewer__unsupported-title')?.textContent, 'notiz.txt');
+        assert.equal(body.querySelector('.document-viewer__unsupported-hint')?.textContent, 'documents.viewerDownloadHint');
+      }
+    });
+  }
+});
+
+test('Betrachter mit pdf.js: der Stapel nennt das Dokument, eine kaputte Seite und ein kaputtes PDF sagen es', async () => {
+  /** @param {(n: number) => Promise<unknown>} getPage @param {boolean} [broken] */
+  const pdfjs = (getPage, broken = false) => ({
+    getDocument: () => ({
+      onProgress: null,
+      promise: broken ? Promise.reject(new Error('kaputt')) : Promise.resolve({ numPages: 1, getPage, destroy() {} }),
+    }),
+  });
+  let calls = 0;
+  // Der erste Abruf misst das Format, der zweite zeichnet - und scheitert.
+  const pageFails = pdfjs(() => { calls += 1; return calls === 1 ? Promise.resolve({ getViewport: () => ({ width: 100, height: 140 }) }) : Promise.reject(new Error('Seite')); });
+  await withDocuments({ globals: { navigator: { pdfViewerEnabled: false } }, hooks: { __pdfjs: pageFails } }, async (page) => {
+    await page.tap('[data-action="view"][data-id="1"]');
+    assert.match(mountedMarkup(page.opened.at(-1)), /data-pdf-pages tabindex="0" role="region" aria-label="Police Hausrat"/, 'die Region nennt das Dokument');
+    const { panel } = page.openDialog();
+    assert.ok(await untilLoaded(() => Boolean(panel.querySelector('.document-viewer__pdf-page-error'))), 'die Seite meldet ihren Fehler');
+    assert.equal(panel.querySelector('.document-viewer__pdf-page-error span')?.textContent, 'documents.viewerPdfPageError');
+  });
+  await withDocuments({ globals: { navigator: { pdfViewerEnabled: false } }, hooks: { __pdfjs: pdfjs(async () => ({}), true) } }, async (page) => {
+    const { panel } = await openViewer(page);
+    assert.ok(await untilLoaded(() => Boolean(panel.querySelector('.document-viewer__unsupported'))), 'das PDF meldet seinen Fehler');
+    const card = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__unsupported'));
+    assert.equal(card.getAttribute('role'), 'alert');
+    assert.equal(card.querySelector('.document-viewer__unsupported-hint')?.textContent, 'documents.viewerPdfFallbackHint');
   });
 });

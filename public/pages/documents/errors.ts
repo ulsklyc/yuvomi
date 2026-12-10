@@ -5,7 +5,7 @@
 import { closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { html } from 'lit-html';
-import { draw, foreign } from '/utils/lit-draw.ts';
+import { draw, type Markup } from '/utils/lit-draw.ts';
 import { isGone } from '/utils/friendly-error.js';
 import { errorText, stillShown } from './common.ts';
 import { loadFolders, loadDocuments, loadMetaOptions } from './data.ts';
@@ -68,11 +68,11 @@ export async function reportError(err: unknown, { owner = null, dialog = null }:
  *
  * @param {HTMLSelectElement|null} select
  * @param {string} rootKey - Beschriftung der Wurzel ("kein Ordner", "oberste Ebene")
- * @param {(goneId: string) => string} optionsHtml - die Optionen in der
+ * @param {(goneId: string) => Markup} options - die Optionen in der
  *   Reihenfolge, die der Dialog beim Oeffnen hatte, ohne `goneId`
  * @param {object|null} owner - der Container der Seite, VOR der Anfrage gemerkt
  */
-export async function offerCurrentFolders(select: HTMLSelectElement | null, rootKey: string, optionsHtml: (goneId: string) => string, owner: HTMLElement | null): Promise<void> {
+export async function offerCurrentFolders(select: HTMLSelectElement | null, rootKey: string, options: (goneId: string) => Markup, owner: HTMLElement | null): Promise<void> {
   if (!select) return;
   // Der Dialog gehoert zu einer Seite, die nicht mehr angezeigt wird.
   if (!stillShown(owner)) return;
@@ -83,8 +83,7 @@ export async function offerCurrentFolders(select: HTMLSelectElement | null, root
     console.warn('[Documents] folder reload failed:', err);
   }
   if (stillShown(owner)) renderAll();
-  // Bruecke bis Dokumente 2c-2: die Optionen kommen noch als String aus den Dialogen.
-  draw(select, html`<option value="">${t(rootKey)}</option>${foreign(optionsHtml(goneId))}`);
+  draw(select, html`<option value="">${t(rootKey)}</option>${options(goneId)}`);
   select.value = '';
   select.focus();
 }

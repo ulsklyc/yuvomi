@@ -5539,12 +5539,12 @@ test('Dokument-Betrachter: Bearbeiten nur mit Schreibrecht auf die Dokumente', (
   try {
     const [lesen] = mitModal(() => withAccess({ documents: 'read' }, () => documentsPage.openDocumentViewer(doc)));
     assert.ok(lesen, 'der Betrachter oeffnet auch nur lesend');
-    assert.doesNotMatch(lesen.content, bearbeiten, 'kein Bearbeiten, das am 403 endet');
-    assert.match(lesen.content, /download/, 'Herunterladen bleibt');
+    assert.doesNotMatch(mountedMarkup(lesen), bearbeiten, 'kein Bearbeiten, das am 403 endet');
+    assert.match(mountedMarkup(lesen), /download/, 'Herunterladen bleibt');
     const [schreiben] = mitModal(() => withAccess({ documents: 'write' }, () => documentsPage.openDocumentViewer(doc)));
-    assert.match(schreiben.content, bearbeiten, 'mit Schreibrecht steht es - sonst maesse die Zeile oben nichts');
+    assert.match(mountedMarkup(schreiben), bearbeiten, 'mit Schreibrecht steht es - sonst maesse die Zeile oben nichts');
     const [fremd] = mitModal(() => withAccess({ documents: 'write', tasks: 'read' }, () => documentsPage.openDocumentViewer(doc)));
-    assert.match(fremd.content, bearbeiten, 'ein FREMDES Modul auf read sperrt es nicht');
+    assert.match(mountedMarkup(fremd), bearbeiten, 'ein FREMDES Modul auf read sperrt es nicht');
   } finally {
     documentsPage.state.currentUserId = besitzerZuvor;
     abbau();

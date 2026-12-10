@@ -4,8 +4,9 @@
 
 import { api } from '/api.js';
 import { closeModal } from '/components/modal.js';
+import { html, nothing } from 'lit-html';
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, type Markup } from '/utils/lit-draw.ts';
 import { maxUploadBytes } from '/utils/upload-limit.js';
 import { showToast } from '/utils/toast-show.js';
 import {
@@ -140,12 +141,12 @@ export function effectiveUploadMb() {
 }
 
 function folderUploadChoiceOptions(value: string | null, firstValue: string, firstLabel: string, secondValue: string, secondLabel: string) {
-  return `
-    <option value="${firstValue}" ${value === firstValue ? 'selected' : ''}>${firstLabel}</option>
-    <option value="${secondValue}" ${value === secondValue ? 'selected' : ''}>${secondLabel}</option>`;
+  return html`
+    <option value="${firstValue}" ?selected=${value === firstValue}>${firstLabel}</option>
+    <option value="${secondValue}" ?selected=${value === secondValue}>${secondLabel}</option>`;
 }
 
-function folderUploadTreeHtml(plan: FolderUploadPlan) {
+function folderUploadTree(plan: FolderUploadPlan) {
   const rows = [
     ...plan.folders.map((folder) => ({
       path: folder.key,
@@ -165,15 +166,16 @@ function folderUploadTreeHtml(plan: FolderUploadPlan) {
     })),
   ].sort((a, b) => a.path.localeCompare(b.path, getLocale()) || (a.kind === 'folder' ? -1 : 1));
 
-  return `<ul class="folder-upload-tree" role="list" aria-label="${esc(t('documents.folderUpload.treeLabel'))}">
-    ${rows.map((row) => `
+  // Die Tiefe ist eine Zahl aus dem Pfad, kein Text der Person.
+  return html`<ul class="folder-upload-tree" role="list" aria-label="${t('documents.folderUpload.treeLabel')}">
+    ${rows.map((row) => html`
       <li class="folder-upload-tree__item folder-upload-tree__item--${row.kind}" role="listitem"
           style="--folder-upload-depth:${Math.min(row.depth - 1, 4)}"
-          data-upload-path="${esc(row.path)}">
+          data-upload-path="${row.path}">
         <i data-lucide="${row.icon}" aria-hidden="true"></i>
-        <span class="folder-upload-tree__name">${esc(row.label)}</span>
-        <span class="folder-upload-tree__status">${esc(row.status)}</span>
-      </li>`).join('')}
+        <span class="folder-upload-tree__name">${row.label}</span>
+        <span class="folder-upload-tree__status">${row.status}</span>
+      </li>`)}
   </ul>`;
 }
 
@@ -199,18 +201,17 @@ function renderFolderUploadPreview(panel: FolderUploadPanel): FolderUploadPlan |
   });
   upload.plan = plan;
   host.hidden = false;
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     <div class="folder-upload-preview__summary">
-      <strong>${esc(t('documents.folderUpload.previewTitle', { name: plan.rootName }))}</strong>
-      <span>${esc(t('documents.folderUpload.previewCounts', {
+      <strong>${t('documents.folderUpload.previewTitle', { name: plan.rootName })}</strong>
+      <span>${t('documents.folderUpload.previewCounts', {
         files: plan.counts.upload,
         folders: plan.counts.createFolders,
         rejected: plan.counts.rejected,
-      }))}</span>
+      })}</span>
     </div>
-    ${folderUploadTreeHtml(plan)}
-    ${plan.folderConflicts.length ? `
+    ${folderUploadTree(plan)}
+    ${plan.folderConflicts.length ? html`
       <details class="folder-upload-preview__section" open>
         <summary>${t('documents.folderUpload.folderConflictsTitle', { count: plan.folderConflicts.length })}</summary>
         <label class="folder-upload-conflict__default">
@@ -220,16 +221,16 @@ function renderFolderUploadPreview(panel: FolderUploadPanel): FolderUploadPlan |
           </select>
         </label>
         <div class="folder-upload-conflicts">
-          ${plan.folderConflicts.map((folder) => `
+          ${plan.folderConflicts.map((folder) => html`
             <label class="folder-upload-conflict">
-              <span>${esc(folder.key)}</span>
-              <select class="input" data-folder-conflict-key="${esc(folder.key)}">
+              <span>${folder.key}</span>
+              <select class="input" data-folder-conflict-key="${folder.key}">
                 ${folderUploadChoiceOptions(folder.resolution, 'merge', t('documents.folderUpload.merge'), 'duplicate', t('documents.folderUpload.duplicate'))}
               </select>
-            </label>`).join('')}
+            </label>`)}
         </div>
-      </details>` : ''}
-    ${plan.fileConflicts.length ? `
+      </details>` : nothing}
+    ${plan.fileConflicts.length ? html`
       <details class="folder-upload-preview__section" open>
         <summary>${t('documents.folderUpload.fileConflictsTitle', { count: plan.fileConflicts.length })}</summary>
         <label class="folder-upload-conflict__default">
@@ -239,22 +240,22 @@ function renderFolderUploadPreview(panel: FolderUploadPanel): FolderUploadPlan |
           </select>
         </label>
         <div class="folder-upload-conflicts">
-          ${plan.fileConflicts.map((file) => `
+          ${plan.fileConflicts.map((file) => html`
             <div class="folder-upload-conflict">
-              <span>${esc(file.relativePath)}</span>
-              <span>${esc(file.resolution === 'skip'
+              <span>${file.relativePath}</span>
+              <span>${file.resolution === 'skip'
                 ? t('documents.folderUpload.willSkip')
-                : t('documents.folderUpload.willUpload'))}</span>
-            </div>`).join('')}
+                : t('documents.folderUpload.willUpload')}</span>
+            </div>`)}
         </div>
-      </details>` : ''}
-    ${plan.rejected.length ? `
+      </details>` : nothing}
+    ${plan.rejected.length ? html`
       <details class="folder-upload-preview__section folder-upload-rejected" open>
         <summary>${t('documents.folderUpload.rejectedTitle', { count: plan.rejected.length })}</summary>
         <ul>
-          ${plan.rejected.map((file) => `<li><span>${esc(file.relativePath)}</span><span>${esc(folderUploadReason(file.reason))}</span></li>`).join('')}
+          ${plan.rejected.map((file) => html`<li><span>${file.relativePath}</span><span>${folderUploadReason(file.reason)}</span></li>`)}
         </ul>
-      </details>` : ''}
+      </details>` : nothing}
     <div class="folder-upload-progress" id="folder-upload-progress" aria-live="polite"></div>
     <button class="btn btn--secondary" type="button" data-folder-upload-cancel hidden>${t('common.cancel')}</button>
   `);
@@ -455,8 +456,7 @@ function renderFolderUploadResult(panel: HTMLElement, plan: FolderUploadPlan, re
     : outcome.heading === 'completedWithErrors'
       ? t('documents.folderUpload.completedWithErrors')
       : t('documents.folderUpload.completed');
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     <div class="folder-upload-result" role="status">
       <h3>${heading}</h3>
       <p>${t('documents.folderUpload.resultCounts', {
@@ -465,26 +465,26 @@ function renderFolderUploadResult(panel: HTMLElement, plan: FolderUploadPlan, re
         rejected: result.rejected.length,
         failed: failures.length,
       })}</p>
-      ${result.cancelled ? `<p>${t('documents.folderUpload.cancelledDetail')}</p>` : ''}
-      ${failures.length ? `
+      ${result.cancelled ? html`<p>${t('documents.folderUpload.cancelledDetail')}</p>` : nothing}
+      ${failures.length ? html`
         <section class="folder-upload-result__failures">
           <h4>${t('documents.folderUpload.failedTitle')}</h4>
-          <ul>${failures.map((failure) => `
-            <li><span>${esc(failure.item?.relativePath || failure.item?.key || '')}</span><span>${esc(folderUploadFailureText(failure))}</span></li>`).join('')}</ul>
-        </section>` : ''}
-      ${plan.rejected.length ? `
+          <ul>${failures.map((failure) => html`
+            <li><span>${failure.item?.relativePath || failure.item?.key || ''}</span><span>${folderUploadFailureText(failure)}</span></li>`)}</ul>
+        </section>` : nothing}
+      ${plan.rejected.length ? html`
         <section class="folder-upload-result__failures">
           <h4>${t('documents.folderUpload.rejectedTitle', { count: plan.rejected.length })}</h4>
-          <ul>${plan.rejected.map((file) => `<li><span>${esc(file.relativePath)}</span><span>${esc(folderUploadReason(file.reason))}</span></li>`).join('')}</ul>
-        </section>` : ''}
+          <ul>${plan.rejected.map((file) => html`<li><span>${file.relativePath}</span><span>${folderUploadReason(file.reason)}</span></li>`)}</ul>
+        </section>` : nothing}
       <button class="btn btn--primary" type="button" data-folder-upload-close>${t('common.close')}</button>
     </div>`);
 }
 
 /** Die Optionen der Ordnerauswahl im Dokument-Dialog, in der Reihenfolge beim Oeffnen. */
-export function documentFolderOptionsHtml(goneId: string = ''): string {
-  return state.folders.filter((folder) => String(folder.id) !== goneId)
-    .map((folder) => `<option value="${folder.id}">${esc(folder.name)}</option>`).join('');
+export function documentFolderOptions(goneId: string = ''): Markup {
+  return html`${state.folders.filter((folder) => String(folder.id) !== goneId)
+    .map((folder) => html`<option value="${folder.id}">${folder.name}</option>`)}`;
 }
 
 /** Die Plan-Referenz des gewaehlten Ziels, wie buildFolderUploadPlan sie vergibt. */
@@ -511,7 +511,7 @@ async function offerFolderUploadRetry(panel: FolderUploadPanel, gone: { ref: str
   setFolderUploadControlsDisabled(panel, false);
   const targetGone = gone.ref === folderUploadTargetRef(form);
   if (targetGone) {
-    await offerCurrentFolders(select, 'documents.noFolder', documentFolderOptionsHtml, owner);
+    await offerCurrentFolders(select, 'documents.noFolder', documentFolderOptions, owner);
   } else if (stillShown(owner)) {
     const chosen = String(select?.value ?? '');
     try {
@@ -521,8 +521,7 @@ async function offerFolderUploadRetry(panel: FolderUploadPanel, gone: { ref: str
     }
     if (stillShown(owner)) renderAll();
     if (select) {
-      select.replaceChildren();
-      select.insertAdjacentHTML('beforeend', `<option value="">${esc(t('documents.noFolder'))}</option>${documentFolderOptionsHtml()}`);
+      draw(select, html`<option value="">${t('documents.noFolder')}</option>${documentFolderOptions()}`);
       select.value = chosen;
     }
   }

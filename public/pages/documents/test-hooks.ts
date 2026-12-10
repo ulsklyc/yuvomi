@@ -6,12 +6,12 @@ import { docState, state } from './state.ts';
 import { readOnly, mayManage } from './access.ts';
 import { loadMembers, loadMetaOptions, loadDocuments } from './data.ts';
 import { linkDmsDocument } from './dialogs/dms-link.ts';
-import { memberOptions, documentVisibilityFieldHtml } from './dialogs/document-fields.ts';
+import { memberOptions, documentVisibilityFieldMarkup } from './dialogs/document-fields.ts';
 import { saveDocument } from './dialogs/document-save.ts';
 import { openDocumentModal } from './dialogs/document.ts';
 import { folderUploadFailureText } from './dialogs/folder-upload.ts';
 import { openFolderModal } from './dialogs/folder.ts';
-import { openDocumentViewer, viewerDetailsHtml } from './dialogs/viewer.ts';
+import { openDocumentViewer, viewerDetailsMarkup } from './dialogs/viewer.ts';
 import {
   toggleDocumentSelection,
   READ_SAFE_ACTIONS,
@@ -27,7 +27,7 @@ import { emptyStateFor } from './views/list.ts';
 import { documentsToolsMenuMarkup } from './views/tools-menu.ts';
 
 export const __test = {
-  memberOptions, loadMembers, documentVisibilityFieldHtml, openDocumentViewer,
+  memberOptions, loadMembers, documentVisibilityFieldMarkup, openDocumentViewer,
   // R8 H14: der Auswahlkreis als Programm (Markup und Tipp).
   state, renderSelectBox, toggleDocumentSelection,
   categoryCounts, folderCounts, presentCategories,
@@ -42,7 +42,7 @@ export const __test = {
   documentsToolsMenuMarkup, runDocumentAction, deleteDocuments,
   openDocumentModal, openFolderModal, openFolderMenu, openDocumentMenu,
   renameFolder, moveFolder, deleteFolder, enterSelectMode, toggleSelectAll,
-  archiveSelected, moveSelected, selectedDocuments, viewerDetailsHtml, saveDocument,
+  archiveSelected, moveSelected, selectedDocuments, viewerDetailsMarkup, saveDocument,
   // #1909: die Fehlerwege der Seite (test:documents-errors).
   linkDmsDocument, folderUploadFailureText,
 };
