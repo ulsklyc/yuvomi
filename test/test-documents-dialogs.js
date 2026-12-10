@@ -554,6 +554,22 @@ async function until(done) {
 }
 
 /**
+ * Wartet auf einen Zustand, den ein dynamischer `import()` erst herstellt
+ * (pdf.js): dessen Dauer haengt am Laeufer, nicht an einer Zahl von Runden.
+ * Die Grenze ist Wanduhrzeit; der Zustand selbst beendet das Warten.
+ * @param {() => boolean} done
+ * @param {number} [ms]
+ */
+async function untilLoaded(done, ms = 5000) {
+  const deadline = Date.now() + ms;
+  while (!done() && Date.now() < deadline) {
+    await settle(5);
+    await new Promise((resolve) => { globalThis.setTimeout(resolve, 10); });
+  }
+  return done();
+}
+
+/**
  * Ein Schreiben, das wartet, bis der Test es freigibt; `inFlight` zaehlt die offenen.
  */
 function gate() {
@@ -911,7 +927,9 @@ test('Betrachter: das Poster der Kachel steht sofort da - beim Bild und auf der 
       await page.tap('[data-action="view"][data-id="1"]');
       assert.match(page.opened.at(-1).content, /document-viewer__poster--page" src="data:image\/png;base64,PP"/, 'die erste Seite steht als Poster da');
       const { panel } = page.openDialog();
-      for (let i = 0; i < 10 && !panel.querySelector('.document-viewer__pdf-page'); i += 1) await settle(20);
+      // Die Seiten entstehen erst nach dem import() von pdf.js - auf den Zustand
+      // warten, nicht auf Runden (CI-Wackler auf #3197, Node 26: 200 Runden reichten nicht).
+      assert.ok(await untilLoaded(() => Boolean(panel.querySelector('.document-viewer__pdf-page[data-page="1"]'))), 'pdf.js legt die Seiten an');
       const first = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__pdf-page[data-page="1"]'));
       assert.equal(first.querySelector('.document-viewer__poster--page')?.getAttribute('src'), 'data:image/png;base64,PP', 'das Poster zieht in den Platz der ersten Seite');
     } finally {
