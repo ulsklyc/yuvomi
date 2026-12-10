@@ -982,7 +982,7 @@ function renderWeekGrid() {
   // und wird mit aria-hidden ausgeblendet.
   const gutterHTML = visibleTypes.map((type, ti) => `
     <div class="week-gutter-label" data-type="${type.key}" style="--type-row: ${ti + 2}" aria-hidden="true">
-      <span class="week-gutter-label__text">${type.label}</span>
+      <span class="week-gutter-label__text">${esc(type.label)}</span>
     </div>
   `).join('');
 
@@ -1246,13 +1246,13 @@ function renderSlot(date, type, mealsForDay, dayCol, typeRow) {
     if (ro) {
       return `
       <div class="meal-slot meal-slot--empty meal-slot--static" data-date="${date}" data-type="${type.key}" style="${gridPos}">
-        <div class="meal-slot__type-label"><span class="meal-slot__type-text">${type.label}</span></div>
+        <div class="meal-slot__type-label"><span class="meal-slot__type-text">${esc(type.label)}</span></div>
       </div>
     `;
     }
     return `
       <div class="meal-slot meal-slot--empty" data-date="${date}" data-type="${type.key}" style="${gridPos}">
-        <div class="meal-slot__type-label"><span class="meal-slot__type-text">${type.label}</span></div>
+        <div class="meal-slot__type-label"><span class="meal-slot__type-text">${esc(type.label)}</span></div>
         <button
           class="meal-slot__add-btn"
           data-action="add-meal"
@@ -1378,7 +1378,7 @@ ${/* KEIN PAPIERKORB AUF DER KARTE (Entscheidung 2026-10-07, benannte
 
   return `
     <div class="meal-slot meal-slot--has-meal" data-date="${date}" data-type="${type.key}" style="${gridPos}">
-      <div class="meal-slot__type-label"><span class="meal-slot__type-text">${type.label}</span></div>
+      <div class="meal-slot__type-label"><span class="meal-slot__type-text">${esc(type.label)}</span></div>
       ${cardsHTML}
       ${/* DAS PLUS STEHT NUR IN LEEREN ZELLEN (Critique 2026-10-16, D5). Unter
             jeder belegten Zelle lag eine gestrichelte „+"-Leiste: am Desktop

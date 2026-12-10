@@ -25,6 +25,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stops before it writes anything for the list, logs the error, and tries again on the next
   run (#3154).
 
+### Security
+- **The household's own meal names show as text in the week plan.** Any member can rename the
+  four meals for the whole household. In the week plan the name sat unescaped in the row label
+  and in the label of every slot, so a name containing HTML was drawn as markup for everyone in
+  the household. The name is now escaped there, as it already was in the meal dialog, the
+  recipes page, the dashboard and the settings.
+
 ## [2.99.0] - 2026-12-07
 
 ### Added
