@@ -24,7 +24,7 @@ import { enterSelectMode, toggleSelectAll, archiveSelected, moveSelected, select
 import { renderSelectBox, renderActions, renderGridCard, renderListItem } from './views/card.ts';
 import { categoryCounts, folderCounts, presentCategories } from './views/facets.ts';
 import { emptyStateFor } from './views/list.ts';
-import { documentsToolsMenuHtml } from './views/tools-menu.ts';
+import { documentsToolsMenuMarkup } from './views/tools-menu.ts';
 
 export const __test = {
   memberOptions, loadMembers, documentVisibilityFieldHtml, openDocumentViewer,
@@ -39,7 +39,7 @@ export const __test = {
   // #1265: Nur-lesen und Besitzregel. Die Suite faehrt Markup und Handler.
   readOnly, mayManage, READ_SAFE_ACTIONS,
   renderActions, renderGridCard, renderListItem, emptyStateFor,
-  documentsToolsMenuHtml, runDocumentAction, deleteDocuments,
+  documentsToolsMenuMarkup, runDocumentAction, deleteDocuments,
   openDocumentModal, openFolderModal, openFolderMenu, openDocumentMenu,
   renameFolder, moveFolder, deleteFolder, enterSelectMode, toggleSelectAll,
   archiveSelected, moveSelected, selectedDocuments, viewerDetailsHtml, saveDocument,

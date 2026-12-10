@@ -5,6 +5,7 @@
 import { api } from '/api.js';
 import { selectModal } from '/components/modal.js';
 import { t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { collapseRow } from '/utils/list-motion.js';
 import { documentStorageBackend } from '/utils/document-thumbs.js';
@@ -39,8 +40,8 @@ export function openDocumentMenu(doc: FamilyDocument, anchorBtn: HTMLElement) {
   // waere das Dokument ohne Maus nicht zu oeffnen (Codex-Review zu PR #754).
   const eye = anchorBtn.closest('[role="toolbar"]')?.querySelector('[data-action="view"]');
   const viewShown = eye?.getClientRects().length! > 0;
-  openContextMenu(anchorBtn, `
-    ${viewShown ? '' : `
+  openContextMenu(anchorBtn, html`
+    ${viewShown ? nothing : html`
     <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="view">
       <i data-lucide="eye" aria-hidden="true"></i><span>${t('documents.viewAction')}</span>
     </button>`}
@@ -53,10 +54,10 @@ export function openDocumentMenu(doc: FamilyDocument, anchorBtn: HTMLElement) {
     <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="archive">
       <i data-lucide="${archived ? 'archive-restore' : 'archive'}" aria-hidden="true"></i><span>${archived ? t('documents.restoreAction') : t('documents.archiveAction')}</span>
     </button>
-    ${canPushDms ? `
+    ${canPushDms ? html`
     <button class="documents-context-menu__item" type="button" role="menuitem" data-menu-action="push-dms">
       <i data-lucide="upload" aria-hidden="true"></i><span>${t('documents.pushToDms')}</span>
-    </button>` : ''}
+    </button>` : nothing}
     <div class="popover-menu__separator" role="separator"></div>
     <button class="documents-context-menu__item documents-context-menu__item--danger" type="button" role="menuitem" data-menu-action="delete">
       <i data-lucide="trash-2" aria-hidden="true"></i><span>${t('common.delete')}</span>

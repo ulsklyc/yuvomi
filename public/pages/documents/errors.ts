@@ -4,7 +4,8 @@
 
 import { closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { isGone } from '/utils/friendly-error.js';
 import { errorText, stillShown } from './common.ts';
 import { loadFolders, loadDocuments, loadMetaOptions } from './data.ts';
@@ -82,8 +83,8 @@ export async function offerCurrentFolders(select: HTMLSelectElement | null, root
     console.warn('[Documents] folder reload failed:', err);
   }
   if (stillShown(owner)) renderAll();
-  select.replaceChildren();
-  select.insertAdjacentHTML('beforeend', `<option value="">${esc(t(rootKey))}</option>${optionsHtml(goneId)}`);
+  // Bruecke bis Dokumente 2c-2: die Optionen kommen noch als String aus den Dialogen.
+  draw(select, html`<option value="">${t(rootKey)}</option>${foreign(optionsHtml(goneId))}`);
   select.value = '';
   select.focus();
 }

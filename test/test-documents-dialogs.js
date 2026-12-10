@@ -326,6 +326,7 @@ test('Ordner mit Dokumenten: Behalten oder Mitloeschen, mit den Zahlen des Serve
     assert.deepEqual([...stack.children].map((b) => b.id), ['documents-folder-delete-unfile', 'documents-folder-delete-documents', 'documents-folder-delete-cancel']);
     assert.equal(stack.children[0].textContent.trim(), 'documents.deleteFolderKeepDocuments{"count":3}');
     assert.equal(stack.children[1].textContent.trim(), 'documents.deleteFolderWithDocuments{"count":3}');
+    assert.equal(stack.children[2].textContent.trim(), 'common.cancel');
     stack.children[0].click();
     await settle(20);
     assert.deepEqual(page.writesAsked(), ['DELETE /documents/folders/10?documents=unfile&expected_documents=3&expected_folders=2'], 'Behalten schickt keinen Schnappschuss');

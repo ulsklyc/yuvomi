@@ -32,6 +32,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sheet, parseHtml, DESKTOP, PHONE } from './css-cascade.js';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 /** @typedef {import('./css-cascade.js').CssNode} CssNode */
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
@@ -143,6 +144,13 @@ async function mitElementen(fn, { popoverApi = true } = {}) {
   const koerper = globalThis.document.body.childNodes.length;
   globalThis.document.createElement = (tag) => {
     const el = new MiniElement(tag);
+    // Das Ordner-Menue zeichnet seine Eintraege mit lit (context-menu.ts, utils/lit-draw.ts): die
+    // Knoten entstehen im Dokument von lit-html und kommen hier als ihr Markup an.
+    Object.assign(el, { ownerDocument: litDocument });
+    el.replaceChildren = (...nodes) => {
+      el.childNodes = [];
+      el.insertAdjacentHTML('beforeend', nodesMarkup(nodes));
+    };
     const klassen = () => el.className.split(' ').filter(Boolean);
     el.classList = {
       add: (...namen) => { el.className = [...new Set([...klassen(), ...namen])].join(' '); },
@@ -186,8 +194,9 @@ function seite(vorab = '') {
       return eintraege.get(selektor);
     },
   };
+  // Die Traeger zeichnet die Seite mit lit (utils/lit-draw.ts): Elemente aus dem Dokument von lit-html.
   const gezeichnet = (id) => {
-    if (!traeger.has(id)) traeger.set(id, new MiniElement('div'));
+    if (!traeger.has(id)) traeger.set(id, litDocument.createElement('div'));
     return traeger.get(id);
   };
   const BEKANNT = ['documents-list', 'documents-folder-browser', 'documents-tools-menu', 'paperless-folder-nav', 'paperless-folder-content'];
@@ -195,7 +204,9 @@ function seite(vorab = '') {
     isConnected: true,
     dataset: {},
     addEventListener() {},
-    replaceChildren() { html = ''; },
+    ownerDocument: litDocument,
+    /** @param {unknown[]} nodes */
+    replaceChildren(...nodes) { html = nodesMarkup(nodes); },
     insertAdjacentHTML(_position, markup) { html += markup; },
     querySelectorAll: () => [],
     querySelector(selektor) {
@@ -204,8 +215,8 @@ function seite(vorab = '') {
       return id === 'documents-tools-menu' ? menue : gezeichnet(id);
     },
     get html() { return html; },
-    liste: () => gezeichnet('documents-list').innerHTML,
-    ordner: () => gezeichnet('documents-folder-browser').innerHTML,
+    liste: () => nodesMarkup([...gezeichnet('documents-list').childNodes]),
+    ordner: () => nodesMarkup([...gezeichnet('documents-folder-browser').childNodes]),
     eintrag: (selektor) => menue.querySelector(selektor),
   };
 }
@@ -403,7 +414,7 @@ const hatKebab = (html) => /data-action="menu"/.test(html);
 
 test('Dokumente: der Kebab folgt dem Dokument - `read` nie, `write` nur am eigenen, Admin immer', async () => {
   const zeichne = (modules, doc, opts) => withAccess(modules, () => mitDokumenten({}, () => ({
-    zeile: documents.renderListItem(doc), karte: documents.renderGridCard(doc),
+    zeile: markupOf(documents.renderListItem(doc)), karte: markupOf(documents.renderGridCard(doc)),
   })), opts);
 
   for (const doc of [dokument(), eigenes()]) {
@@ -436,7 +447,7 @@ test('Dokumente: die Zeile behaelt ihr Auge, wenn kein Kebab da ist', async () =
   // Tastatur zu. Gemessen an der gezeichneten Zeile, durch die Kaskade von
   // documents.css (test/css-cascade.js).
   /** @param {Record<string, string>} modules @param {Parameters<typeof documents.renderListItem>[0]} doc */
-  const zeile = async (modules, doc) => parseHtml(await withAccess(modules, () => mitDokumenten({}, () => documents.renderListItem(doc))));
+  const zeile = async (modules, doc) => parseHtml(await withAccess(modules, () => mitDokumenten({}, () => markupOf(documents.renderListItem(doc)))));
   const css = sheet('documents.css');
   for (const env of [DESKTOP, PHONE]) {
     const lesen = await zeile(LESEN, dokument());
@@ -449,7 +460,7 @@ test('Dokumente: die Zeile behaelt ihr Auge, wenn kein Kebab da ist', async () =
 
 test('Dokumente bei `read`: keine Mehrfachauswahl, und der Leerzustand laedt zu nichts ein', async () => {
   const lesen = await withAccess(LESEN, () => mitDokumenten({}, () => {
-    const menue = documents.documentsToolsMenuHtml();
+    const menue = markupOf(documents.documentsToolsMenuMarkup());
     const leer = documents.emptyStateFor();
     documents.state.category = 'taxes';
     const gefiltert = documents.emptyStateFor();
@@ -465,7 +476,7 @@ test('Dokumente bei `read`: keine Mehrfachauswahl, und der Leerzustand laedt zu 
   assert.equal(lesen.selectMode, false, 'und der Handler oeffnet die Auswahl nicht');
 
   const voll = await withAccess(SCHREIBEN, () => mitDokumenten({}, () => ({
-    menue: documents.documentsToolsMenuHtml(), leer: documents.emptyStateFor(),
+    menue: markupOf(documents.documentsToolsMenuMarkup()), leer: documents.emptyStateFor(),
   })));
   assert.match(voll.menue, /data-action="enter-select"/, 'Gegenfall');
   assert.deepEqual(voll.leer.actions.map((a) => a.id), ['documents-empty-upload', 'documents-empty-folder']);
@@ -568,8 +579,8 @@ test('Dokumente bei `read`: Hochladen und jede Ordner-Handlung bleiben zu', asyn
 
 test('Dokumente: die Mehrfachauswahl nimmt nur, was die Person verwalten darf', async () => {
   const ergebnis = await withAccess(SCHREIBEN, () => mitDokumenten({ selectMode: true }, async () => {
-    const kreisFremd = documents.renderSelectBox(dokument());
-    const kreisEigen = documents.renderSelectBox(eigenes());
+    const kreisFremd = markupOf(documents.renderSelectBox(dokument()));
+    const kreisEigen = markupOf(documents.renderSelectBox(eigenes()));
     // Der Tipp auf die fremde Karte waehlt nichts aus.
     documents.toggleDocumentSelection(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ dataset: { id: '9' }, querySelector: () => null, classList: { toggle() {} } })));
     const nachTipp = [...documents.state.selected];

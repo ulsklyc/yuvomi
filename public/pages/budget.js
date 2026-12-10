@@ -3635,7 +3635,7 @@ const LOAN_SORT_LABELS = {
 
 /**
  * Das Werkzeug-Menue der Darlehen (#1706; Muster: toolsMenuHtml der Abos,
- * documentsToolsMenuHtml): die Sortierung als Einfachauswahl mit Haken. Sie
+ * documentsToolsMenuMarkup): die Sortierung als Einfachauswahl mit Haken. Sie
  * ordnet nur und schreibt nichts - bei `budget: read` bleibt sie stehen.
  *
  * KEIN RAT: die Eintraege nennen, wonach geordnet wird, nicht was zu tun ist.

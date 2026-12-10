@@ -569,7 +569,7 @@ async function removeFilter(key) {
 
 /**
  * Das Werkzeug-Menue der Abos (Muster: listToolsMenuHtml in budget.js,
- * documentsToolsMenuHtml): Sortierung als Einfachauswahl mit Haken, darunter
+ * documentsToolsMenuMarkup): Sortierung als Einfachauswahl mit Haken, darunter
  * die beiden Verwaltungswege. Die Verwaltung schreibt und faellt bei
  * `budget: read` weg; die Sortierung liest und bleibt. Positionierung, Esc und
  * Pfeiltasten kommen vom geteilten popover-menu, das budget.js an der

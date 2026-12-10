@@ -3,7 +3,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { flattenFolderTree } from '/shared/folder-tree.js';
@@ -116,14 +117,14 @@ export function renderCategoryChips(): void {
   // Leerzustand darunter schon sagt (Re-Critique 2026-09-25). Eine aktive
   // Kategorie bleibt stehen, damit man sie loesen kann.
   if (!state.allDocuments.length && !state.category) return;
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     <button type="button" class="filter-chip filter-chip--sm${!state.category ? ' filter-chip--active' : ''}" data-category="" aria-pressed="${!state.category}">
       ${t('documents.allCategories')}<span class="filter-chip__count">${counts.get('') || 0}</span>
     </button>
-    ${visible.map((category) => `
-    <button type="button" class="filter-chip filter-chip--sm${state.category === category ? ' filter-chip--active' : ''}" data-category="${esc(category)}" aria-pressed="${state.category === category}">
-      <i data-lucide="${CATEGORY_ICONS[category] || 'folder'}" class="icon-md" aria-hidden="true"></i>${esc(labels[category])}<span class="filter-chip__count">${counts.get(category) || 0}</span>
-    </button>`).join('')}
+    ${visible.map((category) => html`
+    <button type="button" class="filter-chip filter-chip--sm${state.category === category ? ' filter-chip--active' : ''}" data-category="${category}" aria-pressed="${state.category === category}">
+      <i data-lucide="${CATEGORY_ICONS[category] || 'folder'}" class="icon-md" aria-hidden="true"></i>${labels[category]}<span class="filter-chip__count">${counts.get(category) || 0}</span>
+    </button>`)}
   `);
   if (window.lucide) lucide.createIcons({ el: host });
 }
@@ -143,25 +144,24 @@ export function renderCategoryBrowser(): void {
   const showCounts = state.allDocuments.length > 0;
   const treeHasFolders = visibleFolderRows().length > 0;
   const lead = folderRowLead({ managed: false }, treeHasFolders) === 'none'
-    ? '' : '<span class="documents-folder-item__twisty documents-folder-item__twisty--leaf" aria-hidden="true"></span>';
+    ? nothing : html`<span class="documents-folder-item__twisty documents-folder-item__twisty--leaf" aria-hidden="true"></span>`;
   const rows = [
     { id: '', name: t('documents.allCategories'), icon: 'shapes' },
     ...CATEGORIES.filter((category) => present.get(category) || category === state.category)
       .map((category) => ({ id: category, name: labels[category], icon: CATEGORY_ICONS[category] || 'folder' })),
   ];
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', rows.map((row) => {
+  draw(host, html`${rows.map((row) => {
     const active = (state.category || '') === row.id;
-    return `
+    return html`
     <li class="list-row documents-folder-item${active ? ' documents-folder-item--active' : ''}">
       ${lead}
-      <button class="documents-folder-item__select list-row__main--interactive" type="button" data-category="${esc(row.id)}" aria-current="${active ? 'true' : 'false'}">
-        <span class="documents-folder-item__icon"><i data-lucide="${esc(row.icon)}" aria-hidden="true"></i></span>
-        <span class="list-row__name documents-folder-item__name">${esc(row.name)}</span>
-        ${showCounts ? `<span class="documents-folder-item__count">${counts.get(row.id) || 0}</span>` : ''}
+      <button class="documents-folder-item__select list-row__main--interactive" type="button" data-category="${row.id}" aria-current="${active ? 'true' : 'false'}">
+        <span class="documents-folder-item__icon"><i data-lucide="${row.icon}" aria-hidden="true"></i></span>
+        <span class="list-row__name documents-folder-item__name">${row.name}</span>
+        ${showCounts ? html`<span class="documents-folder-item__count">${counts.get(row.id) || 0}</span>` : nothing}
       </button>
     </li>`;
-  }).join(''));
+  })}`);
   if (window.lucide) lucide.createIcons({ el: host });
   // Der Chip nennt am Telefon auch die gewaehlte Kategorie - die Chips, die
   // es sonst sagten, stehen dort nicht. Ohne gewaehlten Ordner steht sie
@@ -172,7 +172,7 @@ export function renderCategoryBrowser(): void {
   if (facet) {
     facet.replaceChildren();
     if (name) {
-      facet.insertAdjacentHTML('beforeend', `${state.folderId ? '<span aria-hidden="true">·</span>' : ''}<i data-lucide="${esc(CATEGORY_ICONS[state.category] || 'folder')}" class="icon-md" aria-hidden="true"></i><span class="documents-folder-chip__facet-name">${esc(name)}</span>`);
+      draw(facet, html`${state.folderId ? html`<span aria-hidden="true">·</span>` : nothing}<i data-lucide="${CATEGORY_ICONS[state.category] || 'folder'}" class="icon-md" aria-hidden="true"></i><span class="documents-folder-chip__facet-name">${name}</span>`);
       if (window.lucide) lucide.createIcons({ el: facet });
     }
   }
@@ -196,7 +196,7 @@ export function renderExpiringChip(): void {
   // Sichtbar nach Bestand, gezaehlt unter der Suche - wie die Kategorien.
   const present = state.allDocuments.some((doc) => matchesCategory(doc) && matchesFolder(doc) && matchesPerson(doc) && isExpiringOrOverdue(doc));
   if (!present && !state.expiringSoon) return;
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     <button type="button" class="filter-chip filter-chip--sm${state.expiringSoon ? ' filter-chip--active' : ''}" data-expiring-toggle aria-pressed="${state.expiringSoon}" title="${t('documents.expiringFilterGroupLabel')}">
       <i data-lucide="calendar-clock" class="icon-md" aria-hidden="true"></i>${t('documents.expiringFilterLabel')}<span class="filter-chip__count">${count}</span>
     </button>
@@ -237,24 +237,24 @@ export function renderPersonChip(): void {
   }
   const chosen = people.find((person) => person.id === state.personId) ?? null;
   const label = t('documents.personFilterLabel');
-  const check = (on: boolean) => `<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
-  const item = (id: number | string, text: string, on: boolean) => `
+  const check = (on: boolean) => html`<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
+  const item = (id: number | string, text: string, on: boolean) => html`
     <button type="button" role="menuitemradio" aria-checked="${on}" class="popover-menu__item" data-person-choice="${id}">
-      ${check(on)}<span>${esc(text)}</span>
+      ${check(on)}<span>${text}</span>
     </button>`;
-  host.insertAdjacentHTML('beforeend', `
+  draw(host, html`
     <button type="button" class="filter-chip filter-chip--sm popover-menu__trigger${chosen ? ' filter-chip--active' : ''}"
             popovertarget="documents-person-menu" aria-haspopup="menu" aria-expanded="false"
-            aria-label="${esc(chosen ? `${label}: ${chosen.display_name}` : label)}">
+            aria-label="${chosen ? `${label}: ${chosen.display_name}` : label}">
       ${chosen
-        ? `<span aria-hidden="true">${renderAvatarStack([chosen], { size: 20, maxVisible: 1 })}</span>`
-        : '<i data-lucide="user-round" class="icon-md" aria-hidden="true"></i>'}
-      <span>${esc(chosen?.display_name ?? label)}</span>
+        ? html`<span aria-hidden="true">${foreign(renderAvatarStack([chosen], { size: 20, maxVisible: 1 }))}</span>`
+        : html`<i data-lucide="user-round" class="icon-md" aria-hidden="true"></i>`}
+      <span>${chosen?.display_name ?? label}</span>
       <i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
     </button>
-    <div class="popover-menu" id="documents-person-menu" popover role="menu" aria-label="${esc(label)}">
+    <div class="popover-menu" id="documents-person-menu" popover role="menu" aria-label="${label}">
       ${item('', t('documents.personFilterAll'), !chosen)}
-      ${people.map((person) => item(person.id, person.display_name, person.id === state.personId)).join('')}
+      ${people.map((person) => item(person.id, person.display_name, person.id === state.personId))}
     </div>
   `);
   if (window.lucide) lucide.createIcons({ el: host });
@@ -296,7 +296,7 @@ export function renderFolderBrowser(): void {
    * `/documents` war die einzige Route der App mit NULL `.list-row`-Elementen
    * (Critique 2026-08-13). Der Traeger ist jetzt `.row-carrier`, der die Flaeche
    * und die Trennlinien per `+`-Kombinator stellt, statt sie hier nachzubauen. */
-  browser.insertAdjacentHTML('beforeend', items.map((item) => {
+  draw(browser, html`${items.map((item) => {
     const active = String(state.folderId) === item.id;
     /* DER PFEIL IST EIN EIGENER KNOPF, KEIN KLICK AUF DIE ZEILE. Aufklappen
      * und Hineingehen sind zwei verschiedene Absichten: wer den Inhalt von
@@ -309,27 +309,28 @@ export function renderFolderBrowser(): void {
      * gegeneinander, je nachdem wer Kinder hat. Die festen Zeilen bekommen
      * denselben Platz, sobald ein Baum da ist (folderRowLead). */
     const lead = folderRowLead(item, treeHasFolders);
-    const twisty = lead === 'none' ? '' : (lead === 'toggle'
-      ? `<button class="documents-folder-item__twisty" type="button" data-folder-toggle="${esc(item.id)}"
+    const twisty = lead === 'none' ? nothing : (lead === 'toggle'
+      ? html`<button class="documents-folder-item__twisty" type="button" data-folder-toggle="${item.id}"
                  aria-expanded="${item.open ? 'true' : 'false'}"
-                 aria-label="${esc(item.open ? t('documents.folderCollapse', { name: item.name }) : t('documents.folderExpand', { name: item.name }))}">
+                 aria-label="${item.open ? t('documents.folderCollapse', { name: item.name }) : t('documents.folderExpand', { name: item.name })}">
            <i data-lucide="chevron-right" aria-hidden="true"></i>
          </button>`
-      : '<span class="documents-folder-item__twisty documents-folder-item__twisty--leaf" aria-hidden="true"></span>');
+      : html`<span class="documents-folder-item__twisty documents-folder-item__twisty--leaf" aria-hidden="true"></span>`);
 
-    return `
+    // `--folder-depth` ist eine Zahl aus dem Baum (flattenFolderTree), kein freier Text.
+    return html`
     <li class="list-row documents-folder-item ${active ? 'documents-folder-item--active' : ''} ${item.managed ? 'documents-folder-item--managed' : ''}"
         style="--folder-depth:${item.depth}">
       ${twisty}
-      <button class="documents-folder-item__select list-row__main--interactive" type="button" data-folder-select="${esc(item.id)}" aria-current="${active ? 'true' : 'false'}">
-        <span class="documents-folder-item__icon"><i data-lucide="${esc(item.icon)}" aria-hidden="true"></i></span>
-        <span class="list-row__name documents-folder-item__name" title="${esc(item.name)}">${esc(item.name)}</span>
-        ${showCounts ? `<span class="documents-folder-item__count">${counts.get(item.id) || 0}</span>` : ''}
+      <button class="documents-folder-item__select list-row__main--interactive" type="button" data-folder-select="${item.id}" aria-current="${active ? 'true' : 'false'}">
+        <span class="documents-folder-item__icon"><i data-lucide="${item.icon}" aria-hidden="true"></i></span>
+        <span class="list-row__name documents-folder-item__name" title="${item.name}">${item.name}</span>
+        ${showCounts ? html`<span class="documents-folder-item__count">${counts.get(item.id) || 0}</span>` : nothing}
       </button>
-      ${item.managed && !readOnly() ? `
-      ${rowActionHtml({ icon: 'ellipsis', className: 'documents-folder-item__menu', label: t('documents.folderActionsFor', { name: item.name }), attrs: { 'data-folder-menu': item.id, title: t('documents.folderActionsFor', { name: item.name }), 'aria-haspopup': 'menu', 'aria-expanded': 'false' } })}` : ''}
+      ${item.managed && !readOnly() ? html`
+      ${foreign(rowActionHtml({ icon: 'ellipsis', className: 'documents-folder-item__menu', label: t('documents.folderActionsFor', { name: item.name }), attrs: { 'data-folder-menu': item.id, title: t('documents.folderActionsFor', { name: item.name }), 'aria-haspopup': 'menu', 'aria-expanded': 'false' } }))}` : nothing}
     </li>`;
-  }).join(''));
+  })}`);
   if (window.lucide) lucide.createIcons({ el: browser });
 
   // Der Auslöser trägt den Ordner, in dem man steht - unterhalb Tablet ist er

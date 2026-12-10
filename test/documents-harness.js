@@ -12,7 +12,7 @@
  * GRENZEN: Das Netz antwortet je Pfad aus `answers` (genauer Pfad zuerst, dann
  * der Pfad ohne Query), sonst mit einer leeren Liste. Ein Dialog oeffnet nicht
  * von selbst: `opened` sammelt, was openModal() bekam, und `openDialog()`
- * zeichnet seinen Inhalt in ein Panel, hebt die Fusszeile ans Panel und ruft
+ * zeichnet seinen Inhalt (`content` oder `mount`) in ein Panel, hebt die Fusszeile ans Panel und ruft
  * dessen `onSave` wie das Modal.
  * Layout gibt es nicht (Breite nur fuer matchMedia).
  *
@@ -155,8 +155,11 @@ export async function renderDocuments({
     openDialog() {
       const config = opened.at(-1);
       if (!config) throw new Error('kein Dialog geoeffnet');
-      s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${config.content}</div></div></div>`);
+      // Ein Dialog mit `mount` zeichnet seinen Rumpf selbst (lit), einer mit `content` bringt ihn als String.
+      const content = typeof config.mount === 'function' ? '' : config.content;
+      s.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay" id="shared-modal-overlay"><div class="modal-panel"><div class="modal-panel__body">${content}</div></div></div>`);
       const panel = /** @type {FakeElement} */ ([...s.doc.querySelectorAll('.modal-panel')].at(-1));
+      if (typeof config.mount === 'function') config.mount(panel.querySelector('.modal-panel__body'), { signal: new AbortController().signal });
       // Wie modal.js: die Fusszeile aus dem Inhalt steht am Panel, nicht im Formular (#543).
       const footer = [...panel.querySelectorAll('.modal-panel__body .modal-panel__footer')].at(-1);
       if (footer) panel.appendChild(footer);
