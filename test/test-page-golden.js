@@ -43,6 +43,13 @@
  * test/fixtures/page-computed-style/<page>/<state>.styles. The move of every
  * stylesheet into `@layer legacy` (D1) and each cut leave them unchanged.
  *
+ * A NEW PAGE needs one file and its masters, nothing else: test/page-golden/<page>.js
+ * with `order` (the next free number), `spec` (its states) and, if it reads rows of its
+ * own, `seed`; then UPDATE_GOLDEN=1 writes test/fixtures/page-golden/<page>/ and
+ * test/fixtures/page-computed-style/<page>/. This file and the shared seed are
+ * not touched any more, so two pages can get their masters in parallel PRs
+ * (test/page-golden-pages.js says how the files are collected).
+ *
  * Run: npm run test:page-golden (builds the test layout first). Runs in CI in
  * the browser job next to test:fasting-browser and in test:document-guards.
  */
@@ -55,6 +62,7 @@ import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage } from './component-harness.js';
 import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
+import { PAGES, PAGE_DIR } from './page-golden-pages.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -67,246 +75,9 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 const LOCALE = 'de';
 
 /**
- * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[], rejects?: RegExp, params?: Record<string, unknown> }} State
- * @typedef {{ module: string, style: string, params?: Record<string, unknown>, states: Record<string, State> }} PageSpec
+ * @typedef {import('./page-golden-pages.js').State} State
+ * @typedef {import('./page-golden-pages.js').PageSpec} PageSpec
  */
-
-/**
- * The pages with a master, in the order of the Phase 4 plan. A page gets its
- * entry before it is cut (the plan's rule), never in the same PR as the cut.
- * @type {Record<string, PageSpec>}
- */
-export const PAGES = {
-  dashboard: {
-    module: '/pages/dashboard/index.js',
-    style: '/styles/dashboard.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': { role: 'member_none' },
-      'display': { role: 'display' },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/dashboard', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Dashboard\] Ladefehler: ApiError: Internal server error\. Status: 500$/],
-      },
-      // The page's own dialogs (plan E3).
-      'admin-availability': { role: 'admin', actions: ['[data-avail-set][role="button"]'] },
-      'admin-customize': { role: 'admin', actions: ['#dashboard-customize-btn'] },
-      'admin-mobile-customize': { role: 'admin', device: 'mobile', actions: ['#dashboard-customize-btn'] },
-      'admin-options-tasks': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="tasks"]'] },
-      'admin-options-calendar': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="calendar"]'] },
-      'admin-options-notes': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="notes"]'] },
-      'admin-customize-publish': { role: 'admin', actions: ['#dashboard-customize-btn', '#dashboard-customize-publish'] },
-    },
-  },
-  calendar: {
-    module: '/pages/calendar/index.js',
-    style: '/styles/calendar.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': {
-        role: 'member_none',
-        console: [/^\[Calendar\] loadRange Fehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
-      },
-      'display': { role: 'display' },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/calendar', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Calendar\] loadRange Fehler: ApiError: Internal server error\.$/],
-      },
-      // The other views (month is the desktop default).
-      'admin-week': { role: 'admin', actions: ['#cal-view-tab-week'] },
-      'admin-day': { role: 'admin', actions: ['#cal-view-tab-day'] },
-      'admin-agenda': { role: 'admin', actions: ['#cal-view-tab-agenda'] },
-      // The page's own dialogs (plan E3).
-      'admin-new-event': { role: 'admin', actions: ['#fab-new-event'] },
-      'admin-event-detail': { role: 'admin', actions: ['.month-day__event[data-id="1"]'] },
-      'admin-filters': { role: 'admin', actions: ['#cal-filters'] },
-      'admin-calendars': { role: 'admin', actions: ['#cal-calendars'] },
-    },
-  },
-  health: {
-    module: '/pages/health/index.js',
-    style: '/styles/health.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': {
-        role: 'member_none',
-        console: [/^\[Health\] overview mount error: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
-      },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/health/vitals', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Health\] overview mount error: ApiError: Internal server error\.$/],
-      },
-      // The areas without a dialog state of their own (the overview is the default).
-      'admin-fasting': { role: 'admin', actions: ['[data-md-id="fasting"]'] },
-      'admin-prevention': { role: 'admin', actions: ['[data-md-id="prevention"]'] },
-      'admin-activity': { role: 'admin', actions: ['[data-md-id="activity"]'] },
-      'admin-nutrition': { role: 'admin', actions: ['[data-md-id="nutrition"]'] },
-      // The page's own dialogs (plan E3), each over its area: the area is drawn with it.
-      'admin-vital-new': { role: 'admin', actions: ['[data-md-id="vitals"]', '#health-fab'] },
-      'admin-med-plan': { role: 'admin', actions: ['[data-md-id="meds"]', '[data-med-edit="1"]'] },
-      'admin-lab-new': { role: 'admin', actions: ['[data-md-id="labs"]', '#health-fab'] },
-      'admin-cycle-log': { role: 'admin', actions: ['[data-md-id="cycle"]', '#health-fab'] },
-    },
-  },
-  tasks: {
-    module: '/pages/tasks.js',
-    style: '/styles/tasks.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': {
-        role: 'member_none',
-        console: [/^\[Tasks\] Ladefehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
-      },
-      'display': { role: 'display' },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/tasks', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Tasks\] Ladefehler: ApiError: Internal server error\.$/],
-      },
-      // The other views (the list, grouped by category, is the default).
-      'admin-kanban': { role: 'admin', actions: ['[data-view="kanban"]'] },
-      'admin-history': { role: 'admin', actions: ['[data-view="history"]'] },
-      // The page's own dialogs (plan E3).
-      'admin-filters': { role: 'admin', actions: ['#tasks-filter-btn'] },
-      'admin-detail': { role: 'admin', actions: ['[data-action="open-task"][data-id="26"]'] },
-      'admin-new-task': { role: 'admin', actions: ['#fab-new-task'] },
-      'admin-new-task-more': { role: 'admin', actions: ['#fab-new-task', '#task-form .form-advanced__summary'] },
-      // The yearly series of page-golden-seed.js, which starts later: "planned" on
-      // (the filter sheet closed again), then recurrence, assignee and reminder drawn filled.
-      'admin-edit-series': {
-        role: 'admin',
-        actions: ['#tasks-filter-btn', '[data-filter-future]', '#tasks-filter-btn',
-          '[data-action="open-task"][data-id="41"]', '#detail-pane-edit'],
-      },
-    },
-  },
-  documents: {
-    module: '/pages/documents/index.js',
-    style: '/styles/documents.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      // Reads, never writes: no folder button, no selection.
-      'caregiver': { role: 'caregiver' },
-      // No display state: a display has no documents scope (server/display-scopes.js).
-      'member-none': { role: 'member_none', rejects: /^ApiError: Du hast keinen Zugriff auf dieses Modul\.$/ },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/documents', { error: 'Internal server error.', code: 500 }, 500]],
-        rejects: /^ApiError: Internal server error\.$/,
-      },
-      // The other views and places (the active list of all folders is the default).
-      'admin-grid': { role: 'admin', actions: ['.documents-view-toggle [data-view="grid"]'] },
-      'admin-archived': { role: 'admin', actions: ['[data-tab-id="archived"]'] },
-      'admin-subfolder': { role: 'admin', actions: ['[data-folder-toggle="1"]', '#documents-folder-browser [data-folder-select="2"]'] },
-      'admin-mobile-browser': { role: 'admin', device: 'mobile', actions: ['#documents-folder-toggle'] },
-      // The page's own dialogs (plan E3); the documents of page-golden-seed.js are 21 and 22.
-      'admin-new-document': { role: 'admin', actions: ['#fab-new-document'] },
-      'admin-new-folder': { role: 'admin', actions: ['#documents-folder-add'] },
-      'admin-viewer': { role: 'admin', actions: ['[data-action="view"][data-id="21"]'] },
-      // Through the row menu: the viewer's own edit button closes the viewer first, and its
-      // closing timer outlasts the settle window.
-      'admin-edit': { role: 'admin', actions: ['[data-action="menu"][data-id="21"]', '[data-menu-action="edit"]'] },
-    },
-  },
-  'split-expenses': {
-    module: '/pages/split-expenses.js',
-    // The app draws the page only inside the budget (budget.js, tab "split-expenses"), so its
-    // sheet arrives through budget.css's @import, with the budget's own rules after it. They
-    // style shared parts (the currency select of .budget-amount-field); without them that
-    // select keeps the browser's native fill, which differs between macOS and Linux.
-    style: '/styles/budget.css',
-    params: { embedded: true },
-    states: {
-      // Debts in two currencies (golden.group of overview-golden-seed.js, first in the list).
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      // Owes instead of being owed.
-      'member': { role: 'member' },
-      // In no group, may create one.
-      'caregiver': { role: 'caregiver' },
-      // No budget right; the child draws the same.
-      'member-none': { role: 'member_none', rejects: /^ApiError: Du hast keinen Zugriff auf dieses Modul\.$/ },
-      // Reads the budget only: the trip of page-golden-seed.js without tools.
-      'member-read': { role: 'member_read' },
-      // Bound to one group (visibility-matrix-seed.js).
-      'split-guest': { role: 'split_guest' },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/split-expenses/groups', { error: 'Internal server error.', code: 500 }, 500]],
-        rejects: /^ApiError: Internal server error\.$/,
-      },
-      'admin-archived': { role: 'admin', actions: ['#split-status-filter [data-tab-id="archived"]'] },
-      // The page's own dialogs (plan E3). A new expense opens from the page's own button only
-      // standalone (embedded the budget's FAB opens it), so this state keeps that branch drawn.
-      'admin-new-expense': { role: 'admin', params: { embedded: false }, actions: ['#split-add-expense'] },
-      'admin-expense-view': { role: 'admin', actions: ['[data-expense-id]'] },
-      'admin-settle': { role: 'admin', actions: ['#split-settle'] },
-      'admin-edit-group': { role: 'admin', actions: ['#split-edit-group'] },
-      // The trip of page-golden-seed.js (id 3): categories, payment, series and history,
-      // drawn under its series dialog and under its category filter.
-      'admin-edit-recurring': { role: 'admin', actions: ['[data-group-id="3"]', '#split-recurring-list [data-recurring-id]'] },
-      'admin-category-filter': { role: 'admin', actions: ['[data-group-id="3"]', '#split-category-filter'] },
-    },
-  },
-  meals: {
-    module: '/pages/meals.js',
-    style: '/styles/meals.css',
-    states: {
-      // No member, child or caregiver state: meals are the household's, and every
-      // role that may write draws the admin's page byte for byte. No display state:
-      // a display has no meals scope (server/display-scopes.js).
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      // Reads only: no recipe rail, no FAB, no tools menu, a card opens for reading.
-      'member-read': { role: 'member_read' },
-      'member-none': {
-        role: 'member_none',
-        console: [/^\[Meals\] loadWeek Fehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
-      },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/meals', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Meals\] loadWeek Fehler: ApiError: Internal server error\.$/],
-      },
-      // The other weeks: the one before is empty, the third after runs from March into April.
-      'admin-empty-week': { role: 'admin', actions: ['#week-prev'] },
-      'admin-month-change': { role: 'admin', actions: ['#week-next', '#week-next', '#week-next'] },
-      // The page's own dialogs (plan E3). The meals of page-golden-seed.js: 3 the stew from a
-      // recipe, 8 the weekly series with its own ingredients.
-      'admin-new-meal': { role: 'admin', actions: ['#fab-new-meal'] },
-      'admin-detail': { role: 'admin', actions: ['.meal-card__open[data-meal-id="3"]'] },
-      'admin-mobile-detail': { role: 'admin', device: 'mobile', actions: ['.meal-card__open[data-meal-id="3"]'] },
-      'admin-edit-recipe-meal': { role: 'admin', actions: ['.meal-card__open[data-meal-id="3"]', '#meal-read-edit'] },
-      'admin-edit-series': { role: 'admin', actions: ['.meal-card__open[data-meal-id="8"]', '#meal-read-edit'] },
-      'admin-randomize': { role: 'admin', actions: ['.popover-menu__item[data-action="randomize-plan"]'] },
-      // The choice of the shopping list (the seed has many), before anything is written.
-      'admin-transfer': { role: 'admin', actions: ['[data-action="transfer-meal"][data-meal-id="8"]'] },
-      'member-read-detail': { role: 'member_read', actions: ['.meal-card__open[data-meal-id="8"]'] },
-    },
-  },
-};
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
 
@@ -528,6 +299,15 @@ function lineDiff(actual, expected) {
   }
   return report.join('\n');
 }
+
+test('every page file has both master directories, and every master directory a page file', { skip: UPDATE }, () => {
+  const dirs = (/** @type {URL} */ root) => readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  const files = readdirSync(PAGE_DIR).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -'.js'.length)).sort();
+  assert.ok(files.length > 0, 'test/page-golden/ holds the pages');
+  assert.deepEqual(Object.keys(PAGES).sort(), files, 'every file under test/page-golden/ is drawn');
+  assert.deepEqual(dirs(FIXTURE_DIR), files, 'test/fixtures/page-golden/<page>/ <-> test/page-golden/<page>.js');
+  assert.deepEqual(dirs(STYLE_DIR), files, 'test/fixtures/page-computed-style/<page>/ <-> test/page-golden/<page>.js');
+});
 
 for (const [pageName, spec] of Object.entries(PAGES)) {
   const dir = new URL(`${pageName}/`, FIXTURE_DIR);

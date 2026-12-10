@@ -6,7 +6,8 @@
  *          answers. Both need the same household and the same clock, so
  *          neither may own them: this module starts the server in this
  *          process with a fake `Date`, seeds the visibility matrix plus the
- *          overview extras and the page extras (test/page-golden-seed.js),
+ *          overview extras and the page extras (the seed of each page file
+ *          under test/page-golden/, collected by test/page-golden-pages.js),
  *          settles SQLite's own clock stamps and hands back
  *          the handles a suite reads with.
  *
@@ -36,7 +37,7 @@ import assert from 'node:assert/strict';
 import { startTestServer } from './server-ready.js';
 import { seedMatrix } from './visibility-matrix-seed.js';
 import { seedOverviewExtras } from './overview-golden-seed.js';
-import { seedPageExtras } from './page-golden-seed.js';
+import { seedPageExtras } from './page-golden-pages.js';
 
 /** The one instant the golden masters live in: a Wednesday, 10:30 in Berlin. */
 export const FROZEN_NOW = Date.parse('2026-03-11T09:30:00.000Z');
