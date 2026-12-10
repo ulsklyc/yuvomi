@@ -233,7 +233,7 @@ test('DMS: Suchen, keine Treffer und Fehler sind drei Zustaende, und der Fehler 
     await settle(20);
     const again = page.asked.filter((/** @type {string} */ a) => a.startsWith('/documents/dms/search'));
     assert.equal(again.length, before + 1, 'Erneut fragt noch einmal');
-    assert.match(again.at(-1), /q=x$/, 'mit demselben Begriff');
+    assert.match(String(again.at(-1)), /q=x$/, 'mit demselben Begriff');
   });
 });
 
@@ -505,7 +505,8 @@ test('Ordner: die Vorschau zeigt Baum, Konflikte und Abgelehntes, bevor etwas ge
     assert.equal(preview.querySelector('.folder-upload-preview__limit'), null, 'der Groessenhinweis steht einmal, unter der Ablage');
     assert.equal(panel.querySelector('#document-size-hint')?.textContent, 'documents.folderUpload.limitHint{"size":5}', 'der Hinweis spricht vom Ordner');
     assert.equal(panel.querySelector('#document-submit')?.textContent, 'documents.folderUpload.uploadAction{"count":1}');
-    assert.equal(/** @type {FakeEl} */ (panel.querySelector('#document-name')?.closest('.form-group')).hidden, true, 'jede Datei traegt ihren Namen');
+    const nameGroup = /** @type {FakeEl | null} */ (panel.querySelector('#document-name'))?.closest('.form-group');
+    assert.equal(nameGroup?.hidden, true, 'jede Datei traegt ihren Namen');
   });
 });
 
@@ -785,7 +786,7 @@ test('Betrachter: scheitert das Holen, gehen Knopf und Eintrag, und ein Satz sag
 test('Betrachter: geht Teilen nicht, nennt der Hinweis die Ursache, die zutrifft', async () => {
   const insecure = sharingBrowser();
   const noShare = { navigator: { pdfViewerEnabled: true }, isSecureContext: true, File: FakeFile };
-  for (const [name, globals, docs, key] of /** @type {const} */ ([
+  for (const [name, globals, docs, key] of /** @type {[string, Record<string, unknown>, Record<string, unknown>[] | undefined, string][]} */ ([
     ['ohne HTTPS', { ...insecure.globals, isSecureContext: false }, undefined, 'documents.shareInsecure'],
     ['ohne Web Share', noShare, undefined, 'documents.shareBrowserUnsupported'],
     ['fremde Dateiart', insecure.globals, [documentRow({ mime_type: 'application/zip', original_name: 'a.zip' })], 'documents.shareUnsupportedType'],
@@ -1134,7 +1135,7 @@ test('Betrachter: die Buehne legt Poster, Bild und Ladezeichen uebereinander und
       const { panel } = await openViewer(page);
       const css = sheet('documents.css');
       // Ohne Merker (`state`): die Kaskade merkt sich Treffer je Element, hier wechselt das Attribut.
-      const LIVE = { env: DESKTOP, state: {} };
+      const LIVE = { env: DESKTOP, state: new Map() };
       const stage = /** @type {FakeEl} */ (panel.querySelector('.document-viewer__stage'));
       const poster = /** @type {FakeEl} */ (stage.querySelector('.document-viewer__poster'));
       const img = /** @type {FakeEl} */ (stage.querySelector('.document-viewer__image:not(.document-viewer__poster)'));

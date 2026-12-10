@@ -32,6 +32,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sheet, parseHtml, DESKTOP, PHONE } from './css-cascade.js';
+/** @typedef {import('./css-cascade.js').CssNode} CssNode */
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -434,14 +435,15 @@ test('Dokumente: die Zeile behaelt ihr Auge, wenn kein Kebab da ist', async () =
   // (seit R21 in jeder Breite, D10). Ohne Kebab waere die Zeile dann fuer die
   // Tastatur zu. Gemessen an der gezeichneten Zeile, durch die Kaskade von
   // documents.css (test/css-cascade.js).
+  /** @param {Record<string, string>} modules @param {Parameters<typeof documents.renderListItem>[0]} doc */
   const zeile = async (modules, doc) => parseHtml(await withAccess(modules, () => mitDokumenten({}, () => documents.renderListItem(doc))));
   const css = sheet('documents.css');
   for (const env of [DESKTOP, PHONE]) {
     const lesen = await zeile(LESEN, dokument());
-    assert.notEqual(css.value(lesen.querySelector('.document-row__actions [data-action="view"]'), 'display', { env }), 'none', 'ohne Kebab bleibt das Auge');
-    assert.equal(css.value(lesen.querySelector('.document-row__actions a[download]'), 'display', { env }), 'none', 'dafuer EIN Knopf: Herunterladen bietet der Betrachter');
+    assert.notEqual(css.value(/** @type {CssNode} */ (lesen.querySelector('.document-row__actions [data-action="view"]')), 'display', { env }), 'none', 'ohne Kebab bleibt das Auge');
+    assert.equal(css.value(/** @type {CssNode} */ (lesen.querySelector('.document-row__actions a[download]')), 'display', { env }), 'none', 'dafuer EIN Knopf: Herunterladen bietet der Betrachter');
     const mein = await zeile(SCHREIBEN, eigenes());
-    assert.equal(css.value(mein.querySelector('.document-row__actions [data-action="view"]'), 'display', { env }), 'none', 'Gegenfall: mit Kebab fuehrt das Menue „Ansehen"');
+    assert.equal(css.value(/** @type {CssNode} */ (mein.querySelector('.document-row__actions [data-action="view"]')), 'display', { env }), 'none', 'Gegenfall: mit Kebab fuehrt das Menue „Ansehen"');
   }
 });
 
