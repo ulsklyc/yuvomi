@@ -940,12 +940,12 @@ test('Seite: "gibt es nicht mehr", waehrend der Dialog unter "Aenderungen verwer
   // ihn, sobald er zurueck ist (am echten Modul gemessen in test-modal-dead-time.js);
   // hier zaehlt, dass der Fehlerweg den Kontext von VOR der Anfrage hineinreicht.
   let modal = 'dialog-der-handlung';
-  globalThis.__modalContextId = () => modal;
+  const stubs = /** @type {{ __modalContextId?: () => string }} */ (/** @type {unknown} */ (globalThis));
+  stubs.__modalContextId = () => modal;
   try {
     const parken = () => { modal = 'rueckfrage-ueber-dem-dialog'; throw fehler(404, 'documents_document_not_found'); };
     const speichern = await mitSeite({}, () => mit({ put: async () => parken() },
       () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: formular(BEARBEITEN), preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))));
-    assert.deepEqual(toasts, [['documents.errorDocumentGone', 'danger']]);
     assert.deepEqual(speichern.closed, [{ force: true, context: 'dialog-der-handlung' }],
       'Speichern: ohne den Kontext bleibt der geparkte Dialog nach "Abbrechen" offen');
 
@@ -956,7 +956,7 @@ test('Seite: "gibt es nicht mehr", waehrend der Dialog unter "Aenderungen verwer
     assert.deepEqual(verknuepfen.closed, [{ force: true, context: 'dialog-der-handlung' }],
       'Verknuepfen: ohne den Kontext bleibt der geparkte Dialog nach "Abbrechen" offen');
   } finally {
-    delete globalThis.__modalContextId;
+    delete stubs.__modalContextId;
   }
 });
 

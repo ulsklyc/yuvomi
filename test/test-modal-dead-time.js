@@ -673,7 +673,7 @@ test('Fehlerantwort, waehrend der eigene Dialog geparkt liegt: isModalContextCur
   // Modul: die Ursache und der Weg, der sie nicht hat.
   await freshDocument({ width: 1024 });
   withLocation();
-  globalThis.matchMedia = () => ({ matches: true });
+  globalThis.matchMedia = () => /** @type {MediaQueryList} */ (/** @type {unknown} */ ({ matches: true }));
   const a = openDialog({ openedAt: 0 });
   const dialog = captureModalContext();
   let aktuellWaehrendGeparkt = null;
