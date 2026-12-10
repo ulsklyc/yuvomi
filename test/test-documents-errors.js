@@ -897,9 +897,13 @@ test('Seite: "gibt es nicht mehr", und die Seite wurde inzwischen verlassen - ni
   assert.equal(alt.gefragt.includes('#documents-folder-browser'), false, 'in den alten auch nicht');
 });
 
-test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen - der bleibt offen', async () => {
+test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen - geschlossen wird nur mit dem Kontext von vorher', async () => {
   // Codex an #1994: der Dialog der Handlung wird nur geschlossen, wenn er noch
-  // der offene ist. Zwischen Anfrage und Antwort wechselt hier das Modal.
+  // der offene ist. Zwischen Anfrage und Antwort wechselt hier das Modal. Ob der
+  // Slot noch denselben Dialog haelt, entscheidet closeModal({ context }) in
+  // components/modal.js (am echten Modul gemessen in test-modal-dead-time.js),
+  // wie auf den Erfolgswegen (#1997); hier zaehlt die Verdrahtung: der Kontext
+  // von VOR der Anfrage geht hinein, nie keiner und nie der von jetzt.
   let modal = 'dialog-der-handlung';
   globalThis.__modalContextId = () => modal;
   try {
@@ -908,20 +912,49 @@ test('Seite: "gibt es nicht mehr", und inzwischen ist ein anderer Dialog offen -
       put: async () => { modal = 'ein-anderer-dialog'; throw fehler(404, 'documents_document_not_found'); },
     }, () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: form, preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))));
     assert.deepEqual(toasts, [['documents.errorDocumentGone', 'danger']]);
-    assert.deepEqual(speichern.closed, [], 'Speichern: der fremde Dialog bleibt offen');
+    assert.deepEqual(speichern.closed, [{ force: true, context: 'dialog-der-handlung' }], 'Speichern: geschlossen wird nur mit dem Kontext von vor der Anfrage');
     assert.ok(reloaded(speichern.gets), 'nachgeladen wird trotzdem');
 
     modal = 'dialog-der-handlung';
     const verknuepfen = await mitSeite({ dmsAccounts: [{ id: 1, name: 'Paperless' }] }, () => mit({
       post: async () => { modal = 'ein-anderer-dialog'; throw fehler(404, 'dms_document_not_found'); },
     }, () => page.linkDmsDocument(/** @type {DmsSearchItem} */ (/** @type {unknown} */ ({ id: '7' })), 1)));
-    assert.deepEqual(verknuepfen.closed, [], 'Verknuepfen: der fremde Dialog bleibt offen');
+    assert.deepEqual(verknuepfen.closed, [{ force: true, context: 'dialog-der-handlung' }], 'Verknuepfen: geschlossen wird nur mit dem Kontext von vor der Anfrage');
 
     // Gegenfall: derselbe Dialog ist noch offen - er geht zu.
     modal = 'dialog-der-handlung';
     const gleich = await mitSeite({}, () => mit({ put: async () => { throw fehler(404, 'documents_document_not_found'); } },
       () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: formular(BEARBEITEN), preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))));
-    assert.equal(gleich.closed.length, 1);
+    assert.deepEqual(gleich.closed, [{ force: true, context: 'dialog-der-handlung' }]);
+  } finally {
+    delete globalThis.__modalContextId;
+  }
+});
+
+test('Seite: "gibt es nicht mehr", waehrend der Dialog unter "Aenderungen verwerfen?" geparkt liegt - er geht beim Zurueckholen zu', async () => {
+  // Die Rueckfrage laeuft selbst durch openModal(): der Kontext von vor der
+  // Anfrage ist dann nicht mehr "aktuell", obwohl der Dialog nicht ersetzt,
+  // sondern nur geparkt ist. Eine Pruefung per isModalContextCurrent() schloss
+  // deshalb nichts, und nach "Abbrechen" stand der Dialog mit einem Ziel offen,
+  // das es nicht mehr gibt. closeModal({ context }) merkt ihn sich und schliesst
+  // ihn, sobald er zurueck ist (am echten Modul gemessen in test-modal-dead-time.js);
+  // hier zaehlt, dass der Fehlerweg den Kontext von VOR der Anfrage hineinreicht.
+  let modal = 'dialog-der-handlung';
+  globalThis.__modalContextId = () => modal;
+  try {
+    const parken = () => { modal = 'rueckfrage-ueber-dem-dialog'; throw fehler(404, 'documents_document_not_found'); };
+    const speichern = await mitSeite({}, () => mit({ put: async () => parken() },
+      () => page.saveDocument(/** @type {Event} */ (/** @type {unknown} */ ({ target: formular(BEARBEITEN), preventDefault() {} })), { ...DOC }, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (formular())))));
+    assert.deepEqual(toasts, [['documents.errorDocumentGone', 'danger']]);
+    assert.deepEqual(speichern.closed, [{ force: true, context: 'dialog-der-handlung' }],
+      'Speichern: ohne den Kontext bleibt der geparkte Dialog nach "Abbrechen" offen');
+
+    modal = 'dialog-der-handlung';
+    const verknuepfen = await mitSeite({ dmsAccounts: [{ id: 1, name: 'Paperless' }] }, () => mit({
+      post: async () => { modal = 'rueckfrage-ueber-dem-dialog'; throw fehler(404, 'dms_document_not_found'); },
+    }, () => page.linkDmsDocument(/** @type {DmsSearchItem} */ (/** @type {unknown} */ ({ id: '7' })), 1)));
+    assert.deepEqual(verknuepfen.closed, [{ force: true, context: 'dialog-der-handlung' }],
+      'Verknuepfen: ohne den Kontext bleibt der geparkte Dialog nach "Abbrechen" offen');
   } finally {
     delete globalThis.__modalContextId;
   }
