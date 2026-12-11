@@ -1878,6 +1878,30 @@ test('Essensplan-Board am Desktop: Woche oben, Kopf einzeilig, leere Slots ohne 
   assert(drop && /outline:/.test(drop.body), 'die Ablage-Markierung bleibt');
 });
 
+// Mahlzeiten PR 2: Die Kuerzung um die Kuechen-Leiste stand in kitchen-tabs.css
+// (`legacy`). In `pages` gewaenne `.meals-page { height: 100% }` jede
+// Spezifitaet, also wanderte die Regel zu ihrer Seite. page-golden sieht sie
+// nicht (der Harness gibt dem Elternknoten keine feste Hoehe, beide Fassungen
+// rechnen auf auto) - der Mutant `height: 100%` ueberlebte dort.
+test('Mahlzeiten: unter der Kuechen-Leiste kuerzt die Seite um deren Hoehe, in jeder Breite', () => {
+  const css = readFileSync(new URL('../public/styles/meals.css', import.meta.url), 'utf8');
+  const rules = [...eachRule(css)];
+  const isPage = (/** @type {string} */ sel) => sel.split(',').some((s) => /(^|\s)\.meals-page$/.test(s.trim()));
+  const kitchen = rules.findIndex((r) => r.selector.trim() === '.has-kitchen-tabs .meals-page');
+  assert(kitchen >= 0, 'meals.css traegt `.has-kitchen-tabs .meals-page`');
+  const rule = rules[kitchen];
+  assert(/height:\s*calc\(100% - var\(--kitchen-tabs-height\)\)/.test(rule.body), `Hoehe: ${rule.body}`);
+  assert(rule.layer === 'pages', `Schicht: ${rule.layer}`);
+  assert(rule.at.length === 0, `ohne Media-Query, schmal und breit: ${rule.at}`);
+  // Keine spaetere oder spezifischere Hoehenregel der Seite darf sie ueberstimmen.
+  const classes = (/** @type {string} */ sel) => (sel.match(/\.[\w-]+/g) ?? []).length;
+  const rivals = rules.filter((r, i) => i !== kitchen && isPage(r.selector) && /(^|;|\s)height:/.test(r.body)
+    && (i > kitchen || r.selector.split(',').some((s) => isPage(s) && classes(s) >= 2)));
+  assert(rivals.length === 0, `ueberstimmt von: ${rivals.map((r) => r.selector.trim()).join(' | ')}`);
+  const tabs = readFileSync(new URL('../public/styles/kitchen-tabs.css', import.meta.url), 'utf8');
+  assert(![...eachRule(tabs)].some((r) => /\.meals-page\b/.test(r.selector)), 'eine Quelle: kitchen-tabs.css nennt .meals-page nicht mehr');
+});
+
 // Re-Critique 2026-09-28 (P7 / A4 P2-10): "Zutat hinzufuegen" sprach zwei
 // Dialekte (Mahlzeit = orangefarbener Textlink, Rezept = violette Kapsel),
 // beide auf ingredientRowHTML; der Loeschen-Knopf im Dialogfuss zwei Stile
