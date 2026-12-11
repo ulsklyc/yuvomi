@@ -36,12 +36,12 @@ globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 // In-Memory-`localStorage`: die gemerkten Filter-Sets (tasks.js) liegen dort.
 const store = new Map();
-globalThis.localStorage = {
+globalThis.localStorage = /** @type {Storage} */ (/** @type {unknown} */ ({
   getItem: (/** @type {string} */ k) => (store.has(k) ? store.get(k) : null),
   setItem: (/** @type {string} */ k, /** @type {unknown} */ v) => { store.set(k, String(v)); },
   removeItem: (/** @type {string} */ k) => { store.delete(k); },
   clear: () => store.clear(),
-};
+}));
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'tasks-creator-test-secret';
@@ -295,7 +295,10 @@ const EMPTY_SET = { status: [], priority: [], assigned_to: [], category: [], tag
 const ANNA = { id: 801, display_name: 'Anna', avatar_color: '#FF3B30' };
 const BEN  = { id: 802, display_name: 'Ben',  avatar_color: '#007AFF' };
 
-/** Liste mit zwei Erstellern, Einstellung wie angegeben, ein gemerktes Set. */
+/**
+ * Liste mit zwei Erstellern, Einstellung wie angegeben, gemerkte Sets.
+ * @param {{ showCreator: boolean, recent?: Array<Record<string, unknown>> }} options
+ */
 function creatorPage({ showCreator, recent = [] }) {
   store.clear();
   store.set(RECENT_KEY, JSON.stringify(recent.map((set) => ({ ...EMPTY_SET, ...set }))));
