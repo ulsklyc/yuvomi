@@ -55,36 +55,9 @@ test('Belohnungen: Freigeben/Ablehnen fragen nicht, Rueckgaengig schickt reopen'
   assert.match(fn, /decisionSentence\(row, action\)/);
 });
 
-test('Haushaltshilfe: Auschecken quittiert mit Name und oeffnet die Sitzung wieder', () => {
-  const src = pageSource('housekeeping');
-  const fn = body(src, 'async function toggleSession(');
-  assert.match(fn, /housekeeping\.checkedOutNamed/);
-  assert.match(fn, /\/housekeeping\/work-sessions\/\$\{sessionId\}\/reopen/);
-  // Folgezustand: nach dem Auschecken ist "Einchecken" nicht mehr der Primaerknopf.
-  assert.match(src, /checkedIn \|\| doneToday \? 'btn--secondary' : 'btn--primary'/);
-  assert.match(src, /housekeeping\.checkInAgain/);
-});
-
-// R24 (G0-Shell-P1-2, G2-Quer-P2-2): die Quittung kam nach dem Roundtrip
-// (300-700 ms) und hiess "Aufgabe erledigt." - ohne Objekt, und nach einem
-// Modulwechsel im naechsten Modul. Jetzt steht sie VOR dem ersten `await` und
-// nennt die Arbeit; der Besuch geht mit Rueckgaengig statt mit Rueckfrage.
-test('Haushaltshilfe: Erledigen und Ein-/Auschecken quittieren im Tipp, der Besuch geht mit Rueckgaengig', () => {
-  const src = pageSource('housekeeping');
-  const complete = body(src, 'async function completeTask(');
-  assert.match(complete, /const pending = api\.post\(`\/housekeeping\/decay-tasks\/\$\{task\.id\}\/complete`, \{\}\);\s*offerUndo\(\{\s*message: t\('housekeeping\.taskDoneNamed', \{ name: task\.name \}\),\s*pending,/,
-    'Erledigen: Quittung mit Namen, bevor die Anfrage antwortet');
-  assert.ok(complete.indexOf('offerUndo(') < complete.indexOf('await '), 'kein await vor der Quittung');
-  const session = body(src, 'async function toggleSession(');
-  assert.ok(session.indexOf("t('housekeeping.checkedOutNamed'") < session.indexOf('await pending'), 'Auschecken: Quittung vor dem Warten');
-  assert.ok(session.indexOf("t('housekeeping.checkedInNamed'") < session.lastIndexOf('await pending'), 'Einchecken: Quittung vor dem Warten');
-  const wire = body(src, 'function wireVisitRows(');
-  assert.doesNotMatch(wire, /confirmModal\(/, 'ein Besuch ist kein Behaelter - keine Rueckfrage');
-  const del = body(src, 'function deleteVisitWithUndo(');
-  assert.match(del, /scheduleUndoableDelete\(\{\s*message: t\('housekeeping\.visitDeletedNamed', \{ date \}\)/);
-  assert.match(body(src, 'async function payVisit('), /housekeeping\.visitPaidNamed/);
-  assert.match(body(src, 'async function unpayVisit('), /housekeeping\.visitUnpaidNamed/);
-});
+// Haushaltshilfe (Ein-/Auschecken, Erledigen, Besuch loeschen, Bezahlen): die
+// Seite laeuft seit Haushaltshilfe PR 3 in test-housekeeping-page.js, dort
+// stehen Quittung vor der Antwort, Rueckweg und Folgeknopf.
 
 test('Gesundheit: eine Dosis quittiert mit Namen und schreibt beim Rueckgaengig den Abzug gut', () => {
   const src = healthSource();
