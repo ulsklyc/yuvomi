@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, mealsSource, healthSource, splitExpensesSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, mealsSource, healthSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -30,7 +30,7 @@ const folderPage = (path) => {
 };
 const read = (path) => {
   const page = folderPage(path);
-  return (page === 'dashboard' ? overviewBuildSource() : page === 'split-expenses' ? splitExpensesSource() : page === 'meals' ? mealsSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+  return (page === 'dashboard' ? overviewBuildSource() : page === 'meals' ? mealsSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
 /** @param {string} name */
 const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;

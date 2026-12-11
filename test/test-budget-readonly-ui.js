@@ -41,7 +41,7 @@ import assert from 'node:assert/strict';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { splitExpensesSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -68,7 +68,7 @@ const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?
 const BUDGET_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
 const PLANS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget-plans.js', import.meta.url), 'utf8'));
 const ABOS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/subscriptions.js', import.meta.url), 'utf8'));
-const SPLIT_CODE = ohneKommentare(splitExpensesSource());
+const SPLIT_CODE = ohneKommentare(pageSource('split-expenses'));
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
 
 /** Eine Funktion aus dem kommentarfreien Quelltext (bis zur ersten `}` am Zeilenanfang). */
@@ -996,7 +996,7 @@ test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', () => {
   for (const [code, name, zweig] of [
     [BUDGET_CODE, 'openBudgetModal', "if (mode === 'edit' && entry) openEntryReadView(entry);"],
     [ABOS_CODE, 'openSubscriptionModal', 'if (subscription) openSubscriptionReadView(subscription);'],
-    [SPLIT_CODE, 'openExpenseModal', 'if (expense?.id) openExpenseReadView(expense);'],
+    [SPLIT_CODE, 'openExpenseModal', 'if (expense?.id) openExpenseReadView(expense as SplitExpense);'],
   ]) {
     const koerper = fn(code, name);
     const riegel = koerper.indexOf('if (readOnly()) {');
@@ -1030,7 +1030,7 @@ test('der Riegel sitzt an BEIDEN Enden: jedes Speichern im offenen Dialog fragt 
   ]) assert.match(ABOS_CODE, re, `Abo-Metadaten: ${name} fragt nicht`);
   // Geteilte Ausgaben: sechs Formulare (seit #1647 mit dem der Serie) und das
   // Loeschen einer Ausgabe und einer Serie.
-  const submits = [...SPLIT_CODE.matchAll(/addEventListener\('submit', async \(e\) => \{\n\s*e\.preventDefault\(\);\n\s*(.*)\n/g)];
+  const submits = [...SPLIT_CODE.matchAll(/addEventListener\('submit', async \(e(?:: \w+)?\) => \{\n\s*e\.preventDefault\(\);\n\s*(.*)\n/g)];
   assert.equal(submits.length, 6, `sechs Formulare erwartet, ${submits.length} gefunden`);
   for (const m of submits) assert.equal(m[1], 'if (readOnly()) return;');
   assert.match(SPLIT_CODE, /'#split-delete-expense'\)\?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/);
