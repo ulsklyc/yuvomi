@@ -193,99 +193,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
         <p class="task-field-hint field-hint--warn" id="task-countdown-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('tasks.countdownNeedsDue')}</span></p>
       </div>`;
 
-  const advancedFieldsHtml = `
-      <div class="modal-grid modal-grid--2">
-        <div class="form-group">
-          <label class="label" for="task-start-date">${t('tasks.startDateLabel')}</label>
-          <yuvomi-datepicker type="date" id="task-start-date" name="start_date"
-                 value="${esc(formatDateInput(task?.start_date))}"></yuvomi-datepicker>
-        </div>
-        <div class="form-group">
-          <label class="label" for="task-points">${t('tasks.pointsLabel')}</label>
-          <input class="input" type="number" id="task-points" name="points" inputmode="numeric"
-                 min="0" step="1" value="${pointsValue}"
-                 placeholder="0">
-          <p class="task-field-hint">${prefillPoints
-            ? t('tasks.pointsDefaultHint', { count: prefillPoints })
-            : t('tasks.pointsHint')}</p>
-        </div>
-      </div>
-
-      <div class="form-group task-tags-field">
-        <label class="label" for="task-tag-input">${t('tasks.tagsLabel')}</label>
-        <div class="task-tags-editor" id="task-tags-editor">
-          <div class="task-tags-editor__chips" id="task-tags-chips"></div>
-          <input class="input task-tags-editor__input" type="text" id="task-tag-input"
-                 list="task-tag-suggestions" autocomplete="off"
-                 placeholder="${t('tasks.tagsPlaceholder')}">
-          <datalist id="task-tag-suggestions">
-            ${state.allTags.map((entry) => `<option value="${esc(entry.tag)}"></option>`).join('')}
-          </datalist>
-        </div>
-        <p class="task-field-hint">${t('tasks.tagsHint')}</p>
-      </div>
-
-      <!-- DAS FELD STAND BIS #807 NUR IM BEARBEITEN-ZWEIG. Vergessen war es
-           nicht, aber die Annahme darunter stimmte nicht: notiert wird oft
-           etwas, das laengst laeuft, und dafuer brauchte es bisher zwei
-           Schritte - anlegen, wieder oeffnen, umstellen. Die Vorauswahl bleibt
-           der erste Status, damit ein Anlegen, das das Feld nicht beruehrt,
-           sich genau wie vorher verhaelt. -->
-      <div class="form-group">
-        <label class="label" for="task-status">${t('tasks.statusLabel')}</label>
-        <select class="input" id="task-status" name="status">
-          ${STATUSES().map((s) =>
-            `<option value="${s.value}" ${statusValue === s.value ? 'selected' : ''}>${s.label}</option>`
-          ).join('')}
-        </select>
-      </div>
-${syncTargetFieldHtml(task)}
-      <!-- EINE QUELLE, NICHT ZWEI: die Bedingung war "users.length > 1" und
-           beantwortete dieselbe Frage wie der Solo-Schalter, nur aus einer
-           anderen Zahl - der geladenen Nutzerliste dieses Moduls statt der
-           gezaehlten Haushaltsgroesse. Zwei Quellen fuer eine Frage laufen
-           auseinander, sobald eine von beiden einen Sonderfall bekommt
-           (Split-Gaeste zaehlen in der Nutzerliste mit, im Haushalt nicht).
-
-           UND VERBORGEN, NICHT ENTFERNT - das ist hier kein Stilfrage, sondern
-           die Regel selbst. Der Absende-Pfad liest
-           "#task-visibility?.value || 'all'" (unten): ohne den Knoten schreibt
-           JEDES Speichern im Solo-Haushalt "all" ueber den gespeicherten Wert,
-           und eine als "private" angelegte Aufgabe verliert ihre Sichtbarkeit
-           stillschweigend. Der Fehler steckte schon in der alten
-           users.length-Bedingung; die Solo-Regel sagt ausdruecklich, dass sie
-           keine Daten aendert (utils/household.js), also muss der Knoten
-           stehenbleiben. Dokumente machen es an ihrer Stelle genauso. -->
-      <div class="form-group"${hidesPrivacyControls('tasks') ? ' hidden' : ''}>
-        <label class="label" for="task-visibility">${t('common.visibility.label')}</label>
-        <select class="input" id="task-visibility" name="visibility">
-          <option value="all"       ${visibility === 'all'       ? 'selected' : ''}>${t('common.visibility.all')}</option>
-          <option value="assignees" ${visibility === 'assignees' ? 'selected' : ''}>${t('common.visibility.assignees')}</option>
-          <option value="private"   ${visibility === 'private'   ? 'selected' : ''}>${t('common.visibility.private')}</option>
-        </select>
-        <p class="task-field-hint">${t('common.visibility.hint')}</p>
-        <p class="task-field-hint field-hint--warn" id="task-visibility-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.assigneesNobodyHint')}</span></p>
-        <p class="task-field-hint field-hint--warn" id="task-visibility-private-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.privateAssignedHint')}</span></p>
-      </div>
-
-      <!-- #830: Die Sperre steht neben der Sichtbarkeit, weil beide dieselbe
-           Frage beantworten - wer darf hier was. Sichtbarkeit regelt das Sehen,
-           die Sperre das Aendern. In einem Ein-Personen-Haushalt sagen beide
-           nichts, also verschwinden sie zusammen (isSoloHousehold). -->
-      <div class="form-group"${hidesPrivacyControls('tasks') ? ' hidden' : ''}>
-        ${formSwitchRowHtml({
-          label: t('tasks.lockedToggle'), checked: locked,
-          hint: t('tasks.lockedHint'), hintId: 'task-locked-hint', attrs: { id: 'task-locked', name: 'locked' },
-        })}
-      </div>
-
-      ${renderDocumentAttachField({
-        attachments: (task?.documents ?? []).map((doc: any) => ({ document_id: doc.id, name: doc.name, mime_type: doc.mime_type })),
-        label: t('tasks.documentsLabel'),
-      })}
-${countdownTucked ? `<div class="task-form__tucked">${countdownHtml}</div>` : ''}
-${recurrenceTucked ? `<div class="task-form__tucked">${recurrenceHtml}${rotationHtml}</div>` : ''}
-${reminderTucked ? `<div class="task-form__tucked">${reminderHtml}</div>` : ''}`;
+  const advancedFieldsHtml = advancedFieldsSectionHtml({
+    task, pointsValue, prefillPoints, statusValue, visibility, locked,
+    countdownTucked, countdownHtml, recurrenceTucked, recurrenceHtml, rotationHtml, reminderTucked, reminderHtml,
+  });
 
   return `
     <form id="task-form" class="form-stack" novalidate>
@@ -393,4 +304,108 @@ ${reminderTucked ? `<div class="task-form__tucked">${reminderHtml}</div>` : ''}`
         </button>
       </div>
     </form>`;
+}
+
+/** Die Felder hinter dem Aufklapper "Mehr Details" (advancedSection in renderModalContent). */
+function advancedFieldsSectionHtml({
+  task, pointsValue, prefillPoints, statusValue, visibility, locked,
+  countdownTucked, countdownHtml, recurrenceTucked, recurrenceHtml, rotationHtml, reminderTucked, reminderHtml,
+}: {
+  task: Task | null; pointsValue: number | string; prefillPoints: number; statusValue: string; visibility: string; locked: boolean;
+  countdownTucked: boolean; countdownHtml: string; recurrenceTucked: boolean; recurrenceHtml: string; rotationHtml: string;
+  reminderTucked: boolean; reminderHtml: string;
+}) {
+  return `
+      <div class="modal-grid modal-grid--2">
+        <div class="form-group">
+          <label class="label" for="task-start-date">${t('tasks.startDateLabel')}</label>
+          <yuvomi-datepicker type="date" id="task-start-date" name="start_date"
+                 value="${esc(formatDateInput(task?.start_date))}"></yuvomi-datepicker>
+        </div>
+        <div class="form-group">
+          <label class="label" for="task-points">${t('tasks.pointsLabel')}</label>
+          <input class="input" type="number" id="task-points" name="points" inputmode="numeric"
+                 min="0" step="1" value="${pointsValue}"
+                 placeholder="0">
+          <p class="task-field-hint">${prefillPoints
+            ? t('tasks.pointsDefaultHint', { count: prefillPoints })
+            : t('tasks.pointsHint')}</p>
+        </div>
+      </div>
+
+      <div class="form-group task-tags-field">
+        <label class="label" for="task-tag-input">${t('tasks.tagsLabel')}</label>
+        <div class="task-tags-editor" id="task-tags-editor">
+          <div class="task-tags-editor__chips" id="task-tags-chips"></div>
+          <input class="input task-tags-editor__input" type="text" id="task-tag-input"
+                 list="task-tag-suggestions" autocomplete="off"
+                 placeholder="${t('tasks.tagsPlaceholder')}">
+          <datalist id="task-tag-suggestions">
+            ${state.allTags.map((entry) => `<option value="${esc(entry.tag)}"></option>`).join('')}
+          </datalist>
+        </div>
+        <p class="task-field-hint">${t('tasks.tagsHint')}</p>
+      </div>
+
+      <!-- DAS FELD STAND BIS #807 NUR IM BEARBEITEN-ZWEIG. Vergessen war es
+           nicht, aber die Annahme darunter stimmte nicht: notiert wird oft
+           etwas, das laengst laeuft, und dafuer brauchte es bisher zwei
+           Schritte - anlegen, wieder oeffnen, umstellen. Die Vorauswahl bleibt
+           der erste Status, damit ein Anlegen, das das Feld nicht beruehrt,
+           sich genau wie vorher verhaelt. -->
+      <div class="form-group">
+        <label class="label" for="task-status">${t('tasks.statusLabel')}</label>
+        <select class="input" id="task-status" name="status">
+          ${STATUSES().map((s) =>
+            `<option value="${s.value}" ${statusValue === s.value ? 'selected' : ''}>${s.label}</option>`
+          ).join('')}
+        </select>
+      </div>
+${syncTargetFieldHtml(task)}
+      <!-- EINE QUELLE, NICHT ZWEI: die Bedingung war "users.length > 1" und
+           beantwortete dieselbe Frage wie der Solo-Schalter, nur aus einer
+           anderen Zahl - der geladenen Nutzerliste dieses Moduls statt der
+           gezaehlten Haushaltsgroesse. Zwei Quellen fuer eine Frage laufen
+           auseinander, sobald eine von beiden einen Sonderfall bekommt
+           (Split-Gaeste zaehlen in der Nutzerliste mit, im Haushalt nicht).
+
+           UND VERBORGEN, NICHT ENTFERNT - das ist hier kein Stilfrage, sondern
+           die Regel selbst. Der Absende-Pfad liest
+           "#task-visibility?.value || 'all'" (unten): ohne den Knoten schreibt
+           JEDES Speichern im Solo-Haushalt "all" ueber den gespeicherten Wert,
+           und eine als "private" angelegte Aufgabe verliert ihre Sichtbarkeit
+           stillschweigend. Der Fehler steckte schon in der alten
+           users.length-Bedingung; die Solo-Regel sagt ausdruecklich, dass sie
+           keine Daten aendert (utils/household.js), also muss der Knoten
+           stehenbleiben. Dokumente machen es an ihrer Stelle genauso. -->
+      <div class="form-group"${hidesPrivacyControls('tasks') ? ' hidden' : ''}>
+        <label class="label" for="task-visibility">${t('common.visibility.label')}</label>
+        <select class="input" id="task-visibility" name="visibility">
+          <option value="all"       ${visibility === 'all'       ? 'selected' : ''}>${t('common.visibility.all')}</option>
+          <option value="assignees" ${visibility === 'assignees' ? 'selected' : ''}>${t('common.visibility.assignees')}</option>
+          <option value="private"   ${visibility === 'private'   ? 'selected' : ''}>${t('common.visibility.private')}</option>
+        </select>
+        <p class="task-field-hint">${t('common.visibility.hint')}</p>
+        <p class="task-field-hint field-hint--warn" id="task-visibility-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.assigneesNobodyHint')}</span></p>
+        <p class="task-field-hint field-hint--warn" id="task-visibility-private-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.privateAssignedHint')}</span></p>
+      </div>
+
+      <!-- #830: Die Sperre steht neben der Sichtbarkeit, weil beide dieselbe
+           Frage beantworten - wer darf hier was. Sichtbarkeit regelt das Sehen,
+           die Sperre das Aendern. In einem Ein-Personen-Haushalt sagen beide
+           nichts, also verschwinden sie zusammen (isSoloHousehold). -->
+      <div class="form-group"${hidesPrivacyControls('tasks') ? ' hidden' : ''}>
+        ${formSwitchRowHtml({
+          label: t('tasks.lockedToggle'), checked: locked,
+          hint: t('tasks.lockedHint'), hintId: 'task-locked-hint', attrs: { id: 'task-locked', name: 'locked' },
+        })}
+      </div>
+
+      ${renderDocumentAttachField({
+        attachments: (task?.documents ?? []).map((doc: any) => ({ document_id: doc.id, name: doc.name, mime_type: doc.mime_type })),
+        label: t('tasks.documentsLabel'),
+      })}
+${countdownTucked ? `<div class="task-form__tucked">${countdownHtml}</div>` : ''}
+${recurrenceTucked ? `<div class="task-form__tucked">${recurrenceHtml}${rotationHtml}</div>` : ''}
+${reminderTucked ? `<div class="task-form__tucked">${reminderHtml}</div>` : ''}`;
 }

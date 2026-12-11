@@ -256,7 +256,6 @@ export async function loadHistory(container: HTMLElement, { append = false, afte
   // umgestellt, geladen wurde nichts, und ohne ein abschliessendes Zeichnen
   // blieb die alte Liste unter dem neu markierten Chip stehen.
   while (state.history.loading) {
-    // eslint-disable-next-line no-await-in-loop
     await state.history.loading;
   }
   let release!: (value?: unknown) => void;
