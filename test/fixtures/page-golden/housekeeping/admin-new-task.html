@@ -1,0 +1,366 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/housekeeping/dashboard?timezone=Europe%2FBerlin 200
+# GET /api/v1/housekeeping/decay-tasks 200
+# GET /api/v1/housekeeping/task-templates 200
+# GET /api/v1/housekeeping/visits 200
+# GET /api/v1/housekeeping/workers?timezone=Europe%2FBerlin 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <section aria-labelledby="housekeeping-title" class="app-page app-page--columns app-page--dashboard housekeeping-page" data-composition="dashboard" data-tab="tasks">
+    <header class="housekeeping-toolbar page-toolbar page-toolbar--narrow page-toolbar--tabs-title">
+      <h1 class="page-toolbar__title" id="housekeeping-title">
+        Haushaltshilfe
+      </h1>
+      <div class="housekeeping-period page-toolbar__center" hidden id="housekeeping-period">
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Haushaltshilfe-Navigation" class="has-seg-indicator housekeeping-tabs page-toolbar__bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="dashboard" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Besuche
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-current="page" aria-selected="true" class="housekeeping-tab sub-tab sub-tab--active" data-seg-active data-tab-id="tasks" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Arbeiten
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="reports" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Berichte
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="staff" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Haushaltshilfen
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="housekeeping-content" data-popover-menus="true" id="housekeeping-content">
+      <div class="page-columns">
+        <div class="page-columns__main">
+          <section aria-label="Aufgaben" class="housekeeping-task-list row-carrier">
+            <div class="swipe-row" data-swipe-id="4">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                <i class="icon-md" data-lucide="check">
+                </i>
+                <span>
+                  Erledigt
+                </span>
+              </div>
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <article class="housekeeping-task housekeeping-task--overdue list-row">
+                <button aria-label="golden.chore.oven erledigen" class="check-ring housekeeping-task__check" data-complete-task="4" type="button">
+                  <i aria-hidden="true" data-lucide="check">
+                  </i>
+                </button>
+                <button class="housekeeping-task__body list-row__main list-row__main--interactive" data-edit-task="4" type="button">
+                  <span class="list-row__name">
+                    golden.chore.oven
+                  </span>
+                  <span class="list-row__meta">
+                    <span class="housekeeping-task__status">
+                      Überfällig
+                    </span>
+                    · golden.area.kitchen · Alle 30 Tage
+                  </span>
+                </button>
+              </article>
+            </div>
+            <div class="swipe-row" data-swipe-id="1">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                <i class="icon-md" data-lucide="check">
+                </i>
+                <span>
+                  Erledigt
+                </span>
+              </div>
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <article class="housekeeping-task housekeeping-task--overdue list-row">
+                <button aria-label="golden.chore.windows erledigen" class="check-ring housekeeping-task__check" data-complete-task="1" type="button">
+                  <i aria-hidden="true" data-lucide="check">
+                  </i>
+                </button>
+                <button class="housekeeping-task__body list-row__main list-row__main--interactive" data-edit-task="1" type="button">
+                  <span class="list-row__name">
+                    golden.chore.windows
+                  </span>
+                  <span class="list-row__meta">
+                    <span class="housekeeping-task__status">
+                      Überfällig
+                    </span>
+                    · golden.area.living · Alle 14 Tage
+                  </span>
+                </button>
+              </article>
+            </div>
+            <div class="swipe-row" data-swipe-id="2">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                <i class="icon-md" data-lucide="check">
+                </i>
+                <span>
+                  Erledigt
+                </span>
+              </div>
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <article class="housekeeping-task housekeeping-task--today list-row">
+                <button aria-label="golden.chore.floor erledigen" class="check-ring housekeeping-task__check" data-complete-task="2" type="button">
+                  <i aria-hidden="true" data-lucide="check">
+                  </i>
+                </button>
+                <button class="housekeeping-task__body list-row__main list-row__main--interactive" data-edit-task="2" type="button">
+                  <span class="list-row__name">
+                    golden.chore.floor
+                  </span>
+                  <span class="list-row__meta">
+                    <span class="housekeeping-task__status">
+                      Heute fällig
+                    </span>
+                    · golden.area.kitchen · Alle 7 Tage
+                  </span>
+                </button>
+              </article>
+            </div>
+            <div class="swipe-row" data-swipe-id="3">
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                <i class="icon-md" data-lucide="check">
+                </i>
+                <span>
+                  Erledigt
+                </span>
+              </div>
+              <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                <i class="icon-md" data-lucide="trash-2">
+                </i>
+                <span>
+                  Löschen
+                </span>
+              </div>
+              <article class="housekeeping-task housekeeping-task--ok list-row">
+                <button aria-label="golden.chore.bath erledigen" class="check-ring housekeeping-task__check" data-complete-task="3" type="button">
+                  <i aria-hidden="true" data-lucide="check">
+                  </i>
+                </button>
+                <button class="housekeeping-task__body list-row__main list-row__main--interactive" data-edit-task="3" type="button">
+                  <span class="list-row__name">
+                    golden.chore.bath
+                  </span>
+                  <span class="list-row__meta">
+                    golden.area.bath · Alle 7 Tage
+                  </span>
+                </button>
+              </article>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Aufgabe hinzufügen" class="page-fab" data-dock-label="Aufgabe" id="housekeeping-fab" style type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </section>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Aufgabe hinzufügen
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="housekeeping-create">
+        <section aria-labelledby="housekeeping-templates-title" class="housekeeping-create__templates">
+          <h3 class="housekeeping-create__heading" id="housekeeping-templates-title">
+            Vorgeschlagene Aufgaben
+          </h3>
+          <p class="housekeeping-create__hint" id="housekeeping-templates-hint">
+            Ein Tipp fügt die Aufgabe hinzu.
+          </p>
+          <div aria-describedby="housekeeping-templates-hint" class="housekeeping-template-list">
+            <button class="housekeeping-template" data-template-index="0" type="button">
+              <span class="housekeeping-template__name">
+                Bäder reinigen
+              </span>
+              <small>
+                Bäder · Alle 7 Tage
+              </small>
+              <i aria-hidden="true" class="housekeeping-template__add" data-lucide="plus">
+              </i>
+            </button>
+            <button class="housekeeping-template" data-template-index="1" type="button">
+              <span class="housekeeping-template__name">
+                Küchenboden wischen
+              </span>
+              <small>
+                Küche · Alle 7 Tage
+              </small>
+              <i aria-hidden="true" class="housekeeping-template__add" data-lucide="plus">
+              </i>
+            </button>
+            <button class="housekeeping-template" data-template-index="2" type="button">
+              <span class="housekeeping-template__name">
+                Wohnzimmer abstauben
+              </span>
+              <small>
+                Wohnzimmer · Alle 14 Tage
+              </small>
+              <i aria-hidden="true" class="housekeeping-template__add" data-lucide="plus">
+              </i>
+            </button>
+            <button class="housekeeping-template" data-template-index="3" type="button">
+              <span class="housekeeping-template__name">
+                Bettwäsche wechseln
+              </span>
+              <small>
+                Schlafzimmer · Alle 14 Tage
+              </small>
+              <i aria-hidden="true" class="housekeeping-template__add" data-lucide="plus">
+              </i>
+            </button>
+            <button class="housekeeping-template" data-template-index="4" type="button">
+              <span class="housekeeping-template__name">
+                Kühlschrank reinigen
+              </span>
+              <small>
+                Küche · Alle 30 Tage
+              </small>
+              <i aria-hidden="true" class="housekeeping-template__add" data-lucide="plus">
+              </i>
+            </button>
+            <button class="housekeeping-template" data-template-index="5" type="button">
+              <span class="housekeeping-template__name">
+                Fenster putzen
+              </span>
+              <small>
+                Ganzes Haus · Alle 30 Tage
+              </small>
+              <i aria-hidden="true" class="housekeeping-template__add" data-lucide="plus">
+              </i>
+            </button>
+            <button class="housekeeping-template" data-template-index="6" type="button">
+              <span class="housekeeping-template__name">
+                Backofen gründlich reinigen
+              </span>
+              <small>
+                Küche · Alle 60 Tage
+              </small>
+              <i aria-hidden="true" class="housekeeping-template__add" data-lucide="plus">
+              </i>
+            </button>
+            <button class="housekeeping-template" data-template-index="7" type="button">
+              <span class="housekeeping-template__name">
+                Balkon/Terrasse waschen
+              </span>
+              <small>
+                Außenbereich · Alle 30 Tage
+              </small>
+              <i aria-hidden="true" class="housekeeping-template__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+        </section>
+        <form aria-labelledby="housekeeping-custom-title" class="housekeeping-task-form" id="housekeeping-task-form" novalidate>
+          <h3 class="housekeeping-create__heading" id="housekeeping-custom-title">
+            Eigene Aufgabe hinzufügen
+          </h3>
+          <label class="housekeeping-field">
+            <span>
+              Aufgabe
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </span>
+            <input :value autocomplete="off" maxlength="200" name="name" placeholder="Beispiel: Badezimmer reinigen" required>
+          </label>
+          <div class="housekeeping-form-grid housekeeping-form-grid--pair">
+            <label class="housekeeping-field">
+              <span>
+                Bereich
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </span>
+              <input :value autocomplete="off" list="housekeeping-area-options" maxlength="100" name="area" placeholder="Beispiel: Bad" required>
+              <datalist id="housekeeping-area-options">
+                <option value="Außenbereich">
+                </option>
+                <option value="Bäder">
+                </option>
+                <option value="Ganzes Haus">
+                </option>
+                <option value="golden.area.bath">
+                </option>
+                <option value="golden.area.kitchen">
+                </option>
+                <option value="golden.area.living">
+                </option>
+                <option value="Küche">
+                </option>
+                <option value="Schlafzimmer">
+                </option>
+                <option value="Wohnzimmer">
+                </option>
+              </datalist>
+            </label>
+            <div class="housekeeping-field">
+              <span id="housekeeping-create-frequency-label">
+                Häufigkeit
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </span>
+              <div aria-labelledby="housekeeping-create-frequency-label" class="interval-sentence" data-interval-key="common.everyNDays" role="group">
+                <span class="interval-sentence__word" data-interval-part="before">
+                  Alle
+                </span>
+                <input :value="7" aria-label="Häufigkeit" inputmode="numeric" min="1" name="frequency_days" required step="1" type="number">
+                <span class="interval-sentence__word" data-interval-part="after">
+                  Tage
+                </span>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div class="modal-panel__footer">
+      <button class="btn btn--secondary" data-create-cancel form="housekeeping-task-form" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="housekeeping-task-form" type="submit">
+        Hinzufügen
+      </button>
+    </div>
+  </div>
+</dialog>

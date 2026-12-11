@@ -1,0 +1,351 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/housekeeping/dashboard?timezone=Europe%2FBerlin 200
+# GET /api/v1/housekeeping/decay-tasks 200
+# GET /api/v1/housekeeping/task-templates 200
+# GET /api/v1/housekeeping/visits 200
+# GET /api/v1/housekeeping/workers?timezone=Europe%2FBerlin 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <section aria-labelledby="housekeeping-title" class="app-page app-page--columns app-page--dashboard housekeeping-page" data-composition="dashboard" data-tab="staff">
+    <header class="housekeeping-toolbar page-toolbar page-toolbar--narrow page-toolbar--tabs-title">
+      <h1 class="page-toolbar__title" id="housekeeping-title">
+        Haushaltshilfe
+      </h1>
+      <div class="housekeeping-period page-toolbar__center" hidden id="housekeeping-period">
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Haushaltshilfe-Navigation" class="has-seg-indicator housekeeping-tabs page-toolbar__bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="dashboard" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Besuche
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="tasks" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Arbeiten
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="reports" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Berichte
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-current="page" aria-selected="true" class="housekeeping-tab sub-tab sub-tab--active" data-seg-active data-tab-id="staff" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Haushaltshilfen
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="housekeeping-content" data-popover-menus="true" id="housekeeping-content">
+      <div class="page-columns">
+        <div class="page-columns__main">
+          <section class="housekeeping-section">
+            <h2 class="sr-only">
+              Haushaltshilfen
+            </h2>
+            <div class="housekeeping-card">
+              <div class="housekeeping-staff-list">
+                <article class="housekeeping-staff-row" data-select-worker="1">
+                  <div class="housekeeping-avatar" style="background: rgb(147, 51, 234);">
+                    H
+                  </div>
+                  <button class="housekeeping-staff-row__select" type="button">
+                    <strong>
+                      helper
+                    </strong>
+                    <span>
+                    </span>
+                  </button>
+                  <button aria-label="helper bearbeiten" class="row-action" data-edit-worker="1" type="button">
+                    <i aria-hidden="true" data-lucide="edit-2">
+                    </i>
+                  </button>
+                </article>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Haushaltshilfe hinzufügen" class="page-fab" data-dock-label="Haushaltshilfe" id="housekeeping-fab" style type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </section>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--lg">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Haushaltshilfe bearbeiten
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <form class="housekeeping-worker-form" id="housekeeping-worker-form" novalidate>
+        <input name="id" type="hidden" value="1">
+        <div class="housekeeping-profile-editor">
+          <button aria-label="Profilbild" class="housekeeping-avatar housekeeping-avatar--lg" id="housekeeping-avatar-btn" style="background: rgb(147, 51, 234);" type="button">
+            H
+          </button>
+          <input accept="image/png,image/jpeg,image/webp" aria-label="Profilbild" class="sr-only" id="housekeeping-avatar-file" tabindex="-1" type="file">
+          <div class="housekeeping-profile-editor__fields">
+            <label class="housekeeping-field">
+              <span>
+                Name
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </span>
+              <input :value="helper" maxlength="128" name="display_name" required>
+            </label>
+            <label class="housekeeping-field">
+              <span>
+                Benutzername
+              </span>
+              <input :value="helper" autocomplete="off" maxlength="64" name="username">
+            </label>
+          </div>
+        </div>
+        <div class="housekeeping-billing housekeeping-form-grid housekeeping-form-grid--wide">
+          <label class="housekeeping-field">
+            <span>
+              Abrechnungsart
+            </span>
+            <select name="rate_type">
+              <option :selected value="daily">
+                Tagessatz
+              </option>
+              <option value="hourly">
+                Stundensatz
+              </option>
+            </select>
+          </label>
+          <label class="housekeeping-field" id="housekeeping-field-daily-rate">
+            <span>
+              Tagessatz
+            </span>
+            <input :value="40,00" autocomplete="off" inputmode="decimal" name="daily_rate" placeholder="0,00" spellcheck="false" type="text">
+          </label>
+          <label class="housekeeping-field" hidden id="housekeeping-field-hourly-rate">
+            <span>
+              Stundensatz
+            </span>
+            <input :value="0,00" autocomplete="off" disabled inputmode="decimal" name="hourly_rate" placeholder="0,00" spellcheck="false" type="text">
+          </label>
+          <label class="housekeeping-field">
+            <span>
+              Zahlungsrhythmus
+            </span>
+            <select name="payment_schedule">
+              <option value="daily">
+                Pro Besuch
+              </option>
+              <option value="twice_monthly">
+                Zweimal monatlich
+              </option>
+              <option :selected value="monthly">
+                Monatlich
+              </option>
+            </select>
+          </label>
+        </div>
+        <details class="form-advanced">
+          <summary class="form-advanced__summary">
+            <span class="form-advanced__label">
+              <span>
+                Weitere Angaben
+              </span>
+              <span class="form-advanced__hint">
+                Kontakt, Geburtstag, Farben, Notizen
+              </span>
+            </span>
+            <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <div class="form-advanced__body">
+            <div class="housekeeping-form-grid housekeeping-form-grid--pair">
+              <label class="housekeeping-field">
+                <span>
+                  Telefon
+                </span>
+                <input :value autocomplete="tel" name="phone" type="tel">
+              </label>
+              <label class="housekeeping-field">
+                <span>
+                  E-Mail
+                </span>
+                <input :value autocomplete="email" name="email" type="email">
+              </label>
+            </div>
+            <div class="housekeeping-field">
+              <span id="housekeeping-worker-birth-date-label">
+                Geburtstag
+              </span>
+              <div class="birth-date-field" data-birth-date-field="housekeeping-worker-birth-date">
+                <yuvomi-datepicker id="housekeeping-worker-birth-date" type="date" value>
+                </yuvomi-datepicker>
+                <div aria-labelledby="housekeeping-worker-birth-date-label" class="birth-date-field__yearless" hidden id="housekeeping-worker-birth-date-yearless" role="group">
+                  <select aria-label="Monat des Geburtstags" class="birth-date-field__select form-input" id="housekeeping-worker-birth-date-month">
+                    <option :selected value>
+                      Monat
+                    </option>
+                    <option value="01">
+                      Januar
+                    </option>
+                    <option value="02">
+                      Februar
+                    </option>
+                    <option value="03">
+                      März
+                    </option>
+                    <option value="04">
+                      April
+                    </option>
+                    <option value="05">
+                      Mai
+                    </option>
+                    <option value="06">
+                      Juni
+                    </option>
+                    <option value="07">
+                      Juli
+                    </option>
+                    <option value="08">
+                      August
+                    </option>
+                    <option value="09">
+                      September
+                    </option>
+                    <option value="10">
+                      Oktober
+                    </option>
+                    <option value="11">
+                      November
+                    </option>
+                    <option value="12">
+                      Dezember
+                    </option>
+                  </select>
+                  <select aria-label="Tag des Geburtstags" class="birth-date-field__select form-input" disabled id="housekeeping-worker-birth-date-day">
+                    <option :selected value>
+                      Tag
+                    </option>
+                  </select>
+                </div>
+                <label class="birth-date-field__toggle toggle">
+                  <input id="housekeeping-worker-birth-date-year-unknown" role="switch" type="checkbox">
+                  <span aria-hidden="true" class="toggle__track">
+                  </span>
+                  <span>
+                    Jahr unbekannt
+                  </span>
+                </label>
+              </div>
+            </div>
+            <div class="housekeeping-field housekeeping-field--color">
+              <span id="housekeeping-calendar-color-label">
+                Kalenderfarbe
+              </span>
+              <div class="color-picker" data-color-picker>
+                <div aria-labelledby="housekeeping-calendar-color-label" class="color-picker__swatches" role="radiogroup">
+                  <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="true" aria-label="Eigene Farbe" class="color-swatch color-swatch--active" data-color="#7C3AED" data-color-custom role="radio" style="--swatch: #7C3AED;" tabindex="0" type="button">
+                  </button>
+                </div>
+                <span class="color-picker__custom">
+                  <input :value="#7c3aed" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                  </i>
+                </span>
+                <input name="calendar_color" type="hidden" value="#7C3AED">
+              </div>
+            </div>
+            <div class="housekeeping-field housekeeping-field--color">
+              <span id="housekeeping-profile-color-label">
+                Profilfarbe
+              </span>
+              <div class="color-picker" data-color-picker>
+                <div aria-labelledby="housekeeping-profile-color-label" class="color-picker__swatches" role="radiogroup">
+                  <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                  </button>
+                  <button aria-checked="true" aria-label="Eigene Farbe" class="color-swatch color-swatch--active" data-color="#9333EA" data-color-custom role="radio" style="--swatch: #9333EA;" tabindex="0" type="button">
+                  </button>
+                </div>
+                <span class="color-picker__custom">
+                  <input :value="#9333ea" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                  </i>
+                </span>
+                <input name="avatar_color" type="hidden" value="#9333EA">
+              </div>
+            </div>
+            <label class="housekeeping-field">
+              <span>
+                Notizen
+              </span>
+              <textarea :value maxlength="5000" name="notes" rows="3">
+              </textarea>
+            </label>
+          </div>
+        </details>
+      </form>
+    </div>
+    <div class="modal-panel__footer">
+      <button class="btn btn--secondary" data-action="close-modal" form="housekeeping-worker-form" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="housekeeping-worker-form" type="submit">
+        Speichern
+      </button>
+    </div>
+  </div>
+</dialog>
