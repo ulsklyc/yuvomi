@@ -307,7 +307,8 @@ test('wer einen Modul-Ordner anspricht, nennt seinen Schluessel', () => {
 
   for (const root of roots) {
     const dir = new URL(`../public/${root}/`, import.meta.url);
-    for (const file of readdirSync(dir).filter((f) => /\.(js|ts)$/.test(f))) {
+    // Rekursiv: eine Seite in ihrem Ordner (public/pages/<modul>/) zaehlt mit.
+    for (const file of readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.(js|ts)$/.test(f))) {
       const lines = readFileSync(new URL(file, dir), 'utf8').split('\n');
       lines.forEach((line, i) => {
         const match = line.match(/t\('documents\.(\w+)Folder'\)/);

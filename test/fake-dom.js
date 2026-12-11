@@ -474,6 +474,13 @@ export class FakeElement {
     if (this.tag === 'input' && this.getAttribute('type') === 'file' && String(v ?? '') === '') /** @type {any} */ (this).files = [];
     this.setAttribute('value', v);
   }
+  // Der Vorgabewert wie im Browser: bei einem Textfeld sein Inhalt, sonst das
+  // Attribut `value` (lit bindet so den Inhalt eines <textarea>, `.defaultValue=`).
+  get defaultValue() { return this.tag === 'textarea' ? this.textContent : (this.getAttribute('value') ?? ''); }
+  set defaultValue(v) {
+    if (this.tag === 'textarea') this.textContent = String(v ?? '');
+    else this.setAttribute('value', v);
+  }
   get tabIndex() { return Number(this.getAttribute('tabindex') ?? -1); }
   set tabIndex(v) { this.setAttribute('tabindex', v); }
   /** @returns {string} */

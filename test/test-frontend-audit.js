@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, splitExpensesSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -30,7 +30,7 @@ const folderPage = (path) => {
 };
 const read = (path) => {
   const page = folderPage(path);
-  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+  return (page === 'dashboard' ? overviewBuildSource() : page === 'split-expenses' ? splitExpensesSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
 /** @param {string} name */
 const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
@@ -11473,7 +11473,7 @@ test('every primary "new" control names its noun from newLabel.* (one register)'
     .replace(/^[ \t]*\/\/.*$/gm, '');
 
   const deLocale = JSON.parse(read('../public/locales/de.json'));
-  const pages = walkJsFiles('../public/pages/').filter((p) => p.endsWith('.js'));
+  const pages = walkJsFiles('../public/pages/').filter((p) => /\.(js|ts)$/.test(p));
 
   const fabs = [];
   const toolbarButtons = [];
@@ -21333,11 +21333,13 @@ test('R16: im Budget steht jeder Abschnittstitel auf der Buehne, die Zeilen lieg
   // seit #1888/#1941 mit den Summen je Person und je Kategorie), Titel ueber
   // dem Traeger.
   assert.doesNotMatch(split, /split-card\b/, 'die Karte mit Titel darin ist entfallen');
-  assert.equal((split.match(/class="split-section-title u-section-title"/g) ?? []).length, 6);
-  assert.equal((split.match(/return `<div class="row-carrier">\$\{rows\.map/g) ?? []).length, 2, 'Summen je Person und je Kategorie im Traeger');
-  assert.match(split, /return `<div class="row-carrier">\$\{rows\}<\/div>`;/, 'Serien im Traeger');
-  assert.match(split, /return `<div class="row-carrier">\$\{debts\.map/, 'Salden im Traeger');
-  assert.match(split, /return `<div class="row-carrier split-expense-rows" tabindex="-1">\$\{state\.expenses\.map/, 'Ausgaben im Traeger');
+  // Seit Phase 4 (2c) zeichnet EIN Helfer den Titel (sectionTitle, h3/h4 als feste Vorlagen).
+  assert.equal((split.match(/class="split-section-title u-section-title"/g) ?? []).length, 2, 'der Titel steht nur im Helfer');
+  assert.equal((split.match(/\$\{sectionTitle\(sectionTag, /g) ?? []).length, 6, 'sechs Abschnitte tragen ihn');
+  assert.equal((split.match(/return html`<div class="row-carrier">\$\{rows\.map/g) ?? []).length, 2, 'Summen je Person und je Kategorie im Traeger');
+  assert.match(split, /return html`<div class="row-carrier">\$\{rows\}<\/div>`;/, 'Serien im Traeger');
+  assert.match(split, /return html`<div class="row-carrier">\$\{debts\.map/, 'Salden im Traeger');
+  assert.match(split, /return html`<div class="row-carrier split-expense-rows" tabindex="-1">\$\{state\.expenses\.map/, 'Ausgaben im Traeger');
   assert.match(split, /class="split-activity-list row-carrier"/, 'Verlauf im Traeger');
   const splitCss = rulesOf(read('../public/styles/split-expenses.css'));
   const sektion = splitCss.filter((rule) => selectorsOf(rule).some((sel) => /^\.split-section(?:-head)?$/.test(sel)) && /background(?:-color)?:|box-shadow:/.test(rule.body));
@@ -21754,7 +21756,9 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
   for (const field of fields) {
     assert.match(field, /^<span class="form-label">\$\{t\('[^']+'\)\}/, `das Label ist .form-label: ${field.slice(0, 80)}`);
     const required = /\srequired(?=[\s>])/.test(tagOf(field));
-    const star = field.slice(0, field.indexOf('</span>')).includes('${REQUIRED_MARK}');
+    // Als String (`${REQUIRED_MARK}`) oder, seit Phase 4 (2c), als Knoten in einer Vorlage (`${foreign(REQUIRED_MARK)}`).
+    const head = field.slice(0, field.indexOf('</span>'));
+    const star = head.includes('${REQUIRED_MARK}') || head.includes('${foreign(REQUIRED_MARK)}');
     assert.equal(star, required, `Stern genau am Pflichtfeld: ${field.slice(0, 90)}`);
   }
   const amounts = fields.filter((field) => /name="amount"/.test(tagOf(field)));

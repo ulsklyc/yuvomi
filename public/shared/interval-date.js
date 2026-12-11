@@ -103,6 +103,11 @@ export function liftToAnchorDay(value, anchorDay) {
 // und ein Schritt, der wirft, liesse den Lauf an dieser Serie stuendlich
 // scheitern, ohne sie je zu pausieren. Was auch `Date` nicht liest
 // ("2026-13-01"), wirft hier wie zuvor.
+/**
+ * @param {string} dateText
+ * @param {string} frequency
+ * @param {number | null} [anchorDay]
+ */
 export function addInterval(dateText, frequency, anchorDay = null) {
   const from = dateKey(new Date(`${dateText}T00:00:00Z`));
   if (frequency === 'monthly') return liftToAnchorDay(addMonthsClamped(from, 1), anchorDay);
@@ -124,6 +129,12 @@ export function addInterval(dateText, frequency, anchorDay = null) {
 //
 // `skipped` zaehlt die uebergangenen Termine. Ein Termin am Tag `today` gilt
 // nicht als versaeumt: der naechste Lauf bucht ihn.
+/**
+ * @param {string} dateText
+ * @param {string} frequency
+ * @param {string} today
+ * @param {number | null} [anchorDay]
+ */
 export function nextRunNotBefore(dateText, frequency, today, anchorDay = null) {
   // Ein Datum, das keins ist, oder ein Rhythmus, der nicht vorrueckt, bleibt
   // stehen, statt zu werfen oder endlos zu zaehlen.
