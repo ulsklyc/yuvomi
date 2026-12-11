@@ -16,12 +16,14 @@ import { pathAccess, mayWritePath } from '/utils/module-access.js';
 import { zonedDateKey } from '/shared/timezone.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { housekeepingHooks, state } from '../state.ts';
 import { amountsHidden, money, readFileAsDataUrl, visitTextPayload } from '../common.ts';
 import { readOnly } from '../access.ts';
 import { loadData, loadStaffVisits } from '../data.ts';
 import { receiptHiddenFromViewer } from '../views/visit-row.ts';
 import { renderStaff } from '../views/staff.ts';
+import type { HousekeepingVisit } from '../types.ts';
 
 /**
  * Der Beleg im Einsatz-Dialog. Er schreibt in ein FREMDES Modul (#1265).
@@ -41,7 +43,7 @@ import { renderStaff } from '../views/staff.ts';
  * Die Verknuepfung selbst (`receipt_document_id`) speichert der Einsatz ueber
  * seinen eigenen Pfad, sie bleibt unangetastet.
  */
-export function receiptFieldHtml(visit) {
+export function receiptFieldHtml(visit: HousekeepingVisit) {
   if (pathAccess('/documents') !== 'none' && receiptHiddenFromViewer(visit)) {
     return `
         <dl class="housekeeping-report-details">
@@ -69,7 +71,7 @@ export function receiptFieldHtml(visit) {
         </dl>`;
 }
 
-export function openVisitEditModal(visit, content, { onDone } = {}) {
+export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElement | null, { onDone }: { onDone?: (content: HTMLElement) => unknown } = {}) {
   // Der Riegel steht VOR jeder Vorbereitung, und ein bestehender Besuch geht
   // bei `read` als Leseansicht auf: der Einsatzbericht zeigt alles, was der
   // Dialog zeigt (Muster: `openNoteModal()` in notes.js, #1265 P1).
@@ -120,15 +122,15 @@ export function openVisitEditModal(visit, content, { onDone } = {}) {
         </div>
       </form>
     `,
-    onSave: (panel) => {
-      panel.querySelector('#housekeeping-visit-form')?.addEventListener('submit', async (event) => {
+    onSave: (panel: HTMLElement) => {
+      panel.querySelector<HTMLFormElement>('#housekeeping-visit-form')?.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
         // Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
-        const form = event.currentTarget;
-        const fields = form.elements;
+        if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
+        const form = event.currentTarget as HTMLFormElement;
+        const fields = form.elements as HTMLFormControlsCollection & Record<string, HTMLInputElement>;
         const dateValue = fields.date.value;
         const minutesWorked = visit.rate_type === 'hourly'
           ? Number(fields.minutes_worked?.value || 0)
@@ -151,13 +153,13 @@ export function openVisitEditModal(visit, content, { onDone } = {}) {
         // den der Server nicht nennt (#1358): ihn ersetzen weist der Server
         // mit 403 ab, das hochgeladene Dokument bliebe verwaist liegen.
         const file = mayWritePath('/documents') && !receiptHiddenFromViewer(visit)
-          ? panel.querySelector('#housekeeping-receipt-file')?.files?.[0]
+          ? panel.querySelector<HTMLInputElement>('#housekeeping-receipt-file')?.files?.[0]
           : null;
         // Ein Beleg ueber der Grenze ist kein Fehlschlag des Speicherns,
         // sondern eine Eingabe, die nicht durchgeht: Satz und Abbruch VOR
         // jeder Anfrage (#2258). Im try geworfen, ueberschrieb ihn das catch.
         if (file && file.size > maxUploadBytes()) {
-          window.yuvomi?.showToast(t('documents.fileTooLarge', { size: maxUploadMb() }), 'danger');
+          showToast(t('documents.fileTooLarge', { size: maxUploadMb() }), 'danger');
           return;
         }
         let receiptDocumentId = visit.receipt_document_id || null;
@@ -194,23 +196,23 @@ export function openVisitEditModal(visit, content, { onDone } = {}) {
             receipt_document_id: receiptDocumentId,
             ...visitTextPayload(worker, dateValue, dailyRate ?? visit.daily_rate, extras),
           });
-          window.yuvomi?.showToast(t('housekeeping.visitSavedToast'), 'success');
+          showToast(t('housekeeping.visitSavedToast'), 'success');
           await reloadAfterSave(() => loadData());
           state.staffLogMonth = dateValue.slice(0, 7);
           await reloadAfterSave(() => loadStaffVisits());
           closeModal({ force: true, context: modalContext });
-          (onDone || renderStaff)(content);
+          (onDone || renderStaff)(content!);
         } catch (err) {
           // Der Dialog bleibt offen mit der Eingabe; nur der Satz (#1909).
-          window.yuvomi?.showToast(errorSentence(err), 'danger');
+          showToast(errorSentence(err), 'danger');
         }
       });
     },
   });
-  const panel = document.querySelector('.modal-panel');
+  const panel = document.querySelector<HTMLElement>('.modal-panel')!;
   if (visit.rate_type === 'hourly') {
-    const minutesInput = panel?.querySelector('#hk-visit-minutes');
-    const computedOutput = panel?.querySelector('#hk-visit-computed');
+    const minutesInput = panel?.querySelector<HTMLInputElement>('#hk-visit-minutes');
+    const computedOutput = panel?.querySelector<HTMLOutputElement>('#hk-visit-computed');
     function updateComputed() {
       if (!minutesInput || !computedOutput) return;
       const mins = Math.max(0, Number(minutesInput.value) || 0);
@@ -222,11 +224,11 @@ export function openVisitEditModal(visit, content, { onDone } = {}) {
     minutesInput?.addEventListener('input', updateComputed);
     updateComputed();
   }
-  holdDocumentAttachStyle(panel?.querySelector('#housekeeping-receipt-dropzone'));
-  const receiptInput = panel?.querySelector('#housekeeping-receipt-file');
-  const receiptSelected = panel?.querySelector('#housekeeping-receipt-selected');
+  holdDocumentAttachStyle(panel?.querySelector<HTMLElement>('#housekeeping-receipt-dropzone'));
+  const receiptInput = panel?.querySelector<HTMLInputElement>('#housekeeping-receipt-file');
+  const receiptSelected = panel?.querySelector<HTMLElement>('#housekeeping-receipt-selected');
   receiptInput?.addEventListener('change', () => {
-    const file = receiptInput.files?.[0];
+    const file = receiptInput!.files?.[0];
     if (!receiptSelected) return;
     receiptSelected.hidden = !file && !visit.receipt_document_name;
     receiptSelected.textContent = file

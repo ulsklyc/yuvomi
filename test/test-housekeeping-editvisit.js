@@ -60,7 +60,7 @@ globalThis.location = {
   href: 'https://yuvomi.test/housekeeping?tab=staff&editVisit=42#reports',
 };
 
-const { __test: hk } = await import('../public/pages/housekeeping/index.ts');
+const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
 const { describeDeepLinkError, openVisitFromDeepLink } = hk;
 
 function apiError(status, message = `HTTP ${status}`) {

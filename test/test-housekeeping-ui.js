@@ -33,7 +33,7 @@ globalThis.window = globalThis.window ?? {};
 const toasts = [];
 globalThis.window.yuvomi = { showToast: (...args) => toasts.push(args) };
 
-const { __test: hk } = await import('../public/pages/housekeeping/index.ts');
+const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
 
 function fakeNode() {
   return {

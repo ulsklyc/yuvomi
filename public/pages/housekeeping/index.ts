@@ -34,7 +34,7 @@ housekeepingHooks.openVisitReportModal = openVisitReportModal;
 
 export { __test } from './test-hooks.ts';
 
-export async function render(container, { signal } = {}) {
+export async function render(container: HTMLElement, { signal }: { signal?: AbortSignal } = {}) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <section class="housekeeping-page app-page app-page--dashboard app-page--columns housekeeping-page--loading" data-composition="dashboard" aria-busy="true">
@@ -55,7 +55,7 @@ export async function render(container, { signal } = {}) {
     container.replaceChildren();
     container.insertAdjacentHTML('beforeend',
       '<section class="housekeeping-page app-page app-page--dashboard app-page--columns" data-composition="dashboard"></section>');
-    mountLoadError(container.querySelector('.housekeeping-page'), {
+    mountLoadError(container.querySelector<HTMLElement>('.housekeeping-page')!, {
       title: t('housekeeping.loadError'),
       description: t('common.loadErrorDescription'),
       error: err,

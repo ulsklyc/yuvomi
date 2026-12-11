@@ -6,6 +6,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { loadErrorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { readOnly } from './access.ts';
 import { openVisitEditModal } from './dialogs/visit-edit.ts';
 import { openVisitReportModal } from './dialogs/visit-report.ts';
@@ -33,13 +34,13 @@ import { renderCurrentTab } from './shell.ts';
 // in der Sprache des Nutzers, sonst der allgemeine Satz - nie der Text des
 // Servers. Eine 403 kommt nur vom Modul-Gate (Wettrennen mit einem
 // Rechteentzug), der Router leitet sonst vorher weg (siehe render()).
-export function describeDeepLinkError(err) {
-  const status = err?.status;
+export function describeDeepLinkError(err: unknown) {
+  const status = (err as { status?: number } | null | undefined)?.status;
   const isTransient = status == null || status >= 500 || status === 429;
   return { message: loadErrorSentence(err) ?? t('common.errorGeneric'), offerRetry: isTransient };
 }
 
-export async function openVisitFromDeepLink(editVisitId, container, signal) {
+export async function openVisitFromDeepLink(editVisitId: string, container: HTMLElement, signal?: AbortSignal) {
   try {
     const res = await api.get(`/housekeeping/visits/${editVisitId}`);
     // Der Router bricht das Signal beim Seitenwechsel ab (`router.js`): kommt
@@ -48,7 +49,7 @@ export async function openVisitFromDeepLink(editVisitId, container, signal) {
     if (signal?.aborted) return;
     const visit = res.data;
     if (visit) {
-      const content = container.querySelector('#housekeeping-content') || container;
+      const content = container.querySelector<HTMLElement>('#housekeeping-content') || container;
       // Wer einen abgerechneten Besuch nicht aendern darf, bekommt den
       // Bericht statt eines Formulars, das erst beim Speichern scheitert (#1135) -
       // ebenso, wer die Haushaltshilfe nur lesen darf (#1265 P6).
@@ -65,7 +66,7 @@ export async function openVisitFromDeepLink(editVisitId, container, signal) {
     history.replaceState(history.state, '', url.pathname + url.search + url.hash);
     const { message, offerRetry } = describeDeepLinkError(err);
     if (offerRetry) {
-      window.yuvomi?.showToast(message, 'danger', 6000, {
+      showToast(message, 'danger', 6000, {
         label: t('common.retry'),
         onClick: () => {
           // Der Toast lebt bis zu 6 s weiter - auch ueber einen Seitenwechsel
@@ -76,7 +77,7 @@ export async function openVisitFromDeepLink(editVisitId, container, signal) {
         },
       });
     } else {
-      window.yuvomi?.showToast(message, 'danger');
+      showToast(message, 'danger');
     }
   }
 }

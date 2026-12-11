@@ -79,6 +79,7 @@ export const NOT_COPIED: readonly { path: string; why: string }[] = [
   { path: 'pages/health/types.ts', why: 'types only (rows and state of the health page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/split-expenses/types.ts', why: 'types only (rows and state of the split expenses page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'pages/waste/types.ts', why: 'types only (rows and state of the waste page); the parts import it with `import type`, which leaves nothing at run time' },
+  { path: 'pages/housekeeping/types.ts', why: 'types only (rows and state of the housekeeping page); the parts import it with `import type`, which leaves nothing at run time' },
   { path: 'utils/safe-url.ts', why: 'the gate for URL bindings of lit-html templates (Phase 3, E5); no template binds a URL yet, it is bundled with its first importer' },
 ];
 

@@ -15,7 +15,7 @@ import { loadStaffVisits, reportLoadError, loadData } from '../data.ts';
 import { wireVisitRows, visitRowHtml } from './visit-row.ts';
 import { openStaffReadModal } from '../dialogs/staff-read.ts';
 
-export function renderStaff(content) {
+export function renderStaff(content: HTMLElement) {
   content.replaceChildren();
   const workerRows = state.workers.map((item) => `
     <!-- Auswahl haengt am Namens-BUTTON, nicht am article: role=button auf dem
@@ -60,9 +60,9 @@ export function renderStaff(content) {
     rail: state.selectedStaffId ? renderStaffVisitLog() : '',
   }));
 
-  content.querySelectorAll('[data-select-worker]').forEach((row) => {
+  content.querySelectorAll<HTMLElement>('[data-select-worker]').forEach((row) => {
     const select = async () => {
-      state.selectedStaffId = row.dataset.selectWorker;
+      state.selectedStaffId = row.dataset.selectWorker!;
       try {
         await loadStaffVisits();
         renderStaff(content);
@@ -73,22 +73,22 @@ export function renderStaff(content) {
     // Enter/Space auf dem Namens-Button feuert dessen nativen click und
     // bubbelt hierher - ein eigener keydown-Handler entfiele als Doppelung.
     row.addEventListener('click', (event) => {
-      if (event.target.closest('[data-edit-worker], [data-open-worker]')) return;
+      if ((event.target as HTMLElement).closest('[data-edit-worker], [data-open-worker]')) return;
       select();
     });
   });
   // Bei `read` fuehrt das Profil in die Leseansicht (wie der Bericht-Knopf
   // an einer Besuchszeile) - Kontaktdaten, Geburtstag, Tarif und Notizen
   // stuenden sonst nur im Bearbeiten-Dialog, und der geht bei `read` nicht auf.
-  content.querySelectorAll('[data-open-worker]').forEach((btn) => {
+  content.querySelectorAll<HTMLElement>('[data-open-worker]').forEach((btn) => {
     btn.addEventListener('click', (event) => {
       event.stopPropagation();
       const worker = state.workers.find((item) => String(item.id) === btn.dataset.openWorker);
       if (worker) openStaffReadModal(worker);
     });
   });
-  content.querySelector('#housekeeping-staff-month')?.addEventListener('change', async (event) => {
-    state.staffLogMonth = event.currentTarget.value || todayKey().slice(0, 7);
+  content.querySelector<HTMLInputElement>('#housekeeping-staff-month')?.addEventListener('change', async (event) => {
+    state.staffLogMonth = (event.currentTarget as HTMLInputElement).value || todayKey().slice(0, 7);
     try {
       await loadStaffVisits();
       renderStaff(content);
@@ -109,8 +109,8 @@ export function renderStaff(content) {
   if (window.lucide) window.lucide.createIcons({ el: content });
 }
 
-function wireStaffWrites(content) {
-  content.querySelectorAll('[data-edit-worker]').forEach((btn) => {
+function wireStaffWrites(content: HTMLElement) {
+  content.querySelectorAll<HTMLElement>('[data-edit-worker]').forEach((btn) => {
     btn.addEventListener('click', (event) => {
       event.stopPropagation();
       const worker = state.workers.find((item) => String(item.id) === btn.dataset.editWorker) || null;

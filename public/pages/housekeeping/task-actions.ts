@@ -10,20 +10,22 @@ import { vibrate, acknowledgeCheck, scheduleUndoableDelete, offerUndo } from '/u
 import { collapseRow } from '/utils/list-motion.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { state, housekeepingHooks, housekeepingState } from './state.ts';
 import { TASK_ROW } from './common.ts';
 import { readOnly } from './access.ts';
 import { loadData, reportWriteError, deleteUnlessGone } from './data.ts';
+import type { HousekeepingTask } from './types.ts';
 
 /**
  * Legt eine Aufgabe an. Gibt zurueck, ob es geklappt hat - der Anlegedialog
  * schliesst nur dann; scheitert es, bleibt er mit der Eingabe stehen.
  */
-export async function createTask(payload, content) {
+export async function createTask(payload: Record<string, unknown>, content: HTMLElement | null | undefined) {
   if (readOnly()) return false;
   try {
     await api.post('/housekeeping/decay-tasks', payload);
-    window.yuvomi?.showToast(t('housekeeping.taskCreatedToast'), 'success');
+    showToast(t('housekeeping.taskCreatedToast'), 'success');
     await reloadAfterSave(() => loadData());
     if (content?.isConnected && state.tab === 'tasks') housekeepingHooks.renderTasks(content);
     return true;
@@ -40,7 +42,7 @@ export async function createTask(payload, content) {
  * beide gespeicherten Formen unveraendert an (Instant mit `Z` bleibt Instant,
  * zonenlose Wanduhrzeit bleibt Wanduhrzeit, api/formats.ts `to: 'instant'`).
  */
-export async function completeTask(task, content, button = null) {
+export async function completeTask(task: HousekeepingTask, content: HTMLElement | null | undefined, button: HTMLElement | null = null) {
   if (readOnly()) return;
   if (button?.getAttribute('aria-busy') === 'true') return;
   const previous = task.last_completed ?? null;
@@ -77,11 +79,11 @@ export async function completeTask(task, content, button = null) {
   }
 }
 
-async function undoCompleteTask(taskId, previous, content) {
+async function undoCompleteTask(taskId: number, previous: string | null, content: HTMLElement | null | undefined) {
   if (readOnly()) return;
   try {
     await api.patch(`/housekeeping/decay-tasks/${taskId}`, { last_completed: previous });
-    window.yuvomi?.showToast(t('housekeeping.taskUndoneToast'), 'success');
+    showToast(t('housekeeping.taskUndoneToast'), 'success');
     await reloadAfterSave(() => loadData());
     if (content?.isConnected && state.tab === 'tasks') housekeepingHooks.renderTasks(content);
   } catch (err) {
@@ -113,12 +115,12 @@ async function undoCompleteTask(taskId, previous, content) {
  * ihn ueberholen. `_doClose()` laesst einen Fokus ausserhalb des Dialogs dann
  * stehen, statt ihn auf den verschwundenen Ausloeser zurueckzusetzen.
  */
-export function focusTaskRowAfterDelete(content, taskId, index) {
+export function focusTaskRowAfterDelete(content: HTMLElement | null | undefined, taskId: number, index: number) {
   const active = document.activeElement;
   const free = !active || active === document.body || active.id === 'main-content'
     || Boolean(active.closest?.('.modal-overlay--closing'));
   if (!free) return;
-  const edits = [...(content?.querySelectorAll?.('[data-edit-task]') ?? [])];
+  const edits = [...(content?.querySelectorAll?.<HTMLElement>('[data-edit-task]') ?? [])];
   const target = edits.find((el) => el.dataset.editTask === String(taskId))
     ?? edits[Math.min(index, edits.length - 1)];
   if (target) target.focus();
@@ -131,7 +133,7 @@ export function focusTaskRowAfterDelete(content, taskId, index) {
  * Liste steht erst neu, wenn die Zeile ausgeklappt ist - wer dem Fokus danach
  * ein Ziel geben will, kann das nicht im selben Atemzug wie den Aufruf tun.
  */
-export function deleteTask(task, content, afterRepaint = null) {
+export function deleteTask(task: HousekeepingTask, content: HTMLElement | null | undefined, afterRepaint: (() => void) | null = null) {
   if (readOnly()) return;
   const repaint = () => {
     if (!(content?.isConnected && state.tab === 'tasks')) return;
@@ -144,26 +146,26 @@ export function deleteTask(task, content, afterRepaint = null) {
   // Die Zeile klappt aus, die Nachbarn ruecken nach - erst dann steht die
   // Liste ohne sie neu. Der Zustand ist schon geaendert: ein Neuzeichnen, das
   // dazwischenkommt, zeigt dasselbe Ergebnis nur ohne die Bewegung.
-  const row = [...(content?.querySelectorAll?.(TASK_ROW) ?? [])]
+  const row = [...(content?.querySelectorAll?.<HTMLElement>(TASK_ROW) ?? [])]
     .find((el) => el.dataset?.swipeId === String(task.id)) ?? null;
   collapseRow(row).then(repaint);
   scheduleUndoableDelete({
     message: t('housekeeping.taskDeletedToast'),
-    commit: async ({ keepalive }) => {
+    commit: async ({ keepalive }: { keepalive: boolean }) => {
       try {
         await deleteUnlessGone(`/housekeeping/decay-tasks/${task.id}`, 'housekeeping_task_not_found', { keepalive });
       } finally {
         housekeepingState.pendingTaskDeletes.delete(String(task.id));
       }
     },
-    restore: (err) => {
+    restore: (err?: unknown) => {
       housekeepingState.pendingTaskDeletes.delete(String(task.id));
       if (!state.tasks.some((it) => String(it.id) === String(task.id))) {
         const at = index < 0 ? state.tasks.length : Math.min(index, state.tasks.length);
         state.tasks = [...state.tasks.slice(0, at), task, ...state.tasks.slice(at)];
       }
       repaint();
-      if (err) window.yuvomi?.showToast(errorSentence(err), 'danger');
+      if (err) showToast(errorSentence(err), 'danger');
     },
   });
 }

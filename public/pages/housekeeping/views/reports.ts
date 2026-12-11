@@ -14,6 +14,7 @@ import { housekeepingState, state, housekeepingHooks } from '../state.ts';
 import { formatMonthLabel, currentMonthKey, shiftMonth, amountsHidden, money } from '../common.ts';
 import { reportVisitsPath, applyVisitReport, reportLoadError, loadData } from '../data.ts';
 import { visitRowHtml, wireVisitRows } from './visit-row.ts';
+import type { HousekeepingVisit, VisitTotals } from '../types.ts';
 
 /* Monats-Stepper des Berichte-Tabs (#1137) in der Grammatik, die Budget
  * vorgibt und #1164 fuer Kalender und Mahlzeiten uebernimmt: Pfeil, Monat,
@@ -30,7 +31,7 @@ import { visitRowHtml, wireVisitRows } from './visit-row.ts';
  * wie Budget und Kalender (#1200): `hidden` nahm den Reset aus dem Fluss, das
  * Label wuchs in den freien Platz, und der Weiter-Pfeil ruckte um die
  * Knopfbreite, sobald man den laufenden Monat verliess. */
-export function reportMonthNavHtml(shownMonth, isCurrentMonth) {
+export function reportMonthNavHtml(shownMonth: string, isCurrentMonth: boolean) {
   // Markup und Reihenfolge kommen aus dem EINEN Baustein (utils/period-stepper.js).
   const keys = periodArrowKeys();
   return periodStepperHtml({
@@ -52,9 +53,9 @@ export const REPORT_PERIOD_HEAD_QUERY = '(min-width: 1024px)';
  * Der Knoten wandert samt Stepper und Zuhoerern; steht er schon richtig,
  * passiert nichts (ein erneutes Einhaengen naehme dem Pfeil den Fokus).
  */
-export function placeReportPeriod(page, inHead) {
-  const slot = page?.querySelector?.('#housekeeping-period');
-  const head = page?.querySelector?.('.housekeeping-toolbar');
+export function placeReportPeriod(page: Element | null | undefined, inHead: boolean) {
+  const slot = page?.querySelector?.<HTMLElement>('#housekeeping-period');
+  const head = page?.querySelector?.<HTMLElement>('.housekeeping-toolbar');
   if (!slot || !head) return;
   const actions = head.querySelector('.page-toolbar__actions');
   if (inHead && actions) {
@@ -68,7 +69,7 @@ export function placeReportPeriod(page, inHead) {
 
 /* Die Seite entsteht bei jedem Aufruf neu: der alte Zuhoerer faellt, bevor der
  * neue haengt, sonst verschoebe jede fruehere Seite ihren abgehaengten Slot. */
-export function watchReportPeriodPlace(page) {
+export function watchReportPeriodPlace(page: Element) {
   if (housekeepingState.reportPeriodMedia && housekeepingState.reportPeriodMediaHandler) {
     housekeepingState.reportPeriodMedia.removeEventListener('change', housekeepingState.reportPeriodMediaHandler);
   }
@@ -81,8 +82,8 @@ export function watchReportPeriodPlace(page) {
 }
 
 /** Der Zeitraum-Slot (Titelzeile oder Zeile unter den Reitern) der Seite, zu der `content` gehoert. */
-function reportPeriodSlot(content) {
-  return content?.closest?.('.housekeeping-page')?.querySelector('#housekeeping-period') ?? null;
+function reportPeriodSlot(content: HTMLElement | null | undefined) {
+  return content?.closest?.('.housekeeping-page')?.querySelector<HTMLElement>('#housekeeping-period') ?? null;
 }
 
 /**
@@ -93,7 +94,7 @@ function reportPeriodSlot(content) {
  * Knoepfe neu gebaut: sonst verloere der Pfeil, auf dem jemand gerade den Monat
  * schaltet, nach jedem Schritt den Fokus.
  */
-export function syncReportPeriod(content) {
+export function syncReportPeriod(content: HTMLElement) {
   const slot = reportPeriodSlot(content);
   if (!slot) return null;
   if (state.tab !== 'reports') {
@@ -103,8 +104,8 @@ export function syncReportPeriod(content) {
   }
   const shownMonth = state.visitReport?.month || currentMonthKey();
   const isCurrentMonth = shownMonth === currentMonthKey();
-  const label = slot.querySelector('#housekeeping-report-month');
-  const reset = slot.querySelector('#housekeeping-report-current');
+  const label = slot.querySelector<HTMLElement>('#housekeeping-report-month');
+  const reset = slot.querySelector<HTMLElement>('#housekeeping-report-current');
   if (label && reset) {
     label.textContent = formatMonthLabel(shownMonth);
     // Verbergen, Fokus-Uebergabe und `inert`: die eine Regel in period-stepper.js.
@@ -129,7 +130,7 @@ export function syncReportPeriod(content) {
  * jedem Neuladen. Gesetzt wird er vor dem Abruf, damit zwei schnelle Schritte
  * zwei Monate weit gehen; eine Antwort, die ein spaeterer Klick schon
  * ueberholt hat, wird verworfen, und ein Fehler stellt den Monat zurueck. */
-export async function showReportMonth(content, monthValue, focusId = null) {
+export async function showReportMonth(content: HTMLElement | null | undefined, monthValue: string, focusId: string | null = null) {
   // Richtung gegen den Monat, den der Bericht gerade ZEIGT ('YYYY-MM' als Text):
   // der neue Monat kommt von der Seite, zu der man blaettert (swapPeriod).
   const shownBefore = state.visitReport?.month || currentMonthKey();
@@ -154,8 +155,8 @@ export async function showReportMonth(content, monthValue, focusId = null) {
     // vorherigen Pfeil statt auf <body> zu fallen. Der Stepper steht in der
     // Zeitraum-Zeile ueber dem Inhalt, nicht im Inhalt.
     const head = reportPeriodSlot(content) ?? content;
-    const target = focusId ? head.querySelector(`#${focusId}`) : null;
-    (target && !target.inert ? target : head.querySelector('#housekeeping-report-prev'))
+    const target = focusId ? head.querySelector<HTMLElement>(`#${focusId}`) : null;
+    (target && !target.inert ? target : head.querySelector<HTMLElement>('#housekeeping-report-prev'))
       ?.focus({ preventScroll: true });
   } catch (err) {
     if (request !== housekeepingState.reportMonthRequest) return;
@@ -170,7 +171,7 @@ export async function showReportMonth(content, monthValue, focusId = null) {
   }
 }
 
-export function stepReportMonth(content, dir) {
+export function stepReportMonth(content: HTMLElement, dir: number) {
   const base = state.reportMonth || currentMonthKey();
   return showReportMonth(content, shiftMonth(base, dir),
     dir < 0 ? 'housekeeping-report-prev' : 'housekeeping-report-next');
@@ -194,10 +195,10 @@ export function stepReportMonth(content, dir) {
  * Jahr: den Monat samt Jahr nennt der Stepper darueber, und mit Jahr brach die
  * Metazeile mobil um. Das `aria-label` behaelt das volle Datum.
  */
-export function renderReports(content) {
+export function renderReports(content: HTMLElement) {
   content.replaceChildren();
-  const totals = state.visitReport?.totals || {};
-  const visits = state.reports || [];
+  const totals: VisitTotals = state.visitReport?.totals || {};
+  const visits: HousekeepingVisit[] = state.reports || [];
   const shownMonth = state.visitReport?.month || currentMonthKey();
   const isCurrentMonth = shownMonth === currentMonthKey();
   const rows = visits.map((visit) => {

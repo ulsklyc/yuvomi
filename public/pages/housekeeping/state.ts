@@ -6,8 +6,9 @@
  */
 
 import { todayKey } from '/shared/date.js';
+import type { HousekeepingHooks, HousekeepingModuleState, HousekeepingPageState } from './types.ts';
 
-export const state = {
+export const state: HousekeepingPageState = {
   tab: 'dashboard',
   dashboard: null,
   tasks: [],
@@ -31,7 +32,7 @@ export const state = {
 };
 
 /** The module fields of the page that more than one render reads or writes. */
-export const housekeepingState = {
+export const housekeepingState: HousekeepingModuleState = {
   /* NUR DIE JUENGSTE ANTWORT SCHREIBT DEN SEITENZUSTAND (Review zu #1475).
    * Jede Aktion laedt ueber loadData() nach, und zwei davon koennen sich
    * ueberholen: Erledigen laedt nach der Quittung nach, und tippt jemand
@@ -80,7 +81,7 @@ export const housekeepingState = {
  * Functions of a higher part that a lower part calls; index.ts installs them when it loads,
  * before render() can run. Until then each one does nothing.
  */
-export const housekeepingHooks = {
+export const housekeepingHooks: HousekeepingHooks = {
   renderTasks: () => {},
   openTaskCreateModal: () => {},
   openTaskEditModal: () => {},

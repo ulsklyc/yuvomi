@@ -13,6 +13,7 @@ import { state, housekeepingHooks } from '../state.ts';
 import { urgencyLabel, TASK_ROW } from '../common.ts';
 import { readOnly } from '../access.ts';
 import { completeTask, deleteTask } from '../task-actions.ts';
+import type { HousekeepingTask } from '../types.ts';
 
 /**
  * Eine Aufgabenzeile in der Listengrammatik (list-row.css): Kreis | Titel +
@@ -55,7 +56,7 @@ import { completeTask, deleteTask } from '../task-actions.ts';
  * meldet sich jetzt mit einem Toast samt „Rueckgaengig", der den vorherigen
  * Zeitpunkt wiederherstellt (completeTask()).
  */
-function taskRowHtml(task) {
+function taskRowHtml(task: HousekeepingTask) {
   const ro = readOnly();
   const due = task.urgency_status === 'overdue' || task.urgency_status === 'today';
   const meta = `${due ? `<span class="housekeeping-task__status">${esc(urgencyLabel(task.urgency_status))}</span> · ` : ''}${esc(task.area)} · ${esc(t('housekeeping.everyDays', { days: task.frequency_days }))}`;
@@ -95,11 +96,11 @@ function taskRowHtml(task) {
  * Aufgabe gleitet an ihre neue Stelle (die Frist setzt zurueck, die Zeile
  * bleibt), eine per "Rueckgaengig" zurueckgekehrte zieht auf, der erste Aufbau
  * blendet gestaffelt ein (utils/list-motion.js). */
-export function renderTasks(content) {
+export function renderTasks(content: HTMLElement) {
   redrawList(content, () => drawTasks(content), { selector: TASK_ROW, keyAttr: 'data-swipe-id' });
 }
 
-function drawTasks(content) {
+function drawTasks(content: HTMLElement) {
   content.replaceChildren();
   const taskRows = state.tasks.map(taskRowHtml).join('');
   const empty = emptyStateHTML({
@@ -124,14 +125,14 @@ function drawTasks(content) {
 
   content.querySelector('[data-create-task]')?.addEventListener('click', () => housekeepingHooks.openTaskCreateModal(content));
 
-  content.querySelectorAll('[data-complete-task]').forEach((btn) => {
+  content.querySelectorAll<HTMLElement>('[data-complete-task]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const task = state.tasks.find((it) => String(it.id) === btn.dataset.completeTask);
       if (task) completeTask(task, content, btn);
     });
   });
 
-  content.querySelectorAll('[data-edit-task]').forEach((btn) => {
+  content.querySelectorAll<HTMLElement>('[data-edit-task]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const task = state.tasks.find((it) => String(it.id) === btn.dataset.editTask);
       if (task) housekeepingHooks.openTaskEditModal(task, content);
@@ -153,20 +154,20 @@ function drawTasks(content) {
  * vorher um), und die Zeile traegt `.swipe-row--static`, also keinen Chevron.
  * Der Rueckgabewert ist fuer die Messung da (Bauart `wireBirthdaySwipe`).
  */
-function wireTaskSwipe(content) {
-  const taskOf = (row) => state.tasks.find((it) => String(it.id) === row.dataset.swipeId);
+function wireTaskSwipe(content: HTMLElement) {
+  const taskOf = (row: HTMLElement) => state.tasks.find((it) => String(it.id) === row.dataset.swipeId);
   const optionen = {
     card: '.housekeeping-task',
     leading: {
       reveal: '.swipe-reveal--done',
-      run: (row) => {
+      run: (row: HTMLElement) => {
         const task = taskOf(row);
-        if (task) completeTask(task, content, row.querySelector('[data-complete-task]'));
+        if (task) completeTask(task, content, row.querySelector<HTMLElement>('[data-complete-task]'));
       },
     },
     trailing: {
       reveal: '.swipe-reveal--delete',
-      run: (row) => {
+      run: (row: HTMLElement) => {
         const task = taskOf(row);
         if (task) deleteTask(task, content);
       },

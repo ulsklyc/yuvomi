@@ -12,7 +12,7 @@ import { templateLabel, AREA_LIST_ID, areaDatalistHtml } from '../common.ts';
 import { readOnly } from '../access.ts';
 import { createTask } from '../task-actions.ts';
 
-export function openTaskCreateModal(content) {
+export function openTaskCreateModal(content: HTMLElement | null) {
   if (readOnly()) return;
   // Eine Vorlage, die schon als Aufgabe in der Liste steht, schlaegt nichts
   // mehr vor: in einem eingerichteten Haushalt standen sonst alle acht
@@ -72,9 +72,9 @@ export function openTaskCreateModal(content) {
     // Die Vorlagen stehen zuerst; der Fokus springt trotzdem nicht ins
     // Namensfeld, sonst ginge mobil die Tastatur ueber die Schnellauswahl auf.
     initialFocus: 'none',
-    onSave: (panel) => {
+    onSave: (panel: HTMLElement) => {
       let busy = false;
-      const run = async (payload) => {
+      const run = async (payload: { name: string; area: string; frequency_days?: number | null }) => {
         // Doppeltipp auf eine Vorlage legte sie zweimal an.
         if (busy || readOnly()) return;
         busy = true;
@@ -85,7 +85,7 @@ export function openTaskCreateModal(content) {
         busy = false;
         if (ok) closeModal({ force: true, context: modalContext });
       };
-      panel.querySelectorAll('[data-template-index]').forEach((btn) => {
+      panel.querySelectorAll<HTMLElement>('[data-template-index]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const template = state.templates[Number(btn.dataset.templateIndex)];
           if (!template) return;
@@ -97,12 +97,12 @@ export function openTaskCreateModal(content) {
         });
       });
       panel.querySelector('[data-create-cancel]')?.addEventListener('click', () => closeModal());
-      panel.querySelector('#housekeeping-task-form')?.addEventListener('submit', (event) => {
+      panel.querySelector<HTMLFormElement>('#housekeeping-task-form')?.addEventListener('submit', (event) => {
         event.preventDefault();
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
         // Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
-        const fields = event.currentTarget.elements;
+        if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
+        const fields = (event.currentTarget as HTMLFormElement).elements as HTMLFormControlsCollection & Record<string, HTMLInputElement>;
         const frequencyDays = Number(fields.frequency_days.value);
         if (!fields.name.value.trim() || !fields.area.value.trim() || !Number.isInteger(frequencyDays) || frequencyDays < 1) return;
         run({

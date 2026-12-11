@@ -9,8 +9,10 @@ import { dateText } from '/utils/date-format.js';
 import { confirmOverModal, refocusAfterRender } from '/components/modal.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { collapseRow } from '/utils/list-motion.js';
+import { showToast } from '/utils/toast-show.js';
 import { readOnly } from './access.ts';
 import { reportWriteError, deleteUnlessGone } from './data.ts';
+import type { HousekeepingVisit } from './types.ts';
 
 /* BEZAHLEN WIRD BESTAETIGT (#1136). Die Buchung hat Folgen, die ein Klick nicht
  * zeigt: sie hakt die verknuepfte Zahlungsaufgabe ab, und ab da ist der Besuch
@@ -24,7 +26,7 @@ import { reportWriteError, deleteUnlessGone } from './data.ts';
  * verschwunden zurueck. `closeOnConfirm: false` holt ihn auch nach dem Ja
  * zurueck - scheitert die Buchung, steht der Bericht noch da; geschlossen wird
  * erst in `onPaid`. Ohne offenes Modal verhaelt es sich wie `confirmModal`. */
-export async function payVisit(visit, onPaid) {
+export async function payVisit(visit: HousekeepingVisit, onPaid: () => unknown) {
   if (readOnly()) return;
   const confirmed = await confirmOverModal(t('housekeeping.markPaidConfirm'), {
     closeOnConfirm: false,
@@ -37,7 +39,7 @@ export async function payVisit(visit, onPaid) {
   try {
     await api.post(`/housekeeping/visits/${visit.id}/pay`, {});
     // Der Satz nennt den Besuch (R24, G2-Quer-P2-2), nicht nur "Zahlung".
-    window.yuvomi?.showToast(t('housekeeping.visitPaidNamed', { date: dateText(visit.check_in) }), 'success');
+    showToast(t('housekeeping.visitPaidNamed', { date: dateText(visit.check_in) }), 'success');
     await onPaid();
     refocusAfterRender();
   } catch (err) {
@@ -48,7 +50,7 @@ export async function payVisit(visit, onPaid) {
 /* Der Rueckweg (#1136). Ob er angeboten wird, entscheidet der Server je Besuch
  * (`can_mark_unpaid`); die Route prueft die Rolle beim Schreiben selbst. Dieselbe
  * Form wie `payVisit`, damit der Bericht auch hier einen Fehler ueberlebt. */
-export async function unpayVisit(visit, onUnpaid) {
+export async function unpayVisit(visit: HousekeepingVisit, onUnpaid: () => unknown) {
   if (readOnly()) return;
   const confirmed = await confirmOverModal(t('housekeeping.markUnpaidConfirm'), {
     closeOnConfirm: false,
@@ -58,7 +60,7 @@ export async function unpayVisit(visit, onUnpaid) {
   if (!confirmed) return;
   try {
     await api.post(`/housekeeping/visits/${visit.id}/unpay`, {});
-    window.yuvomi?.showToast(t('housekeeping.visitUnpaidNamed', { date: dateText(visit.check_in) }), 'success');
+    showToast(t('housekeeping.visitUnpaidNamed', { date: dateText(visit.check_in) }), 'success');
     await onUnpaid();
     refocusAfterRender();
   } catch (err) {
@@ -76,7 +78,7 @@ export async function unpayVisit(visit, onUnpaid) {
  * (`scheduleUndoableDelete`); erst dann gehen Termin, Zahlungsaufgabe und die
  * Kopie beim Kalenderdienst mit.
  */
-export function deleteVisitWithUndo(content, visit, refresh) {
+export function deleteVisitWithUndo(content: HTMLElement, visit: HousekeepingVisit, refresh: () => unknown) {
   if (readOnly()) return;
   // Die Zeile klappt aus, die Nachbarn ruecken nach (wie beim Loeschen einer
   // Arbeit). Zurueck kommt sie mit dem Neuzeichnen: am Server ist sie ja noch.
@@ -92,7 +94,7 @@ export function deleteVisitWithUndo(content, visit, refresh) {
       await deleteUnlessGone(`/housekeeping/visits/${visit.id}`, 'housekeeping_visit_not_found');
       if (content.isConnected) await refresh();
     },
-    restore: async (err) => {
+    restore: async (err?: unknown) => {
       await gone;
       if (content.isConnected) await refresh();
       if (err) reportWriteError(err);

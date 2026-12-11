@@ -11,6 +11,7 @@ import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { wireScrollFade } from '/utils/ux.js';
 import { swapContent } from '/utils/content-swap.js';
 import { state, housekeepingState } from './state.ts';
+import type { HousekeepingTab } from './types.ts';
 import { readOnly, mayManageWorkers, readOnlyLatch } from './access.ts';
 import { renderTasks } from './views/tasks.ts';
 import { renderDashboard } from './views/dashboard.ts';
@@ -22,7 +23,7 @@ import { openStaffModal } from './dialogs/staff.ts';
 // TEXT-REITER OHNE ICON (D3, Critique 2026-10-16): vier Bereiche sind Text-
 // Reiter wie ueberall; mit Zeichen davor lief "Haushaltshilfen" bei 390px
 // aus der Leiste.
-function renderTabButton(tab, label) {
+function renderTabButton(tab: HousekeepingTab, label: string) {
   const on = state.tab === tab;
   return `
     <button class="housekeeping-tab sub-tab${on ? ' sub-tab--active' : ''}" type="button" role="tab"
@@ -37,7 +38,7 @@ function updateHousekeepingFab() {
   if (!housekeepingState.fab) return;
   // Bei `read` blendet layout.css den FAB schon aus; hier faellt auch seine
   // Aktion weg - ausgeblendet ist nicht unerreichbar.
-  const content = () => document.querySelector('#housekeeping-content');
+  const content = () => document.querySelector<HTMLElement>('#housekeeping-content');
   if (state.tab === 'tasks' && !readOnly()) {
     setPageFabAction(housekeepingState.fab, {
       label: t('housekeeping.addTask'),
@@ -61,7 +62,7 @@ function updateHousekeepingFab() {
   }
 }
 
-export function renderShell(container) {
+export function renderShell(container: HTMLElement) {
   container.replaceChildren();
   // Kopf nach der Kopfregel (DESIGN.md): Zeile 1 Titel, Zeile 2 die Reiter -
   // auf jedem Reiter derselbe Kopf.
@@ -112,7 +113,7 @@ export function renderShell(container) {
   `);
 
   housekeepingState.fab = createPageFab({ id: 'housekeeping-fab', dockLabel: t('newLabel.tasks') });
-  const page = container.querySelector('.housekeeping-page');
+  const page = container.querySelector<HTMLElement>('.housekeeping-page')!;
   page.appendChild(housekeepingState.fab);
   // Der Riegel fuer jeden Knopf der Seite (siehe readOnlyLatch()). Er haengt an
   // der Seite, die hier jedes Mal neu entsteht, und damit auch am Kopf mit dem
@@ -123,11 +124,11 @@ export function renderShell(container) {
 
   wireTablist(container.querySelector('.housekeeping-tabs'), {
     activeId: state.tab,
-    onChange: (id, { direction = 0 } = {}) => { state.tab = id; renderCurrentTab(container, { direction }); },
+    onChange: (id: string, { direction = 0 }: { direction?: number } = {}) => { state.tab = id as HousekeepingTab; renderCurrentTab(container, { direction }); },
   });
   // Geteilte gleitende Kapsel (Re-Critique 2026-09-27, D8); `key`, weil die
   // Seite den Kopf bei jedem Aufruf neu baut.
-  attachSegmentIndicator(container.querySelector('.housekeeping-tabs'), { key: 'housekeeping-tabs' });
+  attachSegmentIndicator(container.querySelector<HTMLElement>('.housekeeping-tabs')!, { key: 'housekeeping-tabs' });
   // Scroll-Affordanz der Bar-Zeile: laeuft die Leiste ueber (schmale Geraete,
   // lange Locales), zeigt der geteilte Peek-Fade (.page-toolbar__bar) den
   // Anschnitt statt Tabs stumm zu verstecken.
@@ -139,12 +140,12 @@ export function renderShell(container) {
  * Reiter in Schrittrichtung ein (utils/content-swap.js). Jeder andere Aufruf -
  * erster Aufbau, Auffrischen nach einer Handlung - tauscht ohne Blende; dort
  * traegt die betroffene Zeile die Bewegung (redrawList/collapseRow). */
-export function renderCurrentTab(container, { direction = null } = {}) {
-  const content = container.querySelector('#housekeeping-content');
+export function renderCurrentTab(container: HTMLElement, { direction = null }: { direction?: number | string | null } = {}) {
+  const content = container.querySelector<HTMLElement>('#housekeeping-content');
   if (!content) return;
   // Der Reiter steht an der Seite (Stil-Haken je Reiter). Das Mass folgt ihm
   // NICHT mehr: die Seite hat eine Kante fuer alle Reiter (housekeeping.css).
-  const page = container.querySelector('.housekeeping-page');
+  const page = container.querySelector<HTMLElement>('.housekeeping-page');
   if (page) page.dataset.tab = state.tab;
   swapContent(content, () => {
     content.replaceChildren();
@@ -152,7 +153,7 @@ export function renderCurrentTab(container, { direction = null } = {}) {
     else if (state.tab === 'reports') renderReports(content);
     else if (state.tab === 'staff') renderStaff(content);
     else renderDashboard(content);
-  }, { direction: direction ?? 0, animate: direction !== null });
+  }, { direction: (direction ?? 0) as number, animate: direction !== null });
   // Der Zeitraum gehoert nur dem Berichte-Tab; renderReports() setzt ihn selbst.
   if (state.tab !== 'reports') syncReportPeriod(content);
   updateHousekeepingFab();

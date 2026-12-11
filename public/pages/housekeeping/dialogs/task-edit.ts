@@ -9,13 +9,15 @@ import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { intervalSentenceHtml } from '/utils/interval-sentence.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { AREA_LIST_ID, areaDatalistHtml } from '../common.ts';
 import { readOnly } from '../access.ts';
 import { loadData, reportWriteError } from '../data.ts';
 import { deleteTask, focusTaskRowAfterDelete } from '../task-actions.ts';
 import { renderTasks } from '../views/tasks.ts';
+import type { HousekeepingTask } from '../types.ts';
 
-export function openTaskEditModal(task, content) {
+export function openTaskEditModal(task: HousekeepingTask, content: HTMLElement) {
   if (readOnly()) return;
   openModal({
     title: t('housekeeping.editTask'),
@@ -34,7 +36,7 @@ export function openTaskEditModal(task, content) {
         <div class="housekeeping-field">
           <span id="housekeeping-edit-frequency-label">${esc(t('housekeeping.taskFrequency'))}${REQUIRED_MARK}</span>
           ${intervalSentenceHtml({
-            key: 'common.everyNDays', labelledBy: 'housekeeping-edit-frequency-label', count: task.frequency_days,
+            key: 'common.everyNDays', labelledBy: 'housekeeping-edit-frequency-label', count: task.frequency_days!,
             countHtml: `<input name="frequency_days" required inputmode="numeric" type="number" min="1" step="1" value="${esc(task.frequency_days)}" aria-label="${esc(t('housekeeping.taskFrequency'))}">`,
           })}
         </div>
@@ -48,14 +50,14 @@ export function openTaskEditModal(task, content) {
         </div>
       </form>
     `,
-    onSave: (panel) => {
+    onSave: (panel: HTMLElement) => {
       // LOESCHEN STEHT HIER, nicht mehr in der Zeile (taskRowHtml()): der eine
       // feste Ort am Desktop und der Tastaturweg. Der Dialog schliesst zuerst,
       // dann laeuft das widerrufbare Loeschen - der Toast traegt den Rueckweg.
       panel.querySelector('[data-delete-task]')?.addEventListener('click', () => {
         if (readOnly()) return;
         const edits = [...(content?.querySelectorAll?.('[data-edit-task]') ?? [])];
-        const index = Math.max(0, edits.findIndex((el) => el.dataset.editTask === String(task.id)));
+        const index = Math.max(0, edits.findIndex((el) => (el as HTMLElement).dataset.editTask === String(task.id)));
         closeModal({ force: true });
         // Die Zeile, von der der Dialog kam, gibt es nicht mehr: der Fokus
         // faellt auf den Nachbarn statt auf <body>. ERST NACH DEM NEUZEICHNEN:
@@ -64,15 +66,15 @@ export function openTaskEditModal(task, content) {
         // und tat nichts - und das Neuzeichnen liess ihn dann fallen.
         deleteTask(task, content, () => focusTaskRowAfterDelete(content, task.id, index));
       });
-      panel.querySelector('#housekeeping-task-edit-form')?.addEventListener('submit', async (event) => {
+      panel.querySelector<HTMLFormElement>('#housekeeping-task-edit-form')?.addEventListener('submit', async (event) => {
         event.preventDefault();
         // Der Dialog kann vor einem Rechtewechsel aufgegangen sein: dann
         // unterbleibt der Schreibvorgang, statt am 403 zu enden.
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
         // Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
-        const fields = event.currentTarget.elements;
+        if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
+        const fields = (event.currentTarget as HTMLFormElement).elements as HTMLFormControlsCollection & Record<string, HTMLInputElement>;
         const frequencyDays = Number(fields.frequency_days.value);
         if (!fields.name.value.trim() || !fields.area.value.trim() || !Number.isInteger(frequencyDays) || frequencyDays < 1) return;
         const modalContext = captureModalContext();
@@ -82,7 +84,7 @@ export function openTaskEditModal(task, content) {
             area: fields.area.value.trim(),
             frequency_days: frequencyDays,
           });
-          window.yuvomi?.showToast(t('housekeeping.taskUpdatedToast'), 'success');
+          showToast(t('housekeeping.taskUpdatedToast'), 'success');
           await reloadAfterSave(() => loadData());
           closeModal({ force: true, context: modalContext });
           renderTasks(content);

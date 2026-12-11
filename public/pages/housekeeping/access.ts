@@ -111,9 +111,9 @@ const LATCHED_CONTROLS = 'button, input, select, textarea, form, [role="button"]
  * selbst liegen ausserhalb der Seite; sie fragen in ihrem Einstieg und beim
  * Absenden.
  */
-export function readOnlyLatch(event) {
+export function readOnlyLatch(event: Event) {
   if (!readOnly()) return;
-  const target = event.target;
+  const target = event.target as Element | null;
   if (typeof target?.closest !== 'function') return;
   const control = target.closest(LATCHED_CONTROLS);
   if (!control || control.matches(READ_SAFE_CONTROLS)) return;

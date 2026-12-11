@@ -9,6 +9,7 @@ import { esc } from '/utils/html.js';
 import { initials } from '/utils/initials.js';
 import { openModal } from '/components/modal.js';
 import { amountsHidden, money, scheduleLabel } from '../common.ts';
+import type { HousekeepingWorker } from '../types.ts';
 
 /**
  * Das Profil einer Person bei `housekeeping: read`: Leseansicht, sonst nichts
@@ -26,11 +27,11 @@ import { amountsHidden, money, scheduleLabel } from '../common.ts';
  * nicht gibt. Die beiden Farben stehen als Farbfeld MIT ihrem Wert, damit die
  * Auskunft nicht allein an der Farbe haengt.
  */
-export function openStaffReadModal(worker) {
+export function openStaffReadModal(worker: HousekeepingWorker) {
   const hourly = worker.rate_type === 'hourly';
-  const row = (labelKey, valueHtml) => `
+  const row = (labelKey: string, valueHtml: string) => `
           <div><dt>${esc(t(labelKey))}</dt><dd>${valueHtml}</dd></div>`;
-  const swatch = (color) => `<span class="housekeeping-swatch" style="--swatch:${esc(color)}" aria-hidden="true"></span>${esc(color)}`;
+  const swatch = (color: string) => `<span class="housekeeping-swatch" style="--swatch:${esc(color)}" aria-hidden="true"></span>${esc(color)}`;
   openModal({
     title: t('housekeeping.profileTitle'),
     size: 'md',
@@ -48,7 +49,7 @@ export function openStaffReadModal(worker) {
           ${worker.username ? row('housekeeping.workerUsername', esc(worker.username)) : ''}
           ${worker.phone ? row('housekeeping.workerPhone', esc(worker.phone)) : ''}
           ${worker.email ? row('housekeeping.workerEmail', esc(worker.email)) : ''}
-          ${worker.birth_date ? row('housekeeping.workerBirthDate', esc(birthDateText(worker.birth_date, worker.birth_year_unknown))) : ''}
+          ${worker.birth_date ? row('housekeeping.workerBirthDate', esc(birthDateText(worker.birth_date, worker.birth_year_unknown as boolean | number))) : ''}
           ${amountsHidden(worker.daily_rate) ? '' : `${row('housekeeping.rateType', esc(t(hourly ? 'housekeeping.rateHourly' : 'housekeeping.rateDaily')))}
           ${hourly
     ? row('housekeeping.hourlyRate', esc(money(worker.hourly_rate)))

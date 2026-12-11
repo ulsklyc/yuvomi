@@ -8,19 +8,20 @@ import { t } from '/i18n.js';
 import { offerUndo } from '/utils/ux.js';
 import { todayKey } from '/shared/date.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { state, housekeepingHooks } from './state.ts';
 import { dayTimeZone, visitTextPayload } from './common.ts';
 import { readOnly } from './access.ts';
 import { loadData, reportWriteError } from './data.ts';
 
-export async function toggleSession(container, workerId) {
+export async function toggleSession(container: HTMLElement, workerId: string | number | undefined) {
   if (readOnly()) return;
   const worker = state.workers.find((item) => String(item.id) === String(workerId));
   // `current_session` ist die noch offene Sitzung. `today_session` traegt auch
   // eine abgeschlossene und haette hier ein zweites Auschecken ausgeloest.
   const current = worker?.current_session;
   if (!state.workers.length) {
-    window.yuvomi?.showToast(t('housekeeping.checkInDisabled'), 'warning');
+    showToast(t('housekeeping.checkInDisabled'), 'warning');
     return;
   }
   if (!worker) return;
@@ -46,7 +47,7 @@ export async function toggleSession(container, workerId) {
           await reloadAfterSave(() => loadData());
           housekeepingHooks.renderCurrentTab(container);
         },
-        onError: (err) => { reportWriteError(err); },
+        onError: (err: unknown) => { reportWriteError(err); },
       });
       await pending;
     } else {
@@ -59,7 +60,7 @@ export async function toggleSession(container, workerId) {
       });
       // Dieselbe Form wie das Auschecken (D6, "<Objekt> <Verb>"), vorher
       // "Check-in gespeichert." - ein drittes Wort fuer dieselbe Handlung.
-      window.yuvomi?.showToast(t('housekeeping.checkedInNamed', { name: worker.display_name }), 'success');
+      showToast(t('housekeeping.checkedInNamed', { name: worker.display_name }), 'success');
       await pending;
     }
     await reloadAfterSave(() => loadData());

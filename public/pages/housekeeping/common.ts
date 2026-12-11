@@ -10,10 +10,11 @@ import { canSeeHousekeepingAmounts } from '/permissions.js';
 import { todayKey } from '/shared/date.js';
 import { displayTimeZone } from '/shared/timezone.js';
 import { state } from './state.ts';
+import type { HousekeepingVisit, HousekeepingWorker, TaskTemplate } from './types.ts';
 
 // "2026-07" ist ein API-Schlüssel, kein Anzeigetext: Leser bekommen den
 // lokalisierten Monatsnamen (Audit A2-23).
-export function formatMonthLabel(ym, opts = { month: 'long', year: 'numeric' }) {
+export function formatMonthLabel(ym: string, opts: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' }) {
   if (!/^\d{4}-\d{2}$/.test(String(ym || ''))) return String(ym || '');
   return new Intl.DateTimeFormat(getLocale(), opts).format(new Date(`${ym}-01T00:00:00`));
 }
@@ -40,18 +41,18 @@ export function localDayParams() {
  * `housekeeping_view_amounts`). Die Seite fragt BEIDES: das Recht aus
  * /auth/me und die Antwort selbst - eine `null` darf nie als „0,00 €" stehen.
  */
-export function amountsHidden(value) {
+export function amountsHidden(value: unknown) {
   return !canSeeHousekeepingAmounts() || value === null;
 }
 
 /** Von-bis eines Besuchs - die Auskunft, die ohne Betraege bleibt. */
-export function visitTimeText(visit) {
+export function visitTimeText(visit: HousekeepingVisit) {
   if (!visit?.check_in) return '';
   // "08:30 - 15:53" wie jede Spanne der App (R23, D11), nicht "08:30-15:53".
   return timeSpanText(visit.check_in, visit.check_out, { suffix: false });
 }
 
-export function money(value) {
+export function money(value: number | null | undefined) {
   return getNumberFormat({ style: 'currency', currency: state.currency }).format(Number(value || 0));
 }
 
@@ -65,35 +66,35 @@ export function money(value) {
  * steht im Namen der Spalte und im Titel der Spur (beide aus money()), in
  * "Offene Zahlungen", in den Besuchen und im Bericht.
  */
-export function chartMoney(value) {
+export function chartMoney(value: number) {
   return getNumberFormat({
     style: 'currency', currency: state.currency, minimumFractionDigits: 0, maximumFractionDigits: 0,
   }).format(Number(value || 0));
 }
 
-export function urgencyLabel(status) {
+export function urgencyLabel(status: string | null | undefined) {
   if (status === 'overdue') return t('housekeeping.overdue');
   if (status === 'today') return t('housekeeping.dueToday');
   return t('housekeeping.ok');
 }
 
-export function scheduleLabel(value) {
-  const map = {
+export function scheduleLabel(value: string | null | undefined) {
+  const map: Record<string, string> = {
     daily: t('housekeeping.scheduleDaily'),
     twice_monthly: t('housekeeping.scheduleTwiceMonthly'),
     monthly: t('housekeeping.scheduleMonthly'),
   };
-  return map[value] || map.monthly;
+  return map[String(value)] || map.monthly;
 }
 
-export function templateLabel(template, field) {
-  if (!template?.key) return template?.[field] || '';
+export function templateLabel(template: TaskTemplate | null | undefined, field: string): string {
+  if (!template?.key) return (template?.[field] as string | undefined) || '';
   const key = `housekeeping.taskTemplateData.${template.key}.${field}`;
   const translated = t(key);
-  return translated === key ? template[field] : translated;
+  return translated === key ? (template[field] as string) : translated;
 }
 
-export function visitTextPayload(worker, dateValue, dailyRate, extras) {
+export function visitTextPayload(worker: HousekeepingWorker | null | undefined, dateValue: string | null | undefined, dailyRate: number | null | undefined, extras: number | null | undefined) {
   const visitDate = dateValue || todayKey();
   const total = Number(dailyRate || 0) + Number(extras || 0);
   const name = worker?.display_name || t('housekeeping.unnamedWorker');
@@ -107,10 +108,10 @@ export function visitTextPayload(worker, dateValue, dailyRate, extras) {
   };
 }
 
-export function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
+export function readFileAsDataUrl(file: Blob): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onload = () => resolve(reader.result as string);
     reader.onerror = () => reject(new Error(t('documents.fileReadError')));
     reader.readAsDataURL(file);
   });
@@ -141,7 +142,7 @@ export const AREA_LIST_ID = 'housekeeping-area-options';
 
 export function knownAreas() {
   const seen = new Map();
-  const add = (raw) => {
+  const add = (raw: unknown) => {
     const area = String(raw ?? '').trim();
     if (area && !seen.has(area.toLocaleLowerCase())) seen.set(area.toLocaleLowerCase(), area);
   };
@@ -164,7 +165,7 @@ export function currentMonthKey() {
   return state.currentMonth || todayKey().slice(0, 7);
 }
 
-export function shiftMonth(ym, dir) {
+export function shiftMonth(ym: string, dir: number) {
   const [year, monthIndex] = ym.split('-').map(Number);
   const d = new Date(year, monthIndex - 1 + dir, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;

@@ -14,20 +14,22 @@ import { amountInputAttrs, amountFieldError } from '/utils/amount-field.js';
 import { USER_COLOR_DEFAULT } from '/utils/color.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { mayManageWorkers } from '../access.ts';
 import { loadData, reportWriteError } from '../data.ts';
 import { openStaffReadModal } from './staff-read.ts';
 import { renderStaff } from '../views/staff.ts';
+import type { HousekeepingWorker } from '../types.ts';
 
-export function openStaffModal(worker, content, options = {}) {
+export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLElement | null, options: { afterSave?: () => unknown } = {}) {
   // Der Riegel steht VOR jeder Vorbereitung: der Anlegeweg entfaellt ganz, eine
   // bestehende Person geht als Leseansicht auf (wie `openNoteModal()`).
   if (!mayManageWorkers()) {
     if (worker) openStaffReadModal(worker);
     return;
   }
-  const item = worker || {};
+  const item: Partial<HousekeepingWorker> = worker || {};
   state.workerAvatar = item.avatar_data ?? null;
   openModal({
     title: item.id ? t('housekeeping.editWorker') : t('housekeeping.addWorker'),
@@ -127,20 +129,20 @@ export function openStaffModal(worker, content, options = {}) {
         </div>
       </form>
     `,
-    onSave: (panel) => {
+    onSave: (panel: HTMLElement) => {
       wireColorPicker(panel);
       // Geburtstag ohne Jahr wie im Geburtstags-Editor (#2095).
       const workerBirthField = panel.querySelector('#housekeeping-worker-birth-date')
         ? wireBirthDateField(panel, 'housekeeping-worker-birth-date')
         : null;
-      panel.querySelector('#housekeeping-worker-form')?.addEventListener('submit', async (event) => {
+      panel.querySelector<HTMLFormElement>('#housekeeping-worker-form')?.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (!mayManageWorkers()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
         // Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
-        const form = event.currentTarget;
-        const fields = form.elements;
+        if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
+        const form = event.currentTarget as HTMLFormElement;
+        const fields = form.elements as HTMLFormControlsCollection & Record<string, HTMLInputElement>;
         // Der Satz als TEXT (D1): "1.200" unter de ist abgewiesen und am Feld
         // benannt, nie still 1,2. Ein Bestandssatz neben dem Raster bleibt
         // unangetastet speicherbar, ein neu eingegebener Wert nicht.
@@ -159,7 +161,7 @@ export function openStaffModal(worker, content, options = {}) {
         ])) return;
         const workerBirth = workerBirthField?.read() ?? { date: null, yearUnknown: false, complete: true };
         if (workerBirth.yearUnknown && !workerBirth.complete) {
-          window.yuvomi?.showToast(t('birthdays.yearlessIncomplete'), 'warning');
+          showToast(t('birthdays.yearlessIncomplete'), 'warning');
           return;
         }
         const modalContext = captureModalContext();
@@ -184,11 +186,11 @@ export function openStaffModal(worker, content, options = {}) {
           });
           // Eine neue Kraft kann ein Modul mitlesen: `othersCanRead` neu holen.
           await auth.me().catch(() => {});
-          window.yuvomi?.showToast(t('housekeeping.workerSavedToast'), 'success');
+          showToast(t('housekeeping.workerSavedToast'), 'success');
           await reloadAfterSave(() => loadData());
           closeModal({ force: true, context: modalContext });
           if (typeof options.afterSave === 'function') options.afterSave();
-          else renderStaff(content);
+          else renderStaff(content!);
         } catch (err) {
           await reportWriteError(err);
         }
@@ -196,12 +198,12 @@ export function openStaffModal(worker, content, options = {}) {
     },
   });
 
-  const panel = document.querySelector('.modal-panel');
+  const panel = document.querySelector<HTMLElement>('.modal-panel');
 
   // Wire rate_type toggle to show/hide daily/hourly rate fields
-  const rateTypeSelect = panel?.querySelector('[name="rate_type"]');
-  const dailyRateField = panel?.querySelector('#housekeeping-field-daily-rate');
-  const hourlyRateField = panel?.querySelector('#housekeeping-field-hourly-rate');
+  const rateTypeSelect = panel?.querySelector<HTMLSelectElement>('[name="rate_type"]');
+  const dailyRateField = panel?.querySelector<HTMLElement>('#housekeeping-field-daily-rate');
+  const hourlyRateField = panel?.querySelector<HTMLElement>('#housekeeping-field-hourly-rate');
   function updateRateFields() {
     const isHourly = rateTypeSelect?.value === 'hourly';
     if (dailyRateField) dailyRateField.hidden = isHourly;
@@ -212,8 +214,8 @@ export function openStaffModal(worker, content, options = {}) {
     // irgendwo etwas zu sehen war - der Absenden-Knopf tat schlicht nichts.
     // `disabled` nimmt das Feld aus der Prüfung; sein Wert bleibt lesbar, und
     // der Speicherpfad liest ihn direkt über form.elements, nicht über FormData.
-    const dailyInput = dailyRateField?.querySelector('input');
-    const hourlyInput = hourlyRateField?.querySelector('input');
+    const dailyInput = dailyRateField?.querySelector<HTMLInputElement>('input');
+    const hourlyInput = hourlyRateField?.querySelector<HTMLInputElement>('input');
     if (dailyInput) dailyInput.disabled = isHourly;
     if (hourlyInput) hourlyInput.disabled = !isHourly;
   }
@@ -222,33 +224,33 @@ export function openStaffModal(worker, content, options = {}) {
   // ohne diesen Aufruf bliebe das inaktive Feld von Anfang an in der Prüfung.
   updateRateFields();
 
-  const avatarFile = panel?.querySelector('#housekeeping-avatar-file');
-  const avatarButton = panel?.querySelector('#housekeeping-avatar-btn');
+  const avatarFile = panel?.querySelector<HTMLInputElement>('#housekeeping-avatar-file');
+  const avatarButton = panel?.querySelector<HTMLButtonElement>('#housekeeping-avatar-btn');
   avatarButton?.addEventListener('click', () => avatarFile?.click());
   avatarFile?.addEventListener('change', async () => {
-    const file = avatarFile.files?.[0];
+    const file = avatarFile!.files?.[0];
     if (!file) return;
     // Das Feld ist ein Transportmittel, kein Zustand - sofort leeren, wie
     // beim Kachelbild (`quick-links-manager.js`). Bleibt der Dateiname
     // stehen, feuert `change` beim nächsten Griff zu DERSELBEN Datei nicht
     // mehr, und „nochmal anders zuschneiden" täte gar nichts.
-    avatarFile.value = '';
-    let ImageProblemType = null;
+    avatarFile!.value = '';
+    let ImageProblemType: typeof import('/utils/avatar-crop.js').ImageProblem | null = null;
     try {
       const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
       ImageProblemType = ImageProblem;
       const cropped = await pickCroppedImage(file);
       if (cropped === undefined) return; // abgebrochen: bisheriges Bild bleibt
       state.workerAvatar = cropped;
-      avatarButton.replaceChildren();
-      avatarButton.insertAdjacentHTML('beforeend', `<img src="${esc(state.workerAvatar)}" alt="">`);
+      avatarButton!.replaceChildren();
+      avatarButton!.insertAdjacentHTML('beforeend', `<img src="${esc(state.workerAvatar)}" alt="">`);
     } catch (err) {
       // Vorher verschwand hier JEDER Fehler in einem leeren `catch` - eine zu
       // große oder falsch getypte Datei sah aus wie ein Abbruch, und der
       // Reader warf ohnehin einen Error ohne Text. Jetzt gibt es eine Meldung:
       // die Pruefung des Bildes sagt ihren Satz, jeder andere Wurf den
       // allgemeinen, nie seinen eigenen, unuebersetzten Text (#1909).
-      window.yuvomi?.showToast(
+      showToast(
         ImageProblemType && err instanceof ImageProblemType ? err.sentence : t('common.errorGeneric'),
         'danger',
       );

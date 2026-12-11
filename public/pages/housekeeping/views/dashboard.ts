@@ -15,6 +15,7 @@ import { mayManageWorkers, readOnly } from '../access.ts';
 import { loadData } from '../data.ts';
 import { toggleSession } from '../session-actions.ts';
 import { visitRowHtml, wireVisitRows } from './visit-row.ts';
+import type { HousekeepingDashboard } from '../types.ts';
 
 /**
  * Der Check-Knopf einer Person bei `housekeeping: read` - die Antwort folgt dem
@@ -36,7 +37,7 @@ import { visitRowHtml, wireVisitRows } from './visit-row.ts';
  * die denselben Zustand aus derselben offenen Sitzung liest - ein Zustand, ein
  * Satz, in allen Sprachen schon uebersetzt.
  */
-function presenceSignHtml(checkedIn) {
+function presenceSignHtml(checkedIn: boolean) {
   if (!checkedIn) return '';
   const label = t('dashboard.housekeepingPresent');
   return `
@@ -111,9 +112,9 @@ export function renderWorkerSummary() {
   `;
 }
 
-export function renderDashboard(content) {
+export function renderDashboard(content: HTMLElement) {
   content.replaceChildren();
-  const data = state.dashboard || {};
+  const data: HousekeepingDashboard = state.dashboard || {};
   if (!state.workers.length) {
     content.insertAdjacentHTML('beforeend', renderWorkerSummary());
     content.querySelector('#housekeeping-create-profile')?.addEventListener('click', () => {
@@ -194,7 +195,7 @@ export function renderDashboard(content) {
     flows: [
       (data.pending_tasks ?? 0) > 0 ? { label: t('housekeeping.pendingChores'), amount: String(data.pending_tasks) } : null,
       (data.finished_tasks_this_month ?? 0) > 0 ? { label: t('housekeeping.finishedChores'), amount: String(data.finished_tasks_this_month) } : null,
-    ],
+    ] as { label: string; amount: string }[],
   })}
     <!-- DIE LISTE VOR DEM DIAGRAMM (R10 L10, A3 P2-10): mobil begannen die
          letzten Besuche bei y=760 von 844, hinter Personal, Kennzahlen und dem
@@ -250,13 +251,13 @@ export function renderDashboard(content) {
   `);
   if (window.lucide) window.lucide.createIcons({ el: content });
   content.querySelector('[data-show-reports]')?.addEventListener('click', () => {
-    (content.closest('.housekeeping-page') || document).querySelector('.housekeeping-tab[data-tab-id="reports"]')?.click();
+    (content.closest<HTMLElement>('.housekeeping-page') || document).querySelector<HTMLElement>('.housekeeping-tab[data-tab-id="reports"]')?.click();
   });
   // `if (!readOnly())` statt `return`: die lesende Verdrahtung (Bericht
   // oeffnen) steht dahinter und muss bleiben - dieselbe Form wie in health.js.
   if (!readOnly()) {
-    content.querySelectorAll('[data-worker-check]').forEach((btn) => {
-      btn.addEventListener('click', () => toggleSession(document.querySelector('.page-transition') || document.body, btn.dataset.workerCheck));
+    content.querySelectorAll<HTMLElement>('[data-worker-check]').forEach((btn) => {
+      btn.addEventListener('click', () => toggleSession(document.querySelector<HTMLElement>('.page-transition') || document.body, btn.dataset.workerCheck));
     });
   }
   wireVisitRows(content, state.recentVisits || [], async () => {

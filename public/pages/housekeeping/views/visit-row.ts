@@ -12,6 +12,7 @@ import { housekeepingHooks } from '../state.ts';
 import { amountsHidden, visitTimeText, money } from '../common.ts';
 import { readOnly } from '../access.ts';
 import { payVisit, deleteVisitWithUndo } from '../visit-actions.ts';
+import type { HousekeepingVisit } from '../types.ts';
 
 /**
  * DIE EINE BESUCHSZEILE (Re-Critique 2026-09-27, A3 P2-4 / R10 L10; R18/D6
@@ -38,7 +39,7 @@ import { payVisit, deleteVisitWithUndo } from '../visit-actions.ts';
  * @param {{ dateText: string, visitDate?: string, showWorker?: boolean,
  *           paymentText?: string, className?: string }} opts
  */
-export function visitRowHtml(visit, { dateText, visitDate = dateText, showWorker = true, paymentText, className = '' } = {}) {
+export function visitRowHtml(visit: HousekeepingVisit, { dateText, visitDate = dateText, showWorker = true, paymentText, className = '' }: { dateText?: string; visitDate?: string; showWorker?: boolean; paymentText?: string; className?: string } = {}) {
   // Ohne Betragsrecht (R20) nennt die Zeile die Zeit statt Betrag und Zahlstatus.
   const hidden = amountsHidden(visit.total_amount);
   // OFFEN IST EIN ETIKETT, BEZAHLEN DIE HANDLUNG DER ZEILE (Critique R24,
@@ -70,7 +71,7 @@ export function visitRowHtml(visit, { dateText, visitDate = dateText, showWorker
 }
 
 /** Der Mehr-Knopf einer Besuchszeile - leer, wo der Server nichts zugesteht. */
-export function visitMenuHtml(visit, visitDate) {
+export function visitMenuHtml(visit: HousekeepingVisit, visitDate: string | undefined) {
   if (readOnly()) return '';
   const id = esc(visit.id);
   return rowMenuHtml({
@@ -96,10 +97,10 @@ export function visitMenuHtml(visit, visitDate) {
  * Verdrahtet die Besuchszeilen einer Liste - in allen drei Reitern derselbe
  * Satz Wege. `refresh` laedt nach und zeichnet den Reiter neu.
  */
-export function wireVisitRows(content, visits, refresh, { onEdit } = {}) {
+export function wireVisitRows(content: HTMLElement, visits: HousekeepingVisit[], refresh: () => unknown, { onEdit }: { onEdit?: (visit: HousekeepingVisit) => void } = {}) {
   installPopoverMenus(content);
-  const find = (id) => visits.find((item) => String(item.id) === String(id));
-  content.querySelectorAll('[data-open-visit]').forEach((btn) => {
+  const find = (id: string | undefined) => visits.find((item) => String(item.id) === String(id));
+  content.querySelectorAll<HTMLElement>('[data-open-visit]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const visit = find(btn.dataset.openVisit);
       if (visit) housekeepingHooks.openVisitReportModal(visit, null, { onRefresh: () => { if (content.isConnected) return refresh(); } });
@@ -107,7 +108,7 @@ export function wireVisitRows(content, visits, refresh, { onEdit } = {}) {
   });
   // Alles darunter schreibt; bei `read` haengt es gar nicht erst.
   if (readOnly()) return;
-  content.querySelectorAll('[data-edit-visit]').forEach((btn) => {
+  content.querySelectorAll<HTMLElement>('[data-edit-visit]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const visit = find(btn.dataset.editVisit);
       if (!visit) return;
@@ -115,13 +116,13 @@ export function wireVisitRows(content, visits, refresh, { onEdit } = {}) {
       else housekeepingHooks.openVisitEditModal(visit, content);
     });
   });
-  content.querySelectorAll('[data-pay-visit]').forEach((btn) => {
+  content.querySelectorAll<HTMLElement>('[data-pay-visit]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const visit = find(btn.dataset.payVisit);
       if (visit) payVisit(visit, refresh);
     });
   });
-  content.querySelectorAll('[data-delete-visit]').forEach((btn) => {
+  content.querySelectorAll<HTMLElement>('[data-delete-visit]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const visit = find(btn.dataset.deleteVisit);
       if (visit) deleteVisitWithUndo(content, visit, refresh);
@@ -134,7 +135,7 @@ export function wireVisitRows(content, visits, refresh, { onEdit } = {}) {
  * Bei `housekeeping: read` ist „nur durch einen Admin" nicht der Grund: dort
  * fehlen die Knoepfe an JEDEM Besuch, bezahlt oder nicht. Die Zeile nennt dann
  * nur den Zahlstatus. */
-export function visitPaymentMeta(visit) {
+export function visitPaymentMeta(visit: HousekeepingVisit) {
   if (!visit.paid_at) return t('housekeeping.paymentPending');
   if (visit.can_edit || readOnly()) return t('housekeeping.paymentPaid');
   return `${t('housekeeping.paymentPaid')} · ${t('housekeeping.settledAdminOnly')}`;
@@ -147,7 +148,7 @@ export function visitPaymentMeta(visit) {
  * nach Stunden und der Beleg. Beides steht jetzt auch hier, in der Form, die der
  * Dialog ihm gibt: nach Stunden die Minuten und der daraus berechnete Betrag,
  * sonst der Tagessatz. */
-export function visitWorkDetailsHtml(visit) {
+export function visitWorkDetailsHtml(visit: HousekeepingVisit) {
   if (amountsHidden(visit.daily_rate)) {
     return visit.rate_type === 'hourly' && visit.minutes_worked != null
       ? `
@@ -167,7 +168,7 @@ export function visitWorkDetailsHtml(visit) {
  * Stufe wie im Einsatz-Dialog (`receiptFieldHtml()`): bei `documents: none`
  * antwortet schon das Lesen mit 403, dort steht er nicht. Gesetzt heisst
  * sichtbar, ein Besuch ohne Beleg hat keine Zeile dafuer. */
-export function visitReceiptDetailHtml(visit) {
+export function visitReceiptDetailHtml(visit: HousekeepingVisit) {
   if (pathAccess('/documents') === 'none') return '';
   if (receiptHiddenFromViewer(visit)) {
     return `
@@ -186,6 +187,6 @@ export function visitReceiptDetailHtml(visit) {
  * Speichern schickt `null`, was dort "behalten" heisst. Gefragt wird nach der
  * Server-Regel, der maskierten ID - nicht nach dem Namen: ein Besuch mit
  * sichtbarer ID ohne Namensfeld oder mit leerem Namen gehoert dem Betrachter. */
-export function receiptHiddenFromViewer(visit) {
+export function receiptHiddenFromViewer(visit: HousekeepingVisit) {
   return Boolean(visit.has_receipt) && visit.receipt_document_id == null;
 }

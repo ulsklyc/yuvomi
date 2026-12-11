@@ -4407,7 +4407,7 @@ test('Gesundheit hat keine Display-Ausnahme - der Server gibt keine her', () => 
 // Die Modulregel nimmt hier also niemandem etwas weg, was der Server ihm gaebe.
 // =========================================================================
 
-const { __test: hk } = await import('../public/pages/housekeeping/index.ts');
+const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
 
 const HK_CSS = readFileSync(new URL('../public/styles/housekeeping.css', import.meta.url), 'utf8');
 const LAYOUT_CSS = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
@@ -5249,7 +5249,7 @@ const HK_CODE = pageSource('housekeeping')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 test('READ_SAFE_CONTROLS ist eine Positivliste und enthaelt nur lesende Bedienelemente', () => {
-  const erlaubt = hk.READ_SAFE_CONTROLS.split(',').map((s) => s.trim()).sort();
+  const erlaubt = hk.READ_SAFE_CONTROLS.split(',').map((/** @type {string} */ s) => s.trim()).sort();
   assert.deepEqual(erlaubt, [
     '#housekeeping-report-current', '#housekeeping-report-next', '#housekeeping-report-prev',
     '#housekeeping-staff-month', '.housekeeping-staff-row__select', '.housekeeping-tab',

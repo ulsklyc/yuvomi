@@ -15,10 +15,11 @@ import { payVisit, unpayVisit } from '../visit-actions.ts';
 import { visitWorkDetailsHtml, visitReceiptDetailHtml } from '../views/visit-row.ts';
 import { renderReports } from '../views/reports.ts';
 import { openVisitEditModal } from './visit-edit.ts';
+import type { HousekeepingVisit } from '../types.ts';
 
 /* `onRefresh` rendert die Ansicht neu, aus der der Bericht geoeffnet wurde (Uebersicht,
  * Personal, Deep-Link). Ohne ihn ist es der Berichte-Tab in `content`. */
-export function openVisitReportModal(visit, content = null, { onRefresh = null } = {}) {
+export function openVisitReportModal(visit: HousekeepingVisit, content: HTMLElement | null = null, { onRefresh = null }: { onRefresh?: (() => unknown) | null } = {}) {
   const paid = !!visit.paid_at;
   // Die Ruecknahme bietet nur an, wem der Server sie zugesteht
   // (`can_mark_unpaid`, #1136) - die Admin-Regel wird hier nicht nachgebaut.
@@ -77,7 +78,7 @@ export function openVisitReportModal(visit, content = null, { onRefresh = null }
         </div>` : ''}
       </div>
     `,
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       panel.querySelector('#visit-report-edit')?.addEventListener('click', () => {
         closeModal({ force: true });
         openVisitEditModal(visit, content, {

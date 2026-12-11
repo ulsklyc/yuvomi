@@ -7,10 +7,12 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { todayKey } from '/shared/date.js';
 import { errorSentence, loadErrorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { state, housekeepingState, housekeepingHooks } from './state.ts';
 import { localDayParams } from './common.ts';
+import type { HousekeepingTask, VisitReport } from './types.ts';
 
-export async function loadStaffVisits(workerId = state.selectedStaffId, monthValue = state.staffLogMonth) {
+export async function loadStaffVisits(workerId: number | string | null = state.selectedStaffId, monthValue: string = state.staffLogMonth) {
   if (!workerId) {
     state.staffVisits = [];
     return;
@@ -42,7 +44,7 @@ export async function loadData() {
   ]);
   if (loadSeq !== housekeepingState.loadDataSeq) return;
   state.dashboard = dashboard.data;
-  state.tasks = (tasks.data || []).filter((it) => !housekeepingState.pendingTaskDeletes.has(String(it.id)));
+  state.tasks = (tasks.data || []).filter((it: HousekeepingTask) => !housekeepingState.pendingTaskDeletes.has(String(it.id)));
   const currentReport = current.data || { visits: [], totals: {} };
   state.currentMonth = currentReport.month || todayKey().slice(0, 7);
   // Die Uebersicht zeigt die juengsten Besuche, egal welchen Monat der
@@ -77,7 +79,7 @@ export async function loadData() {
  * Seite frisch - sonst stuende der alte Stand weiter da und scheiterte beim
  * naechsten Versuch genauso. Ein offener Dialog bleibt mit seiner Eingabe. */
 /** Loeschen, das schon erledigt ist, ist kein Fehler: `reason` nennt, was hier geloescht werden sollte. */
-export async function deleteUnlessGone(path, reason, options) {
+export async function deleteUnlessGone(path: string, reason: string, options?: { keepalive?: boolean }) {
   try {
     await api.delete(path, options);
   } catch (err) {
@@ -85,9 +87,9 @@ export async function deleteUnlessGone(path, reason, options) {
   }
 }
 
-export async function reportWriteError(err) {
-  window.yuvomi?.showToast(errorSentence(err), 'danger');
-  if (!isGone(err) && err?.data?.reason !== 'housekeeping_already_checked_in') return;
+export async function reportWriteError(err: unknown) {
+  showToast(errorSentence(err), 'danger');
+  if (!isGone(err) && (err as { data?: { reason?: string } } | null)?.data?.reason !== 'housekeeping_already_checked_in') return;
   try {
     await loadData();
     if (state.selectedStaffId) await loadStaffVisits();
@@ -97,15 +99,15 @@ export async function reportWriteError(err) {
 
 /* Ein Ladefehler nach dem ersten Aufbau (Monat wechseln, Person waehlen): der
  * Satz zur Ursache, sonst der Ladesatz der Seite - nie der Text des Servers. */
-export function reportLoadError(err) {
-  window.yuvomi?.showToast(loadErrorSentence(err) ?? t('housekeeping.loadError'), 'danger');
+export function reportLoadError(err: unknown) {
+  showToast(loadErrorSentence(err) ?? t('housekeeping.loadError'), 'danger');
 }
 
-export function reportVisitsPath(monthValue) {
+export function reportVisitsPath(monthValue: string) {
   return `/housekeeping/visits?month=${encodeURIComponent(monthValue)}`;
 }
 
-export function applyVisitReport(data) {
+export function applyVisitReport(data: VisitReport | null | undefined) {
   state.visitReport = data || { visits: [], totals: {} };
   state.reports = state.visitReport.visits || [];
 }
