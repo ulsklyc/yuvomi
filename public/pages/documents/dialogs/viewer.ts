@@ -2,9 +2,12 @@
  * Part of the documents page; the entry and the order of the layers: documents/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
+import { directive } from 'lit-html/directive.js';
 import { openModal as openSharedModal, lastInputWasKeyboard } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign, ElementAttributes, type Markup } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 import { previewKind } from '/utils/document-preview.js';
 import { fileShareSupport } from '/utils/web-share.js';
 import { rowActionHtml } from '/utils/row-action.js';
@@ -18,7 +21,7 @@ import { docState, docHooks, state } from '../state.ts';
 import { mayManage } from '../access.ts';
 import { categoryLabels, CATEGORY_ICONS, formatFileSize, SHARE_NOTE_KEYS } from '../common.ts';
 import { renderPdfPages } from './viewer-pdf.ts';
-import { expiryViewerHtml, subjectMetaHtml } from '../views/card.ts';
+import { expiryViewerMarkup, subjectMetaMarkup } from '../views/card.ts';
 import { filteredDocuments } from '../views/list.ts';
 import type { FamilyDocument } from '../types.ts';
 import { showToast } from '/utils/toast-show.js';
@@ -39,8 +42,8 @@ import { showToast } from '/utils/toast-show.js';
  * Die Sichtbarkeit folgt derselben Haushaltsregel wie das Feld im Dialog
  * (hidesPrivacyControls): wo es dort nicht steht, steht es hier nicht.
  */
-export function viewerDetailsHtml(doc: FamilyDocument) {
-  if (mayManage(doc)) return '';
+export function viewerDetailsMarkup(doc: FamilyDocument): Markup {
+  if (mayManage(doc)) return nothing;
   const names = (doc.allowed_member_ids || [])
     .map((id: number) => [...(state.directory ?? []), ...state.members].find((person) => Number(person.id) === Number(id))?.display_name)
     .filter(Boolean);
@@ -59,10 +62,10 @@ export function viewerDetailsHtml(doc: FamilyDocument) {
     doc.status === 'archived'
       ? readRowHtml({ icon: 'archive', label: t('documents.statusLabel'), value: t('documents.statusArchived') })
       : '',
-  ].join('');
+  ].filter((row) => row.trim());
   // `.detail-view__rows` stellt den Abstand der geteilten Lesezeilen
   // (detail-view.css), wie in den Leseansichten von Geburtstagen und Einkauf.
-  return rows.trim() ? `<div class="document-viewer__details detail-view__rows">${rows}</div>` : '';
+  return rows.length ? html`<div class="document-viewer__details detail-view__rows">${rows.map((row) => foreign(row))}</div>` : nothing;
 }
 
 /**
@@ -173,10 +176,9 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
   // nimmt keinen neuen Fokus an - das braeuchte einen Rueckgabe-Weg in modal.js.
   if (listOpener?.isConnected && listOpener !== document.body) listOpener.focus();
 
-  openSharedModal({
-    title: doc.name,
-    size: 'xl',
-    content: `
+  // Die Vorlage entsteht beim Oeffnen, wie zuvor der String: Rechte und
+  // Seitenstand gelten von diesem Augenblick, nicht erst vom Zeichnen.
+  const view = html`
       <div class="document-viewer" id="document-viewer-root">
         <div class="document-viewer__meta">
           ${/* SCHMAL IST DER META-BLOCK EINE ZEILE, DIE AUFKLAPPT (R17 Schritt 5,
@@ -187,7 +189,7 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
                 daneben und ein Ablauf in Warnfarbe bleiben stehen. Ab 640px
                 ist er unsichtbar und alles steht da wie bisher
                 (documents.css). Der Hinweis selbst bleibt: SPEC.md (D#1014)
-                sagt ihn zu - er steht nur nicht mehr dauerhaft im Bild. */ ''}
+                sagt ihn zu - er steht nur nicht mehr dauerhaft im Bild. */ nothing}
           <button type="button" class="btn btn--ghost btn--sm document-viewer__info-toggle"
                   aria-expanded="false" aria-controls="document-viewer-root"
                   aria-label="${t('common.showDetails')}" title="${t('common.showDetails')}">
@@ -196,50 +198,50 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
             <i data-lucide="chevron-down" class="document-viewer__info-chevron" aria-hidden="true"></i>
           </button>
           <span class="document-viewer__category"><i data-lucide="${CATEGORY_ICONS[doc.category as keyof typeof CATEGORY_ICONS] || 'folder'}" aria-hidden="true"></i>${categoryLabel}</span>
-          ${doc.folder_name && !folderRepeatsCategory(doc.folder_name, categoryLabel) ? `<span><i data-lucide="folder" aria-hidden="true"></i>${esc(doc.folder_name)}</span>` : ''}
+          ${doc.folder_name && !folderRepeatsCategory(doc.folder_name, categoryLabel) ? html`<span><i data-lucide="folder" aria-hidden="true"></i>${doc.folder_name}</span>` : nothing}
           <span>${formatFileSize(doc.file_size)}</span>
-          ${expiryViewerHtml(doc)}
-          ${subjectMetaHtml(doc)}
+          ${expiryViewerMarkup(doc)}
+          ${subjectMetaMarkup(doc)}
           ${/* DAS PAAR STEHT ALS PAAR (R22, D11). Am Rand der Liste hielt eine
                 leere Luecke die Stelle des fehlenden Pfeils; mobil brach die
                 Leiste unter den Kategorie-Knopf, und dort stand "  >" allein
                 am Zeilenanfang - ein Pfeil ohne Gegenueber. Jetzt zeigt der
                 fehlende Pfeil sich gedimmt (Zeichen, kein Knopf), und das Paar
                 steht mobil in der Zeile der Kategorie, die Handlungen darunter.
-                Am Desktop bleibt es vor den Handlungen (documents.css). */ ''}
-          ${prevDoc || nextDoc ? `
+                Am Desktop bleibt es vor den Handlungen (documents.css). */ nothing}
+          ${prevDoc || nextDoc ? html`
           <span class="document-viewer__pager">
-            ${prevDoc ? rowActionHtml({ icon: 'chevron-left', action: 'viewer-prev', label: t('documents.viewerPrevNamed', { name: prevDoc.name }), attrs: { 'aria-keyshortcuts': stepKeys.prev, title: t('documents.viewerPrevNamed', { name: prevDoc.name }) } }) : '<span class="row-action document-viewer__pager-edge" aria-hidden="true"><i data-lucide="chevron-left" class="icon-md"></i></span>'}
-            ${nextDoc ? rowActionHtml({ icon: 'chevron-right', action: 'viewer-next', label: t('documents.viewerNextNamed', { name: nextDoc.name }), attrs: { 'aria-keyshortcuts': stepKeys.next, title: t('documents.viewerNextNamed', { name: nextDoc.name }) } }) : '<span class="row-action document-viewer__pager-edge" aria-hidden="true"><i data-lucide="chevron-right" class="icon-md"></i></span>'}
-          </span>` : ''}
+            ${prevDoc ? foreign(rowActionHtml({ icon: 'chevron-left', action: 'viewer-prev', label: t('documents.viewerPrevNamed', { name: prevDoc.name }), attrs: { 'aria-keyshortcuts': stepKeys.prev, title: t('documents.viewerPrevNamed', { name: prevDoc.name }) } })) : html`<span class="row-action document-viewer__pager-edge" aria-hidden="true"><i data-lucide="chevron-left" class="icon-md"></i></span>`}
+            ${nextDoc ? foreign(rowActionHtml({ icon: 'chevron-right', action: 'viewer-next', label: t('documents.viewerNextNamed', { name: nextDoc.name }), attrs: { 'aria-keyshortcuts': stepKeys.next, title: t('documents.viewerNextNamed', { name: nextDoc.name }) } })) : html`<span class="row-action document-viewer__pager-edge" aria-hidden="true"><i data-lucide="chevron-right" class="icon-md"></i></span>`}
+          </span>` : nothing}
           <span class="document-viewer__actions">
-            ${paperless ? `<button type="button" class="btn btn--secondary btn--sm document-viewer__action" data-action="paperless-tags"><i data-lucide="tags" class="icon-md" aria-hidden="true"></i><span>${esc(t('documents.paperless.tags.action'))}</span></button>` : ''}
-            ${externalUrl ? `
-            <a class="btn btn--ghost btn--sm doc-viewer__dms-link" href="${esc(externalUrl)}" target="_blank" rel="noopener noreferrer">
+            ${paperless ? html`<button type="button" class="btn btn--secondary btn--sm document-viewer__action" data-action="paperless-tags"><i data-lucide="tags" class="icon-md" aria-hidden="true"></i><span>${t('documents.paperless.tags.action')}</span></button>` : nothing}
+            ${externalUrl ? html`
+            <a class="btn btn--ghost btn--sm doc-viewer__dms-link" href=${safeUrl(externalUrl)} target="_blank" rel="noopener noreferrer">
               <i data-lucide="external-link" class="icon-md" aria-hidden="true"></i>
               ${t('documents.dmsOpenExternal')}
-            </a>` : ''}
+            </a>` : nothing}
             ${/* DIE HANDLUNGEN MIT WORT (Critique R24 G4-Dokumente-P3-3): Oeffnen,
                  Bearbeiten und Teilen standen als nackte Zeichen, Herunterladen
                  als gefuellter Kreis ohne Text. Jetzt Knoepfe der Kapselform mit
                  Zeichen UND Wort; Herunterladen bleibt der eine Primaerknopf, am
-                 Ende. Der zugaengliche Name nennt weiter das Dokument. */ ''}
-            ${previewKind(doc.mime_type) === 'pdf' ? `
-            <a class="btn btn--secondary btn--sm document-viewer__action" href="${esc(previewUrl)}" target="_blank" rel="noopener noreferrer"
-               aria-label="${esc(t('documents.openInTabNamed', { name: doc.name }))}">
+                 Ende. Der zugaengliche Name nennt weiter das Dokument. */ nothing}
+            ${previewKind(doc.mime_type) === 'pdf' ? html`
+            <a class="btn btn--secondary btn--sm document-viewer__action" href=${safeUrl(previewUrl)} target="_blank" rel="noopener noreferrer"
+               aria-label="${t('documents.openInTabNamed', { name: doc.name })}">
               <i data-lucide="external-link" class="icon-md" aria-hidden="true"></i><span>${t('documents.viewerOpenInTab')}</span>
-            </a>` : ''}
-            ${mayManage(doc) ? `
+            </a>` : nothing}
+            ${mayManage(doc) ? html`
             <button type="button" class="btn btn--secondary btn--sm document-viewer__action" data-action="edit-document"
-                    aria-label="${esc(t('common.editNamed', { name: doc.name }))}">
+                    aria-label="${t('common.editNamed', { name: doc.name })}">
               <i data-lucide="pencil" class="icon-md" aria-hidden="true"></i><span>${t('common.edit')}</span>
-            </button>` : ''}
-            ${shareSupport === 'ok' ? `
+            </button>` : nothing}
+            ${shareSupport === 'ok' ? html`
             <button type="button" class="btn btn--secondary btn--sm document-viewer__action" data-action="share" disabled aria-busy="true"
-                    aria-label="${esc(t('documents.shareNamed', { name: doc.name }))}" title="${esc(t('documents.sharePreparing'))}">
+                    aria-label="${t('documents.shareNamed', { name: doc.name })}" title="${t('documents.sharePreparing')}">
               <i data-lucide="share-2" class="icon-md" aria-hidden="true"></i><span>${t('documents.shareAction')}</span>
-            </button>` : ''}
-            <a class="btn btn--primary btn--sm document-viewer__action" href="${downloadUrl}" download data-viewer-download>
+            </button>` : nothing}
+            <a class="btn btn--primary btn--sm document-viewer__action" href=${safeUrl(downloadUrl)} download data-viewer-download>
               <i data-lucide="download" class="icon-md" aria-hidden="true"></i><span>${t('documents.downloadAction')}</span>
             </a>
           </span>
@@ -249,8 +251,8 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
                Vorschau begann bei 390px erst bei y206. Die Eintraege tragen
                Zeichen UND Wort und loesen die Knoepfe der breiten Leiste aus
                (ein Weg je Handlung, auch fuer Teilen, das im Tipp bleibt).
-               Ab 640px ist das Menue unsichtbar und die Leiste steht. */ ''}
-          <span class="document-viewer__more">${popoverMenuHtml({
+               Ab 640px ist das Menue unsichtbar und die Leiste steht. */ nothing}
+          <span class="document-viewer__more">${foreign(popoverMenuHtml({
             id: 'document-viewer-more-menu',
             label: t('common.moreActionsNamed', { name: doc.name }),
             triggerClass: 'btn btn--secondary btn--icon document-viewer__more-btn',
@@ -262,15 +264,21 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
               ...(shareSupport === 'ok' ? [{ action: 'viewer-share', icon: 'share-2', label: t('documents.shareAction'), disabled: true }] : []),
               { action: 'viewer-download', icon: 'download', label: t('documents.downloadAction') },
             ],
-          })}</span>
-          ${shareSupport !== 'ok' ? `<p class="document-viewer__note">${t(SHARE_NOTE_KEYS[shareSupport])}</p>` : ''}
+          }))}</span>
+          ${shareSupport !== 'ok' ? html`<p class="document-viewer__note">${t(SHARE_NOTE_KEYS[shareSupport])}</p>` : nothing}
         </div>
-        ${viewerDetailsHtml(doc)}
+        ${viewerDetailsMarkup(doc)}
         <div class="document-viewer__body" id="document-viewer-body">
           ${renderViewerContent(doc, previewUrl, downloadUrl)}
         </div>
       </div>
-    `,
+    `;
+  openSharedModal({
+    title: doc.name,
+    size: 'xl',
+    mount(body: HTMLElement) {
+      draw(body, view);
+    },
     onClose() {
       if (typeof pdfTeardown === 'function') pdfTeardown();
       releasePdfFocus?.();
@@ -341,13 +349,11 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
           .then((res) => res.text())
           .then((text) => {
             if (!body) return;
-            body.replaceChildren();
-            body.insertAdjacentHTML('beforeend', `<pre class="document-viewer__text">${esc(text)}</pre>`);
+            draw(body, html`<pre class="document-viewer__text">${text}</pre>`);
           })
           .catch(() => {
             if (!body) return;
-            body.replaceChildren();
-            body.insertAdjacentHTML('beforeend', renderViewerUnsupported(doc));
+            draw(body, renderViewerUnsupported(doc));
             if (window.lucide) window.lucide.createIcons({ el: body });
           });
       }
@@ -377,8 +383,8 @@ export function openDocumentViewer(doc: FamilyDocument, { opener: listOpener = n
         if (err?.name === 'AbortError') return;
         btn.remove();
         panel.querySelector('#document-viewer-more-menu [data-action="viewer-share"]')?.remove();
-        panel.querySelector('.document-viewer__meta')
-          ?.insertAdjacentHTML('beforeend', `<p class="document-viewer__note">${t('documents.shareFailed')}</p>`);
+        const meta = panel.querySelector('.document-viewer__meta');
+        if (meta) draw(meta, html`<p class="document-viewer__note">${t('documents.shareFailed')}</p>`, 'beforeend');
       });
     // Kein await vor navigator.share(): canShare() ist synchron, die Datei
     // liegt schon vor - der Aufruf gehört noch zur Nutzeraktivierung.
@@ -409,9 +415,22 @@ function viewerPoster(doc: FamilyDocument) {
   return typeof url === 'string' && url.startsWith('data:image/') ? url : null;
 }
 
+/**
+ * Das Poster als `src` (viewerPoster: nur `data:image/` aus dem Seitenspeicher).
+ * `safeUrl()` weist `data:` fuer jede URL-Bindung ab (LIT-URL); fuer ein Bild ist
+ * es kein Skript - dieselbe Begruendung wie `lazyImage()` (utils/lit-draw.ts),
+ * nur mit den Attributen, die das Poster traegt.
+ */
+class PosterSource extends ElementAttributes {
+  protected attributes([url]: unknown[]) {
+    return { src: String(url) };
+  }
+}
+const posterSource = directive(PosterSource);
+
 /** Ladezeichen ueber der Buehne; die Ansage liest der Screenreader. */
-function viewerStageStatusHtml() {
-  return `<span class="document-viewer__stage-status" role="status">
+function viewerStageStatus() {
+  return html`<span class="document-viewer__stage-status" role="status">
       <i data-lucide="loader-circle" class="document-viewer__spinner" aria-hidden="true"></i>
       <span class="sr-only">${t('common.loading')}</span>
     </span>`;
@@ -434,9 +453,9 @@ function wireViewerStage(panel: HTMLElement, doc: FamilyDocument) {
   // Dateiname, Hinweis; Herunterladen bleibt in der Meta-Leiste.
   const failed = () => {
     if (!stage.isConnected) return;
-    stage.insertAdjacentHTML('afterend', renderViewerFallback(doc, {
+    draw(stage, renderViewerFallback(doc, {
       hint: t('documents.viewerImageFallbackHint'), icon: 'image-off', alert: true,
-    }));
+    }), 'afterend');
     const fallback = stage.nextElementSibling;
     stage.remove();
     if (window.lucide && fallback) window.lucide.createIcons({ el: fallback });
@@ -449,7 +468,7 @@ function wireViewerStage(panel: HTMLElement, doc: FamilyDocument) {
   img.addEventListener('error', failed, { once: true });
 }
 
-function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadUrl: string) {
+function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadUrl: string): Markup {
   const kind = previewKind(doc.mime_type);
   if (kind === 'pdf') {
     if (canRenderPdfNatively()) {
@@ -470,7 +489,7 @@ function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadU
       // sie nicht - der Rueckfall ist der Stand davor. Zoom und Druck bleiben
       // ueber "In neuem Tab oeffnen" (dort MIT Leiste: die Adresse traegt das
       // Fragment nicht) und den Download der eigenen Leiste.
-      return `<iframe class="document-viewer__pdf" src="${previewUrl}${PDF_EMBED_FRAGMENT}" title="${esc(doc.name)}"></iframe>`;
+      return html`<iframe class="document-viewer__pdf" src=${safeUrl(`${previewUrl}${PDF_EMBED_FRAGMENT}`)} title="${doc.name}"></iframe>`;
     }
     // Mobile Browser (iOS Safari, Android Chrome) rendern PDFs in <iframe>/<embed> nicht inline.
     // Platzhalter; das eigentliche Rendern via pdf.js läuft asynchron im onSave-Hook.
@@ -480,13 +499,13 @@ function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadU
     // Seiten-Canvases selbst sind aria-hidden. data-pdf-live kündigt Ladeende/Fehler an.
     // Die erste Seite steht als Poster da, bis pdf.js sie gezeichnet hat (wie beim Bild).
     const pdfPoster = viewerPoster(doc);
-    return `<div class="document-viewer__pdf-pages" data-pdf-pages tabindex="0" role="region" aria-label="${esc(doc.name)}">
+    return html`<div class="document-viewer__pdf-pages" data-pdf-pages tabindex="0" role="region" aria-label="${doc.name}">
       <p class="sr-only" data-pdf-note>${t('documents.viewerPdfA11yNote')}</p>
       <span class="sr-only" role="status" aria-live="polite" data-pdf-live></span>
       <div class="document-viewer__pdf-indicator" data-pdf-indicator aria-hidden="true" hidden></div>
       <div class="document-viewer__pdf-content" data-pdf-content>
         <div class="document-viewer__stage document-viewer__stage--page${pdfPoster ? ' document-viewer__stage--poster' : ''}" data-stage-loading>
-          ${pdfPoster ? `<img class="document-viewer__poster document-viewer__poster--page" src="${esc(pdfPoster)}" alt="" aria-hidden="true">` : ''}
+          ${pdfPoster ? html`<img class="document-viewer__poster document-viewer__poster--page" ${posterSource(pdfPoster)} alt="" aria-hidden="true">` : nothing}
           <div class="document-viewer__loading" role="status">
             <i data-lucide="loader-circle" class="document-viewer__spinner" aria-hidden="true"></i>
             <span data-pdf-loading-text>${t('documents.viewerPdfLoading')}</span>
@@ -504,17 +523,17 @@ function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadU
     // (wireViewerStage). Ohne Lazy-Laden: im offenen Dialog ist das Bild
     // immer im Blick, und das Lazy-Attribut wartete dafuer erst ein Layout ab.
     const poster = viewerPoster(doc);
-    return `<div class="document-viewer__stage" data-stage-loading>
-        ${poster ? `<img class="document-viewer__image document-viewer__poster" src="${esc(poster)}" alt="" aria-hidden="true">` : ''}
-        <img class="document-viewer__image" src="${previewUrl}" alt="${esc(doc.name)}" decoding="async">
-        ${viewerStageStatusHtml()}
+    return html`<div class="document-viewer__stage" data-stage-loading>
+        ${poster ? html`<img class="document-viewer__image document-viewer__poster" ${posterSource(poster)} alt="" aria-hidden="true">` : nothing}
+        <img class="document-viewer__image" src=${safeUrl(previewUrl)} alt="${doc.name}" decoding="async">
+        ${viewerStageStatus()}
       </div>`;
   }
   if (kind === 'text') {
     // Inhalt wird asynchron in onSave geladen; Platzhalter anzeigen
-    return `<div class="document-viewer__loading" role="status">
+    return html`<div class="document-viewer__loading" role="status">
       <i data-lucide="loader-circle" class="document-viewer__spinner" aria-hidden="true"></i>
-      ${esc(doc.original_name)}
+      ${doc.original_name}
     </div>`;
   }
   // Nicht darstellbare Typen: Aktionen liegen in der Meta-Leiste (Download immer vorhanden)
@@ -525,13 +544,13 @@ function renderViewerContent(doc: FamilyDocument, previewUrl: string, _downloadU
 // pdf.js-Renderfehler-Fallback ab. Die Aktionen (Download, für PDFs "In neuem Tab öffnen")
 // liegen in der Meta-Leiste des Viewers und sind immer sichtbar -> keine doppelten Buttons hier.
 // `alert` macht den Fehlerpfad als Live-Region für Screenreader hörbar.
-export function renderViewerFallback(doc: FamilyDocument, { hint, icon = 'file-x', alert = false }: { hint?: string; icon?: string; alert?: boolean } = {}): string {
-  return `
-    <div class="document-viewer__unsupported"${alert ? ' role="alert"' : ''}>
+export function renderViewerFallback(doc: FamilyDocument, { hint, icon = 'file-x', alert = false }: { hint?: string; icon?: string; alert?: boolean } = {}): Markup {
+  return html`
+    <div class="document-viewer__unsupported" role=${alert ? 'alert' : nothing}>
       <span class="document-viewer__unsupported-icon">
         <i data-lucide="${icon}" aria-hidden="true"></i>
       </span>
-      <div class="document-viewer__unsupported-title">${esc(doc.original_name)}</div>
+      <div class="document-viewer__unsupported-title">${doc.original_name}</div>
       <div class="document-viewer__unsupported-hint">${hint}</div>
     </div>
   `;

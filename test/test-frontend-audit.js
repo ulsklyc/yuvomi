@@ -23573,13 +23573,14 @@ test('a starred label marks a required field, and a required field in a mixed fo
       if (!attrs) continue;
       seen += 1;
       const starred = /REQUIRED_MARK|required-marker/.test(text);
-      // Auch bedingt (`${isEdit ? '' : 'required'}`) - dann haengt der Stern an derselben Bedingung.
-      const required = /\srequired\b|'required'/.test(attrs);
+      // Auch bedingt (`${isEdit ? '' : 'required'}`, in lit `?required=${isEdit}`) - dann haengt der Stern an derselben Bedingung.
+      const litRequired = /\s\?required=\$\{/.test(attrs);
+      const required = /\srequired\b|'required'/.test(attrs) || litRequired;
       if (starred && !required) starNoReq.push(`${rel} #${id}`);
       // Nur bedingt Pflicht (`${isEdit ? 'required' : ''}`), aber der Stern steht
       // immer: das Kannfeld beim Anlegen sah aus wie Pflicht (Codex-Review zu #2059).
-      const conditionalReq = /[?:]\s*'required'/.test(attrs) && !/\srequired\b/.test(attrs.replace(/'required'/g, ''));
-      const conditionalStar = /[?:]\s*REQUIRED_MARK\b/.test(text);
+      const conditionalReq = (/[?:]\s*'required'/.test(attrs) || litRequired) && !/\srequired\b/.test(attrs.replace(/'required'/g, ''));
+      const conditionalStar = /[?:]\s*(?:foreign\()?REQUIRED_MARK\b/.test(text);
       if (starred && conditionalReq && !conditionalStar) starNoReq.push(`${rel} #${id}: Stern immer, Pflicht nur bedingt`);
       if (!starred && required && !/type="(?:checkbox|radio|hidden)"/.test(attrs) && !SINGLE_FIELD.has(`${rel} #${id}`)) reqNoStar.push(`${rel} #${id}`);
     }

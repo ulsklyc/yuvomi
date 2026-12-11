@@ -18,6 +18,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, mountedMarkup, nodesMarkup } from './lit-markup.js';
 
 function target() {
   const listeners = new Map();
@@ -74,7 +75,7 @@ function openViewer({ keyboard, staleRing = false }) {
   globalThis.__openModal = (opts) => { options = opts; };
   try { documentsPage.openDocumentViewer(PDF); } finally { globalThis.__openModal = previous; }
   assert.ok(options, 'der Betrachter oeffnet ein Modal');
-  assert.match(options.content, /<iframe class="document-viewer__pdf"/, 'mit eingebautem Betrachter steht das PDF im iframe');
+  assert.match(mountedMarkup(/** @type {any} */ (options)), /<iframe class="document-viewer__pdf"/, 'mit eingebautem Betrachter steht das PDF im iframe');
 
   const hover = { on: false };
   const frame = element('frame', { matches: (sel) => sel === ':hover' && hover.on });
@@ -189,9 +190,9 @@ test('R21 S8: das Bild steht auf einer Buehne mit Ladezeichen, die mit dem Bild 
     const previous = globalThis.__openModal;
     globalThis.__openModal = (opts) => { options = opts; };
     try { documentsPage.openDocumentViewer(IMG); } finally { globalThis.__openModal = previous; }
-    assert.match(options.content, /<div class="document-viewer__stage" data-stage-loading>/, 'ohne Buehne steht bis zum Bild eine leere Flaeche');
-    assert.match(options.content, /<span class="document-viewer__stage-status" role="status">/, 'ohne Ladezeichen sieht das Warten aus wie ein Fehler');
-    assert.doesNotMatch(options.content, /loading="lazy"/, 'im offenen Dialog wartete lazy erst ein Layout ab');
+    assert.match(mountedMarkup(/** @type {any} */ (options)), /<div class="document-viewer__stage" data-stage-loading>/, 'ohne Buehne steht bis zum Bild eine leere Flaeche');
+    assert.match(mountedMarkup(/** @type {any} */ (options)), /<span class="document-viewer__stage-status" role="status">/, 'ohne Ladezeichen sieht das Warten aus wie ein Fehler');
+    assert.doesNotMatch(mountedMarkup(/** @type {any} */ (options)), /loading="lazy"/, 'im offenen Dialog wartete lazy erst ein Layout ab');
 
     const attrs = new Set(['data-stage-loading']);
     const img = element('img', { complete: false, naturalWidth: 0 });
@@ -200,7 +201,8 @@ test('R21 S8: das Bild steht auf einer Buehne mit Ladezeichen, die mit dem Bild 
     const stage = element('stage', {
       removeAttribute: (a) => { attrs.delete(a); },
       querySelector: (sel) => (sel.startsWith('img.document-viewer__image') ? img : null),
-      insertAdjacentHTML: (where, html) => { inserted.push({ where, html }); },
+      ownerDocument: litDocument,
+      after: (/** @type {any[]} */ ...nodes) => { inserted.push({ where: 'afterend', html: nodesMarkup(nodes) }); },
       remove: () => { removed = true; },
     });
     const panel = element('panel', {
@@ -237,7 +239,8 @@ test('R24 G4 P2-1: ein Bild, das schon gescheitert ist, bevor die Buehne verdrah
   let removed = false;
   const stage = element('stage', {
     querySelector: () => img,
-    insertAdjacentHTML: (where, html) => { inserted.push(html); },
+    ownerDocument: litDocument,
+    after: (/** @type {any[]} */ ...nodes) => { inserted.push(nodesMarkup(nodes)); },
     remove: () => { removed = true; },
   });
   options.onSave(element('panel', { querySelector: (sel) => (sel.includes('data-stage-loading') ? stage : null) }));
@@ -260,7 +263,7 @@ test('Betrachter: Vor/Zurueck nennt das Ziel, die Pfeile blaettern durch die sic
   try {
     doc.activeElement = element('opener', { matches: () => false });
     documentsPage.openDocumentViewer(PDF);
-    const html = opened[0].content;
+    const html = mountedMarkup(opened[0]);
     assert.match(html, /data-action="viewer-prev"[^>]*aria-label="documents\.viewerPrevNamed\{&quot;name&quot;:&quot;Mietvertrag&quot;\}"/);
     assert.match(html, /data-action="viewer-next"[^>]*aria-label="documents\.viewerNextNamed\{&quot;name&quot;:&quot;Impfpass&quot;\}"/);
     assert.match(html, /aria-keyshortcuts="ArrowLeft"/);
@@ -283,11 +286,11 @@ test('Betrachter: Vor/Zurueck nennt das Ziel, die Pfeile blaettern durch die sic
     // Paar als Paar lesbar bleibt - vorher stand mobil "  >" allein in der Zeile.
     opened.length = 0;
     documentsPage.openDocumentViewer(B);
-    assert.doesNotMatch(opened[0].content, /data-action="viewer-next"/);
-    assert.match(opened[0].content, /<span class="row-action document-viewer__pager-edge" aria-hidden="true"><i data-lucide="chevron-right"/);
-    assert.doesNotMatch(opened[0].content, /document-viewer__pager-gap/);
+    assert.doesNotMatch(mountedMarkup(opened[0]), /data-action="viewer-next"/);
+    assert.match(mountedMarkup(opened[0]), /<span class="row-action document-viewer__pager-edge" aria-hidden="true"><i data-lucide="chevron-right"/);
+    assert.doesNotMatch(mountedMarkup(opened[0]), /document-viewer__pager-gap/);
     // Das Paar ist ein eigenes Kind der Meta-Zeile, VOR den Handlungen.
-    const html2 = opened[0].content;
+    const html2 = mountedMarkup(opened[0]);
     assert.ok(html2.indexOf('class="document-viewer__pager"') < html2.indexOf('class="document-viewer__actions"'));
     assert.doesNotMatch(html2.slice(html2.indexOf('class="document-viewer__actions"')), /document-viewer__pager"/, 'nicht mehr in der Handlungsleiste');
   } finally {

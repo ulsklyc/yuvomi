@@ -11,8 +11,10 @@ import {
   reportFieldErrors,
   constraintErrors,
 } from '/components/modal.js';
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { docState, state, persistExpandedFolders } from '../state.ts';
 import { readOnly } from '../access.ts';
@@ -38,22 +40,22 @@ export function openFolderModal({ parentId = null }: { parentId?: number | null 
     ? Number(state.folderId)
     : null);
   const options = visibleAllFolderRows()
-    .map((row) => `<option value="${row.folder.id}" ${row.folder.id === preselected ? 'selected' : ''}>${esc(folderOptionLabel(row))}</option>`)
-    .join('');
+    .map((row) => html`<option value="${row.folder.id}" ?selected=${row.folder.id === preselected}>${folderOptionLabel(row)}</option>`);
 
   openSharedModal({
     title: t('documents.newFolderTitle'),
     size: 'sm',
-    content: `
+    mount(body: HTMLElement) {
+      draw(body, html`
       <form id="document-folder-form" class="document-form" novalidate>
         <div class="form-group">
-          <label class="label" for="document-folder-name">${t('documents.folderNameLabel')}${REQUIRED_MARK}</label>
+          <label class="label" for="document-folder-name">${t('documents.folderNameLabel')}${foreign(REQUIRED_MARK)}</label>
           <input class="input" id="document-folder-name" required maxlength="200" autocomplete="off">
         </div>
         <div class="form-group">
           <label class="label" for="document-folder-parent">${t('documents.folderParentLabel')}</label>
           <select class="input" id="document-folder-parent">
-            <option value="" ${preselected === null ? 'selected' : ''}>${esc(t('documents.folderRootLevel'))}</option>
+            <option value="" ?selected=${preselected === null}>${t('documents.folderRootLevel')}</option>
             ${options}
           </select>
         </div>
@@ -63,7 +65,8 @@ export function openFolderModal({ parentId = null }: { parentId?: number | null 
           <button type="submit" class="btn btn--primary">${t('common.add')}</button>
         </div>
       </form>
-    `,
+    `);
+    },
     onSave(panel) {
       panel.querySelector('#document-folder-form')?.addEventListener('submit', async (event: Event) => {
         event.preventDefault();
@@ -102,8 +105,8 @@ export function openFolderModal({ parentId = null }: { parentId?: number | null 
           if (isSelectedFolderGone(err)) {
             // Dieselbe Reihenfolge wie beim Oeffnen: der Baum, eingerueckt.
             await offerCurrentFolders(parentSelect, 'documents.folderRootLevel',
-              (goneId) => visibleAllFolderRows().filter((row) => String(row.folder.id) !== goneId)
-                .map((row) => `<option value="${row.folder.id}">${esc(folderOptionLabel(row))}</option>`).join(''), owner);
+              (goneId) => html`${visibleAllFolderRows().filter((row) => String(row.folder.id) !== goneId)
+                .map((row) => html`<option value="${row.folder.id}">${folderOptionLabel(row)}</option>`)}`, owner);
           }
         }
       });

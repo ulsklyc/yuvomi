@@ -9,7 +9,9 @@ import {
   refocusAfterRender,
   captureModalContext,
 } from '/components/modal.js';
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
 import { attachOverlay } from '/utils/overlay-history.js';
 import { inertOutside } from '/utils/background-inert.js';
@@ -41,7 +43,9 @@ export function openDmsLinkModal() {
   openSharedModal({
     title: t('documents.linkFromDms'),
     size: 'md',
-    content: '<div id="dms-modal-root"></div>',
+    mount(body: HTMLElement) {
+      draw(body, html`<div id="dms-modal-root"></div>`);
+    },
     onSave(panel) {
       const root = panel.querySelector('#dms-modal-root');
       if (!root) return;
@@ -95,12 +99,12 @@ export function openDmsLinkModal() {
       searchLabel.textContent = t('documents.dmsSearchLabel');
 
       const searchHost = document.createElement('div');
-      searchHost.insertAdjacentHTML('beforeend', renderPageSearch({
+      draw(searchHost, html`${foreign(renderPageSearch({
         id: 'dms-search',
         label: t('documents.dmsSearchLabel'),
         placeholder: t('documents.dmsSearchPlaceholder'),
         clearLabel: t('common.searchClear'),
-      }));
+      }))}`);
       const searchField = searchHost.firstElementChild!;
       const input = searchField.querySelector<HTMLInputElement>('#dms-search')!;
 
@@ -207,7 +211,7 @@ function renderDmsResults(container: HTMLElement, items: DmsSearchItem[] | null 
       media = document.createElement('span');
       media.className = 'dms-result__media';
     }
-    media.insertAdjacentHTML('beforeend', `<span class="dms-result__glyph" data-thumb-icon><i data-lucide="file-text" aria-hidden="true"></i></span>`);
+    draw(media, html`<span class="dms-result__glyph" data-thumb-icon><i data-lucide="file-text" aria-hidden="true"></i></span>`, 'beforeend');
     if (supportsThumb) {
       const img = document.createElement('img');
       img.className = 'dms-result__thumb';
@@ -234,7 +238,7 @@ function renderDmsResults(container: HTMLElement, items: DmsSearchItem[] | null 
       // Ein Lupen- bzw. Oeffnen-Symbol in der Ecke der Vorschau, dauerhaft
       // sichtbar (R8 H14) - bis dahin tauchte es nur beim Ueberfahren auf.
       const glyph = supportsThumb ? 'zoom-in' : 'external-link';
-      media.insertAdjacentHTML('beforeend', `<span class="dms-result__open" aria-hidden="true"><i data-lucide="${glyph}"></i></span>`);
+      draw(media, html`<span class="dms-result__open" aria-hidden="true"><i data-lucide="${glyph}"></i></span>`, 'beforeend');
     }
 
     const text = document.createElement('span');
@@ -335,7 +339,7 @@ function openDmsPreview({ item, src, canOpen, onLink }: { item: DmsSearchItem; s
   close.type = 'button';
   close.className = 'dms-preview__close';
   close.setAttribute('aria-label', t('common.close'));
-  close.insertAdjacentHTML('beforeend', '<i data-lucide="x" aria-hidden="true"></i>');
+  draw(close, html`<i data-lucide="x" aria-hidden="true"></i>`, 'beforeend');
   header.append(heading, close);
 
   const figure = document.createElement('div');

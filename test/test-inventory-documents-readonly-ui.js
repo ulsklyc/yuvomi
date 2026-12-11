@@ -32,7 +32,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sheet, parseHtml, DESKTOP, PHONE } from './css-cascade.js';
-import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 /** @typedef {import('./css-cascade.js').CssNode} CssNode */
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
@@ -529,23 +529,23 @@ test('Dokumente: der Betrachter ist die Leseansicht - ohne Stift, mit allem, was
   for (const [fall, modules, doc] of [['read', LESEN, eigenes({ description: 'Unterschrieben am 3. Mai', visibility: 'restricted', allowed_member_ids: [ICH] })], ['write, fremd', SCHREIBEN, dokument()]]) {
     const opts = await betrachte(modules, doc);
     assert.ok(opts, `${fall}: der Betrachter geht auf`);
-    assert.doesNotMatch(opts.content, /edit-document/, `${fall}: kein Bearbeiten-Stift`);
-    assert.match(opts.content, new RegExp(`href="/api/v1/documents/${doc.id}/download"`), `${fall}: Herunterladen bleibt`);
-    assert.match(opts.content, /class="document-viewer__body"/, `${fall}: die Vorschau bleibt`);
-    assert.match(opts.content, /document-viewer__details/, `${fall}: die Lesezeilen stehen da`);
-    assert.match(opts.content, /documents\.descriptionLabel[\s\S]*Unterschrieben am 3\. Mai/, `${fall}: Beschreibung`);
-    assert.match(opts.content, /documents\.visibilityLabel[\s\S]*documents\.visibility\.restricted/, `${fall}: Sichtbarkeit`);
-    assert.match(opts.content, /documents\.allowedMembersLabel[\s\S]*Mira/, `${fall}: fuer wen freigegeben`);
-    assert.match(opts.content, /documents\.expiryReminderLabel[\s\S]*14/, `${fall}: Erinnerungs-Vorlauf`);
-    assert.doesNotMatch(opts.content, /<input|<select|<textarea/, `${fall}: keine Eingabe`);
+    assert.doesNotMatch(mountedMarkup(opts), /edit-document/, `${fall}: kein Bearbeiten-Stift`);
+    assert.match(mountedMarkup(opts), new RegExp(`href="/api/v1/documents/${doc.id}/download"`), `${fall}: Herunterladen bleibt`);
+    assert.match(mountedMarkup(opts), /class="document-viewer__body"/, `${fall}: die Vorschau bleibt`);
+    assert.match(mountedMarkup(opts), /document-viewer__details/, `${fall}: die Lesezeilen stehen da`);
+    assert.match(mountedMarkup(opts), /documents\.descriptionLabel[\s\S]*Unterschrieben am 3\. Mai/, `${fall}: Beschreibung`);
+    assert.match(mountedMarkup(opts), /documents\.visibilityLabel[\s\S]*documents\.visibility\.restricted/, `${fall}: Sichtbarkeit`);
+    assert.match(mountedMarkup(opts), /documents\.allowedMembersLabel[\s\S]*Mira/, `${fall}: fuer wen freigegeben`);
+    assert.match(mountedMarkup(opts), /documents\.expiryReminderLabel[\s\S]*14/, `${fall}: Erinnerungs-Vorlauf`);
+    assert.doesNotMatch(mountedMarkup(opts), /<input|<select|<textarea/, `${fall}: keine Eingabe`);
   }
 
   const archiviert = await betrachte(LESEN, dokument({ status: 'archived' }));
-  assert.match(archiviert.content, /documents\.statusLabel[\s\S]*documents\.statusArchived/, 'der Archiv-Status stand nur im Dialog');
+  assert.match(mountedMarkup(archiviert), /documents\.statusLabel[\s\S]*documents\.statusArchived/, 'der Archiv-Status stand nur im Dialog');
 
   const mein = await betrachte(SCHREIBEN, eigenes());
-  assert.match(mein.content, /data-action="edit-document"/, 'Gegenfall: am eigenen Dokument steht der Stift');
-  assert.doesNotMatch(mein.content, /document-viewer__details/, 'Gegenfall: wer bearbeiten darf, findet die Werte im Dialog');
+  assert.match(mountedMarkup(mein), /data-action="edit-document"/, 'Gegenfall: am eigenen Dokument steht der Stift');
+  assert.doesNotMatch(mountedMarkup(mein), /document-viewer__details/, 'Gegenfall: wer bearbeiten darf, findet die Werte im Dialog');
 });
 
 test('Dokumente bei `read`: Hochladen und jede Ordner-Handlung bleiben zu', async () => {
@@ -690,7 +690,7 @@ function artikel(html, id) {
 test('Dokumente: `render()` nimmt die Person aus dem Kontext - das eigene Dokument traegt Kebab, Stift und Auswahl, das fremde nicht', async () => {
   const stift = async (doc) => {
     const [opts] = await modalMitschnitt(() => documents.runDocumentAction('view', doc));
-    return /data-action="edit-document"/.test(opts.content);
+    return /data-action="edit-document"/.test(mountedMarkup(opts));
   };
   const zeichne = (user) => withAccess(SCHREIBEN, () => mitSeite({ user }, async (s) => {
     const liste = s.liste();
