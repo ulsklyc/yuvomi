@@ -28,7 +28,7 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSource } from './page-files.js';
-import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 
 globalThis.window = globalThis.window ?? {};
 const toasts = [];
@@ -1418,4 +1418,64 @@ test('Gesicht einer Person: das Bild traegt den Namen als alt und kein loading -
   // Ohne Namen die Initialen des Ersatzes - wie vorher `initials(name || 'HK')`.
   const { initials } = await import('../public/utils/initials.js');
   assert.equal(markupOf(hk.__avatarFace('', '', 'HK')), initials('HK'), 'ohne Namen die Ersatzinitialen');
+});
+
+// Phase 4 (lit-html): Attribute, die nur an einer Bedingung haengen, waren
+// im String ein `${on ? ' aria-current="page"' : ''}` - als Bindung ein
+// `nothing`. Beide Seiten gemessen (Mutanten "aria-current fehlt" und
+// "Dateiname nie verborgen" ueberlebten vorher).
+test('Reiter: nur der offene traegt aria-current="page"', async () => {
+  let html = '';
+  const seite = { appendChild() {}, addEventListener() {}, dataset: {} };
+  const container = {
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { html = nodesMarkup(nodes); },
+    insertAdjacentHTML(/** @type {string} */ _pos, /** @type {string} */ markup) { html += markup; },
+    querySelector: (/** @type {string} */ sel) => (sel === '.housekeeping-page' ? seite : null),
+  };
+  const vorher = hk.state().tab;
+  const { installMiniDom } = await import('./mini-dom.js');
+  const abraeumen = installMiniDom();
+  try {
+    hk.state().tab = 'reports';
+    hk.renderShell(container);
+  } finally {
+    abraeumen();
+    hk.state().tab = vorher;
+  }
+  const reiter = html.match(/<button[^>]*role="tab"[^>]*>/g) ?? [];
+  assert.ok(reiter.length >= 3, `Reiter gefunden (${reiter.length})`);
+  const aktuell = reiter.filter((tag) => /aria-current="page"/.test(tag));
+  assert.equal(aktuell.length, 1, 'genau ein Reiter ist die aktuelle Seite');
+  assert.match(aktuell[0], /aria-selected="true"/, 'und das ist der offene');
+  assert.ok(reiter.every((tag) => !/aria-current="(?!page)/.test(tag)), 'die anderen tragen das Attribut gar nicht');
+});
+
+test('Besuch bearbeiten: der Name des Belegs steht nur da, wenn es einen gibt', async () => {
+  // Der Dialog sucht nach dem Oeffnen sein Panel im Dokument: das Mini-DOM genuegt.
+  const { installMiniDom } = await import('./mini-dom.js');
+  const abraeumen = installMiniDom();
+  const s = hk.state();
+  const zuvor = s.workers;
+  s.workers = [{ id: 7, display_name: 'Maria' }];
+  const besuch = { id: 24, worker_id: 7, can_edit: true, rate_type: 'daily', check_in: '2026-09-30T08:00:00.000Z', daily_rate: 40, extras: 0 };
+  const inhalt = { ownerDocument: litDocument, isConnected: false, querySelector: () => null, querySelectorAll: () => [] };
+  const g = /** @type {any} */ (globalThis);
+  const vorher = g.__openModal;
+  /** @param {any} b */
+  const feld = (b) => {
+    let markup = '';
+    g.__openModal = (/** @type {any} */ opts) => { markup = mountedMarkup(opts); };
+    try { hk.openVisitEditModal(b, inhalt, { onDone() {} }); } finally { g.__openModal = vorher; }
+    const span = markup.match(/<span[^>]*id="housekeeping-receipt-selected"[^>]*>/);
+    assert.ok(span, 'die Stelle fuer den Dateinamen steht im Dialog');
+    return span[0];
+  };
+  try {
+    assert.match(feld(besuch), /\shidden(?:=""|\s|>)/, 'ohne Beleg verborgen');
+    assert.doesNotMatch(feld({ ...besuch, receipt_document_id: 3, receipt_document_name: 'beleg.pdf' }), /\shidden\b/, 'mit Beleg sichtbar');
+  } finally {
+    s.workers = zuvor;
+    abraeumen();
+  }
 });
