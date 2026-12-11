@@ -4,7 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { redrawList } from '/utils/list-motion.js';
 import { ORDINAL_LABEL_KEYS, WEEKDAY_LABEL_KEYS } from '../constants.ts';
@@ -51,7 +53,7 @@ function nextOccurrenceForSchedule(scheduleId: number) {
   return state.occurrences.find((occ) => occ.origins.some((o) => o.kind === 'schedule' && o.schedule_id === scheduleId)) ?? null;
 }
 
-export function scheduleRowHtml(schedule: WasteSchedule) {
+export function scheduleRowHtml(schedule: WasteSchedule): Markup {
   // DIE KARTE NENNT DIE REGEL, NICHT DEN TERMIN (R23 D14, Critique G2 P2).
   // „Naechste Abholung: Mo, 26.10. · in 2 Tagen" stand hier UND zwei Spalten
   // daneben in „Naechste Abholungen" - dieselbe Zeile zweimal. Die Karte sagt
@@ -75,15 +77,15 @@ export function scheduleRowHtml(schedule: WasteSchedule) {
   // ihrer Abfallart - zwei Menues in einer Karte. Loeschen steht im Dialog,
   // den die Zeile oeffnet (Fuss: Loeschen mit Wort), die Zeile selbst ist
   // nur noch der Weg dorthin.
-  return `
+  return html`
     <div class="list-row waste-row waste-schedule-row${schedule.active ? '' : ' waste-schedule-row--paused'}" data-id="${schedule.id}">
-      <div class="list-row__main${ro ? '' : ' list-row__main--interactive'}"${ro ? '' : ` data-action="edit-schedule" data-id="${schedule.id}" role="button" tabindex="0" aria-label="${esc(t('common.editNamed', { name: scheduleRowName(schedule) }))}"`}>
+      <div class="list-row__main${ro ? '' : ' list-row__main--interactive'}" data-action=${ro ? nothing : 'edit-schedule'} data-id=${ro ? nothing : schedule.id} role=${ro ? nothing : 'button'} tabindex=${ro ? nothing : '0'} aria-label=${ro ? nothing : t('common.editNamed', { name: scheduleRowName(schedule) })}>
         <i data-lucide="repeat" aria-hidden="true"></i>
         <span class="list-row__body">
-          <span class="list-row__name">${esc(recurrenceSummary(schedule))}</span>
-          ${(schedule.active && next) ? '' : `<span class="list-row__meta">
-            ${schedule.active ? '' : `<span class="waste-badge waste-badge--paused">${esc(t('waste.pausedBadge'))}</span>`}
-            ${next ? '' : esc(t('waste.noUpcomingPickup'))}
+          <span class="list-row__name">${recurrenceSummary(schedule)}</span>
+          ${(schedule.active && next) ? '' : html`<span class="list-row__meta">
+            ${schedule.active ? '' : html`<span class="waste-badge waste-badge--paused">${t('waste.pausedBadge')}</span>`}
+            ${next ? '' : t('waste.noUpcomingPickup')}
           </span>`}
         </span>
       </div>
@@ -109,35 +111,34 @@ export function typeWithoutScheduleLine(typeId: number, occurrences = state.occu
  * Nicht bei einer archivierten Abfallart (sie nimmt keine Termine an) und nicht
  * bei `read`; und nicht, wenn eine Einzelabholung schon die naechste nennt.
  */
-export function typeWithoutScheduleHtml(type: WasteType, ro = readOnly()) {
+export function typeWithoutScheduleHtml(type: WasteType, ro = readOnly()): Markup {
   const line = typeWithoutScheduleLine(type.id);
   const offer = !ro && !type.archived && !state.occurrences.some((occ) => occ.type_id === type.id);
-  if (!offer) return `<p class="waste-schedule-list__empty">${esc(line)}</p>`;
-  return `<div class="waste-schedule-list__empty waste-schedule-list__empty--action"><span>${esc(line)}</span>`
-    + `<button type="button" class="btn btn--secondary btn--sm" data-action="add-schedule" data-type-id="${type.id}"><i data-lucide="plus" aria-hidden="true"></i>${esc(t('waste.addSchedule'))}</button></div>`;
+  if (!offer) return html`<p class="waste-schedule-list__empty">${line}</p>`;
+  return html`<div class="waste-schedule-list__empty waste-schedule-list__empty--action"><span>${line}</span><button type="button" class="btn btn--secondary btn--sm" data-action="add-schedule" data-type-id="${type.id}"><i data-lucide="plus" aria-hidden="true"></i>${t('waste.addSchedule')}</button></div>`;
 }
 
-export function unscheduledTypesHtml(types: WasteType[], ro = readOnly()) {
-  if (!types.length) return '';
+export function unscheduledTypesHtml(types: WasteType[], ro = readOnly()): Markup {
+  if (!types.length) return nothing;
   const names = types.map((type) => {
-    const icon = `<i data-lucide="${esc(type.icon || 'trash-2')}" style="color:${esc(type.color)}" aria-hidden="true"></i>`;
+    const icon = html`<i data-lucide="${type.icon || 'trash-2'}" style="color:${type.color}" aria-hidden="true"></i>`;
     return ro
-      ? `<span class="waste-unscheduled__name">${icon}<span>${esc(type.name)}</span></span>`
-      : `<button type="button" class="waste-unscheduled__name" data-action="edit-type" data-id="${type.id}" aria-label="${esc(t('common.editNamed', { name: type.name }))}">${icon}<span>${esc(type.name)}</span></button>`;
-  }).join('');
-  return `
+      ? html`<span class="waste-unscheduled__name">${icon}<span>${type.name}</span></span>`
+      : html`<button type="button" class="waste-unscheduled__name" data-action="edit-type" data-id="${type.id}" aria-label="${t('common.editNamed', { name: type.name })}">${icon}<span>${type.name}</span></button>`;
+  });
+  return html`
     <div class="waste-type-card waste-type-card--unscheduled">
       <div class="waste-unscheduled">
         <div class="waste-unscheduled__text">
-          <span class="waste-unscheduled__label">${esc(t('waste.typesWithoutSchedule'))}</span>
+          <span class="waste-unscheduled__label">${t('waste.typesWithoutSchedule')}</span>
           <span class="waste-unscheduled__names">${names}</span>
         </div>
-        ${ro ? '' : `<button type="button" class="btn btn--secondary btn--sm" data-action="add-schedule"><i data-lucide="plus" aria-hidden="true"></i>${esc(t('waste.addSchedule'))}</button>`}
+        ${ro ? '' : html`<button type="button" class="btn btn--secondary btn--sm" data-action="add-schedule"><i data-lucide="plus" aria-hidden="true"></i>${t('waste.addSchedule')}</button>`}
       </div>
     </div>`;
 }
 
-export function typeCardHtml(type: WasteType, index: number, total: number) {
+export function typeCardHtml(type: WasteType, index: number, total: number): Markup {
   const schedules = schedulesForType(type.id);
   const ro = readOnly();
   const menuId = `waste-type-menu-${type.id}`;
@@ -152,23 +153,23 @@ export function typeCardHtml(type: WasteType, index: number, total: number) {
   // Abholzeile fuehrt es schon anders vor: was nicht geht, steht nicht drin.
   // Bei genau EINER Abfallart verschwinden damit beide Pfeile, und das ist die
   // ehrliche Auskunft - Sortieren gibt es dann nicht.
-  const menuItems = [
-    ...(index > 0 ? [`<button type="button" role="menuitem" class="popover-menu__item" data-action="move-type-up" data-id="${type.id}"><i data-lucide="chevron-up" aria-hidden="true"></i>${esc(t('waste.moveTypeUp'))}</button>`] : []),
-    ...(index < total - 1 ? [`<button type="button" role="menuitem" class="popover-menu__item" data-action="move-type-down" data-id="${type.id}"><i data-lucide="chevron-down" aria-hidden="true"></i>${esc(t('waste.moveTypeDown'))}</button>`] : []),
-    `<button type="button" role="menuitem" class="popover-menu__item" data-action="add-schedule" data-type-id="${type.id}"><i data-lucide="plus" aria-hidden="true"></i>${esc(t('waste.addSchedule'))}</button>`,
-  ].join('\n            ');
-  return `
+  const menuItems: Markup[] = [
+    ...(index > 0 ? [html`<button type="button" role="menuitem" class="popover-menu__item" data-action="move-type-up" data-id="${type.id}"><i data-lucide="chevron-up" aria-hidden="true"></i>${t('waste.moveTypeUp')}</button>`] : []),
+    ...(index < total - 1 ? [html`<button type="button" role="menuitem" class="popover-menu__item" data-action="move-type-down" data-id="${type.id}"><i data-lucide="chevron-down" aria-hidden="true"></i>${t('waste.moveTypeDown')}</button>`] : []),
+    html`<button type="button" role="menuitem" class="popover-menu__item" data-action="add-schedule" data-type-id="${type.id}"><i data-lucide="plus" aria-hidden="true"></i>${t('waste.addSchedule')}</button>`,
+  ];
+  return html`
     <div class="waste-type-card${type.archived ? ' waste-type-card--archived' : ''}" data-type-id="${type.id}">
       <div class="list-row waste-row waste-type-row">
-        <div class="list-row__main${ro ? '' : ' list-row__main--interactive'}"${ro ? '' : ` data-action="edit-type" data-id="${type.id}" role="button" tabindex="0"`}>
-          <i data-lucide="${esc(type.icon || 'trash-2')}" style="color:${esc(type.color)}" aria-hidden="true"></i>
+        <div class="list-row__main${ro ? '' : ' list-row__main--interactive'}" data-action=${ro ? nothing : 'edit-type'} data-id=${ro ? nothing : type.id} role=${ro ? nothing : 'button'} tabindex=${ro ? nothing : '0'}>
+          <i data-lucide="${type.icon || 'trash-2'}" style="color:${type.color}" aria-hidden="true"></i>
           <span class="list-row__body">
-            <span class="list-row__name">${esc(type.name)}${type.archived ? ` <span class="waste-badge">${esc(t('waste.archived'))}</span>` : ''}</span>
+            <span class="list-row__name">${type.name}${type.archived ? html` <span class="waste-badge">${t('waste.archived')}</span>` : ''}</span>
           </span>
         </div>
-        ${ro ? '' : `
+        ${ro ? '' : html`
           <div class="row-actions">
-            <button type="button" class="row-action" popovertarget="${menuId}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('common.moreActionsNamed', { name: type.name }))}">
+            <button type="button" class="row-action" popovertarget="${menuId}" aria-haspopup="menu" aria-expanded="false" aria-label="${t('common.moreActionsNamed', { name: type.name })}">
               <i data-lucide="more-horizontal" aria-hidden="true"></i>
             </button>
             <div class="popover-menu" id="${menuId}" popover role="menu">
@@ -177,7 +178,7 @@ export function typeCardHtml(type: WasteType, index: number, total: number) {
           </div>`}
       </div>
       <div class="waste-schedule-list">
-        ${schedules.length ? schedules.map(scheduleRowHtml).join('') : typeWithoutScheduleHtml(type, ro)}
+        ${schedules.length ? schedules.map(scheduleRowHtml) : typeWithoutScheduleHtml(type, ro)}
       </div>
     </div>`;
 }
@@ -190,26 +191,21 @@ export function renderTypes() {
 
 function drawTypes(host: HTMLElement) {
   if (state.loading) {
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 3, lines: 2 }));
+    draw(host, html`${foreign(renderSkeletonList({ rows: 3, lines: 2 }))}`);
     return;
   }
   if (!state.types.length) {
     // Der EINE Onboarding-Block (onboardingHtml) - auch der Leerzustand
     // bietet einem Nur-lesen-Nutzer keinen Anlegeweg an.
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', onboardingHtml({ readOnly: readOnly() }));
+    draw(host, onboardingHtml({ readOnly: readOnly() }));
     if (window.lucide) window.lucide.createIcons({ el: host });
     return;
   }
-  host.replaceChildren();
   const unscheduled = state.types.filter((type) => isUnscheduledType(type));
   // Position und Grenzen des Hoch/Runter-Menues zaehlen nur die Karten, die
   // stehen (R24 S13) - die leeren Arten haben in der Zeile "Ohne Termin" keine
   // Lage, und ein Tausch mit ihnen waere unsichtbar (moveType).
   const listed = state.types.filter((type) => !unscheduled.includes(type));
-  host.insertAdjacentHTML('beforeend', listed.map((type, index) => typeCardHtml(type, index, listed.length)).join('')
-    + unscheduledTypesHtml(unscheduled)
-    + remainingPresetsHtml());
+  draw(host, html`${listed.map((type, index) => typeCardHtml(type, index, listed.length))}${unscheduledTypesHtml(unscheduled)}${remainingPresetsHtml()}`);
   if (window.lucide) window.lucide.createIcons({ el: host });
 }

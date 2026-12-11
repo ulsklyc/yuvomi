@@ -5,12 +5,12 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
 import { openModal, closeModal, captureModalContext, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
 import { state } from './state.ts';
-import { scheduleSavedSentence } from './common.ts';
+import { dialogBody, scheduleSavedSentence } from './common.ts';
 import { deleteOrAlreadyGone, reportError } from './data.ts';
 import { reloadAndRender } from './page-mode.ts';
 
@@ -29,10 +29,10 @@ export async function moveOccurrence(occurrenceKey: string | undefined) {
   const found = findScheduleOrigin(occurrenceKey);
   if (!found) return;
 
-  const content = `
+  const content = html`
     <div class="form-group">
       <label class="form-label" for="wmm-date">${t('waste.moveNewDateLabel')}</label>
-      <yuvomi-datepicker required id="wmm-date" name="date" type="date" value="${esc(found.occ.date_key)}"></yuvomi-datepicker>
+      <yuvomi-datepicker required id="wmm-date" name="date" type="date" value="${found.occ.date_key}"></yuvomi-datepicker>
     </div>
     <div class="modal-panel__footer modal-panel__footer--plain">
       <div></div>
@@ -44,7 +44,7 @@ export async function moveOccurrence(occurrenceKey: string | undefined) {
 
   openModal({
     title: t('waste.moveModalTitle'),
-    content,
+    mount: dialogBody(content),
     size: 'sm',
     onSave(panel: HTMLElement) {
       panel.querySelector('#wmm-cancel')!.addEventListener('click', () => closeModal());

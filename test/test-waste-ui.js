@@ -19,6 +19,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 import { eachRule } from './css-rules.js';
 
 global.HTMLElement = class HTMLElement {};
@@ -37,13 +38,41 @@ global.document = {
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
 const {
-  findScheduleOrigin, parseDeepLinkParams, deepLinkSelectors, recurrenceSummary, originBadges,
+  findScheduleOrigin, parseDeepLinkParams, deepLinkSelectors, recurrenceSummary,
   defaultLabelSelection, unresolvedBlockingDiagnostics, buildMappingDecisions, sourceHealthBadgeInfo,
-  labelTypeChipsHtml, mappingTypesChanged, importLabelRowHtml, sourceMappingRowHtml,
+  mappingTypesChanged,
   splitUpcomingByType, deepLinkNeedsExpand, nearestOrdinalAnchorDateKey,
-  typeCardHtml, scheduleRowHtml, sourceRowHtml, TYPE_PRESETS, WASTE_TYPE_COLORS,
-  isOnboarding, onboardingHtml, sectionVisibility, fabIntent,
+  TYPE_PRESETS, WASTE_TYPE_COLORS,
+  isOnboarding, sectionVisibility, fabIntent,
 } = __test;
+// Die Renderer geben seit dem lit-Umbau Vorlagen zurueck; die Zusicherungen lesen ihr Markup.
+const rendered = (/** @type {(...args: any[]) => unknown} */ fn) => (/** @type {any[]} */ ...args) => markupOf(fn(...args));
+const originBadges = rendered(__test.originBadges);
+const labelTypeChipsHtml = rendered(__test.labelTypeChipsHtml);
+const importLabelRowHtml = rendered(__test.importLabelRowHtml);
+const sourceMappingRowHtml = rendered(__test.sourceMappingRowHtml);
+const typeCardHtml = rendered(__test.typeCardHtml);
+const scheduleRowHtml = rendered(__test.scheduleRowHtml);
+const sourceRowHtml = rendered(__test.sourceRowHtml);
+const onboardingHtml = rendered(__test.onboardingHtml);
+
+/**
+ * Ob ein Tag im Markup alle genannten Attribute traegt, in beliebiger Reihenfolge:
+ * lit-html setzt gebundene Attribute hinter die statischen. Ein leerer String
+ * steht fuer ein nacktes Attribut, ein RegExp prueft den Wert.
+ * @param {string} markup
+ * @param {Record<string, string | RegExp>} attrs
+ * @param {string} [tag]
+ */
+function tagWith(markup, attrs, tag = '[a-z][\\w-]*') {
+  for (const [, inner] of markup.matchAll(new RegExp(`<(?:${tag})\\b([^>]*)>`, 'g'))) {
+    const found = new Map([...inner.matchAll(/([\w:-]+)(?:="([^"]*)")?/g)].map(([, name, value = '']) => [name, value]));
+    const all = Object.entries(attrs).every(([name, want]) => found.has(name)
+      && (want instanceof RegExp ? want.test(/** @type {string} */ (found.get(name))) : found.get(name) === want));
+    if (all) return true;
+  }
+  return false;
+}
 
 // Quelltext-Schnappschuss fuer die Zusicherungen weiter unten. Er steht VOR dem
 // ersten test(): unter Node 22 beginnen registrierte Tests schon beim naechsten
@@ -292,26 +321,26 @@ test('#2273 a label row offers every type as a chip of the canon, pressed as rem
     { id: 3, name: 'Alt', icon: 'trash-2', color: '#666666', archived: true },
   ] });
   const html = importLabelRowHtml({ normalized_label: 'bio, blaue tonne', original_label: 'Bio, Blaue Tonne', count: 3, remembered_type_ids: [1, 2] }, 0);
-  assert.match(html, /role="group" aria-labelledby="wiz-label-0"/);
+  assert.ok(tagWith(html, { role: 'group', 'aria-labelledby': 'wiz-label-0' }));
   assert.match(html, /id="wiz-label-0"/);
   assert.match(html, /class="filter-chip filter-chip--active" data-type-chip="1" aria-pressed="true"/);
   assert.match(html, /class="filter-chip filter-chip--active" data-type-chip="2" aria-pressed="true"/);
   assert.doesNotMatch(html, /data-type-chip="3"/, 'an archived type that is not chosen is no offer');
-  assert.match(html, /data-new-type-chip aria-pressed="false"/);
-  assert.match(html, /data-role="label-ignored" hidden/, 'chosen types: no "not imported" line');
+  assert.ok(tagWith(html, { 'data-new-type-chip': '', 'aria-pressed': 'false' }));
+  assert.ok(tagWith(html, { 'data-role': 'label-ignored', hidden: '' }), 'chosen types: no "not imported" line');
   assert.match(html, /data-role="label-new-type-name"[^>]*hidden/);
 
   const ignored = importLabelRowHtml({ normalized_label: 'info', original_label: 'Info', count: 1, remembered_ignored: true, remembered_type_ids: [] }, 1);
   assert.doesNotMatch(ignored, /aria-pressed="true"/);
-  assert.match(ignored, /data-role="label-ignored">/, 'nothing chosen: the line says the label is not imported');
+  assert.ok(tagWith(ignored, { 'data-role': 'label-ignored' }) && !tagWith(ignored, { 'data-role': 'label-ignored', hidden: '' }), 'nothing chosen: the line says the label is not imported');
 
   const sheet = sourceMappingRowHtml({ id: 9, original_label: 'Bio, Blaue Tonne', type_ids: [1, 3] });
   assert.match(sheet, /data-type-chip="3" aria-pressed="true"/, 'an archived type stays visible while it is chosen');
   assert.doesNotMatch(sheet, /data-new-type-chip/, 'a source\'s mapping sheet creates no type');
   assert.match(sheet, /aria-labelledby="wsrc-mapping-9"/);
   // The discard guard of a dialog only sees fields: the choice also stands in a hidden one.
-  assert.match(sheet, /<input type="hidden" name="wsrc-mapping-9-types" data-role="label-types-value" value="1,3">/);
-  assert.match(html, /name="wiz-label-0-types" data-role="label-types-value" value="1,2"/);
+  assert.ok(tagWith(sheet, { type: 'hidden', name: 'wsrc-mapping-9-types', 'data-role': 'label-types-value', value: '1,3' }, 'input'));
+  assert.ok(tagWith(html, { name: 'wiz-label-0-types', 'data-role': 'label-types-value', value: '1,2' }, 'input'));
 });
 
 test('#2273 labelTypesValue: the hidden field changes with every chip, including "new type"', () => {
@@ -383,11 +412,11 @@ test('typeCardHtml: die drei nackten Icon-Knoepfe sind einem einzigen "..."-Menu
   // Genau ein sichtbarer Zeilenknopf, und der oeffnet das Menue.
   assert.equal((html.match(/class="row-action"/g) ?? []).length, 1);
   assert.match(html, /popovertarget="waste-type-menu-7"/);
-  assert.match(html, /<div class="popover-menu" id="waste-type-menu-7" popover role="menu">/);
+  assert.ok(tagWith(html, { class: 'popover-menu', id: 'waste-type-menu-7', popover: '', role: 'menu' }, 'div'));
   // Review PR #1146 ("nice to have"): der Knopf muss ein geschlossenes Menue
   // ankuendigen, nicht gar keins - dieselben zwei Attribute, die
   // popoverMenuHtml() fuer sein eigenes Menue setzt.
-  assert.match(html, /class="row-action" popovertarget="waste-type-menu-7" aria-haspopup="menu" aria-expanded="false"/);
+  assert.ok(tagWith(html, { class: 'row-action', popovertarget: 'waste-type-menu-7', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));
   // Die Aktionen liegen jetzt als beschriftete Eintraege im Menue, nicht mehr
   // als aria-label an einem Icon.
   for (const action of ['move-type-up', 'move-type-down', 'add-schedule']) {
@@ -432,9 +461,9 @@ test('scheduleRowHtml: die Terminzeile oeffnet ihren Dialog und traegt kein eige
   const html = scheduleRowHtml({ id: 42, type_id: 7, active: true, freq: 'weekly', weekday: 1, interval: 1 });
   assert.doesNotMatch(html, /row-action|popover/, 'kein zweites "..." in der Karte');
   assert.doesNotMatch(html, /data-action="delete-schedule"/, 'Loeschen nicht in der Zeile');
-  assert.match(html, /data-action="edit-schedule" data-id="42" role="button" tabindex="0" aria-label="common\.editNamed/,
+  assert.ok(tagWith(html, { 'data-action': 'edit-schedule', 'data-id': '42', role: 'button', tabindex: '0', 'aria-label': /^common\.editNamed/ }),
     'die Zeile ist der Weg in den Dialog, mit Namen');
-  assert.match(WASTE_SRC, /\$\{isEdit \? `<button type="button" class="btn btn--danger-outline" id="wsm-delete">/,
+  assert.match(WASTE_SRC, /\$\{isEdit \? html`<button type="button" class="btn btn--danger-outline" id="wsm-delete">/,
     'Loeschen steht im Fuss des Bearbeiten-Dialogs');
   assert.doesNotMatch(WASTE_SRC, /kind === 'delete-schedule'/, 'kein Handler fuer einen Knopf, den es nicht gibt');
 });
@@ -453,7 +482,7 @@ test('sourceRowHtml: die wechselnde Zeilenaktion traegt im Menue endlich ihren S
   assert.match(url, /popovertarget="waste-source-menu-3"/);
   assert.match(url, /data-action="refresh-source" data-id="3"/);
   assert.match(url, /waste\.refreshNowAction/, 'der Eintrag traegt seine eigene Beschriftung');
-  assert.match(url, /class="row-action" popovertarget="waste-source-menu-3" aria-haspopup="menu" aria-expanded="false"/);
+  assert.ok(tagWith(url, { class: 'row-action', popovertarget: 'waste-source-menu-3', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }));
 
   const needsMapping = sourceRowHtml({ id: 4, kind: 'url', name: 'Stadt', needs_mapping: true });
   assert.match(needsMapping, /data-action="review-source-mapping" data-id="4"/);
@@ -683,13 +712,13 @@ test('beide Leerzustaende bieten ihren Weg an - und beide nur dem, der schreiben
 test('jeder Schreib-Weg im Kopf bleibt hinter dem Nur-lesen-Riegel', () => {
   // Nicht "optisch versteckt", sondern gar nicht erst im Markup: das ist der
   // Unterschied, auf dem dieses Modul seit der ersten Fassung besteht.
-  assert.match(WASTE_SRC, /actions: readOnly\(\) \? '' : renderPageActions\(\[/);
+  assert.match(WASTE_SRC, /actions: readOnly\(\) \? nothing : pageActionsFrame\(/);
   // Und die Zeilenmenues ebenso - je einmal pro Zeilentyp.
-  assert.equal((WASTE_SRC.match(/\$\{ro \? '' : `\n\s*<div class="row-actions">/g) ?? []).length, 1,
+  assert.equal((WASTE_SRC.match(/\$\{ro \? '' : html`\n\s*<div class="row-actions">/g) ?? []).length, 1,
     'die Typzeile unterdrueckt ihre Aktionen ueber `ro` (die Serie hat seit R24 keine eigenen)');
-  assert.match(WASTE_SRC, /list-row__main\$\{ro \? '' : ' list-row__main--interactive'\}"\$\{ro \? '' : ` data-action="edit-schedule"/,
+  assert.match(WASTE_SRC, /list-row__main\$\{ro \? '' : ' list-row__main--interactive'\}" data-action=\$\{ro \? nothing : 'edit-schedule'\}/,
     'die Serienzeile oeffnet bei `read` nichts');
-  assert.match(WASTE_SRC, /\$\{readOnly\(\) \? '' : `\n\s*<div class="row-actions">/, 'die Quellenzeile ebenso');
+  assert.match(WASTE_SRC, /\$\{readOnly\(\) \? '' : html`\n\s*<div class="row-actions">/, 'die Quellenzeile ebenso');
 });
 
 test('der freie Farbwaehler ist aus dem Abfallart-Dialog verschwunden', () => {
@@ -833,7 +862,7 @@ test('R17/E2 + R23/D11: eine Abholung nennt Wochentag, Datum und "in N Tagen"', 
   } finally {
     if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
   }
-  const row = __test.occurrenceRowHtml({ key: 'k', type_id: 1, type_name: 'Papier', date_key: '2099-01-02', origins: [] });
+  const row = markupOf(__test.occurrenceRowHtml({ key: 'k', type_id: 1, type_name: 'Papier', date_key: '2099-01-02', origins: [] }));
   assert.ok(row.replace(/\u00a0/g, ' ').includes(`<span class="list-row__meta">${new Intl.DateTimeFormat('de', { weekday: 'short', timeZone: 'UTC' }).format(new Date('2099-01-02T12:00:00Z'))}, 2099-01-02 · `), 'die Abholzeile traegt das Label');
 });
 
@@ -852,10 +881,10 @@ test('R17/E2: eine Abfallart mit anstehender Abholung sagt nicht "Noch kein Term
 // Schnellchips nach der ersten Art weg, Tageschips umbrechend bei 390.
 test('R20: ohne Termin steht der Weg daneben, die uebrigen Vorlagen bleiben, sieben Tage in einer Zeile', () => {
   __test.setStateForTest({ occurrences: [], types: [{ id: 3, name: 'Restmüll' }] });
-  const html = __test.typeWithoutScheduleHtml({ id: 3, name: 'Restmüll', archived: false }, false);
+  const html = markupOf(__test.typeWithoutScheduleHtml({ id: 3, name: 'Restmüll', archived: false }, false));
   assert.match(html, /waste\.noSchedulesYet[\s\S]*data-action="add-schedule" data-type-id="3"/, 'die Aktion steht an der Aussage');
-  assert.doesNotMatch(__test.typeWithoutScheduleHtml({ id: 3, archived: true }, false), /add-schedule/, 'archiviert: kein Angebot');
-  assert.doesNotMatch(__test.typeWithoutScheduleHtml({ id: 3, archived: false }, true), /add-schedule/, 'read: kein Angebot');
+  assert.doesNotMatch(markupOf(__test.typeWithoutScheduleHtml({ id: 3, archived: true }, false)), /add-schedule/, 'archiviert: kein Angebot');
+  assert.doesNotMatch(markupOf(__test.typeWithoutScheduleHtml({ id: 3, archived: false }, true)), /add-schedule/, 'read: kein Angebot');
   const first = __test.TYPE_PRESETS[0];
   const label = `waste.preset${first.key.charAt(0).toUpperCase()}${first.key.slice(1)}`;
   const left = __test.remainingTypePresets([{ name: ` ${label.toUpperCase()} ` }]).map((/** @type {{ key: string }} */ p) => p.key);
@@ -873,10 +902,10 @@ test('R20: ohne Termin steht der Weg daneben, die uebrigen Vorlagen bleiben, sie
   assert.equal(__test.remainingTypePresets([{ name: 'Gelber Sack', icon: 'trash-2', color: '#22C55E' }]).length, __test.TYPE_PRESETS.length);
   const css = readFileSync(new URL('../public/styles/waste.css', import.meta.url), 'utf8');
   assert.match(css, /\.waste-weekday-picker \{\s*display: grid;\s*grid-template-columns: repeat\(7, minmax\(0, 1fr\)\);/, 'sieben gleiche Spalten');
-  const stepper = __test.intervalStepperHtml(1);
+  const stepper = markupOf(__test.intervalStepperHtml(1));
   assert.match(stepper, /data-interval-step="-1"[^>]*disabled/, 'an der Untergrenze ist Weniger gesperrt');
   assert.match(stepper, /<input type="number"[^>]*id="wsm-interval"[^>]*min="1" max="52"/, 'das native Feld bleibt');
-  assert.match(__test.intervalStepperHtml(52), /data-interval-step="1"[^>]*disabled/);
+  assert.match(markupOf(__test.intervalStepperHtml(52)), /data-interval-step="1"[^>]*disabled/);
 });
 
 test('create-preset-type schreibt und steht deshalb NICHT in READ_SAFE_ACTIONS', () => {
@@ -911,7 +940,7 @@ test('Onboarding-CSS: Abholungen, Quellen, Abschnittstitel und Kopfknopf treten 
 // R17 (E6), Critique 2026-10-07 (A3 P1): der Termin-Dialog trug sieben rohe
 // 13x13-Checkboxen in 31px-Labels und "Aktiv" als Checkbox statt als Schalter.
 test('R17 E6: Wochentage sind Chips mit Zustand, "Aktiv" ist ein Schalter', () => {
-  const html = __test.weekdayPickerHtml('MO,TH');
+  const html = markupOf(__test.weekdayPickerHtml('MO,TH'));
   const chips = [...html.matchAll(/<button type="button" class="([^"]*)" data-weekday="(\w+)"\s+aria-pressed="(true|false)">/g)];
   assert.equal(chips.length, 7, 'sieben Chips, je Wochentag einer');
   assert.ok(chips.every((m) => m[1].split(' ').includes('filter-chip')), 'der Chip des Kanons');
@@ -1021,7 +1050,7 @@ function openScheduleDialog(recurrenceKind) {
   element('#wsm-ordinal-weekday').value = 'TU';
   opts.onSave({ querySelector: element, querySelectorAll: () => [], addEventListener() {} });
   return {
-    content: opts.content,
+    content: mountedMarkup(opts),
     sentenceKey: () => element('.wsm-interval-sentence').dataset.intervalKey,
     chooseKind(value) {
       element('#wsm-kind').value = value;
@@ -1035,11 +1064,12 @@ function openScheduleDialog(recurrenceKind) {
 // Seit Critique R24 ist das Intervall ein Satz (utils/interval-sentence.js):
 // "Alle [2] Wochen" - das Feld steht im Satz, die Gruppe heisst "Abstand".
 const intervalSentenceAtOpen = (content) => {
-  const m = content.match(/<div class="interval-sentence wsm-interval-sentence" role="group" aria-labelledby="wsm-interval-label" data-interval-key="([\w.]+)">([\s\S]*?)<\/div>\s*<\/div>/);
-  assert.ok(m, 'das Intervall steht als Satz-Gruppe');
+  const m = content.match(/<div ([^>]*class="interval-sentence wsm-interval-sentence"[^>]*)>([\s\S]*?)<\/div>\s*<\/div>/);
+  assert.ok(m && tagWith(`<div ${m[1]}>`, { role: 'group', 'aria-labelledby': 'wsm-interval-label', 'data-interval-key': /^[\w.]+$/ }), 'das Intervall steht als Satz-Gruppe');
+  const key = /data-interval-key="([\w.]+)"/.exec(m[1]);
   assert.match(m[2], /<div class="waste-interval-stepper">[\s\S]*id="wsm-interval"[^>]*aria-labelledby="wsm-interval-label"/, 'der Stepper steht im Satz, das Feld traegt den Namen der Gruppe');
   assert.match(content, /<span class="form-label" id="wsm-interval-label">waste\.intervalLabel<\/span>/);
-  return m[1];
+  return key?.[1];
 };
 
 for (const [kind, key] of [
@@ -1087,7 +1117,7 @@ test('R24 P2-1: der Wochentag eines neuen Termins kommt aus der ersten Abholung,
     'ein neuer Termin hat seinen Tag vorgewaehlt - kein Fehler erst nach dem Absenden');
   assert.match(WASTE_SRC, /if \(ownWeekdays \|\| panel\.querySelector\('#wsm-kind'\)\?\.value !== 'weekly'\) return;/,
     'der Tag zieht mit der ersten Abholung mit, bis man selbst waehlt');
-  assert.match(WASTE_SRC, /\$\{isEdit \? `<div class="form-group">\n\s*\$\{formSwitchRowHtml\(\{ label: t\('waste\.activeLabel'\)/,
+  assert.match(WASTE_SRC, /\$\{isEdit \? html`<div class="form-group">\n\s*\$\{foreign\(formSwitchRowHtml\(\{ label: t\('waste\.activeLabel'\)/,
     '"Aktiv" fragt nur ein bestehender Termin');
   assert.match(WASTE_SRC, /const active = panel\.querySelector\('#wsm-active'\)\?\.checked \?\? true;/, 'neu ist aktiv');
 });
@@ -1103,21 +1133,21 @@ test('R24 P3-2: leere Abfallarten stehen in EINER Karte mit EINER Handlung', () 
   assert.equal(__test.isUnscheduledType(glas, schedules, occurrences), false, 'mit anstehender Abholung: eigene Karte');
   assert.equal(__test.isUnscheduledType(alt, schedules, occurrences), false, 'archiviert: eigene Karte zum Wiederherstellen');
   assert.equal(__test.isUnscheduledType(bio, schedules, occurrences), true);
-  const html = __test.unscheduledTypesHtml([bio, glas], false);
+  const html = markupOf(__test.unscheduledTypesHtml([bio, glas], false));
   assert.match(html, /waste\.typesWithoutSchedule/);
   assert.equal((html.match(/data-action="edit-type"/g) ?? []).length, 2, 'jeder Name oeffnet seine Art');
   assert.equal((html.match(/data-action="add-schedule"/g) ?? []).length, 1, 'EINE Handlung fuer alle');
   assert.doesNotMatch(html, /data-type-id/, 'sie fragt im Dialog nach der Art');
-  assert.doesNotMatch(__test.unscheduledTypesHtml([bio], true), /<button/, 'bei `read` keine Knoepfe');
-  assert.equal(__test.unscheduledTypesHtml([]), '');
+  assert.doesNotMatch(markupOf(__test.unscheduledTypesHtml([bio], true)), /<button/, 'bei `read` keine Knoepfe');
+  assert.equal(markupOf(__test.unscheduledTypesHtml([])), '');
 });
 
 test('R24 P3-2: die Abholung von heute traegt "Heute rausstellen" als Etikett', async () => {
   // Derselbe Tagesschluessel wie im Code (Haushaltszone), nie toISOString().
   const { todayKey } = await import('../public/shared/date.js');
-  const heute = __test.occurrenceRowHtml({ key: 'k', type_id: 1, type_name: 'Restmuell', date_key: todayKey(), origins: [] });
+  const heute = markupOf(__test.occurrenceRowHtml({ key: 'k', type_id: 1, type_name: 'Restmuell', date_key: todayKey(), origins: [] }));
   assert.match(heute, /<span class="tag waste-today-tag">waste\.putOutToday<\/span>/);
-  const morgen = __test.occurrenceRowHtml({ key: 'k2', type_id: 1, type_name: 'Restmuell', date_key: '2099-01-01', origins: [] });
+  const morgen = markupOf(__test.occurrenceRowHtml({ key: 'k2', type_id: 1, type_name: 'Restmuell', date_key: '2099-01-01', origins: [] }));
   assert.doesNotMatch(morgen, /waste-today-tag/);
 });
 
@@ -1158,4 +1188,91 @@ test('R24 S13: Hoch/Runter tauscht mit der naechsten stehenden Karte, nie mit ei
   const render = src.slice(src.indexOf('function renderTypes('), src.indexOf('// Import sources'));
   assert.match(render, /listed\.map\(\(type, index\) => typeCardHtml\(type, index, listed\.length\)\)/,
     'Position und Grenzen des Menues zaehlen nur die stehenden Karten');
+});
+
+// --------------------------------------------------------------------------
+// Phase 4 (Muell PR 2): die lit-Zwillinge der String-Helfer
+// --------------------------------------------------------------------------
+
+/**
+ * Markup ohne die Unterschiede, die lit-html mitbringt und die der Browser nicht
+ * sieht: Attribute sortiert (lit setzt gebundene hinter die statischen),
+ * Leerraum zwischen Tags weg, Folgen von Leerraum als ein Zeichen.
+ * @param {string} markup
+ */
+function canonical(markup) {
+  return markup
+    .replace(/<([a-z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*>/g, (_m, tag, attrs) => {
+      const list = [...attrs.matchAll(/([\w:-]+)(?:="([^"]*)")?/g)]
+        .map(([, name, value = '']) => (value === '' ? name : `${name}="${value}"`)).sort();
+      return `<${tag}${list.length ? ` ${list.join(' ')}` : ''}>`;
+    })
+    .replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+}
+
+test('page frame twins: der Seitenrahmen der Entsorgung zeichnet, was die String-Helfer aus utils/page-layout.js bauen', async () => {
+  const layout = await import('../public/utils/page-layout.js');
+  const frame = await import('../public/pages/waste/shell.ts');
+  const { html } = await import('lit-html');
+  const section = (/** @type {string} */ name) => `<h2 class="u-section-title">${name}</h2><div id="${name}-list"></div>`;
+  const sectionTpl = (/** @type {string} */ name) => html`<h2 class="u-section-title">${name}</h2><div id="${name}-list"></div>`;
+  const strings = layout.renderAppPage({
+    mode: 'dashboard', className: 'waste-page app-page--columns', legacyAlias: false,
+    header: layout.renderPageHeader({ narrow: true, titleTools: true, title: layout.renderPageTitle('Titel'), actions: layout.renderPageActions('<button>m</button>') }),
+    body: layout.renderPageBody({ content: layout.renderPageColumns({
+      main: layout.renderListSection({ className: 'a', content: section('a') }),
+      rail: [layout.renderListSection({ className: 'b', content: section('b') }), layout.renderListSection({ className: 'c', content: section('c') })].join('\n'),
+    }) }),
+    trailing: '<button class="page-fab">+</button>',
+  });
+  const twins = (/** @type {unknown} */ actions) => markupOf(frame.appPageFrame({
+    mode: 'dashboard', className: 'waste-page app-page--columns',
+    header: frame.pageHeaderFrame({ title: frame.pageTitleFrame('Titel'), actions }),
+    body: frame.pageBodyFrame(frame.pageColumnsFrame({
+      main: frame.listSectionFrame({ className: 'a', content: sectionTpl('a') }),
+      rail: [frame.listSectionFrame({ className: 'b', content: sectionTpl('b') }), frame.listSectionFrame({ className: 'c', content: sectionTpl('c') })],
+    })),
+    trailing: html`<button class="page-fab">+</button>`,
+  }));
+  assert.equal(canonical(twins(frame.pageActionsFrame(html`<button>m</button>`))), canonical(strings));
+  // Nur lesen: der Kopf ohne Werkzeugleiste, wie renderPageHeader mit leerem `actions`.
+  const { nothing } = await import('lit-html');
+  const readOnlyStrings = strings.replace(/\n?<div class="page-toolbar__actions">\n<button>m<\/button>\n<\/div>/, '');
+  assert.notEqual(readOnlyStrings, strings, 'der Vergleich fuer `read` nimmt wirklich die Werkzeugleiste heraus');
+  assert.equal(canonical(twins(nothing)), canonical(layout.renderAppPage({
+    mode: 'dashboard', className: 'waste-page app-page--columns', legacyAlias: false,
+    header: layout.renderPageHeader({ narrow: true, titleTools: true, title: layout.renderPageTitle('Titel'), actions: '' }),
+    body: readOnlyStrings.slice(readOnlyStrings.indexOf('<div class="app-page__body">'), readOnlyStrings.lastIndexOf('<button class="page-fab">')),
+    trailing: '<button class="page-fab">+</button>',
+  })));
+});
+
+test('interval sentence twin: der Satz des Termin-Dialogs zeichnet, was intervalSentenceHtml baut', async () => {
+  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+  const { intervalSentenceTemplate } = await import('../public/pages/waste/dialogs/schedule.ts');
+  const { html } = await import('lit-html');
+  // Echte Saetze mit allen drei Teilen (vor, Satzzeichen, nach) und einem Zeichen,
+  // das maskiert werden muss: der Schluessel-Stub von t() liefert nur "vor".
+  const g = /** @type {any} */ (globalThis);
+  g.__tDict = {
+    'common.everyNWeeks_one': 'Jede {{count}}. Woche & mehr',
+    'common.everyNWeeks_other': 'Alle {{count}} Wochen',
+    'common.everyNMonths_other': 'Im {{count}}. Monat <neu>',
+  };
+  try {
+    for (const key of ['common.everyNWeeks', 'common.everyNMonths', 'waste.unknownKey']) {
+      for (const count of [1, 2, 5]) {
+        const opts = { key, count, labelledBy: 'wsm-interval-label', className: 'wsm-interval-sentence' };
+        assert.equal(
+          canonical(markupOf(intervalSentenceTemplate({ ...opts, countPart: html`<input id="n">` }))),
+          canonical(intervalSentenceHtml({ ...opts, countHtml: '<input id="n">' })),
+          `${key} x ${count}`,
+        );
+      }
+    }
+    assert.match(markupOf(intervalSentenceTemplate({ key: 'common.everyNWeeks', count: 1, countPart: html``, labelledBy: 'l', className: 'c' })),
+      /data-interval-part="suffix">\.<\/span>/, 'der Vergleich sieht wirklich ein Satzzeichen');
+  } finally {
+    delete g.__tDict;
+  }
 });

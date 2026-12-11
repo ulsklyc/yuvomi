@@ -5,16 +5,19 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { REQUIRED_MARK } from '/utils/html.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { todayKey } from '/shared/date.js';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldError, dialogInitialFocus } from '/components/modal.js';
-import { intervalSentenceHtml, setIntervalSentenceKey } from '/utils/interval-sentence.js';
+import { sentenceParts, setIntervalSentenceKey } from '/utils/interval-sentence.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
 import { ORDINAL_LABEL_KEYS, ORDINAL_WEEKDAY_VALUES, WEEKDAY_CODES, WEEKDAY_LABEL_KEYS } from '../constants.ts';
 import { nearestOrdinalAnchorDateKey, weekdayCodeOf } from '../dates.ts';
-import { scheduleSavedSentence, typeById } from '../common.ts';
+import { dialogBody, scheduleSavedSentence, typeById } from '../common.ts';
 import { deleteOrAlreadyGone, reportError } from '../data.ts';
 import { defaultScheduleType, reloadAndRender } from '../page-mode.ts';
 import { keepDialogForMissingType, typeOptionsHtml } from '../dialogs/type-select.ts';
@@ -38,13 +41,24 @@ import type { ApiErrorLike, WasteSchedule, WasteType } from '../types.ts';
  * `#wsm-interval`. An den Grenzen (1, 52) ist der Knopf `disabled`: hier ist
  * das die Auskunft "weiter geht es nicht", kein toter Weg.
  */
-export function intervalStepperHtml(value: number | string | null | undefined) {
+export function intervalStepperHtml(value: number | string | null | undefined): Markup {
   const v = Math.min(52, Math.max(1, Number(value) || 1));
-  return `<div class="waste-interval-stepper">`
-    + `<button type="button" class="btn btn--secondary btn--icon" data-interval-step="-1" aria-controls="wsm-interval" aria-label="${esc(t('waste.intervalDecrease'))}"${v <= 1 ? ' disabled' : ''}><i data-lucide="minus" class="icon-md" aria-hidden="true"></i></button>`
-    + `<input type="number" class="form-input waste-interval-stepper__input" id="wsm-interval" min="1" max="52" step="1" inputmode="numeric" value="${esc(String(v))}" aria-labelledby="wsm-interval-label">`
-    + `<button type="button" class="btn btn--secondary btn--icon" data-interval-step="1" aria-controls="wsm-interval" aria-label="${esc(t('waste.intervalIncrease'))}"${v >= 52 ? ' disabled' : ''}><i data-lucide="plus" class="icon-md" aria-hidden="true"></i></button>`
-    + `</div>`;
+  return html`<div class="waste-interval-stepper"><button type="button" class="btn btn--secondary btn--icon" data-interval-step="-1" aria-controls="wsm-interval" aria-label="${t('waste.intervalDecrease')}" ?disabled=${v <= 1}><i data-lucide="minus" class="icon-md" aria-hidden="true"></i></button><input type="number" class="form-input waste-interval-stepper__input" id="wsm-interval" min="1" max="52" step="1" inputmode="numeric" ${fieldDefault(String(v))} aria-labelledby="wsm-interval-label"><button type="button" class="btn btn--secondary btn--icon" data-interval-step="1" aria-controls="wsm-interval" aria-label="${t('waste.intervalIncrease')}" ?disabled=${v >= 52}><i data-lucide="plus" class="icon-md" aria-hidden="true"></i></button></div>`;
+}
+
+/* DER INTERVALL-SATZ ALS LIT-ZWILLING von intervalSentenceHtml()
+ * (utils/interval-sentence.js) fuer den Fall dieses Dialogs: ein Satzschluessel,
+ * kein Einheitenwahl-Feld. Die Woerter kommen aus demselben sentenceParts(),
+ * setIntervalSentenceKey() schreibt sie wie gehabt um. Der String-Helfer nimmt
+ * das Zahlfeld als Markup-Text; hier ist es eine Vorlage. Paritaetstest:
+ * test-waste-ui, "interval sentence twin". */
+const intervalWord = (text: string, role: string): Markup => (text
+  ? html`<span class="interval-sentence__word" data-interval-part=${role}>${text}</span>`
+  : nothing);
+
+export function intervalSentenceTemplate({ key, count, countPart, labelledBy, className }: { key: string; count: number; countPart: Markup; labelledBy: string; className: string }): Markup {
+  const { before, suffix, after } = sentenceParts(key, count);
+  return html`<div class="interval-sentence ${className}" role="group" aria-labelledby=${labelledBy} data-interval-key=${key}>${intervalWord(before, 'before')}${countPart}${intervalWord(suffix, 'suffix')}${intervalWord(after, 'after')}</div>`;
 }
 
 /** Verdrahtet den Stepper: Knopf schreibt den Wert, das Feld haelt die Knoepfe nach. */
@@ -72,10 +86,10 @@ export function wireIntervalStepper(root: HTMLElement) {
 export function weekdayPickerHtml(selected: string | null | undefined) {
   const set = new Set(String(selected ?? '').split(',').filter(Boolean));
   const chosen = WEEKDAY_CODES.filter((code) => set.has(code));
-  return `<div class="waste-weekday-picker" role="group" aria-labelledby="wsm-weekdays-label">${WEEKDAY_CODES.map((code) => `
+  return html`<div class="waste-weekday-picker" role="group" aria-labelledby="wsm-weekdays-label">${WEEKDAY_CODES.map((code) => html`
     <button type="button" class="filter-chip${set.has(code) ? ' filter-chip--active' : ''}" data-weekday="${code}"
-            aria-pressed="${set.has(code) ? 'true' : 'false'}">${esc(t(WEEKDAY_LABEL_KEYS[code]))}</button>`).join('')}
-    <input type="hidden" name="weekdays" value="${chosen.join(',')}"></div>`;
+            aria-pressed="${set.has(code) ? 'true' : 'false'}">${t(WEEKDAY_LABEL_KEYS[code])}</button>`)}
+    <input type="hidden" name="weekdays" ${fieldDefault(String(chosen.join(',')))}></div>`;
 }
 
 function setWeekdayPickerValue(root: HTMLElement, codes: string[]) {
@@ -135,7 +149,7 @@ export function openScheduleModal(type: WasteType | null, schedule: WasteSchedul
   const isEdit = !!schedule;
   const pickType = !type;
   const suggested = pickType ? defaultScheduleType() : null;
-  const typeField = pickType ? `
+  const typeField = pickType ? html`
     <div class="form-group">
       <label class="form-label" for="wsm-type">${t('waste.typeSelectLabel')}</label>
       <select class="form-input" id="wsm-type">${typeOptionsHtml(suggested?.id ?? null)}</select>
@@ -143,59 +157,59 @@ export function openScheduleModal(type: WasteType | null, schedule: WasteSchedul
   const kind = schedule?.recurrence_kind ?? 'weekly';
   const isOrdinal = kind === 'monthly_ordinal_weekday';
 
-  const content = `${typeField}
+  const content = html`${typeField}
     <div class="form-group">
       <label class="form-label" for="wsm-kind">${t('waste.recurrenceKindLabel')}</label>
       <select class="form-input" id="wsm-kind">
-        <option value="weekly"${kind === 'weekly' ? ' selected' : ''}>${t('waste.recurrenceWeekly')}</option>
-        <option value="monthly_fixed_day"${kind === 'monthly_fixed_day' ? ' selected' : ''}>${t('waste.recurrenceMonthly')}</option>
-        <option value="monthly_ordinal_weekday"${isOrdinal ? ' selected' : ''}>${t('waste.recurrenceMonthlyOrdinal')}</option>
+        <option value="weekly" ?selected=${kind === 'weekly'}>${t('waste.recurrenceWeekly')}</option>
+        <option value="monthly_fixed_day" ?selected=${kind === 'monthly_fixed_day'}>${t('waste.recurrenceMonthly')}</option>
+        <option value="monthly_ordinal_weekday" ?selected=${isOrdinal}>${t('waste.recurrenceMonthlyOrdinal')}</option>
       </select>
     </div>
-    <div class="form-group form-field" id="wsm-weekly-fields" ${kind === 'weekly' ? '' : 'hidden'}>
+    <div class="form-group form-field" id="wsm-weekly-fields" ?hidden=${kind !== 'weekly'}>
       <span class="form-label" id="wsm-weekdays-label">${t('waste.weekdaysLabel')}</span>
       ${weekdayPickerHtml(schedule?.weekdays ?? weekdayCodeOf(schedule?.anchor_date ?? todayKey()))}
     </div>
-    <div class="form-group" id="wsm-monthly-fields" ${kind === 'monthly_fixed_day' ? '' : 'hidden'}>
+    <div class="form-group" id="wsm-monthly-fields" ?hidden=${kind !== 'monthly_fixed_day'}>
       <label class="form-label" for="wsm-month-day">${t('waste.monthDayLabel')}</label>
-      <input type="number" class="form-input" id="wsm-month-day" min="1" max="31" value="${esc(String((schedule?.month_day ?? -1) === -1 ? 1 : schedule!.month_day))}">
-      ${formSwitchRowHtml({ label: t('waste.monthDayLastDay'), checked: schedule?.month_day === -1, attrs: { id: 'wsm-last-day' } })}
+      <input type="number" class="form-input" id="wsm-month-day" min="1" max="31" ${fieldDefault(String((schedule?.month_day ?? -1) === -1 ? 1 : schedule!.month_day))}>
+      ${foreign(formSwitchRowHtml({ label: t('waste.monthDayLastDay'), checked: schedule?.month_day === -1, attrs: { id: 'wsm-last-day' } }))}
     </div>
-    <div class="form-group" id="wsm-ordinal-fields" ${isOrdinal ? '' : 'hidden'}>
+    <div class="form-group" id="wsm-ordinal-fields" ?hidden=${!isOrdinal}>
       <label class="form-label" for="wsm-ordinal-position">${t('waste.ordinalPositionLabel')}</label>
       <select class="form-input" id="wsm-ordinal-position">
-        ${ORDINAL_WEEKDAY_VALUES.map((v) => `<option value="${v}"${isOrdinal && schedule!.month_day === v ? ' selected' : ''}>${esc(t(ORDINAL_LABEL_KEYS[v]))}</option>`).join('')}
+        ${ORDINAL_WEEKDAY_VALUES.map((v) => html`<option value="${v}" ?selected=${isOrdinal && schedule!.month_day === v}>${t(ORDINAL_LABEL_KEYS[v])}</option>`)}
       </select>
       <label class="form-label" for="wsm-ordinal-weekday">${t('waste.ordinalWeekdayLabel')}</label>
       <select class="form-input" id="wsm-ordinal-weekday">
-        ${WEEKDAY_CODES.map((code) => `<option value="${code}"${isOrdinal && schedule!.weekdays === code ? ' selected' : ''}>${esc(t(WEEKDAY_LABEL_KEYS[code]))}</option>`).join('')}
+        ${WEEKDAY_CODES.map((code) => html`<option value="${code}" ?selected=${isOrdinal && schedule!.weekdays === code}>${t(WEEKDAY_LABEL_KEYS[code])}</option>`)}
       </select>
     </div>
     <div class="form-group">
       <span class="form-label" id="wsm-interval-label">${t('waste.intervalLabel')}</span>
-      ${intervalSentenceHtml({
+      ${intervalSentenceTemplate({
         key: kind === 'weekly' ? 'common.everyNWeeks' : 'common.everyNMonths',
         count: schedule?.interval ?? 1,
-        countHtml: intervalStepperHtml(schedule?.interval ?? 1),
+        countPart: intervalStepperHtml(schedule?.interval ?? 1),
         labelledBy: 'wsm-interval-label', className: 'wsm-interval-sentence',
       })}
     </div>
     <div class="form-group">
-      <label class="form-label" for="wsm-anchor">${t('waste.anchorDateLabel')}${REQUIRED_MARK}</label>
-      <yuvomi-datepicker required id="wsm-anchor" name="anchor_date" type="date" value="${esc(schedule?.anchor_date ?? todayKey())}"></yuvomi-datepicker>
+      <label class="form-label" for="wsm-anchor">${t('waste.anchorDateLabel')}${foreign(REQUIRED_MARK)}</label>
+      <yuvomi-datepicker required id="wsm-anchor" name="anchor_date" type="date" value="${schedule?.anchor_date ?? todayKey()}"></yuvomi-datepicker>
     </div>
     <div class="form-group">
       <label class="form-label" for="wsm-valid-until">${t('waste.validUntilLabel')}</label>
-      <yuvomi-datepicker id="wsm-valid-until" name="valid_until" type="date" value="${esc(schedule?.valid_until ?? '')}"></yuvomi-datepicker>
+      <yuvomi-datepicker id="wsm-valid-until" name="valid_until" type="date" value="${schedule?.valid_until ?? ''}"></yuvomi-datepicker>
     </div>
     ${/* "AKTIV" NUR BEIM BEARBEITEN (R24, G2-Entsorgung-P2-1): ein neuer Termin
           ist aktiv - der Schalter beim Anlegen fragte nach etwas, das niemand
           anders will. Pausieren ist eine Frage an einen bestehenden Termin. */ ''}
-    ${isEdit ? `<div class="form-group">
-      ${formSwitchRowHtml({ label: t('waste.activeLabel'), checked: schedule?.active !== 0, attrs: { id: 'wsm-active' } })}
+    ${isEdit ? html`<div class="form-group">
+      ${foreign(formSwitchRowHtml({ label: t('waste.activeLabel'), checked: schedule?.active !== 0, attrs: { id: 'wsm-active' } }))}
     </div>` : ''}
     <div class="modal-panel__footer modal-panel__footer--plain">
-      ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="wsm-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : ''}
+      ${isEdit ? html`<button type="button" class="btn btn--danger-outline" id="wsm-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : ''}
       <div class="modal-panel__footer-group">
         <button type="button" class="btn btn--secondary" id="wsm-cancel">${t('common.cancel')}</button>
         <button type="button" class="btn btn--primary" id="wsm-save">${isEdit ? t('common.save') : t('common.add')}</button>
@@ -206,7 +220,7 @@ export function openScheduleModal(type: WasteType | null, schedule: WasteSchedul
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('waste.editSchedule') : t('waste.newSchedule'),
     initialFocus: dialogInitialFocus(isEdit),
-    content,
+    mount: dialogBody(content),
     size: 'sm',
     onSave(panel: HTMLElement) {
       panel.querySelector('#wsm-cancel')!.addEventListener('click', () => closeModal());

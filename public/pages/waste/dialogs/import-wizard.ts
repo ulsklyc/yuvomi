@@ -5,7 +5,9 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw, fieldDefault } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, refocusAfterRender } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
@@ -16,6 +18,7 @@ import { isSelectedTypeGone, reportError } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';
 import { labelTypeChipsHtml, labelTypeSelection, syncLabelRow, toggleLabelTypeChip } from '../dialogs/label-types.ts';
 import type { ImportDiagnostic, ImportLabel, ImportPreview, LabelRowChoice, MappingDecision, WasteSource } from '../types.ts';
+import { dialogBody } from '../common.ts';
 
 // -------------------------------------------------------------------------
 // ICS import wizard and source management (#1063 Phase 3)
@@ -90,38 +93,38 @@ function importDiagnosticText(diag: ImportDiagnostic) {
   return t(key, { name: diag.name ?? '', count: diag.count ?? 0 });
 }
 
-function importDiagnosticRowHtml(diag: ImportDiagnostic) {
+function importDiagnosticRowHtml(diag: ImportDiagnostic): Markup {
   if (diag.severity === 'blocking') {
-    return `
+    return html`
       <label class="waste-import-diagnostic waste-import-diagnostic--blocking">
-        <input type="checkbox" data-role="skip-event" value="${esc(diag.event_key)}">
-        <span>${esc(importDiagnosticText(diag))} ${esc(t('waste.importSkipEventLabel'))}</span>
+        <input type="checkbox" data-role="skip-event" ${fieldDefault(String(diag.event_key ?? ''))}>
+        <span>${importDiagnosticText(diag)} ${t('waste.importSkipEventLabel')}</span>
       </label>`;
   }
-  return `<p class="waste-import-diagnostic waste-import-diagnostic--info">${esc(importDiagnosticText(diag))}</p>`;
+  return html`<p class="waste-import-diagnostic waste-import-diagnostic--info">${importDiagnosticText(diag)}</p>`;
 }
 
-export function importLabelRowHtml(label: ImportLabel, index: number) {
+export function importLabelRowHtml(label: ImportLabel, index: number): Markup {
   const { typeIds, createNew } = defaultLabelSelection(label);
   const labelId = `wiz-label-${index}`;
-  return `
-    <div class="waste-import-label-row" data-label="${esc(label.normalized_label)}">
-      <span class="waste-import-label-row__name" id="${labelId}">${esc(label.original_label)} <span class="waste-import-label-row__count">(${label.count})</span></span>
+  return html`
+    <div class="waste-import-label-row" data-label="${label.normalized_label}">
+      <span class="waste-import-label-row__name" id="${labelId}">${label.original_label} <span class="waste-import-label-row__count">(${label.count})</span></span>
       ${labelTypeChipsHtml({ labelId, typeIds, createNew })}
       <input type="text" class="form-input waste-import-new-type-name" data-role="label-new-type-name"
-        aria-label="${esc(t('waste.typeNameLabel'))}"
-        placeholder="${esc(t('waste.typeNameLabel'))}" value="${esc(label.original_label)}"${createNew ? '' : ' hidden'}>
+        aria-label="${t('waste.typeNameLabel')}"
+        placeholder="${t('waste.typeNameLabel')}" ${fieldDefault(label.original_label)} ?hidden=${!(createNew)}>
     </div>`;
 }
 
-function importPreviewStepHtml(preview: ImportPreview) {
-  return `
-    <p class="waste-import-summary">${esc(t('waste.importSummary', { events: preview.counts.events, candidates: preview.counts.candidates }))}</p>
-    ${preview.diagnostics.length ? `<div class="waste-import-diagnostics">${preview.diagnostics.map(importDiagnosticRowHtml).join('')}</div>` : ''}
+function importPreviewStepHtml(preview: ImportPreview): Markup {
+  return html`
+    <p class="waste-import-summary">${t('waste.importSummary', { events: preview.counts.events, candidates: preview.counts.candidates })}</p>
+    ${preview.diagnostics.length ? html`<div class="waste-import-diagnostics">${preview.diagnostics.map(importDiagnosticRowHtml)}</div>` : ''}
     ${preview.labels.length
-    ? `<p class="waste-import-labels-hint">${esc(t('waste.importLabelsHint'))}</p>
-      <div class="waste-import-labels">${preview.labels.map(importLabelRowHtml).join('')}</div>`
-    : `<p>${esc(t('waste.importNoLabels'))}</p>`}`;
+    ? html`<p class="waste-import-labels-hint">${t('waste.importLabelsHint')}</p>
+      <div class="waste-import-labels">${preview.labels.map(importLabelRowHtml)}</div>`
+    : html`<p>${t('waste.importNoLabels')}</p>`}`;
 }
 
 /**
@@ -152,7 +155,7 @@ async function refreshImportTypeChoices(panel: HTMLElement) {
     const group = row.querySelector('[data-role="label-types"]')!;
     const labelId = group.getAttribute('aria-labelledby')!;
     group.nextElementSibling?.remove();
-    group.insertAdjacentHTML('afterend', labelTypeChipsHtml({ labelId, typeIds: kept, createNew: createNew || lostAll }));
+    draw(group, labelTypeChipsHtml({ labelId, typeIds: kept, createNew: createNew || lostAll }), 'afterend');
     group.remove();
     syncLabelRow(row);
     if (kept.length < typeIds.length && !first) first = row.querySelector<HTMLElement>('[data-role="label-types"] .filter-chip');
@@ -169,14 +172,14 @@ export function openImportWizard(source: WasteSource | null = null) {
   const isUrlSource = isReimport && source.kind === 'url';
   let previewData: (ImportPreview & { icsText: string | null }) | null = null;
 
-  const content = `
+  const content = html`
     <div id="wiz-step1">
-      ${isReimport ? '' : `
+      ${isReimport ? '' : html`
       <div class="form-group">
         <label class="form-label" for="wiz-name">${t('waste.importNameLabel')}</label>
-        <input type="text" class="form-input" id="wiz-name" maxlength="150" placeholder="${esc(t('waste.importNamePlaceholder'))}">
+        <input type="text" class="form-input" id="wiz-name" maxlength="150" placeholder="${t('waste.importNamePlaceholder')}">
       </div>`}
-      ${isUrlSource ? '' : `
+      ${isUrlSource ? '' : html`
       <div class="form-group">
         <label class="form-label" for="wiz-file">${t('waste.importFileLabel')}</label>
         <input type="file" class="form-input" id="wiz-file" accept=".ics,text/calendar">
@@ -195,7 +198,7 @@ export function openImportWizard(source: WasteSource | null = null) {
 
   openModal({
     title: isReimport ? t('waste.reimportModalTitle', { name: source.name }) : t('waste.importModalTitle'),
-    content,
+    mount: dialogBody(content),
     size: 'md',
     onSave(panel: HTMLElement) {
       const errorEl = panel.querySelector<HTMLElement>('#wiz-error')!;
@@ -229,8 +232,7 @@ export function openImportWizard(source: WasteSource | null = null) {
           }
           previewData = { ...res.data, icsText };
           const step2 = panel.querySelector<HTMLElement>('#wiz-step2')!;
-          step2.replaceChildren();
-          step2.insertAdjacentHTML('beforeend', importPreviewStepHtml(previewData!));
+          draw(step2, importPreviewStepHtml(previewData!));
           step2.hidden = false;
           panel.querySelectorAll<HTMLInputElement>('#wiz-step1 input').forEach((el) => { el.disabled = true; });
           panel.querySelector<HTMLElement>('#wiz-preview')!.hidden = true;

@@ -5,7 +5,8 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { fieldDefault } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -13,6 +14,7 @@ import { showToast } from '/utils/toast-show.js';
 import { fetchFailureSentence } from '../views/sources.ts';
 import { reloadAndRender } from '../page-mode.ts';
 import type { ApiErrorLike } from '../types.ts';
+import { dialogBody } from '../common.ts';
 
 /** The refresh-interval field is minutes; keep it inside waste-url-source.js's own bounds so an obviously-wrong value fails client-side with the same message the server would give. */
 const URL_SOURCE_MIN_INTERVAL_MINUTES = 60;
@@ -29,10 +31,10 @@ const URL_SOURCE_ERROR_FIELDS = new Map([
 ]);
 
 export function openUrlSourceWizard() {
-  const content = `
+  const content = html`
     <div class="form-group">
       <label class="form-label" for="wurl-name">${t('waste.importNameLabel')}</label>
-      <input type="text" class="form-input" id="wurl-name" maxlength="150" placeholder="${esc(t('waste.importNamePlaceholder'))}">
+      <input type="text" class="form-input" id="wurl-name" maxlength="150" placeholder="${t('waste.importNamePlaceholder')}">
     </div>
     <div class="form-group">
       <label class="form-label" for="wurl-url">${t('waste.sourceUrlLabel')}</label>
@@ -41,7 +43,7 @@ export function openUrlSourceWizard() {
     <div class="form-group">
       <label class="form-label" for="wurl-interval">${t('waste.refreshIntervalMinutesLabel')}</label>
       <input type="number" class="form-input" id="wurl-interval" min="${URL_SOURCE_MIN_INTERVAL_MINUTES}"
-        max="${URL_SOURCE_MAX_INTERVAL_MINUTES}" step="1" value="${URL_SOURCE_DEFAULT_INTERVAL_MINUTES}">
+        max="${URL_SOURCE_MAX_INTERVAL_MINUTES}" step="1" ${fieldDefault(String(URL_SOURCE_DEFAULT_INTERVAL_MINUTES))}>
     </div>
     <div class="form-error" id="wurl-error" role="alert" hidden></div>
     <div class="modal-panel__footer modal-panel__footer--plain">
@@ -54,7 +56,7 @@ export function openUrlSourceWizard() {
 
   openModal({
     title: t('waste.urlSourceModalTitle'),
-    content,
+    mount: dialogBody(content),
     size: 'md',
     onSave(panel: HTMLElement) {
       const errorEl = panel.querySelector<HTMLElement>('#wurl-error')!;

@@ -5,27 +5,30 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { openModal, closeModal, captureModalContext, beginModalOpen, btnLoading } from '/components/modal.js';
 import { showToast } from '/utils/toast-show.js';
 import { reportError } from '../data.ts';
 import type { ReminderSetting } from '../types.ts';
+import { dialogBody } from '../common.ts';
 
 // -------------------------------------------------------------------------
 // Reminder settings (#1063 Phase 8) - personal, per-type
 // -------------------------------------------------------------------------
 
-function reminderSettingRowHtml(setting: ReminderSetting) {
-  return `
+function reminderSettingRowHtml(setting: ReminderSetting): Markup {
+  return html`
     <div class="waste-reminder-setting-row" data-type-id="${setting.type_id}">
-      ${formSwitchRowHtml({ label: setting.type_name, checked: Boolean(setting.enabled), attrs: { 'data-role': 'reminder-enabled' } })}
-      <div class="waste-reminder-setting-row__fields"${setting.enabled ? '' : ' hidden'}>
+      ${foreign(formSwitchRowHtml({ label: setting.type_name, checked: Boolean(setting.enabled), attrs: { 'data-role': 'reminder-enabled' } }))}
+      <div class="waste-reminder-setting-row__fields" ?hidden=${!(setting.enabled)}>
         <label class="form-label" for="rem-offset-${setting.type_id}">${t('waste.reminderOffsetDaysLabel')}</label>
         <input type="number" class="form-input" id="rem-offset-${setting.type_id}" data-role="reminder-offset"
-          min="0" max="14" step="1" value="${setting.offset_days}">
+          min="0" max="14" step="1" ${fieldDefault(String(setting.offset_days))}>
         <label class="form-label" for="rem-time-${setting.type_id}">${t('waste.reminderDeliveryTimeLabel')}</label>
-        <input type="time" class="form-input" id="rem-time-${setting.type_id}" data-role="reminder-time" value="${esc(setting.delivery_time)}">
+        <input type="time" class="form-input" id="rem-time-${setting.type_id}" data-role="reminder-time" ${fieldDefault(String(setting.delivery_time))}>
       </div>
     </div>`;
 }
@@ -44,19 +47,19 @@ export async function openReminderSettingsModal() {
   if (wish.aborted) return;
 
   const content = settings.length
-    ? `<div id="rem-rows">${settings.map(reminderSettingRowHtml).join('')}</div>`
-    : `<p>${esc(t('waste.emptyTypesTitle'))}</p>`;
+    ? html`<div id="rem-rows">${settings.map(reminderSettingRowHtml)}</div>`
+    : html`<p>${t('waste.emptyTypesTitle')}</p>`;
 
   openModal({
     title: t('waste.reminderSettingsModalTitle'),
-    content: `${content}
+    mount: dialogBody(html`${content}
       <div class="modal-panel__footer modal-panel__footer--plain">
         <div></div>
         <div class="modal-panel__footer-group">
           <button class="btn btn--secondary" id="rem-cancel">${t('common.cancel')}</button>
           <button class="btn btn--primary" id="rem-save">${t('common.save')}</button>
         </div>
-      </div>`,
+      </div>`),
     size: 'md',
     onSave(panel: HTMLElement) {
       panel.querySelector('#rem-cancel')?.addEventListener('click', () => closeModal());

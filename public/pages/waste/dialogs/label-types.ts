@@ -4,7 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { fieldDefault } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 
 /**
@@ -20,23 +22,25 @@ import { state } from '../state.ts';
  * wegzufallen. `createNew` ist `null`, wo es keinen "Neue Abfallart"-Chip gibt
  * (die Zuordnungen einer Quelle legen keine Art an).
  */
-export function labelTypeChipsHtml({ labelId, typeIds, createNew = null }: { labelId: string; typeIds: number[]; createNew?: boolean | null }) {
+export function labelTypeChipsHtml({ labelId, typeIds, createNew = null }: { labelId: string; typeIds: number[]; createNew?: boolean | null }): Markup {
   const chosen = new Set(typeIds);
   const types = state.types.filter((t2) => !t2.archived || chosen.has(t2.id));
-  const chip = (attrs: string, on: boolean, icon: string, color: string | null, text: string) => `
-        <button type="button" class="filter-chip${on ? ' filter-chip--active' : ''}" ${attrs} aria-pressed="${on ? 'true' : 'false'}">`
-    + `<i data-lucide="${esc(icon)}"${color ? ` style="color:${esc(color)}"` : ''} aria-hidden="true"></i><span>${esc(text)}</span></button>`;
+  // Zwei feste Vorlagen statt einer Attributfolge als Text: lit bindet keinen Attributnamen.
+  const typeChip = (id: number, on: boolean, icon: string, color: string, text: string) => html`
+        <button type="button" class="filter-chip${on ? ' filter-chip--active' : ''}" data-type-chip=${id} aria-pressed=${on ? 'true' : 'false'}><i data-lucide=${icon} style=${color ? `color:${color}` : nothing} aria-hidden="true"></i><span>${text}</span></button>`;
+  const newChip = (on: boolean) => html`
+        <button type="button" class="filter-chip${on ? ' filter-chip--active' : ''}" data-new-type-chip aria-pressed=${on ? 'true' : 'false'}><i data-lucide="plus" aria-hidden="true"></i><span>${t('waste.importCreateNewType')}</span></button>`;
   const none = !chosen.size && !createNew;
   // Die Wahl steht zusaetzlich in einem versteckten Feld (wie bei den
   // Wochentagen): nur Felder sieht der Verwerfen-Schutz des Dialogs, und ohne
   // es ginge eine Aenderung nur an den Chips beim Schliessen still verloren.
-  return `
-      <div class="waste-label-types" role="group" aria-labelledby="${esc(labelId)}" data-role="label-types">
-        ${types.map((t2) => chip(`data-type-chip="${t2.id}"`, chosen.has(t2.id), t2.icon || 'trash-2', t2.color, t2.name)).join('')}
-        ${createNew === null ? '' : chip('data-new-type-chip', !!createNew, 'plus', null, t('waste.importCreateNewType'))}
-        <input type="hidden" name="${esc(labelId)}-types" data-role="label-types-value" value="${esc(labelTypesValue([...chosen], createNew))}">
+  return html`
+      <div class="waste-label-types" role="group" aria-labelledby="${labelId}" data-role="label-types">
+        ${types.map((t2) => typeChip(t2.id, chosen.has(t2.id), t2.icon || 'trash-2', t2.color, t2.name))}
+        ${createNew === null ? nothing : newChip(!!createNew)}
+        <input type="hidden" name="${labelId}-types" data-role="label-types-value" ${fieldDefault(labelTypesValue([...chosen], createNew))}>
       </div>
-      <p class="waste-label-types__ignored" data-role="label-ignored"${none ? '' : ' hidden'}>${esc(t('waste.importLabelIgnoredHint'))}</p>`;
+      <p class="waste-label-types__ignored" data-role="label-ignored" ?hidden=${!none}>${t('waste.importLabelIgnoredHint')}</p>`;
 }
 
 /** Pure: the hidden field's value for one row's choice - what the dialog's discard guard compares. */

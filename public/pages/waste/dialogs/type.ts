@@ -5,7 +5,10 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { REQUIRED_MARK } from '/utils/html.js';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -14,22 +17,20 @@ import { TYPE_PRESETS, WASTE_TYPE_COLORS } from '../constants.ts';
 import { deleteOrAlreadyGone, reportError } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';
 import type { WasteType } from '../types.ts';
+import { dialogBody } from '../common.ts';
 
 // -------------------------------------------------------------------------
 // Type modal
 // -------------------------------------------------------------------------
 
-function iconButtonHtml(icon: string | null | undefined) {
-  return `<button type="button" class="btn btn--secondary waste-icon-picker" data-action="pick-type-icon">`
-    + (icon ? `<i data-lucide="${esc(icon)}" aria-hidden="true"></i>` : '<i data-lucide="image-off" aria-hidden="true"></i>')
-    + `<span>${esc(t('schedule.chooseIcon'))}</span></button>`
-    + `<input type="hidden" name="icon" value="${esc(icon ?? '')}">`;
+function iconButtonHtml(icon: string | null | undefined): Markup {
+  return html`<button type="button" class="btn btn--secondary waste-icon-picker" data-action="pick-type-icon"><i data-lucide=${icon || 'image-off'} aria-hidden="true"></i><span>${t('schedule.chooseIcon')}</span></button><input type="hidden" name="icon" ${fieldDefault(String(icon ?? ''))}>`;
 }
 
 /** Swaps only the leading <i data-lucide> node, same pattern as schedule.js's setShiftIconButtonIcon(). */
 function setTypeIconButtonIcon(button: HTMLElement, iconName: string | null | undefined) {
   button.querySelectorAll('i[data-lucide], svg.lucide').forEach((el) => el.remove());
-  button.insertAdjacentHTML('afterbegin', `<i data-lucide="${esc(iconName || 'image-off')}" aria-hidden="true"></i>`);
+  draw(button, html`<i data-lucide=${iconName || 'image-off'} aria-hidden="true"></i>`, 'afterbegin');
   window.lucide?.createIcons({ el: button });
 }
 
@@ -84,14 +85,14 @@ async function pickTypeIcon(button: HTMLElement) {
 
 export function openTypeModal(type: WasteType | null = null) {
   const isEdit = !!type;
-  const presetOptions = TYPE_PRESETS.map((p) => `<option value="${p.key}">${esc(t(`waste.preset${p.key.charAt(0).toUpperCase()}${p.key.slice(1)}`))}</option>`).join('');
+  const presetOptions = TYPE_PRESETS.map((p) => html`<option value="${p.key}">${t(`waste.preset${p.key.charAt(0).toUpperCase()}${p.key.slice(1)}`)}</option>`);
   // Die Vorgabe fuer eine NEUE Abfallart ist jetzt ein Mitglied der Palette
   // (vorher `#22C55E`, das in keinem Raster auftauchte und den Dialog damit
   // ohne aktiven Swatch geoeffnet haette).
   const selColor = isEdit ? (type.color || WASTE_TYPE_COLORS[0]) : WASTE_TYPE_COLORS[2];
 
-  const content = `
-    ${isEdit ? '' : `
+  const content = html`
+    ${isEdit ? '' : html`
     <div class="form-group">
       <label class="form-label" for="wtm-preset">${t('waste.typePresetLabel')}</label>
       <select class="form-input" id="wtm-preset">
@@ -100,22 +101,22 @@ export function openTypeModal(type: WasteType | null = null) {
       </select>
     </div>`}
     <div class="form-group">
-      <label class="form-label" for="wtm-name">${t('waste.typeNameLabel')}${REQUIRED_MARK}</label>
-      <input type="text" class="form-input" id="wtm-name" maxlength="100" value="${esc(isEdit ? type.name : '')}" required>
+      <label class="form-label" for="wtm-name">${t('waste.typeNameLabel')}${foreign(REQUIRED_MARK)}</label>
+      <input type="text" class="form-input" id="wtm-name" maxlength="100" ${fieldDefault(isEdit ? type!.name : '')} required>
     </div>
     <div class="form-group">
       <label class="form-label">${t('waste.typeIconLabel')}</label>
-      <div id="wtm-icon-wrap">${iconButtonHtml(isEdit ? type.icon : 'trash-2')}</div>
+      <div id="wtm-icon-wrap">${iconButtonHtml(isEdit ? type!.icon : 'trash-2')}</div>
     </div>
     <div class="form-group">
       <span class="form-label" id="wtm-color-label">${t('waste.typeColorLabel')}</span>
-      ${colorPickerHtml({ id: 'wtm-color', value: selColor, labelledBy: 'wtm-color-label' })}
+      ${foreign(colorPickerHtml({ id: 'wtm-color', value: selColor, labelledBy: 'wtm-color-label' }))}
     </div>
     <div class="modal-panel__footer modal-panel__footer--plain">
-      ${isEdit ? `
+      ${isEdit ? html`
       <div class="modal-panel__footer-group modal-panel__footer-group--tight">
           <button type="button" class="btn btn--danger-outline" id="wtm-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>
-          <button type="button" class="btn btn--secondary btn--icon" id="wtm-archive" aria-label="${esc(type.archived ? t('waste.restoreAction') : t('waste.archiveAction'))}"><i data-lucide="${type.archived ? 'archive-restore' : 'archive'}" class="icon-md" aria-hidden="true"></i></button>
+          <button type="button" class="btn btn--secondary btn--icon" id="wtm-archive" aria-label="${type!.archived ? t('waste.restoreAction') : t('waste.archiveAction')}"><i data-lucide="${type!.archived ? 'archive-restore' : 'archive'}" class="icon-md" aria-hidden="true"></i></button>
       </div>` : ''}
       <div class="modal-panel__footer-group">
         <button type="button" class="btn btn--secondary" id="wtm-cancel">${t('common.cancel')}</button>
@@ -127,7 +128,7 @@ export function openTypeModal(type: WasteType | null = null) {
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('waste.editType') : t('waste.newType'),
     initialFocus: dialogInitialFocus(isEdit),
-    content,
+    mount: dialogBody(content),
     // 520 statt 400: Loeschen, Archivieren, Abbrechen und Speichern brauchen
     // 395px, das 400er-Blatt hat innen 366 - der Fuss brach in zwei Zeilen.
     size: 'md',

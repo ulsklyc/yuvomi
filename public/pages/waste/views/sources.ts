@@ -5,7 +5,9 @@
 
 import { t } from '/i18n.js';
 import { dateRangeText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { redrawList } from '/utils/list-motion.js';
@@ -31,12 +33,12 @@ export function sourceHealthBadgeInfo(source: WasteSource) {
   return null;
 }
 
-export function sourceRowHtml(source: WasteSource) {
+export function sourceRowHtml(source: WasteSource): Markup {
   const badge = sourceHealthBadgeInfo(source);
   const isUrl = source.kind === 'url';
   const coverage = source.coverage_start
-    ? esc(dateRangeText(source.coverage_start, source.coverage_end))
-    : esc(t('waste.sourceNoCoverage'));
+    ? dateRangeText(source.coverage_start, source.coverage_end)
+    : t('waste.sourceNoCoverage');
   // A URL source's own row action is a manual refresh (fetch now) or, once
   // needs_mapping is set, a review action that opens the same mapping wizard
   // a file re-import uses - never the plain "re-import" action, which
@@ -53,22 +55,22 @@ export function sourceRowHtml(source: WasteSource) {
   // Unterscheidung stand ausschliesslich im aria-label und war damit fuer
   // sehende Nutzer unsichtbar. Im Menue traegt jeder Fall seinen Satz.
   const menuId = `waste-source-menu-${source.id}`;
-  return `
+  return html`
     <div class="list-row waste-row waste-source-row" data-source-id="${source.id}">
       <div class="list-row__main list-row__main--interactive" data-action="open-source" data-id="${source.id}" role="button" tabindex="0">
         <i data-lucide="${isUrl ? 'link' : 'file-text'}" aria-hidden="true"></i>
         <span class="list-row__body">
-          <span class="list-row__name">${esc(source.name)} ${badge ? `<span class="waste-badge waste-badge--${badge.code}">${esc(t(badge.labelKey))}</span>` : ''}</span>
+          <span class="list-row__name">${source.name} ${badge ? html`<span class="waste-badge waste-badge--${badge.code}">${t(badge.labelKey)}</span>` : ''}</span>
           <span class="list-row__meta">${coverage}</span>
         </span>
       </div>
-      ${readOnly() ? '' : `
+      ${readOnly() ? '' : html`
         <div class="row-actions">
-          <button type="button" class="row-action" popovertarget="${menuId}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('common.moreActionsNamed', { name: source.name }))}">
+          <button type="button" class="row-action" popovertarget="${menuId}" aria-haspopup="menu" aria-expanded="false" aria-label="${t('common.moreActionsNamed', { name: source.name })}">
             <i data-lucide="more-horizontal" aria-hidden="true"></i>
           </button>
           <div class="popover-menu" id="${menuId}" popover role="menu">
-            <button type="button" role="menuitem" class="popover-menu__item" data-action="${rowAction.action}" data-id="${source.id}"><i data-lucide="${rowAction.icon}" aria-hidden="true"></i>${esc(t(rowAction.labelKey))}</button>
+            <button type="button" role="menuitem" class="popover-menu__item" data-action="${rowAction.action}" data-id="${source.id}"><i data-lucide="${rowAction.icon}" aria-hidden="true"></i>${t(rowAction.labelKey)}</button>
           </div>
         </div>`}
     </div>`;
@@ -82,17 +84,15 @@ export function renderSources() {
 
 function drawSources(host: HTMLElement) {
   if (state.loading) {
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 2, lines: 2 }));
+    draw(host, html`${foreign(renderSkeletonList({ rows: 2, lines: 2 }))}`);
     return;
   }
   if (!state.sources.length) {
-    host.replaceChildren();
     // EIN VOLLER LEERZUSTAND JE SEITE (R18, 2026-10-07): die Seite fuehrt ihn
     // oben ("Noch nichts geplant" bzw. das Onboarding der Abfallarten). Die
     // Importquellen sind ein Nebenabschnitt mit eigenem Kopf und sagen es in
     // einem Satz - der Knopf darunter bleibt der Weg, den der Satz nennt.
-    host.insertAdjacentHTML('beforeend', emptyStateHTML({
+    draw(host, html`${foreign(emptyStateHTML({
       compact: true,
       description: t('waste.emptySourcesDescription'),
       // Der Leerzustand NANNTE den Weg schon, ohne ihn anzubieten: seine
@@ -106,13 +106,12 @@ function drawSources(host: HTMLElement) {
       // Nur-lesen: derselbe Riegel wie beim Abfallart-Leerzustand darueber.
       // Sekundaer: der Primaerknopf der Seite ist der FAB ("Termin").
       action: readOnly() ? null : { label: t('waste.importFileAction'), icon: 'upload', tone: 'secondary', attrs: { id: 'waste-empty-add-source' } },
-    }));
+    }))}`);
     host.querySelector('#waste-empty-add-source')?.addEventListener('click', () => wasteHooks.openImportWizard());
     if (window.lucide) window.lucide.createIcons({ el: host });
     return;
   }
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', state.sources.map(sourceRowHtml).join(''));
+  draw(host, html`${state.sources.map(sourceRowHtml)}`);
   if (window.lucide) window.lucide.createIcons({ el: host });
 }
 

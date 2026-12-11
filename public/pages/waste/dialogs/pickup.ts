@@ -5,13 +5,15 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import { REQUIRED_MARK } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
 import { openModal, closeModal, captureModalContext, confirmModal, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
-import { typeById } from '../common.ts';
+import { dialogBody, typeById } from '../common.ts';
 import { deleteOrAlreadyGone, reportError } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';
 import { keepDialogForMissingType, typeOptionsHtml } from '../dialogs/type-select.ts';
@@ -27,21 +29,21 @@ export function openPickupModal(pickup: WastePickup | null = null) {
   const ownTypeId = isEdit ? pickup.type_id : null;
   const typeOptions = typeOptionsHtml(ownTypeId, ownTypeId);
 
-  const content = `
+  const content = html`
     <div class="form-group">
       <label class="form-label" for="wpm-type">${t('waste.typeSelectLabel')}</label>
       <select class="form-input" id="wpm-type">${typeOptions}</select>
     </div>
     <div class="form-group">
-      <label class="form-label" for="wpm-date">${t('waste.pickupDateLabel')}${REQUIRED_MARK}</label>
-      <yuvomi-datepicker required id="wpm-date" name="date" type="date" value="${esc(pickup?.date ?? todayKey())}"></yuvomi-datepicker>
+      <label class="form-label" for="wpm-date">${t('waste.pickupDateLabel')}${foreign(REQUIRED_MARK)}</label>
+      <yuvomi-datepicker required id="wpm-date" name="date" type="date" value="${pickup?.date ?? todayKey()}"></yuvomi-datepicker>
     </div>
     <div class="form-group">
       <label class="form-label" for="wpm-note">${t('waste.pickupNoteLabel')}</label>
-      <textarea class="form-input" id="wpm-note" maxlength="500">${esc(pickup?.note ?? '')}</textarea>
+      <textarea class="form-input" id="wpm-note" maxlength="500" .defaultValue=${pickup?.note ?? ''}></textarea>
     </div>
     <div class="modal-panel__footer modal-panel__footer--plain">
-      ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="wpm-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : ''}
+      ${isEdit ? html`<button type="button" class="btn btn--danger-outline" id="wpm-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : ''}
       <div class="modal-panel__footer-group">
         <button type="button" class="btn btn--secondary" id="wpm-cancel">${t('common.cancel')}</button>
         <button type="button" class="btn btn--primary" id="wpm-save">${isEdit ? t('common.save') : t('common.add')}</button>
@@ -51,7 +53,7 @@ export function openPickupModal(pickup: WastePickup | null = null) {
   openModal({
     title: isEdit ? t('waste.editPickup') : t('waste.newPickup'),
     initialFocus: dialogInitialFocus(isEdit),
-    content,
+    mount: dialogBody(content),
     size: 'sm',
     onSave(panel: HTMLElement) {
       panel.querySelector('#wpm-cancel')!.addEventListener('click', () => closeModal());

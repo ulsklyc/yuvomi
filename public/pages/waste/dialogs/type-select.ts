@@ -4,7 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
@@ -12,9 +14,9 @@ import { isSelectedTypeGone } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';
 
 /** Die Optionen einer Abfallart-Auswahl: die aktiven, dazu `keepArchivedId`, wenn die Auswahl eine archivierte schon traegt. */
-export function typeOptionsHtml(selectedId: number | null = null, keepArchivedId: number | null = null) {
+export function typeOptionsHtml(selectedId: number | null = null, keepArchivedId: number | null = null): Markup[] {
   return state.types.filter((t2) => !t2.archived || t2.id === keepArchivedId)
-    .map((t2) => `<option value="${t2.id}"${selectedId === t2.id ? ' selected' : ''}>${esc(t2.name)}</option>`).join('');
+    .map((t2) => html`<option value=${t2.id} ?selected=${selectedId === t2.id}>${t2.name}</option>`);
 }
 
 /**
@@ -27,10 +29,7 @@ export function typeOptionsHtml(selectedId: number | null = null, keepArchivedId
 function refillTypeSelect(select: HTMLSelectElement, keepArchivedId: number | null = null) {
   const chosen = Number(select.value);
   const stillThere = state.types.some((t2) => t2.id === chosen && (!t2.archived || t2.id === keepArchivedId));
-  select.replaceChildren();
-  select.insertAdjacentHTML('beforeend',
-    (stillThere ? '' : `<option value="" disabled selected>${esc(t('waste.typeSelectPlaceholder'))}</option>`)
-    + typeOptionsHtml(stillThere ? chosen : null, keepArchivedId));
+  draw(select, html`${stillThere ? '' : html`<option value="" disabled selected>${t('waste.typeSelectPlaceholder')}</option>`}${typeOptionsHtml(stillThere ? chosen : null, keepArchivedId)}`);
   if (stillThere) select.removeAttribute('aria-invalid');
   else select.setAttribute('aria-invalid', 'true');
 }

@@ -88,7 +88,8 @@ test('Intervall-Satz: jede Sprache hat die vier Saetze mit genau einem {{count}}
 
 test('Intervall-Satz: Entsorgung, Abos und Haushaltshilfe benutzen ihn (Critique R24)', () => {
   const waste = pageSource('waste');
-  assert.match(waste, /intervalSentenceHtml\(\{\s*key: kind === 'weekly' \? 'common\.everyNWeeks' : 'common\.everyNMonths'/);
+  // Die Entsorgung zeichnet mit lit-html und nimmt den Zwilling intervalSentenceTemplate (Paritaetstest in test-waste-ui.js).
+  assert.match(waste, /intervalSentenceTemplate\(\{\s*key: kind === 'weekly' \? 'common\.everyNWeeks' : 'common\.everyNMonths'/);
   assert.match(waste, /setIntervalSentenceKey\(panel\.querySelector\('\.wsm-interval-sentence'\)/, 'der Satz folgt der Wiederholung');
   assert.doesNotMatch(waste, /intervalLabelWeekly|intervalLabelMonthly/, 'kein Etikett "Alle N Wochen" mehr');
   const subs = read('pages/subscriptions.js');

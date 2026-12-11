@@ -5,7 +5,9 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
@@ -19,22 +21,22 @@ import type { WasteOccurrence } from '../types.ts';
 // Upcoming pickups
 // -------------------------------------------------------------------------
 
-export function originBadges(occurrence: WasteOccurrence) {
-  const parts = [];
+export function originBadges(occurrence: WasteOccurrence): Markup[] {
+  const parts: Markup[] = [];
   if (occurrence.moved) {
     const original = occurrence.origins.find((o) => o.kind === 'schedule' && o.original_date)?.original_date;
-    parts.push(`<span class="waste-badge waste-badge--moved">${esc(t('waste.movedFromBadge', { date: original ? dateText(original) : '' }))}</span>`);
+    parts.push(html`<span class="waste-badge waste-badge--moved">${t('waste.movedFromBadge', { date: original ? dateText(original) : '' })}</span>`);
   }
   if (occurrence.coalesced) {
-    parts.push(`<span class="waste-badge waste-badge--coalesced" title="${esc(t('waste.coalescedHint'))}">${esc(t('waste.coalescedHint'))}</span>`);
+    parts.push(html`<span class="waste-badge waste-badge--coalesced" title="${t('waste.coalescedHint')}">${t('waste.coalescedHint')}</span>`);
   }
-  return parts.join('');
+  return parts;
 }
 
-export function occurrenceRowHtml(occurrence: WasteOccurrence) {
+export function occurrenceRowHtml(occurrence: WasteOccurrence): Markup {
   const hasScheduleOrigin = occurrence.origins.some((o) => o.kind === 'schedule');
   const oneOff = occurrence.origins.find((o) => o.kind === 'one_off');
-  const menuId = `waste-occ-menu-${esc(occurrence.key.replace(/[^a-z0-9]/gi, '-'))}`;
+  const menuId = `waste-occ-menu-${occurrence.key.replace(/[^a-z0-9]/gi, '-')}`;
   // WAS EINE ZEILE ANBIETET, HAENGT AN IHRER HERKUNFT.
   //
   // Verschieben, ueberspringen und zuruecksetzen haengen an einer Serie: der
@@ -48,17 +50,17 @@ export function occurrenceRowHtml(occurrence: WasteOccurrence) {
   // naechsten Abgleich aus ihr erneuert. Fuer sie bleibt die Liste leer - das
   // ist kein Versehen, sondern der ehrliche Stand: an ihr laesst sich hier
   // nichts aendern.
-  const menuItems = [
+  const menuItems: Markup[] = [
     ...(hasScheduleOrigin ? [
-      `<button type="button" role="menuitem" class="popover-menu__item" data-action="move-occurrence"><i data-lucide="calendar-clock" aria-hidden="true"></i>${esc(t('waste.moveAction'))}</button>`,
-      `<button type="button" role="menuitem" class="popover-menu__item" data-action="skip-occurrence"><i data-lucide="skip-forward" aria-hidden="true"></i>${esc(t('waste.skipAction'))}</button>`,
-      ...(occurrence.moved ? [`<button type="button" role="menuitem" class="popover-menu__item" data-action="restore-occurrence"><i data-lucide="rotate-ccw" aria-hidden="true"></i>${esc(t('waste.restoreOccurrenceAction'))}</button>`] : []),
+      html`<button type="button" role="menuitem" class="popover-menu__item" data-action="move-occurrence"><i data-lucide="calendar-clock" aria-hidden="true"></i>${t('waste.moveAction')}</button>`,
+      html`<button type="button" role="menuitem" class="popover-menu__item" data-action="skip-occurrence"><i data-lucide="skip-forward" aria-hidden="true"></i>${t('waste.skipAction')}</button>`,
+      ...(occurrence.moved ? [html`<button type="button" role="menuitem" class="popover-menu__item" data-action="restore-occurrence"><i data-lucide="rotate-ccw" aria-hidden="true"></i>${t('waste.restoreOccurrenceAction')}</button>`] : []),
     ] : []),
     ...(oneOff ? [
-      `<button type="button" role="menuitem" class="popover-menu__item" data-action="edit-pickup" data-id="${oneOff.one_off_id}"><i data-lucide="pencil" aria-hidden="true"></i>${esc(t('common.edit'))}</button>`,
-      `<button type="button" role="menuitem" class="popover-menu__item popover-menu__item--danger" data-action="delete-pickup" data-id="${oneOff.one_off_id}"><i data-lucide="trash-2" aria-hidden="true"></i>${esc(t('common.delete'))}</button>`,
+      html`<button type="button" role="menuitem" class="popover-menu__item" data-action="edit-pickup" data-id="${oneOff.one_off_id}"><i data-lucide="pencil" aria-hidden="true"></i>${t('common.edit')}</button>`,
+      html`<button type="button" role="menuitem" class="popover-menu__item popover-menu__item--danger" data-action="delete-pickup" data-id="${oneOff.one_off_id}"><i data-lucide="trash-2" aria-hidden="true"></i>${t('common.delete')}</button>`,
     ] : []),
-  ].join('\n            ');
+  ];
 
   // Jeder Eintrag dieses Menues schreibt (verschieben, ueberspringen,
   // zuruecksetzen, bearbeiten, loeschen) - im Nur-lesen-Modus faellt es
@@ -73,9 +75,9 @@ export function occurrenceRowHtml(occurrence: WasteOccurrence) {
   // Der Name des Menueknopfs nennt Art UND Tag: dieselbe Abfallart steht in
   // der aufgeklappten Liste mehrfach.
   const occurrenceName = `${occurrence.type_name ?? ''}, ${dateText(occurrence.date_key)}`;
-  const actions = (readOnly() || !menuItems) ? '' : `
+  const actions = (readOnly() || !menuItems.length) ? nothing : html`
       <div class="row-actions">
-        <button type="button" class="row-action" popovertarget="${menuId}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('common.moreActionsNamed', { name: occurrenceName }))}">
+        <button type="button" class="row-action" popovertarget="${menuId}" aria-haspopup="menu" aria-expanded="false" aria-label="${t('common.moreActionsNamed', { name: occurrenceName })}">
           <i data-lucide="more-horizontal" aria-hidden="true"></i>
         </button>
         <!-- Das geteilte .popover-menu (utils/popover-menu.js + layout.css), nicht
@@ -105,18 +107,18 @@ export function occurrenceRowHtml(occurrence: WasteOccurrence) {
   //    Inhaltsbreite auf und zog die Bedienzone mit: gemessen 372px Luft rechts
   //    neben dem „..."-Knopf der Abfallart. Vorrat und Inventar schreiben
   //    darum beide Klassen nebeneinander - hier fehlte die Basis.
-  return `
-    <div class="list-row waste-row waste-occurrence-row" data-key="${esc(occurrence.key)}" data-type-id="${occurrence.type_id}" data-date="${esc(occurrence.date_key)}">
+  return html`
+    <div class="list-row waste-row waste-occurrence-row" data-key="${occurrence.key}" data-type-id="${occurrence.type_id}" data-date="${occurrence.date_key}">
       <div class="list-row__main">
-        <i data-lucide="${esc(occurrence.type_icon || 'trash-2')}" style="color:${esc(occurrence.type_color || '')}" aria-hidden="true"></i>
+        <i data-lucide="${occurrence.type_icon || 'trash-2'}" style="color:${occurrence.type_color || ''}" aria-hidden="true"></i>
         <span class="list-row__body">
-          <span class="list-row__name">${esc(occurrence.type_name ?? '')}</span>
+          <span class="list-row__name">${occurrence.type_name ?? ''}</span>
           <span class="list-row__meta">${occurrence.date_key === todayKey()
     // HEUTE IST DIE WICHTIGSTE ZEILE DER SEITE (Critique R24,
     // G2-Entsorgung-P3-2): sie stand als "Heute" in derselben Metafarbe wie
     // "in 2 Tagen". Jetzt ein Etikett im Modulton, das sagt, was zu tun ist.
-    ? `<span class="tag waste-today-tag">${esc(t('waste.putOutToday'))}</span>`
-    : esc(pickupWhenLabel(occurrence.date_key))} ${originBadges(occurrence)}</span>
+    ? html`<span class="tag waste-today-tag">${t('waste.putOutToday')}</span>`
+    : pickupWhenLabel(occurrence.date_key)} ${originBadges(occurrence)}</span>
         </span>
       </div>
       ${actions}
@@ -160,34 +162,28 @@ export function renderUpcoming() {
 
 function drawUpcoming(host: HTMLElement) {
   if (state.loading) {
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 4, lines: 2 }));
+    draw(host, html`${foreign(renderSkeletonList({ rows: 4, lines: 2 }))}`);
     return;
   }
   if (!state.occurrences.length) {
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', emptyStateHTML({
+    draw(host, html`${foreign(emptyStateHTML({
       title: t('waste.emptyUpcomingTitle'),
       description: t('waste.emptyUpcomingDescription'),
-    }));
+    }))}`);
     if (window.lucide) window.lucide.createIcons({ el: host });
     return;
   }
-  host.replaceChildren();
   const { primary, rest } = splitUpcomingByType(state.occurrences);
-  host.insertAdjacentHTML('beforeend', primary.map(occurrenceRowHtml).join(''));
-  if (rest.length) {
-    const expanded = state.upcomingExpanded === true;
-    host.insertAdjacentHTML('beforeend', `
+  const expanded = state.upcomingExpanded === true;
+  draw(host, html`${primary.map(occurrenceRowHtml)}${rest.length ? html`
       <button type="button" class="waste-upcoming-toggle" data-action="toggle-upcoming-rest"
-              aria-expanded="${expanded}" aria-controls="waste-upcoming-rest">
+              aria-expanded=${String(expanded)} aria-controls="waste-upcoming-rest">
         <i data-lucide="chevron-down" class="waste-upcoming-toggle__icon" aria-hidden="true"></i>
-        <span>${esc(expanded ? t('waste.upcomingShowLess') : t('waste.upcomingShowMore', { count: rest.length }))}</span>
+        <span>${expanded ? t('waste.upcomingShowLess') : t('waste.upcomingShowMore', { count: rest.length })}</span>
       </button>
-      <div class="row-divided" id="waste-upcoming-rest"${expanded ? '' : ' hidden'}>
-        ${rest.map(occurrenceRowHtml).join('')}
+      <div class="row-divided" id="waste-upcoming-rest" ?hidden=${!expanded}>
+        ${rest.map(occurrenceRowHtml)}
       </div>
-    `);
-  }
+    ` : nothing}`);
   if (window.lucide) window.lucide.createIcons({ el: host });
 }

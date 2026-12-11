@@ -4,7 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { TYPE_PRESETS } from '../constants.ts';
 import { state } from '../state.ts';
@@ -43,21 +45,19 @@ export function remainingTypePresets(types = state.types) {
  * kommt als Variable (`--waste-type-color`, waste.css), nicht als Farbe am
  * Zeichen.
  */
-function presetButtonHtml(preset: TypePreset) {
-  return `
-      <button type="button" class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="${preset.key}" style="--waste-type-color:${esc(preset.color)}">
-        <i data-lucide="${esc(preset.icon)}" class="icon-md" aria-hidden="true"></i>
-        <span>${esc(presetLabel(preset))}</span>
+function presetButtonHtml(preset: TypePreset): Markup {
+  return html`
+      <button type="button" class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="${preset.key}" style="--waste-type-color:${preset.color}">
+        <i data-lucide="${preset.icon}" class="icon-md" aria-hidden="true"></i>
+        <span>${presetLabel(preset)}</span>
       </button>`;
 }
 
-export function remainingPresetsHtml() {
-  if (readOnly()) return '';
+export function remainingPresetsHtml(): Markup {
+  if (readOnly()) return nothing;
   const presets = remainingTypePresets();
-  if (!presets.length) return '';
-  return `<div class="waste-type-presets-more" role="group" aria-label="${esc(t('waste.typePresetLabel'))}">`
-    + presets.map(presetButtonHtml).join('')
-    + '</div>';
+  if (!presets.length) return nothing;
+  return html`<div class="waste-type-presets-more" role="group" aria-label=${t('waste.typePresetLabel')}>${presets.map(presetButtonHtml)}</div>`;
 }
 
 /**
@@ -67,27 +67,27 @@ export function remainingPresetsHtml() {
  * der zweite Weg, den viele Kommunen anbieten: der ICS-Import, der Arten
  * gleich mitbringt. Nur-lesen bekommt denselben Leerzustand ohne Schreibweg.
  */
-export function onboardingHtml({ readOnly: ro, emptyHtml = null }: { readOnly: boolean; emptyHtml?: string | null }) {
+export function onboardingHtml({ readOnly: ro, emptyHtml = null }: { readOnly: boolean; emptyHtml?: string | null }): Markup {
   // `emptyHtml` nur fuer den Test (die DOM-Attrappe dort baut keinen
   // Leerzustand); die Seite laesst ihn weg.
   // Der Satz beschreibt, was darunter steht (R23 S10, Critique G2 P3: er
   // nannte "Restmuell, Bio, Papier" ueber Chips, die anders heissen, und
   // keinen Import). Nur-lesen hat weder Vorlagen noch Import - dort der Titel allein.
-  const empty = emptyHtml ?? emptyStateHTML({
+  const empty = foreign(emptyHtml ?? emptyStateHTML({
     icon: 'trash-2',
     title: t('waste.emptyTypesTitle'),
     description: ro ? '' : t('waste.emptyTypesDescription'),
-  });
-  if (ro) return `<div class="waste-onboarding">${empty}</div>`;
-  const chips = TYPE_PRESETS.map(presetButtonHtml).join('');
-  return `
+  }));
+  if (ro) return html`<div class="waste-onboarding">${empty}</div>`;
+  const chips = TYPE_PRESETS.map(presetButtonHtml);
+  return html`
     <div class="waste-onboarding">
       ${empty}
-      <div class="waste-onboarding__presets" role="group" aria-label="${esc(t('waste.typePresetLabel'))}">${chips}
+      <div class="waste-onboarding__presets" role="group" aria-label="${t('waste.typePresetLabel')}">${chips}
       </div>
       <button type="button" class="btn btn--ghost waste-onboarding__import" data-action="open-import">
         <i data-lucide="upload" class="icon-md" aria-hidden="true"></i>
-        <span>${esc(t('waste.importFileAction'))}</span>
+        <span>${t('waste.importFileAction')}</span>
       </button>
     </div>`;
 }

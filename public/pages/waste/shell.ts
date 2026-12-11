@@ -4,8 +4,10 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { renderAppPage, renderPageHeader, renderPageTitle, renderPageBody, renderPageActions, renderListSection, renderPageColumns } from '/utils/page-layout.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { compositionModeClass } from '/utils/page-layout.js';
 import { pageToolsMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
 import { state, wasteState } from './state.ts';
 import { READ_SAFE_ACTIONS, readOnly, typeById } from './common.ts';
@@ -27,21 +29,68 @@ import { moveOccurrence, restoreOccurrence, skipOccurrence } from './occurrence-
 // Page shell
 // -------------------------------------------------------------------------
 
+/* DER SEITENRAHMEN ALS LIT-ZWILLING der String-Helfer aus utils/page-layout.js
+ * (renderAppPage, renderPageHeader, renderPageTitle, renderPageActions,
+ * renderPageBody, renderListSection, renderPageColumns), nur mit den Optionen,
+ * die diese Seite nutzt. Die Helfer nehmen und geben Strings; ihre Kinder
+ * muessten dafuer wieder maskiert werden. Ein Paritaetstest (test-waste-ui,
+ * "page frame twins") zeichnet beide Seiten und vergleicht das Markup. */
+export function appPageFrame({ mode, className, header, body, trailing }: { mode: string; className: string; header: Markup; body: Markup; trailing: Markup }): Markup {
+  return html`<div class="${compositionModeClass(mode, { legacyAlias: false })} ${className}" data-composition=${mode}>
+${header}${body}${trailing}
+</div>`;
+}
+
+export function pageHeaderFrame({ title, actions }: { title: Markup; actions: Markup }): Markup {
+  return html`<div class="page-toolbar page-toolbar--title-tools page-toolbar--narrow">
+${title}${actions === nothing ? nothing : html`
+${actions}`}
+</div>`;
+}
+
+export function pageTitleFrame(text: string): Markup {
+  return html`<h1 class="page-toolbar__title">${text}</h1>`;
+}
+
+export function pageActionsFrame(content: Markup): Markup {
+  return html`<div class="page-toolbar__actions">
+${content}
+</div>`;
+}
+
+export function pageBodyFrame(content: Markup): Markup {
+  return html`<div class="app-page__body">
+${content}
+</div>`;
+}
+
+export function listSectionFrame({ className, content }: { className: string; content: Markup }): Markup {
+  return html`<section class="page-section page-measure page-section--list ${className}">
+${content}
+</section>`;
+}
+
+export function pageColumnsFrame({ main, rail }: { main: Markup; rail: Markup[] }): Markup {
+  return html`<div class="page-columns">
+<div class="page-columns__main">
+${main}
+</div><div class="page-columns__rail">
+${rail}
+</div>
+</div>`;
+}
+
 export function renderPage() {
-  wasteState._container!.replaceChildren();
-  wasteState._container!.insertAdjacentHTML('beforeend', renderAppPage({
+  draw(wasteState._container!, appPageFrame({
     // Flaeche mit Spalten (DESIGN.md, Breitenregel, R16): der Kopf endet an
     // der Modulkante, die Abholungen stehen links auf dem Lesemass, Abfallarten
     // und Quellen ab der Split-Schwelle rechts daneben.
     mode: 'dashboard',
     className: 'waste-page app-page--columns',
-    legacyAlias: false,
-    header: renderPageHeader({
-      narrow: true,
+    header: pageHeaderFrame({
       // Mobil stehen die Werkzeuge am Ende der Titelzeile (Kopfregel mobil 1a):
       // dort traegt der Kopf nur das „..." - siehe den Menue-Eintrag unten.
-      titleTools: true,
-      title: renderPageTitle(t('waste.title')),
+      title: pageTitleFrame(t('waste.title')),
       // ALLE VIER schreiben, auch die Erinnerungen: das zentrale Gate an
       // /api/v1 entscheidet nach METHODE, und `PUT /waste/reminder-settings/:id`
       // endet fuer einen Nur-lesen-Nutzer genauso im 403 wie ein neuer Typ.
@@ -97,12 +146,12 @@ export function renderPage() {
       // Aktionen: der FAB legt eine Abholung an, dieser Knopf eine Abfallart.
       // Mit der Klasse waere „Abholung" am Desktop ersatzlos verschwunden -
       // ein groesserer Schaden als der, den dieser Knopf behebt.
-      actions: readOnly() ? '' : renderPageActions([
+      actions: readOnly() ? nothing : pageActionsFrame(html`${[
         // DAS WERKZEUGMENUE DES KOPFS (R24, G0 Inv-3): `pageToolsMenuHtml`
         // wie jedes Modul, nicht der nackte Menue-Ausloeser - so traegt der
         // Knopf die Kennklasse `page-tools-btn`, an der Shell und Guards das
         // eine „..." eines Kopfs erkennen.
-        pageToolsMenuHtml({
+        foreign(pageToolsMenuHtml({
           id: 'waste-page-menu',
           label: t('waste.moreActions'),
           items: [
@@ -124,29 +173,29 @@ export function renderPage() {
             { action: 'open-url-source', label: t('waste.addUrlSourceAction'), icon: 'link' },
             { action: 'open-reminder-settings', label: t('waste.reminderSettingsAction'), icon: 'bell' },
           ],
-        }),
-      ].join('\n')),
+        })),
+      ]}`),
     }),
-    body: renderPageBody({
-      content: renderPageColumns({
-        main: renderListSection({
+    body: pageBodyFrame(
+      pageColumnsFrame({
+        main: listSectionFrame({
           className: 'waste-upcoming-section',
-          content: `<h2 class="waste-section-title u-section-title">${t('waste.upcomingSectionTitle')}</h2><div class="row-carrier" id="waste-upcoming-list"></div>`,
+          content: html`<h2 class="waste-section-title u-section-title">${t('waste.upcomingSectionTitle')}</h2><div class="row-carrier" id="waste-upcoming-list"></div>`,
         }),
         rail: [
-          renderListSection({
+          listSectionFrame({
             className: 'waste-types-section',
-            content: `<h2 class="waste-section-title u-section-title">${t('waste.typesSectionTitle')}</h2><div id="waste-types-list"></div>`,
+            content: html`<h2 class="waste-section-title u-section-title">${t('waste.typesSectionTitle')}</h2><div id="waste-types-list"></div>`,
           }),
-          renderListSection({
+          listSectionFrame({
             className: 'waste-sources-section',
-            content: `<h2 class="waste-section-title u-section-title">${t('waste.sourcesSectionTitle')}</h2><div class="row-carrier" id="waste-sources-list"></div>`,
+            content: html`<h2 class="waste-section-title u-section-title">${t('waste.sourcesSectionTitle')}</h2><div class="row-carrier" id="waste-sources-list"></div>`,
           }),
-        ].join('\n'),
+        ],
       }),
-    }),
-    trailing: `
-      <button class="page-fab" id="waste-fab-new-pickup" aria-label="${esc(t('waste.addSchedule'))}" data-dock-label="${t('newLabel.wasteSchedule')}">
+    ),
+    trailing: html`
+      <button class="page-fab" id="waste-fab-new-pickup" aria-label="${t('waste.addSchedule')}" data-dock-label="${t('newLabel.wasteSchedule')}">
         <i data-lucide="plus" class="icon-xl" aria-hidden="true"></i>
       </button>`,
   }));

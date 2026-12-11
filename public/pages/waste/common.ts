@@ -5,6 +5,8 @@
 
 import { t } from '/i18n.js';
 import { isNavModuleReadOnly } from '/permissions.js';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
 import type { TypePreset } from './constants.ts';
 import type { WasteOccurrence, WasteSchedule, WasteType } from './types.ts';
@@ -73,4 +75,9 @@ export function presetLabel(preset: TypePreset) {
  */
 export function scheduleSavedSentence(name: string | null | undefined) {
   return name ? t('waste.scheduleSavedNamed', { name }) : t('waste.scheduleSavedToast');
+}
+
+/** Der Rumpf eines Dialogs als Zeichnung (openModal({ mount })): die Vorlage ist schon gebaut, wenn der Dialog aufgeht. */
+export function dialogBody(markup: Markup) {
+  return (body: HTMLElement) => draw(body, markup);
 }
