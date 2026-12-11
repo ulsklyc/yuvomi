@@ -49,6 +49,16 @@ globalThis.window.yuvomi = /** @type {any} */ ({ showToast() {} });
 
 const { openTaskDetail } = await import('../public/components/task-detail.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+const { taskHooks } = await import('../public/pages/tasks/state.ts');
+
+// ── 0. Die Aufrufe nach oben sind gesetzt ─────────────────────────────────
+
+test('index.ts setzt jeden Aufruf nach oben (taskHooks), keiner bleibt null', () => {
+  // Die Teile unter index.ts rufen Laden, Zeichnen und Oeffnen ueber
+  // taskHooks; ein vergessener Eintrag faellt erst beim Klick als TypeError.
+  const fehlend = Object.entries(taskHooks).filter(([, fn]) => typeof fn !== 'function').map(([name]) => name);
+  assert.deepEqual(fehlend, [], `nicht gesetzt: ${fehlend.join(', ')}`);
+});
 
 // ── 1. Die Ansicht in der Spalte ──────────────────────────────────────────
 
