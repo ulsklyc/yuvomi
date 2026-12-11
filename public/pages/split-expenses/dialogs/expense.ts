@@ -4,12 +4,14 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen, advancedSection } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { renderDocumentAttachField, bindDocumentAttachField, attachmentLinksNode } from '/components/document-attach.js';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
@@ -17,10 +19,10 @@ import { todayKey } from '/shared/date.js';
 import { amountFieldHtml } from '/utils/amount-field.js';
 import { keptConversion } from '/utils/split-conversion.js';
 import { state, splitHooks } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, money, readOnly } from '../common.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, money, readOnly } from '../common.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
 import { loadGroupData, pendingExpenseDeletes, refreshDashboard } from '../data.ts';
-import { collectSplitPayload, decimalString, editedExpenses, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireSplitFields } from './split-form.ts';
+import { advancedSectionTemplate, collectSplitPayload, decimalString, editedExpenses, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireSplitFields } from './split-form.ts';
 import { openGroupModal } from './group.ts';
 import type { ExpenseDraft, SplitExpense, SplitPrefill } from '../types.ts';
 
@@ -115,7 +117,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
   // der Browser-Uhr gebaut trug eine neue Ausgabe abends in einer anderen Zone
   // den Nachbartag (#829, Nachlese #851).
   const today = todayKey();
-  const methodOption = (value: string, label: string) => `<option value="${value}" ${value === method ? 'selected' : ''}>${label}</option>`;
+  const methodOption = (value: string, label: string) => html`<option value="${value}" ?selected=${value === method}>${label}</option>`;
   const currency = expense?.currency || group.default_currency;
   /* EIN GERUEST FUER JEDES GELD (Critique R24 G4-Budget-P1-1, D1 + D8): wie
    * die Buchung beginnt die Ausgabe mit dem Betrag, die Waehrung als Wahl im
@@ -128,16 +130,16 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('splitExpenses.editExpense') : t('splitExpenses.addExpense'),
     initialFocus: isEdit ? 'edit' : 'first-field',
-    content: `
+    mount: dialogBody(html`
       <form id="split-expense-form" class="split-form" novalidate>
         <div class="form-field">
-          <label class="form-label" for="split-amount">${t('splitExpenses.amount')}${REQUIRED_MARK}</label>
-          ${amountFieldHtml({ id: 'split-amount', name: 'amount', currency, value: expense?.amount || '', currencies: state.meta!.currencies, describedBy: 'split-amount-reason' })}
+          <label class="form-label" for="split-amount">${t('splitExpenses.amount')}${foreign(REQUIRED_MARK)}</label>
+          ${foreign(amountFieldHtml({ id: 'split-amount', name: 'amount', currency, value: expense?.amount || '', currencies: state.meta!.currencies, describedBy: 'split-amount-reason' }))}
         </div>
         <p class="form-hint form-hint--danger" id="split-amount-reason" role="status" hidden></p>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.titleLabel')}${REQUIRED_MARK}</span><input class="form-input" name="title" required maxlength="200" value="${esc(expense?.title || '')}"></label>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.titleLabel')}${foreign(REQUIRED_MARK)}</span><input class="form-input" name="title" required maxlength="200" ${fieldDefault(expense?.title || '')}></label>
         <div class="split-form-row">
-          <label class="form-field"><span class="form-label">${t('splitExpenses.date')}</span><yuvomi-datepicker name="expense_date" type="date" value="${esc(expense?.expense_date || today)}"></yuvomi-datepicker></label>
+          <label class="form-field"><span class="form-label">${t('splitExpenses.date')}</span><yuvomi-datepicker name="expense_date" type="date" value="${expense?.expense_date || today}"></yuvomi-datepicker></label>
           <label class="form-field"><span class="form-label">${t('splitExpenses.paidBy')}</span><select class="form-input" name="payer_id">${memberOptions(isEdit ? expense!.payer_id : state.user?.id)}</select></label>
         </div>
         <div class="split-form-row">
@@ -151,28 +153,28 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         </div>
         ${groupMemberCheckboxes(selectedIds, splitValues)}
         <p class="form-hint" id="split-method-hint">${t(`splitExpenses.splitHint.${method}`)}</p>
-        ${advancedSection(`
-        <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000">${esc(expense?.description || '')}</textarea></label>
-        ${renderDocumentAttachField({
+        ${advancedSectionTemplate(html`
+        <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${expense?.description || ''}></textarea></label>
+        ${foreign(renderDocumentAttachField({
           attachments: isEdit ? (expense!.attachments || []) : [],
           label: t('splitExpenses.receiptsLabel'),
           hint: t('splitExpenses.receiptsHint'),
           icon: 'receipt',
-        })}`, {
+        }))}`, {
           hint: t('splitExpenses.moreDetailsHint'),
           open: isEdit && (Boolean(expense!.description) || (expense!.attachments?.length ?? 0) > 0),
         })}
         <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button class="btn btn--danger-outline" type="button" id="split-delete-expense">
+          ${isEdit ? html`<button class="btn btn--danger-outline" type="button" id="split-delete-expense">
             <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
-          </button>` : ''}
+          </button>` : nothing}
           <div class="split-form__footer-actions">
             <button class="btn btn--secondary" type="button" id="split-cancel-expense">${t('common.cancel')}</button>
             <button class="btn btn--primary" type="submit" id="split-save-expense">${isEdit ? t('common.save') : t('common.add')}</button>
           </div>
         </div>
       </form>
-    `,
+    `),
     onSave(panel: HTMLElement) {
       // Belege (#583): landen als Dokumente im Dokumente-Modul, benannt nach der
       // Ausgabe - ein Kassenbon soll dort auffindbar bleiben.

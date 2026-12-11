@@ -15,13 +15,13 @@ import { changedRecurringFields, openRecurringModal, readRecurringForm, recurrin
 import { openSettlementModal } from './dialogs/settlement.ts';
 import { openGuestModal, openMemberModal } from './dialogs/member.ts';
 import { foldedDebt, ownGroupBalance, renderSummary } from './views/summary.ts';
-import { groupsPanelHeadHtml, renderGroups } from './views/groups.ts';
+import { groupsPanelHead, renderGroups } from './views/groups.ts';
 import { renderBalances, renderCategoryTotals, renderMemberTotals } from './views/totals.ts';
 import { loadMoreExpenses, onExpenseListClick, renderExpenses } from './views/expenses.ts';
 import { renderCategoryFilter, setCategoryFilter } from './views/category-filter.ts';
 import { onRecurringClick, renderRecurring, toggleRecurring } from './views/recurring.ts';
 import { loadMoreActivity, onActivityClick, renderActivity } from './views/activity.ts';
-import { groupMetaHtml, groupToolsMenuHtml, groupToolsTriggerHtml, renderMain } from './views/main.ts';
+import { groupMeta, groupToolsMenu, groupToolsTrigger, renderMain } from './views/main.ts';
 import { bindShell, canAddSplitExpense } from './shell.ts';
 
 /**
@@ -29,7 +29,7 @@ import { bindShell, canAddSplitExpense } from './shell.ts';
  * den Seitencontainer; der Griff laesst den echten Pfad laufen.
  */
 export const __test = {
-  readOnly, canAddSplitExpense, groupToolsMenuHtml, renderExpenses, state, expenseReadSections, openExpenseModal, groupMetaHtml, openGroupModal,
+  readOnly, canAddSplitExpense, groupToolsMenu, renderExpenses, state, expenseReadSections, openExpenseModal, groupMeta, openGroupModal,
   renderActivity, onActivityClick, loadGroupData, loadMoreActivity, groupFromQuery,
   // Ausgabenliste seitenweise (#2108, test-split-activity-ui.js).
   onExpenseListClick, loadMoreExpenses,
@@ -44,11 +44,11 @@ export const __test = {
   renderGroupsForTest(container: HTMLElement) { splitState._container = container; renderGroups(); },
   bindShellForTest(container: HTMLElement) { splitState._container = container; bindShell(); splitState._statusTablist = null; },
   // #2119: der Kopf der Gruppenliste als echtes Markup (test-split-recurring-ui.js).
-  groupsPanelHeadHtml,
+  groupsPanelHead,
   // R10 L11: die Gruppenzahl steht am Kopf der Liste (test-split-activity-ui.js).
   renderSummaryForTest(container: HTMLElement) { splitState._container = container; renderSummary(); },
   // R17/E5: der eigene Saldo der gewaehlten Gruppe und die Summe aller Gruppen.
-  ownGroupBalance, groupToolsTriggerHtml,
+  ownGroupBalance, groupToolsTrigger,
   // R24 (Critique G4): eine Saldo-Aussage mit Namen, Leseblatt (E1), Absenden
   // ohne gesperrten Primaerknopf (test-split-totals-ui.js).
   foldedDebt, renderBalances, reportSplitProblem,

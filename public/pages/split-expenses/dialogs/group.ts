@@ -6,17 +6,20 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, beginModalOpen, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state, splitHooks } from '../state.ts';
-import { readOnly } from '../common.ts';
+import { dialogBody, readOnly } from '../common.ts';
 import { loadGroupData, loadGroups, loadMemberCandidates } from '../data.ts';
 import { participantChip } from './split-form.ts';
 import { collectGroupDefaults, renderGroupDefaults, updateGroupDefaults } from './group-defaults.ts';
 import type { MemberCandidate, SplitGroup } from '../types.ts';
 
-function renderGroupMemberEditor(candidates: MemberCandidate[] = []): string {
-  if (!candidates.length) return '';
-  return `
+function renderGroupMemberEditor(candidates: MemberCandidate[] = []): Markup {
+  if (!candidates.length) return nothing;
+  return html`
     <div class="form-field user-ms split-members" data-ms-name="group_members" role="group" aria-labelledby="split-members-label">
       <span class="form-label" id="split-members-label">${t('splitExpenses.members')}</span>
       <div class="user-ms__options">
@@ -26,8 +29,8 @@ function renderGroupMemberEditor(candidates: MemberCandidate[] = []): string {
         const badge = candidate.source === 'contact' ? ` · ${t('nav.contacts')}` : '';
         const role = candidate.group_role === 'guest' ? ` · ${t('splitExpenses.roleGuest')}` : '';
         return participantChip({ ...candidate, display_name: `${candidate.display_name ?? ''}${badge}${role}` },
-          candidate.in_group, 'group_members', key, locked ? ' disabled' : '');
-      }).join('')}
+          candidate.in_group, 'group_members', key, locked);
+      })}
       </div>
     </div>
   `;
@@ -68,20 +71,20 @@ export async function openGroupModal(group: SplitGroup | null = null): Promise<v
   openSharedModal({
     title: isEdit ? t('splitExpenses.editGroup') : t('splitExpenses.addGroup'),
     initialFocus: isEdit ? 'edit' : 'first-field',
-    content: `
+    mount: dialogBody(html`
       <form id="split-group-form" class="split-form" novalidate>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.name')}${REQUIRED_MARK}</span><input class="form-input" name="name" required maxlength="200" value="${esc(group?.name || '')}"></label>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.description')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000">${esc(group?.description || '')}</textarea></label>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.type')}</span><select class="form-input" name="type">${state.meta!.group_types.map((type) => `<option value="${type}" ${type === group?.type ? 'selected' : ''}>${t(`splitExpenses.groupType.${type}`)}</option>`).join('')}</select></label>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.currency')}</span><select class="form-input" name="default_currency">${state.meta!.currencies.map((c) => `<option value="${c}" ${c === (group?.default_currency || currency) ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-        ${isEdit ? renderGroupMemberEditor(candidates) : ''}
-        ${isEdit ? renderGroupDefaults(group) : ''}
+        <label class="form-field"><span class="form-label">${t('splitExpenses.name')}${foreign(REQUIRED_MARK)}</span><input class="form-input" name="name" required maxlength="200" ${fieldDefault(group?.name || '')}></label>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.description')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${group?.description || ''}></textarea></label>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.type')}</span><select class="form-input" name="type">${state.meta!.group_types.map((type) => html`<option value="${type}" ?selected=${type === group?.type}>${t(`splitExpenses.groupType.${type}`)}</option>`)}</select></label>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.currency')}</span><select class="form-input" name="default_currency">${state.meta!.currencies.map((c) => html`<option value="${c}" ?selected=${c === (group?.default_currency || currency)}>${c}</option>`)}</select></label>
+        ${isEdit ? renderGroupMemberEditor(candidates) : nothing}
+        ${isEdit ? renderGroupDefaults(group) : nothing}
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button class="btn btn--secondary" type="button" id="split-cancel-group">${t('common.cancel')}</button>
           <button class="btn btn--primary" type="submit" id="split-save-group">${isEdit ? t('common.save') : t('common.add')}</button>
         </div>
       </form>
-    `,
+    `),
     onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-group')?.addEventListener('click', () => closeModal());
       panel.querySelector('[name="default_split_method"]')?.addEventListener('change', () => updateGroupDefaults(panel));

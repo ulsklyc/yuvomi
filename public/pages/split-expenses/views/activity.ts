@@ -6,7 +6,9 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { zonedDateKey } from '/shared/timezone.js';
 import { state, splitState } from '../state.ts';
 import { isArchivedView, money, paymentParams, readOnly } from '../common.ts';
@@ -60,10 +62,10 @@ export async function loadMoreActivity() {
  * eingetragen hat - die Regel wohnt dort), das Modul beschreibbar ist und die
  * Gruppe nicht im Archiv liegt.
  */
-export function renderActivity() {
-  if (!state.activity.length) return `<div class="split-muted">${t('splitExpenses.noActivity')}</div>`;
+export function renderActivity(): Markup {
+  if (!state.activity.length) return html`<div class="split-muted">${t('splitExpenses.noActivity')}</div>`;
   const actionable = !readOnly() && !isArchivedView();
-  const items = state.activity.map((item) => activityItemHtml(item, actionable)).join('');
+  const items = state.activity.map((item) => activityItem(item, actionable));
   // "Mehr laden" (#1309) ist Lesen, keine Handlung: er steht bei jedem Recht
   // und im Archiv, solange der Server eine weitere Seite meldet.
   // Waehrend eine Seite unterwegs ist: `aria-disabled` statt `disabled`, damit
@@ -71,9 +73,9 @@ export function renderActivity() {
   // Seite); den zweiten Klick faengt loadMoreActivity() ab.
   const busy = state.activityLoadingMore;
   const more = state.activityCursor
-    ? `<button type="button" class="btn btn--secondary split-activity-more" data-activity-more${busy ? ' aria-disabled="true" aria-busy="true"' : ''}>${esc(t('splitExpenses.loadMoreActivity'))}</button>`
-    : '';
-  return `<div class="split-activity-list row-carrier" tabindex="-1">${items}</div>${more}`;
+    ? html`<button type="button" class="btn btn--secondary split-activity-more" data-activity-more aria-disabled=${busy ? 'true' : nothing} aria-busy=${busy ? 'true' : nothing}>${t('splitExpenses.loadMoreActivity')}</button>`
+    : nothing;
+  return html`<div class="split-activity-list row-carrier" tabindex="-1">${items}</div>${more}`;
 }
 
 /**
@@ -86,11 +88,11 @@ export function renderActivity() {
  */
 const LEDGER_REPAIR_ACTIVITY = new Set(['ledger_restored', 'ledger_removed']);
 
-function restoredDetail(item: ActivityItem) {
-  if (!LEDGER_REPAIR_ACTIVITY.has(item.type) || !item.metadata?.title) return '';
+function restoredDetail(item: ActivityItem): Markup | null {
+  if (!LEDGER_REPAIR_ACTIVITY.has(item.type) || !item.metadata?.title) return null;
   const { title, amount, currency } = item.metadata;
   const sum = amount != null && currency ? ` · ${money(amount, currency)}` : '';
-  return `<span class="split-activity-payment">${esc(`${title}${sum}`)}</span>`;
+  return html`<span class="split-activity-payment">${`${title}${sum}`}</span>`;
 }
 
 /**
@@ -112,16 +114,16 @@ function restoredDetail(item: ActivityItem) {
  */
 const EXPENSE_ACTIVITY = new Set(['expense_created', 'expense_edited', 'expense_deleted', 'comment_added', 'recurring_created', 'recurring_generated', 'recurring_auto_paused', 'recurring_edited', 'recurring_deleted']);
 
-function expenseDetail(item: ActivityItem) {
-  if (!EXPENSE_ACTIVITY.has(item.type)) return '';
+function expenseDetail(item: ActivityItem): Markup | null {
+  if (!EXPENSE_ACTIVITY.has(item.type)) return null;
   const { title: snapshotTitle, amount, currency } = item.metadata || {};
   const loaded = !snapshotTitle && item.type === 'comment_added' && item.entity_type === 'expense' && item.entity_id != null
     ? state.expenses.find((e) => e.id === Number(item.entity_id))
     : null;
   const title = snapshotTitle || loaded?.title;
-  if (!title) return '';
+  if (!title) return null;
   const sum = amount != null && currency ? ` · ${money(amount, currency)}` : '';
-  return `<span class="split-activity-payment">${esc(`${title}${sum}`)}</span>`;
+  return html`<span class="split-activity-payment">${`${title}${sum}`}</span>`;
 }
 
 /**
@@ -133,7 +135,7 @@ function expenseDetail(item: ActivityItem) {
  * UTC, und `slice(0, 10)` darauf waere der UTC-Tag - 23:30 UTC in Berlin ist
  * schon der naechste Tag.
  */
-function activityItemHtml(item: ActivityItem, actionable: boolean) {
+function activityItem(item: ActivityItem, actionable: boolean): Markup {
   const settlement = item.settlement;
   const params = settlement ? paymentParams(settlement) : null;
   // Eine geloeschte Ausgabe (#1382) bleibt im Verlauf lesbar: der Eintrag, der
@@ -144,17 +146,17 @@ function activityItemHtml(item: ActivityItem, actionable: boolean) {
   // sagt nur, ob es die Ausgabe noch gibt.
   const expenseGone = Boolean(item.expense?.deleted_at) && item.type !== 'expense_deleted';
   const detail = settlement
-    ? `<span class="split-activity-payment">${esc(t('splitExpenses.paymentDetail', params!))}</span>`
-    : restoredDetail(item) || expenseDetail(item);
-  let reversed = '';
+    ? html`<span class="split-activity-payment">${t('splitExpenses.paymentDetail', params!)}</span>`
+    : restoredDetail(item) ?? expenseDetail(item) ?? nothing;
+  let reversed: Markup = nothing;
   if (settlement?.reversed_at) {
-    reversed = `<span class="split-activity-reversed">${esc(t('splitExpenses.paymentReversed'))}</span>`;
+    reversed = html`<span class="split-activity-reversed">${t('splitExpenses.paymentReversed')}</span>`;
   } else if (expenseGone) {
-    reversed = `<span class="split-activity-reversed">${esc(t('splitExpenses.expenseDeleted'))}</span>`;
+    reversed = html`<span class="split-activity-reversed">${t('splitExpenses.expenseDeleted')}</span>`;
   }
-  let action = settlement?.can_reverse && !settlement.reversed_at && actionable
-    ? `<button type="button" class="btn btn--secondary split-reverse-payment" data-reverse-settlement="${settlement.id}" aria-label="${esc(t('splitExpenses.reversePaymentLabel', params!))}">${esc(t('splitExpenses.reversePayment'))}</button>`
-    : '';
+  let action: Markup = settlement?.can_reverse && !settlement.reversed_at && actionable
+    ? html`<button type="button" class="btn btn--secondary split-reverse-payment" data-reverse-settlement="${settlement.id}" aria-label="${t('splitExpenses.reversePaymentLabel', params!)}">${t('splitExpenses.reversePayment')}</button>`
+    : nothing;
   // "Automatisch pausiert" fuehrt zu seiner Serie (#1647): dort steht der
   // Grund, und wer darf, repariert sie. Hinsehen ist Lesen - der Knopf steht
   // bei jedem Recht und im Archiv, aber nur, solange es die Serie noch gibt.
@@ -162,15 +164,15 @@ function activityItemHtml(item: ActivityItem, actionable: boolean) {
     ? state.recurring.find((r) => r.id === Number(item.entity_id))
     : null;
   if (pausedSeries) {
-    action = `<button type="button" class="btn btn--secondary split-reverse-payment" data-recurring-jump="${pausedSeries.id}" aria-label="${esc(`${pausedSeries.title} - ${t('splitExpenses.recurring.show')}`)}">${esc(t('splitExpenses.recurring.show'))}</button>`;
+    action = html`<button type="button" class="btn btn--secondary split-reverse-payment" data-recurring-jump="${pausedSeries.id}" aria-label="${`${pausedSeries.title} - ${t('splitExpenses.recurring.show')}`}">${t('splitExpenses.recurring.show')}</button>`;
   }
-  return `
+  return html`
     <div class="split-activity-item${settlement?.reversed_at || expenseGone ? ' split-activity-item--reversed' : ''}">
       <span class="split-activity-dot"></span>
       <div>
-        <strong>${esc(t(`splitExpenses.activityType.${item.type}`))}</strong>
+        <strong>${t(`splitExpenses.activityType.${item.type}`)}</strong>
         ${detail}
-        <span>${esc(item.actor_name || t('splitExpenses.system'))} · ${esc(dateText(zonedDateKey(item.created_at)))}</span>
+        <span>${item.actor_name || t('splitExpenses.system')} · ${dateText(zonedDateKey(item.created_at))}</span>
         ${reversed}
       </div>
       ${action}
@@ -187,8 +189,7 @@ function activityItemHtml(item: ActivityItem, actionable: boolean) {
 function renderActivityBox({ keepFocus = false } = {}) {
   const box = splitState._container?.querySelector('.split-activity');
   if (!box) return;
-  box.replaceChildren();
-  box.insertAdjacentHTML('beforeend', renderActivity());
+  draw(box, renderActivity());
   if (!keepFocus) return;
   (box.querySelector<HTMLElement>('[data-activity-more]') || box.querySelector<HTMLElement>('.split-activity-list'))?.focus?.();
 }

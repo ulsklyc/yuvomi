@@ -4,7 +4,9 @@
  */
 
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { collapseRow } from '/utils/list-motion.js';
 import { formatMoney } from '/utils/money.js';
 import { isNavModuleReadOnly } from '/permissions.js';
@@ -32,9 +34,24 @@ export function readOnly() {
   return isNavModuleReadOnly('budget');
 }
 
-export function setHtml(element: Element, html: string) {
-  element.replaceChildren();
-  element.insertAdjacentHTML('beforeend', html);
+/**
+ * Der Rumpf eines Dialogs fuer `openModal({ mount })`. Die Vorlage entsteht beim
+ * Oeffnen, wie vorher der `content`-String; `mount` zeichnet sie nur noch
+ * (bei `staged` erst nach dem ersten Bild - der Zustand gilt dann schon nicht mehr).
+ */
+export function dialogBody(markup: Markup) {
+  return (body: HTMLElement) => draw(body, markup);
+}
+
+/**
+ * Der Titel eines Abschnitts der Gruppe: eingebettet h4, sonst h3 (die Stufe
+ * der Gliederung Budget > Aufteilung > Gruppe > Abschnitt). Je Stufe eine feste
+ * Vorlage - lit bindet keinen Tag-Namen.
+ */
+export function sectionTitle(tag: 'h3' | 'h4', text: string): Markup {
+  return tag === 'h4'
+    ? html`<h4 class="split-section-title u-section-title">${text}</h4>`
+    : html`<h3 class="split-section-title u-section-title">${text}</h3>`;
 }
 
 // Format aus utils/money.js - EINE Quelle für das ganze Budget-Modul (Critique
@@ -116,21 +133,20 @@ export function categoryLabel(key: string | null | undefined) {
 }
 
 /** Der Punkt einer Kategorie: Farbe (und Zweitkanal) wie im Budget-Journal, ohne Kategorie neutral. */
-export function categoryDotHtml(key: string | null | undefined) {
+export function categoryDot(key: string | null | undefined): Markup {
   const { color, texture } = key
     ? categoryPaint(null, key, state.budgetCategories.map((c) => c.key))
     : { color: null, texture: null };
-  const paint = color ? ` style="--entry-color:${color}"${texture ? ` data-texture="${texture}"` : ''}` : '';
-  return `<span class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot" aria-hidden="true"${paint}></span>`;
+  // Farbe und Textur kommen aus der festen Palette (budget-category-colors.js), kein freier Text.
+  return html`<span class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot" aria-hidden="true" style=${color ? `--entry-color:${color}` : nothing} data-texture=${color && texture ? texture : nothing}></span>`;
 }
 
 /** Die Wahl der Kategorie in den Dialogen: "Ohne Kategorie" und die Ausgaben-Kategorien des Budgets. */
-export function categoryOptions(selected: string | null = null) {
+export function categoryOptions(selected: string | null = null): Markup {
   const value = selected || '';
   const list = state.budgetCategories.map((c) => c.key);
   const keys = value && !list.includes(value) ? [...list, value] : list;
-  return `<option value=""${value ? '' : ' selected'}>${esc(t('splitExpenses.noCategory'))}</option>`
-    + keys.map((key) => `<option value="${esc(key)}"${key === value ? ' selected' : ''}>${esc(categoryLabel(key))}</option>`).join('');
+  return html`<option value="" ?selected=${!value}>${t('splitExpenses.noCategory')}</option>${keys.map((key) => html`<option value="${key}" ?selected=${key === value}>${categoryLabel(key)}</option>`)}`;
 }
 
 /**

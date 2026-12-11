@@ -25,6 +25,7 @@
  */
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 
 // "Heute" steht fest (#1748): der Dialog fragt bei einem Termin vor heute, und
 // die Termine der Faelle unten (Oktober/November 2026) sollen nicht mit dem
@@ -60,7 +61,7 @@ const FREMD = serie(13, { title: 'Fremd', can_edit: false, created_by: 3 });
 
 let _stumm = null;
 const leer = {
-  hidden: false, removeAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {},
+  hidden: false, removeAttribute() {}, ownerDocument: litDocument, replaceChildren() {}, insertAdjacentHTML() {},
   querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
 };
 
@@ -99,13 +100,13 @@ async function buehne({ recurring = [MIETE, STROM, FREMD], modus = 'write', arch
     // 'schliessen' = X/Escape/Overlay ueber onClose). Ohne `auswahl` bleibt sie offen.
     if (!['splitExpenses.recurring.missedQuestion', 'splitExpenses.recurring.pastQuestion'].includes(opts.title)) { spur.dialoge.push(opts); return; }
     const entschaerft = (text) => text.replace(/&quot;/g, '"');
-    const knoepfe = [...opts.content.matchAll(/<button type="button" class="([^"]*)" data-resume="(\w+)">([^<]*)<\/button>/g)]
+    const knoepfe = [...mountedMarkup(opts).matchAll(/<button type="button" class="([^"]*)" data-resume="(\w+)">([^<]*)<\/button>/g)]
       .map(([, klasse, wert, text]) => ({ klasse, wert, text: entschaerft(text) }));
     const frage = {
       titel: opts.title, knoepfe, pointerDeadTime: opts.pointerDeadTime,
-      satz: entschaerft(opts.content.match(/<p class="modal-confirm__detail" id="split-resume-detail">([^<]*)<\/p>/)?.[1] ?? ''),
-      abbrechen: /<button type="button" class="btn btn--secondary" id="split-resume-cancel">common\.cancel<\/button>/.test(opts.content),
-      markup: opts.content,
+      satz: entschaerft(mountedMarkup(opts).match(/<p class="modal-confirm__detail" id="split-resume-detail">([^<]*)<\/p>/)?.[1] ?? ''),
+      abbrechen: /<button type="button" class="btn btn--secondary" id="split-resume-cancel">common\.cancel<\/button>/.test(mountedMarkup(opts)),
+      markup: mountedMarkup(opts),
     };
     spur.fragen.push(frage);
     const klick = {};
@@ -132,7 +133,7 @@ async function buehne({ recurring = [MIETE, STROM, FREMD], modus = 'write', arch
 
 /** Der Hauptteil, wie `renderMain` ihn zeichnet - samt dem, was es fuer Archiv und Recht entscheidet. */
 function hauptteil() {
-  const main = { html: '', removeAttribute() {}, replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, m) { this.html += m; }, querySelector: () => null, querySelectorAll: () => [] };
+  const main = { html: '', removeAttribute() {}, ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { this.html = nodesMarkup(n); }, insertAdjacentHTML(_p, m) { this.html += m; }, querySelector: () => null, querySelectorAll: () => [] };
   split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-main' ? main : null) }));
   // Zurueck auf den stummen Container: das Neuzeichnen nach einem Schreibweg
   // (renderAll) fragt Kopf und Gruppenliste, die dieser Griff nicht kennt.
@@ -272,19 +273,21 @@ test('Keine Serien: der leere Zustand steht bei jedem Recht, Anlegen nur mit Sch
   });
 });
 
-test('Der Titel einer Serie ist Nutzereingabe und geht durch esc()', async () => {
+test('Der Titel einer Serie ist Nutzereingabe und wird als Text gebunden', async () => {
   await buehne({ recurring: [serie(20, { title: '<img src=x onerror=1>"' })] }, () => {
     const html = hauptteil();
-    assert.doesNotMatch(html, /<img/);
-    assert.match(html, /&lt;img src=x onerror=1&gt;&quot;/);
+    // Kein Element: in einem Attributwert steht `<` als Zeichen (der Serialisierer
+    // maskiert dort nur `&` und `"`), deshalb zaehlen die Werte hier nicht mit.
+    assert.doesNotMatch(html.replace(/="[^"]*"/g, '=""'), /<img/);
+    assert.match(html, /&lt;img src=x onerror=1&gt;"/);
     // Auch in den Namen der beiden Knoepfe: ein Anfuehrungszeichen im Titel
     // schloesse sonst das Attribut.
-    assert.match(html, /data-recurring-id="20">[\s\S]*?&lt;img src=x onerror=1&gt;&quot;/, 'der Titel im Inhalt der Zeile, maskiert');
-    assert.match(html, /aria-label="&lt;img src=x onerror=1&gt;&quot; - splitExpenses\.recurring\.pause" data-recurring-toggle="20"/);
+    assert.match(html, /data-recurring-id="20">[\s\S]*?&lt;img src=x onerror=1&gt;"/, 'der Titel im Inhalt der Zeile, maskiert');
+    assert.match(html, /aria-label="<img src=x onerror=1>&quot; - splitExpenses\.recurring\.pause" data-recurring-toggle="20"/);
   });
   const boese = serie(21, { title: 'a"b<i>', paused_at: '2026-08-01T00:00:00Z' });
   await buehne({ recurring: [boese], activity: [{ id: 71, type: 'recurring_auto_paused', entity_type: 'recurring_expense', entity_id: 21, created_at: '2026-09-10T03:00:00Z', metadata: { title: 'a"b<i>' } }] }, () => {
-    assert.match(split.renderActivity(), /data-recurring-jump="21" aria-label="a&quot;b&lt;i&gt; - splitExpenses\.recurring\.show"/);
+    assert.match(markupOf(split.renderActivity()), /data-recurring-jump="21" aria-label="a&quot;b<i> - splitExpenses\.recurring\.show"/);
   });
 });
 
@@ -324,7 +327,7 @@ test('Klick auf [data-recurring-add] im Abschnittskopf oeffnet den Anlagen-Dialo
     const main = {
       html: '',
       removeAttribute() {},
-      replaceChildren() { this.html = ''; },
+      ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { this.html = nodesMarkup(n); },
       insertAdjacentHTML(_p, m) { this.html += m; },
       // Den Knopf gibt es nur, wenn das gezeichnete Markup ihn traegt (#2119):
       // vorher kam er fuer den Selektor immer zurueck, und der Test sah nie,
@@ -358,7 +361,7 @@ function shellAus(html, knopf) {
 test('Das "..." der Gruppenliste traegt "Gruppe anlegen", und genau dieser Eintrag oeffnet den Dialog (#2042, #2119)', async () => {
   await buehne({}, async (spur) => {
     split.state.meta = /** @type {any} */ ({ ...split.state.meta, group_types: ['household', 'other'] });
-    const html = split.groupsPanelHeadHtml(true);
+    const html = markupOf(split.groupsPanelHead(true));
     assert.match(html, /<button [^>]*class="popover-menu__item"[^>]*\bdata-action="add-group"[^>]*>[\s\S]*?<span>splitExpenses\.addGroup<\/span>/,
       'kein Menueeintrag [data-action="add-group"] mit "Gruppe anlegen" im Kopf der Gruppenliste');
     let clickHandler = null;
@@ -370,7 +373,7 @@ test('Das "..." der Gruppenliste traegt "Gruppe anlegen", und genau dieser Eintr
     assert.equal(spur.dialoge[0].title, 'splitExpenses.addGroup');
   });
   await buehne({ modus: 'read' }, () => {
-    assert.doesNotMatch(split.groupsPanelHeadHtml(true), /data-action="add-group"/, '`budget: read`: kein Anlegen');
+    assert.doesNotMatch(markupOf(split.groupsPanelHead(true)), /data-action="add-group"/, '`budget: read`: kein Anlegen');
   });
 });
 
@@ -437,7 +440,7 @@ test('Nach dem Umschalten wird die Liste neu geladen: die Zeile zeigt, was der S
     assert.ok(spur.gets.includes('/split-expenses/groups/2/recurring'), 'die Serien werden neu geholt');
     assert.equal(split.state.recurring.length, 1);
     assert.ok(split.state.recurring[0].paused_at, 'der Stand der Seite ist der des Servers');
-    assert.match(split.renderRecurring(), /aria-label="Miete - splitExpenses\.recurring\.resume" data-recurring-toggle="11"/, 'ein zweiter Klick wuerde fortsetzen, nicht noch einmal pausieren');
+    assert.match(markupOf(split.renderRecurring()), /aria-label="Miete - splitExpenses\.recurring\.resume" data-recurring-toggle="11"/, 'ein zweiter Klick wuerde fortsetzen, nicht noch einmal pausieren');
   });
   // Auch wenn der Aufruf scheitert (jemand war schneller): der Schirm zeigt danach den wirklichen Stand.
   await buehne({}, async (spur) => {
@@ -627,7 +630,7 @@ test('Dialog einer bestehenden Serie: vorbelegt aus der gespeicherten Eingabe, i
   });
   await buehne({ recurring: [anteile] }, async (spur) => {
     split.openRecurringModal(/** @type {any} */ (anteile));
-    const html = spur.dialoge[0].content;
+    const html = mountedMarkup(spur.dialoge[0]);
     assert.match(html, /name="title" required maxlength="200" value="Internet &quot;Glasfaser&quot;"/);
     assert.match(html, /name="amount"[^>]*value="49,90"/);
     assert.match(html, /<option value="yearly" selected>budget\.intervalYearly<\/option>/);
@@ -647,9 +650,9 @@ test('Dialog einer bestehenden Serie: vorbelegt aus der gespeicherten Eingabe, i
 test('Der Dialog nennt den Zustand einer pausierten Serie; ein neuer hat weder Zustand noch Loeschen', async () => {
   await buehne({}, (spur) => {
     split.openRecurringModal(/** @type {any} */ (STROM));
-    assert.match(spur.dialoge[0].content, /splitExpenses\.recurring\.paused · splitExpenses\.recurring\.reason\.not_a_member/);
+    assert.match(mountedMarkup(spur.dialoge[0]), /splitExpenses\.recurring\.paused · splitExpenses\.recurring\.reason\.not_a_member/);
     split.openRecurringModal();
-    const neu = spur.dialoge[1].content;
+    const neu = mountedMarkup(spur.dialoge[1]);
     assert.doesNotMatch(neu, /split-delete-recurring|splitExpenses\.recurring\.(paused|editHint)/);
     assert.match(neu, /<option value="monthly" selected>/);
   });
@@ -717,8 +720,8 @@ test('Ein ausgetretener Zahler bleibt vorbelegt und gekennzeichnet; gespeichert 
   const zahlerWeg = serie(52, { payer_id: 9, payer_name: 'Zoe <b>', blocked_reason: 'not_a_member' });
   await buehne({ recurring: [zahlerWeg] }, async (spur) => {
     const { panel, felder, setze } = offenerDialog(spur, zahlerWeg);
-    const auswahl = spur.dialoge[0].content.match(/<select class="form-input" name="payer_id">([\s\S]*?)<\/select>/)[1];
-    assert.match(auswahl, /^<option value="9" selected>Zoe &lt;b&gt; \(settings\.memberFormerBadge\)<\/option>/, 'er steht zuerst und ist gewaehlt');
+    const auswahl = mountedMarkup(spur.dialoge[0]).match(/<select class="form-input" name="payer_id">([\s\S]*?)<\/select>/)?.[1] ?? '';
+    assert.match(auswahl, /^<option (?:value="9" selected|selected value="9")>Zoe &lt;b&gt; \(settings\.memberFormerBadge\)<\/option>/, 'er steht zuerst und ist gewaehlt');
     assert.equal((auswahl.match(/ selected/g) ?? []).length, 1, 'kein Mitglied ist daneben vorgewaehlt');
 
     setze('title', 'Nur der Titel');
@@ -734,7 +737,7 @@ test('Ein ausgetretener Zahler bleibt vorbelegt und gekennzeichnet; gespeichert 
   // Ein Zahler, der Mitglied ist, bekommt keine zweite Option.
   await buehne({}, (spur) => {
     split.openRecurringModal(/** @type {any} */ (MIETE));
-    assert.doesNotMatch(spur.dialoge[0].content, /memberFormerBadge/);
+    assert.doesNotMatch(mountedMarkup(spur.dialoge[0]), /memberFormerBadge/);
   });
 });
 
@@ -876,12 +879,12 @@ const autoPause = (entityId) => ({
 test('"Automatisch pausiert" fuehrt zur Serie - bei jedem Recht und im Archiv, solange es sie gibt', async () => {
   for (const lage of [{ modus: 'write' }, { modus: 'read' }, { modus: 'write', archiviert: true }]) {
     await buehne({ ...lage, activity: [autoPause(12)] }, () => {
-      assert.match(split.renderActivity(), /<button type="button" class="btn btn--secondary split-reverse-payment" data-recurring-jump="12" aria-label="Strom - splitExpenses\.recurring\.show">splitExpenses\.recurring\.show<\/button>/, JSON.stringify(lage));
+      assert.match(markupOf(split.renderActivity()), /<button type="button" class="btn btn--secondary split-reverse-payment" data-recurring-jump="12" aria-label="Strom - splitExpenses\.recurring\.show">splitExpenses\.recurring\.show<\/button>/, JSON.stringify(lage));
     });
   }
   // Die Serie ist inzwischen geloescht: der Eintrag bleibt, der Knopf faellt.
   await buehne({ activity: [autoPause(99)] }, () => {
-    const html = split.renderActivity();
+    const html = markupOf(split.renderActivity());
     assert.match(html, /splitExpenses\.activityType\.recurring_auto_paused/);
     assert.doesNotMatch(html, /data-recurring-jump/);
   });
@@ -892,7 +895,7 @@ test('Der Klick im Verlauf holt die Zeile der Serie in den Blick und gibt ihr de
   const zeile = { geholt: 0, fokus: 0, scrollIntoView() { this.geholt += 1; }, focus() { this.fokus += 1; } };
   const container = { querySelector: (sel) => { gesucht.push(sel); return sel.includes('data-recurring-id="12"') ? zeile : leer; } };
   await buehne({ activity: [autoPause(12)], container }, async () => {
-    await split.onActivityClick(/** @type {any} */ (klickAus(split.renderActivity(), 'data-recurring-jump="12"')));
+    await split.onActivityClick(/** @type {any} */ (klickAus(markupOf(split.renderActivity()), 'data-recurring-jump="12"')));
     assert.ok(gesucht.includes('[data-recurring-id="12"], [data-recurring-view="12"]'), 'beide Formen der Zeile');
     assert.deepEqual([zeile.geholt, zeile.fokus], [1, 1]);
   });
@@ -1087,7 +1090,7 @@ test('#1746 Ein unerwarteter Fehlschlag steht an der Zeile, bei jedem Recht und 
   }
   await buehne({ recurring: [scheitert] }, (spur) => {
     split.openRecurringModal(/** @type {any} */ (scheitert));
-    assert.match(spur.dialoge[0].content, /<span>splitExpenses\.recurring\.failing<\/span>/, 'der Dialog nennt den Zustand');
+    assert.match(mountedMarkup(spur.dialoge[0]), /<span>splitExpenses\.recurring\.failing<\/span>/, 'der Dialog nennt den Zustand');
   });
   await buehne({ recurring: [scheitert], modus: 'read' }, (spur) => {
     split.openRecurringModal(/** @type {any} */ (scheitert));
@@ -1101,6 +1104,34 @@ test('#1746 Eine pausierte Serie nennt keinen Fehlschlag: sie wird nicht neu ver
   await buehne({ recurring: [pausiert] }, (spur) => {
     assert.doesNotMatch(hauptteil(), /splitExpenses\.recurring\.failing/);
     split.openRecurringModal(/** @type {any} */ (pausiert));
-    assert.doesNotMatch(spur.dialoge[0].content, /splitExpenses\.recurring\.failing/);
+    assert.doesNotMatch(mountedMarkup(spur.dialoge[0]), /splitExpenses\.recurring\.failing/);
   });
+});
+
+// --------------------------------------------------------------------------
+// Der Aufklapper als Template (Phase 4, Schritt 2c)
+// --------------------------------------------------------------------------
+// Ausgabe- und Serien-Dialog zeichnen "Weitere Angaben" mit
+// advancedSectionTemplate() (dialogs/split-form.ts), dem Zwilling von
+// advancedSection() aus components/modal.js. Diese Probe haelt die beiden
+// Schreibweisen gleich - jede Variante gegen das echte Original, nicht gegen
+// den Stub des Testladers (globalThis.__advancedSection).
+test('2c: advancedSectionTemplate der Aufteilung zeichnet dasselbe wie advancedSection (components/modal.js)', async () => {
+  const { advancedSection } = await import('../public/components/modal.js');
+  const { advancedSectionTemplate } = await import('../public/pages/split-expenses/dialogs/split-form.ts');
+  const { parseHtml } = await import('./fake-dom.js');
+  // Leerraum am Rand eines Textes zeigt der Browser nicht (Block-Elemente); er faellt hier weg.
+  const norm = (/** @type {string} */ markup) => parseHtml(`<div>${markup}</div>`).children[0].innerHTML.replace(/>\s+/g, '>').replace(/\s+</g, '<');
+  const faelle = /** @type {Array<[string, { label?: string, open?: boolean, hint?: string }]>} */ ([
+    ['ohne Optionen', {}],
+    ['mit Label', { label: 'Details & <mehr>' }],
+    ['offen', { label: 'Details', open: true }],
+    ['mit Hinweis', { label: 'Details', hint: 'Muster "und" Verlauf' }],
+    ['offen mit Hinweis', { open: true, hint: 'Hinweis' }],
+  ]);
+  for (const [fall, optionen] of faelle) {
+    const original = norm(advancedSection('Inhalt', optionen));
+    assert.match(original, /form-advanced/, `${fall}: das Original ist gezeichnet`);
+    assert.equal(norm(markupOf(advancedSectionTemplate('Inhalt', optionen))), original, fall);
+  }
 });

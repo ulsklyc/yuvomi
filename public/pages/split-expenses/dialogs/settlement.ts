@@ -7,10 +7,12 @@ import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { renderDocumentAttachField, bindDocumentAttachField } from '/components/document-attach.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { amountPlaceholder, amountToInput } from '/utils/money.js';
 import { state, splitHooks } from '../state.ts';
-import { readOnly } from '../common.ts';
+import { dialogBody, readOnly } from '../common.ts';
 import { loadGroupData, refreshDashboard } from '../data.ts';
 import { decimalString, memberOptions, rejectSplitAmount } from './split-form.ts';
 
@@ -23,7 +25,7 @@ export function openSettlementModal() {
   const debt = debts.find((d) => String(d.from_user_id) === String(state.user?.id)) || debts[0] || null;
   openSharedModal({
     title: t('splitExpenses.registerPayment'),
-    content: `
+    mount: dialogBody(html`
       <form id="split-settlement-form" class="split-form" novalidate>
         <div class="split-form-row">
           <label class="form-field"><span class="form-label">${t('splitExpenses.payer')}</span><select class="form-input" name="payer_id">${memberOptions(debt?.from_user_id ?? state.user?.id)}</select></label>
@@ -31,22 +33,22 @@ export function openSettlementModal() {
         </div>
         <p class="form-hint field-hint--warn" id="split-settlement-same" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('splitExpenses.settlementSamePerson')}</span></p>
         <div class="split-form-row">
-          <label class="form-field"><span class="form-label">${t('splitExpenses.amount')}${REQUIRED_MARK}</span><input class="form-input budget-amount-input" name="amount" inputmode="decimal" placeholder="${amountPlaceholder(debt?.currency || group.default_currency)}" required value="${debt ? esc(amountToInput(debt.amount, debt.currency)) : ''}"></label>
-          <label class="form-field"><span class="form-label">${t('splitExpenses.currency')}</span><select class="form-input" name="currency">${state.meta!.currencies.map((c) => `<option value="${c}" ${c === (debt?.currency || group.default_currency) ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+          <label class="form-field"><span class="form-label">${t('splitExpenses.amount')}${foreign(REQUIRED_MARK)}</span><input class="form-input budget-amount-input" name="amount" inputmode="decimal" placeholder="${amountPlaceholder(debt?.currency || group.default_currency)}" required ${fieldDefault(debt ? amountToInput(debt.amount, debt.currency) : '')}></label>
+          <label class="form-field"><span class="form-label">${t('splitExpenses.currency')}</span><select class="form-input" name="currency">${state.meta!.currencies.map((c) => html`<option value="${c}" ?selected=${c === (debt?.currency || group.default_currency)}>${c}</option>`)}</select></label>
         </div>
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="notes" rows="3" maxlength="5000"></textarea></label>
-        ${renderDocumentAttachField({
+        ${foreign(renderDocumentAttachField({
           label: t('splitExpenses.proofLabel'),
           hint: t('splitExpenses.proofHint'),
           icon: 'receipt',
           maxItems: 1,
-        })}
+        }))}
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button class="btn btn--secondary" type="button" id="split-cancel-settlement">${t('common.cancel')}</button>
           <button class="btn btn--primary" type="submit" id="split-save-settlement">${t('splitExpenses.registerPayment')}</button>
         </div>
       </form>
-    `,
+    `),
     onSave(panel: HTMLElement) {
       // Zahlungsnachweis: das Modell kennt genau ein Dokument je Zahlung
       // (settlements.proof_document_id), deshalb wird unten nur das erste

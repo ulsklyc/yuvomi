@@ -4,19 +4,21 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen, advancedSection } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { openDetailView } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
 import { amountFieldHtml } from '/utils/amount-field.js';
 import { state, splitHooks } from '../state.ts';
-import { categoryLabel, categoryOptions, collapseSplitRow, isArchivedView, money, readOnly } from '../common.ts';
+import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, isArchivedView, money, readOnly } from '../common.ts';
 import { defaultSplitValues } from '../split-values.ts';
 import { frequencyLabel, mayActOnRecurring, recurringSplitValues, recurringStateIcon, recurringStateText } from '../recurring-model.ts';
 import { loadGroupData } from '../data.ts';
-import { collectSplitPayload, decimalString, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, wireSplitFields } from './split-form.ts';
+import { advancedSectionTemplate, collectSplitPayload, decimalString, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, wireSplitFields } from './split-form.ts';
 import { recurringPastDateChoice } from './recurring-missed.ts';
 import type { RecurringForm, SplitRecurring } from '../types.ts';
 
@@ -91,28 +93,28 @@ export function openRecurringModal(recurring: SplitRecurring | null = null) {
   const formerPayerId = isEdit && !state.groupMembers.some((m) => Number(m.id ?? m.user_id) === Number(recurring!.payer_id))
     ? Number(recurring!.payer_id)
     : null;
-  const formerPayer = formerPayerId == null ? ''
-    : `<option value="${formerPayerId}" selected>${esc(`${recurring!.payer_name || ''} (${t('settings.memberFormerBadge')})`)}</option>`;
-  const option = (value: string, label: string, selected: string) => `<option value="${value}" ${value === selected ? 'selected' : ''}>${label}</option>`;
+  const formerPayer = formerPayerId == null ? nothing
+    : html`<option value="${formerPayerId}" selected>${`${recurring!.payer_name || ''} (${t('settings.memberFormerBadge')})`}</option>`;
+  const option = (value: string, label: string, selected: string) => html`<option value="${value}" ?selected=${value === selected}>${label}</option>`;
   // Dasselbe Geldgeruest wie die Ausgabe (openExpenseModal): Betrag mit der
   // Waehrung im Suffix zuerst, dann Titel, Rhythmus und Termin, Zahler.
   openSharedModal({
     title: isEdit ? t('splitExpenses.recurring.edit') : t('splitExpenses.recurring.add'),
     initialFocus: isEdit ? 'edit' : 'first-field',
-    content: `
+    mount: dialogBody(html`
       <form id="split-recurring-form" class="split-form" novalidate>
-        ${stateText ? `<p class="form-hint field-hint--warn" role="status"><i data-lucide="${recurringStateIcon(recurring!)}" aria-hidden="true"></i><span>${esc(stateText)}</span></p>` : ''}
+        ${stateText ? html`<p class="form-hint field-hint--warn" role="status"><i data-lucide="${recurringStateIcon(recurring!)}" aria-hidden="true"></i><span>${stateText}</span></p>` : nothing}
         <div class="form-field">
-          <label class="form-label" for="split-recurring-amount">${t('splitExpenses.amount')}${REQUIRED_MARK}</label>
-          ${amountFieldHtml({ id: 'split-recurring-amount', name: 'amount', currency, value: recurring?.amount || '', currencies: state.meta!.currencies, describedBy: 'split-amount-reason' })}
+          <label class="form-label" for="split-recurring-amount">${t('splitExpenses.amount')}${foreign(REQUIRED_MARK)}</label>
+          ${foreign(amountFieldHtml({ id: 'split-recurring-amount', name: 'amount', currency, value: recurring?.amount || '', currencies: state.meta!.currencies, describedBy: 'split-amount-reason' }))}
         </div>
         <p class="form-hint form-hint--danger" id="split-amount-reason" role="status" hidden></p>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.titleLabel')}${REQUIRED_MARK}</span><input class="form-input" name="title" required maxlength="200" value="${esc(recurring?.title || '')}"></label>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.titleLabel')}${foreign(REQUIRED_MARK)}</span><input class="form-input" name="title" required maxlength="200" ${fieldDefault(recurring?.title || '')}></label>
         <div class="split-form-row">
           <label class="form-field"><span class="form-label">${t('budget.recurringIntervalLabel')}</span><select class="form-input" name="frequency">
-            ${['weekly', 'monthly', 'yearly'].map((f) => option(f, frequencyLabel(f), frequency)).join('')}
+            ${['weekly', 'monthly', 'yearly'].map((f) => option(f, frequencyLabel(f), frequency))}
           </select></label>
-          <label class="form-field"><span class="form-label">${t('splitExpenses.recurring.nextDate')}</span><yuvomi-datepicker name="next_run_date" type="date" value="${esc(recurring?.next_run_date || todayKey())}"></yuvomi-datepicker></label>
+          <label class="form-field"><span class="form-label">${t('splitExpenses.recurring.nextDate')}</span><yuvomi-datepicker name="next_run_date" type="date" value="${recurring?.next_run_date || todayKey()}"></yuvomi-datepicker></label>
         </div>
         <div class="split-form-row">
           <label class="form-field"><span class="form-label">${t('splitExpenses.paidBy')}</span><select class="form-input" name="payer_id">${formerPayer}${memberOptions(isEdit ? recurring!.payer_id : state.user?.id)}</select></label>
@@ -126,23 +128,23 @@ export function openRecurringModal(recurring: SplitRecurring | null = null) {
         </select></label>
         ${groupMemberCheckboxes(selectedIds, splitValues)}
         <p class="form-hint" id="split-method-hint">${t(`splitExpenses.splitHint.${method}`)}</p>
-        ${advancedSection(`
-        <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000">${esc(recurring?.description || '')}</textarea></label>`, {
+        ${advancedSectionTemplate(html`
+        <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${recurring?.description || ''}></textarea></label>`, {
           hint: t('splitExpenses.notes'),
           open: Boolean(recurring?.description),
         })}
-        ${isEdit ? `<p class="form-hint">${t('splitExpenses.recurring.editHint')}</p>` : ''}
+        ${isEdit ? html`<p class="form-hint">${t('splitExpenses.recurring.editHint')}</p>` : nothing}
         <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button class="btn btn--danger-outline" type="button" id="split-delete-recurring">
+          ${isEdit ? html`<button class="btn btn--danger-outline" type="button" id="split-delete-recurring">
             <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
-          </button>` : ''}
+          </button>` : nothing}
           <div class="split-form__footer-actions">
             <button class="btn btn--secondary" type="button" id="split-cancel-recurring">${t('common.cancel')}</button>
             <button class="btn btn--primary" type="submit" id="split-save-recurring">${isEdit ? t('common.save') : t('common.add')}</button>
           </div>
         </div>
       </form>
-    `,
+    `),
     onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-recurring')?.addEventListener('click', () => closeModal());
       wireSplitFields(panel, '#split-recurring-form');

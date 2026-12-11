@@ -6,7 +6,10 @@
 
 import { reportFieldError, reportFieldErrors } from '/components/modal.js';
 import { t, getNumberFormat } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { fieldDefault, foreign, lazyImage } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { formatMoney, amountPlaceholder, toAmountDecimalString, amountInputProblem } from '/utils/money.js';
 import { amountProblemText } from '/utils/amount-field.js';
 import { exactShareBasis } from '/utils/split-conversion.js';
@@ -24,11 +27,11 @@ export interface ChipPerson {
   avatar_data?: string | null;
 }
 
-export function memberOptions(selectedId: string | number = '', source: SplitMember[] = state.groupMembers.length ? state.groupMembers : state.members) {
-  return source.map((member) => {
+export function memberOptions(selectedId: string | number | null | undefined = '', source: SplitMember[] = state.groupMembers.length ? state.groupMembers : state.members): Markup {
+  return html`${source.map((member) => {
     const id = member.id ?? member.user_id;
-    return `<option value="${id}" ${String(id) === String(selectedId) ? 'selected' : ''}>${esc(member.display_name)}</option>`;
-  }).join('');
+    return html`<option value="${id}" ?selected=${String(id) === String(selectedId)}>${member.display_name}</option>`;
+  })}`;
 }
 
 /**
@@ -41,35 +44,34 @@ export function memberOptions(selectedId: string | number = '', source: SplitMem
  * verteilt bleiben die Chips eine umbrechende Reihe wie im Baustein.
  * Die Kaestchen behalten `name="participants"` - Pruefung und Senden lesen sie.
  */
-export function participantChip(member: ChipPerson, checked: boolean | undefined, name = 'participants', value: string | number | null | undefined = member.id ?? member.user_id, extra = ''): string {
+export function participantChip(member: ChipPerson, checked: boolean | undefined, name = 'participants', value: string | number | null | undefined = member.id ?? member.user_id, disabled = false): Markup {
+  // Die Farbe ist ein geprueftes Hex (safeHexColor), kein freier Text im style.
   const color = safeHexColor(member.avatar_color);
-  const inner = member.avatar_data
-    ? `<img src="${esc(member.avatar_data)}" alt="" loading="lazy">`
-    : esc(initials(member.display_name));
-  return `<label class="user-ms__option">
-        <input type="checkbox" class="user-ms__checkbox" name="${esc(name)}" value="${esc(String(value))}" data-ms-input="${esc(name)}"${checked ? ' checked' : ''}${extra}>
+  const inner = member.avatar_data ? lazyImage(member.avatar_data) : initials(member.display_name);
+  return html`<label class="user-ms__option">
+        <input type="checkbox" class="user-ms__checkbox" name="${name}" ${fieldDefault(String(value))} data-ms-input="${name}" ?checked=${Boolean(checked)} ?disabled=${disabled}>
         <span class="user-ms__avatar" style="background-color:${color};color:${getReadableTextColor(color)}">${inner}</span>
-        <span class="user-ms__name">${esc(member.display_name ?? '')}</span>
+        <span class="user-ms__name">${member.display_name ?? ''}</span>
       </label>`;
 }
 
-export function groupMemberCheckboxes(selectedIds: Array<number | string> | null = null, splitValues: Record<string, string> = {}): string {
+export function groupMemberCheckboxes(selectedIds: Array<number | string> | null = null, splitValues: Record<string, string> = {}): Markup {
   const members = state.groupMembers.length ? state.groupMembers : state.members;
   const selectedSet = selectedIds ? new Set(selectedIds.map(Number)) : null;
   const rows = members.map((member) => {
     const id = member.id ?? member.user_id;
     const checked = selectedSet ? selectedSet.has(Number(id)) : true;
     const value = splitValues[String(id)] ?? '';
-    return `
+    return html`
     <div class="split-participant-row" data-participant-row="${id}">
       ${participantChip(member, checked)}
-      <input class="form-input split-split-value" name="split_value_${id}" inputmode="decimal" aria-label="${esc(member.display_name)} ${t('splitExpenses.splitValue')}" placeholder="" value="${esc(value)}">
+      <input class="form-input split-split-value" name="split_value_${id}" inputmode="decimal" aria-label="${member.display_name} ${t('splitExpenses.splitValue')}" placeholder="" ${fieldDefault(value)}>
     </div>
   `;
-  }).join('');
-  return `
+  });
+  return html`
     <div class="form-field split-participants user-ms" data-ms-name="participants" role="group" aria-labelledby="split-participants-label">
-      <span class="form-label" id="split-participants-label">${t('splitExpenses.participants')}${REQUIRED_MARK}</span>
+      <span class="form-label" id="split-participants-label">${t('splitExpenses.participants')}${foreign(REQUIRED_MARK)}</span>
       <div class="user-ms__options split-participant-list">${rows}</div>
     </div>`;
 }
@@ -337,4 +339,28 @@ export function rejectSplitAmounts(form: HTMLElement, currency: string, { origin
     if (rejectSplitAmount(field, shareBasis?.currency ?? currency, { required: true, digits: shareBasis?.digits ?? null })) return true;
   }
   return false;
+}
+
+/**
+ * Das Aufklappelement "Weitere Angaben" als lit-html-Template: dasselbe Markup
+ * wie `advancedSection()` (components/modal.js), dessen Inhalt ein String sein
+ * muss. modal.js bleibt ohne lit-html (es liegt im Kern-Bundle); die Gleichheit
+ * der beiden haelt test:split-recurring-ui fest. Zwilling von
+ * `advancedSectionTemplate` der Gesundheit (health/ui-parts.ts).
+ */
+export function advancedSectionTemplate(inner: unknown, { label, open = false, hint = '' }: { label?: string; open?: boolean; hint?: string } = {}): Markup {
+  const text = label ?? t('modal.moreDetails');
+  const labelPart = hint
+    ? html`<span class="form-advanced__label"><span>${text}</span><span class="form-advanced__hint">${hint}</span></span>`
+    : html`<span>${text}</span>`;
+  return html`
+    <details class="form-advanced" ?open=${open}>
+      <summary class="form-advanced__summary">
+        ${labelPart}
+        <i data-lucide="chevron-down" class="form-advanced__chevron" aria-hidden="true"></i>
+      </summary>
+      <div class="form-advanced__body">
+        ${inner}
+      </div>
+    </details>`;
 }

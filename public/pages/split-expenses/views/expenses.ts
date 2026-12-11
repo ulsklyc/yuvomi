@@ -6,9 +6,11 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state, splitState } from '../state.ts';
-import { categoryDotHtml, categoryLabel, isArchivedView, money, readOnly, setHtml } from '../common.ts';
+import { categoryDot, categoryLabel, isArchivedView, money, readOnly } from '../common.ts';
 import { EXPENSE_PAGE, expensesKeyOf, expensesPath, nextExpenseCursor } from '../data.ts';
 import { openExpenseReadView } from '../dialogs/expense.ts';
 import type { SplitExpense } from '../types.ts';
@@ -69,30 +71,30 @@ export function onExpenseListClick(e: Event) {
 // Regel 6 aus utils/module-access.js: der Parameter hiess `readOnly` und meinte
 // die archivierte Gruppe. Er heisst jetzt nach dem, was er bewirkt - der
 // Aufrufer odert Archiv und Modulrecht hinein (renderMain).
-export function renderExpenses(asList = false) {
+export function renderExpenses(asList = false): Markup {
   // Unter einem Filter sagt die leere Liste, dass der Filter der Grund ist (#1941).
-  if (!state.expenses.length) return `<div class="split-muted">${t(state.category ? 'splitExpenses.noExpensesInCategory' : 'splitExpenses.noExpenses')}</div>`;
+  if (!state.expenses.length) return html`<div class="split-muted">${t(state.category ? 'splitExpenses.noExpensesInCategory' : 'splitExpenses.noExpenses')}</div>`;
   // "Mehr laden" (#2108) ist derselbe Knopf wie im Verlauf (#1309), mit
   // demselben Text: Lesen, keine Handlung, also bei jedem Recht und im Archiv.
   // Waehrend eine Seite unterwegs ist `aria-disabled` statt `disabled`, damit
   // der Fokus bleibt; den zweiten Klick faengt loadMoreExpenses() ab.
   const busy = state.expensesLoadingMore;
   const more = state.expensesCursor
-    ? `<button type="button" class="btn btn--secondary split-expenses-more" data-expenses-more${busy ? ' aria-disabled="true" aria-busy="true"' : ''}>${esc(t('splitExpenses.loadMoreActivity'))}</button>`
-    : '';
-  return `<div class="row-carrier split-expense-rows" tabindex="-1">${state.expenses.map((expense) => {
+    ? html`<button type="button" class="btn btn--secondary split-expenses-more" data-expenses-more aria-disabled=${busy ? 'true' : nothing} aria-busy=${busy ? 'true' : nothing}>${t('splitExpenses.loadMoreActivity')}</button>`
+    : nothing;
+  return html`<div class="row-carrier split-expense-rows" tabindex="-1">${state.expenses.map((expense) => {
     // Beleg-Marke (#583): dass ein Nachweis vorliegt, ist die Information -
     // wie viele es sind, beantwortet keine Frage vor dem Öffnen.
     const receiptCount = expense.attachments?.length ?? 0;
     const receiptMark = receiptCount
-      ? ` <span class="split-expense__receipt" role="img" aria-label="${esc(t('splitExpenses.receiptsAttachedLabel', { count: receiptCount }))}"><i data-lucide="paperclip" aria-hidden="true"></i></span>`
-      : '';
-    const categoryMeta = expense.budget_category ? ` · ${esc(categoryLabel(expense.budget_category))}` : '';
-    const body = `
-      ${categoryDotHtml(expense.budget_category)}
+      ? html` <span class="split-expense__receipt" role="img" aria-label="${t('splitExpenses.receiptsAttachedLabel', { count: receiptCount })}"><i data-lucide="paperclip" aria-hidden="true"></i></span>`
+      : nothing;
+    const categoryMeta = expense.budget_category ? ` · ${categoryLabel(expense.budget_category)}` : '';
+    const body = html`
+      ${categoryDot(expense.budget_category)}
       <div class="split-expense__body">
-        <strong>${esc(expense.title)}</strong>
-        <span>${t('splitExpenses.paidBy')}: ${esc(expense.payer_name || '')} · ${dateText(expense.expense_date)}${categoryMeta}${receiptMark}</span>
+        <strong>${expense.title}</strong>
+        <span>${t('splitExpenses.paidBy')}: ${expense.payer_name || ''} · ${dateText(expense.expense_date)}${categoryMeta}${receiptMark}</span>
       </div>
       <div class="split-expense__amount">${money(expense.amount, expense.currency)}</div>
     `;
@@ -100,23 +102,23 @@ export function renderExpenses(asList = false) {
     // (#1265 P7), nicht das Bearbeiten - deshalb nennt sein Name dort keine
     // Handlung, der Inhalt (Titel, Zahler, Datum, Betrag) sagt, was er ist.
     if (asList) {
-      return `
+      return html`
       <button type="button" class="split-expense" data-expense-view="${expense.id}" data-row-key="expense-${expense.id}">
         ${body}
       </button>
     `;
     }
-    return `
+    return html`
       ${/* NAME AUS DEM INHALT, DIE HANDLUNG ALS NACHSATZ (R20, WCAG 2.5.3):
            das `aria-label` „<Titel> - Ausgabe bearbeiten" liess Zahler, Datum
            und Betrag weg, die die Zeile zeigt - wer per Sprache „38,50"
            ansagte, traf nichts. Jetzt liest die Zeile, was sie zeigt, und
-           nennt danach, was der Tipp tut. */ ''}
+           nennt danach, was der Tipp tut. */ nothing}
       <button type="button" class="split-expense" data-expense-id="${expense.id}" data-row-key="expense-${expense.id}">
         ${body}
       </button>
     `;
-  }).join('')}</div>${more}`;
+  })}</div>${more}`;
 }
 
 /**
@@ -127,7 +129,7 @@ export function renderExpenses(asList = false) {
 export function renderExpenseBox({ keepFocus = false } = {}) {
   const box = splitState._container?.querySelector('#split-expense-list');
   if (!box) return;
-  setHtml(box, renderExpenses(isArchivedView() || readOnly()));
+  draw(box, renderExpenses(isArchivedView() || readOnly()));
   if (typeof window !== 'undefined' && window.lucide) lucide.createIcons({ el: box });
   if (!keepFocus) return;
   (box.querySelector<HTMLElement>('[data-expenses-more]') || box.querySelector<HTMLElement>('.split-expense-rows'))?.focus?.();

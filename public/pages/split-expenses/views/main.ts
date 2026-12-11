@@ -4,12 +4,14 @@
  */
 
 import { t, getNumberFormat } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { stagger } from '/utils/ux.js';
 import { redrawList } from '/utils/list-motion.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { state, splitState } from '../state.ts';
-import { groupTypeLabel, isArchivedView, isSplitGuest, readOnly, setHtml } from '../common.ts';
+import { groupTypeLabel, isArchivedView, isSplitGuest, readOnly, sectionTitle } from '../common.ts';
 import { defaultSplitValues } from '../split-values.ts';
 import { openGroupModal } from '../dialogs/group.ts';
 import { openRecurringModal } from '../dialogs/recurring.ts';
@@ -35,27 +37,27 @@ import type { SplitGroup } from '../types.ts';
  * Ein Gast bekommt nur „Ausgleichen": die vier Eintraege hier verwalten die
  * Gruppe, und das darf er nicht - dann faellt das Menue ganz.
  */
-/** Ein Ausloeser des Gruppen-Werkzeugmenues; das Menue selbst baut groupToolsMenuHtml(). */
-export function groupToolsTriggerHtml() {
-  if (isSplitGuest()) return '';
+/** Ein Ausloeser des Gruppen-Werkzeugmenues; das Menue selbst baut groupToolsMenu(). */
+export function groupToolsTrigger(): Markup {
+  if (isSplitGuest()) return nothing;
   const label = t('common.moreActions');
-  return `
+  return html`
     <button type="button" class="btn btn--secondary btn--icon split-group-tools popover-menu__trigger"
             popovertarget="split-group-tools-menu" aria-haspopup="menu" aria-expanded="false"
-            aria-label="${esc(label)}" title="${esc(label)}">
+            aria-label="${label}" title="${label}">
       <i data-lucide="ellipsis" class="icon-md" aria-hidden="true"></i>
     </button>`;
 }
 
-export function groupToolsMenuHtml() {
-  if (isSplitGuest()) return '';
+export function groupToolsMenu(): Markup {
+  if (isSplitGuest()) return nothing;
   const label = t('common.moreActions');
-  const item = (id: string, icon: string, text: string, danger = false) => `
+  const item = (id: string, icon: string, text: string, danger = false) => html`
       <button type="button" role="menuitem" class="popover-menu__item${danger ? ' popover-menu__item--danger' : ''}" id="${id}">
-        <i data-lucide="${icon}" class="icon-md" aria-hidden="true"></i><span>${esc(text)}</span>
+        <i data-lucide="${icon}" class="icon-md" aria-hidden="true"></i><span>${text}</span>
       </button>`;
-  return `${groupToolsTriggerHtml()}
-    <div class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu" aria-label="${esc(label)}">
+  return html`${groupToolsTrigger()}
+    <div class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu" aria-label="${label}">
       ${item('split-invite', 'user-plus', t('splitExpenses.addMember'))}
       ${item('split-edit-group', 'pencil', t('splitExpenses.editGroup'))}
       ${item('split-archive-group', 'archive', t('splitExpenses.archiveGroup'))}
@@ -91,11 +93,11 @@ function drawMain(main: HTMLElement) {
   // (renderGroups) - hier stand derselbe Satz "Noch keine Ausgabengruppen"
   // ein zweites Mal, und er war falsch: es gibt Gruppen, nur keine Treffer.
   if (!group && isGroupSearchMiss()) {
-    setHtml(main, '');
+    main.replaceChildren();
     return;
   }
   if (!group) {
-    setHtml(main, isArchivedView()
+    draw(main, html`${foreign(isArchivedView()
       ? emptyStateHTML({
         className: 'split-main-empty',
         icon: 'archive',
@@ -106,15 +108,15 @@ function drawMain(main: HTMLElement) {
         icon: 'users-round',
         title: t('splitExpenses.emptyGroupsTitle'),
         description: readOnly() ? '' : t('splitExpenses.emptyGroupsText'),
-      }));
+      }))}`);
     return;
   }
   // Archiv-Ansicht: Salden, Ausgaben und Verlauf bleiben lesbar, alle
   // schreibenden Aktionen weichen dem Wiederherstellen (#574).
   const archived = isArchivedView();
   const ro = readOnly();
-  const GroupTag = splitState._embedded ? 'h3' : 'h2';
-  const SectionTag = splitState._embedded ? 'h4' : 'h3';
+  const groupTag = splitState._embedded ? 'h3' : 'h2';
+  const sectionTag = splitState._embedded ? 'h4' : 'h3';
   // "AUSGLEICHEN" STEHT IN DER SALDEN-ZEILE (Entscheidung R17, E5): es ist die
   // Handlung an den Salden, und im Gruppenkopf kostete es mobil eine eigene
   // 60px-Zeile vor der ersten Ausgabe (y=502 bei 390x844). Schmal traegt der
@@ -125,32 +127,34 @@ function drawMain(main: HTMLElement) {
   // einer - popover-menu.js richtet sich am sichtbaren aus).
   const canAct = !ro && !archived;
   const toolsOnly = canAct;
-  const balanceActions = canAct ? `
+  const balanceActions = canAct ? html`
           <div class="split-section-actions">
             <button class="btn btn--secondary btn--sm" id="split-settle">
               <i data-lucide="hand-coins" class="icon-md" aria-hidden="true"></i>
               ${t('splitExpenses.settle')}
             </button>
-            ${groupToolsTriggerHtml()}
-          </div>` : '';
-  setHtml(main, `
+            ${groupToolsTrigger()}
+          </div>` : nothing;
+  draw(main, html`
     <section class="split-group-header${toolsOnly ? ' split-group-header--tools-only' : ''}">
       <div class="split-group-header__text">
-        <${GroupTag} class="split-group-name">${esc(group.name)}</${GroupTag}>
-        ${groupTypeLabel(group) ? `<p class="split-group-type">${esc(groupTypeLabel(group))}</p>` : ''}
-        ${archived ? `<p class="split-archived-badge"><i data-lucide="archive" class="icon-md" aria-hidden="true"></i>${t('splitExpenses.statusArchived')}</p>` : ''}
-        <p class="split-group-desc">${esc(group.description || t('splitExpenses.groupDefaultDescription'))}</p>
-        ${ro ? groupMetaHtml(group) : ''}
+        ${groupTag === 'h3'
+          ? html`<h3 class="split-group-name">${group.name}</h3>`
+          : html`<h2 class="split-group-name">${group.name}</h2>`}
+        ${groupTypeLabel(group) ? html`<p class="split-group-type">${groupTypeLabel(group)}</p>` : nothing}
+        ${archived ? html`<p class="split-archived-badge"><i data-lucide="archive" class="icon-md" aria-hidden="true"></i>${t('splitExpenses.statusArchived')}</p>` : nothing}
+        <p class="split-group-desc">${group.description || t('splitExpenses.groupDefaultDescription')}</p>
+        ${ro ? groupMeta(group) : nothing}
       </div>
       ${/* Bei `budget: read` faellt die ganze Leiste: Bearbeiten, Archivieren,
           * Loeschen, Abrechnen, Mitglied einladen und im Archiv Wiederherstellen
-          * schreiben alle. Salden, Ausgaben und Verlauf darunter bleiben. */ ''}
-      ${ro ? '' : `<div class="split-header-actions">
-        ${archived ? `
-        <button class="btn btn--secondary" id="split-restore-group" ${isSplitGuest() ? 'hidden' : ''}>
+          * schreiben alle. Salden, Ausgaben und Verlauf darunter bleiben. */ nothing}
+      ${ro ? nothing : html`<div class="split-header-actions">
+        ${archived ? html`
+        <button class="btn btn--secondary" id="split-restore-group" ?hidden=${isSplitGuest()}>
           <i data-lucide="archive-restore" class="icon-md" aria-hidden="true"></i>
           ${t('splitExpenses.restoreGroup')}
-        </button>` : groupToolsMenuHtml()}
+        </button>` : groupToolsMenu()}
       </div>`}
     </section>
     ${/* ABSCHNITTSTITEL AUF DER BUEHNE, ZEILEN IM TRAEGER (R16 Schritt 2b,
@@ -160,7 +164,7 @@ function drawMain(main: HTMLElement) {
         * "Transaktionen" in der Uebersicht: `.u-section-title` ueber einem
         * `.row-carrier`. Die Stufe (h4 eingebettet) bleibt die der Gliederung
         * Budget > Aufteilung > Gruppe > Abschnitt; die Rolle kommt von der
-        * Klasse. Ein leerer Abschnitt traegt keine Flaeche. */ ''}
+        * Klasse. Ein leerer Abschnitt traegt keine Flaeche. */ nothing}
     <div class="split-content-grid">
       ${/* DER ABSCHNITT "SALDEN" ENTFAELLT, WENN DIE EINZIGE SCHULD IN DER
           * KENNZAHL STEHT (Ulas 29.10., S10-F6). Uebrig blieb sonst ein Titel
@@ -168,16 +172,16 @@ function drawMain(main: HTMLElement) {
           * der zweite Ausloeser der Gruppenwerkzeuge) bleibt - als Werkzeugzeile
           * ohne Titel direkt unter der Kennzahl; der Name des Bereichs steht fuer
           * Screenreader am Abschnitt. Ohne Handlung (Nur-lesen, Archiv) faellt
-          * der Abschnitt ganz weg. */ ''}
-      ${foldedDebt() ? (balanceActions ? `
-      <section class="split-section split-section--balances split-section--folded" aria-label="${esc(t('splitExpenses.balances'))}">
+          * der Abschnitt ganz weg. */ nothing}
+      ${foldedDebt() ? (balanceActions !== nothing ? html`
+      <section class="split-section split-section--balances split-section--folded" aria-label="${t('splitExpenses.balances')}">
         <div class="split-section-head">${balanceActions}
         </div>
-      </section>` : '') : `
+      </section>` : nothing) : html`
       <section class="split-section split-section--balances">
         <div class="split-section-head">
           <div class="split-section-head__lead">
-            <${SectionTag} class="split-section-title u-section-title">${t('splitExpenses.balances')}</${SectionTag}>
+            ${sectionTitle(sectionTag, t('splitExpenses.balances'))}
             <span>${t('splitExpenses.simplified')}</span>
           </div>${balanceActions}
         </div>
@@ -185,24 +189,24 @@ function drawMain(main: HTMLElement) {
       </section>`}
       <section class="split-section split-section--expenses">
         <div class="split-section-head">
-          <${SectionTag} class="split-section-title u-section-title">${t('splitExpenses.recentExpenses')}</${SectionTag}>
+          ${sectionTitle(sectionTag, t('splitExpenses.recentExpenses'))}
           ${renderCategoryFilter()}
         </div>
         <div id="split-expense-list">${renderExpenses(archived || ro)}</div>
       </section>
-      ${renderTotalsSections(SectionTag)}
+      ${renderTotalsSections(sectionTag)}
       <section class="split-section">
         <div class="split-section-head">
-          <${SectionTag} class="split-section-title u-section-title">${t('budget.recurringLabel')}</${SectionTag}>
-          ${canAct ? `<button type="button" class="btn btn--secondary btn--sm split-recurring-add" data-recurring-add>
-            <i data-lucide="plus" class="icon-md" aria-hidden="true"></i>${esc(t('splitExpenses.recurring.add'))}
-          </button>` : ''}
+          ${sectionTitle(sectionTag, t('budget.recurringLabel'))}
+          ${canAct ? html`<button type="button" class="btn btn--secondary btn--sm split-recurring-add" data-recurring-add>
+            <i data-lucide="plus" class="icon-md" aria-hidden="true"></i>${t('splitExpenses.recurring.add')}
+          </button>` : nothing}
         </div>
         <div id="split-recurring-list">${renderRecurring(archived || ro)}</div>
       </section>
       <section class="split-section">
         <div class="split-section-head">
-          <${SectionTag} class="split-section-title u-section-title">${t('splitExpenses.activity')}</${SectionTag}>
+          ${sectionTitle(sectionTag, t('splitExpenses.activity'))}
         </div>
         <div class="split-activity">${renderActivity()}</div>
       </section>
@@ -235,10 +239,10 @@ const GROUP_META_NAMES = 5;
  * stehen dort, wo der Blick ohnehin landet, statt hinter einem neuen Knopf.
  *
  * EINE Zeile, nicht endlos: bis GROUP_META_NAMES Namen, danach „+N" ueber einen
- * Plural-Schluessel. Alles geht als Text durch esc() - Namen und Waehrung sind
+ * Plural-Schluessel. Alles ist gebundener Text - Namen und Waehrung sind
  * Daten, und t() liefert kein Markup.
  */
-export function groupMetaHtml(group: SplitGroup) {
+export function groupMeta(group: SplitGroup): Markup {
   const members = state.groupMembers || [];
   const method = group.default_split_method || 'equal';
   const values = defaultSplitValues(group);
@@ -267,5 +271,5 @@ export function groupMetaHtml(group: SplitGroup) {
     `${t('splitExpenses.defaultSplit')}: ${presets.length ? `${methodLabel} - ${presets.join(', ')}` : methodLabel}`,
     names.length ? `${t('splitExpenses.members')}: ${names.join(', ')}` : '',
   ].filter(Boolean);
-  return `<p class="split-group-meta">${esc(parts.join(' · '))}</p>`;
+  return html`<p class="split-group-meta">${parts.join(' · ')}</p>`;
 }

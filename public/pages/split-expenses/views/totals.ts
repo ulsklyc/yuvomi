@@ -4,9 +4,10 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
-import { categoryDotHtml, categoryLabel, debtSentence, money } from '../common.ts';
+import { categoryDot, categoryLabel, debtSentence, money, sectionTitle } from '../common.ts';
 import { foldedDebt } from './summary.ts';
 
 /**
@@ -16,29 +17,29 @@ import { foldedDebt } from './summary.ts';
  * Person und Waehrung eine Zeile, ohne Umrechnung, ueber alle Ausgaben der
  * Gruppe (der Server zaehlt, nicht die geladene Seite).
  */
-export function renderMemberTotals() {
+export function renderMemberTotals(): Markup {
   const rows = state.balances?.member_totals || [];
-  if (!rows.length) return '';
-  return `<div class="row-carrier">${rows.map((row) => `
+  if (!rows.length) return nothing;
+  return html`<div class="row-carrier">${rows.map((row) => html`
     <div class="split-expense split-total">
       <div class="split-expense__body">
-        <strong>${esc(row.display_name || '')}</strong>
-        <span>${esc(t('splitExpenses.ownShare', { amount: money(row.share, row.currency) }))}</span>
+        <strong>${row.display_name || ''}</strong>
+        <span>${t('splitExpenses.ownShare', { amount: money(row.share, row.currency) })}</span>
       </div>
-      <div class="split-expense__amount"><span class="sr-only">${esc(t('splitExpenses.paidLabel'))} </span>${esc(money(row.paid, row.currency))}</div>
-    </div>`).join('')}</div>`;
+      <div class="split-expense__amount"><span class="sr-only">${t('splitExpenses.paidLabel')} </span>${money(row.paid, row.currency)}</div>
+    </div>`)}</div>`;
 }
 
 /** Wohin das Geld ging (#1941): je Budget-Kategorie und Waehrung die Summe, die groesste zuerst (R24, E12). */
-export function renderCategoryTotals() {
+export function renderCategoryTotals(): Markup {
   const rows = state.balances?.budget_category_totals || [];
-  if (!rows.length) return '';
-  return `<div class="row-carrier">${rows.map((row) => `
+  if (!rows.length) return nothing;
+  return html`<div class="row-carrier">${rows.map((row) => html`
     <div class="split-expense split-total">
-      ${categoryDotHtml(row.budget_category)}
-      <div class="split-expense__body"><strong>${esc(categoryLabel(row.budget_category))}</strong></div>
-      <div class="split-expense__amount">${esc(money(row.total, row.currency))}</div>
-    </div>`).join('')}</div>`;
+      ${categoryDot(row.budget_category)}
+      <div class="split-expense__body"><strong>${categoryLabel(row.budget_category)}</strong></div>
+      <div class="split-expense__amount">${money(row.total, row.currency)}</div>
+    </div>`)}</div>`;
 }
 
 /**
@@ -50,37 +51,37 @@ export function renderCategoryTotals() {
  * Salden, wie seit R17 (sieben Summenzeilen davor kosteten mobil rund 600px).
  * Ohne Ausgaben gibt es nichts zu summieren, und beide Abschnitte entfallen.
  */
-export function renderTotalsSections(SectionTag: string) {
+export function renderTotalsSections(sectionTag: 'h3' | 'h4'): Markup {
   const members = renderMemberTotals();
   const categories = renderCategoryTotals();
-  return `${members ? `
+  return html`${members !== nothing ? html`
       <section class="split-section split-section--totals">
         <div class="split-section-head">
           <div class="split-section-head__lead">
-            <${SectionTag} class="split-section-title u-section-title">${t('splitExpenses.totalsByMember')}</${SectionTag}>
+            ${sectionTitle(sectionTag, t('splitExpenses.totalsByMember'))}
             <span>${t('splitExpenses.totalsByMemberHint')}</span>
           </div>
         </div>
         ${members}
-      </section>` : ''}${categories ? `
+      </section>` : nothing}${categories !== nothing ? html`
       <section class="split-section split-section--totals">
         <div class="split-section-head">
-          <${SectionTag} class="split-section-title u-section-title">${t('splitExpenses.totalsByCategory')}</${SectionTag}>
+          ${sectionTitle(sectionTag, t('splitExpenses.totalsByCategory'))}
         </div>
         ${categories}
-      </section>` : ''}`;
+      </section>` : nothing}`;
 }
 
-export function renderBalances() {
+export function renderBalances(): Markup {
   const debts = state.balances.simplified_debts || [];
   // Die eine eigene Schuld steht schon als Kennzahl (foldedDebt): hier nicht
   // ein zweites Mal.
-  if (foldedDebt()) return '';
-  if (!debts.length) return `<div class="split-muted">${t('splitExpenses.noBalances')}</div>`;
-  return `<div class="row-carrier">${debts.map((debt) => `
+  if (foldedDebt()) return nothing;
+  if (!debts.length) return html`<div class="split-muted">${t('splitExpenses.noBalances')}</div>`;
+  return html`<div class="row-carrier">${debts.map((debt) => html`
     <div class="split-debt">
-      <span>${esc(debtSentence(debt))}</span>
+      <span>${debtSentence(debt)}</span>
       <strong>${money(debt.amount, debt.currency)}</strong>
     </div>
-  `).join('')}</div>`;
+  `)}</div>`;
 }

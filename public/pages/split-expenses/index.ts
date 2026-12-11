@@ -7,14 +7,16 @@
  */
 
 import { t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { metricGlanceSkeletonHtml, metricCardsSkeletonHtml } from '/utils/metric-glance.js';
 import { state, splitState, splitHooks } from './state.ts';
-import { readOnly, setHtml } from './common.ts';
+import { readOnly } from './common.ts';
 import { loadInitial } from './data.ts';
 import { openExpenseModal } from './dialogs/expense.ts';
-import { groupsPanelHeadHtml } from './views/groups.ts';
+import { groupsPanelHead } from './views/groups.ts';
 import { bindShell, renderAll } from './shell.ts';
 import type { SplitPrefill, SplitRenderOptions } from './types.ts';
 
@@ -52,22 +54,22 @@ export async function render(container: HTMLElement, { user, embedded = false, o
   // dass ein eigener #split-fab ueber „87,50 €" schwebt. Unveraendert bleibt die (heute nicht erreichte)
   // eigenstaendige Zukunft: <h1>, Beschreibung, Primaerknopf und eigener FAB.
   const head = embedded
-    ? `<h2 class="sr-only">${t('splitExpenses.tabLabel')}</h2>`
-    : `<header class="panel-head split-topbar">
+    ? html`<h2 class="sr-only">${t('splitExpenses.tabLabel')}</h2>`
+    : html`<header class="panel-head split-topbar">
         <div>
           <h1 class="split-title">${t('splitExpenses.title')}</h1>
           <p class="split-subtitle">${t('splitExpenses.subtitle')}</p>
         </div>
-        ${readOnly() ? '' : `<button class="btn btn--primary" id="split-add-expense">
+        ${readOnly() ? nothing : html`<button class="btn btn--primary" id="split-add-expense">
           <i data-lucide="plus" class="icon-md" aria-hidden="true"></i>
           ${t('splitExpenses.addExpense')}
         </button>`}
       </header>`;
-  const fab = embedded ? '' : `
+  const fab = embedded ? nothing : html`
       <button class="page-fab" id="split-fab" aria-label="${t('splitExpenses.addExpense')}" data-dock-label="${t('newLabel.splitExpenses')}">
         <i data-lucide="plus" class="icon-xl" aria-hidden="true"></i>
       </button>`;
-  setHtml(container, `
+  draw(container, html`
     <div class="split-page app-page app-page--split" data-composition="split">
       ${head}
       <div class="split-layout">
@@ -86,7 +88,7 @@ export async function render(container: HTMLElement, { user, embedded = false, o
                der Liste, die es filtert (.section-toolbar wie das Hauptbuch,
                R14 P1): mobil in seiner Icon-Form statt einer eigenen 48px-Zeile
                vor der ersten Gruppe. -->
-          ${groupsPanelHeadHtml(embedded)}
+          ${groupsPanelHead(embedded)}
           <!-- Geteilter Umschalter-Baustein des Budget-Moduls statt eigener
                Pillen-Optik, und role="radiogroup" statt role="group": eine
                Einfachauswahl, die ihren Zustand ansagt und über die geteilte
@@ -94,10 +96,10 @@ export async function render(container: HTMLElement, { user, embedded = false, o
           <div class="segmented split-status-filter" id="split-status-filter" role="radiogroup" aria-label="${t('splitExpenses.statusLabel')}">
             ${[['active', 'splitExpenses.statusActive'], ['archived', 'splitExpenses.statusArchived']].map(([id, key]) => {
               const on = state.groupStatus === id;
-              return `<button type="button" class="segmented__item${on ? ' is-active' : ''}"
+              return html`<button type="button" class="segmented__item${on ? ' is-active' : ''}"
                   role="radio" data-tab-id="${id}" aria-checked="${on}"
                   tabindex="${on ? '0' : '-1'}">${t(key)}</button>`;
-            }).join('')}
+            })}
           </div>
           <!-- Die Summe ueber alle Gruppen (R17, E5) steht bei der Liste, die sie
                zusammenzaehlt - die Kurzzeile oben gehoert der gewaehlten Gruppe. -->
@@ -107,20 +109,20 @@ export async function render(container: HTMLElement, { user, embedded = false, o
         </aside>
         ${/* KEIN ZWEITES <main> (R20, axe landmark-*): der Ausgleich steht als
              Reiter im Budget, und dessen Seite liegt schon in #main-content der
-             Shell - ein <main> darin war ein zweiter Hauptbereich. */ ''}
+             Shell - ein <main> darin war ein zweiter Hauptbereich. */ nothing}
         ${/* GRUPPENWAHL ZUERST, DIE KENNZAHL BEI IHRER GRUPPE (R21 S7, D9). Die
               Kennzahlen der gewaehlten Gruppe standen ueber der ganzen Seite:
               mobil "Du schuldest 24,14 €" vor der Gruppenwahl, die erst sagt,
               wessen Schuld das ist, und breit eine eigene Kartenreihe ueber
               Gruppenliste und Gruppe (41px Luft unter den Reitern statt 25).
               Jetzt stehen sie in der Spalte der Gruppe, direkt ueber ihrem
-              Kopf - die Gruppenliste beginnt oben, wie jede Liste daneben. */ ''}
+              Kopf - die Gruppenliste beginnt oben, wie jede Liste daneben. */ nothing}
         <div class="split-main-column">
           <!-- Mobil EINE Zeile statt drei Karten (R14 P1): die Glance-Zeile
                klappt die Kennzahl-Zeile auf (metric-glance.js, budget.css). -->
-          <div id="split-glance">${/* Der Kennzahl-Slot steht ab dem ersten Bild in seiner Form (R22, D4). */ ''}${metricGlanceSkeletonHtml()}</div>
-          <section class="metric-grid budget-glance-details" id="split-summary">${metricCardsSkeletonHtml(1, { note: false, tag: 'div' })}</section>
-          <div class="split-main" id="split-main" aria-busy="true">${renderSkeletonList({ rows: 5, lines: 2 })}</div>
+          <div id="split-glance">${/* Der Kennzahl-Slot steht ab dem ersten Bild in seiner Form (R22, D4). */ foreign(metricGlanceSkeletonHtml())}</div>
+          <section class="metric-grid budget-glance-details" id="split-summary">${foreign(metricCardsSkeletonHtml(1, { note: false, tag: 'div' }))}</section>
+          <div class="split-main" id="split-main" aria-busy="true">${foreign(renderSkeletonList({ rows: 5, lines: 2 }))}</div>
         </div>
       </div>${fab}
     </div>

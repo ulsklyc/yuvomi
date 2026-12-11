@@ -6,9 +6,10 @@
 import { openModal as openSharedModal, closeModal, askOverModal } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
 import { todayKey } from '/shared/date.js';
 import { nextRunNotBefore } from '/shared/interval-date.js';
+import { dialogBody } from '../common.ts';
 import type { SplitRecurring } from '../types.ts';
 
 /** The answer of the question about missed dates; null when cancelled. */
@@ -61,15 +62,15 @@ function recurringMissedChoice({ title, detail, skipLabel, from }: { title: stri
       pointerDeadTime: true,
       title,
       size: 'sm',
-      content: `
-        <p class="modal-confirm__detail" id="split-resume-detail">${esc(detail)}</p>
+      mount: dialogBody(html`
+        <p class="modal-confirm__detail" id="split-resume-detail">${detail}</p>
         <div class="modal-actions modal-actions--stack">
           <div class="modal-actions modal-actions--stack split-resume-choices" role="group" aria-labelledby="split-resume-detail">
-            <button type="button" class="btn btn--primary" data-resume="skip">${esc(skipLabel)}</button>
-            <button type="button" class="btn btn--secondary" data-resume="book">${esc(t('splitExpenses.recurring.missedBook', { date: dateText(from) }))}</button>
+            <button type="button" class="btn btn--primary" data-resume="skip">${skipLabel}</button>
+            <button type="button" class="btn btn--secondary" data-resume="book">${t('splitExpenses.recurring.missedBook', { date: dateText(from) })}</button>
           </div>
-          <button type="button" class="btn btn--secondary" id="split-resume-cancel">${esc(t('common.cancel'))}</button>
-        </div>`,
+          <button type="button" class="btn btn--secondary" id="split-resume-cancel">${t('common.cancel')}</button>
+        </div>`),
       onClose: () => finish(null),
       onSave(panel: HTMLElement) {
         for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-resume]')) {

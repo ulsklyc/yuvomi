@@ -4,7 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { fieldDefault } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { defaultSplitValues } from '../split-values.ts';
 import { decimalString, numberValue, percentTotal } from './split-form.ts';
@@ -16,13 +18,13 @@ import type { SplitGroup, SplitPayloadEntry } from '../types.ts';
  * 'exact' ist bewusst nicht wählbar - exakte Beträge hängen vom Ausgabenbetrag
  * ab, ein fixer Default ergibt keinen Sinn. Erst ab zwei Mitgliedern sichtbar.
  */
-export function renderGroupDefaults(group: SplitGroup | null): string {
+export function renderGroupDefaults(group: SplitGroup | null): Markup {
   const members = state.groupMembers.length ? state.groupMembers : state.members;
-  if (members.length < 2) return '';
+  if (members.length < 2) return nothing;
   const method = group?.default_split_method || 'equal';
   const values: Record<string, string> = defaultSplitValues(group);
-  const opt = (value: string, label: string) => `<option value="${value}" ${value === method ? 'selected' : ''}>${label}</option>`;
-  return `
+  const opt = (value: string, label: string) => html`<option value="${value}" ?selected=${value === method}>${label}</option>`;
+  return html`
     <fieldset class="split-defaults">
       <legend>${t('splitExpenses.defaultSplit')}</legend>
       <p class="form-hint">${t('splitExpenses.defaultSplitHint')}</p>
@@ -33,12 +35,12 @@ export function renderGroupDefaults(group: SplitGroup | null): string {
       </select></label>
       ${members.map((member) => {
         const id = member.id ?? member.user_id;
-        return `
+        return html`
         <div class="split-participant-row" data-default-row="${id}">
-          <span>${esc(member.display_name)}</span>
-          <input class="form-input split-default-value" name="default_value_${id}" inputmode="decimal" aria-label="${esc(member.display_name)} ${t('splitExpenses.splitValue')}" value="${esc(values[String(id)] ?? '')}">
+          <span>${member.display_name}</span>
+          <input class="form-input split-default-value" name="default_value_${id}" inputmode="decimal" aria-label="${member.display_name} ${t('splitExpenses.splitValue')}" ${fieldDefault(values[String(id)] ?? '')}>
         </div>`;
-      }).join('')}
+      })}
       <p class="form-hint" id="split-default-hint" role="status"></p>
     </fieldset>
   `;

@@ -6,20 +6,23 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, reportFieldErrors, constraintErrors, refocusAfterRender, beginModalOpen, captureModalContext, isOwnModalOpen } from '/components/modal.js';
 import { t, dateInputPlaceholder, parseDateInput, isDateInputValid } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state, splitHooks } from '../state.ts';
-import { readOnly } from '../common.ts';
+import { dialogBody, readOnly } from '../common.ts';
 import { loadGroupData, loadGroups, loadMemberCandidates } from '../data.ts';
 import type { MemberCandidate } from '../types.ts';
 
-function memberCandidateOptions(candidates: MemberCandidate[] = []): string {
-  return candidates
+function memberCandidateOptions(candidates: MemberCandidate[] = []): Markup {
+  return html`${candidates
     .filter((candidate) => !candidate.in_group)
     .map((candidate) => {
       const value = candidate.source === 'contact' ? `contact:${candidate.contact_id}` : `user:${candidate.user_id}`;
       const suffix = candidate.source === 'contact' ? ` · ${t('nav.contacts')}` : '';
-      return `<option value="${esc(value)}">${esc(candidate.display_name)}${suffix}</option>`;
-    }).join('');
+      return html`<option value="${value}">${candidate.display_name}${suffix}</option>`;
+    })}`;
 }
 
 function formatDateWhileTyping(value: string | null | undefined): string {
@@ -45,7 +48,7 @@ export async function openMemberModal() {
   if (wish.aborted) return;
   openSharedModal({
     title: t('splitExpenses.addMember'),
-    content: `
+    mount: dialogBody(html`
       <form id="split-member-form" class="split-form" novalidate>
         <label class="form-field"><span class="form-label">${t('splitExpenses.member')}</span><select class="form-input" name="member_ref">${memberCandidateOptions(candidates)}</select></label>
         <label class="form-field"><span class="form-label">${t('splitExpenses.role')}</span><select class="form-input" name="role"><option value="guest">${t('splitExpenses.roleGuest')}</option><option value="admin">${t('splitExpenses.roleAdmin')}</option></select></label>
@@ -57,7 +60,7 @@ export async function openMemberModal() {
           </div>
         </div>
       </form>
-    `,
+    `),
     onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-member')?.addEventListener('click', () => closeModal());
       panel.querySelector('#split-new-guest')?.addEventListener('click', () => openGuestModal());
@@ -91,11 +94,11 @@ export function openGuestModal() {
   if (readOnly()) return;
   openSharedModal({
     title: t('splitExpenses.createGuest'),
-    content: `
+    mount: dialogBody(html`
       <form id="split-guest-form" class="split-form" novalidate>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.displayName')}${REQUIRED_MARK}</span><input class="form-input" name="display_name" required maxlength="128"></label>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.displayName')}${foreign(REQUIRED_MARK)}</span><input class="form-input" name="display_name" required maxlength="128"></label>
         <label class="form-field"><span class="form-label">${t('splitExpenses.usernameOptional')}</span><input class="form-input" name="username" autocomplete="off" maxlength="64"></label>
-        <label class="form-field"><span class="form-label">${t('splitExpenses.temporaryPassword')}${REQUIRED_MARK}</span><input class="form-input" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+        <label class="form-field"><span class="form-label">${t('splitExpenses.temporaryPassword')}${foreign(REQUIRED_MARK)}</span><input class="form-input" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
         <div class="split-form-row">
           <label class="form-field"><span class="form-label">${t('splitExpenses.phone')}</span><input class="form-input" name="phone" type="tel" autocomplete="tel"></label>
           <label class="form-field"><span class="form-label">${t('splitExpenses.email')}</span><input class="form-input" name="email" type="email" autocomplete="email"></label>
@@ -107,7 +110,7 @@ export function openGuestModal() {
           <button class="btn btn--primary" type="submit" id="split-save-guest">${t('splitExpenses.createAndAddGuest')}</button>
         </div>
       </form>
-    `,
+    `),
     onSave(panel: HTMLElement) {
       panel.querySelector('#split-cancel-guest')?.addEventListener('click', () => closeModal());
       const birthDateInput = panel.querySelector<HTMLInputElement>('[name="birth_date"]');

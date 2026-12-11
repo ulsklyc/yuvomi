@@ -18,6 +18,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, mountedMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -303,8 +304,8 @@ test('P2c / R24: das Absenden nennt den Grund unter dem Betrag, das Verlassen de
 
 test('P2c: das Markup traegt den Platz fuer den Grund', async () => {
   const { optionen } = await speichern(neueAusgabe, formular().panel);
-  assert.match(optionen.content, /<input[^>]*name="amount"[^>]*aria-describedby="split-amount-reason"/);
-  assert.match(optionen.content, /<p class="form-hint form-hint--danger" id="split-amount-reason" role="status" hidden><\/p>/);
+  assert.match(mountedMarkup(optionen), /<input[^>]*name="amount"[^>]*aria-describedby="split-amount-reason"/);
+  assert.match(mountedMarkup(optionen), /<p class="form-hint form-hint--danger" id="split-amount-reason" role="status" hidden><\/p>/);
 });
 
 test('P2d: die laufende Summe folgt Region und Waehrung', () => {
@@ -413,14 +414,15 @@ async function geoeffnet(oeffnen, { currency = 'EUR', debts = [], panel = null, 
     delete globalThis.__openModal;
     Object.assign(split.state, vorherState);
   }
-  return optionen.content;
+  return mountedMarkup(optionen);
 }
 
 /** Der vorbelegte Wert eines Feldes im Markup. */
 function vorbelegt(content, name) {
-  const treffer = content.match(new RegExp(`<input[^>]*name="${name}"[^>]*\\svalue="([^"]*)"`));
+  // fake-dom schreibt ein leeres Attribut nackt (` value`).
+  const treffer = content.match(new RegExp(`<input[^>]*name="${name}"[^>]*\\svalue(?:="([^"]*)")?[\\s>]`));
   assert.ok(treffer, `Feld ${name} steht im Markup`);
-  return treffer[1];
+  return treffer[1] ?? '';
 }
 
 const bestandsAusgabe = (extra = {}) => ({
@@ -570,7 +572,7 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speicherweg schliesst nur mit dem
       // Der Seitentraeger, in den nach dem Speichern gezeichnet wird: jede
       // Stelle ein leerer Knoten, damit das Neuzeichnen bis zum Fokus durchlaeuft.
       const leer = {
-        hidden: false, removeAttribute() {}, setAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {},
+        hidden: false, removeAttribute() {}, setAttribute() {}, ownerDocument: litDocument, replaceChildren() {}, insertAdjacentHTML() {},
         querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
       };
       split.setContainerForTest(/** @type {any} */ ({ querySelector: () => leer, querySelectorAll: () => [], isConnected: true }));

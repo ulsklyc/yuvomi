@@ -4,10 +4,11 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { metricGlanceHtml, wireMetricGlance } from '/utils/metric-glance.js';
 import { state, splitState } from '../state.ts';
-import { debtSentence, isArchivedView, money, setHtml } from '../common.ts';
+import { debtSentence, isArchivedView, money } from '../common.ts';
 import type { BalanceRow, CurrencyTotal } from '../types.ts';
 
 /**
@@ -55,12 +56,14 @@ function renderGroupsTotal() {
   el.hidden = isArchivedView() || !state.groups.length;
   // Dieselbe Regel wie die Kennzahl (R22, D9): nur die Richtung, die nicht
   // null ist - "Du bekommst 0,00 €" war eine Aussage ohne Inhalt.
-  const parts = [
-    owed.length ? `<span class="split-groups-total__part">${t('splitExpenses.youAreOwed')} <strong>${totalsText(owed)}</strong></span>` : '',
-    owing.length ? `<span class="split-groups-total__part">${t('splitExpenses.youOwe')} <strong>${totalsText(owing)}</strong></span>` : '',
-  ].filter(Boolean);
-  setHtml(el, `<span class="split-groups-total__label">${t('splitExpenses.allGroups')}</span>
-    ${parts.length ? parts.join('\n    ') : `<span class="split-groups-total__part">${t('splitExpenses.balanced')}</span>`}`);
+  const part = (label: string, rows: CurrencyTotal[]) => (rows.length
+    ? html`<span class="split-groups-total__part">${label} <strong>${totalsText(rows)}</strong></span>`
+    : nothing);
+  draw(el, html`<span class="split-groups-total__label">${t('splitExpenses.allGroups')}</span>
+    ${owed.length || owing.length
+    ? html`${part(t('splitExpenses.youAreOwed'), owed)}
+    ${part(t('splitExpenses.youOwe'), owing)}`
+    : html`<span class="split-groups-total__part">${t('splitExpenses.balanced')}</span>`}`);
 }
 
 /**
@@ -134,7 +137,7 @@ export function renderSummary() {
     const expanded = summary?.classList?.contains('is-expanded') ?? false;
     // Eine Zahl: die Kurzzeile ohne Aufklapper (metric-glance.js) - die Karte
     // darunter wiederholte nur dieselbe Zahl mit dem Gruppennamen.
-    setHtml(glance, metricGlanceHtml({
+    draw(glance, html`${foreign(metricGlanceHtml({
       ...(both ? { id: 'split-glance-more', controls: 'split-summary', expanded } : {}),
       label: lead.text ?? t(lead.label!),
       value: lead.value,
@@ -142,18 +145,17 @@ export function renderSummary() {
       // Eine offene Schuld in der Gruppe ist Alltag, kein Alarm (Critique R21,
       // D8): Textfarbe. „Du bekommst" darf gruen bleiben wie eine Einnahme.
       flows: both ? [{ label: t('splitExpenses.youOwe'), amount: owingText, tone: '' }] : [],
-    }));
+    }))}`);
     if (both) wireMetricGlance(glance, 'split-glance-more');
   }
   // DER TON GILT DEM BETRAG, NICHT DER KARTE (Critique 2026-10-05, R16): Null
   // ist weder Gewinn noch Schuld.
-  const card = (label: string, value: string, tone: string) => `
+  const card = (label: string, value: string, tone: string) => html`
     <div class="metric-card${tone === 'positive' ? ' metric-card--positive' : ''}">
-      <div class="metric-card__label">${esc(label)}</div>
+      <div class="metric-card__label">${label}</div>
       <div class="metric-card__value">${value}</div>
     </div>`;
-  setHtml(summary, both
-    ? card(inGroup('splitExpenses.youAreOwed', 'splitExpenses.youAreOwedInGroup'), owedText, 'positive')
-      + card(inGroup('splitExpenses.youOwe', 'splitExpenses.youOweInGroup'), owingText, 'neutral')
+  draw(summary, both
+    ? html`${card(inGroup('splitExpenses.youAreOwed', 'splitExpenses.youAreOwedInGroup'), owedText, 'positive')}${card(inGroup('splitExpenses.youOwe', 'splitExpenses.youOweInGroup'), owingText, 'neutral')}`
     : card(lead.text ?? inGroup(lead.label!, lead.scoped!), lead.value, lead.tone));
 }

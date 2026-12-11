@@ -4,7 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { filterButtonHtml, syncFilterButton, openFilterSheet, filterChipHtml } from '/utils/filter-sheet.js';
 import { state, splitState } from '../state.ts';
 import { categoryLabel, groupCategories } from '../common.ts';
@@ -22,11 +24,11 @@ import { renderExpenseBox } from './expenses.ts';
  * ein Filter steht schon. Lesen ist keine Handlung: der Knopf steht bei jedem
  * Recht und im Archiv.
  */
-export function renderCategoryFilter() {
+export function renderCategoryFilter(): Markup {
   const present = groupCategories();
   const active = state.category || '';
-  if (present.length < 2 && !active) return '';
-  return filterButtonHtml({ id: 'split-category-filter', count: active ? 1 : 0, className: 'split-category-filter' });
+  if (present.length < 2 && !active) return nothing;
+  return html`${foreign(filterButtonHtml({ id: 'split-category-filter', count: active ? 1 : 0, className: 'split-category-filter' }))}`;
 }
 
 export function openCategoryFilter(_button: HTMLElement) {
@@ -38,10 +40,12 @@ export function openCategoryFilter(_button: HTMLElement) {
     ...offered.map((key) => filterChipHtml({ filter: 'split-category', value: key, label: categoryLabel(key), active: key === active })),
   ].join('');
   const panel = openFilterSheet({
-    groups: [{ heading: t('splitExpenses.categoryLabel'), html: `<div class="filter-panel__chips" role="group" aria-label="${esc(t('splitExpenses.categoryFilter'))}">${chips}</div>` }],
+    groups: [{ heading: t('splitExpenses.categoryLabel'), html: `<div class="filter-panel__chips" role="group">${chips}</div>` }],
     anchor: () => splitState._container?.querySelector<HTMLElement>('#split-category-filter') ?? null,
     onReset: () => setCategoryFilter(''),
   });
+  // Der Name der Gruppe als Attribut am Knoten, nicht im Markup-String des Blatts.
+  panel?.querySelector('.filter-panel__chips')?.setAttribute('aria-label', t('splitExpenses.categoryFilter'));
   panel?.addEventListener('click', async (e) => {
     const chip = (e.target as Element).closest<HTMLElement>('.filter-chip[data-filter="split-category"]');
     if (!chip) return;

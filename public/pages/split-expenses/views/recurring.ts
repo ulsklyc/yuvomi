@@ -7,11 +7,13 @@ import { api } from '/api.js';
 import { whenModalClosed } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.js';
 import { swapContent } from '/utils/content-swap.js';
 import { state, splitState, splitHooks } from '../state.ts';
-import { categoryDotHtml, money } from '../common.ts';
+import { categoryDot, money } from '../common.ts';
 import { frequencyLabel, mayActOnRecurring, recurringIsFailing } from '../recurring-model.ts';
 import { loadGroupData } from '../data.ts';
 import { recurringResumeChoice } from '../dialogs/recurring-missed.ts';
@@ -42,26 +44,26 @@ import { openRecurringModal } from '../dialogs/recurring.ts';
  * einer laufenden Serie, die der naechste Lauf pausieren wuerde, und faellt,
  * sobald eine Bearbeitung sie repariert hat.
  */
-export function renderRecurring(asList = false) {
-  if (!state.recurring.length) return `<div class="split-muted">${t('splitExpenses.recurring.empty')}</div>`;
+export function renderRecurring(asList = false): Markup {
+  if (!state.recurring.length) return html`<div class="split-muted">${t('splitExpenses.recurring.empty')}</div>`;
   const rows = state.recurring.map((recurring) => {
     const paused = Boolean(recurring.paused_at);
     const when = paused
-      ? `<span class="split-recurring__state">${esc(t('splitExpenses.recurring.paused'))}</span>`
-      : `<span>${esc(`${t('splitExpenses.recurring.nextDate')}: ${dateText(recurring.next_run_date)}`)}</span>`;
+      ? html`<span class="split-recurring__state">${t('splitExpenses.recurring.paused')}</span>`
+      : html`<span>${`${t('splitExpenses.recurring.nextDate')}: ${dateText(recurring.next_run_date)}`}</span>`;
     const reason = recurring.blocked_reason
-      ? `<span class="split-recurring__reason">${esc(t(`splitExpenses.recurring.reason.${recurring.blocked_reason}`))}</span>`
-      : '';
+      ? html`<span class="split-recurring__reason">${t(`splitExpenses.recurring.reason.${recurring.blocked_reason}`)}</span>`
+      : nothing;
     // Unerwartet gescheitert (#1746): die Serie laeuft weiter, der Lauf
     // versucht sie stuendlich - gesagt wird es hier, nicht nur im Serverlog.
     const failing = recurringIsFailing(recurring)
-      ? `<span class="split-recurring__reason">${esc(t('splitExpenses.recurring.failing'))}</span>`
-      : '';
-    const body = `
-      ${categoryDotHtml(recurring.budget_category)}
+      ? html`<span class="split-recurring__reason">${t('splitExpenses.recurring.failing')}</span>`
+      : nothing;
+    const body = html`
+      ${categoryDot(recurring.budget_category)}
       <div class="split-expense__body">
-        <strong>${esc(recurring.title)}</strong>
-        <span>${esc(frequencyLabel(recurring.frequency))}</span>
+        <strong>${recurring.title}</strong>
+        <span>${frequencyLabel(recurring.frequency)}</span>
         ${when}
         ${reason}
         ${failing}
@@ -70,20 +72,20 @@ export function renderRecurring(asList = false) {
     `;
     const acts = !asList && recurring.can_edit;
     const toggleLabel = t(paused ? 'splitExpenses.recurring.resume' : 'splitExpenses.recurring.pause');
-    return `
+    return html`
       <div class="split-recurring-row${paused ? ' split-recurring-row--paused' : ''}" data-row-key="recurring-${recurring.id}">
         ${acts
-    ? `<button type="button" class="split-expense" data-recurring-id="${recurring.id}">${body}<span class="sr-only"> - ${esc(t('splitExpenses.recurring.edit'))}</span></button>
-        ${rowActionHtml({
+    ? html`<button type="button" class="split-expense" data-recurring-id="${recurring.id}">${body}<span class="sr-only"> - ${t('splitExpenses.recurring.edit')}</span></button>
+        ${foreign(rowActionHtml({
     icon: paused ? 'play' : 'pause',
     label: `${recurring.title} - ${toggleLabel}`,
     className: 'split-recurring-toggle',
     attrs: { 'data-recurring-toggle': recurring.id, title: toggleLabel },
-  })}`
-    : `<button type="button" class="split-expense" data-recurring-view="${recurring.id}">${body}</button>`}
+  }))}`
+    : html`<button type="button" class="split-expense" data-recurring-view="${recurring.id}">${body}</button>`}
       </div>`;
-  }).join('');
-  return `<div class="row-carrier">${rows}</div>`;
+  });
+  return html`<div class="row-carrier">${rows}</div>`;
 }
 
 /** Delegierter Klick in der Serienliste. */
