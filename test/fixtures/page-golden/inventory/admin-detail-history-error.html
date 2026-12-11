@@ -1,0 +1,573 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/inventory/categories 200
+# GET /api/v1/inventory/items 200
+# GET /api/v1/inventory/items/10/history 200
+# GET /api/v1/inventory/items/11/history 500
+# GET /api/v1/inventory/locations 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--list-detail app-page--reading inventory-page" data-composition="reading" style="--inventory-head-block: measured; --inventory-detail-top: measured;">
+    <div class="inventory-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Inventar
+      </h1>
+      <label class="inventory-search page-search page-toolbar__center" for="inventory-search">
+        <span class="page-search__label sr-only">
+          Inventar durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="inventory-search" placeholder="Inventar durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="inventory-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="inventory-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="manage-locations" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="map-pin">
+            </i>
+            <span>
+              Lagerorte verwalten
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Kategorien verwalten
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div aria-label="Filtern" class="inventory-filters u-scroll-fade" id="inventory-filters" role="group">
+      <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-category type="button">
+        Alle
+        <span class="filter-chip__count">
+          14
+        </span>
+      </button>
+      <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category="electronics" type="button">
+        Elektronik
+        <span class="filter-chip__count">
+          1
+        </span>
+      </button>
+      <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category="vehicles" type="button">
+        Fahrzeuge
+        <span class="filter-chip__count">
+          1
+        </span>
+      </button>
+      <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category="household" type="button">
+        Haushalt
+        <span class="filter-chip__count">
+          2
+        </span>
+      </button>
+      <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category="sports" type="button">
+        Sport
+        <span class="filter-chip__count">
+          1
+        </span>
+      </button>
+      <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category="other" type="button">
+        Sonstiges
+        <span class="filter-chip__count">
+          9
+        </span>
+      </button>
+    </div>
+    <div class="split-view">
+      <div class="inventory-list split-view__list" id="inventory-list">
+        <div class="budget-glance budget-glance--everywhere row-carrier">
+          <div class="budget-glance__row budget-glance__row--static">
+            <span class="budget-glance__lead">
+              <span class="budget-glance__label">
+                Gegenstände
+              </span>
+              <span class="budget-glance__value budget-glance__value--neutral">
+                14
+              </span>
+            </span>
+            <span class="budget-glance__flows">
+              <span class="budget-glance__flow">
+                Gesamtwert
+                <span class="budget-glance__amount">
+                  20.747,00 €
+                </span>
+              </span>
+            </span>
+          </div>
+        </div>
+        <div aria-label="Braucht Aufmerksamkeit" class="inventory-attention page-chip-row" role="group">
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-action="toggle-attention-filter" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-clock">
+            </i>
+            Braucht Aufmerksamkeit
+            <span class="filter-chip__count">
+              3
+            </span>
+          </button>
+        </div>
+        <div class="list-group" data-group-key="electronics">
+          <div class="list-group__title">
+            Elektronik
+            <span class="list-group__count">
+              1
+            </span>
+          </div>
+          <div class="row-carrier">
+            <div class="list-row" data-id="10" data-md-id="10">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    golden.inv.laptop
+                  </span>
+                  <span class="doc-badge doc-badge--expiring" title="01.04.">
+                    <i aria-hidden="true" data-lucide="calendar-clock">
+                    </i>
+                    Garantie bis 01.04.
+                  </span>
+                </span>
+                <span class="list-row__meta">
+                  golden.loc.flat · golden.loc.study
+                </span>
+              </button>
+              <span class="inventory-row__value">
+                1.299,00 €
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="list-group" data-group-key="vehicles">
+          <div class="list-group__title">
+            Fahrzeuge
+            <span class="list-group__count">
+              1
+            </span>
+          </div>
+          <div class="row-carrier">
+            <div class="is-selected list-row" data-id="11" data-md-id="11">
+              <button aria-current="true" class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    golden.inv.car
+                  </span>
+                  <span class="doc-badge doc-badge--expiring" title="25.03.">
+                    <i aria-hidden="true" data-lucide="calendar-clock">
+                    </i>
+                    golden.date.service in 14 Tagen
+                  </span>
+                </span>
+                <span class="list-row__meta">
+                  golden.loc.garage
+                </span>
+              </button>
+              <span class="inventory-row__value">
+                18.500,00 €
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="list-group" data-group-key="household">
+          <div class="list-group__title">
+            Haushalt
+            <span class="list-group__count">
+              2
+            </span>
+          </div>
+          <div class="row-carrier">
+            <div class="list-row" data-id="13" data-md-id="13">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    golden.inv.drill
+                  </span>
+                </span>
+                <span class="list-row__meta">
+                  golden.loc.flat
+                </span>
+              </button>
+              <span class="inventory-row__value">
+                89,90 $
+              </span>
+            </div>
+            <div class="list-row" data-id="14" data-md-id="14">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    golden.inv.lamp
+                  </span>
+                  <span class="inventory-status-badge inventory-status-badge--sold">
+                    Verkauft
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+                49,00 €
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="list-group" data-group-key="sports">
+          <div class="list-group__title">
+            Sport
+            <span class="list-group__count">
+              1
+            </span>
+          </div>
+          <div class="row-carrier">
+            <div class="list-row" data-id="12" data-md-id="12">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    golden.inv.bike
+                  </span>
+                  <span class="doc-badge doc-badge--unavailable" title="01.03.">
+                    <i aria-hidden="true" data-lucide="calendar-clock">
+                    </i>
+                    golden.date.check überfällig
+                  </span>
+                </span>
+                <span class="list-row__meta">
+                  golden.loc.garage
+                </span>
+              </button>
+              <span class="inventory-row__value">
+                899,00 €
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="list-group" data-group-key="other">
+          <div class="list-group__title">
+            Sonstiges
+            <span class="list-group__count">
+              9
+            </span>
+          </div>
+          <div class="row-carrier">
+            <div class="list-row" data-id="8" data-md-id="8">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    goldkiwi inventory 0
+                  </span>
+                  <span class="inventory-status-badge inventory-status-badge--sold">
+                    Verkauft
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+              </span>
+            </div>
+            <div class="list-row" data-id="9" data-md-id="9">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    goldkiwi inventory 1
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+              </span>
+            </div>
+            <div class="list-row" data-id="1" data-md-id="1">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    goldkiwi inventory a
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+              </span>
+            </div>
+            <div class="list-row" data-id="2" data-md-id="2">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    goldkiwi inventory b
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+              </span>
+            </div>
+            <div class="list-row" data-id="3" data-md-id="3">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    goldkiwi inventory c
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+              </span>
+            </div>
+            <div class="list-row" data-id="4" data-md-id="4">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    goldkiwi inventory d
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+              </span>
+            </div>
+            <div class="list-row" data-id="5" data-md-id="5">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    goldkiwi inventory e
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+              </span>
+            </div>
+            <div class="list-row" data-id="6" data-md-id="6">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    goldkiwi inventory f
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+              </span>
+            </div>
+            <div class="list-row" data-id="7" data-md-id="7">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+                <span class="inventory-row__headline">
+                  <span class="list-row__name">
+                    goldkiwi inventory g
+                  </span>
+                </span>
+              </button>
+              <span class="inventory-row__value">
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section aria-label="Gegenstandsdetails" class="split-view__detail" id="inventory-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty hidden>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="package">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Gegenstand
+            </h2>
+            <p class="empty-state__description">
+              Angaben, Fristen und Verlauf erscheinen hier.
+            </p>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body>
+          <div class="detail-view--in-pane detail-view__pane">
+            <header class="split-view__detail-head">
+              <h2 class="split-view__detail-title">
+                golden.inv.car
+              </h2>
+            </header>
+            <div class="detail-view detail-view--inline-rows">
+              <div class="detail-view__rows">
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="car">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Kategorie
+                    </span>
+                    <span class="detail-row__value">
+                      Fahrzeuge
+                    </span>
+                  </div>
+                </div>
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="map-pin">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Ort
+                    </span>
+                    <span class="detail-row__value">
+                      golden.loc.garage
+                    </span>
+                  </div>
+                </div>
+                <section aria-label="Kauf" class="detail-group">
+                  <h3 class="detail-group__title">
+                    Kauf
+                  </h3>
+                  <div class="detail-group__rows">
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="building-2">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Marke
+                        </span>
+                        <span class="detail-row__value">
+                          golden.car.brand
+                        </span>
+                      </div>
+                    </div>
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Kaufdatum
+                        </span>
+                        <span class="detail-row__value">
+                          20.05.2022
+                        </span>
+                      </div>
+                    </div>
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="banknote">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Kaufpreis
+                        </span>
+                        <span class="detail-row__value">
+                          18.500,00 €
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section aria-label="Garantie und Fristen" class="detail-group">
+                  <h3 class="detail-group__title">
+                    Garantie und Fristen
+                  </h3>
+                  <div class="detail-group__rows">
+                    <div class="detail-row">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar-clock">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Verfolgte Fristen
+                        </span>
+                        <div class="detail-row__value inventory-detail-list">
+                          <div class="inventory-tracked-date-detail-row">
+                            <div class="inventory-detail-list__item">
+                              <span class="inventory-detail-list__text">
+                                golden.date.service
+                              </span>
+                              <span class="inventory-detail-list__sub">
+                                25.03. · In 14 Tagen · noch 15.000 km
+                              </span>
+                            </div>
+                            <button class="btn btn--secondary btn--sm inventory-tracked-date-detail-row__done" type="button">
+                              Erledigt
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section aria-label="Zustand" class="detail-group">
+                  <h3 class="detail-group__title">
+                    Zustand
+                  </h3>
+                  <div class="detail-group__rows">
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="sparkles">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Zustand
+                        </span>
+                        <span class="detail-row__value">
+                          Gut
+                        </span>
+                      </div>
+                    </div>
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="info">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Status
+                        </span>
+                        <span class="detail-row__value">
+                          Vorhanden
+                        </span>
+                      </div>
+                    </div>
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="gauge">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Kilometerstand
+                        </span>
+                        <span class="detail-row__value">
+                          53.120 km · 20.02.
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+                <section aria-label="Belege und Verlauf" class="detail-group">
+                  <h3 class="detail-group__title">
+                    Belege und Verlauf
+                  </h3>
+                  <div class="detail-group__rows">
+                    <div class="detail-row">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="history">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Verlauf
+                        </span>
+                        <p class="detail-row__value form-error" role="alert">
+                          Verlauf konnte nicht geladen werden
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </div>
+            <div class="detail-view__footer split-view__detail-footer">
+              <button class="btn btn--danger-outline detail-view__action--start" id="inventory-detail-delete" title="Löschen" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                </i>
+                <span class="btn__label">
+                  Löschen
+                </span>
+              </button>
+              <button class="btn btn--primary" id="detail-pane-edit" title="Bearbeiten" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                </i>
+                <span class="btn__label">
+                  Bearbeiten
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Gegenstand hinzufügen" class="page-fab" data-dock-label="Gegenstand" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
