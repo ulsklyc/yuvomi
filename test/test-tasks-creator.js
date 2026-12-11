@@ -1,20 +1,24 @@
 /**
- * Test: Der Ersteller einer Aufgabe steht an den Endpunkten (#2451)
+ * Test: Der Ersteller einer Aufgabe (#2451)
  * Zweck: Die Liste zeigt neben dem Titel, WER die Aufgabe angelegt hat, und
- *        ein Filter engt sie auf einen Ersteller ein. Beides haengt an drei
- *        Feldern, die der JOIN auf `users` beilegt - und genau die waren bis
- *        zum Review dieses PRs an keiner Stelle festgenagelt:
+ *        ein Filter engt sie auf einen Ersteller ein. Festgenagelt ist:
  *        - GET /tasks, GET /tasks/:id und die Unteraufgaben tragen
  *          created_by_name, created_by_color und created_by_avatar
- *        - das Dashboard (urgentTasks) traegt sie auch: es rendert dieselbe
- *          Karte, und der JOIN fehlte dort zuerst
+ *        - das Dashboard (urgentTasks) traegt sie NICHT: keine Uebersicht
+ *          zeigt den Ersteller an
  *        - der Ersteller ist die Person, die POST geschickt hat, nicht die
  *          zugewiesene - die beiden zu verwechseln ist der ganze Grund, warum
  *          der Name auf der Karte ein Etikett braucht
- *        - eine Aufgabe eines geloeschten Mitglieds behaelt created_by, und die
- *          Namensfelder werden NULL statt die Zeile zu verlieren
- *        Die Einstellung selbst (admin-only, Boolean) hat ihre eigenen Tests in
- *        test/test-preferences-tasks-show-creator.js.
+ *        - ein geloeschtes Mitglied laesst keine namenlose Aufgabe zurueck:
+ *          created_by ist NOT NULL, und ON DELETE CASCADE nimmt die Aufgabe mit
+ *        - der Client-Filter trennt nach created_by, nicht nach dem Namen
+ *        - die Einstellung "Ersteller in der Aufgabenliste anzeigen" steuert
+ *          Karte, Filtergruppe und Detailzeile; ausgeschaltet setzt auch ein
+ *          gemerktes Set keinen Ersteller-Filter, und ein vorher gesetzter
+ *          engt die Liste nicht mehr ein; ein Ein-Personen-Haushalt zeigt den
+ *          Ersteller nie
+ *        Die Einstellung als Preference (admin-only, Boolean) halten
+ *        test:settings-registry, test:admin-gates und test:preferences-answers.
  * Ausführen: npm run test:tasks-creator
  */
 import assert from 'node:assert/strict';
