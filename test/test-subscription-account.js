@@ -286,6 +286,10 @@ test('Seite: Kontowahl - kein Konto und die aktiven; ein archiviertes nur, wenn 
   assert.deepEqual(options(stale, 'subscription-account-id').map((o) => o.value), ['', '7', '8']);
   assert.equal(selected(stale, 'subscription-account-id'), '8');
   assert.ok(archivedHint(stale), 'der Hinweis unter dem Feld');
+  // Der Wechsel zeigt den Hinweis ueber diese Markierung der Option (dialogs/fields.ts).
+  const archivedMarks = [...selectBlock(stale, 'subscription-account-id').matchAll(/<option\b([^>]*)>/g)]
+    .map((m) => [/\bvalue(?:="([^"]*)")?/.exec(m[1])?.[1] ?? '', /\bdata-archived="true"/.test(m[1])]);
+  assert.deepEqual(archivedMarks, [['', false], ['7', false], ['8', true]], 'nur das archivierte Konto traegt data-archived');
   assert.match(stale, /aria-describedby="[^"]*subscription-account-id-hint/);
 
   assert.ok(!opened(null, { ...META, accounts: [] }).includes('id="subscription-account-id"'), 'ohne Konten kein Feld');
