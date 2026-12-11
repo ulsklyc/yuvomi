@@ -454,15 +454,16 @@
 
 } /* @layer pages */
 
-/* DIE FELDREGELN BLEIBEN IN `@layer legacy` (Phase 4, Haushaltshilfe PR 2).
- * Sie treffen Element-Typen (input, select), also auch geteilte Steuerelemente
- * aus layout.css, das noch in `legacy` steht: den Farbwaehler
- * (`.color-picker .color-picker__native`) und den Zustand einer gesperrten
- * Auswahl (`.form-input:disabled`). Dort gewinnt heute die Spezifitaet;
- * in `pages` gewaenne die Feldregel jede dieser Regeln (Farbwaehler sichtbar
- * und breit, gesperrte Auswahl wie eine offene). Gemessen am
- * Computed-Style-Golden-Master (admin-edit-worker). Sie ziehen mit, wenn
- * layout.css seine Schicht bekommt. */
+/* THE FIELD RULES STAY IN `@layer legacy` (phase 4, housekeeping PR 2).
+ * They hit element types (input, select), so also shared controls from
+ * layout.css, which still stands in `legacy`: the colour picker
+ * (`.color-picker .color-picker__native`) and the state of a disabled
+ * select (`.form-input:disabled`). There specificity wins today; in `pages`
+ * the field rule would win over each of them (colour picker visible and
+ * wide, disabled select looking open). Measured with the computed-style
+ * golden master (admin-edit-worker). They move along once layout.css gets
+ * its layer.
+ * TODO(phase 4, D2): move this block into `pages` once layout.css leaves `legacy`. */
 @layer legacy {
 .housekeeping-field input,
 .housekeeping-field textarea,
