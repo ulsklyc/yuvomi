@@ -10,7 +10,7 @@ export const order = 7;
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/meals.js',
+  module: '/pages/meals/index.js',
   style: '/styles/meals.css',
   states: {
     // No member, child or caregiver state: meals are the household's, and every

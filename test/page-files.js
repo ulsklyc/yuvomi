@@ -274,3 +274,58 @@ const HEALTH_PART_ORDER = [
   'views/cycle-bubble.ts', 'views/cycle-calendar.ts', 'views/cycle-trends.ts', 'views/cycle-history.ts',
   'dialogs/period.ts', 'dialogs/cycle-import.ts', 'dialogs/day-log.ts', 'dialogs/cycle-settings.ts', 'test-hooks.ts',
 ];
+
+/**
+ * TRANSITIONAL: the meals page as the suites that read it as text knew it, before it was cut
+ * into public/pages/meals/ (phase 4 C, meals PR 2). The parts in the order their code stood in
+ * meals.js: an entry `file#name` is the stretch of `file` from its top-level declaration `name`
+ * up to the next stretch of that file, so a reader that slices between two functions that stood
+ * next to each other still finds them in that order. The module lets read through `mealsState.`
+ * and the calls up to a higher layer through `mealsHooks.` are written bare again, and the
+ * `export ` the cut put before a shared name is dropped; types go as in healthSource(). Goes
+ * with the meals text readers (meals PR 3).
+ * @returns {string}
+ */
+export function mealsSource() {
+  const dir = join(PAGES_DIR, 'meals');
+  const named = MEALS_PART_ORDER.map((entry) => entry.split('#')[0]);
+  const missing = pageSourceFiles(dir).filter((file) => !named.includes(file));
+  if (missing.length) throw new Error(`mealsSource: parts without a place in MEALS_PART_ORDER: ${missing.join(', ')}`);
+  /** @type {Map<string, string[]>} the stretches of each file, in file order */
+  const stretches = new Map();
+  for (const file of new Set(named)) {
+    const text = typesClosedUp(readFileSync(join(dir, file), 'utf8'));
+    const cuts = MEALS_PART_ORDER.filter((entry) => entry.startsWith(`${file}#`)).map((entry) => {
+      const name = entry.slice(file.length + 1);
+      const at = text.search(new RegExp(`^(?:export )?(?:async )?(?:function|const|let|class) ${name}\\b`, 'm'));
+      if (at < 0) throw new Error(`mealsSource: ${entry} not found`);
+      return at;
+    });
+    const bounds = [0, ...cuts, text.length];
+    stretches.set(file, bounds.slice(0, -1).map((start, i) => text.slice(start, bounds[i + 1])));
+  }
+  const taken = new Map();
+  return MEALS_PART_ORDER.map((entry) => {
+    const file = entry.split('#')[0];
+    const n = taken.get(file) ?? 0;
+    taken.set(file, n + 1);
+    return /** @type {string[]} */ (stretches.get(file))[n];
+  })
+    .join('\n')
+    .replace(/\b([\w$]+): meals(?:State|Hooks)\.\1\b/g, '$1')
+    .replace(/\bmeals(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function render\b|const __test\b|\{ __test \})/gm, '');
+}
+
+/** The parts of the meals page in the order their code stood in meals.js; see mealsSource(). */
+const MEALS_PART_ORDER = [
+  'common.ts', 'state.ts', 'types.ts', 'access.ts', 'common.ts#getWeekStartOf', 'plan-model.ts', 'views/recipe-rail.ts',
+  'plan-model.ts#mealTitleSuggestions', 'dialogs/meal-title-combobox.ts', 'views/week-nav.ts', 'common.ts#isToday',
+  'plan-model.ts#buildRandomMealAssignments', 'data.ts', 'cook.ts', 'data.ts#loadPreferences', 'views/week-nav.ts#weekNavHtml',
+  'views/frame.ts', 'views/week-nav.ts#startWeek', 'index.ts', 'views/recipe-rail.ts#RAIL_STORAGE_KEY',
+  'views/week-nav.ts#updateWeekLabel', 'views/week-grid.ts', 'views/recipe-rail.ts#renderRecipeSidebar', 'views/meal-slot.ts',
+  'views/frame.ts#setWeekBusy', 'views/week-grid.ts#wireGrid', 'views/recipe-rail.ts#wireRecipeSidebar',
+  'views/week-grid.ts#clearRecipeDropTargets', 'meal-actions.ts', 'dialogs/randomize.ts', 'drag.ts',
+  'meal-actions.ts#_mealMoves', 'dialogs/read-rows.ts', 'dialogs/meal-read.ts', 'access.ts#mealCanTransfer', 'dialogs/meal.ts', 'dialogs/meal-cook.ts',
+  'dialogs/meal-form.ts', 'dialogs/meal-save.ts', 'meal-actions.ts#mealDeleteScopeQuestion', 'test-hooks.ts',
+];

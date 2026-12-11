@@ -198,7 +198,7 @@ test('kein Modul schreibt die Zeitraum-Entscheidung selbst noch einmal', () => {
   const offenders = [];
   for (const name of files) {
     let src;
-    try { src = name === 'calendar.js' || name === 'health.js' ? pageSource(name.slice(0, -3)) : readFileSync(new URL(name, pages), 'utf8'); } catch { continue; }
+    try { src = name === 'calendar.js' || name === 'health.js' || name === 'meals.js' ? pageSource(name.slice(0, -3)) : readFileSync(new URL(name, pages), 'utf8'); } catch { continue; }
     src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     // Die beiden Schreibweisen, in denen die Regel bisher von Hand stand:
     // der Monatsvergleich (Budget) und der Zeitraum-Vergleich (Kalender).

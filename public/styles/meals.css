@@ -4,7 +4,7 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
-@layer legacy {
+@layer pages {
 
 /* --------------------------------------------------------
  * Modul-Akzent
@@ -47,6 +47,14 @@
   .meals-page {
     height: 100%;
   }
+}
+
+/* Unter der Kuechen-Tab-Leiste kuerzt die Seite um deren Hoehe. Stand in
+ * kitchen-tabs.css und gewann dort in `legacy` per Spezifitaet; in `pages`
+ * gewaenne `.meals-page { height: 100% }` jede Spezifitaet, also steht die
+ * Regel jetzt bei ihrer Seite (Phase 4, Mahlzeiten PR 2). */
+.has-kitchen-tabs .meals-page {
+  height: calc(100% - var(--kitchen-tabs-height));
 }
 
 /* --------------------------------------------------------
@@ -379,6 +387,21 @@
    * des Tablet-Rasters auseinander (gemessen bei 768: 834px in 736px). */
   min-width: 0;
   transition: border-color var(--transition-fast);
+}
+
+/* Die opake Slotflaeche (glass.css, Abschnitt 30, bis Mahlzeiten PR 2). Dort
+ * gewann sie in `legacy` per Spezifitaet gegen `.meal-slot`; in `pages` gewinnt
+ * dieses Blatt gegen jede `legacy`-Regel, also steht sie hier, mit derselben
+ * Spezifitaet: `.week-grid .meal-slot--empty` und `.day-slots > .meal-slot--has-meal`
+ * folgen weiter unten und behalten das letzte Wort. */
+.meals-page .meal-slot {
+  background-color: var(--color-surface-work);
+}
+
+@media (hover: hover) {
+  .meals-page .meal-slot:hover {
+    background-color: var(--color-surface-raised);
+  }
 }
 
 /* Belegter Slot ist eine randlose Karte auf dem Grouped-Grund; die gestrichelte
@@ -1954,4 +1977,4 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
-} /* @layer legacy */
+} /* @layer pages */

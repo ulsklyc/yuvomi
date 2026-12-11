@@ -32,7 +32,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
@@ -960,7 +960,9 @@ function stripComments(src) {
 test('jede Kuechen-Seite setzt ihre Leiste vor dem ersten await ein', () => {
   const offenders = [];
   for (const page of ['meals', 'recipes', 'shopping', 'pantry']) {
-    const src = stripComments(readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8'));
+    // Seit dem Ordnerschnitt (Mahlzeiten PR 2) steht render() einer Ordnerseite in index.ts.
+    const entry = existsSync(new URL(`../public/pages/${page}/index.ts`, import.meta.url)) ? `${page}/index.ts` : `${page}.js`;
+    const src = stripComments(readFileSync(new URL(`../public/pages/${entry}`, import.meta.url), 'utf8'));
     const start = src.indexOf('export async function render(');
     assert.ok(start >= 0, `${page}.js: render() nicht gefunden - der Guard liest nichts mehr`);
     const body = src.slice(start);
@@ -1648,7 +1650,7 @@ test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent
     ['budget', /swapContent\((?:body|bodyEl\(\)), renderBody\)/, 'Aufloesung der Statistik (seit R24 am Zeitraum, changeStatsRange)'],
     ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), dir, renderView\)/, 'Blaettern per Pfeil und Kuerzel'],
     ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), towardsToday, renderView\)/, 'Heute'],
-    ['meals', /swapPeriod\(_container\?\.querySelector\('#week-grid'\) \?\? null, step, renderWeekGrid\)/, 'Woche'],
+    ['meals', /swapPeriod\(mealsState\._container\?\.querySelector\('#week-grid'\) \?\? null, step, renderWeekGrid\)/, 'Woche'],
     ['schedule', /swapContent\(bodyEl\(\), renderPage, \{ direction \}\)/, 'Reiterwechsel'],
     ['schedule', /swapPeriod\(bodyEl\(\), step, renderPage\)/, 'Woche/Tag der Uebersicht'],
     ['health', /swapContent\(panel, null, \{ direction \}\)/, 'Bereichswechsel in jeder Breite (schmal mit Richtung, R18)'],

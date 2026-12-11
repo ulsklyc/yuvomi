@@ -28,7 +28,7 @@ globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setI
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { primeMealTypeNames } = await import('../public/utils/meal-types.js');
 /** @type {any} */
-const { __test: meals } = await import('../public/pages/meals.js');
+const { __test: meals } = await import('../public/pages/meals/index.ts');
 
 /** Ein Name, der als Markup ein Element waere; als Text bleibt er dieser Text. */
 const NAME = '<b class="injected">Abend</b>';

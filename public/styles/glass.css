@@ -817,19 +817,9 @@ html.navigating .app-content *::after {
  * Gleiche Bereinigung wie bei den Note-Items: der Dashboard-Zweig war
  * geglast, der Modul-Zweig nicht. Eine Fläche für beide.
  * ================================================================ */
-.meals-page .meal-slot {
-  background-color: var(--color-surface-work);
-}
-
-@media (hover: hover) {
-  .meals-page .meal-slot:hover {
-    background-color: var(--color-surface-raised);
-  }
-}
-
-.meals-page .meal-slot--filled {
-  background-color: color-mix(in srgb, var(--module-accent, var(--module-meals)) var(--tint-wash), var(--color-surface-raised));
-}
+/* Die Flaeche der Seite steht seit Mahlzeiten PR 2 in meals.css (`@layer
+ * pages`). `.meals-page .meal-slot--filled` fiel dabei weg: die Seite setzt
+ * die Klasse nicht (ihr belegter Slot heisst `--has-meal`), die Regel traf nie. */
 
 /* Die Uebersicht stand hier mit im Selektor (`.dashboard .meal-slot*`) und
  * wusch ihre gefuellten Slots damit in IHREM Akzent, also violett (DW-P2-8).

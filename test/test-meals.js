@@ -8,19 +8,33 @@
 import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { datesForTemplateInRange, mealWeekday } from '../server/services/meal-recurrence.js';
-import { __test as mealsUi } from '../public/pages/meals.js';
+import { __test as mealsUi } from '../public/pages/meals/index.ts';
 import { toDecimalString } from '../public/utils/money.js';
 import { todayKey } from '../public/shared/date.js';
 import { t } from '../public/i18n.js';
 import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared/timezone.js';
 import { parseQuantity } from '../server/services/shopping-import.js';
 import { eachRule } from './css-rules.js';
+import { mealsSource as mealsPageSource } from './page-files.js';
+import { markupOf } from './lit-markup.js';
+
+/** The meal dialog body as markup (mealFormMarkup returns a template). */
+/**
+ * @param {any} page the page's `__test` surface
+ * @param {any} opts the options of openMealModal()
+ * @returns {any} markup; loose like the surface it reads
+ */
+const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 // Dieselben Module, die meals.js ueber den Loader sieht (browser-absolute Pfade):
 // das Griff-Label wird gegen genau das t()/esc() verglichen, das es erzeugt hat.
 import { t as pageT } from '/i18n.js';
 import { esc as pageEsc } from '/utils/html.js';
 
-const mealsSource = readFileSync(new URL('../public/pages/meals.js', import.meta.url), 'utf8');
+/** A slot of the week grid as the markup the browser shows (renderSlot returns a template). */
+/** @type {(...args: any[]) => any} markup; loose like the `__test` surface it reads */
+const renderSlotMarkup = (...args) => markupOf(mealsUi.renderSlot(...args));
+
+const mealsSource = mealsPageSource();
 
 let passed = 0;
 let failed = 0;
@@ -659,7 +673,7 @@ test('formatWeekLabel() trennt mit Bindestrich, nicht mit Halbgeviertstrich', ()
 // Textknopf auf eine eigene Zeile um (Kopf 177px). Jetzt sind beide Eintraege
 // des EINEN Werkzeugmenues - mit Label, und die Spalte als Schalter mit Haken.
 test('Wochenplan: Zufallsplan und Rezept-Spalte stehen im Werkzeugmenue', () => {
-  const html = mealsUi.mealsToolsMenuHtml();
+  const html = markupOf(mealsUi.mealsToolsMenuMarkup());
   assert(/class="[^"]*page-tools-btn[^"]*popover-menu__trigger"/.test(html), 'der Trigger ist das geteilte Werkzeugmenue');
   const panel = html.slice(html.indexOf('<div class="popover-menu"'));
   assert(/role="menuitem"[^>]*data-action="randomize-plan"/.test(panel), 'Zufallsplan ist ein Menueeintrag');
@@ -1183,7 +1197,7 @@ test('onNarrowWeekLabelQueryChange() zeichnet die Wochen-Navigation neu, wenn de
 // frischen Laden von /meals sichtbar auf, bevor renderWeekGrid() ihn nach dem
 // ersten Laden wieder korrekt einstellt.
 test('render() synchronisiert „Heute" VOR dem ersten await, gegen das Aufblitzen (Befund 5)', () => {
-  const renderStart = mealsSource.indexOf('export async function render(container, { user }) {');
+  const renderStart = mealsSource.indexOf('export async function render(');
   assert(renderStart > -1, 'render() nicht gefunden');
   // Jedes await zaehlt, auch `const weekBegin = await startWeek(today);` -
   // ein Suchmuster nur fuer Zeilen, die mit `await` beginnen, uebersah es.
@@ -1390,7 +1404,8 @@ const _narrowWeekLabelListenerCalls = await (async () => {
     }),
   };
   try {
-    await import(`../public/pages/meals.js?narrow-week-label-listener-probe=${process.pid}-${Date.now()}`);
+    // The listener stands at the top of the week stepper part (meals/views/week-nav.ts).
+    await import(`../public/pages/meals/views/week-nav.ts?narrow-week-label-listener-probe=${process.pid}-${Date.now()}`);
   } finally {
     globalThis.window = zuvorWindow;
   }
@@ -1516,7 +1531,7 @@ function dragFixture({ handleShown = true } = {}) {
 
 test('#1317: die Mahlzeit-Zeile traegt einen Ziehgriff mit benanntem Label, ausserhalb der Aktionsleiste', () => {
   const title = 'Pasta "al forno" & Salat';
-  const html = mealsUi.renderSlot('2026-09-21', { key: 'dinner', label: 'Abendessen' },
+  const html = renderSlotMarkup('2026-09-21', { key: 'dinner', label: 'Abendessen' },
     [{ id: 7, date: '2026-09-21', meal_type: 'dinner', title, ingredients: [] }], 1, 1);
   const handle = html.match(/<span class="meal-card__drag"[^>]*>[\s\S]*?<\/span>/);
   assert(handle, 'kein .meal-card__drag im Markup der Mahlzeit - ohne Griff hat der Finger keinen Ort, der das Ziehen besitzt');
@@ -1711,24 +1726,24 @@ test('Critique 2026-09-26: die Anlege-Knoepfe nennen ihren Tag, sieben Tage sind
   const type = { key: 'breakfast', label: 'Frühstück' };
   const labelsOf = (html) => [...html.matchAll(/data-action="add-meal"[\s\S]*?aria-label="([^"]*)"/g)].map((m) => m[1]);
   const week = ['2026-09-21', '2026-09-22', '2026-09-23', '2026-09-24', '2026-09-25', '2026-09-26', '2026-09-27'];
-  const empty = week.map((date) => labelsOf(mealsUi.renderSlot(date, type, [], 2, 2))[0]);
+  const empty = week.map((date) => labelsOf(renderSlotMarkup(date, type, [], 2, 2))[0]);
   assert(new Set(empty).size === 7, `sieben Tage, aber ${new Set(empty).size} verschiedene Namen: ${empty.join(' | ')}`);
   const monday = pageEsc(pageT('meals.addMealTypeOnDay', { type: type.label, day: pageT('calendar.dayLongMonday') }));
   assert(empty[0] === monday, `Montag heisst „${empty[0]}", erwartet „${monday}"`);
   // D5 (Critique 2026-10-16): das Plus steht nur in LEEREN Zellen. Unter einer
   // belegten lag eine gestrichelte „+"-Leiste - am Desktop 28 Plus je Woche.
   // Die zweite Mahlzeit in denselben Platz legt der FAB (Dialog mit Tag und Typ).
-  const filled = labelsOf(mealsUi.renderSlot('2026-09-27', type,
+  const filled = labelsOf(renderSlotMarkup('2026-09-27', type,
     [{ id: 3, date: '2026-09-27', meal_type: 'breakfast', title: 'Porridge', ingredients: [] }], 2, 2));
   assert(filled.length === 0, `eine belegte Zelle traegt wieder ein Plus: ${filled.join(' | ')}`);
   assert(!/meal-slot__add-more-btn/.test(mealsSource), 'kein Plus-Knopf fuer belegte Zellen mehr im Markup');
   // Der Tagesknopf (mobil) zieht denselben Namen, nur ohne Mahlzeittyp.
-  assert(/class="day-add"[^>]*aria-label="\$\{esc\(t\('meals\.addMealOnDay', \{ day: dayLongName\(date\) \}\)\)\}"/.test(mealsSource),
+  assert(/class="day-add"[^>]*aria-label="\$\{t\('meals\.addMealOnDay', \{ day: dayLongName\(date\) \}\)\}"/.test(mealsSource),
     'der Tagesknopf .day-add muss meals.addMealOnDay mit dem Tagesnamen tragen');
 });
 
 test('Critique 2026-09-26: die Kartenaktionen tragen mobil die Stufe der Zeilenaktionen, nicht 12px', () => {
-  const html = mealsUi.renderSlot('2026-09-21', { key: 'dinner', label: 'Abendessen' },
+  const html = renderSlotMarkup('2026-09-21', { key: 'dinner', label: 'Abendessen' },
     [{ id: 9, date: '2026-09-21', meal_type: 'dinner', title: 'Suppe', ingredients: [{ id: 1, name: 'Lauch', on_shopping_list: 0 }] }], 2, 2);
   const actions = html.slice(html.indexOf('class="meal-card__actions"'));
   // Probe, dass der Test die Karte liest: seit R18 (2026-10-07) traegt sie
@@ -1764,7 +1779,7 @@ test('D3 Kueche: alle vier Tab-Koepfe halten die Kante der Kuechen-Leiste, keine
   const pages = ['meals', 'recipes', 'pantry', 'shopping'];
   let heads = 0;
   for (const name of pages) {
-    const src = readFileSync(new URL(`../public/pages/${name}.js`, import.meta.url), 'utf8');
+    const src = name === 'meals' ? mealsSource : readFileSync(new URL(`../public/pages/${name}.js`, import.meta.url), 'utf8');
     const lists = [
       ...src.matchAll(/class="([^"]*\bpage-toolbar--in-group\b[^"]*)"/g),
       ...src.matchAll(/className\s*=\s*'([^']*\bpage-toolbar--in-group\b[^']*)'/g),
@@ -1794,7 +1809,7 @@ test('D7 Essensplan: Kartenaktionen und "weitere Mahlzeit" sind dauerhaft sichtb
 // (-37 %), Zeile 74-102px -> 48-78px, ~6 -> ~11 Mahlzeiten je Bildschirm.
 // --------------------------------------------------------
 test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist markiert, "+" steht im Tageskopf', () => {
-  const html = mealsUi.renderSlot('2026-09-21', { key: 'dinner', label: 'Abendessen' },
+  const html = renderSlotMarkup('2026-09-21', { key: 'dinner', label: 'Abendessen' },
     [{ id: 7, date: '2026-09-21', meal_type: 'dinner', title: 'Spaghetti <Bolognese>', ingredients: [] }], 1, 1);
   const title = html.match(/<span class="meal-card__title">([\s\S]*?)<\/span>\s*(?:<span class="meal-card__meta"|<\/button>)/)?.[1] ?? '';
   assert(/^<span class="meal-card__type">Abendessen<\/span><span class="meal-card__title-text">Spaghetti &lt;Bolognese&gt;<\/span>/.test(title),
@@ -1808,7 +1823,7 @@ test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist m
   const header = grid.match(/<div class="day-header[\s\S]*?<\/div>/)?.[0] ?? '';
   assert(/<button class="day-add"/.test(header), 'der Tagesknopf steht im Tageskopf, nicht als 48px-Kachel unter dem Tag');
   assert(/<span class="day-add__label">/.test(header), 'das Wort des Tagesknopfs braucht eine eigene Klasse (mobil faellt es, der Knopf behaelt sein aria-label)');
-  const modal = mealsUi.buildModalContent({ mode: 'edit', date: '2026-09-21', mealType: 'dinner',
+  const modal = modalMarkup(mealsUi, { mode: 'edit', date: '2026-09-21', mealType: 'dinner',
     meal: { id: 7, title: 'Pasta & Co', meal_type: 'dinner', date: '2026-09-21', ingredients: [] } });
   assert(/id="modal-delete" data-delete-name="Pasta &amp; Co"/.test(modal),
     'Loeschen lebt mobil im Dialogfuss - dort nennt es seine Mahlzeit (M8, data-delete-name)');
@@ -1849,7 +1864,7 @@ test('Essensplan-Board am Desktop: Woche oben, Kopf einzeilig, leere Slots ohne 
   const find = (sel) => rules.find((r) => r.selector.split(',').some((s) => s.trim() === sel));
   assert(/align-content:\s*start/.test(find('.week-grid')?.body ?? ''), 'die Woche dehnt ihre Zeilen nicht auf die Hoehe');
   assert(/justify-content:\s*flex-start/.test(find('.day-header')?.body ?? ''), 'Wochentag und Datum stehen beieinander');
-  // Zwei Klassen: glass.css setzt die Slotflaeche mit `.meals-page .meal-slot`,
+  // Zwei Klassen: meals.css setzt die Slotflaeche mit `.meals-page .meal-slot`,
   // eine Klasse allein verlor dagegen still (im Browser gemessen: weiss).
   const empty = find('.week-grid .meal-slot--empty');
   assert(/border-color:\s*transparent/.test(empty?.body ?? ''), `der leere Slot traegt keine Kante: ${empty?.body}`);
@@ -1861,6 +1876,30 @@ test('Essensplan-Board am Desktop: Woche oben, Kopf einzeilig, leere Slots ohne 
   assert(/:hover/.test(meant.selector), 'und beim Zeiger darueber');
   const drop = [...eachRule(css)].find((r) => r.selector.trim() === '.meal-slot--drop-target');
   assert(drop && /outline:/.test(drop.body), 'die Ablage-Markierung bleibt');
+});
+
+// Mahlzeiten PR 2: Die Kuerzung um die Kuechen-Leiste stand in kitchen-tabs.css
+// (`legacy`). In `pages` gewaenne `.meals-page { height: 100% }` jede
+// Spezifitaet, also wanderte die Regel zu ihrer Seite. page-golden sieht sie
+// nicht (der Harness gibt dem Elternknoten keine feste Hoehe, beide Fassungen
+// rechnen auf auto) - der Mutant `height: 100%` ueberlebte dort.
+test('Mahlzeiten: unter der Kuechen-Leiste kuerzt die Seite um deren Hoehe, in jeder Breite', () => {
+  const css = readFileSync(new URL('../public/styles/meals.css', import.meta.url), 'utf8');
+  const rules = [...eachRule(css)];
+  const isPage = (/** @type {string} */ sel) => sel.split(',').some((s) => /(^|\s)\.meals-page$/.test(s.trim()));
+  const kitchen = rules.findIndex((r) => r.selector.trim() === '.has-kitchen-tabs .meals-page');
+  assert(kitchen >= 0, 'meals.css traegt `.has-kitchen-tabs .meals-page`');
+  const rule = rules[kitchen];
+  assert(/height:\s*calc\(100% - var\(--kitchen-tabs-height\)\)/.test(rule.body), `Hoehe: ${rule.body}`);
+  assert(rule.layer === 'pages', `Schicht: ${rule.layer}`);
+  assert(rule.at.length === 0, `ohne Media-Query, schmal und breit: ${rule.at}`);
+  // Keine spaetere oder spezifischere Hoehenregel der Seite darf sie ueberstimmen.
+  const classes = (/** @type {string} */ sel) => (sel.match(/\.[\w-]+/g) ?? []).length;
+  const rivals = rules.filter((r, i) => i !== kitchen && isPage(r.selector) && /(^|;|\s)height:/.test(r.body)
+    && (i > kitchen || r.selector.split(',').some((s) => isPage(s) && classes(s) >= 2)));
+  assert(rivals.length === 0, `ueberstimmt von: ${rivals.map((r) => r.selector.trim()).join(' | ')}`);
+  const tabs = readFileSync(new URL('../public/styles/kitchen-tabs.css', import.meta.url), 'utf8');
+  assert(![...eachRule(tabs)].some((r) => /\.meals-page\b/.test(r.selector)), 'eine Quelle: kitchen-tabs.css nennt .meals-page nicht mehr');
 });
 
 // Re-Critique 2026-09-28 (P7 / A4 P2-10): "Zutat hinzufuegen" sprach zwei
@@ -1892,16 +1931,18 @@ test('Kueche: "Zutat hinzufuegen" ist in beiden Editoren derselbe Knopf, Dialog-
 test('Mahlzeit-Dialog: Name zuerst auf jedem Weg, Mahlzeitart als Chips wie im Rezept (D4)', () => {
   const at = (html, id) => html.indexOf(`id="${id}"`);
   for (const fromSlot of [true, false]) {
-    const html = mealsUi.buildModalContent({ mode: 'create', date: '2026-09-28', mealType: 'lunch', fromSlot });
+    const html = modalMarkup(mealsUi, { mode: 'create', date: '2026-09-28', mealType: 'lunch', fromSlot });
     assert(at(html, 'modal-title') > -1 && at(html, 'modal-date') > -1, 'beide Felder stehen da');
     assert(at(html, 'modal-title') < at(html, 'modal-type-chips'), `Name vor der Mahlzeitart (fromSlot=${fromSlot})`);
     assert(at(html, 'modal-type-chips') < at(html, 'modal-date'), `Mahlzeitart vor dem Tag (fromSlot=${fromSlot})`);
   }
-  const html = mealsUi.buildModalContent({ mode: 'create', date: '2026-09-28', mealType: 'lunch' });
+  const html = modalMarkup(mealsUi, { mode: 'create', date: '2026-09-28', mealType: 'lunch' });
   assert(!/<select[^>]*id="modal-type"/.test(html), 'keine Auswahlliste mehr');
   assert(/id="modal-type-chips" role="radiogroup"/.test(html), 'Einfachauswahl als Radiogruppe');
-  assert(/class="filter-chip meal-type-chip filter-chip--active" role="radio"\s+data-meal-type="lunch" aria-checked="true" tabindex="0"/.test(html),
-    'der gewaehlte Chip ist aktiv und der eine Tab-Halt');
+  // Die Vorlage setzt gebundene Attribute nach den festen: je Attribut pruefen.
+  const lunchChip = html.match(/<button[^>]*data-meal-type="lunch"[^>]*>/)?.[0] ?? '';
+  assert(['class="filter-chip meal-type-chip filter-chip--active"', 'role="radio"', 'aria-checked="true"', 'tabindex="0"'].every((attr) => lunchChip.includes(attr)),
+    `der gewaehlte Chip ist aktiv und der eine Tab-Halt: ${lunchChip}`);
   assert(/<input type="hidden" id="modal-type" value="lunch">/.test(html), 'das versteckte Feld traegt den Wert fuer Speichern und Dirty-Check');
   assert((html.match(/aria-checked="true"/g) ?? []).length === 1, 'genau einer gewaehlt');
   assert(/onSave\(panel\) \{\s*wireMealTypeChips\(panel\);/.test(mealsSource), 'die Chips werden beim Oeffnen verdrahtet');
@@ -2008,10 +2049,46 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
   }
   const dot = [...eachRule(css)].find((r) => r.selector.trim() === '.filter-chip[data-meal-type]::before');
   assert(/background:\s*var\(--meal-type-dot/.test(dot?.body ?? ''), 'der Punkt nimmt den Ton');
-  const html = mealsUi.buildModalContent({ mode: 'create', date: '2026-09-21', mealType: 'dinner' });
+  const html = modalMarkup(mealsUi, { mode: 'create', date: '2026-09-21', mealType: 'dinner' });
   assert(/class="filter-chip meal-type-chip[^"]*"[^>]*data-meal-type="dinner"/.test(html), 'der Mahlzeit-Dialog baut die Chips mit data-meal-type');
   const recipes = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
   assert(/class="filter-chip recipe-meal-types__chip" data-meal-type=/.test(recipes), 'der Rezept-Dialog ebenso');
+});
+
+// --------------------------------------------------------
+// Zwilling der Lesezeile (dialogs/read-rows.ts): readRowTemplate zeichnet,
+// was utils/read-row.js readRowHtml als String baut - je Fall dasselbe
+// Markup, beide durch denselben Serialisierer (das Original per foreign()).
+// --------------------------------------------------------
+const { readRowTemplate } = await import('../public/pages/meals/dialogs/read-rows.ts');
+const { readRowHtml } = await import('../public/utils/read-row.js');
+const { html: litHtml } = await import('lit-html');
+const { foreign } = await import('../public/utils/lit-draw.ts');
+/** Markup mit sortierten Attributen: die Vorlage setzt gebundene Attribute nach den festen. */
+/** @param {string} markup */
+const sortedAttrs = (markup) => markup.replace(/<([a-z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*>/g,
+  /** @param {string} _ @param {string} tag @param {string} attrs */
+  (_, tag, attrs) => `<${tag}${(attrs.match(/\s+[\w:-]+(?:="[^"]*")?/g) ?? []).map((a) => ` ${a.trim()}`).sort().join('')}>`);
+test('readRowTemplate zeichnet dasselbe Markup wie readRowHtml', () => {
+  const html = litHtml;
+  const faelle = [
+    { icon: 'calendar', label: 'Datum', value: 'Mo, 21.09.2026' },
+    { icon: 'list', label: 'Zutaten', value: '200 g · Linsen\n<b>Salz</b> & "Pfeffer"', multiline: true },
+    { icon: 'align-left', label: 'Notiz <i>', value: '   ' },
+    { icon: 'chef-hat', label: 'Rezept', value: '' },
+    { icon: 'chef-hat', label: 'Rezept', value: null },
+  ];
+  for (const fall of faelle) {
+    // `value: null` gehoert zum Fall (das Original nimmt es wie '', die JSDoc nennt es nicht).
+    const original = sortedAttrs(markupOf(html`${foreign(readRowHtml(/** @type {any} */ (fall)))}`));
+    const zwilling = sortedAttrs(markupOf(readRowTemplate(fall)));
+    assert(zwilling === original, `Abweichung fuer ${JSON.stringify(fall)}:\n  Zwilling: ${zwilling}\n  Original: ${original}`);
+  }
+  const link = { icon: 'link', label: 'Link' };
+  const original = sortedAttrs(markupOf(html`${foreign(readRowHtml({ ...link, valueHtml: '<a class="meal-read__link" href="https://example.org/x">https://example.org/x</a>' }))}`));
+  const zwilling = sortedAttrs(markupOf(readRowTemplate({ ...link, valueMarkup: html`<a class="meal-read__link" href="https://example.org/x">https://example.org/x</a>` })));
+  assert(zwilling === original, `Abweichung mit fertigem Wert:\n  Zwilling: ${zwilling}\n  Original: ${original}`);
+  assert(markupOf(readRowTemplate({ ...link, valueMarkup: undefined, value: '' })) === '', 'ein leerer Wert ist keine Zeile');
 });
 
 // --------------------------------------------------------

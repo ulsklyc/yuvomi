@@ -21,7 +21,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { markupOf } from './lit-markup.js';
+import { litDocument, markupOf, nodesMarkup, mountedMarkup } from './lit-markup.js';
+
+/** The meal dialog body as markup (mealFormMarkup returns a template). */
+/**
+ * @param {any} page the page's `__test` surface
+ * @param {any} opts the options of openMealModal()
+ * @returns {any} markup; loose like the surface it reads
+ */
+const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -49,7 +57,7 @@ globalThis.__bindUserMultiSelect = picker.bindUserMultiSelect;
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { setHouseholdSize, clearHouseholdSize } = await import('../public/utils/household.js');
 const { toLocalDateKey } = await import('../public/shared/date.js');
-const { __test: meals } = await import('../public/pages/meals.js');
+const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
 
 const LESEN = { meals: 'read', shopping: 'read', pantry: 'read' };
@@ -77,7 +85,7 @@ const mahlzeit = (over = {}) => ({
   ...over,
 });
 const mitBen = (over = {}) => mahlzeit({ cook_user_id: 2, cook_name: 'Ben', cook_color: '#34C759', ...over });
-const kachel = (meal) => meals.renderSlot('2026-10-07', MITTAG, [meal], 2, 2);
+const kachel = (meal) => markupOf(meals.renderSlot('2026-10-07', MITTAG, [meal], 2, 2));
 
 /** Der Abschnitt des Markups zwischen zwei Marken - leer, wenn die erste fehlt. */
 function abschnitt(html, von, bis) {
@@ -126,15 +134,29 @@ async function modalMitschnitt(fn) {
   const geoeffnet = [];
   const zuvor = globalThis.__openModal;
   const zuvorDetail = globalThis.__openDetailView;
-  globalThis.__openModal = (opts) => { geoeffnet.push(opts); };
+  globalThis.__openModal = (opts) => { geoeffnet.push({ ...opts, content: mountedMarkup(opts) }); };
   // Die Leseansicht der Mahlzeit ist seit R24 (E1) ein Leseblatt
   // (openDetailView); ihr Inhalt steht im ersten Abschnitt.
   globalThis.__openDetailView = (opts) => {
     geoeffnet.push({ ...opts, content: opts.sections?.map((s) => s.node?.innerHTML ?? '').join('') ?? '' });
   };
+  // Das Leseblatt zeichnet seinen Abschnitt mit lit (dialogs/meal-read.ts): ein neues Element
+  // nimmt die Knoten aus dem Dokument von lit-html an und haelt ihr Markup.
+  const erzeuge = globalThis.document.createElement;
+  globalThis.document.createElement = /** @param {string} tag */ (tag) => {
+    /** @type {any} */
+    const el = erzeuge.call(globalThis.document, tag);
+    Object.assign(el, { ownerDocument: litDocument });
+    el.replaceChildren = (/** @type {any[]} */ ...nodes) => {
+      el.childNodes = [];
+      el.insertAdjacentHTML('beforeend', nodesMarkup(nodes));
+    };
+    return el;
+  };
   try {
     await fn();
   } finally {
+    globalThis.document.createElement = erzeuge;
     globalThis.__openModal = zuvor;
     globalThis.__openDetailView = zuvorDetail;
   }
@@ -152,7 +174,7 @@ test('Wochenansicht: eine Mahlzeit mit Koch traegt seinen Avatar in der Meta-Zei
   assert.match(meta, /class="avatar-stack__item"/, 'als Avatar der geteilten Komponente');
   assert.match(meta, /background-color:#34C759/, 'in der Farbe der Person');
   assert.match(meta, /title="Ben"/);
-  assert.match(meta, /<span class="sr-only">meals\.cookNamed\{&quot;name&quot;:&quot;Ben&quot;\}<\/span>/,
+  assert.match(meta, /<span class="sr-only">meals\.cookNamed\{"name":"Ben"\}<\/span>/,
     'der Name geht als Satz mit - die Scheibe traegt ihn sonst nur als title');
   assert.match(meta, /meal-card__ingredients-count/, 'die Zutatenzahl bleibt daneben');
   assert.ok(meta.indexOf('meal-card__cook') < meta.indexOf('meal-card__ingredients-count'), 'der Avatar steht vor der Zutatenzahl');
@@ -201,15 +223,18 @@ test('Wochenansicht: ein Koch ohne Zutaten bekommt seine eigene Meta-Zeile; ein 
 
 test('Wochenansicht: der Name des Kochs laeuft durch esc()', async () => {
   const html = await withAccess(SCHREIBEN, () => kachel(mitBen({ cook_name: '<img src=x onerror=alert(1)>"' })));
-  assert.doesNotMatch(html, /<img src=x/, 'kein rohes Markup aus dem Namen');
-  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;&quot;/);
+  // The card draws with lit-html: the name is text (the serializer writes `<`
+  // as &lt; there, `"` as it is) and an attribute value of the avatar (written
+  // as it is), so the check reads the markup without attribute values.
+  assert.doesNotMatch(html.replace(/="[^"]*"/g, '=""'), /<img src=x/, 'kein rohes Markup aus dem Namen');
+  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;\\"/);
 });
 
 test('Wochenansicht bei `read`: der Koch bleibt als Zeichen an der Karte', async () => {
   const html = await withAccess(LESEN, () => kachel(mitBen()));
   assert.match(html, /data-action="meal-details"/, 'Vorbedingung: die Karte ist die Lesefassung');
   assert.match(html, /class="meal-card__cook"/, 'der Koch ist Zustand und bleibt');
-  assert.match(html, /meals\.cookNamed\{&quot;name&quot;:&quot;Ben&quot;\}/);
+  assert.match(html, /meals\.cookNamed\{"name":"Ben"\}/);
 });
 
 // -------------------------------------------------------------------------
@@ -410,9 +435,12 @@ test('Leseansicht bei `read`: der Name des Kochs laeuft durch esc()', async () =
   assert.match(lesend.content, /data-view="read"/, 'Vorbedingung: es ist die Leseansicht');
   const zeile = abschnitt(lesend.content, 'class="meal-read__cook"', 'data-lucide="list"');
   assert.ok(zeile, 'Vorbedingung: die Koch-Zeile ist da');
-  assert.ok(zeile.includes('<span>Ben&quot;&gt;&lt;img src=x onerror=alert(1)&gt;&amp;&lt;b&gt;</span>'),
-    'der ausgeschriebene Name steht escaped da');
-  assert.doesNotMatch(lesend.content, /<img src=x|<b>/, 'und nirgends im Dialog roh');
+  // Die Leseansicht zeichnet mit lit: der Name ist Text (`"` steht dort, wie es ist).
+  assert.ok(zeile.includes('<span>Ben"&gt;&lt;img src=x onerror=alert(1)&gt;&amp;&lt;b&gt;</span>'),
+    `der ausgeschriebene Name steht als Text da: ${zeile}`);
+  // Im title-Attribut des Avatars schreibt der Serialisierer `<` und `>` wie sie
+  // sind; ohne die Attributwerte bleibt nur, was Element oder Text ist.
+  assert.doesNotMatch(lesend.content.replace(/="[^"]*"/g, '=""'), /<img src=x|<b>/, 'und nirgends im Dialog roh');
 });
 
 // Ein Abruf, der scheitert, ist kein Haushalt ohne Mitglieder. Der leere
@@ -464,12 +492,12 @@ test('die Mitgliederliste kommt aus /family/members - auch bei `read`, wo sie da
 /** Die Optionen einer gerenderten Auswahl: [{ value, checked, name }]. */
 function optionen(html) {
   const widget = abschnitt(html, 'data-ms-name="meal_cook"', 'id="ingredient-list"');
-  return [...widget.matchAll(/<input type="checkbox" class="user-ms__checkbox([^"]*)" value="([^"]*)"([^>]*)>[\s\S]*?<span class="user-ms__name">([^<]*)<\/span>/g)]
-    .map((m) => ({ value: m[2], checked: /\bchecked\b/.test(m[3]), name: m[4], none: m[1].includes('user-ms__none') }));
+  return [...widget.matchAll(/<input type="checkbox" class="user-ms__checkbox([^"]*)" value(?:="([^"]*)")?([^>]*)>[\s\S]*?<span class="user-ms__name">([^<]*)<\/span>/g)]
+    .map((m) => ({ value: m[2] ?? '', checked: /\bchecked\b/.test(m[3]), name: m[4], none: m[1].includes('user-ms__none') }));
 }
 
 test('Dialog: die Koch-Auswahl ist die Personenauswahl - Mitglieder plus "Niemand", der gespeicherte Koch gewaehlt', async () => {
-  const bauen = (opts) => withAccess(SCHREIBEN, () => mitPlan({}, () => meals.buildModalContent(opts)));
+  const bauen = (opts) => withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, opts)));
 
   const neu = await bauen({ mode: 'create', date: '2026-10-07', mealType: 'lunch' });
   assert.match(neu, /<label class="label">meals\.cookLabel<\/label>/, 'mit eigener Beschriftung');
@@ -488,12 +516,12 @@ test('Dialog: die Koch-Auswahl ist die Personenauswahl - Mitglieder plus "Nieman
 
 test('Dialog: ein gespeicherter Koch, der kein Mitglied (mehr) ist, steht in der Auswahl - sonst naehme das Speichern ihn still heraus', async () => {
   const meal = mitBen({ cook_user_id: 7, cook_name: 'Clara', cook_color: '#5856D6' });
-  const html = await withAccess(SCHREIBEN, () => mitPlan({}, () => meals.buildModalContent({ mode: 'edit', date: meal.date, mealType: 'lunch', meal })));
+  const html = await withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, { mode: 'edit', date: meal.date, mealType: 'lunch', meal })));
   assert.deepEqual(optionen(html).map((o) => [o.name, o.checked]), [
     ['userMultiSelect.nobody', false], ['Anna', false], ['Ben', false], ['Clara', true],
   ]);
   // Neu angeboten wird sie nicht: an einer anderen Mahlzeit fehlt sie.
-  const andere = await withAccess(SCHREIBEN, () => mitPlan({}, () => meals.buildModalContent({ mode: 'edit', date: meal.date, mealType: 'lunch', meal: mahlzeit() })));
+  const andere = await withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, { mode: 'edit', date: meal.date, mealType: 'lunch', meal: mahlzeit() })));
   assert.deepEqual(optionen(andere).map((o) => o.name), ['userMultiSelect.nobody', 'Anna', 'Ben']);
 });
 
@@ -502,18 +530,19 @@ test('Dialog: ein gespeicherter Koch, der kein Mitglied (mehr) ist, steht in der
 // Einstellungen". Der Umfang entscheidet, was Speichern tut - er steht oben.
 // Die Zutaten sind beim Bearbeiten eingeklappt und nennen ihre Zahl.
 async function dialogMitAbschnitten(opts) {
+  // Der Dialog zeichnet "Weitere Einstellungen" mit dem Zwilling
+  // advancedSectionMarkup (utils/fold-markup.ts): jeder Aufklapper wird im
+  // gezeichneten Markup durch eine Marke ersetzt, sein Rumpf und `open` gehen
+  // in die Liste - wie vorher ueber den Stub von advancedSection().
   const abschnitte = [];
-  const vorher = globalThis.__advancedSection;
-  globalThis.__advancedSection = (inner, options) => {
-    abschnitte.push({ inner, options });
-    return `<!--abschnitt-${abschnitte.length - 1}-->`;
-  };
-  try {
-    const html = await withAccess(SCHREIBEN, () => mitPlan({}, () => meals.buildModalContent(opts)));
-    return { html, abschnitte };
-  } finally {
-    if (vorher === undefined) delete globalThis.__advancedSection; else globalThis.__advancedSection = vorher;
-  }
+  const gezeichnet = await withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, opts)));
+  const html = gezeichnet.replace(/<details class="form-advanced"( open)?>[\s\S]*?<div class="form-advanced__body">([\s\S]*?)<\/div><\/details>/g,
+    /** @param {string} _ @param {string | undefined} offen @param {string} inner */
+    (_, offen, inner) => {
+      abschnitte.push({ inner, options: { open: Boolean(offen) } });
+      return `<!--abschnitt-${abschnitte.length - 1}-->`;
+    });
+  return { html, abschnitte };
 }
 
 test('Dialog einer Serie: der Umfang steht als Erstes im Dialog, nicht hinter "Weitere Einstellungen"', async () => {
@@ -555,7 +584,8 @@ test('Dialog: die Zutaten einer Mahlzeit stehen beim Bearbeiten als Leseliste mi
   assert.match(html, /id="meal-recipe-ingredients-label">meals\.ingredientsLabel</, 'eigene Zutaten heissen "Zutaten", nicht "aus dem Rezept"');
   assert.match(html, /id="meal-recipe-ingredients-edit"/, '"Anpassen" fuehrt in die Zeilen');
   assert.equal((html.match(/<li>/g) ?? []).length, 3, 'jede Zutat eine Zeile der Leseliste');
-  assert.match(html, /<span class="meal-recipe-ingredients__qty">200 g<\/span> Zutat 1/, 'die Menge vorn');
+  // Leerraum zwischen Tags faellt in markupOf() weg (test/lit-markup.js).
+  assert.match(html, /<span class="meal-recipe-ingredients__qty">200 g<\/span>\s*Zutat 1/, 'die Menge vorn');
   assert.match(html, /<div id="meal-own-ingredients" hidden>[\s\S]*id="ingredient-list"/, 'die Zeilen stehen verborgen darunter');
   assert.equal((html.match(/class="ingredient-row/g) ?? []).length, 3, 'und tragen alle drei - Speichern liest sie');
 
@@ -571,7 +601,7 @@ test('Dialog: die Zutaten einer Mahlzeit stehen beim Bearbeiten als Leseliste mi
 
 test('Dialog im Solo-Haushalt: die Auswahl ist verborgen, nicht entfernt', async () => {
   const feld = (html) => html.match(/<div class="form-group meal-modal__cook"([^>]*)>/)?.[1];
-  const bauen = (members, meal = null) => withAccess(SCHREIBEN, () => mitPlan({ members }, () => meals.buildModalContent(
+  const bauen = (members, meal = null) => withAccess(SCHREIBEN, () => mitPlan({ members }, () => modalMarkup(meals, 
     meal ? { mode: 'edit', date: meal.date, mealType: 'lunch', meal } : { mode: 'create', date: '2026-10-07', mealType: 'lunch' },
   )));
   try {
@@ -813,17 +843,18 @@ test('Stylesheets: die Koch-Zeichen schrumpfen nicht, und der Avatar der Kachel 
  *
  * Der Loader stubt modal.js fuer die Seite; hier haengt ueber seinen Haken die
  * ECHTE Funktion, und gefragt wird der echte isFormDirty(). Die Felder der
- * Attrappe entstehen aus dem ECHTEN Markup (Dialoginhalt und cookPickerHtml()
+ * Attrappe entstehen aus dem ECHTEN Markup (Dialoginhalt und cookPicker()
  * ueber die echte Personenauswahl), und die Antwort auf `/family/members`
  * kommt, wann der Test es sagt. */
 const echtesModal = await import('../public/components/modal.js');
 
 /** Die Koch-Checkboxen eines Markups als Felder, wie der Waechter sie liest. */
 function kochFelder(html) {
-  return [...String(html).matchAll(/<input type="checkbox" class="([^"]*)" value="([^"]*)"([^>]*)>/g)]
+  // Ein leeres value schreibt der Serialisierer von lit-markup.js als blosses `value`.
+  return [...String(html).matchAll(/<input type="checkbox" class="([^"]*)" value(?:="([^"]*)")?([^>]*)>/g)]
     .filter((m) => /data-ms-input="meal_cook"/.test(m[3]))
     .map((m) => ({
-      type: 'checkbox', name: '', id: '', value: m[2], checked: /(^|\s)checked(\s|$)/.test(m[3]),
+      type: 'checkbox', name: '', id: '', value: m[2] ?? '', checked: /(^|\s)checked(\s|$)/.test(m[3]),
       classList: { contains: (name) => m[1].split(/\s+/).includes(name) },
     }));
 }
@@ -843,10 +874,13 @@ function dialogAttrappe(content) {
   const zutaten = [];
   let koch = kochFelder(content);
   let nachgereicht = null;
+  // Die neue Auswahl zeichnet cookPicker() mit lit hinter die alte
+  // (draw(old, ..., 'afterend') = old.after()); ihre Knoten kommen aus dem
+  // Dokument von lit-html und werden hier als Markup gelesen.
   const auswahl = {
-    insertAdjacentHTML(position, html) {
-      assert.equal(position, 'afterend');
-      nachgereicht = kochFelder(html);
+    ownerDocument: litDocument,
+    after(/** @type {any[]} */ ...nodes) {
+      nachgereicht = kochFelder(nodesMarkup(nodes));
     },
     remove() { koch = nachgereicht; },
   };

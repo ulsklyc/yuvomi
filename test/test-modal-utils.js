@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { healthSource } from './page-files.js';
+import { healthSource, mealsSource } from './page-files.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
 const {
@@ -1658,7 +1658,7 @@ test('Erstfokus "edit": am Finger der Titel (ohne Ring), am Zeiger das erste Fel
       global.matchMedia = vorherMM;
     }
   }
-  const meals = readFileSync(new URL('../public/pages/meals.js', import.meta.url), 'utf8');
+  const meals = mealsSource();
   const budget = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
   assert.match(meals, /initialFocus: isEdit \? 'edit' : 'first-field'/, 'die Mahlzeit-Karte oeffnet das Bearbeiten mit der Regel');
   assert.match(budget, /initialFocus: isEdit \? 'edit' : 'first-field'/, 'die Buchung ebenso - kein Eigenbau mehr');

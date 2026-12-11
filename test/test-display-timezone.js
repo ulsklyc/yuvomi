@@ -506,7 +506,8 @@ test('i18n.js formatiert ueber zonedFields, nicht ueber die Browser-Getter', () 
 });
 
 test('meals.js leitet den Wochentag ueber zonedWeekday ab', () => {
-  const src = SOURCES.find((s) => s.rel === path.join('pages', 'meals.js')).code;
+  const src = SOURCES.filter((s) => s.rel.startsWith(path.join('pages', 'meals') + path.sep)).map((s) => s.code).join('\n');
+  assert.ok(src, 'the meals folder page is read');
   assert.match(src, /zonedWeekday\(/);
 });
 
