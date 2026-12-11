@@ -20,7 +20,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').repl
 const budget = read('../public/pages/budget.js');
 const stats = read('../public/pages/budget-stats.js');
 const plans = read('../public/pages/budget-plans.js');
-const subscriptions = read('../public/pages/subscriptions.js');
+const subscriptions = pageSource('subscriptions');
 const splitExpenses = pageSource('split-expenses');
 // Der Einstieg der Aufteilung allein: render() bis zum ersten Laden.
 const splitIndex = read('../public/pages/split-expenses/index.ts');
@@ -3084,7 +3084,7 @@ test('Betraege im Budget-Modul stehen in tabular-nums (benannt und aus dem Marku
   const wrapped = new RegExp(String.raw`<\w+\s+class="([^"]*)"[^>]*>\s*<\w+[^>]*>\s*` + amountFn, 'g');
   const derived = new Set();
   for (const page of pages) {
-    const src = page === 'split-expenses.js' ? pageSource('split-expenses') : read(`../public/pages/${page}`);
+    const src = page === 'split-expenses.js' || page === 'subscriptions.js' ? pageSource(page.slice(0, -'.js'.length)) : read(`../public/pages/${page}`);
     for (const re of [direct, wrapped]) {
       for (const m of src.matchAll(re)) {
         const first = m[1].split(/\s+/).find((cls) => cls && !cls.includes('$'));
@@ -3345,7 +3345,7 @@ test('R19: eine Ratenzeile nennt den Partner, die Meta-Zeile Datum und Rate', ()
 });
 
 test('R19: die Abo-Beschreibung steht schmal in der Metazeile, der Plan kappt keinen Kategorienamen', async () => {
-  const src = read('../public/pages/subscriptions.js');
+  const src = pageSource('subscriptions');
   assert.match(src, /<span class="subscription-card__meta-desc">\$\{esc\(subscription\.description \|\| rowCategoryLabel\(subscription\)\)\}<\/span>/);
   const narrow = [...eachRule(subscriptionsCss)].filter((r) => r.at.some((a) => /subscriptions-list \(max-width:\s*559px\)/.test(a)));
   assert.ok(narrow.some((r) => r.selector.trim() === '.subscription-card__title-row > .subscription-card__desc' && /display:\s*none/.test(r.body)),
@@ -3385,7 +3385,7 @@ test('Abo-Zeile: Metaangaben brechen um statt unter den Betrag zu laufen', async
   assert.match(columns, /^auto\s+minmax\(0,\s*1fr\)\s+auto$/, 'Marke fest, Text schrumpft, Betrag als eigene Spalte');
   assert.match(base('.subscription-card__cost'), /white-space:\s*nowrap/, 'der Betrag schrumpft nicht');
 
-  const { __test: abos } = await import('../public/pages/subscriptions.js');
+  const { __test: abos } = await import('../public/pages/subscriptions/index.ts');
   const html = abos.renderCard({
     id: 7, name: 'Streaming', description: '', status: 'active', enabled: 1, amount: 39, currency: 'EUR',
     monthly_base: 39, next_payment_date: '2020-01-01', billing_cycle: 'monthly', cycle_interval: 1,
@@ -3422,7 +3422,7 @@ test('Abo-Zeile: Metaangaben brechen um statt unter den Betrag zu laufen', async
  * Ein laufendes Abo zeigt seine Faelligkeit weiter.
  */
 test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async () => {
-  const { __test: abos } = await import('../public/pages/subscriptions.js');
+  const { __test: abos } = await import('../public/pages/subscriptions/index.ts');
   const sub = (extra) => ({
     id: 8, name: 'Kurs', description: '', amount: 10, currency: 'EUR', monthly_base: 10,
     next_payment_date: '2099-02-15', billing_cycle: 'monthly', cycle_interval: 1, reminder_days: 3,
@@ -4121,7 +4121,7 @@ test('Darlehen tragen eine Flaeche wie jede Karte, ohne Hover-Sprung (Re-Critiqu
  * Zeile, die die Karten aufklappt. Dieselbe Zeile jetzt fuer Abos, Darlehen,
  * Aufteilung; die Darlehen-Summenzeile („2 aktiv · 175.444,93 € offen")
  * wiederholte die Karte RESTSCHULD und entfaellt. */
-const { __test: abosGlance } = await import('../public/pages/subscriptions.js');
+const { __test: abosGlance } = await import('../public/pages/subscriptions/index.ts');
 const { __test: splitGlance } = await import('../public/pages/split-expenses/index.ts');
 
 function glanceVorDetails(html, id, controls) {
@@ -4226,7 +4226,7 @@ test('R24 E2: die Abo-Kennzahl ist EINE Zeile - Monatskosten, Budgetstand (nur m
     abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 50, remaining_budget: 37.01, base_currency: 'EUR' };
     assert.equal(abosGlance.renderOverBudgetNote(), '', 'unter dem Budget keine Fussnote');
   } finally { abosGlance.state.summary = vorher; }
-  const src = withoutCommentsKeepingLines(readFileSync(new URL('../public/pages/subscriptions.js', import.meta.url), 'utf8'));
+  const src = withoutCommentsKeepingLines(pageSource('subscriptions'));
   const draw = src.slice(src.indexOf('function drawContent('), src.indexOf('function renderSummary('));
   assert.match(draw, /setHtml\(content, `\s*\$\{renderOverBudgetNote\(\)\}\s*<div class="subscriptions-list row-carrier"/,
     'die Fussnote steht im Inhalt der Liste vor den Zeilen und kommt mit ihnen im selben Bild');
@@ -6414,7 +6414,7 @@ test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLea
   }
   // Die echten Aufrufer: jedes Zeichnen im Budget und in den Abos misst.
   for (const file of ['budget.js', 'subscriptions.js']) {
-    const src = read(`../public/pages/${file}`);
+    const src = file === 'subscriptions.js' ? pageSource('subscriptions') : read(`../public/pages/${file}`);
     assert.match(src, /function setHtml\(element, html\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
   }
 });
@@ -6956,7 +6956,7 @@ test('#1844: der Tipp auf die erwartete Abo-Zeile wechselt in den Abo-Reiter - a
 });
 
 test('#1844: der Sprung zum Abo nimmt die Filter der Abo-Liste weg - das Abo, zu dem die Zeile fuehrt, steht da', async () => {
-  const abosModul = await import('../public/pages/subscriptions.js');
+  const abosModul = await import('../public/pages/subscriptions/index.ts');
   const { state } = abosModul.__test;
   const vorher = { query: state.query, categoryId: state.categoryId, paymentMethodId: state.paymentMethodId, status: state.status, sort: state.sort };
   try {
@@ -7092,7 +7092,8 @@ test('der Buchungsdialog meldet ueber reportFieldErrors(entryFormErrors(...)) un
     ['meals/dialogs/meal-save.ts', 'if (reportFieldErrors(['],
     ['subscriptions.js', 'if (reportFieldErrors(fieldErrors)) return;'],
   ]) {
-    assert.ok(readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8').includes(marker), `${file}: ${marker}`);
+    const src = file === 'subscriptions.js' ? pageSource('subscriptions') : readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8');
+    assert.ok(src.includes(marker), `${file}: ${marker}`);
   }
 });
 
@@ -7670,7 +7671,7 @@ test('R22 D4: Abos und Aufteilung tragen den Kennzahl-Slot ab dem ersten Bild in
   assert.match(skeleton, /aria-hidden="true"/);
   assert.equal((metricCardsSkeletonHtml(2, { note: false, tag: 'div' }).match(/<div class="metric-card"/g) ?? []).length, 2);
 
-  const subs = withoutCommentsKeepingLines(read('../public/pages/subscriptions.js'));
+  const subs = withoutCommentsKeepingLines(pageSource('subscriptions'));
   assert.match(subs, /<div class="subscriptions-summary" id="subscriptions-summary">\$\{[^}]*\}\$\{metricGlanceSkeletonHtml\(\{ lead: true, controls: false, flows: 2, everywhere: true \}\)\}\s*<\/div>/,
     'Abos: der Kennzahl-Slot steht leer, bis die Daten kommen - seit R24 E2 als statische Zeile in jeder Breite');
   assert.match(metricGlanceSkeletonHtml({ lead: true, controls: false, everywhere: true }), /budget-glance--everywhere/, 'das Skelett steht in derselben Breite wie die Zeile');
@@ -7761,7 +7762,7 @@ test('R22 D9: Konto, Abo und Ausgabe der Aufteilung beginnen mit derselben Lead-
     }
   }
   assert.match(read('../public/pages/budget.js'), /class="budget-account__icon budget-tile"/);
-  assert.match(read('../public/pages/subscriptions.js'), /class="subscription-card__brand budget-tile"/);
+  assert.match(pageSource('subscriptions'), /class="subscription-card__brand budget-tile"/);
   const split = pageSource('split-expenses');
   // Seit R24 (E12) tragen Ausgabe, Serie und Summe je Kategorie den PUNKT der
   // Budget-Kategorie wie das Journal, keine Icon-Mulde mehr.
@@ -7843,7 +7844,7 @@ test('R22 D9: der Abo-Dialog ist flach gruppiert wie Buchung und Inventar', () =
   assert.match(section?.body ?? '', /padding:\s*0/);
   const next = [...eachRule(css)].find((r) => r.selector.trim() === '.subscription-form__section + .subscription-form__section');
   assert.match(next?.body ?? '', /border-block-start:\s*var\(--space-px\) solid var\(--color-border-subtle\)/, 'eine Haarlinie trennt die Abschnitte');
-  const src = read('../public/pages/subscriptions.js');
+  const src = pageSource('subscriptions');
   assert.doesNotMatch(src, /<h3><i data-lucide=/, 'kein Zeichen am Abschnittstitel');
   assert.equal((src.match(/<h3 class="subscription-form__title">/g) ?? []).length, 4);
 });
@@ -7910,7 +7911,7 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
 // R23 S11 (Rest aus S7, D11): "Faellig in 140 Tagen" verlangte Kopfrechnen.
 // Bis 30 Tage genau, darueber die grobe Stufe wie jeder Abstand der App.
 test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre', async () => {
-  const { __test: abos } = await import('../public/pages/subscriptions.js');
+  const { __test: abos } = await import('../public/pages/subscriptions/index.ts');
   const { todayKey } = await import('/shared/date.js');
   const { addLocalDays } = await import('/shared/date.js');
   const { daysFromTodayText } = await import('/utils/date-format.js');

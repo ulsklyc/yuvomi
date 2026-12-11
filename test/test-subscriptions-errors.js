@@ -60,7 +60,7 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
 const dbmod = await import('../server/db.js');
 const routes = await import('../server/routes/subscriptions.js');
 const { setPermissions } = await import('../public/permissions.js');
-const { __test: page, render: renderPage } = await import('../public/pages/subscriptions.js');
+const { __test: page, render: renderPage } = await import('../public/pages/subscriptions/index.ts');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
 
 // ---------------------------------------------------------------------------

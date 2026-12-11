@@ -55,7 +55,7 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { pathAccess } = await import('../public/utils/module-access.js');
 const { __test: budget } = await import('../public/pages/budget.js');
 const { __test: plans } = await import('../public/pages/budget-plans.js');
-const { __test: abos } = await import('../public/pages/subscriptions.js');
+const { __test: abos } = await import('../public/pages/subscriptions/index.ts');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 /** Rechte setzen, messen, aufraeumen (synchron, wie withAccess in P1/P2). */
@@ -67,7 +67,7 @@ function withAccess(modules, fn) {
 const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const BUDGET_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
 const PLANS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget-plans.js', import.meta.url), 'utf8'));
-const ABOS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/subscriptions.js', import.meta.url), 'utf8'));
+const ABOS_CODE = ohneKommentare(pageSource('subscriptions'));
 const SPLIT_CODE = ohneKommentare(pageSource('split-expenses'));
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
 

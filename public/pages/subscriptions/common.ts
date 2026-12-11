@@ -1,0 +1,83 @@
+/**
+ * The read-only latch, money and the labels of categories and payment methods.
+ * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
+ */
+
+import { t } from '/i18n.js';
+import { formatMoney } from '/utils/money.js';
+import { isNavModuleReadOnly } from '/permissions.js';
+import { fitMetricLeads } from '/utils/metric-card.js';
+import { state } from './state.ts';
+
+export const SUBSCRIPTION_COLOR_DEFAULT = '#0F766E';
+
+// --------------------------------------------------------
+// Nur-lesen (#467, #1265 P7)
+// --------------------------------------------------------
+
+/**
+ * Darf dieser Nutzer Abos pflegen? Die Abos sind ein Budget-Reiter und liegen
+ * unter `/budget/subscriptions`, also fragt die Seite dasselbe Modul wie
+ * budget.js. Ohne diese Frage trug sie bei `budget: read` jeden Schreibweg:
+ * anlegen, bearbeiten, verlaengern, loeschen (Knopf UND Wischgeste),
+ * Kategorien und Zahlungsarten, Monatsbudget und Basiswaehrung.
+ */
+export function readOnly() {
+  return isNavModuleReadOnly('budget');
+}
+
+// Jede `data-action` dieser Seite, die NICHT schreibt: nur `view`, der Weg in
+// die Leseansicht eines Abos. Eine Positivliste - eine morgen ergaenzte Aktion
+// ist damit standardmaessig gesperrt statt standardmaessig offen.
+export const READ_SAFE_ACTIONS = new Set(['view']);
+
+export function setHtml(element, html) {
+  element.replaceChildren();
+  element.insertAdjacentHTML('afterbegin', html);
+  // Leitzahl in fester Stufe, kleiner nur bei Ueberlauf (R23, D12).
+  fitMetricLeads(element);
+}
+
+// Format aus utils/money.js - EINE Quelle für das ganze Budget-Modul. Vorher
+// hatte jede der drei Page-Dateien einen eigenen Formatierer, sodass dieselbe
+// Zahl in zwei Untertabs verschieden geschrieben sein konnte (Critique P0).
+// Abo-Beträge tragen die Rolle `plain`: Rechnungsbeträge ohne Kontorichtung,
+// also kein Vorzeichen und keine Ampelfarbe.
+export function money(amount, currency = state.summary?.base_currency || state.settings.base_currency) {
+  return formatMoney(amount, currency);
+}
+
+// EINE ZEILE SAGT SELBST, WIE SIE HEISST. Vorher stand hier eine Karte von
+// englischen Vorgabe-NAMEN auf i18n-Schluessel, und daneben - fuer die
+// Zahlungsarten - gar nichts: dieselbe Liste stand halb uebersetzt da (#950).
+// Eine Namenskarte kann auch nicht wissen, ob 'Other' die Vorgabe oder eine
+// selbst angelegte Zeile desselben Namens meint. Seit Migration 170 tragen
+// beide Tabellen `label_key`, wie task_categories, contact_categories und
+// inventory_categories es laengst tun; Umbenennen loescht ihn, dann gilt der
+// eigene Name. Der Rueckfall ist das leere Fach, nicht ein englisches Wort.
+function metaLabel(item, emptyKey) {
+  if (item?.label_key) return t(item.label_key);
+  return item?.name || t(emptyKey);
+}
+
+export function categoryLabel(category) {
+  return metaLabel(category, 'subscriptions.uncategorized');
+}
+
+export function paymentMethodLabel(method) {
+  return metaLabel(method, 'subscriptions.unspecified');
+}
+
+// Ein Abo traegt Kategorie und Zahlungsart denormalisiert (JOIN in
+// routes/subscriptions.js), also als zwei lose Felder statt als Zeile. Diese
+// beiden setzen sie wieder zusammen, damit dieselbe Regel greift wie ueberall
+// sonst - genau so macht es inventory.js mit `itemCategoryLabel`. Ohne sie
+// laesst sich ein Aufrufer leicht mit dem nackten `*_name` abspeisen, und
+// genau daran hing #950.
+export function rowCategoryLabel(row) {
+  return categoryLabel({ name: row?.category_name, label_key: row?.category_label_key });
+}
+
+export function rowPaymentMethodLabel(row) {
+  return paymentMethodLabel({ name: row?.payment_method_name, label_key: row?.payment_method_label_key });
+}

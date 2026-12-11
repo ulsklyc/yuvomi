@@ -89,7 +89,7 @@ test('Intervall-Satz: jede Sprache hat die vier Saetze mit genau einem {{count}}
 test('Intervall-Satz: Abos und Haushaltshilfe benutzen ihn (Critique R24)', () => {
   // Die Entsorgung misst ihren Satz am gezeichneten Dialog: Schluessel je Wiederholung und
   // Wechsel in test-waste-ui.js ("Termin-Dialog"), die Zahl der Serie in test-waste-page.js.
-  const subs = read('pages/subscriptions.js');
+  const subs = pageSource('subscriptions');
   assert.match(subs, /intervalSentenceHtml\(\{\s*units: \{ id: 'subscription-cycle', options: state\.meta\.billing_cycles, selected: formCycle \}[\s\S]{0,200}count: subscription\?\.cycle_interval \|\| 1,/);
   assert.match(subs, /t\(sentence, \{ count: subscription\.cycle_interval \}\)/, 'die Abo-Zeile sagt denselben Satz wie der Dialog');
   assert.doesNotMatch(subs, /comboboxMarkup\(\{\s*id: 'subscription-cycle'/, 'der Zyklus ist kein Suchfeld mehr');

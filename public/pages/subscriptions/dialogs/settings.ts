@@ -1,0 +1,89 @@
+/**
+ * The settings dialog: monthly budget and base currency.
+ * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
+ */
+
+import { api } from '/api.js';
+import { closeModal, openModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { t } from '/i18n.js';
+import { parseAmountInput } from '/utils/money.js';
+import { amountInputAttrs, setAmountCurrency, amountFieldError } from '/utils/amount-field.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { pageOwner, state } from '../state.ts';
+import { readOnly } from '../common.ts';
+import { reload } from '../data.ts';
+import { reportError } from '../errors.ts';
+import { comboboxMarkup, currencyItems, wireCombobox } from './fields.ts';
+
+export async function openSettingsModal() {
+  if (readOnly()) return;
+  const content = `
+    <form id="subscriptions-settings-form" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="subscriptions-budget">${t('subscriptions.monthlyBudgetLabel')}</label>
+        <input class="form-input" id="subscriptions-budget"${amountInputAttrs(state.settings.base_currency, state.settings.monthly_budget)}>
+      </div>
+      ${comboboxMarkup({
+        id: 'subscriptions-base-currency',
+        label: t('subscriptions.baseCurrencyLabel'),
+        items: currencyItems(),
+        value: state.settings.base_currency,
+        placeholder: t('subscriptions.currencySearchPlaceholder'),
+      })}
+      <div class="form-group">
+        <small>${t('subscriptions.fixerHint')}</small>
+      </div>
+      <div class="modal-panel__footer subscriptions-modal-footer">
+        <button class="btn btn--secondary" type="button" id="subscriptions-settings-cancel">${t('common.cancel')}</button>
+        <button class="btn btn--primary" type="submit">${t('common.save')}</button>
+      </div>
+    </form>
+  `;
+  openModal({
+    title: t('subscriptions.settingsTitle'),
+    content,
+    size: 'sm',
+    onSave(panel) {
+      wireCombobox(panel, 'subscriptions-base-currency');
+      panel.querySelector('#subscriptions-base-currency').addEventListener('change', (event) => {
+        setAmountCurrency(panel.querySelector('#subscriptions-budget'), event.target.value);
+      });
+      panel.querySelector('#subscriptions-settings-cancel').addEventListener('click', closeModal);
+      panel.querySelector('#subscriptions-settings-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (readOnly()) return;
+        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
+        if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
+        const baseCurrency = panel.querySelector('#subscriptions-base-currency').value;
+        if (!baseCurrency) {
+          reportFieldError(panel.querySelector('#subscriptions-base-currency-search'), t('subscriptions.currencyRequired'));
+          return;
+        }
+        // Der Betrag als TEXT (D1); ein Bestandsbudget neben dem Raster bleibt
+        // unangetastet speicherbar. Leer heisst kein Budget (0).
+        const budgetProblem = amountFieldError(panel.querySelector('#subscriptions-budget'), baseCurrency, {
+          sign: 'nonNegative',
+          original: state.settings.monthly_budget ?? null,
+          originalCurrency: state.settings.base_currency ?? null,
+        });
+        if (budgetProblem) {
+          reportFieldError(...budgetProblem);
+          return;
+        }
+        const owner = pageOwner();
+        const dialog = captureModalContext();
+        try {
+          await api.put('/budget/subscriptions/settings', {
+            monthly_budget: parseAmountInput(panel.querySelector('#subscriptions-budget').value) ?? 0,
+            base_currency: baseCurrency,
+          });
+          await closeModal({ force: true, context: dialog });
+          if (await reloadAfterSave(() => reload({ refreshRates: true }, { owner }))) refocusAfterRender();
+          window.yuvomi?.showToast(t('subscriptions.settingsSaved'), 'success');
+        } catch (err) {
+          reportError(err, { owner });
+        }
+      });
+    },
+  });
+}

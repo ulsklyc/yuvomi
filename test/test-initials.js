@@ -303,7 +303,8 @@ test('der Detektor laesst den Aufruf des Helfers durch', () => {
 // Netflix). Die Namensregel waere dort falsch - ein Dienst hat keinen
 // Rufnamen. Ausgenommen ist die Datei fuer GENAU diese Form, nicht ganz.
 const NOT_A_PERSON = {
-  'pages/subscriptions.js': 'schneidet zwei Zeichen und macht sie gross',
+  'pages/subscriptions/views/card.ts': 'schneidet zwei Zeichen und macht sie gross',
+  'pages/subscriptions/dialogs/subscription.ts': 'schneidet zwei Zeichen und macht sie gross',
 };
 
 function publicScripts(dir = '') {

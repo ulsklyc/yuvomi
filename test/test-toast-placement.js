@@ -311,7 +311,7 @@ const DIALOG_REGISTRY = {
   'public/pages/dashboard/onboarding.ts': [{ bars: ['onboarding-actions'] }],
   'public/pages/documents/dialogs/dms-link.ts': [{ bars: ['dms-preview__header', 'dms-preview__actions'] }],
   'public/pages/inventory.js': [{ bars: ['inventory-booking-picker__header', 'inventory-booking-picker__nav', 'inventory-booking-picker__role-footer'] }],
-  'public/pages/subscriptions.js': [{ bars: ['subscriptions-logo-picker-head', 'subscriptions-logo-search'] }],
+  'public/pages/subscriptions/dialogs/logo-picker.ts': [{ bars: ['subscriptions-logo-picker-head', 'subscriptions-logo-search'] }],
   // R17 (E13): das Filter-Popover am Desktop baut das Filterblatt selbst, fuer
   // jedes Modul, das es am Knopf oeffnet (Aufgaben, Kalender). Inhalt und Fuss
   // sind die des Blatts.

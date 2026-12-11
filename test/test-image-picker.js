@@ -40,6 +40,20 @@ function jsFiles(dir) {
 
 const FILES = jsFiles(PUBLIC_DIR);
 const rel = (f) => path.relative(ROOT, f);
+/**
+ * A file, or the whole folder page it is a part of (public/pages/<module>/, phase 4 E1): the field
+ * and its type check can stand in two parts of the page. Each folder page once, under its folder.
+ */
+const UNITS = (() => {
+  const units = new Map();
+  for (const file of FILES) {
+    const folder = /^(.*\/public\/pages\/[^/]+)\//.exec(file.split(path.sep).join('/'))?.[1];
+    const key = folder ? `${folder}/` : file;
+    if (!units.has(key)) units.set(key, []);
+    units.get(key).push(file);
+  }
+  return [...units].map(([unit, files]) => ({ unit, source: files.map((f) => readFileSync(f, 'utf8')).join('\n') }));
+})();
 
 // ---------------------------------------------------------------------------
 // 1. Der Dialog bleibt privat
@@ -152,9 +166,8 @@ test('jedes reine Bildfeld neben einem Zuschnitt filtert dieselben Typen', () =>
 test('ein reines Bildfeld ohne Zuschnitt prüft Typ und Größe selbst', () => {
   let checked = 0;
 
-  for (const file of FILES) {
+  for (const { unit: file, source } of UNITS) {
     if (file === CROP_MODULE) continue;
-    const source = readFileSync(file, 'utf8');
     if (usesPicker(source)) continue;
     const lists = imageOnlyAcceptLists(source, file);
     if (!lists.length) continue;

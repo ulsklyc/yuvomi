@@ -17,6 +17,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = globalThis.CustomEvent ?? class CustomEvent extends Event {
@@ -40,7 +41,7 @@ await import('../public/components/category-manager.js');
 await import('../public/components/tag-manager.js');
 const CategoryManager = defined.get('yuvomi-category-manager');
 const TagManager = defined.get('yuvomi-tag-manager');
-const { __test: subscriptions } = await import('../public/pages/subscriptions.js');
+const { __test: subscriptions } = await import('../public/pages/subscriptions/index.ts');
 // The quick-links manager renders with lit-html since Phase 3, P2: lit-html needs a real DOM
 // (TreeWalker, <template>) and does not load on test/mini-dom.js. Its cases here moved to the
 // browser (test:quick-links-browser, test:component-harness) - see each former case below.
@@ -436,8 +437,8 @@ test('Abos: der Verwalten-Dialog gibt seine Sortable-Instanzen beim Schliessen u
   // "sortable: a rebuilt manager frees the instance of the old list ..."), and since P2 it
   // does not load here at all (lit-html needs a real DOM); the source reader
   // stays for the subscriptions page until it moves.
-  for (const [file, name] of [['../public/pages/subscriptions.js', 'metaSortables']]) {
-    const src = readFileSync(new URL(file, import.meta.url), 'utf8');
+  for (const [file, name] of [['subscriptions', 'metaSortables']]) {
+    const src = pageSource(file);
     assert.match(src, new RegExp(`onClose: \\(\\) => ${name}\\.clear\\(\\)`), `${file}: onClose gibt frei`);
     assert.match(src, new RegExp(`${name}\\.clear\\(\\);\\n\\s*(?:for |${name}\\.add)`), `${file}: der Neuaufbau gibt erst frei`);
     assert.doesNotMatch(src, /\bmakeSortable\(/, `${file}: keine Instanz am Merker vorbei`);
