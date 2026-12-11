@@ -46,6 +46,7 @@ const { setPermissions } = await import('../public/permissions.js');
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: page } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 const { CASE_MESSAGES } = await import('../public/utils/friendly-error.js');
+const { markupOf, mountedMarkup, nodesMarkup, litDocument } = await import('./lit-markup.js');
 
 // ---------------------------------------------------------------------------
 // Server
@@ -249,7 +250,8 @@ function opened(subscription, meta = META) {
   const zuvor = { meta: s.meta };
   s.meta = structuredClone(meta);
   let content = '';
-  globalThis.__openModal = (opts) => { content = opts.content; };
+  // The dialog draws with lit-html (Phase 4, 2c): its body is what `mount` draws.
+  globalThis.__openModal = (opts) => { content = mountedMarkup(opts); };
   try {
     page.openSubscriptionModal(subscription);
   } finally {
@@ -259,8 +261,10 @@ function opened(subscription, meta = META) {
   return content;
 }
 const selectBlock = (html, id) => String(html).split(`id="${id}"`)[1]?.split('</select>')[0] ?? '';
-const options = (html, id) => [...selectBlock(html, id).matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)</g)]
-  .map((m) => ({ value: m[1], selected: /selected/.test(m[2]), text: m[3].trim() }));
+// Order-free over the attributes: lit sets bound ones after the static ones, and the test DOM
+// writes an empty one bare (`<option value selected>`).
+const options = (html, id) => [...selectBlock(html, id).matchAll(/<option\b([^>]*)>([^<]*)</g)]
+  .map((m) => ({ value: /\bvalue(?:="([^"]*)")?/.exec(m[1])?.[1] ?? '', selected: /\bselected\b/.test(m[1]), text: m[2].trim() }));
 const selected = (html, id) => options(html, id).find((o) => o.selected)?.value;
 
 test('Seite: Sichtbarkeit im persoenlichen Modus - neu auf geteilt (wie die Buchung), ein Bestand auf seiner Stufe; im geteilten Modus kein Feld', () => {
@@ -341,9 +345,9 @@ test('Seite: Speichern schickt Konto und Sichtbarkeit - und im geteilten Modus k
 });
 
 test('Seite: die Zeile sagt ruhig, dass ein archiviertes Konto ohne Konto bucht - sonst nichts', () => {
-  const stale = page.renderCard(abo({ account_id: 8, account_name: 'Altkonto', account_archived: true }));
+  const stale = markupOf(page.renderCard(abo({ account_id: 8, account_name: 'Altkonto', account_archived: true })));
   assert.ok(stale.includes('subscriptions.accountArchivedMeta'));
-  const fine = page.renderCard(abo({ account_id: 7, account_name: 'Giro', account_archived: false }));
+  const fine = markupOf(page.renderCard(abo({ account_id: 7, account_name: 'Giro', account_archived: false })));
   assert.ok(!fine.includes('subscriptions.accountArchivedMeta'));
 });
 
@@ -356,7 +360,8 @@ test('Seite: das gewaehlte Konto gibt es nicht mehr - der Dialog bleibt offen, d
   const toasts = [];
   const zuvorToast = globalThis.window.yuvomi.showToast;
   globalThis.window.yuvomi.showToast = (text) => { toasts.push(text); return true; };
-  const field = { html: '', removed: false, insertAdjacentHTML(_w, html) { this.html += html; }, remove() { this.removed = true; } };
+  // The new field is drawn after the old one (draw(field, ..., 'afterend'), utils/lit-draw.ts).
+  const field = { html: '', removed: false, ownerDocument: litDocument, after(/** @type {unknown[]} */ ...nodes) { this.html += nodesMarkup(nodes); }, remove() { this.removed = true; } };
   const select = { value: '7', focused: 0, addEventListener() {}, focus() { this.focused += 1; } };
   const els = new Map();
   const panel = {

@@ -4,13 +4,14 @@
  */
 
 import { api } from '/api.js';
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, fieldDefault } from '/utils/lit-draw.ts';
 import { attachOverlay } from '/utils/overlay-history.js';
 import { inertOutside } from '/utils/background-inert.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
-import { setHtml } from '../common.ts';
+import { imageSource, setHtml } from '../common.ts';
 
 /** Ein Treffer der Logo-Suche (`/budget/subscriptions/logo-search`). */
 interface LogoOption {
@@ -23,12 +24,12 @@ interface LogoPickerOverlay extends HTMLElement {
 }
 
 function logoOptionsMarkup(options: LogoOption[]) {
-  return options.length ? options.map((option, index) => `
-    <button class="subscriptions-logo-option" type="button" data-logo-index="${index}" aria-label="${esc(t('subscriptions.useLogo'))}">
-      <img src="${esc(option.logo_data)}" alt="">
-      <span>${esc(t('subscriptions.logoSourceWebsite'))}</span>
+  return options.length ? html`${options.map((option, index) => html`
+    <button class="subscriptions-logo-option" type="button" data-logo-index="${index}" aria-label="${t('subscriptions.useLogo')}">
+      <img ${imageSource(option.logo_data)} alt="">
+      <span>${t('subscriptions.logoSourceWebsite')}</span>
     </button>
-  `).join('') : `<p class="subscriptions-logo-empty">${t('subscriptions.logoSearchEmpty')}</p>`;
+  `)}` : html`<p class="subscriptions-logo-empty">${t('subscriptions.logoSearchEmpty')}</p>`;
 }
 
 export function openLogoPickerModal(panel: HTMLElement, initialQuery: string, onSelect: (logoData: string) => void) {
@@ -37,12 +38,12 @@ export function openLogoPickerModal(panel: HTMLElement, initialQuery: string, on
   const stale = panel.querySelector<LogoPickerOverlay>('.subscriptions-logo-picker-modal');
   stale?._releaseBackground?.();
   stale?.remove();
-  panel.insertAdjacentHTML('beforeend', `
+  draw(panel, html`
     <div class="subscriptions-logo-picker-modal" role="dialog" aria-modal="true" aria-labelledby="subscription-logo-picker-title">
       <div class="subscriptions-logo-picker-panel">
         <div class="subscriptions-logo-picker-head" data-dialog-actions>
           <h3 id="subscription-logo-picker-title">${t('subscriptions.logoSearchTitle')}</h3>
-          <button class="btn btn--secondary btn--icon" type="button" id="subscription-logo-picker-close" aria-label="${esc(t('common.close'))}">
+          <button class="btn btn--secondary btn--icon" type="button" id="subscription-logo-picker-close" aria-label="${t('common.close')}">
             <i data-lucide="x" aria-hidden="true"></i>
           </button>
         </div>
@@ -50,7 +51,7 @@ export function openLogoPickerModal(panel: HTMLElement, initialQuery: string, on
           <label class="form-label" for="subscription-logo-search-input">${t('subscriptions.logoSearchLabel')}</label>
           <div class="subscriptions-logo-search" data-dialog-actions>
             <input class="form-input" id="subscription-logo-search-input" inputmode="url"
-                   placeholder="${esc(t('subscriptions.logoSearchPlaceholder'))}" value="${esc(initialQuery || '')}">
+                   placeholder="${t('subscriptions.logoSearchPlaceholder')}" ${fieldDefault(initialQuery || '')}>
             <button class="btn btn--primary" type="submit">
               <i data-lucide="search" aria-hidden="true"></i>${t('subscriptions.searchLogo')}
             </button>
@@ -61,7 +62,7 @@ export function openLogoPickerModal(panel: HTMLElement, initialQuery: string, on
         </div>
       </div>
     </div>
-  `);
+  `, 'beforeend');
   const overlay = panel.querySelector<LogoPickerOverlay>('.subscriptions-logo-picker-modal')!;
   // Das Abo-Formular darunter ist gesperrt, solange der Picker offen ist
   // (utils/background-inert.js); freigegeben VOR der Fokus-Rueckgabe.
@@ -86,7 +87,7 @@ export function openLogoPickerModal(panel: HTMLElement, initialQuery: string, on
     if (!query) return;
     const button = overlay.querySelector<HTMLButtonElement>('[type="submit"]')!;
     button.disabled = true;
-    setHtml(results, `<p class="subscriptions-logo-empty">${t('subscriptions.logoSearching')}</p>`);
+    setHtml(results, html`<p class="subscriptions-logo-empty">${t('subscriptions.logoSearching')}</p>`);
     try {
       const response = await api.post('/budget/subscriptions/logo-search', { query });
       options = response.data?.options || [];
@@ -94,7 +95,7 @@ export function openLogoPickerModal(panel: HTMLElement, initialQuery: string, on
     } catch (err) {
       const message = errorSentence(err, 'subscriptions.logoSearchError');
       options = [];
-      setHtml(results, `<p class="subscriptions-logo-empty">${esc(message)}</p>`);
+      setHtml(results, html`<p class="subscriptions-logo-empty">${message}</p>`);
       showToast(message, 'danger');
     } finally {
       button.disabled = false;

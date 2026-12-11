@@ -9,8 +9,9 @@
  * higher one through `subsHooks` (state.ts), which this entry installs.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { mountLoadError } from '/utils/empty-state.js';
 import { renderPageSearch } from '/utils/page-search.js';
@@ -47,7 +48,7 @@ export async function render(target: HTMLElement, { user }: { user?: Subscriptio
   // 720px angenommen und den Sprung zu den Diagrammen darunter erzeugt - als
   // Budget-Reiter wie als Gast-Route. Zielmodus ist `dashboard`, sobald
   // Werkzeugzeile, Raster und Liste dasselbe Mass lesen.
-  setHtml(subsState.container!, `
+  setHtml(subsState.container!, html`
     <div class="subscriptions-page app-page app-page--full" data-composition="full" aria-busy="true">
       <!-- EINE WERKZEUGZEILE STATT VIER SELECTS (Critique 2026-09-25, P2).
            Hier standen Suche, vier beschriftete Selects, Zuruecksetzen und zwei
@@ -71,7 +72,7 @@ export async function render(target: HTMLElement, { user }: { user?: Subscriptio
            Liste, waehrend "Transaktionen" und "Kategorie-Budgets" nebenan
            ueber ihrem Traeger stehen. Jetzt h2.u-section-title mit den
            Werkzeugen rechts, darunter der Zeilentraeger (.row-carrier). -->
-      <div class="subscriptions-summary" id="subscriptions-summary">${/* Der Kennzahl-Slot steht ab dem ersten Bild in seiner Form (R22, D4). */ ''}${metricGlanceSkeletonHtml({ lead: true, controls: false, flows: 2, everywhere: true })}
+      <div class="subscriptions-summary" id="subscriptions-summary">${/* Der Kennzahl-Slot steht ab dem ersten Bild in seiner Form (R22, D4). */ nothing}${foreign(metricGlanceSkeletonHtml({ lead: true, controls: false, flows: 2, everywhere: true }))}
       </div>
       <section class="subscriptions-list-section" aria-labelledby="subscriptions-list-title">
         <div class="subscriptions-section-head section-toolbar">
@@ -80,15 +81,15 @@ export async function render(target: HTMLElement, { user }: { user?: Subscriptio
             <span class="list-group__count" id="subscriptions-list-count"></span>
           </div>
           <span class="subscriptions-rates-slot" id="subscriptions-rates-slot"></span>
-          ${renderPageSearch({
+          ${foreign(renderPageSearch({
     id: 'subscriptions-search',
     label: t('subscriptions.searchLabel'),
     placeholder: t('subscriptions.searchPlaceholder'),
     value: state.query,
     clearLabel: t('common.searchClear'),
     className: 'subscriptions-search',
-  })}
-          <button type="button" class="btn btn--secondary subscriptions-filter-btn" id="subscriptions-filters" aria-haspopup="dialog" aria-label="${esc(t('subscriptions.filters'))}">
+  }))}
+          <button type="button" class="btn btn--secondary subscriptions-filter-btn" id="subscriptions-filters" aria-haspopup="dialog" aria-label="${t('subscriptions.filters')}">
             <i data-lucide="sliders-horizontal" class="icon-md" aria-hidden="true"></i>
             <span class="subscriptions-filter-btn__label">${t('subscriptions.filters')}</span>
             <span class="subscriptions-filter-btn__count" aria-hidden="true" hidden></span>
@@ -96,7 +97,7 @@ export async function render(target: HTMLElement, { user }: { user?: Subscriptio
           ${toolsMenuHtml()}
         </div>
         <div class="subscriptions-active-filters" id="subscriptions-active-filters" role="group" aria-label="${t('subscriptions.activeFiltersLabel')}" hidden></div>
-        <div id="subscriptions-content">${renderSkeletonList({ rows: 5, lines: 2 })}</div>
+        <div id="subscriptions-content">${foreign(renderSkeletonList({ rows: 5, lines: 2 }))}</div>
       </section>
       <div id="subscriptions-analytics"></div>
     </div>

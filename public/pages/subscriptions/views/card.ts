@@ -3,15 +3,16 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
 import { dateText } from '/utils/date-format.js';
 import { wireSwipeRows } from '/utils/swipe-row.js';
 import { rowActionHtml, rowMenuHtml } from '/utils/row-action.js';
 import { state } from '../state.ts';
 import type { Subscription } from '../types.ts';
-import { SUBSCRIPTION_COLOR_DEFAULT, money, readOnly, rowCategoryLabel } from '../common.ts';
+import { SUBSCRIPTION_COLOR_DEFAULT, imageSource, money, readOnly, rowCategoryLabel } from '../common.ts';
 import { cycleLabel, daysUntil, dueLabel, endInfoLabel, isCompleted, reminderDiffers, statusMeta } from '../dates.ts';
 import { activeFilters, hasActiveFilters } from '../filters.ts';
 import { deleteSubscription, renewSubscription } from '../actions.ts';
@@ -58,57 +59,57 @@ export function renderCard(subscription: Subscription) {
   const completed = isCompleted(subscription);
   const overdue = !completed && daysUntil(subscription.next_payment_date) < 0;
   const canRenew = !ro && !completed;
-  return `
+  return html`
     <div class="swipe-row${ro ? ' swipe-row--static' : ''}" data-swipe-id="${subscription.id}">
-      ${canRenew ? `<div class="swipe-reveal swipe-reveal--done swipe-reveal--leading" aria-hidden="true">
+      ${canRenew ? html`<div class="swipe-reveal swipe-reveal--done swipe-reveal--leading" aria-hidden="true">
         <i data-lucide="calendar-check" class="icon-md"></i>
         <span>${t('subscriptions.markRenewed')}</span>
-      </div>` : ''}
-      ${ro ? '' : `<div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">
+      </div>` : nothing}
+      ${ro ? nothing : html`<div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">
         <i data-lucide="trash-2" class="icon-md"></i>
         <span>${t('common.delete')}</span>
       </div>`}
     <article class="subscription-card ${status.cardClass}"
-             data-id="${subscription.id}" style="--subscription-color:${esc(brandColor)}">
+             data-id="${subscription.id}" style="--subscription-color:${brandColor}">
       <button type="button" class="subscription-card__main list-row__main--interactive"
               data-action="view">
         <span class="subscription-card__brand budget-tile">
           ${subscription.logo_data
-            ? `<img src="${esc(subscription.logo_data)}" alt="">`
-            : `<span>${esc(subscription.name.slice(0, 2).toUpperCase())}</span>`}
+            ? html`<img ${imageSource(subscription.logo_data)} alt="">`
+            : html`<span>${subscription.name.slice(0, 2).toUpperCase()}</span>`}
         </span>
         <span class="subscription-card__body">
           <span class="subscription-card__title-row">
-            <span class="subscription-card__name">${esc(subscription.name)}</span>
-            <span class="subscription-card__desc">${esc(subscription.description || rowCategoryLabel(subscription))}</span>
-            ${status.badgeClass === 'subscription-status--active' ? '' : `<span class="subscription-status ${status.badgeClass}">${status.label}</span>`}
+            <span class="subscription-card__name">${subscription.name}</span>
+            <span class="subscription-card__desc">${subscription.description || rowCategoryLabel(subscription)}</span>
+            ${status.badgeClass === 'subscription-status--active' ? nothing : html`<span class="subscription-status ${status.badgeClass}">${status.label}</span>`}
           </span>
           <span class="subscription-card__meta">
             ${/* SCHMAL STEHT DIE BESCHREIBUNG IN DER META-ZEILE (R19, Critique
                  2026-10-16): hinter dem Namen blieben ihr bei 390px 40-60px
                  ("Lind...", "Bis zu 6 Ko..."), der Name selbst kuerzte mit
                  ("Microsoft 365 Fa..."). Immer genau eine der beiden Fassungen
-                 (subscriptions.css), wie beim Turnus. */ ''}
-            <span class="subscription-card__meta-desc">${esc(subscription.description || rowCategoryLabel(subscription))}</span>
-            ${completed ? '' : `<span class="subscription-card__due${overdue ? ' subscription-card__due--overdue' : ''}"><i data-lucide="${overdue ? 'triangle-alert' : 'calendar-clock'}" aria-hidden="true"></i><span>${esc(dateText(subscription.next_payment_date))} ·</span> <span>${dueLabel(subscription)}</span></span>`}
+                 (subscriptions.css), wie beim Turnus. */ nothing}
+            <span class="subscription-card__meta-desc">${subscription.description || rowCategoryLabel(subscription)}</span>
+            ${completed ? nothing : html`<span class="subscription-card__due${overdue ? ' subscription-card__due--overdue' : ''}"><i data-lucide="${overdue ? 'triangle-alert' : 'calendar-clock'}" aria-hidden="true"></i><span>${dateText(subscription.next_payment_date)} ·</span> <span>${dueLabel(subscription)}</span></span>`}
             <span class="subscription-card__meta-cycle">${cycleLabel(subscription)}</span>
             ${/* DIE METAZEILE SAGT, WAS DIESES ABO UNTERSCHEIDET (Critique R24
                  G4-Budget-P3-2): Zahlart und "3 Tage vorher" standen in JEDER
                  Zeile - fuenf Angaben, zwei davon ueberall gleich. Die Zahlart
                  steht im Leseblatt; die Erinnerung nur, wo sie vom Standard
-                 (3 Tage) abweicht oder aus ist. */ ''}
-            ${completed || !reminderDiffers(subscription) ? '' : `<span class="subscription-card__meta-extra"><i data-lucide="${subscription.reminder_enabled === false ? 'bell-off' : 'bell'}" aria-hidden="true"></i>${subscription.reminder_enabled === false ? t('subscriptions.noReminder') : t('subscriptions.reminderMeta', { count: subscription.reminder_days })}</span>`}
-            ${endInfo ? `<span><i data-lucide="${endInfo.icon}" aria-hidden="true"></i>${esc(endInfo.text)}</span>` : ''}
+                 (3 Tage) abweicht oder aus ist. */ nothing}
+            ${completed || !reminderDiffers(subscription) ? nothing : html`<span class="subscription-card__meta-extra"><i data-lucide="${subscription.reminder_enabled === false ? 'bell-off' : 'bell'}" aria-hidden="true"></i>${subscription.reminder_enabled === false ? t('subscriptions.noReminder') : t('subscriptions.reminderMeta', { count: subscription.reminder_days })}</span>`}
+            ${endInfo ? html`<span><i data-lucide="${endInfo.icon}" aria-hidden="true"></i>${endInfo.text}</span>` : nothing}
             ${/* RUHIG, ABER AUCH AM TELEFON (Entscheidung zu #1277): das Konto
                  ist archiviert, das Abo bucht ohne Konto. Eine Metaangabe wie
                  die anderen, kein Warnton - nichts ist kaputt, es fehlt nur
-                 die Zuordnung, bis jemand ein anderes Konto waehlt. */ ''}
-            ${subscription.account_archived && !completed ? `<span class="subscription-card__meta-account"><i data-lucide="archive" aria-hidden="true"></i>${esc(t('subscriptions.accountArchivedMeta', { name: subscription.account_name || '' }))}</span>` : ''}
+                 die Zuordnung, bis jemand ein anderes Konto waehlt. */ nothing}
+            ${subscription.account_archived && !completed ? html`<span class="subscription-card__meta-account"><i data-lucide="archive" aria-hidden="true"></i>${t('subscriptions.accountArchivedMeta', { name: subscription.account_name || '' })}</span>` : nothing}
           </span>
         </span>
         <span class="subscription-card__cost">
           <strong>${money(subscription.amount, subscription.currency)}</strong>
-          ${converted ? `<span>${converted}</span>` : ''}
+          ${converted ? html`<span>${converted}</span>` : nothing}
           <span class="subscription-card__cost-cycle">${cycleLabel(subscription)}</span>
         </span>
       </button>
@@ -117,10 +118,10 @@ export function renderCard(subscription: Subscription) {
            Kalenderhaken und am Finger ein Wisch-Chevron - Loeschen gab es nur
            per Geste und im Dialog. Der Mehr-Knopf traegt Verlaengern und
            Loeschen sichtbar auf jedem Geraet; der Haken bleibt am Zeiger die
-           EINE Handlung davor, am Finger ist er das Wischen zum Zeilenanfang. */ ''}
-      ${ro ? '' : `<div class="row-actions subscription-card__actions">
-        ${canRenew ? rowActionHtml({ icon: 'calendar-check', action: 'renew', label: t('subscriptions.markRenewedNamed', { name: subscription.name }) }) : ''}
-        ${rowMenuHtml({
+           EINE Handlung davor, am Finger ist er das Wischen zum Zeilenanfang. */ nothing}
+      ${ro ? nothing : html`<div class="row-actions subscription-card__actions">
+        ${canRenew ? foreign(rowActionHtml({ icon: 'calendar-check', action: 'renew', label: t('subscriptions.markRenewedNamed', { name: subscription.name }) })) : nothing}
+        ${foreign(rowMenuHtml({
           id: `subscription-menu-${subscription.id}`,
           label: t('common.moreActionsNamed', { name: subscription.name }),
           className: 'row-action--slim',
@@ -129,7 +130,7 @@ export function renderCard(subscription: Subscription) {
             canRenew ? { action: 'renew', icon: 'calendar-check', label: t('subscriptions.markRenewed') } : null,
             { action: 'delete', icon: 'trash-2', label: t('common.delete'), danger: true },
           ],
-        })}
+        }))}
       </div>`}
     </article>
     </div>
@@ -193,20 +194,20 @@ export function renderEmpty() {
   // Filter als Chips, "Suche zuruecksetzen" nimmt beides zurueck - dieselbe
   // Form wie in Budget, Kontakten und Notizen statt eines eigenen "Filter"-Satzes.
   if (hasActiveFilters()) {
-    return searchEmptyHTML({
+    return html`${foreign(searchEmptyHTML({
       query: state.query,
       filters: activeFilters().map((filter) => filter.value),
       resetAttrs: { id: 'subscriptions-empty-reset' },
-    });
+    }))}`;
   }
   // Bei `budget: read` bleibt nur der Titel: Beschreibung und CTA sind die
   // Aufforderung zum Anlegen. Der Filter-Leerzustand oben bleibt ganz - sein
   // Weg zurueck ist ein Filter, kein Schreibweg.
   const ro = readOnly();
-  return emptyStateHTML({
+  return html`${foreign(emptyStateHTML({
     icon: 'repeat-2',
     title: t('subscriptions.emptyTitle'),
     description: ro ? '' : t('subscriptions.emptyDescription'),
     action: ro ? null : { label: t('subscriptions.add'), attrs: { id: 'subscriptions-empty-add' } },
-  });
+  }))}`;
 }

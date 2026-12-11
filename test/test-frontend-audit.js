@@ -10194,9 +10194,10 @@ test('Budget places Subscriptions between Budget and Loans with secure rendering
 
   assert.ok(budgetTab >= 0 && subscriptionsTab > budgetTab && loansTab > subscriptionsTab);
   assert.match(budget, /renderSubscriptions/);
-  assert.doesNotMatch(subscriptions, /\.innerHTML\s*=/);
-  assert.match(subscriptions, /replaceChildren\(\)/);
-  assert.match(subscriptions, /insertAdjacentHTML\(/);
+  assert.doesNotMatch(subscriptions, /\.innerHTML\s*=|insertAdjacentHTML\(|\besc\(/);
+  // Since PR 2 the page draws with lit-html: fresh nodes through draw() (utils/lit-draw.ts).
+  assert.match(subscriptions, /import \{ ElementAttributes, draw \} from '\/utils\/lit-draw\.ts';/);
+  assert.match(subscriptions, /\bdraw\(element, markup\);/);
 });
 
 test('search fields keep visible labels after users enter a query', () => {
@@ -21442,8 +21443,9 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   }
   assert.equal((read('../public/pages/budget.js').match(/t\('budget\.dateLabel'\)\}\$\{REQUIRED_MARK\}/g) ?? []).length, 2);
   mit('budget.js', /<span id="lm-borrower-label">[\s\S]{0,120}<\/span>\$\{REQUIRED_MARK\}<\/label>/);
+  // Die Abos zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   for (const key of ['nameLabel', 'amountLabel', 'nextPaymentLabel']) {
-    mit('subscriptions.js', new RegExp(`t\\('subscriptions\\.${key}'\\)\\}\\$\\{REQUIRED_MARK\\}`));
+    mit('subscriptions.js', new RegExp(`t\\('subscriptions\\.${key}'\\)\\}\\$\\{foreign\\(REQUIRED_MARK\\)\\}`));
   }
   // Seit R24 ist die Waehrung die Wahl im Suffix des Betrags (amountFieldHtml)
   // - eine Wahl ohne leere Option, also ohne eigenen Stern.

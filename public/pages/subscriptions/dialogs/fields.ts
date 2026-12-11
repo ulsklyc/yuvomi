@@ -3,8 +3,10 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { getLocale, t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { draw, fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { isImeComposing } from '/utils/ux.js';
 import { CURRENCY_CODES } from '/shared/currency-codes.js';
 import { familyColorOptions } from '/utils/color-picker.js';
@@ -53,21 +55,21 @@ export function comboboxMarkup({ id, label, items, value = '', placeholder, requ
   required?: boolean;
 }) {
   const selected = items.find((item) => String(item.value) === String(value));
-  return `
+  return html`
     <div class="form-group subscriptions-combobox" data-combobox="${id}">
-      <label class="form-label" for="${id}-search">${label}${required ? REQUIRED_MARK : ''}</label>
+      <label class="form-label" for="${id}-search">${label}${required ? foreign(REQUIRED_MARK) : nothing}</label>
       <div class="subscriptions-combobox__control">
         <i data-lucide="search" aria-hidden="true"></i>
         <input class="form-input" id="${id}-search" type="text" role="combobox"
                aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-options"
-               autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(selected?.label || '')}">
-        <input id="${id}" type="hidden" value="${esc(selected?.value ?? '')}">
+               autocomplete="off" placeholder="${placeholder}" ${fieldDefault(selected?.label || '')}>
+        <input id="${id}" type="hidden" ${fieldDefault(String(selected?.value ?? ''))}>
       </div>
       <div class="subscriptions-combobox__options" id="${id}-options" role="listbox" hidden>
-        ${items.map((item) => `
-          <button type="button" role="option" data-value="${esc(item.value)}"
-                  aria-selected="${String(item.value) === String(value)}">${esc(item.label)}</button>
-        `).join('')}
+        ${items.map((item) => html`
+          <button type="button" role="option" data-value="${item.value}"
+                  aria-selected="${String(item.value) === String(value)}">${item.label}</button>
+        `)}
       </div>
     </div>
   `;
@@ -213,7 +215,7 @@ export async function offerCurrentMeta(panel: HTMLElement, id: string, reason: s
   if (!isCurrentOwner(owner)) return;
   const root = panel.querySelector<HTMLElement>(`[data-combobox="${id}"]`);
   if (!root) return;
-  root.insertAdjacentHTML('afterend', metaComboboxMarkup(id, '', { without: goneId }));
+  draw(root, metaComboboxMarkup(id, '', { without: goneId }), 'afterend');
   root.remove();
   wireCombobox(panel, id);
   panel.querySelector<HTMLElement>(`#${id}-search`)?.focus();
@@ -228,24 +230,23 @@ export async function offerCurrentMeta(panel: HTMLElement, id: string, reason: s
  */
 export function accountFieldHtml(subscription: Subscription | null) {
   const accounts = state.meta.accounts ?? [];
-  if (!accounts.length) return '';
+  if (!accounts.length) return nothing;
   const current = subscription?.account_id ?? null;
   const options = accounts
     .filter((account) => !account.archived || account.id === current)
-    .map((account) => `<option value="${account.id}"${account.id === current ? ' selected' : ''}${account.archived ? ' data-archived="true"' : ''}>${esc(account.archived
+    .map((account) => html`<option value="${account.id}" ?selected=${account.id === current} data-archived=${account.archived ? 'true' : nothing}>${account.archived
       ? t('subscriptions.accountArchivedOption', { name: account.name })
-      : account.name)}</option>`)
-    .join('');
+      : account.name}</option>`);
   const archived = accounts.some((account) => account.id === current && account.archived);
-  return `
+  return html`
         <div class="form-group" data-subscription-account-field>
           <label class="form-label" for="subscription-account-id">${t('budget.accountLabel')}</label>
           <select class="form-input" id="subscription-account-id"
                   aria-describedby="subscription-account-id-hint subscription-account-id-archived">
-            <option value=""${current === null ? ' selected' : ''}>${t('budget.noAccount')}</option>${options}
+            <option value="" ?selected=${current === null}>${t('budget.noAccount')}</option>${options}
           </select>
           <p class="form-hint" id="subscription-account-id-hint">${t('subscriptions.accountHint')}</p>
-          <p class="form-hint" id="subscription-account-id-archived"${archived ? '' : ' hidden'}>${t('subscriptions.accountArchivedHint')}</p>
+          <p class="form-hint" id="subscription-account-id-archived" ?hidden=${!archived}>${t('subscriptions.accountArchivedHint')}</p>
         </div>`;
 }
 
@@ -266,13 +267,13 @@ export function wireAccountField(panel: HTMLElement) {
  * eine neue Buchung; die Buchungen des Abos folgen seiner Stufe.
  */
 export function visibilityFieldHtml(subscription: Subscription | null) {
-  if (state.meta.budget_mode !== 'personal') return '';
+  if (state.meta.budget_mode !== 'personal') return nothing;
   const level = subscription?.visibility === 'private' ? 'private' : 'shared';
-  return `
+  return html`
         <div class="form-group">
           <label class="form-label" for="subscription-visibility">${t('budget.visibilityLabel')}</label>
           <select class="form-input" id="subscription-visibility" aria-describedby="subscription-visibility-hint">
-            ${['private', 'shared'].map((option) => `<option value="${option}"${option === level ? ' selected' : ''}>${t(`budget.visibility_${option}`)}</option>`).join('')}
+            ${['private', 'shared'].map((option) => html`<option value="${option}" ?selected=${option === level}>${t(`budget.visibility_${option}`)}</option>`)}
           </select>
           <p class="form-hint" id="subscription-visibility-hint">${t(`subscriptions.visibilityHint_${level}`)}</p>
         </div>`;
@@ -291,7 +292,7 @@ export async function offerCurrentAccounts(panel: HTMLElement, owner: PageOwner)
   const field = panel.querySelector<HTMLElement>('[data-subscription-account-field]');
   if (!field) return;
   state.meta.accounts = (state.meta.accounts ?? []).filter((account) => account.id !== goneId);
-  field.insertAdjacentHTML('afterend', accountFieldHtml(null));
+  draw(field, accountFieldHtml(null), 'afterend');
   field.remove();
   wireAccountField(panel);
   panel.querySelector<HTMLSelectElement>('#subscription-account-id')?.focus();

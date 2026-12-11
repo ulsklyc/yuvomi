@@ -3,8 +3,9 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
 import { percentText } from '/utils/date-format.js';
 import { metricGlanceHtml } from '/utils/metric-glance.js';
 import { state, subsState } from '../state.ts';
@@ -61,15 +62,15 @@ export function renderSummary() {
     ? { label: t(isOverBudget ? 'subscriptions.overBudget' : 'subscriptions.remainingBudget'),
       amount: money(Math.abs(summary.remaining_budget!)), tone: isOverBudget ? 'negative' : '' }
     : null;
-  return `
-    ${metricGlanceHtml({
+  return html`
+    ${foreign(metricGlanceHtml({
     label: t('subscriptions.monthlyCost'),
     value: money(used),
     lead: true,
     everywhere: true,
     // metricGlanceHtml filtert leere Nebenwerte selbst (flows.filter(Boolean)); ihr JSDoc nennt null nicht.
     flows: [budgetFlow, { label: t('subscriptions.yearlyProjection'), amount: money(used * 12) }] as { label: string; amount?: string; tone?: string }[],
-  })}
+  }))}
   `;
 }
 
@@ -84,9 +85,9 @@ export function renderSummary() {
 export function renderOverBudgetNote() {
   const summary = state.summary;
   const budget = Number(summary?.monthly_budget || 0);
-  if (!(budget > 0) || !(summary!.remaining_budget! < 0)) return '';
+  if (!(budget > 0) || !(summary!.remaining_budget! < 0)) return nothing;
   const realPercentage = Math.round((Number(summary!.monthly_total || 0) / budget) * 100);
-  return `<p class="subscriptions-over-budget">${esc(percentText(realPercentage))} ${t('subscriptions.budgetUsed')} <button type="button" class="subscriptions-over-budget-action" id="subscriptions-over-budget-action">${t('subscriptions.overBudgetAction')}</button></p>`;
+  return html`<p class="subscriptions-over-budget">${percentText(realPercentage)} ${t('subscriptions.budgetUsed')} <button type="button" class="subscriptions-over-budget-action" id="subscriptions-over-budget-action">${t('subscriptions.overBudgetAction')}</button></p>`;
 }
 
 /** „Teuerste zuerst": sortiert die Liste und bringt ihren Kopf in den Blick. */

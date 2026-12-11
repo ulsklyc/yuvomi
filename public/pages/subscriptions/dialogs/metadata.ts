@@ -5,14 +5,16 @@
 
 import { api } from '/api.js';
 import { closeModal, confirmOverModal, openModal, refocusAfterRender, beginModalOpen } from '/components/modal.js';
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
+import { foreign } from '/utils/lit-draw.ts';
 import { isImeComposing } from '/utils/ux.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { isAlreadyDeleted } from '/utils/friendly-error.js';
 import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.js';
 import { showToast } from '/utils/toast-show.js';
 import { state, subsState, pageOwner, isCurrentOwner } from '../state.ts';
-import { SUBSCRIPTION_COLOR_DEFAULT, categoryLabel, paymentMethodLabel, readOnly } from '../common.ts';
+import { SUBSCRIPTION_COLOR_DEFAULT, categoryLabel, dialogBody, paymentMethodLabel, readOnly } from '../common.ts';
 import { reload } from '../data.ts';
 import { errorText, resetGoneFilter } from '../errors.ts';
 import { subscriptionColorOptions } from './fields.ts';
@@ -20,7 +22,7 @@ import { metaSortables, metadataRows, moveMetaRow, persistMetaOrder, restoreMeta
 
 export function openMetadataModal() {
   if (readOnly()) return;
-  const content = `
+  const content = html`
     <div class="subscriptions-metadata">
       <section>
         <h3>${t('subscriptions.categoriesTitle')}</h3>
@@ -28,7 +30,7 @@ export function openMetadataModal() {
         <div class="subscriptions-metadata-add">
           <input class="form-input" id="subscription-new-category" placeholder="${t('subscriptions.newCategoryPlaceholder')}">
           <button class="btn btn--primary" id="subscription-add-category">${t('common.add')}</button>
-          ${colorPickerHtml({ id: 'subscription-new-category-color', value: SUBSCRIPTION_COLOR_DEFAULT, label: t('subscriptions.brandColorLabel'), options: subscriptionColorOptions(), className: 'subscriptions-metadata-add__color' })}
+          ${foreign(colorPickerHtml({ id: 'subscription-new-category-color', value: SUBSCRIPTION_COLOR_DEFAULT, label: t('subscriptions.brandColorLabel'), options: subscriptionColorOptions(), className: 'subscriptions-metadata-add__color' }))}
         </div>
       </section>
       <section>
@@ -46,7 +48,7 @@ export function openMetadataModal() {
   `;
   openModal({
     title: t('subscriptions.manageMetadata'),
-    content,
+    mount: dialogBody(content),
     size: 'xl',
     onClose: () => metaSortables.clear(),
     onSave(panel: HTMLElement) {

@@ -8,7 +8,7 @@
  */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
@@ -2329,7 +2329,8 @@ test('Abo-Filter tragen sichtbare Labels und lassen sich zurücksetzen', () => {
   // Leere Liste durch Filter ist ein anderer Zustand als "noch keine Abos" -
   // seit R23 der geteilte Leerzustand der Suche mit Begriff und Filtern als Chips.
   const leer = withoutComments(subscriptions).match(/function renderEmpty\(\)[\s\S]*?\n\}/)?.[0] ?? '';
-  assert.match(leer, /if \(hasActiveFilters\(\)\) \{\s*return searchEmptyHTML\(\{\s*query: state\.query,\s*filters: activeFilters\(\)/);
+  // Seit PR 2 (lit-html) geht der geteilte Leerzustand als fremdes Markup in die Vorlage.
+  assert.match(leer, /if \(hasActiveFilters\(\)\) \{\s*return html`\$\{foreign\(searchEmptyHTML\(\{\s*query: state\.query,\s*filters: activeFilters\(\)/);
 });
 
 // --------------------------------------------------------
@@ -3346,7 +3347,7 @@ test('R19: eine Ratenzeile nennt den Partner, die Meta-Zeile Datum und Rate', ()
 
 test('R19: die Abo-Beschreibung steht schmal in der Metazeile, der Plan kappt keinen Kategorienamen', async () => {
   const src = pageSource('subscriptions');
-  assert.match(src, /<span class="subscription-card__meta-desc">\$\{esc\(subscription\.description \|\| rowCategoryLabel\(subscription\)\)\}<\/span>/);
+  assert.match(src, /<span class="subscription-card__meta-desc">\$\{subscription\.description \|\| rowCategoryLabel\(subscription\)\}<\/span>/);
   const narrow = [...eachRule(subscriptionsCss)].filter((r) => r.at.some((a) => /subscriptions-list \(max-width:\s*559px\)/.test(a)));
   assert.ok(narrow.some((r) => r.selector.trim() === '.subscription-card__title-row > .subscription-card__desc' && /display:\s*none/.test(r.body)),
     'schmal weicht die Beschreibung aus der Titelzeile');
@@ -3387,11 +3388,11 @@ test('Abo-Zeile: Metaangaben brechen um statt unter den Betrag zu laufen', async
 
   // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
   const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
-  const html = abos.renderCard({
+  const html = markupOf(abos.renderCard({
     id: 7, name: 'Streaming', description: '', status: 'active', enabled: 1, amount: 39, currency: 'EUR',
     monthly_base: 39, next_payment_date: '2020-01-01', billing_cycle: 'monthly', cycle_interval: 1,
     reminder_days: 3, end_type: 'never',
-  });
+  }));
   // Inhalt des Faelligkeits-Elements ueber die Verschachtelung, nicht bis zum ersten `</span>`.
   const open = '<span class="subscription-card__due subscription-card__due--overdue">';
   const start = html.indexOf(open);
@@ -3433,7 +3434,7 @@ test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async ()
   const active = sub({ status: 'active', enabled: true, completed_at: null, occurrence_count: 3, occurrences_remaining: 2 });
   const nextRow = (/** @type {any} */ s) => abos.subscriptionReadSections(s).find((/** @type {any} */ row) => row.label === 'subscriptions.detailNextPaymentLabel');
 
-  const doneCard = abos.renderCard(completed);
+  const doneCard = markupOf(abos.renderCard(completed));
   assert.doesNotMatch(doneCard, /subscription-card__due/, 'abgeschlossen: keine Faelligkeit auf der Karte');
   assert.doesNotMatch(doneCard, /subscriptions\.dueInDays/, 'abgeschlossen: kein „in N Tagen"');
   assert.match(doneCard, /subscriptions\.completedOn/, 'die Ende-Zeile sagt, wann es endete');
@@ -3449,15 +3450,15 @@ test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async ()
   assert.match(doneCard, /swipe-reveal--delete/, 'Loeschen per Geste bleibt');
   assert.equal(reminderRow(completed).value, '', 'abgeschlossen: die Leseansicht laesst die Erinnerung weg');
 
-  const liveCard = abos.renderCard(active);
+  const liveCard = markupOf(abos.renderCard(active));
   assert.match(liveCard, /data-action="renew"/, 'laufend: der Bezahlt-Knopf bleibt');
   assert.match(liveCard, /swipe-reveal--done/, 'laufend: das Bezahlt-Panel bleibt');
   // Seit R24 (G4-Budget-P3-2) steht die Erinnerung nur in der Zeile, wenn sie
   // vom Standard (3 Tage) abweicht; das Leseblatt nennt sie immer.
   assert.equal(active.reminder_days ?? 3, 3);
   assert.doesNotMatch(liveCard, /subscriptions\.reminderMeta/, 'laufend mit Standard-Erinnerung: kein Chip in jeder Zeile');
-  assert.match(abos.renderCard({ ...active, reminder_days: 7 }), /subscriptions\.reminderMeta/, 'eine abweichende Frist steht in der Zeile');
-  assert.match(abos.renderCard({ ...active, reminder_enabled: false }), /subscriptions\.noReminder/, 'eine ausgeschaltete ebenso');
+  assert.match(markupOf(abos.renderCard({ ...active, reminder_days: 7 })), /subscriptions\.reminderMeta/, 'eine abweichende Frist steht in der Zeile');
+  assert.match(markupOf(abos.renderCard({ ...active, reminder_enabled: false })), /subscriptions\.noReminder/, 'eine ausgeschaltete ebenso');
   assert.notEqual(reminderRow(active).value, '', 'laufend: die Leseansicht nennt die Erinnerung');
   assert.match(liveCard, /subscription-card__due/, 'laufend: die Faelligkeit bleibt');
   // 2099 ist weiter als ein Monat: die grobe Stufe statt "in N Tagen" (R23 S11).
@@ -3473,7 +3474,8 @@ test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async ()
     let letzte = null;
     globalThis.__openModal = (o) => { letzte = o; };
     try { abos.openSubscriptionModal(s); } finally { globalThis.__openModal = vorher; }
-    return letzte?.content ?? '';
+    // Der Dialog zeichnet mit lit-html (`mount`, PR 2).
+    return letzte ? mountedMarkup(letzte) : '';
   };
   const field = (html) => html.slice(html.indexOf('id="subscription-next-date"'), html.indexOf('id="subscription-reminder"'));
   const doneField = field(dialog(completed));
@@ -4156,7 +4158,7 @@ test('Abos, Darlehen, Aufteilung: EINE Glance-Zeile (R14 P1); Abos und Darlehen 
   const abosVorher = abosGlance.state.summary;
   abosGlance.state.summary = { active_count: 2, monthly_total: 40, monthly_budget: 100, remaining_budget: 60, base_currency: 'EUR' };
   let abos;
-  try { abos = abosGlance.renderSummary(); } finally { abosGlance.state.summary = abosVorher; }
+  try { abos = markupOf(abosGlance.renderSummary()); } finally { abosGlance.state.summary = abosVorher; }
   assert.match(abos, /class="row-carrier budget-glance budget-glance--lead budget-glance--everywhere"/, 'Abos: die Kurzzeile in jeder Breite');
   assert.doesNotMatch(abos, /class="metric-grid|metric-card|aria-controls/, 'Abos: keine Karten, nichts aufzuklappen');
   assert.match(abos, /budget-glance__label">subscriptions\.monthlyCost</, 'Leitwert sind die Monatskosten');
@@ -4203,18 +4205,18 @@ test('R24 E2: die Abo-Kennzahl ist EINE Zeile - Monatskosten, Budgetstand (nur m
   const vorher = abosGlance.state.summary;
   try {
     abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 0, remaining_budget: 0, base_currency: 'EUR' };
-    const ohne = abosGlance.renderSummary();
+    const ohne = markupOf(abosGlance.renderSummary());
     assert.doesNotMatch(ohne, /subscriptions\.remainingBudget|subscriptions\.overBudget/, 'ohne Budget kein Budgetstand und keine "0"');
     assert.match(ohne, /budget-glance__flow">subscriptions\.yearlyProjection <span class="budget-glance__amount">/, 'die Jahresprognose steht daneben');
     assert.doesNotMatch(ohne, /role="progressbar"|metric-card/);
 
     abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 50, remaining_budget: 37.01, base_currency: 'EUR' };
-    const mit = abosGlance.renderSummary();
+    const mit = markupOf(abosGlance.renderSummary());
     assert.match(mit, /budget-glance__flow">subscriptions\.remainingBudget <span class="budget-glance__amount">/, 'mit Budget: was bleibt');
     assert.doesNotMatch(mit, /subscriptions-over-budget-action/, 'unter dem Budget kein Weg noetig');
 
     abosGlance.state.summary = { active_count: 8, monthly_total: 113.6, monthly_budget: 90, remaining_budget: -23.6, base_currency: 'EUR' };
-    const ueber = abosGlance.renderSummary();
+    const ueber = markupOf(abosGlance.renderSummary());
     assert.match(ueber, /budget-glance__flow budget-glance__flow--negative">subscriptions\.overBudget/, 'die Ueberschreitung im Danger-Ton, EINMAL');
     // R24 S13 (S12-F3): die Fussnote stand UNTER der Kurzzeile - das Skelett
     // (82px) kannte sie nicht, die echte Zeile wuchs auf 111px und schob den
@@ -4223,13 +4225,13 @@ test('R24 E2: die Abo-Kennzahl ist EINE Zeile - Monatskosten, Budgetstand (nur m
     // ist so hoch wie sein Skelett, und die Fussnote kommt im selben Bild wie
     // die Zeilen, die das Skelett der Liste ersetzen.
     assert.doesNotMatch(ueber, /subscriptions-over-budget/, 'die Kennzahl-Zeile traegt keine Fussnote - sonst waechst sie ueber ihr Skelett');
-    assert.match(abosGlance.renderOverBudgetNote(), /<p class="subscriptions-over-budget">[^<]*subscriptions\.budgetUsed <button type="button" class="subscriptions-over-budget-action" id="subscriptions-over-budget-action">/, 'der Weg "Teuerste zuerst" bleibt');
+    assert.match(markupOf(abosGlance.renderOverBudgetNote()), /<p class="subscriptions-over-budget">[^<]*subscriptions\.budgetUsed ?<button type="button" class="subscriptions-over-budget-action" id="subscriptions-over-budget-action">/, 'der Weg "Teuerste zuerst" bleibt');
     abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 50, remaining_budget: 37.01, base_currency: 'EUR' };
-    assert.equal(abosGlance.renderOverBudgetNote(), '', 'unter dem Budget keine Fussnote');
+    assert.equal(markupOf(abosGlance.renderOverBudgetNote()), '', 'unter dem Budget keine Fussnote');
   } finally { abosGlance.state.summary = vorher; }
   const src = withoutCommentsKeepingLines(pageSource('subscriptions'));
   const draw = src.slice(src.indexOf('function drawContent('), src.indexOf('function renderSummary('));
-  assert.match(draw, /setHtml\(content, `\s*\$\{renderOverBudgetNote\(\)\}\s*<div class="subscriptions-list row-carrier"/,
+  assert.match(draw, /setHtml\(content, html`\s*\$\{renderOverBudgetNote\(\)\}\s*<div class="subscriptions-list row-carrier"/,
     'die Fussnote steht im Inhalt der Liste vor den Zeilen und kommt mit ihnen im selben Bild');
 });
 
@@ -6323,7 +6325,7 @@ test('R18: je Geld-Reiter fuehrt EINE Zahl, mobil in der Kurzzeile und in der Ke
   const abosVorher = abosGlance.state.summary;
   try {
     abosGlance.state.summary = { active_count: 2, monthly_total: 40, monthly_budget: 100, remaining_budget: 60, base_currency: 'EUR' };
-    const abos = abosGlance.renderSummary();
+    const abos = markupOf(abosGlance.renderSummary());
     assert.match(abos, /budget-glance--lead budget-glance--everywhere">/, 'Abos: die Monatskosten fuehren die Kurzzeile, in jeder Breite (R24 E2)');
     assert.doesNotMatch(abos, /metric-card/, 'keine Karten mehr daneben');
   } finally {
@@ -6416,7 +6418,8 @@ test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLea
   // Die echten Aufrufer: jedes Zeichnen im Budget und in den Abos misst.
   for (const file of ['budget.js', 'subscriptions.js']) {
     const src = file === 'subscriptions.js' ? pageSource('subscriptions') : read(`../public/pages/${file}`);
-    assert.match(src, /function setHtml\(element, html\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
+    // Die Abos zeichnen seit PR 2 Vorlagen (`markup`), das Budget noch Strings (`html`).
+    assert.match(src, /function setHtml\(element, (?:html|markup)\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
   }
 });
 
@@ -7673,7 +7676,7 @@ test('R22 D4: Abos und Aufteilung tragen den Kennzahl-Slot ab dem ersten Bild in
   assert.equal((metricCardsSkeletonHtml(2, { note: false, tag: 'div' }).match(/<div class="metric-card"/g) ?? []).length, 2);
 
   const subs = withoutCommentsKeepingLines(pageSource('subscriptions'));
-  assert.match(subs, /<div class="subscriptions-summary" id="subscriptions-summary">\$\{[^}]*\}\$\{metricGlanceSkeletonHtml\(\{ lead: true, controls: false, flows: 2, everywhere: true \}\)\}\s*<\/div>/,
+  assert.match(subs, /<div class="subscriptions-summary" id="subscriptions-summary">\$\{[^}]*\}\$\{foreign\(metricGlanceSkeletonHtml\(\{ lead: true, controls: false, flows: 2, everywhere: true \}\)\)\}\s*<\/div>/,
     'Abos: der Kennzahl-Slot steht leer, bis die Daten kommen - seit R24 E2 als statische Zeile in jeder Breite');
   assert.match(metricGlanceSkeletonHtml({ lead: true, controls: false, everywhere: true }), /budget-glance--everywhere/, 'das Skelett steht in derselben Breite wie die Zeile');
   const split = withoutCommentsKeepingLines(pageSource('split-expenses'));

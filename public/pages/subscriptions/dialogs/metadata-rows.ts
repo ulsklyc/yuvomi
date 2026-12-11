@@ -5,8 +5,9 @@
 
 import { api } from '/api.js';
 import { closeModal, refocusAfterRender, captureModalContext, isOwnModalOpen, beginModalOpen } from '/components/modal.js';
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { sortableSet, restoreOrder } from '/utils/sortable.js';
 import { colorPickerHtml } from '/utils/color-picker.js';
@@ -35,13 +36,13 @@ export function metadataRows(items: MetaItem[], kind: string) {
     const editLabelNamed = named('subscriptions.editCategoryNamed', 'subscriptions.editPaymentMethodNamed');
     const sortable = items.length > 1;
     const handleLabel = `${t('shopping.reorderHandle', { name })}, ${t('shopping.reorderPosition', { index: index + 1, total: items.length })}`;
-    return `
+    return html`
     <li data-id="${item.id}" data-kind="${kind}">
       <div class="subscriptions-metadata-row__view">
-        ${isCat ? `<i style="background:${esc(item.color)}"></i>` : '<i data-lucide="credit-card" aria-hidden="true"></i>'}
-        <button type="button" class="subscriptions-metadata-row__name" data-act="edit" title="${esc(editLabelNamed)}">${esc(name)}</button>
+        ${isCat ? html`<i style="background:${item.color}"></i>` : html`<i data-lucide="credit-card" aria-hidden="true"></i>`}
+        <button type="button" class="subscriptions-metadata-row__name" data-act="edit" title="${editLabelNamed}">${name}</button>
         <div class="row-actions subscriptions-metadata-row__actions">
-          ${rowMenuHtml({
+          ${foreign(rowMenuHtml({
     id: `subscriptions-meta-menu-${kind}-${item.id}`,
     label: t('common.moreActionsNamed', { name }),
     items: [
@@ -50,17 +51,17 @@ export function metadataRows(items: MetaItem[], kind: string) {
       sortable && { action: 'meta-down', icon: 'chevron-down', label: t('subscriptions.moveDownNamed', { name }), disabled: index === items.length - 1, attrs: { 'data-move': '1' } },
       { action: 'meta-delete', icon: 'trash-2', danger: true, label: named('subscriptions.deleteCategoryNamed', 'subscriptions.deletePaymentMethodNamed'), attrs: { 'data-act': 'delete' } },
     ],
-  })}
-          ${sortable ? `<button type="button" class="row-action list-row__drag subscriptions-metadata-row__handle" data-meta-handle
-                  aria-label="${esc(handleLabel)}"
-                  title="${esc(t('shopping.reorderHandleHint'))}">
+  }))}
+          ${sortable ? html`<button type="button" class="row-action list-row__drag subscriptions-metadata-row__handle" data-meta-handle
+                  aria-label="${handleLabel}"
+                  title="${t('shopping.reorderHandleHint')}">
             <i data-lucide="grip-vertical" class="icon-md" aria-hidden="true"></i>
-          </button>` : ''}
+          </button>` : nothing}
         </div>
       </div>
       <div class="subscriptions-metadata-row__edit" hidden>
-        <input class="form-input subscriptions-metadata-edit-name" value="${esc(isCat ? categoryLabel(item) : paymentMethodLabel(item))}" data-original-name="${esc(item.name ?? '')}" maxlength="100" aria-label="${editLabel}">
-        ${isCat ? colorPickerHtml({ value: item.color!, label: t('subscriptions.brandColorLabel'), options: subscriptionColorOptions(), inputClass: 'subscriptions-metadata-edit-color', className: 'subscriptions-metadata-row__color' }) : ''}
+        <input class="form-input subscriptions-metadata-edit-name" ${fieldDefault(isCat ? categoryLabel(item) : paymentMethodLabel(item))} data-original-name="${item.name ?? ''}" maxlength="100" aria-label="${editLabel}">
+        ${isCat ? foreign(colorPickerHtml({ value: item.color!, label: t('subscriptions.brandColorLabel'), options: subscriptionColorOptions(), inputClass: 'subscriptions-metadata-edit-color', className: 'subscriptions-metadata-row__color' })) : nothing}
         <div class="subscriptions-metadata-row__actions">
           <button class="btn btn--icon" data-act="save" aria-label="${t('common.save')}">
             <i data-lucide="check" aria-hidden="true"></i>
@@ -72,7 +73,7 @@ export function metadataRows(items: MetaItem[], kind: string) {
       </div>
     </li>
   `;
-  }).join('');
+  });
 }
 
 /**

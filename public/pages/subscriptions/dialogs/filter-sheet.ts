@@ -3,10 +3,11 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
+import { html } from 'lit-html';
 import { openModal } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { state, subsHooks } from '../state.ts';
-import { categoryLabel, paymentMethodLabel } from '../common.ts';
+import { categoryLabel, dialogBody, paymentMethodLabel } from '../common.ts';
 import { reload } from '../data.ts';
 import { STATUS_OPTIONS } from '../filters.ts';
 import { selectHtml } from '../views/toolbar.ts';
@@ -19,7 +20,7 @@ import type { StatusFilter } from '../types.ts';
  * darueber. Filtern ist Lesen: das Blatt steht auch bei `budget: read`.
  */
 export function openFilterSheet() {
-  const content = `
+  const content = html`
     <div class="subscriptions-filter-sheet">
       ${selectHtml('subscriptions-category-filter', t('subscriptions.filterLabelCategory'),
         [['', t('common.all')], ...state.meta.categories.map((item) => [item.id, categoryLabel(item)])], state.categoryId)}
@@ -32,7 +33,7 @@ export function openFilterSheet() {
       <button type="button" class="btn btn--secondary" id="subscriptions-sheet-reset">${t('subscriptions.resetFilters')}</button>
     </div>
   `;
-  openModal({ title: t('subscriptions.filters'), content, size: 'sm', initialFocus: 'first-field', dirtyGuard: false });
+  openModal({ title: t('subscriptions.filters'), mount: dialogBody(content), size: 'sm', initialFocus: 'first-field', dirtyGuard: false });
   const panel = document.querySelector<HTMLElement>('#shared-modal-overlay .modal-panel');
   if (!panel) return;
   // Jedes Feld schreibt genau seine Eigenschaft. Ein Schreiben ueber einen

@@ -3,8 +3,8 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { getNumberFormat, t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
 import { state } from '../state.ts';
 import type { AmountBucket, Subscription } from '../types.ts';
@@ -21,7 +21,7 @@ export function renderAnalytics() {
   const categories = amountRows(state.summary?.by_category || [], categoryLabel);
   const methods = amountRows(state.summary?.by_payment_method || [], paymentMethodLabel);
   const forecast = renewalForecast();
-  return `
+  return html`
     <section class="subscriptions-analytics">
       ${renderAreaChart(t('subscriptions.renewalForecast'), forecast)}
       ${renderBreakdown(t('subscriptions.byCategory'), categories)}
@@ -91,23 +91,23 @@ export function renderAreaChart(title: string, rows: ChartRow[]) {
   }).join(' ');
   const areaPoints = `0,52 ${points} 100,52`;
   const peak = rows.reduce<ChartRow | null>((best, row) => (row.amount > (best?.amount ?? 0) ? row : best), null);
-  return `
+  return html`
     <article class="subscriptions-chart subscriptions-chart--area">
       <h2 class="u-section-title subscriptions-chart__title">${title}</h2>
       <div class="subscriptions-chart__card">
-      ${peak ? `<p class="subscriptions-chart__figure">
-          <span>${esc(t('subscriptions.forecastPeak', { month: peak.label }))}</span>
+      ${peak ? html`<p class="subscriptions-chart__figure">
+          <span>${t('subscriptions.forecastPeak', { month: peak.label })}</span>
           <strong>${money(peak.amount)}</strong>
-        </p>` : ''}
+        </p>` : nothing}
       <svg class="subscriptions-area-chart" viewBox="0 0 100 52" preserveAspectRatio="none" aria-hidden="true">
         <polygon points="${areaPoints}"></polygon>
         <polyline points="${points}" vector-effect="non-scaling-stroke"></polyline>
       </svg>
       <div class="subscriptions-chart-axis" aria-hidden="true">
-        ${rows.map((row) => `<span>${esc(row.label)}</span>`).join('')}
+        ${rows.map((row) => html`<span>${row.label}</span>`)}
       </div>
       <ul class="sr-only">
-        ${rows.map((row) => `<li>${esc(row.label)}: ${money(row.amount)}</li>`).join('')}
+        ${rows.map((row) => html`<li>${row.label}: ${money(row.amount)}</li>`)}
       </ul>
       </div>
     </article>
@@ -125,18 +125,18 @@ export function renderBreakdown(title: string, rows: ChartRow[]) {
   const max = Math.max(...rows.map((row) => row.amount), 1);
   const total = rows.reduce((sum, row) => sum + row.amount, 0) || 1;
   const percent = getNumberFormat({ style: 'percent', maximumFractionDigits: 0 });
-  return `
+  return html`
     <article class="subscriptions-chart">
       <h2 class="u-section-title subscriptions-chart__title">${title}</h2>
       <div class="subscriptions-chart__card">
-      ${rows.length ? `<ul class="subscriptions-chart-rows">${rows.map((row) => `
+      ${rows.length ? html`<ul class="subscriptions-chart-rows">${rows.map((row) => html`
         <li class="subscriptions-chart-row">
-          <span class="subscriptions-chart-row__label">${esc(row.label)}</span>
+          <span class="subscriptions-chart-row__label">${row.label}</span>
           <span class="subscriptions-chart-row__track" aria-hidden="true"><span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale:${(row.amount / max).toFixed(4)}"></span></span>
           <strong>${money(row.amount)}</strong>
           <span class="subscriptions-chart-row__share">${percent.format(row.amount / total)}</span>
         </li>
-      `).join('')}</ul>` : `<p>${t('subscriptions.noAnalytics')}</p>`}
+      `)}</ul>` : html`<p>${t('subscriptions.noAnalytics')}</p>`}
       </div>
     </article>
   `;

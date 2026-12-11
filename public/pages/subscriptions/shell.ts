@@ -3,6 +3,7 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
 import { maybeShowSwipeHint } from '/utils/swipe-row.js';
 import { redrawList } from '/utils/list-motion.js';
@@ -79,17 +80,17 @@ function drawContent() {
   if (count) count.textContent = String(rows.length);
   const rates = subsState.container!.querySelector('#subscriptions-rates-slot');
   if (rates) {
-    setHtml(rates, !hasForeignCurrency ? ''
+    setHtml(rates, !hasForeignCurrency ? nothing
       : state.rates?.source === 'unavailable'
-        ? `<span class="subscriptions-rate-status subscriptions-rate-status--warning">${t('subscriptions.ratesUnavailable')}</span>`
-        : `<button class="btn btn--secondary" id="subscriptions-refresh-rates">
+        ? html`<span class="subscriptions-rate-status subscriptions-rate-status--warning">${t('subscriptions.ratesUnavailable')}</span>`
+        : html`<button class="btn btn--secondary" id="subscriptions-refresh-rates">
           <i data-lucide="refresh-cw" aria-hidden="true"></i>${t('subscriptions.refreshRates')}
         </button>`);
   }
-  setHtml(content!, `
+  setHtml(content!, html`
       ${renderOverBudgetNote()}
       <div class="subscriptions-list row-carrier" id="subscriptions-list">
-        ${rows.length ? rows.map(renderCard).join('') : renderEmpty()}
+        ${rows.length ? rows.map(renderCard) : renderEmpty()}
       </div>
   `);
   const analytics = subsState.container!.querySelector('#subscriptions-analytics');

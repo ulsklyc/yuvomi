@@ -63,6 +63,7 @@ const { setPermissions } = await import('../public/permissions.js');
 // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: page, render: renderPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { markupOf, mountedMarkup, nodesMarkup, litDocument } = await import('./lit-markup.js');
 
 // ---------------------------------------------------------------------------
 // Server
@@ -346,11 +347,15 @@ const LIST_PATH = /^\/budget\/subscriptions\?/;
 /** Ein Element, das Wert, Fokus, Handler und eingefuegtes Markup merkt. */
 function feld(wert = '') {
   return {
-    value: wert, checked: false, disabled: false, hidden: false, textContent: '', html: null, focused: 0,
+    value: wert, checked: false, disabled: false, hidden: false, textContent: '', html: /** @type {string | null} */ (null), focused: 0,
     dataset: {}, handlers: {}, files: [], removed: false, isConnected: true,
+    // The page draws with lit-html (utils/lit-draw.ts): fresh nodes of this document, then
+    // replaceChildren() or after() with them; `html` is their markup.
+    ownerDocument: litDocument,
     focus() { this.focused += 1; },
     select() {},
-    replaceChildren() { this.html = ''; },
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
+    after(/** @type {unknown[]} */ ...nodes) { this.html = (this.html ?? '') + nodesMarkup(nodes); },
     insertAdjacentHTML(_where, html) { this.html = (this.html ?? '') + html; },
     addEventListener(type, fn) { this.handlers[type] = fn; },
     dispatchEvent() {},
@@ -366,6 +371,9 @@ function formular(werte = {}) {
   const gemerkt = new Map();
   const panel = {
     gemerkt,
+    // Was die Seite an das Formular haengt (der Logo-Picker, draw(panel, ..., 'beforeend')), faellt weg.
+    ownerDocument: litDocument,
+    append() {},
     insertAdjacentHTML() {},
     querySelectorAll: () => [],
     querySelector(selector) {
@@ -395,9 +403,10 @@ function seite() {
   const content = feld();
   let draws = 0;
   const origReplace = content.replaceChildren.bind(content);
-  content.replaceChildren = () => { draws += 1; origReplace(); };
+  content.replaceChildren = (/** @type {unknown[]} */ ...nodes) => { draws += 1; origReplace(...nodes); };
   return {
     isConnected: true,
+    ownerDocument: litDocument,
     get draws() { return draws; },
     querySelector: (sel) => (sel === '#subscriptions-content' ? content : null),
     querySelectorAll: () => [],
@@ -493,7 +502,9 @@ const assertNoServerText = () => {
 /** Die Optionen einer Kombobox als [Wert, Text]-Paare. */
 const optionen = (html, id) => {
   const block = String(html).split(`data-combobox="${id}"`)[1]?.split('data-combobox=')[0] ?? '';
-  return [...block.matchAll(/role="option" data-value="([^"]*)"[^>]*>([^<]*)<\/button>/g)].map((m) => [m[1], m[2].trim()]);
+  // Order-free: lit sets bound attributes after the static ones, the test DOM writes an empty one bare.
+  return [...block.matchAll(/<button\b([^>]*\brole="option"[^>]*)>([^<]*)<\/button>/g)]
+    .map((m) => [/\bdata-value(?:="([^"]*)")?/.exec(m[1])?.[1] ?? '', m[2].trim()]);
 };
 
 // --- Abo speichern ----------------------------------------------------------
@@ -570,7 +581,7 @@ test('Seite: die gewaehlte Kategorie oder Zahlungsart ist weg - der Dialog bleib
   ]) {
     // Beim Oeffnen stehen beide Kategorien und die Zahlungsart zur Wahl.
     let content = null;
-    globalThis.__openModal = (opts) => { content = opts.content; };
+    globalThis.__openModal = (opts) => { content = mountedMarkup(opts); };
     try {
       await mitSeite(() => page.openSubscriptionModal(abo()));
     } finally {
@@ -602,7 +613,9 @@ test('Seite: die gewaehlte Kategorie oder Zahlungsart ist weg - der Dialog bleib
     for (const [value, text] of neu) {
       assert.ok(optionen(content, id).some(([v, t]) => v === value && t === text), `${reason}: Option ${value} wie beim Oeffnen: ${text}`);
     }
-    assert.match(altesRoot.html, new RegExp(`id="${id}" type="hidden" value=""`), `${reason}: die Auswahl steht auf "keine"`);
+    // Order-free: the value comes from a directive (fieldDefault), the test DOM writes it bare when empty.
+    const wert = /<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bid="([^"]+)")[^>]*?\bvalue(?:="([^"]*)")?[^>]*>/.exec(altesRoot.html);
+    assert.deepEqual([wert?.[1], wert?.[2] ?? ''], [id, ''], `${reason}: die Auswahl steht auf "keine"`);
     assert.equal(panel.querySelector(`#${id}-search`).focused, 1, `${reason}: und traegt den Fokus`);
     assert.equal(panel.querySelector('[type="submit"]').disabled, false, `${reason}: Speichern geht wieder`);
     assertNoServerText();
@@ -1360,7 +1373,7 @@ test('Filterblatt: jede Auswahl setzt genau ihr Feld und laedt, ein fremdes Feld
   const panel = feld();
   const change = (/** @type {{ id: string, value: string }} */ target) => /** @type {Record<string, (e: object) => unknown>} */ (panel.handlers).change({ target });
   const zuvor = document.querySelector;
-  Object.assign(globalThis, { __openModal: (/** @type {{ content: string }} */ opts) => { content = opts.content; } });
+  Object.assign(globalThis, { __openModal: (/** @type {Parameters<typeof mountedMarkup>[0]} */ opts) => { content = mountedMarkup(opts); } });
   document.querySelector = (/** @type {string} */ sel) => (sel === '#shared-modal-overlay .modal-panel' ? panel : zuvor.call(document, sel));
   try {
     await mitSeite(async () => {
@@ -1384,5 +1397,19 @@ test('Filterblatt: jede Auswahl setzt genau ihr Feld und laedt, ein fremdes Feld
   } finally {
     Reflect.deleteProperty(globalThis, '__openModal');
     document.querySelector = zuvor;
+  }
+});
+
+// --- Phase 4, 2c: the twin of the amount attributes --------------------------
+
+test('Budget dialog: amountInput() sets the attributes amountInputAttrs() wrote, for every currency and value', async () => {
+  const { html } = await import('lit-html');
+  const { amountInputAttrs } = await import('../public/utils/amount-field.js');
+  for (const [currency, value] of /** @type {Array<[string, string | number | null]>} */ ([
+    ['EUR', 12.5], ['EUR', ''], ['EUR', null], ['USD', '1234.5'], ['JPY', 300], ['CHF', 0],
+  ])) {
+    assert.equal(markupOf(html`<input class="form-input" ${page.amountInput(currency, value)}>`),
+      // The test DOM writes an empty attribute bare (`value`), the string wrote `value=""`: the same.
+      `<input class="form-input"${amountInputAttrs(currency, value)}>`.replace(/ value=""/, ' value'), `${currency} ${value}`);
   }
 });

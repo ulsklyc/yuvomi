@@ -5,24 +5,42 @@
 
 import { api } from '/api.js';
 import { closeModal, openModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, captureModalContext } from '/components/modal.js';
+import { html } from 'lit-html';
+import { directive } from 'lit-html/directive.js';
 import { t } from '/i18n.js';
-import { parseAmountInput } from '/utils/money.js';
-import { amountInputAttrs, setAmountCurrency, amountFieldError } from '/utils/amount-field.js';
+import { amountPlaceholder, amountToInput, parseAmountInput } from '/utils/money.js';
+import { setAmountCurrency, amountFieldError } from '/utils/amount-field.js';
+import { ElementAttributes } from '/utils/lit-draw.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
 import { pageOwner, state } from '../state.ts';
-import { readOnly } from '../common.ts';
+import { dialogBody, readOnly } from '../common.ts';
 import { reload } from '../data.ts';
 import { reportError } from '../errors.ts';
 import { comboboxMarkup, currencyItems, wireCombobox } from './fields.ts';
 
+class AmountInput extends ElementAttributes {
+  protected attributes([currency, value]: unknown[]) {
+    return {
+      type: 'text', inputmode: 'decimal', autocomplete: 'off', spellcheck: 'false',
+      placeholder: amountPlaceholder(currency), value: amountToInput(value ?? '', currency),
+    };
+  }
+}
+
+/**
+ * The attributes of an amount field (`amountInputAttrs()` of utils/amount-field.js, a run of
+ * attributes as a string) on a template's `<input>`: the same six, in the same order.
+ */
+export const amountInput = directive(AmountInput);
+
 export async function openSettingsModal() {
   if (readOnly()) return;
-  const content = `
+  const content = html`
     <form id="subscriptions-settings-form" novalidate>
       <div class="form-group">
         <label class="form-label" for="subscriptions-budget">${t('subscriptions.monthlyBudgetLabel')}</label>
-        <input class="form-input" id="subscriptions-budget"${amountInputAttrs(state.settings.base_currency, state.settings.monthly_budget)}>
+        <input class="form-input" id="subscriptions-budget" ${amountInput(state.settings.base_currency, state.settings.monthly_budget)}>
       </div>
       ${comboboxMarkup({
         id: 'subscriptions-base-currency',
@@ -42,7 +60,7 @@ export async function openSettingsModal() {
   `;
   openModal({
     title: t('subscriptions.settingsTitle'),
-    content,
+    mount: dialogBody(content),
     size: 'sm',
     onSave(panel: HTMLElement) {
       wireCombobox(panel, 'subscriptions-base-currency');

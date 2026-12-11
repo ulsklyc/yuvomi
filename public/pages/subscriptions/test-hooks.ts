@@ -18,7 +18,7 @@ import { openLogoPickerModal } from './dialogs/logo-picker.ts';
 import { saveSubscription } from './dialogs/subscription-save.ts';
 import { openSubscriptionReadView, subscriptionReadSections } from './dialogs/read-view.ts';
 import { openSubscriptionModal } from './dialogs/subscription.ts';
-import { openSettingsModal } from './dialogs/settings.ts';
+import { amountInput, openSettingsModal } from './dialogs/settings.ts';
 import { metadataRows, persistMetaOrder } from './dialogs/metadata-rows.ts';
 import { openMetadataModal } from './dialogs/metadata.ts';
 
@@ -39,6 +39,8 @@ export const __test = {
   // #2152: die Zeilen des Verwalten-Dialogs (test:manager-endzone).
   metadataRows, persistMetaOrder,
   dueLabel,
+  // Phase 4, 2c: the twin of amountInputAttrs() (utils/amount-field.js), held by a parity test.
+  amountInput,
   // Eine neue Instanz der Seite, wie ein render() sie anlegt.
   setContainerForTest: (target: HTMLElement) => { subsState.container = target; subsState.pageGeneration += 1; },
 };
