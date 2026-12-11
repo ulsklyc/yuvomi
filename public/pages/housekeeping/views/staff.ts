@@ -5,59 +5,60 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
-import { initials } from '/utils/initials.js';
+import { html, nothing } from 'lit-html';
+import { draw, fieldDefault } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { todayKey } from '/shared/date.js';
-import { renderPageColumns } from '/utils/page-layout.js';
 import { state, housekeepingHooks } from '../state.ts';
+import { avatarFace } from '../common.ts';
 import { mayManageWorkers, readOnly } from '../access.ts';
+import { pageColumnsFrame } from '../frames.ts';
 import { loadStaffVisits, reportLoadError, loadData } from '../data.ts';
-import { wireVisitRows, visitRowHtml } from './visit-row.ts';
+import { wireVisitRows, visitRow } from './visit-row.ts';
 import { openStaffReadModal } from '../dialogs/staff-read.ts';
 
 export function renderStaff(content: HTMLElement) {
-  content.replaceChildren();
-  const workerRows = state.workers.map((item) => `
+  const workerRows = state.workers.map((item) => html`
     <!-- Auswahl haengt am Namens-BUTTON, nicht am article: role=button auf dem
          Container ist fuer <article> keine erlaubte Rolle und machte den
          Edit-Button zum verschachtelten Interaktiven (axe). Der article bleibt
          Maus-Klickflaeche ueber data-select-worker + Delegation. -->
     <article class="housekeeping-staff-row ${String(state.selectedStaffId || '') === String(item.id) ? 'housekeeping-staff-row--active' : ''}"
              data-select-worker="${item.id}">
-      <div class="housekeeping-avatar" style="background:${esc(item.avatar_color) || 'var(--module-housekeeping)'}">
-        ${item.avatar_data ? `<img src="${esc(item.avatar_data)}" alt="${esc(item.display_name)}">` : esc(initials(item.display_name))}
+      <div class="housekeeping-avatar" style="background:${item.avatar_color || 'var(--module-housekeeping)'}">
+        ${avatarFace(item.avatar_data, item.display_name)}
       </div>
       <button class="housekeeping-staff-row__select" type="button">
-        <strong>${esc(item.display_name)}</strong>
-        <span>${esc(item.phone || item.email || '')}</span>
+        <strong>${item.display_name}</strong>
+        <span>${item.phone || item.email || ''}</span>
       </button>
-      ${!mayManageWorkers() ? `
+      ${!mayManageWorkers() ? html`
       <button class="row-action" type="button" data-open-worker="${item.id}"
-              aria-label="${esc(t('housekeeping.openWorkerProfile'))}: ${esc(item.display_name)}">
+              aria-label="${t('housekeeping.openWorkerProfile')}: ${item.display_name}">
         <i data-lucide="id-card" aria-hidden="true"></i>
-      </button>` : `
-      <button class="row-action" type="button" data-edit-worker="${item.id}" aria-label="${esc(t('common.editNamed', { name: item.display_name }))}">
+      </button>` : html`
+      <button class="row-action" type="button" data-edit-worker="${item.id}" aria-label="${t('common.editNamed', { name: item.display_name })}">
         <i data-lucide="edit-2" aria-hidden="true"></i>
       </button>`}
     </article>
-  `).join('');
+  `);
   // Personen links, das Protokoll der gewaehlten Person ab der Split-Schwelle
   // daneben (mobil darunter, wie bisher).
   // „Haushaltshilfen" unter dem Reiter „Haushaltshilfen" nennt die Ebene ein
   // zweites Mal (#1723: Reiter und Ueberschrift tragen dasselbe Wort, vorher
   // hiess der Reiter „Personal"). Die Ueberschrift haelt die Gliederung, sie
   // steht nicht da - wie „Praemien" in den Belohnungen (test-typography.js).
-  content.insertAdjacentHTML('beforeend', renderPageColumns({
-    main: `
+  draw(content, pageColumnsFrame({
+    main: html`
     <section class="housekeeping-section">
-      <h2 class="sr-only">${esc(t('housekeeping.staffTitle'))}</h2>
+      <h2 class="sr-only">${t('housekeeping.staffTitle')}</h2>
       <div class="housekeeping-card">
       <div class="housekeeping-staff-list">
-        ${workerRows || `<p class="housekeeping-muted">${esc(t('housekeeping.noWorkers'))}</p>`}
+        ${workerRows.length ? workerRows : html`<p class="housekeeping-muted">${t('housekeeping.noWorkers')}</p>`}
       </div>
       </div>
     </section>`,
-    rail: state.selectedStaffId ? renderStaffVisitLog() : '',
+    rail: state.selectedStaffId ? renderStaffVisitLog() : nothing,
   }));
 
   content.querySelectorAll<HTMLElement>('[data-select-worker]').forEach((row) => {
@@ -119,37 +120,37 @@ function wireStaffWrites(content: HTMLElement) {
   });
 }
 
-export function renderStaffVisitLog() {
+export function renderStaffVisitLog(): Markup {
   const worker = state.workers.find((item) => String(item.id) === String(state.selectedStaffId));
-  if (!worker) return '';
+  if (!worker) return nothing;
   const rows = state.staffVisits.map((visit) => {
     /* Die Zeile des Personal-Protokolls ist DIESELBE wie die der Übersicht -
      * die drei Aktionen sind der einzige Unterschied, und sie stehen in der
      * geteilten Bedienzone. Der Zahlstatus geht dabei nicht verloren: er steht
      * in der Metazeile, wo er die Zeile beschreibt, statt nur als Beschriftung
      * eines Knopfs, der ausgegraut ist. */
-    return visitRowHtml(visit, {
+    return visitRow(visit, {
       dateText: dateText(visit.check_in, { weekday: true }),
       visitDate: dateText(visit.check_in),
       showWorker: false,
       className: 'housekeeping-staff-log-row',
     });
-  }).join('');
-  return `
+  });
+  return html`
     <section class="housekeeping-section housekeeping-staff-log">
       <div class="housekeeping-section-heading">
         <div>
-          <h2 class="u-section-title">${esc(t('housekeeping.staffLogTitle', { name: worker.display_name }))}</h2>
-          <span>${esc(t('housekeeping.staffLogHint'))}</span>
+          <h2 class="u-section-title">${t('housekeeping.staffLogTitle', { name: worker.display_name })}</h2>
+          <span>${t('housekeeping.staffLogHint')}</span>
         </div>
         <label class="housekeeping-field housekeeping-field--inline">
-          <span>${esc(t('housekeeping.filterMonth'))}</span>
-          <input id="housekeeping-staff-month" type="month" value="${esc(state.staffLogMonth)}">
+          <span>${t('housekeeping.filterMonth')}</span>
+          <input id="housekeeping-staff-month" type="month" ${fieldDefault(state.staffLogMonth)}>
         </label>
       </div>
       <div class="housekeeping-card">
       <div class="housekeeping-staff-log-list">
-        ${rows || `<p class="housekeeping-muted">${esc(t('housekeeping.noVisitReports'))}</p>`}
+        ${rows.length ? rows : html`<p class="housekeeping-muted">${t('housekeeping.noVisitReports')}</p>`}
       </div>
       </div>
     </section>

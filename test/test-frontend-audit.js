@@ -10530,10 +10530,11 @@ test('audited profile, birthday, navigation, and budget controls meet mobile tou
     assert.match(menu, new RegExp(`'${attr}'`), `der Mehr-Knopf traegt ${attr}`);
   }
   // Ab der Signatur gelesen: functionBody() saehe nur das Destrukturierungsmuster der Optionen.
-  const row = housekeepingPage.slice(housekeepingPage.indexOf('function visitRowHtml('), housekeepingPage.indexOf('function visitMenuHtml('));
+  const row = housekeepingPage.slice(housekeepingPage.indexOf('function visitRow('), housekeepingPage.indexOf('function visitMenuHtml('));
   assert.match(row, /class="list-row__main list-row__main--interactive" data-open-visit=/, 'der Zeilenkoerper oeffnet den Bericht');
-  assert.match(row, /\$\{visitMenuHtml\(visit, visitDate\)\}/, 'jede Besuchszeile traegt den Mehr-Knopf');
-  assert.ok((housekeepingPage.match(/visitRowHtml\(visit, \{/g) || []).length >= 3,
+  // Seit Phase 4 zeichnet die Zeile mit lit-html; das Menue bleibt ein Baustein-String hinter foreign().
+  assert.match(row, /\$\{foreign\(visitMenuHtml\(visit, visitDate\)\)\}/, 'jede Besuchszeile traegt den Mehr-Knopf');
+  assert.ok((housekeepingPage.match(/visitRow\(visit, \{/g) || []).length >= 3,
     'Uebersicht, Berichte und Protokoll bauen dieselbe Zeile');
 });
 
@@ -21211,8 +21212,8 @@ test('R16: der Abhakkreis steht einmal - eine Groesse, eine Tonregel', () => {
 
 test('R16: die Aufgabenzeile der Haushaltshilfe fuehrt keine Zeilenaktion - Loeschen steht im Dialog, mit Rueckweg', () => {
   const page = read('../public/pages/housekeeping.js');
-  const row = functionBody(page, 'taskRowHtml');
-  assert.ok(row, 'taskRowHtml() gefunden');
+  const row = functionBody(page, 'taskRow');
+  assert.ok(row, 'taskRow() gefunden');
   assert.doesNotMatch(row, /row-action|list-row__actions/, 'Stift und Papierkorb stehen nicht mehr in der Zeile');
   assert.equal((row.match(/data-edit-task=/g) || []).length, 1, 'ein Ziel oeffnet den Dialog, nicht zwei');
   assert.match(row, /swipe-reveal--done swipe-reveal--leading[\s\S]*swipe-reveal--delete swipe-reveal--trailing/,
@@ -21390,7 +21391,7 @@ test('R16: die Abschnittstitel der Haushaltshilfe stehen auf der Buehne, ueber d
   // Reiter wiederholt, verbietet test-typography.js. Sie bleibt als `.sr-only`
   // in der Gliederung - vor der Flaeche wie die anderen.
   assert.equal(koepfe.length, 3, 'Letzte Besuche, Zahlungen, Protokoll: Titel VOR der Flaeche');
-  const liste = page.match(/<section class="housekeeping-section">\s*<h2 class="sr-only">\$\{esc\(t\('housekeeping\.staffTitle'\)\)\}<\/h2>\s*<div class="housekeeping-card">/g) ?? [];
+  const liste = page.match(/<section class="housekeeping-section">\s*<h2 class="sr-only">\$\{t\('housekeeping\.staffTitle'\)\}<\/h2>\s*<div class="housekeeping-card">/g) ?? [];
   assert.equal(liste.length, 1, 'die Liste der Haushaltshilfen traegt ihre Ueberschrift unsichtbar, vor der Flaeche');
   for (const kopf of koepfe) {
     assert.ok(kopf.indexOf('u-section-title') < kopf.indexOf('class="housekeeping-card"'));

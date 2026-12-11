@@ -174,7 +174,7 @@ export const HOUSEKEEPING_PART_ORDER = [
   'common.ts', 'state.ts', 'access.ts', 'data.ts', 'shell.ts', 'session-actions.ts', 'views/dashboard.ts',
   'task-actions.ts', 'views/tasks.ts', 'dialogs/task-create.ts', 'visit-actions.ts', 'views/visit-row.ts',
   'views/reports.ts', 'dialogs/visit-report.ts', 'views/staff.ts', 'dialogs/task-edit.ts', 'dialogs/visit-edit.ts',
-  'dialogs/staff-read.ts', 'dialogs/staff.ts', 'deep-link.ts', 'index.ts', 'test-hooks.ts', 'types.ts',
+  'dialogs/staff-read.ts', 'dialogs/staff.ts', 'deep-link.ts', 'index.ts', 'test-hooks.ts', 'types.ts', 'frames.ts',
 ];
 
 /**

@@ -5,10 +5,10 @@
 
 import { t } from '/i18n.js';
 import { birthDateText } from '/utils/birth-date.js';
-import { esc } from '/utils/html.js';
-import { initials } from '/utils/initials.js';
+import { html, nothing } from 'lit-html';
+import type { Markup } from '/utils/lit-draw.ts';
 import { openModal } from '/components/modal.js';
-import { amountsHidden, money, scheduleLabel } from '../common.ts';
+import { amountsHidden, avatarFace, dialogBody, money, scheduleLabel } from '../common.ts';
 import type { HousekeepingWorker } from '../types.ts';
 
 /**
@@ -29,38 +29,38 @@ import type { HousekeepingWorker } from '../types.ts';
  */
 export function openStaffReadModal(worker: HousekeepingWorker) {
   const hourly = worker.rate_type === 'hourly';
-  const row = (labelKey: string, valueHtml: string) => `
-          <div><dt>${esc(t(labelKey))}</dt><dd>${valueHtml}</dd></div>`;
-  const swatch = (color: string) => `<span class="housekeeping-swatch" style="--swatch:${esc(color)}" aria-hidden="true"></span>${esc(color)}`;
+  const row = (labelKey: string, value: Markup | string) => html`
+          <div><dt>${t(labelKey)}</dt><dd>${value}</dd></div>`;
+  const swatch = (color: string) => html`<span class="housekeeping-swatch" style="--swatch:${color}" aria-hidden="true"></span>${color}`;
   openModal({
     title: t('housekeeping.profileTitle'),
     size: 'md',
-    content: `
+    mount: dialogBody(html`
       <div class="housekeeping-report-modal" data-view="read">
         <div class="housekeeping-staff-row">
-          <div class="housekeeping-avatar" style="background:${esc(worker.avatar_color) || 'var(--module-housekeeping)'}">
-            ${worker.avatar_data ? `<img src="${esc(worker.avatar_data)}" alt="${esc(worker.display_name)}">` : esc(initials(worker.display_name))}
+          <div class="housekeeping-avatar" style="background:${worker.avatar_color || 'var(--module-housekeeping)'}">
+            ${avatarFace(worker.avatar_data, worker.display_name)}
           </div>
           <div>
-            <strong>${esc(worker.display_name)}</strong>
+            <strong>${worker.display_name}</strong>
           </div>
         </div>
         <dl class="housekeeping-report-details">
-          ${worker.username ? row('housekeeping.workerUsername', esc(worker.username)) : ''}
-          ${worker.phone ? row('housekeeping.workerPhone', esc(worker.phone)) : ''}
-          ${worker.email ? row('housekeeping.workerEmail', esc(worker.email)) : ''}
-          ${worker.birth_date ? row('housekeeping.workerBirthDate', esc(birthDateText(worker.birth_date, worker.birth_year_unknown as boolean | number))) : ''}
-          ${amountsHidden(worker.daily_rate) ? '' : `${row('housekeeping.rateType', esc(t(hourly ? 'housekeeping.rateHourly' : 'housekeeping.rateDaily')))}
+          ${worker.username ? row('housekeeping.workerUsername', worker.username) : nothing}
+          ${worker.phone ? row('housekeeping.workerPhone', worker.phone) : nothing}
+          ${worker.email ? row('housekeeping.workerEmail', worker.email) : nothing}
+          ${worker.birth_date ? row('housekeeping.workerBirthDate', birthDateText(worker.birth_date, worker.birth_year_unknown as boolean | number)) : nothing}
+          ${amountsHidden(worker.daily_rate) ? nothing : html`${row('housekeeping.rateType', t(hourly ? 'housekeeping.rateHourly' : 'housekeeping.rateDaily'))}
           ${hourly
-    ? row('housekeeping.hourlyRate', esc(money(worker.hourly_rate)))
-    : row('housekeeping.dailyRate', esc(money(worker.daily_rate)))}
-          ${row('housekeeping.paymentSchedule', esc(scheduleLabel(worker.payment_schedule)))}`}
-          ${worker.calendar_color ? row('housekeeping.calendarColor', swatch(worker.calendar_color)) : ''}
-          ${worker.avatar_color ? row('housekeeping.profileColor', swatch(worker.avatar_color)) : ''}
-          ${worker.notes ? `
-          <div class="housekeeping-report-details__block"><dt>${esc(t('housekeeping.workerNotes'))}</dt><dd>${esc(worker.notes)}</dd></div>` : ''}
+    ? row('housekeeping.hourlyRate', money(worker.hourly_rate))
+    : row('housekeeping.dailyRate', money(worker.daily_rate))}
+          ${row('housekeeping.paymentSchedule', scheduleLabel(worker.payment_schedule))}`}
+          ${worker.calendar_color ? row('housekeeping.calendarColor', swatch(worker.calendar_color)) : nothing}
+          ${worker.avatar_color ? row('housekeeping.profileColor', swatch(worker.avatar_color)) : nothing}
+          ${worker.notes ? html`
+          <div class="housekeeping-report-details__block"><dt>${t('housekeeping.workerNotes')}</dt><dd>${worker.notes}</dd></div>` : nothing}
         </dl>
       </div>
-    `,
+    `),
   });
 }

@@ -6,10 +6,12 @@
 import { api } from '/api.js';
 import { t, getNumberFormat } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { fieldDefault } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
 import { parseAmountInput } from '/utils/money.js';
-import { amountInputAttrs, amountFieldError } from '/utils/amount-field.js';
+import { amountFieldError } from '/utils/amount-field.js';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
 import { holdDocumentAttachStyle } from '/components/document-attach.js';
 import { pathAccess, mayWritePath } from '/utils/module-access.js';
@@ -18,7 +20,8 @@ import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
 import { housekeepingHooks, state } from '../state.ts';
-import { amountsHidden, money, readFileAsDataUrl, visitTextPayload } from '../common.ts';
+import { amountsHidden, dialogBody, money, readFileAsDataUrl, visitTextPayload } from '../common.ts';
+import { amountAttrs } from '../frames.ts';
 import { readOnly } from '../access.ts';
 import { loadData, loadStaffVisits } from '../data.ts';
 import { receiptHiddenFromViewer } from '../views/visit-row.ts';
@@ -43,31 +46,31 @@ import type { HousekeepingVisit } from '../types.ts';
  * Die Verknuepfung selbst (`receipt_document_id`) speichert der Einsatz ueber
  * seinen eigenen Pfad, sie bleibt unangetastet.
  */
-export function receiptFieldHtml(visit: HousekeepingVisit) {
+export function receiptField(visit: HousekeepingVisit): Markup {
   if (pathAccess('/documents') !== 'none' && receiptHiddenFromViewer(visit)) {
-    return `
+    return html`
         <dl class="housekeeping-report-details">
-          <div><dt>${esc(t('housekeeping.receiptLabel'))}</dt><dd>${esc(t('documentAttach.lockedPrivate'))}</dd></div>
+          <div><dt>${t('housekeeping.receiptLabel')}</dt><dd>${t('documentAttach.lockedPrivate')}</dd></div>
         </dl>`;
   }
   if (mayWritePath('/documents')) {
-    return `
+    return html`
         <label class="document-dropzone" id="housekeeping-receipt-dropzone" for="housekeeping-receipt-file">
           <input class="sr-only" id="housekeeping-receipt-file" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,text/plain,text/csv">
           <span class="document-dropzone__icon">
             <i data-lucide="receipt" aria-hidden="true"></i>
           </span>
-          <span class="document-dropzone__title">${esc(t('housekeeping.receiptUploadTitle'))}</span>
-          <span class="document-dropzone__hint">${esc(t('housekeeping.receiptUploadHint'))}</span>
-          <span class="document-dropzone__file" id="housekeeping-receipt-selected" ${visit.receipt_document_name ? '' : 'hidden'}>
-            ${esc(visit.receipt_document_name || '')}
+          <span class="document-dropzone__title">${t('housekeeping.receiptUploadTitle')}</span>
+          <span class="document-dropzone__hint">${t('housekeeping.receiptUploadHint')}</span>
+          <span class="document-dropzone__file" id="housekeeping-receipt-selected" ?hidden=${!visit.receipt_document_name}>
+            ${visit.receipt_document_name || ''}
           </span>
         </label>`;
   }
-  if (pathAccess('/documents') === 'none' || !visit.receipt_document_name) return '';
-  return `
+  if (pathAccess('/documents') === 'none' || !visit.receipt_document_name) return nothing;
+  return html`
         <dl class="housekeeping-report-details">
-          <div><dt>${esc(t('housekeeping.receiptLabel'))}</dt><dd>${esc(visit.receipt_document_name)}</dd></div>
+          <div><dt>${t('housekeeping.receiptLabel')}</dt><dd>${visit.receipt_document_name}</dd></div>
         </dl>`;
 }
 
@@ -88,40 +91,40 @@ export function openVisitEditModal(visit: HousekeepingVisit, content: HTMLElemen
   openModal({
     title: t('housekeeping.editVisit'),
     size: 'md',
-    content: `
+    mount: dialogBody(html`
       <form id="housekeeping-visit-form" class="housekeeping-worker-form" novalidate>
         <label class="housekeeping-field">
-          <span>${esc(t('housekeeping.visitDate'))}</span>
-          <yuvomi-datepicker name="date" type="date" value="${esc(visitDay)}"></yuvomi-datepicker>
+          <span>${t('housekeeping.visitDate')}</span>
+          <yuvomi-datepicker name="date" type="date" value="${visitDay}"></yuvomi-datepicker>
         </label>
-        <div class="housekeeping-form-grid"${amountsHidden(visit.daily_rate) ? ' hidden' : ''}>
-          ${visit.rate_type === 'hourly' ? `
+        <div class="housekeeping-form-grid" ?hidden=${amountsHidden(visit.daily_rate)}>
+          ${visit.rate_type === 'hourly' ? html`
             <label class="housekeeping-field">
-              <span>${esc(t('housekeeping.minutesWorked'))}</span>
-              <input name="minutes_worked" type="number" min="0" step="1" inputmode="numeric" id="hk-visit-minutes" value="${esc(visit.minutes_worked ?? 0)}">
+              <span>${t('housekeeping.minutesWorked')}</span>
+              <input name="minutes_worked" type="number" min="0" step="1" inputmode="numeric" id="hk-visit-minutes" ${fieldDefault(String(visit.minutes_worked ?? 0))}>
             </label>
             <label class="housekeeping-field">
-              <span>${esc(t('housekeeping.computedAmount'))}</span>
-              <output id="hk-visit-computed">${esc(money(visit.daily_rate ?? 0))}</output>
+              <span>${t('housekeeping.computedAmount')}</span>
+              <output id="hk-visit-computed">${money(visit.daily_rate ?? 0)}</output>
             </label>
-          ` : `
+          ` : html`
             <label class="housekeeping-field">
-              <span>${esc(t('housekeeping.dailyRate'))}</span>
-              <input name="daily_rate"${amountInputAttrs(state.currency, visit.daily_rate ?? 0)}>
+              <span>${t('housekeeping.dailyRate')}</span>
+              <input name="daily_rate" ${amountAttrs(state.currency, visit.daily_rate ?? 0)}>
             </label>
           `}
           <label class="housekeeping-field">
-            <span>${esc(t('housekeeping.extras'))}</span>
-            <input name="extras"${amountInputAttrs(state.currency, visit.extras ?? 0)}>
+            <span>${t('housekeeping.extras')}</span>
+            <input name="extras" ${amountAttrs(state.currency, visit.extras ?? 0)}>
           </label>
         </div>
-        ${receiptFieldHtml(visit)}
+        ${receiptField(visit)}
         <div class="modal-panel__footer">
-          <button class="btn btn--secondary" type="button" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button class="btn btn--primary" type="submit">${esc(t('common.save'))}</button>
+          <button class="btn btn--secondary" type="button" data-action="close-modal">${t('common.cancel')}</button>
+          <button class="btn btn--primary" type="submit">${t('common.save')}</button>
         </div>
       </form>
-    `,
+    `),
     onSave: (panel: HTMLElement) => {
       panel.querySelector<HTMLFormElement>('#housekeeping-visit-form')?.addEventListener('submit', async (event) => {
         event.preventDefault();

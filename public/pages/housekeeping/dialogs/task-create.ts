@@ -4,11 +4,13 @@
  */
 
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { intervalSentenceHtml } from '/utils/interval-sentence.js';
 import { state } from '../state.ts';
-import { templateLabel, AREA_LIST_ID, areaDatalistHtml } from '../common.ts';
+import { templateLabel, AREA_LIST_ID, areaDatalist, dialogBody } from '../common.ts';
+import { intervalSentenceFrame } from '../frames.ts';
 import { readOnly } from '../access.ts';
 import { createTask } from '../task-actions.ts';
 
@@ -20,55 +22,55 @@ export function openTaskCreateModal(content: HTMLElement | null) {
   // Der Index bleibt der in `state.templates` - der Klick liest ihn dort.
   const existing = new Set(state.tasks.map((task) => String(task.name || '').trim().toLocaleLowerCase()));
   const templateButtons = state.templates.map((template, index) => (
-    existing.has(templateLabel(template, 'name').trim().toLocaleLowerCase()) ? '' : `
+    existing.has(templateLabel(template, 'name').trim().toLocaleLowerCase()) ? null : html`
           <button class="housekeeping-template" type="button" data-template-index="${index}">
-            <span class="housekeeping-template__name">${esc(templateLabel(template, 'name'))}</span>
-            <small>${esc(templateLabel(template, 'area'))} · ${esc(t('housekeeping.everyDays', { days: template.frequency_days }))}</small>
+            <span class="housekeeping-template__name">${templateLabel(template, 'name')}</span>
+            <small>${templateLabel(template, 'area')} · ${t('housekeeping.everyDays', { days: template.frequency_days })}</small>
             <i data-lucide="plus" class="housekeeping-template__add" aria-hidden="true"></i>
-          </button>`)).join('');
+          </button>`)).filter((button) => button !== null);
   openModal({
     staged: true, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: t('housekeeping.addTask'),
     size: 'md',
-    content: `
+    mount: dialogBody(html`
       <div class="housekeeping-create">
-        ${templateButtons ? `
+        ${templateButtons.length ? html`
         <section class="housekeeping-create__templates" aria-labelledby="housekeeping-templates-title">
-          <h3 class="housekeeping-create__heading" id="housekeeping-templates-title">${esc(t('housekeeping.taskTemplates'))}</h3>
+          <h3 class="housekeeping-create__heading" id="housekeeping-templates-title">${t('housekeeping.taskTemplates')}</h3>
           ${/* SAGEN, WAS EIN TIPP TUT (R24, G2-Haushaltshilfe-P3-1): die Kacheln
                 sahen aus wie eine Auswahl fuer das Formular darunter, legten aber
-                sofort an. Der Satz und das Plus an jeder Kachel sagen es. */ ''}
-          <p class="housekeeping-create__hint" id="housekeeping-templates-hint">${esc(t('housekeeping.taskTemplatesHint'))}</p>
+                sofort an. Der Satz und das Plus an jeder Kachel sagen es. */ nothing}
+          <p class="housekeeping-create__hint" id="housekeeping-templates-hint">${t('housekeeping.taskTemplatesHint')}</p>
           <div class="housekeeping-template-list" aria-describedby="housekeeping-templates-hint">${templateButtons}
           </div>
-        </section>` : ''}
+        </section>` : nothing}
         <form id="housekeeping-task-form" class="housekeeping-task-form" novalidate aria-labelledby="housekeeping-custom-title">
-          <h3 class="housekeeping-create__heading" id="housekeeping-custom-title">${esc(t('housekeeping.addCustomTask'))}</h3>
+          <h3 class="housekeeping-create__heading" id="housekeeping-custom-title">${t('housekeeping.addCustomTask')}</h3>
           <label class="housekeeping-field">
-            <span>${esc(t('housekeeping.taskName'))}${REQUIRED_MARK}</span>
-            <input name="name" required maxlength="200" autocomplete="off" placeholder="${esc(t('housekeeping.taskNamePlaceholder'))}">
+            <span>${t('housekeeping.taskName')}${foreign(REQUIRED_MARK)}</span>
+            <input name="name" required maxlength="200" autocomplete="off" placeholder="${t('housekeeping.taskNamePlaceholder')}">
           </label>
           <div class="housekeeping-form-grid housekeeping-form-grid--pair">
             <label class="housekeeping-field">
-              <span>${esc(t('housekeeping.taskArea'))}${REQUIRED_MARK}</span>
-              <input name="area" required maxlength="100" autocomplete="off" list="${AREA_LIST_ID}" placeholder="${esc(t('housekeeping.taskAreaPlaceholder'))}">
-              ${areaDatalistHtml()}
+              <span>${t('housekeeping.taskArea')}${foreign(REQUIRED_MARK)}</span>
+              <input name="area" required maxlength="100" autocomplete="off" list="${AREA_LIST_ID}" placeholder="${t('housekeeping.taskAreaPlaceholder')}">
+              ${areaDatalist()}
             </label>
             <div class="housekeeping-field">
-              <span id="housekeeping-create-frequency-label">${esc(t('housekeeping.taskFrequency'))}${REQUIRED_MARK}</span>
-              ${intervalSentenceHtml({
+              <span id="housekeeping-create-frequency-label">${t('housekeeping.taskFrequency')}${foreign(REQUIRED_MARK)}</span>
+              ${intervalSentenceFrame({
                 key: 'common.everyNDays', labelledBy: 'housekeeping-create-frequency-label', count: 7,
-                countHtml: `<input name="frequency_days" required inputmode="numeric" type="number" min="1" step="1" value="7" aria-label="${esc(t('housekeeping.taskFrequency'))}">`,
+                countPart: html`<input name="frequency_days" required inputmode="numeric" type="number" min="1" step="1" value="7" aria-label="${t('housekeeping.taskFrequency')}">`,
               })}
             </div>
           </div>
           <div class="modal-panel__footer">
-            <button class="btn btn--secondary" type="button" data-create-cancel>${esc(t('common.cancel'))}</button>
-            <button class="btn btn--primary" type="submit">${esc(t('common.add'))}</button>
+            <button class="btn btn--secondary" type="button" data-create-cancel>${t('common.cancel')}</button>
+            <button class="btn btn--primary" type="submit">${t('common.add')}</button>
           </div>
         </form>
       </div>
-    `,
+    `),
     // Die Vorlagen stehen zuerst; der Fokus springt trotzdem nicht ins
     // Namensfeld, sonst ginge mobil die Tastatur ueber die Schnellauswahl auf.
     initialFocus: 'none',

@@ -31,6 +31,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pageSource } from './page-files.js';
+import { litDocument, mountedMarkup } from './lit-markup.js';
 
 globalThis.window = globalThis.window ?? {};
 const toastCalls = [];
@@ -372,7 +373,9 @@ async function editFormDay(checkIn, zone) {
   } finally {
     tzModule.setDisplayTimeZone(null);
   }
-  const content = openModalCalls[0]?.[0]?.content ?? '';
+  // Der Dialog zeichnet per `mount` (lit-html): das Markup, das der Rumpf bekommt.
+  const opened = openModalCalls[0]?.[0];
+  const content = opened ? mountedMarkup(opened) : '';
   return (/<yuvomi-datepicker name="date"[^>]*value="([^"]*)"/.exec(content) || [])[1];
 }
 
@@ -444,6 +447,8 @@ function hkDialog(oeffne, formSel, felder) {
 }
 
 const HK_INHALT = {
+  // Die Seite zeichnet mit lit-html (utils/lit-draw.ts) in das Dokument ihres Ziels.
+  ownerDocument: litDocument,
   isConnected: false, querySelector: () => null, querySelectorAll: () => [],
   replaceChildren() {}, insertAdjacentHTML() {}, appendChild() {}, addEventListener() {},
 };

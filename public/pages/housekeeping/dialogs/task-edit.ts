@@ -5,12 +5,14 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
-import { intervalSentenceHtml } from '/utils/interval-sentence.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
-import { AREA_LIST_ID, areaDatalistHtml } from '../common.ts';
+import { AREA_LIST_ID, areaDatalist, dialogBody } from '../common.ts';
+import { intervalSentenceFrame } from '../frames.ts';
 import { readOnly } from '../access.ts';
 import { loadData, reportWriteError } from '../data.ts';
 import { deleteTask, focusTaskRowAfterDelete } from '../task-actions.ts';
@@ -22,36 +24,36 @@ export function openTaskEditModal(task: HousekeepingTask, content: HTMLElement) 
   openModal({
     title: t('housekeeping.editTask'),
     size: 'md',
-    content: `
+    mount: dialogBody(html`
       <form id="housekeeping-task-edit-form" class="housekeeping-worker-form" novalidate>
         <label class="housekeeping-field">
-          <span>${esc(t('housekeeping.taskName'))}${REQUIRED_MARK}</span>
-          <input name="name" required maxlength="200" value="${esc(task.name)}">
+          <span>${t('housekeeping.taskName')}${foreign(REQUIRED_MARK)}</span>
+          <input name="name" required maxlength="200" ${fieldDefault(task.name)}>
         </label>
         <label class="housekeeping-field">
-          <span>${esc(t('housekeeping.taskArea'))}${REQUIRED_MARK}</span>
-          <input name="area" required maxlength="100" autocomplete="off" list="${AREA_LIST_ID}" value="${esc(task.area)}">
-          ${areaDatalistHtml()}
+          <span>${t('housekeeping.taskArea')}${foreign(REQUIRED_MARK)}</span>
+          <input name="area" required maxlength="100" autocomplete="off" list="${AREA_LIST_ID}" ${fieldDefault(task.area ?? '')}>
+          ${areaDatalist()}
         </label>
         <div class="housekeeping-field">
-          <span id="housekeeping-edit-frequency-label">${esc(t('housekeeping.taskFrequency'))}${REQUIRED_MARK}</span>
-          ${intervalSentenceHtml({
+          <span id="housekeeping-edit-frequency-label">${t('housekeeping.taskFrequency')}${foreign(REQUIRED_MARK)}</span>
+          ${intervalSentenceFrame({
             key: 'common.everyNDays', labelledBy: 'housekeeping-edit-frequency-label', count: task.frequency_days!,
-            countHtml: `<input name="frequency_days" required inputmode="numeric" type="number" min="1" step="1" value="${esc(task.frequency_days)}" aria-label="${esc(t('housekeeping.taskFrequency'))}">`,
+            countPart: html`<input name="frequency_days" required inputmode="numeric" type="number" min="1" step="1" ${fieldDefault(String(task.frequency_days))} aria-label="${t('housekeeping.taskFrequency')}">`,
           })}
         </div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button class="btn btn--danger-outline" type="button" data-delete-task="${esc(task.id)}"
-                  aria-label="${esc(t('common.deleteNamed', { name: task.name }))}">
-            <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}
+          <button class="btn btn--danger-outline" type="button" data-delete-task="${task.id}"
+                  aria-label="${t('common.deleteNamed', { name: task.name })}">
+            <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
           </button>
-          <button class="btn btn--secondary" type="button" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button class="btn btn--primary" type="submit">${esc(t('common.save'))}</button>
+          <button class="btn btn--secondary" type="button" data-action="close-modal">${t('common.cancel')}</button>
+          <button class="btn btn--primary" type="submit">${t('common.save')}</button>
         </div>
       </form>
-    `,
+    `),
     onSave: (panel: HTMLElement) => {
-      // LOESCHEN STEHT HIER, nicht mehr in der Zeile (taskRowHtml()): der eine
+      // LOESCHEN STEHT HIER, nicht mehr in der Zeile (taskRow()): der eine
       // feste Ort am Desktop und der Tastaturweg. Der Dialog schliesst zuerst,
       // dann laeuft das widerrufbare Loeschen - der Toast traegt den Rueckweg.
       panel.querySelector('[data-delete-task]')?.addEventListener('click', () => {

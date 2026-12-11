@@ -4,7 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { createPageFab, setPageFabAction } from '/utils/fab.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
@@ -23,13 +25,13 @@ import { openStaffModal } from './dialogs/staff.ts';
 // TEXT-REITER OHNE ICON (D3, Critique 2026-10-16): vier Bereiche sind Text-
 // Reiter wie ueberall; mit Zeichen davor lief "Haushaltshilfen" bei 390px
 // aus der Leiste.
-function renderTabButton(tab: HousekeepingTab, label: string) {
+function renderTabButton(tab: HousekeepingTab, label: string): Markup {
   const on = state.tab === tab;
-  return `
+  return html`
     <button class="housekeeping-tab sub-tab${on ? ' sub-tab--active' : ''}" type="button" role="tab"
-            data-tab-id="${esc(tab)}" aria-controls="housekeeping-content"
-            aria-selected="${on ? 'true' : 'false'}"${on ? ' aria-current="page"' : ''} tabindex="${on ? '0' : '-1'}">
-      <span class="sub-tab__label">${esc(label)}</span>
+            data-tab-id="${tab}" aria-controls="housekeeping-content"
+            aria-selected="${on ? 'true' : 'false'}" aria-current=${on ? 'page' : nothing} tabindex="${on ? '0' : '-1'}">
+      <span class="sub-tab__label">${label}</span>
     </button>
   `;
 }
@@ -63,7 +65,6 @@ function updateHousekeepingFab() {
 }
 
 export function renderShell(container: HTMLElement) {
-  container.replaceChildren();
   // Kopf nach der Kopfregel (DESIGN.md): Zeile 1 Titel, Zeile 2 die Reiter -
   // auf jedem Reiter derselbe Kopf.
   //
@@ -93,14 +94,14 @@ export function renderShell(container: HTMLElement) {
   // Kante (vorher 996 in der Uebersicht, 720 in den anderen - der Knopf
   // sprang mit). Die Listenreiter stehen im Spaltenraster (`.page-columns`):
   // Liste auf dem Lesemass, daneben Kennzahlen bzw. das Protokoll.
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="housekeeping-page app-page app-page--dashboard app-page--columns" data-composition="dashboard" aria-labelledby="housekeeping-title">
       <header class="page-toolbar page-toolbar--narrow page-toolbar--tabs-title housekeeping-toolbar">
-        <h1 class="page-toolbar__title" id="housekeeping-title">${esc(t('housekeeping.title'))}</h1>
+        <h1 class="page-toolbar__title" id="housekeeping-title">${t('housekeeping.title')}</h1>
         <div class="page-toolbar__actions"></div>
-        <nav class="housekeeping-tabs page-toolbar__bar" role="tablist" aria-label="${esc(t('housekeeping.bottomNav'))}">
+        <nav class="housekeeping-tabs page-toolbar__bar" role="tablist" aria-label="${t('housekeeping.bottomNav')}">
           ${/* R20: die Reiter heissen nach ihrem Inhalt, nicht wie die Kapsel-
-                Tabs "Uebersicht" und "Aufgaben" darunter (Re-Critique a5). */ ''}
+                Tabs "Uebersicht" und "Aufgaben" darunter (Re-Critique a5). */ nothing}
           ${renderTabButton('dashboard', t('housekeeping.tabVisits'))}
           ${renderTabButton('tasks', t('housekeeping.tabChores'))}
           ${renderTabButton('reports', t('housekeeping.reports'))}

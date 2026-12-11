@@ -5,16 +5,17 @@
 
 import { t, formatTime } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { metricGlanceHtml } from '/utils/metric-glance.js';
-import { initials } from '/utils/initials.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { state, housekeepingHooks } from '../state.ts';
-import { amountsHidden, money, scheduleLabel, formatMonthLabel, chartMoney } from '../common.ts';
+import { amountsHidden, avatarFace, money, scheduleLabel, formatMonthLabel, chartMoney } from '../common.ts';
 import { mayManageWorkers, readOnly } from '../access.ts';
 import { loadData } from '../data.ts';
 import { toggleSession } from '../session-actions.ts';
-import { visitRowHtml, wireVisitRows } from './visit-row.ts';
+import { visitRow, wireVisitRows } from './visit-row.ts';
 import type { HousekeepingDashboard } from '../types.ts';
 
 /**
@@ -37,23 +38,23 @@ import type { HousekeepingDashboard } from '../types.ts';
  * die denselben Zustand aus derselben offenen Sitzung liest - ein Zustand, ein
  * Satz, in allen Sprachen schon uebersetzt.
  */
-function presenceSignHtml(checkedIn: boolean) {
-  if (!checkedIn) return '';
+function presenceSign(checkedIn: boolean): Markup {
+  if (!checkedIn) return nothing;
   const label = t('dashboard.housekeepingPresent');
-  return `
-      <span class="housekeeping-check-small housekeeping-check-small--static" role="img" aria-label="${esc(label)}">
+  return html`
+      <span class="housekeeping-check-small housekeeping-check-small--static" role="img" aria-label="${label}">
         <i data-lucide="log-in" aria-hidden="true"></i>
-        <span>${esc(label)}</span>
+        <span>${label}</span>
       </span>`;
 }
 
-export function renderWorkerSummary() {
+export function renderWorkerSummary(): Markup {
   if (!state.workers.length) {
     // Der Leerzustand bot „Profil anlegen" an; ohne das Recht dazu (`read`
     // oder kein Admin) faellt die Aktion weg, und die Auskunft sagt, wer es
     // anlegt, statt zu etwas aufzufordern, das am 403 endet.
     const manage = mayManageWorkers();
-    return emptyStateHTML({
+    return html`${foreign(emptyStateHTML({
       icon: 'user-plus',
       title: t('housekeeping.noWorkerTitle'),
       description: t(manage ? 'housekeeping.noWorkerHint' : 'housekeeping.noWorkerHintAdminOnly'),
@@ -64,7 +65,7 @@ export function renderWorkerSummary() {
         icon: 'plus',
         attrs: { id: 'housekeeping-create-profile' },
       },
-    });
+    }))}`;
   }
   const rows = state.workers.map((worker) => {
     // Derselbe Knopf fuehrt beide Richtungen: toggleSession() liest die offene
@@ -87,25 +88,25 @@ export function renderWorkerSummary() {
       : checkedIn ? `${t('housekeeping.checkedInAt')} ${formatTime(session.check_in)}`
         : doneToday ? t('housekeeping.visitToday', { from: formatTime(session.check_in), to: formatTime(session.check_out) })
           : `${t('housekeeping.visitRecordedAt')} ${formatTime(session.check_in)}`;
-    return `
+    return html`
     <section class="housekeeping-worker-strip">
-      <div class="housekeeping-avatar" style="background:${esc(worker.avatar_color) || 'var(--module-housekeeping)'}">
-        ${worker.avatar_data ? `<img src="${esc(worker.avatar_data)}" alt="${esc(worker.display_name)}">` : esc(initials(worker.display_name))}
+      <div class="housekeeping-avatar" style="background:${worker.avatar_color || 'var(--module-housekeeping)'}">
+        ${avatarFace(worker.avatar_data, worker.display_name)}
       </div>
       <div class="housekeeping-worker-strip__identity">
-        <strong>${esc(worker.display_name)}</strong>
-        <span>${esc(sessionLine ?? (amountsHidden(worker.daily_rate) ? t('housekeeping.notHereToday') : (worker.rate_type === 'hourly' ? `${money(worker.hourly_rate)}/${t('housekeeping.rateHourly')}` : `${money(worker.daily_rate)} · ${scheduleLabel(worker.payment_schedule)}`)))}</span>
+        <strong>${worker.display_name}</strong>
+        <span>${sessionLine ?? (amountsHidden(worker.daily_rate) ? t('housekeeping.notHereToday') : (worker.rate_type === 'hourly' ? `${money(worker.hourly_rate)}/${t('housekeeping.rateHourly')}` : `${money(worker.daily_rate)} · ${scheduleLabel(worker.payment_schedule)}`))}</span>
       </div>
-      ${readOnly() ? presenceSignHtml(checkedIn) : `
+      ${readOnly() ? presenceSign(checkedIn) : html`
       <button class="btn ${checkedIn || doneToday ? 'btn--secondary' : 'btn--primary'} housekeeping-check-small" type="button"
               data-worker-check="${worker.id}">
         <i data-lucide="${checkedIn ? 'log-out' : 'log-in'}" aria-hidden="true"></i>
-        <span>${esc(checkedIn ? t('housekeeping.checkOut') : t(doneToday ? 'housekeeping.checkInAgain' : 'housekeeping.checkIn'))}</span>
+        <span>${checkedIn ? t('housekeeping.checkOut') : t(doneToday ? 'housekeeping.checkInAgain' : 'housekeeping.checkIn')}</span>
       </button>`}
     </section>
   `;
-  }).join('');
-  return `
+  });
+  return html`
     <div class="housekeeping-worker-stack">
       ${rows}
     </div>
@@ -113,10 +114,9 @@ export function renderWorkerSummary() {
 }
 
 export function renderDashboard(content: HTMLElement) {
-  content.replaceChildren();
   const data: HousekeepingDashboard = state.dashboard || {};
   if (!state.workers.length) {
-    content.insertAdjacentHTML('beforeend', renderWorkerSummary());
+    draw(content, renderWorkerSummary());
     content.querySelector('#housekeeping-create-profile')?.addEventListener('click', () => {
       housekeepingHooks.openStaffModal(null, content, { afterSave: () => renderDashboard(content) });
     });
@@ -146,16 +146,16 @@ export function renderDashboard(content: HTMLElement) {
       : `${formatMonthLabel(row.month)}: ${money(0)}`;
     // Wert sichtbar am Balken statt nur im Hover-title: das Chart trug sonst
     // keine ablesbare Achse oder Zahl (Audit A2-23).
-    return `
-      <div class="housekeeping-chart__bar-wrap" role="listitem" aria-label="${esc(name)}">
-        <span class="housekeeping-chart__value" aria-hidden="true">${row.total > 0 ? esc(chartMoney(row.total)) : ''}</span>
-        <div class="housekeeping-chart__track" title="${esc(name)}" aria-hidden="true">
-          ${row.total > 0 ? `<div class="housekeeping-chart__bar" style="--bar-scale:${scale.toFixed(4)};--paid-share:${(paidShare * 100).toFixed(1)}%"></div>` : ''}
+    return html`
+      <div class="housekeeping-chart__bar-wrap" role="listitem" aria-label="${name}">
+        <span class="housekeeping-chart__value" aria-hidden="true">${row.total > 0 ? chartMoney(row.total) : ''}</span>
+        <div class="housekeeping-chart__track" title="${name}" aria-hidden="true">
+          ${row.total > 0 ? html`<div class="housekeeping-chart__bar" style="--bar-scale:${scale.toFixed(4)};--paid-share:${(paidShare * 100).toFixed(1)}%"></div>` : nothing}
         </div>
-        <span aria-hidden="true">${esc(formatMonthLabel(row.month, { month: 'short' }))}</span>
+        <span aria-hidden="true">${formatMonthLabel(row.month, { month: 'short' })}</span>
       </div>
     `;
-  }).join('');
+  });
 
   // EIN DIAGRAMM ERST AB ZWEI MONATEN (Critique R24, G2-Haushaltshilfe-P2-2):
   // mit einem Monat Daten zeigte es fuenf leere Grundlinien und eine Saeule -
@@ -172,12 +172,12 @@ export function renderDashboard(content: HTMLElement) {
   // EIN DATUMSFORMAT IM MODUL (R23, D11): die letzten Besuche trugen
   // "23.10.2026", die Berichte "23.10." - jetzt Wochentag und Tag, das Jahr
   // nur ausserhalb des laufenden.
-  const recentRows = recentVisits.map((visit) => visitRowHtml(visit, {
+  const recentRows = recentVisits.map((visit) => visitRow(visit, {
     dateText: dateText(visit.check_in, { weekday: true }),
     className: 'housekeeping-staff-log-row',
-  })).join('');
+  }));
 
-  content.insertAdjacentHTML('beforeend', `
+  draw(content, html`
     ${renderWorkerSummary()}
     ${/* EINE KENNZAHLZEILE OBEN, IN JEDER BREITE (Critique R24, E2): am
           Desktop standen vier Kacheln (Besuche, Letzter Besuch, Faellig,
@@ -187,8 +187,8 @@ export function renderDashboard(content: HTMLElement) {
           entfaellt: dieselbe Angabe steht in der ersten Zeile der Besuche
           darunter (und beim Check-in in der Karte darueber) - eine Zahl nie
           doppelt auf einer Flaeche (R24 S9-F2). Die Nebenwerte nennen die
-          Arbeiten des Monats, nur wenn es welche gibt. */ ''}
-    ${metricGlanceHtml({
+          Arbeiten des Monats, nur wenn es welche gibt. */ nothing}
+    ${foreign(metricGlanceHtml({
     label: t('housekeeping.visitsThisMonth'),
     value: String(data.visits_this_month ?? 0),
     everywhere: true,
@@ -196,7 +196,7 @@ export function renderDashboard(content: HTMLElement) {
       (data.pending_tasks ?? 0) > 0 ? { label: t('housekeeping.pendingChores'), amount: String(data.pending_tasks) } : null,
       (data.finished_tasks_this_month ?? 0) > 0 ? { label: t('housekeeping.finishedChores'), amount: String(data.finished_tasks_this_month) } : null,
     ] as { label: string; amount: string }[],
-  })}
+  }))}
     <!-- DIE LISTE VOR DEM DIAGRAMM (R10 L10, A3 P2-10): mobil begannen die
          letzten Besuche bei y=760 von 844, hinter Personal, Kennzahlen und dem
          252px hohen Zahlungsdiagramm. Die Besuche sind, was man hier nachsieht;
@@ -213,38 +213,38 @@ export function renderDashboard(content: HTMLElement) {
     <div class="housekeeping-dashboard-columns${amountsHidden(data.monthly_payments) ? ' housekeeping-dashboard-columns--single' : ''}">
     <section class="housekeeping-section">
       <div class="housekeeping-section-heading">
-        <h2 class="u-section-title">${esc(t('housekeeping.recentVisits'))}</h2>
+        <h2 class="u-section-title">${t('housekeeping.recentVisits')}</h2>
       </div>
       <div class="housekeeping-card">
       <div class="housekeeping-staff-log-list">
-        ${recentRows || `<p class="housekeeping-muted">${esc(t('housekeeping.noVisits'))}</p>`}
+        ${recentRows.length ? recentRows : html`<p class="housekeeping-muted">${t('housekeeping.noVisits')}</p>`}
       </div>
       ${/* DIE LETZTEN BESUCHE SIND DER ANFANG DES BERICHTS (R21 S9b, Critique
             a2 "Besuche = Berichte"): dieselben Zeilen standen auf beiden
             Reitern, ohne dass einer den anderen nannte. Die Uebersicht zeigt
             die fuenf juengsten und fuehrt, wenn es mehr gibt, mit einer Zeile
-            zum vollstaendigen Monatsbericht - wie "Alle anzeigen" bei Apple. */ ''}
-      ${(state.recentVisits || []).length > recentVisits.length ? `
+            zum vollstaendigen Monatsbericht - wie "Alle anzeigen" bei Apple. */ nothing}
+      ${(state.recentVisits || []).length > recentVisits.length ? html`
       <button type="button" class="housekeeping-visits-more" data-show-reports>
-        <span>${esc(t('housekeeping.allVisitsInReport'))}</span>
+        <span>${t('housekeeping.allVisitsInReport')}</span>
         <i data-lucide="chevron-right" class="icon-sm" aria-hidden="true"></i>
-      </button>` : ''}
+      </button>` : nothing}
       </div>
     </section>
-    ${amountsHidden(data.monthly_payments) ? '' : `<section class="housekeeping-section">
+    ${amountsHidden(data.monthly_payments) ? nothing : html`<section class="housekeeping-section">
       <div class="housekeeping-section-heading">
-        <h2 class="u-section-title">${esc(t('housekeeping.payments'))}</h2>
-        <span>${esc(t('housekeeping.pendingPayments'))}: ${esc(money(data.pending_payments || 0))}</span>
+        <h2 class="u-section-title">${t('housekeeping.payments')}</h2>
+        <span>${t('housekeeping.pendingPayments')}: ${money(data.pending_payments || 0)}</span>
       </div>
       <div class="housekeeping-card">
-      ${paidMonths.length >= 2 ? `
-      <div class="housekeeping-chart" role="list" aria-label="${esc(t('housekeeping.monthlyPayments'))}">
+      ${paidMonths.length >= 2 ? html`
+      <div class="housekeeping-chart" role="list" aria-label="${t('housekeeping.monthlyPayments')}">
         ${bars}
       </div>
       <ul class="housekeeping-chart__legend" aria-hidden="true">
-        <li><span class="housekeeping-chart__swatch"></span>${esc(t('housekeeping.paymentPaid'))}</li>
-        <li><span class="housekeeping-chart__swatch housekeeping-chart__swatch--pending"></span>${esc(t('housekeeping.paymentPending'))}</li>
-      </ul>` : `<p class="housekeeping-payments-sentence${paymentsSentence ? '' : ' housekeeping-muted'}">${esc(paymentsSentence || t('housekeeping.noPaymentData'))}</p>`}
+        <li><span class="housekeeping-chart__swatch"></span>${t('housekeeping.paymentPaid')}</li>
+        <li><span class="housekeeping-chart__swatch housekeeping-chart__swatch--pending"></span>${t('housekeeping.paymentPending')}</li>
+      </ul>` : html`<p class="housekeeping-payments-sentence${paymentsSentence ? '' : ' housekeeping-muted'}">${paymentsSentence || t('housekeeping.noPaymentData')}</p>`}
       </div>
     </section>`}
     </div>

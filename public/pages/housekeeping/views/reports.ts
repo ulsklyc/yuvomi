@@ -6,14 +6,15 @@
 import { api } from '/api.js';
 import { t, formatDayMonth } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { periodStepperHtml, syncPeriodReset, swapPeriod, periodArrowKeys, wirePeriodArrowKeys } from '/utils/period-stepper.js';
 import { metricGlanceHtml } from '/utils/metric-glance.js';
-import { renderPageColumns } from '/utils/page-layout.js';
 import { housekeepingState, state, housekeepingHooks } from '../state.ts';
 import { formatMonthLabel, currentMonthKey, shiftMonth, amountsHidden, money } from '../common.ts';
 import { reportVisitsPath, applyVisitReport, reportLoadError, loadData } from '../data.ts';
-import { visitRowHtml, wireVisitRows } from './visit-row.ts';
+import { pageColumnsFrame } from '../frames.ts';
+import { visitRow, wireVisitRows } from './visit-row.ts';
 import type { HousekeepingVisit, VisitTotals } from '../types.ts';
 
 /* Monats-Stepper des Berichte-Tabs (#1137) in der Grammatik, die Budget
@@ -111,8 +112,7 @@ export function syncReportPeriod(content: HTMLElement) {
     // Verbergen, Fokus-Uebergabe und `inert`: die eine Regel in period-stepper.js.
     syncPeriodReset(slot, { reset: '#housekeeping-report-current', isCurrent: isCurrentMonth, prev: '#housekeeping-report-prev', next: '#housekeeping-report-next' });
   } else {
-    slot.replaceChildren();
-    slot.insertAdjacentHTML('beforeend', reportMonthNavHtml(shownMonth, isCurrentMonth));
+    draw(slot, html`${foreign(reportMonthNavHtml(shownMonth, isCurrentMonth))}`);
     slot.querySelector('#housekeeping-report-prev')?.addEventListener('click', () => stepReportMonth(content, -1));
     slot.querySelector('#housekeeping-report-next')?.addEventListener('click', () => stepReportMonth(content, 1));
     slot.querySelector('#housekeeping-report-current')?.addEventListener('click', () => (
@@ -196,7 +196,6 @@ export function stepReportMonth(content: HTMLElement, dir: number) {
  * Metazeile mobil um. Das `aria-label` behaelt das volle Datum.
  */
 export function renderReports(content: HTMLElement) {
-  content.replaceChildren();
   const totals: VisitTotals = state.visitReport?.totals || {};
   const visits: HousekeepingVisit[] = state.reports || [];
   const shownMonth = state.visitReport?.month || currentMonthKey();
@@ -206,13 +205,13 @@ export function renderReports(content: HTMLElement) {
     const visitDate = dateText(visit.check_in);
     // Ohne Jahr: den Monat samt Jahr nennt der Stepper darueber. Das
     // `aria-label` der Aktionen behaelt das volle Datum.
-    return visitRowHtml(visit, {
+    return visitRow(visit, {
       dateText: formatDayMonth(visit.check_in),
       visitDate,
       paymentText: paid ? t('housekeeping.paymentPaid') : t('housekeeping.paymentPending'),
       className: 'list-row--tight housekeeping-report-item housekeeping-report-item--visit',
     });
-  }).join('');
+  });
 
   // EINE KENNZAHLKARTE OBEN (Critique R24, E2): drei Karten standen als Turm in
   // der Seitenspalte (Besuche, Offen, Bezahlt) - mobil schon als Kurzzeile.
@@ -233,13 +232,13 @@ export function renderReports(content: HTMLElement) {
         { label: t('housekeeping.paymentPaid'), amount: money(totals.paid || 0) },
       ],
     });
-  content.insertAdjacentHTML('beforeend', renderPageColumns({
-    main: `
-    ${glance}
-    <section class="housekeeping-reports${rows ? ' row-carrier' : ''}" aria-label="${esc(t('housekeeping.recentReports'))}">
-      ${rows || `<p class="housekeeping-muted">${esc(isCurrentMonth
+  draw(content, pageColumnsFrame({
+    main: html`
+    ${foreign(glance)}
+    <section class="housekeeping-reports${rows.length ? ' row-carrier' : ''}" aria-label="${t('housekeeping.recentReports')}">
+      ${rows.length ? rows : html`<p class="housekeeping-muted">${isCurrentMonth
     ? t('housekeeping.noVisitReports')
-    : t('housekeeping.noVisitReportsInMonth', { month: formatMonthLabel(shownMonth) }))}</p>`}
+    : t('housekeeping.noVisitReportsInMonth', { month: formatMonthLabel(shownMonth) })}</p>`}
     </section>`,
   }));
   if (window.lucide) window.lucide.createIcons({ el: content });

@@ -6,16 +6,20 @@
 import { api, auth } from '/api.js';
 import { t } from '/i18n.js';
 import { birthDateControlHtml, wireBirthDateField } from '/utils/birth-date.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
-import { initials } from '/utils/initials.js';
-import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, advancedSection, dialogInitialFocus } from '/components/modal.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, fieldDefault, foreign, namedImage } from '/utils/lit-draw.ts';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
+import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors, dialogInitialFocus } from '/components/modal.js';
 import { parseAmountInput, amountToInput } from '/utils/money.js';
-import { amountInputAttrs, amountFieldError } from '/utils/amount-field.js';
+import { amountFieldError } from '/utils/amount-field.js';
 import { USER_COLOR_DEFAULT } from '/utils/color.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
+import { avatarFace, dialogBody } from '../common.ts';
+import { amountAttrs } from '../frames.ts';
 import { mayManageWorkers } from '../access.ts';
 import { loadData, reportWriteError } from '../data.ts';
 import { openStaffReadModal } from './staff-read.ts';
@@ -35,24 +39,24 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
     title: item.id ? t('housekeeping.editWorker') : t('housekeeping.addWorker'),
     initialFocus: dialogInitialFocus(Boolean(item.id)),
     size: 'lg',
-    content: `
+    mount: dialogBody(html`
       <form id="housekeeping-worker-form" class="housekeeping-worker-form" novalidate>
-        <input type="hidden" name="id" value="${esc(item.id || '')}">
+        <input type="hidden" name="id" ${fieldDefault(String(item.id || ''))}>
         <div class="housekeeping-profile-editor">
           <button class="housekeeping-avatar housekeeping-avatar--lg" type="button" id="housekeeping-avatar-btn"
-                  style="background:${esc(item.avatar_color) || 'var(--module-housekeeping)'}" aria-label="${esc(t('housekeeping.profilePicture'))}">
-            ${item.avatar_data ? `<img src="${esc(item.avatar_data)}" alt="${esc(item.display_name || '')}">` : esc(initials(item.display_name || 'HK'))}
+                  style="background:${item.avatar_color || 'var(--module-housekeeping)'}" aria-label="${t('housekeeping.profilePicture')}">
+            ${avatarFace(item.avatar_data, item.display_name || '', item.display_name || 'HK')}
           </button>
           <input class="sr-only" type="file" id="housekeeping-avatar-file" accept="image/png,image/jpeg,image/webp"
-                 aria-label="${esc(t('housekeeping.profilePicture'))}" tabindex="-1">
+                 aria-label="${t('housekeeping.profilePicture')}" tabindex="-1">
           <div class="housekeeping-profile-editor__fields">
             <label class="housekeeping-field">
-              <span>${esc(t('housekeeping.workerName'))}${REQUIRED_MARK}</span>
-              <input name="display_name" required maxlength="128" value="${esc(item.display_name || '')}">
+              <span>${t('housekeeping.workerName')}${foreign(REQUIRED_MARK)}</span>
+              <input name="display_name" required maxlength="128" ${fieldDefault(item.display_name || '')}>
             </label>
             <label class="housekeeping-field">
-              <span>${esc(t('housekeeping.workerUsername'))}</span>
-              <input name="username" maxlength="64" autocomplete="off" value="${esc(item.username || '')}">
+              <span>${t('housekeeping.workerUsername')}</span>
+              <input name="username" maxlength="64" autocomplete="off" ${fieldDefault(item.username || '')}>
             </label>
           </div>
         </div>
@@ -63,72 +67,72 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
               ist und wie sie bezahlt wird - das steht oben. Kontakt,
               Geburtstag, Farben und Notizen liegen hinter "Weitere Angaben",
               beim Bearbeiten offen, sobald eines davon einen Wert traegt
-              (DESIGN.md D4, dieselbe Regel wie die Buchung im Budget). */ ''}
+              (DESIGN.md D4, dieselbe Regel wie die Buchung im Budget). */ nothing}
         <div class="housekeeping-form-grid housekeeping-form-grid--wide housekeeping-billing">
           <label class="housekeeping-field">
-            <span>${esc(t('housekeeping.rateType'))}</span>
+            <span>${t('housekeeping.rateType')}</span>
             <select name="rate_type">
-              <option value="daily"${(!item.rate_type || item.rate_type === 'daily') ? ' selected' : ''}>${esc(t('housekeeping.rateDaily'))}</option>
-              <option value="hourly"${item.rate_type === 'hourly' ? ' selected' : ''}>${esc(t('housekeeping.rateHourly'))}</option>
+              <option value="daily" ?selected=${!item.rate_type || item.rate_type === 'daily'}>${t('housekeeping.rateDaily')}</option>
+              <option value="hourly" ?selected=${item.rate_type === 'hourly'}>${t('housekeeping.rateHourly')}</option>
             </select>
           </label>
           <label class="housekeeping-field" id="housekeeping-field-daily-rate">
-            <span>${esc(t('housekeeping.dailyRate'))}</span>
-            <input name="daily_rate"${amountInputAttrs(state.currency, item.daily_rate ?? 0)}>
+            <span>${t('housekeeping.dailyRate')}</span>
+            <input name="daily_rate" ${amountAttrs(state.currency, item.daily_rate ?? 0)}>
           </label>
-          <label class="housekeeping-field" id="housekeeping-field-hourly-rate"${(!item.rate_type || item.rate_type === 'daily') ? ' hidden' : ''}>
-            <span>${esc(t('housekeeping.hourlyRate'))}</span>
-            <input name="hourly_rate"${amountInputAttrs(state.currency, item.hourly_rate ?? 0)}>
+          <label class="housekeeping-field" id="housekeeping-field-hourly-rate" ?hidden=${!item.rate_type || item.rate_type === 'daily'}>
+            <span>${t('housekeeping.hourlyRate')}</span>
+            <input name="hourly_rate" ${amountAttrs(state.currency, item.hourly_rate ?? 0)}>
           </label>
           <label class="housekeeping-field">
-            <span>${esc(t('housekeeping.paymentSchedule'))}</span>
+            <span>${t('housekeeping.paymentSchedule')}</span>
             <select name="payment_schedule">
-              <option value="daily"${item.payment_schedule === 'daily' ? ' selected' : ''}>${esc(t('housekeeping.scheduleDaily'))}</option>
-              <option value="twice_monthly"${item.payment_schedule === 'twice_monthly' ? ' selected' : ''}>${esc(t('housekeeping.scheduleTwiceMonthly'))}</option>
-              <option value="monthly"${!item.payment_schedule || item.payment_schedule === 'monthly' ? ' selected' : ''}>${esc(t('housekeeping.scheduleMonthly'))}</option>
+              <option value="daily" ?selected=${item.payment_schedule === 'daily'}>${t('housekeeping.scheduleDaily')}</option>
+              <option value="twice_monthly" ?selected=${item.payment_schedule === 'twice_monthly'}>${t('housekeeping.scheduleTwiceMonthly')}</option>
+              <option value="monthly" ?selected=${!item.payment_schedule || item.payment_schedule === 'monthly'}>${t('housekeeping.scheduleMonthly')}</option>
             </select>
           </label>
         </div>
-        ${advancedSection(`
+        ${advancedSectionMarkup(html`
         <div class="housekeeping-form-grid housekeeping-form-grid--pair">
           <label class="housekeeping-field">
-            <span>${esc(t('housekeeping.workerPhone'))}</span>
-            <input name="phone" type="tel" autocomplete="tel" value="${esc(item.phone || '')}">
+            <span>${t('housekeeping.workerPhone')}</span>
+            <input name="phone" type="tel" autocomplete="tel" ${fieldDefault(item.phone || '')}>
           </label>
           <label class="housekeeping-field">
-            <span>${esc(t('housekeeping.workerEmail'))}</span>
-            <input name="email" type="email" autocomplete="email" value="${esc(item.email || '')}">
+            <span>${t('housekeeping.workerEmail')}</span>
+            <input name="email" type="email" autocomplete="email" ${fieldDefault(item.email || '')}>
           </label>
         </div>
         <div class="housekeeping-field">
-          <span id="housekeeping-worker-birth-date-label">${esc(t('housekeeping.workerBirthDate'))}</span>
-          ${birthDateControlHtml({
+          <span id="housekeeping-worker-birth-date-label">${t('housekeeping.workerBirthDate')}</span>
+          ${foreign(birthDateControlHtml({
             id: 'housekeeping-worker-birth-date',
             value: item.birth_date || '',
             yearUnknown: item.birth_year_unknown,
-          })}
+          }))}
         </div>
         <div class="housekeeping-field housekeeping-field--color">
-          <span id="housekeeping-calendar-color-label">${esc(t('housekeeping.calendarColor'))}</span>
-          ${colorPickerHtml({ name: 'calendar_color', value: item.calendar_color || USER_COLOR_DEFAULT, labelledBy: 'housekeeping-calendar-color-label' })}
+          <span id="housekeeping-calendar-color-label">${t('housekeeping.calendarColor')}</span>
+          ${foreign(colorPickerHtml({ name: 'calendar_color', value: item.calendar_color || USER_COLOR_DEFAULT, labelledBy: 'housekeeping-calendar-color-label' }))}
         </div>
         <div class="housekeeping-field housekeeping-field--color">
-          <span id="housekeeping-profile-color-label">${esc(t('housekeeping.profileColor'))}</span>
-          ${colorPickerHtml({ name: 'avatar_color', value: item.avatar_color || USER_COLOR_DEFAULT, labelledBy: 'housekeeping-profile-color-label' })}
+          <span id="housekeeping-profile-color-label">${t('housekeeping.profileColor')}</span>
+          ${foreign(colorPickerHtml({ name: 'avatar_color', value: item.avatar_color || USER_COLOR_DEFAULT, labelledBy: 'housekeeping-profile-color-label' }))}
         </div>
         <label class="housekeeping-field">
-          <span>${esc(t('housekeeping.workerNotes'))}</span>
-          <textarea name="notes" rows="3" maxlength="5000">${esc(item.notes || '')}</textarea>
+          <span>${t('housekeeping.workerNotes')}</span>
+          <textarea name="notes" rows="3" maxlength="5000" .defaultValue=${item.notes || ''}></textarea>
         </label>`, {
           hint: t('housekeeping.workerMoreHint'),
           open: Boolean(item.id && (item.phone || item.email || item.birth_date || item.notes)),
         })}
         <div class="modal-panel__footer">
-          <button class="btn btn--secondary" type="button" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button class="btn btn--primary" type="submit">${esc(item.id ? t('common.save') : t('common.add'))}</button>
+          <button class="btn btn--secondary" type="button" data-action="close-modal">${t('common.cancel')}</button>
+          <button class="btn btn--primary" type="submit">${item.id ? t('common.save') : t('common.add')}</button>
         </div>
       </form>
-    `,
+    `),
     onSave: (panel: HTMLElement) => {
       wireColorPicker(panel);
       // Geburtstag ohne Jahr wie im Geburtstags-Editor (#2095).
@@ -242,8 +246,7 @@ export function openStaffModal(worker: HousekeepingWorker | null, content: HTMLE
       const cropped = await pickCroppedImage(file);
       if (cropped === undefined) return; // abgebrochen: bisheriges Bild bleibt
       state.workerAvatar = cropped;
-      avatarButton!.replaceChildren();
-      avatarButton!.insertAdjacentHTML('beforeend', `<img src="${esc(state.workerAvatar)}" alt="">`);
+      draw(avatarButton!, html`${namedImage(state.workerAvatar!, '')}`);
     } catch (err) {
       // Vorher verschwand hier JEDER Fehler in einem leeren `catch` - eine zu
       // große oder falsch getypte Datei sah aus wie ein Abbruch, und der

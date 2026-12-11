@@ -1,15 +1,17 @@
 /**
  * Modul: Housekeeping
  * Zweck: Dashboard, chore management, reports, and housekeeping staff
- * Abhängigkeiten: /api.js, /i18n.js, /utils/html.js
+ * Abhängigkeiten: /api.js, /i18n.js, lit-html
  *
  * Entry of the housekeeping page: render() and __test. The parts are ordered from the bottom up
- * (a part imports only parts before it): state.ts, common.ts, access.ts, data.ts, visit-actions.ts, session-actions.ts, task-actions.ts, views/visit-row.ts, views/tasks.ts, views/dashboard.ts, views/reports.ts, dialogs/staff-read.ts, views/staff.ts, dialogs/task-create.ts, dialogs/task-edit.ts, dialogs/visit-edit.ts, dialogs/visit-report.ts, dialogs/staff.ts, shell.ts, deep-link.ts, test-hooks.ts, this entry. A lower part
+ * (a part imports only parts before it): state.ts, common.ts, frames.ts, access.ts, data.ts, visit-actions.ts, session-actions.ts, task-actions.ts, views/visit-row.ts, views/tasks.ts, views/dashboard.ts, views/reports.ts, dialogs/staff-read.ts, views/staff.ts, dialogs/task-create.ts, dialogs/task-edit.ts, dialogs/visit-edit.ts, dialogs/visit-report.ts, dialogs/staff.ts, shell.ts, deep-link.ts, test-hooks.ts, this entry. A lower part
  * redraws the page or opens a dialog of a higher one through `housekeepingHooks` (state.ts), which
  * this entry installs.
  */
 
 import { t } from '/i18n.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { mountLoadError } from '/utils/empty-state.js';
 import { housekeepingHooks } from './state.ts';
@@ -35,10 +37,9 @@ housekeepingHooks.openVisitReportModal = openVisitReportModal;
 export { __test } from './test-hooks.ts';
 
 export async function render(container: HTMLElement, { signal }: { signal?: AbortSignal } = {}) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <section class="housekeeping-page app-page app-page--dashboard app-page--columns housekeeping-page--loading" data-composition="dashboard" aria-busy="true">
-      ${renderSkeletonList({ rows: 6, lines: 2 })}
+      ${foreign(renderSkeletonList({ rows: 6, lines: 2 }))}
     </section>
   `);
   try {
@@ -52,9 +53,7 @@ export async function render(container: HTMLElement, { signal }: { signal?: Abor
     // englische „Internal server error." und hatte in einer uebersetzten
     // Oberflaeche nichts zu suchen. `mountLoadError` zeigt stattdessen den
     // sprachneutralen Statuscode und erzwingt den Wiederholen-CTA.
-    container.replaceChildren();
-    container.insertAdjacentHTML('beforeend',
-      '<section class="housekeeping-page app-page app-page--dashboard app-page--columns" data-composition="dashboard"></section>');
+    draw(container, html`<section class="housekeeping-page app-page app-page--dashboard app-page--columns" data-composition="dashboard"></section>`);
     mountLoadError(container.querySelector<HTMLElement>('.housekeeping-page')!, {
       title: t('housekeeping.loadError'),
       description: t('common.loadErrorDescription'),

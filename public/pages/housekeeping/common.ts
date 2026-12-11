@@ -5,7 +5,11 @@
 
 import { t, getLocale, getNumberFormat } from '/i18n.js';
 import { dateText, timeSpanText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw, namedImage } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
+import { initials } from '/utils/initials.js';
+import { repeat } from 'lit-html/directives/repeat.js';
 import { canSeeHousekeepingAmounts } from '/permissions.js';
 import { todayKey } from '/shared/date.js';
 import { displayTimeZone } from '/shared/timezone.js';
@@ -151,8 +155,8 @@ export function knownAreas() {
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
-export function areaDatalistHtml() {
-  return `<datalist id="${AREA_LIST_ID}">${knownAreas().map((area) => `<option value="${esc(area)}"></option>`).join('')}</datalist>`;
+export function areaDatalist() {
+  return html`<datalist id="${AREA_LIST_ID}">${repeat(knownAreas(), (area) => area, (area) => html`<option value="${area}"></option>`)}</datalist>`;
 }
 
 /**
@@ -169,4 +173,14 @@ export function shiftMonth(ym: string, dir: number) {
   const [year, monthIndex] = ym.split('-').map(Number);
   const d = new Date(year, monthIndex - 1 + dir, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** The body of a dialog drawn by lit-html: `openModal({ mount: dialogBody(markup) })`. */
+export function dialogBody(markup: Markup) {
+  return (body: HTMLElement) => draw(body, markup);
+}
+
+/** The face of a person: the uploaded picture named after them, else the initials. */
+export function avatarFace(picture: string | null | undefined, name: string, fallback = name): Markup | string {
+  return picture ? html`${namedImage(picture, name)}` : initials(fallback);
 }

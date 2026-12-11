@@ -4,7 +4,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { pathAccess } from '/utils/module-access.js';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
@@ -39,7 +41,7 @@ import type { HousekeepingVisit } from '../types.ts';
  * @param {{ dateText: string, visitDate?: string, showWorker?: boolean,
  *           paymentText?: string, className?: string }} opts
  */
-export function visitRowHtml(visit: HousekeepingVisit, { dateText, visitDate = dateText, showWorker = true, paymentText, className = '' }: { dateText?: string; visitDate?: string; showWorker?: boolean; paymentText?: string; className?: string } = {}) {
+export function visitRow(visit: HousekeepingVisit, { dateText, visitDate = dateText, showWorker = true, paymentText, className = '' }: { dateText?: string; visitDate?: string; showWorker?: boolean; paymentText?: string; className?: string } = {}): Markup {
   // Ohne Betragsrecht (R20) nennt die Zeile die Zeit statt Betrag und Zahlstatus.
   const hidden = amountsHidden(visit.total_amount);
   // OFFEN IST EIN ETIKETT, BEZAHLEN DIE HANDLUNG DER ZEILE (Critique R24,
@@ -56,32 +58,31 @@ export function visitRowHtml(visit: HousekeepingVisit, { dateText, visitDate = d
     hidden ? visitTimeText(visit) : money(visit.total_amount),
     hidden || pending ? null : (paymentText ?? visitPaymentMeta(visit)),
   ].filter(Boolean).join(' · ');
-  const tag = pending ? `<span class="tag housekeeping-visit-tag">${esc(t('housekeeping.paymentPending'))}</span>` : '';
-  const pay = pending && visit.can_mark_paid && !readOnly() ? `
-      <button type="button" class="btn btn--secondary btn--sm housekeeping-visit-pay" data-pay-visit="${esc(visit.id)}"
-              aria-label="${esc(t('housekeeping.markPaidNamed', { date: visitDate }))}">${esc(t('housekeeping.markPaidShort'))}</button>` : '';
-  return `
+  const tag = pending ? html`<span class="tag housekeeping-visit-tag">${t('housekeeping.paymentPending')}</span>` : nothing;
+  const pay = pending && visit.can_mark_paid && !readOnly() ? html`
+      <button type="button" class="btn btn--secondary btn--sm housekeeping-visit-pay" data-pay-visit="${visit.id}"
+              aria-label="${t('housekeeping.markPaidNamed', { date: visitDate })}">${t('housekeeping.markPaidShort')}</button>` : nothing;
+  return html`
     <article class="list-row housekeeping-visit-row${className ? ` ${className}` : ''}">
-      <button type="button" class="list-row__main list-row__main--interactive" data-open-visit="${esc(visit.id)}">
-        <span class="list-row__name">${esc(dateText)}${tag}</span>
-        <span class="list-row__meta">${esc(meta)}</span>
+      <button type="button" class="list-row__main list-row__main--interactive" data-open-visit="${visit.id}">
+        <span class="list-row__name">${dateText}${tag}</span>
+        <span class="list-row__meta">${meta}</span>
       </button>${pay}
-      ${visitMenuHtml(visit, visitDate)}
+      ${foreign(visitMenuHtml(visit, visitDate))}
     </article>`;
 }
 
 /** Der Mehr-Knopf einer Besuchszeile - leer, wo der Server nichts zugesteht. */
 export function visitMenuHtml(visit: HousekeepingVisit, visitDate: string | undefined) {
   if (readOnly()) return '';
-  const id = esc(visit.id);
   return rowMenuHtml({
-    id: `housekeeping-visit-menu-${id}`,
+    id: `housekeeping-visit-menu-${visit.id}`,
     label: t('common.moreActionsNamed', { name: visitDate }),
     items: [
       visit.can_edit
         ? { action: 'edit-visit', icon: 'pencil', label: t('common.edit'), attrs: { 'data-edit-visit': visit.id } }
         : null,
-      // Bezahlen steht als sichtbare Handlung in der Zeile (visitRowHtml) -
+      // Bezahlen steht als sichtbare Handlung in der Zeile (visitRow) -
       // im Menue nur noch, wo die Zeile keine Betraege zeigt.
       !visit.paid_at && visit.can_mark_paid && amountsHidden(visit.total_amount)
         ? { action: 'pay-visit', icon: 'banknote', label: t('housekeeping.markPaid'), attrs: { 'data-pay-visit': visit.id } }
@@ -148,35 +149,35 @@ export function visitPaymentMeta(visit: HousekeepingVisit) {
  * nach Stunden und der Beleg. Beides steht jetzt auch hier, in der Form, die der
  * Dialog ihm gibt: nach Stunden die Minuten und der daraus berechnete Betrag,
  * sonst der Tagessatz. */
-export function visitWorkDetailsHtml(visit: HousekeepingVisit) {
+export function visitWorkDetails(visit: HousekeepingVisit): Markup {
   if (amountsHidden(visit.daily_rate)) {
     return visit.rate_type === 'hourly' && visit.minutes_worked != null
-      ? `
-          <div><dt>${esc(t('housekeeping.minutesWorked'))}</dt><dd>${esc(visit.minutes_worked)}</dd></div>`
-      : '';
+      ? html`
+          <div><dt>${t('housekeeping.minutesWorked')}</dt><dd>${visit.minutes_worked}</dd></div>`
+      : nothing;
   }
   if (visit.rate_type === 'hourly') {
-    return `
-          <div><dt>${esc(t('housekeeping.minutesWorked'))}</dt><dd>${esc(visit.minutes_worked ?? 0)}</dd></div>
-          <div><dt>${esc(t('housekeeping.computedAmount'))}</dt><dd>${esc(money(visit.daily_rate))}</dd></div>`;
+    return html`
+          <div><dt>${t('housekeeping.minutesWorked')}</dt><dd>${visit.minutes_worked ?? 0}</dd></div>
+          <div><dt>${t('housekeeping.computedAmount')}</dt><dd>${money(visit.daily_rate)}</dd></div>`;
   }
-  return `
-          <div><dt>${esc(t('housekeeping.dailyRate'))}</dt><dd>${esc(money(visit.daily_rate))}</dd></div>`;
+  return html`
+          <div><dt>${t('housekeeping.dailyRate')}</dt><dd>${money(visit.daily_rate)}</dd></div>`;
 }
 
 /* Der Beleg im Bericht - so weit das Dokumentenrecht das Lesen erlaubt, dieselbe
  * Stufe wie im Einsatz-Dialog (`receiptFieldHtml()`): bei `documents: none`
  * antwortet schon das Lesen mit 403, dort steht er nicht. Gesetzt heisst
  * sichtbar, ein Besuch ohne Beleg hat keine Zeile dafuer. */
-export function visitReceiptDetailHtml(visit: HousekeepingVisit) {
-  if (pathAccess('/documents') === 'none') return '';
+export function visitReceiptDetail(visit: HousekeepingVisit): Markup {
+  if (pathAccess('/documents') === 'none') return nothing;
   if (receiptHiddenFromViewer(visit)) {
-    return `
-          <div><dt>${esc(t('housekeeping.receiptLabel'))}</dt><dd>${esc(t('documentAttach.lockedPrivate'))}</dd></div>`;
+    return html`
+          <div><dt>${t('housekeeping.receiptLabel')}</dt><dd>${t('documentAttach.lockedPrivate')}</dd></div>`;
   }
-  if (!visit.receipt_document_name) return '';
-  return `
-          <div><dt>${esc(t('housekeeping.receiptLabel'))}</dt><dd>${esc(visit.receipt_document_name)}</dd></div>`;
+  if (!visit.receipt_document_name) return nothing;
+  return html`
+          <div><dt>${t('housekeeping.receiptLabel')}</dt><dd>${visit.receipt_document_name}</dd></div>`;
 }
 
 /* Der Besuch hat einen Beleg, den der Server diesem Betrachter nicht nennt

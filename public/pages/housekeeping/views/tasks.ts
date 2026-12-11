@@ -4,14 +4,16 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { emptyStateHTML } from '/utils/empty-state.js';
 import { redrawList } from '/utils/list-motion.js';
 import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
-import { renderPageColumns } from '/utils/page-layout.js';
 import { state, housekeepingHooks } from '../state.ts';
 import { urgencyLabel, TASK_ROW } from '../common.ts';
 import { readOnly } from '../access.ts';
+import { pageColumnsFrame } from '../frames.ts';
 import { completeTask, deleteTask } from '../task-actions.ts';
 import type { HousekeepingTask } from '../types.ts';
 
@@ -56,34 +58,34 @@ import type { HousekeepingTask } from '../types.ts';
  * meldet sich jetzt mit einem Toast samt „Rueckgaengig", der den vorherigen
  * Zeitpunkt wiederherstellt (completeTask()).
  */
-function taskRowHtml(task: HousekeepingTask) {
+function taskRow(task: HousekeepingTask): Markup {
   const ro = readOnly();
   const due = task.urgency_status === 'overdue' || task.urgency_status === 'today';
-  const meta = `${due ? `<span class="housekeeping-task__status">${esc(urgencyLabel(task.urgency_status))}</span> · ` : ''}${esc(task.area)} · ${esc(t('housekeeping.everyDays', { days: task.frequency_days }))}`;
-  return `
-    <div class="swipe-row${ro ? ' swipe-row--static' : ''}" data-swipe-id="${esc(task.id)}">
-      ${ro ? '' : `
+  const meta = html`${due ? html`<span class="housekeeping-task__status">${urgencyLabel(task.urgency_status)}</span> · ` : nothing}${task.area} · ${t('housekeeping.everyDays', { days: task.frequency_days })}`;
+  return html`
+    <div class="swipe-row${ro ? ' swipe-row--static' : ''}" data-swipe-id="${task.id}">
+      ${ro ? nothing : html`
       <div class="swipe-reveal swipe-reveal--done swipe-reveal--leading" aria-hidden="true">
         <i data-lucide="check" class="icon-md"></i>
-        <span>${esc(t('tasks.swipeDone'))}</span>
+        <span>${t('tasks.swipeDone')}</span>
       </div>
       <div class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing" aria-hidden="true">
         <i data-lucide="trash-2" class="icon-md"></i>
-        <span>${esc(t('common.delete'))}</span>
+        <span>${t('common.delete')}</span>
       </div>`}
-    <article class="list-row housekeeping-task housekeeping-task--${esc(task.urgency_status)}${ro ? ' housekeeping-task--readonly' : ''}">
-      ${ro ? '' : `
-      <button class="housekeeping-task__check check-ring" type="button" data-complete-task="${esc(task.id)}"
-              aria-label="${esc(t('housekeeping.completeTask', { name: task.name }))}">
+    <article class="list-row housekeeping-task housekeeping-task--${task.urgency_status}${ro ? ' housekeeping-task--readonly' : ''}">
+      ${ro ? nothing : html`
+      <button class="housekeeping-task__check check-ring" type="button" data-complete-task="${task.id}"
+              aria-label="${t('housekeeping.completeTask', { name: task.name })}">
         <i data-lucide="check" aria-hidden="true"></i>
       </button>`}
-      ${ro ? `
+      ${ro ? html`
       <div class="list-row__main housekeeping-task__body">
-        <h2 class="list-row__name">${esc(task.name)}</h2>
+        <h2 class="list-row__name">${task.name}</h2>
         <p class="list-row__meta">${meta}</p>
-      </div>` : `
-      <button type="button" class="list-row__main list-row__main--interactive housekeeping-task__body" data-edit-task="${esc(task.id)}">
-        <span class="list-row__name">${esc(task.name)}</span>
+      </div>` : html`
+      <button type="button" class="list-row__main list-row__main--interactive housekeeping-task__body" data-edit-task="${task.id}">
+        <span class="list-row__name">${task.name}</span>
         <span class="list-row__meta">${meta}</span>
       </button>`}
     </article>
@@ -101,8 +103,7 @@ export function renderTasks(content: HTMLElement) {
 }
 
 function drawTasks(content: HTMLElement) {
-  content.replaceChildren();
-  const taskRows = state.tasks.map(taskRowHtml).join('');
+  const taskRows = state.tasks.map(taskRow);
   const empty = emptyStateHTML({
     icon: 'list-checks',
     title: t('housekeeping.noTasks'),
@@ -113,10 +114,10 @@ function drawTasks(content: HTMLElement) {
   // standen hier als zwei grosse Karten fuer zwei Ziffern - dieselben wie auf
   // "Besuche". Die Liste sagt selbst, was faellig ist (die ueberfaelligen
   // stehen oben, rot benannt); die Spur bleibt leer, statt Zahlen zu doppeln.
-  content.insertAdjacentHTML('beforeend', renderPageColumns({
-    main: `
-    <section class="housekeeping-task-list row-carrier" aria-label="${esc(t('housekeeping.tasks'))}">
-      ${taskRows || empty}
+  draw(content, pageColumnsFrame({
+    main: html`
+    <section class="housekeeping-task-list row-carrier" aria-label="${t('housekeeping.tasks')}">
+      ${taskRows.length ? taskRows : foreign(empty)}
     </section>`,
   }));
   if (window.lucide) window.lucide.createIcons({ el: content });
