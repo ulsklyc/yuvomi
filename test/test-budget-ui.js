@@ -24,7 +24,11 @@ const subscriptions = read('../public/pages/subscriptions.js');
 const splitExpenses = pageSource('split-expenses');
 // Der Einstieg der Aufteilung allein: render() bis zum ersten Laden.
 const splitIndex = read('../public/pages/split-expenses/index.ts');
-const splitRender = splitIndex.slice(splitIndex.indexOf('export async function render('), splitIndex.indexOf('await loadInitial();'));
+const splitRenderStart = splitIndex.indexOf('export async function render(');
+const splitRenderEnd = splitIndex.indexOf('await loadInitial();', splitRenderStart);
+assert.ok(splitRenderStart >= 0 && splitRenderEnd > splitRenderStart,
+  'split-expenses/index.ts: render() und darin "await loadInitial();" muessen stehen - sonst misst der Ausschnitt still das Falsche');
+const splitRender = splitIndex.slice(splitRenderStart, splitRenderEnd);
 const housekeeping = read('../public/pages/housekeeping.js');
 const money = read('../public/utils/money.js');
 const layoutCss = read('../public/styles/layout.css');
