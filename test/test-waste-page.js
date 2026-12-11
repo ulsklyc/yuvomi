@@ -475,7 +475,7 @@ test('Termin-Dialog bearbeiten: "Aktiv" ist der Schalter, die Chips sind verdrah
     assert.equal(active.getAttribute('role'), 'switch', '"Aktiv" ist der Schalter der Moduldialoge');
     assert.equal(active.checked, true);
     assert.deepEqual(pressedDays(panel), ['TU']);
-    assert.equal(one(panel, '#wsm-interval').value, '2', 'der Satz nennt die Zahl der Serie');
+    assert.equal(one(panel, '#wsm-interval').value, '2', 'der Stepper steht auf der Zahl der Serie');
     await page.tap('.waste-weekday-picker [data-weekday="MO"]');
     assert.equal(one(panel, '.waste-weekday-picker [data-weekday="MO"]').getAttribute('aria-pressed'), 'true');
     active.checked = false;
@@ -486,6 +486,23 @@ test('Termin-Dialog bearbeiten: "Aktiv" ist der Schalter, die Chips sind verdrah
     assert.equal(body.active, false);
     assert.equal(body.interval, 2);
   });
+});
+
+// Der Satz waehlt seine Form nach der Zahl der Serie ("Jede Woche" / "Alle 2 Wochen"):
+// echte Saetze per __tDict, der Schluessel-Stub von t() kennt keine Formen.
+test('Termin-Dialog: der Intervall-Satz waehlt seine Form nach der Zahl der Serie (Critique R24)', async () => {
+  const g = /** @type {any} */ (globalThis);
+  g.__tDict = { 'common.everyNWeeks_one': 'Jede {{count}}. Woche', 'common.everyNWeeks_other': 'Alle {{count}} Wochen' };
+  try {
+    for (const [interval, before] of /** @type {Array<[number, string]>} */ ([[1, 'Jede'], [2, 'Alle']])) {
+      await withWaste({ ...FULL, schedules: [scheduleRow({ id: 1, type_id: 1, interval })] }, async (page) => {
+        const { panel } = await dialogFrom(page, '[data-action="edit-schedule"][data-id="1"]');
+        assert.equal(one(panel, '.wsm-interval-sentence [data-interval-part="before"]').textContent, before, `Intervall ${interval}`);
+      });
+    }
+  } finally {
+    delete g.__tDict;
+  }
 });
 
 test('Termin-Dialog: sieben Tageschips in sieben gleichen Spalten (R20)', async () => {
