@@ -30,8 +30,13 @@ import express from 'express';
 register('./test-browser-loader.mjs', import.meta.url);
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
-globalThis.localStorage = globalThis.localStorage ?? {
-  getItem() { return null; }, setItem() {}, removeItem() {}, clear() {},
+// In-Memory-`localStorage`: die gemerkten Filter-Sets (tasks.js) liegen dort.
+const store = new Map();
+globalThis.localStorage = {
+  getItem: (/** @type {string} */ k) => (store.has(k) ? store.get(k) : null),
+  setItem: (/** @type {string} */ k, /** @type {unknown} */ v) => { store.set(k, String(v)); },
+  removeItem: (/** @type {string} */ k) => { store.delete(k); },
+  clear: () => store.clear(),
 };
 
 process.env.DB_PATH = ':memory:';
@@ -263,12 +268,102 @@ test('der Client-Filter vergleicht created_by, nicht den Namen', async () => {
   tasksPage.state.dueToday = false;
   tasksPage.state.searchQuery = '';
   tasksPage.state.filters = { ...tasksPage.state.filters, creator: 901 };
+  tasksPage.state.showCreator = true; // der Filter wirkt nur mit der Einstellung
   try {
     const result = tasksPage.filteredTasks();
     assert.deepEqual(result.map((/** @type {{ id: number }} */ t) => t.id), [901],
       'der Ersteller-Filter muss nach created_by trennen, nicht nach Namen - beide heissen Sam');
   } finally {
     tasksPage.state.filters = { ...tasksPage.state.filters, creator: null };
+    tasksPage.state.showCreator = false;
     tasksPage.state.tasks = [];
   }
+});
+
+// --------------------------------------------------------
+// Die Einstellung "Ersteller in der Aufgabenliste anzeigen" (#2451, Review
+// Punkt 4): aus heisst aus - auch fuer einen Filter, der VOR dem Ausschalten
+// gesetzt oder gemerkt wurde. Ohne sichtbare Ersteller-Gruppe gibt es keinen
+// "Alle"-Chip, also keinen Weg zurueck aus einem solchen Filter.
+
+const RECENT_KEY = 'yuvomi:recentTaskFilters';
+const EMPTY_SET = { status: [], priority: [], assigned_to: [], category: [], tags: [] };
+const ANNA = { id: 801, display_name: 'Anna', avatar_color: '#FF3B30' };
+const BEN  = { id: 802, display_name: 'Ben',  avatar_color: '#007AFF' };
+
+/** Liste mit zwei Erstellern, Einstellung wie angegeben, ein gemerktes Set. */
+function creatorPage({ showCreator, recent = [] }) {
+  store.clear();
+  store.set(RECENT_KEY, JSON.stringify(recent.map((set) => ({ ...EMPTY_SET, ...set }))));
+  Object.assign(tasksPage.state, {
+    viewMode: 'list', currentUserId: ANNA.id, showFuture: false, dueToday: false,
+    searchQuery: '', groupMode: 'category', bulkSelectMode: false, filterSheet: null,
+    loadError: null, metaStale: { users: false, categories: false, tags: false },
+    users: [ANNA, BEN], categories: [], allTags: [],
+    tasks: [
+      { id: 1, title: 'von Anna', status: 'open', created_by: ANNA.id, created_by_name: 'Anna' },
+      { id: 2, title: 'von Ben',  status: 'open', created_by: BEN.id,  created_by_name: 'Ben' },
+    ],
+    filters: { ...EMPTY_SET, status: ['open'], creator: null },
+    showCreator,
+  });
+}
+
+/** Die Beschriftungen der gemerkten Sets im Filterblatt. */
+function recentChipLabels() {
+  const recent = tasksPage.filterSheetGroups().find((/** @type {{ heading: string }} */ g) => g.heading === 'tasks.filterGroupRecent');
+  return recent ? [...recent.html.matchAll(/data-recent-filter="[^"]*">([^<]*)</g)].map((m) => m[1]) : [];
+}
+
+test('Einstellung aus: ein gemerktes Set nennt den Ersteller nicht und setzt ihn nicht', async () => {
+  creatorPage({ showCreator: false, recent: [{ status: ['open'], creator: BEN.id }, { creator: BEN.id }] });
+
+  const labels = recentChipLabels();
+  assert.ok(labels.length > 0, 'das Set mit Status bleibt als Chip stehen');
+  assert.ok(labels.every((label) => !label.includes('Ben')),
+    `ein Chip nennt den Ersteller, obwohl die Einstellung aus ist: ${JSON.stringify(labels)}`);
+  assert.equal(labels.length, 1, 'ein Set, das NUR aus dem Ersteller bestand, ist ohne ihn leer und kein Chip');
+
+  // Anwenden: auch ein Chip, der noch den Ersteller traegt (vor dem Ausschalten
+  // gezeichnet), setzt keinen Filter, den das Blatt nicht zeigt.
+  const chip = {
+    dataset: { recentFilter: JSON.stringify({ ...EMPTY_SET, status: ['open'], creator: BEN.id }) },
+    closest(/** @type {string} */ sel) { return sel === '[data-recent-filter]' ? this : null; },
+  };
+  const container = { querySelector: () => null, querySelectorAll: () => [] };
+  await tasksPage.onFilterSheetClick({ target: chip }, container);
+  assert.equal(tasksPage.state.filters.creator, null, 'der Ersteller-Filter wird beim Anwenden verworfen');
+  assert.deepEqual(tasksPage.state.filters.status, ['open'], 'der Rest des Sets wirkt');
+  assert.equal(tasksPage.activeFilterCount(), 0);
+});
+
+test('Einstellung aus: ein vorher gesetzter Ersteller-Filter engt die Liste nicht mehr ein', () => {
+  // Der Filter lebt im Seitenzustand ueber einen Seitenwechsel hinweg; wird
+  // die Einstellung inzwischen ausgeschaltet, steht keine Gruppe mehr da, die
+  // ihn zeigt oder aufhebt.
+  creatorPage({ showCreator: false });
+  tasksPage.state.filters.creator = BEN.id;
+  assert.deepEqual(tasksPage.filteredTasks().map((/** @type {{ id: number }} */ t) => t.id), [1, 2],
+    'ein unsichtbarer Filter darf die Liste nicht einengen');
+  assert.equal(tasksPage.activeFilterCount(), 0, 'und "Filter (n)" zaehlt ihn nicht');
+
+  // Gegenprobe: mit der Einstellung an wirkt derselbe Filter, und er ist sichtbar.
+  tasksPage.state.showCreator = true;
+  assert.deepEqual(tasksPage.filteredTasks().map((/** @type {{ id: number }} */ t) => t.id), [2]);
+  assert.equal(tasksPage.activeFilterCount(), 1);
+  assert.ok(tasksPage.filterSheetGroups().some((/** @type {{ heading: string }} */ g) => g.heading === 'tasks.filterCreatorLabel'));
+  tasksPage.state.filters.creator = null;
+});
+
+test('Einstellung an: das gemerkte Set nennt den Ersteller und setzt ihn', async () => {
+  creatorPage({ showCreator: true, recent: [{ status: ['open'], creator: BEN.id }] });
+  const labels = recentChipLabels();
+  assert.ok(labels.some((label) => label.includes('Ben')), `der Chip nennt den Ersteller: ${JSON.stringify(labels)}`);
+  const chip = {
+    dataset: { recentFilter: JSON.stringify({ ...EMPTY_SET, status: ['open'], creator: BEN.id }) },
+    closest(/** @type {string} */ sel) { return sel === '[data-recent-filter]' ? this : null; },
+  };
+  await tasksPage.onFilterSheetClick({ target: chip }, { querySelector: () => null, querySelectorAll: () => [] });
+  assert.equal(tasksPage.state.filters.creator, BEN.id);
+  tasksPage.state.filters.creator = null;
 });

@@ -1821,8 +1821,9 @@ function filteredTasks() {
   let base = state.dueToday
     ? state.tasks.filter((task) => isDueByToday(task))
     : state.tasks;
-  if (state.filters.creator) {
-    base = base.filter((task) => task.created_by === state.filters.creator);
+  const creator = activeCreatorFilter();
+  if (creator) {
+    base = base.filter((task) => task.created_by === creator);
   }
   if (!q) return base;
   return base.filter((task) =>
@@ -4448,7 +4449,18 @@ function activeFilterCount() {
     + state.filters.tags.length
     + (state.showFuture ? 1 : 0)
     + (state.dueToday ? 1 : 0)
-    + (state.filters.creator ? 1 : 0);
+    + (activeCreatorFilter() ? 1 : 0);
+}
+
+/**
+ * Der Ersteller-Filter, so weit er WIRKT (#2451): nur bei eingeschalteter
+ * Einstellung. Sonst steht keine Ersteller-Gruppe im Blatt - ein Filter, der
+ * vor dem Ausschalten gesetzt wurde, engte die Liste sonst unsichtbar ein,
+ * ohne "Alle"-Chip als Weg zurueck.
+ * @returns {number | null}
+ */
+function activeCreatorFilter() {
+  return state.showCreator ? state.filters.creator : null;
 }
 
 /**
@@ -4862,6 +4874,8 @@ async function onFilterSheetClick(e, container) {
     try {
       state.filters = normalizeFilterSet(JSON.parse(recent.dataset.recentFilter));
     } catch { return; }
+    // Einstellung aus: kein Ersteller-Filter, den das Blatt nicht zeigt (#2451).
+    if (!state.showCreator) state.filters.creator = null;
     renderFilters(container);
     await loadTasks(container);
     return;
@@ -5075,7 +5089,12 @@ function storedRecentFilters() {
  * dieser Datei, sie koennen nicht veralten.
  */
 function getRecentFilters() {
-  const sets = storedRecentFilters();
+  // Ersteller nur bei eingeschalteter Einstellung (#2451): sonst nennte der
+  // Chip ihn und setzte einen Filter, den keine Gruppe im Blatt zeigt. Lesend
+  // wie der Rest hier - der Speicher behaelt ihn fuer das Wiedereinschalten.
+  const sets = state.showCreator
+    ? storedRecentFilters()
+    : storedRecentFilters().map((f) => ({ ...f, creator: null }));
   // Nach einem Ladefehler stehen `users`, `categories` und `allTags` auf `[]`
   // (siehe den catch-Zweig in render()). „Leer" hiesse dann „gibt es nicht",
   // und ein Serverfehler naehme dem Nutzer seine gemerkten Filter weg - genau
