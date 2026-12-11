@@ -60,8 +60,9 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  * @returns {string}
  */
 export function pageSource(module, dir = PAGES_DIR) {
-  // TRANSITIONAL (housekeeping PR 3 removes it): the page as the text readers knew it.
+  // TRANSITIONAL (housekeeping PR 3 and tasks PR 3 remove them): the pages as the text readers knew them.
   if (module === 'housekeeping' && dir === PAGES_DIR) return housekeepingSource();
+  if (module === 'tasks' && dir === PAGES_DIR) return tasksSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -198,7 +199,69 @@ export function housekeepingSource() {
 }
 
 /**
- * TRANSITIONAL (goes with healthSource and housekeepingSource): the code as Node runs it, with the room the types
+ * The parts of the tasks page in the order their code first stood in tasks.js before the cut
+ * (phase 4 C, tasks PR 2). Most parts hold several stretches of the old file; a reader that
+ * slices between two neighbouring functions reads one part. A part missing here throws in
+ * tasksSource().
+ */
+export const TASKS_PART_ORDER = [
+  'common.ts', 'access.ts', 'state.ts', 'groups.ts', 'views/card.ts', 'dialogs/sync-target.ts', 'views/list.ts',
+  'dialogs/tag-editor.ts', 'dialogs/rotation.ts', 'dialogs/task-form.ts', 'filters-store.ts', 'data.ts', 'row-motion.ts',
+  'status-toggle.ts', 'dialogs/reminder.ts', 'dialogs/task-modal.ts', 'dialogs/tags.ts', 'dialogs/task-save.ts',
+  'views/kanban.ts', 'views/history.ts', 'views/filters.ts', 'list-events.ts', 'reorder.ts', 'views/chrome.ts', 'bulk.ts',
+  'master-detail.ts', 'pane-sync.ts', 'index.ts', 'test-hooks.ts',
+];
+
+/**
+ * TRANSITIONAL: the tasks page as the suites that read tasks.js as text knew it, before it was
+ * cut into public/pages/tasks/ (phase 4 C, tasks PR 2). The parts in TASKS_PART_ORDER, typed
+ * code as Node runs it with the room of the types closed up (typesClosedUp, as healthSource),
+ * the module lets read through `taskState.` and the calls up through `taskHooks.` written bare
+ * again, and the `export ` the cut put before a shared name dropped. Goes with the tasks text
+ * readers (tasks PR 3).
+ * @returns {string}
+ */
+export function tasksSource() {
+  const dir = join(PAGES_DIR, 'tasks');
+  const missing = pageSourceFiles(dir).filter((file) => !TASKS_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`tasksSource: parts without a place in TASKS_PART_ORDER: ${missing.join(', ')}`);
+  // The head of each part (its comment and imports) goes first, so the code reads on from part
+  // to part as it stood in tasks.js, with no import list in between.
+  const parts = TASKS_PART_ORDER.map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
+  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
+    .join('\n')
+    .replace(/\btask(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!(async )?function (render|openNewTask|openTaskById)\b|const __test\b)/gm, '')
+    .replace(/^const state = \{/m, 'let state = {')
+    // The fields of taskState were the module lets of tasks.js.
+    .replace(/^const taskState = \{\n([\s\S]*?)^\};$/m, (block, body) => body.replace(/^ {2}([A-Za-z_$][\w$]*): (.*),$/gm, 'let $1 = $2;'));
+}
+
+/**
+ * TRANSITIONAL (goes with tasksSource): a part split into its head (the leading comment, the
+ * imports and re-exports) and the code after it.
+ * @param {string} src
+ * @returns {{ head: string, body: string }}
+ */
+function partHeadAndBody(src) {
+  const lines = src.split('\n');
+  let i = 0;
+  let inComment = false;
+  for (; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (inComment) { if (line.includes('*/')) inComment = false; continue; }
+    if (line.startsWith('/**') || line.startsWith('/*')) { inComment = !line.includes('*/'); continue; }
+    if (line === '' || /^import\b.*;$/.test(line) || /^export \{[^}]*\} from '[^']+';$/.test(line)) continue;
+    break;
+  }
+  // A comment right above the first statement belongs to it.
+  let j = i;
+  while (j > 0 && lines[j - 1] !== '' && !/^(import|export \{)/.test(lines[j - 1])) j -= 1;
+  return { head: lines.slice(0, j).join('\n'), body: lines.slice(j).join('\n') };
+}
+
+/**
+ * TRANSITIONAL (goes with healthSource, housekeepingSource and tasksSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and

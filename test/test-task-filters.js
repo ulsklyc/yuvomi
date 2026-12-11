@@ -27,6 +27,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -40,7 +41,7 @@ globalThis.localStorage = {
   clear: () => store.clear(),
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const KEY = 'yuvomi:recentTaskFilters';
 const emptySet = { status: [], priority: [], assigned_to: [], category: [], tags: [] };
@@ -1024,7 +1025,7 @@ test('R20: lange Listen - Gruppen unter der Falz rechnen erst in Sicht, Zeichen 
   assert.ok(rule, 'ab der zweiten Gruppe fehlt content-visibility (unter @supports)');
   assert.match(rule[1], /content-visibility:\s*auto/);
   assert.match(rule[1], /contain-intrinsic-size:\s*auto none auto \d+px/, 'ohne gemerkte Hoehe springt der Bildlaufbalken');
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const list = src.match(/function renderTaskList\(container[\s\S]*?\n\}/)[0];
   assert.match(list, /drawTaskIcons\(listEl\);/, 'renderTaskList ersetzt alle Zeichen im Frame des Wechsels');
   assert.doesNotMatch(list, /lucide\.createIcons\(\{ el: listEl \}\)/);
@@ -1143,7 +1144,7 @@ test('R17: erreicht die neue Aufgabe die Ansicht nicht (Filter, Brett, fremde Se
 });
 
 test('R17: das Formular ruft die Ankunft nur nach dem ANLEGEN, nach dem Neuzeichnen', () => {
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const start = src.indexOf('async function handleFormSubmit(');
   const body = src.slice(start, src.indexOf('\n}\n', start));
   const redraw = body.lastIndexOf('await onChanged();');

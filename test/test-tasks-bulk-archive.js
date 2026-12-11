@@ -66,7 +66,7 @@ const toasts = [];
 globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = { showToast: (msg, type) => toasts.push({ msg, type }) };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 /** Zeichnet jeden API-Aufruf auf; `post` antwortet mit `postAnswer`. */
 function recordApi(postAnswer = (_path, body) => ({ data: { archived: body.ids.length, skipped: 0 } })) {

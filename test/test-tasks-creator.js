@@ -52,7 +52,7 @@ const { default: dashboardRouter } = await import('../server/routes/dashboard.js
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 // `state` ist dort ein Objektliteral mit `[]`-Startwerten (Typ never[]): fuer
 // die Proben hier zaehlt das Verhalten, nicht dieser Typ.
-const tasksPage = /** @type {any} */ ((await import('../public/pages/tasks.js')).__test);
+const tasksPage = /** @type {any} */ ((await import('../public/pages/tasks/index.ts')).__test);
 
 const moduleDatabase = get();
 const db = buildMigratedDatabase(MIGRATIONS);

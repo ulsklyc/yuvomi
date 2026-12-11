@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource, healthSource } from './page-files.js';
+import { pageSourceFiles, pageSource, healthSource, tasksSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -414,7 +414,7 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
 // Messarbeit (Handoff/Messmatrix), nicht dieser Guard.
 const TITLE_TOOLS = 'page-toolbar--title-tools';
 const TITLE_TOOLS_MODULES = [
-  'pages/birthdays.js', 'pages/contacts.js', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory.js', 'pages/notes.js', 'pages/tasks.js', 'pages/waste/shell.ts', 'settings/shell.js',
+  'pages/birthdays.js', 'pages/contacts.js', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory.js', 'pages/notes.js', 'pages/tasks/index.ts', 'pages/waste/shell.ts', 'settings/shell.js',
 ];
 
 test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben einer Bar-Zeile', () => {
@@ -473,7 +473,7 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
 // der Filter steht im "...", seine Zahl am "..." (Regel 3). Ab 390px bleibt der
 // Knopf. JE BREITE EIN WEG: dieselbe eine Abfrage schaltet beide.
 test('#2425: unter 390px steht der Aufgabenfilter im Menue, seine Zahl am "..."', () => {
-  const tasksPage = read('../public/pages/tasks.js');
+  const tasksPage = tasksSource();
   const tasksCss = read('../public/styles/tasks.css');
   const css = rules(tasksCss);
   const NARROW = /^@container\s+tasks-page\s*\(width < 390px\)/;

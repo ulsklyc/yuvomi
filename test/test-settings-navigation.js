@@ -2938,7 +2938,7 @@ test('Aufgaben-Standardwerte: Aenderung der Sperre speichert per PUT /preference
 test('Aufgaben-Standardwerte: neue Aufgabe belegt Sichtbarkeit und Sperre aus den Einstellungen vor (#2125)', async () => {
   globalThis.HTMLElement    ??= class {};
   globalThis.customElements ??= { define() {}, get() {} };
-  const { __test: tasks } = await import('../public/pages/tasks.js');
+  const { __test: tasks } = await import('../public/pages/tasks/index.ts');
   const prevVisibility = tasks.state.defaultVisibility;
   const prevLocked    = tasks.state.defaultLocked;
   try {

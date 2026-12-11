@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource, tasksSource } from './page-files.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -2628,7 +2628,8 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
 // den Auswahlen. Gelesen wird je Fundstelle von `list-group__title` bis zum
 // Zaehlstand; nur der Auf/Zu-Winkel darf darin stehen.
 test('D10: kein Gruppentitel einer Liste traegt ein Zeichen (nur der Auf/Zu-Winkel)', () => {
-  const files = ALL_FILES.filter((f) => /\/pages\/[^/]+\.js$/.test(f.split(sep).join('/')));
+  // Flat pages and the parts of a folder page (phase 4 C: pages/<module>/**/*.ts).
+  const files = ALL_FILES.filter((f) => /\/pages\/(?:[^/]+\.js|.+\.ts)$/.test(f.split(sep).join('/')));
   const offenders = [];
   let sites = 0;
   for (const path of files) {
@@ -2676,7 +2677,7 @@ const rulesOf = (rel) => [...eachRule(readPub(rel))];
 const fnBody = (src, start, end) => src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start) + start.length));
 
 test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und Koerper tauschen zusammen', () => {
-  const tasks = readPub('pages/tasks.js');
+  const tasks = tasksSource();
   const set = fnBody(tasks, 'function setViewMode(', '\n}\n');
   assert.doesNotMatch(set, /style\.opacity\s*=\s*'0\.4'/, 'kein Dimmen der alten Ansicht (blasses Zwischenbild, Critique G2)');
   assert.doesNotMatch(set, /requestAnimationFrame/, 'kein Aufbau ein Bild spaeter');
@@ -2688,7 +2689,7 @@ test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und 
 });
 
 test('R23 D13 / R24: der Kopf der Aufgaben behaelt seine Form - der Filter haelt im Verlauf nur seinen Platz, angedockter FAB unsichtbar statt weg', () => {
-  const chrome = fnBody(readPub('pages/tasks.js'), 'function syncViewChrome(', '\n}\n');
+  const chrome = fnBody(tasksSource(), 'function syncViewChrome(', '\n}\n');
   assert.doesNotMatch(chrome, /filterBtn\.hidden\s*=\s*isHistory/, 'der Filterknopf verschwand im Verlauf und schob Segment und Menue');
   // R24 (G2-Aufgaben-P3-3): nicht mehr ausgegraut (ein totes Werkzeug ohne
   // Grund), sondern unsichtbar mit gehaltenem Platz.
@@ -2738,10 +2739,10 @@ test('R23 D13: am Finger steht der Griff nur im Sortiermodus (Aufgaben, Einkauf)
   assert.match(r.body, /display:\s*none/);
   const item = rulesOf('styles/layout.css').find((x) => x.selector.includes('[data-action="sort-mode"]'));
   assert.ok(item && item.at.some((a) => /hover:\s*hover/.test(a)), 'am Zeiger hat der Menueeintrag keine Wirkung und fehlt');
-  assert.match(readPub('pages/tasks.js'), /action: 'sort-mode'/);
+  assert.match(tasksSource(), /action: 'sort-mode'/);
   assert.match(readPub('pages/shopping.js'), /action: 'sort-mode'/);
   assert.match(readPub('pages/shopping.js'), /action === 'sort-mode'/);
-  assert.match(readPub('pages/tasks.js'), /case 'sort-mode':/);
+  assert.match(tasksSource(), /case 'sort-mode':/);
 });
 
 test('R23 D13: Wochenplan - Rezepte als Leiste unter dem Plan, unter 72rem der Typ als Zeilenkopf und sieben Tage ab 128px', () => {
@@ -2933,7 +2934,7 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
   assert.match(tag[0].body, /color:\s*var\(--color-text-secondary\)/);
   assert.match(tag[0].body, /border-radius:\s*var\(--radius-full\)/);
   const uses = [
-    ['public/pages/tasks.js', /class="tag task-tag task-tag--filter"/],
+    ['public/pages/tasks/views/card.ts', /class="tag task-tag task-tag--filter"/],
     ['public/pages/shopping.js', /class="tag list-row__tag"/],
     ['public/pages/notes.js', /class="tag note-category-badge/],
     ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],

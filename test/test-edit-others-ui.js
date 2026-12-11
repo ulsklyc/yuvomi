@@ -15,7 +15,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pageSource } from './page-files.js';
+import { pageSource, tasksSource } from './page-files.js';
 import { withHealth, settle } from './health-harness.js';
 
 const perms = await import('../public/permissions.js');
@@ -73,7 +73,7 @@ test('Seiten fragen je Eintrag: Kalender, Notizen, Inventar, Aufgaben-Griffe', (
   assert.match(inventory, /async function removeItem\(item\) \{\s*if \(!mayChangeItem\(item\)\) return;/);
   assert.match(inventory, /canSeeInventoryPrices\(\) \? `<span class="inventory-row__value">/);
 
-  const tasks = src('pages/tasks.js');
+  const tasks = tasksSource();
   assert.match(tasks, /function canReorderTasks\(groupMode\)[\s\S]{0,400}&& mayReorderHousehold\(\);/);
 });
 

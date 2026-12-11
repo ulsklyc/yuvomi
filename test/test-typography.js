@@ -952,7 +952,7 @@ test('der Zeilentitel ist eine Rolle (R16)', () => {
   assert.doesNotMatch(mitglied.body, /(?:^|[;\s])font:\s*inherit/, '`font: inherit` am Mitgliedsnamen setzt die Rolle zurueck');
 
   // Die Aufgabenzeile traegt die Rolle, nicht mehr die Dichte-Variante der Headline.
-  const tasks = readFileSync(new URL('../pages/tasks.js', STYLES_DIR), 'utf8');
+  const tasks = readFileSync(new URL('../pages/tasks/views/card.ts', STYLES_DIR), 'utf8');
   assert.match(tasks, /class="task-card__title u-row-title"/);
 
   // Und kein Modul setzt am Zeilennamen ein eigenes Gewicht als Literal.

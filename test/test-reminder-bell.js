@@ -53,7 +53,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 
 const dbmod = await import('../server/db.js');
 const { ownReminderIds, ownEventReminderMarks } = await import('../server/services/reminder-flags.js');
-const { __test: tasksPage } = await import('../public/pages/tasks.js');
+const { __test: tasksPage } = await import('../public/pages/tasks/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const db = dbmod.get();
 

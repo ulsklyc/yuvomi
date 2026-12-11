@@ -10,7 +10,7 @@ import { openSchemaDb } from './helpers/schema-db.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
 import { createHarness } from './plain-harness.js';
-import { calendarSource } from './page-files.js';
+import { calendarSource, tasksSource } from './page-files.js';
 
 /** Typen der Kalender-Seite fuer die JSDoc-Casts in diesem Test. */
 /** @typedef {import('../public/pages/calendar/state.ts').CalendarEvent} CalendarEvent */
@@ -2364,7 +2364,7 @@ test('Filterblatt: „Filter zuruecksetzen" steht in der Fusszeile des Blatts', 
 // verschiedener Stelle, zwei Reset-Texte, ein eigenes Kalender-Popover.
 test('Filterblatt (D2): Kalender und Aufgaben fahren EINEN Baustein - Personen als Chips, Ebenen als Schalter, ein Reset-Text', () => {
   const calSrc = calendarSource();
-  const taskSrc = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const taskSrc = tasksSource();
   const fn = calSrc.slice(calSrc.indexOf('function openCalendarFilters()'), calSrc.indexOf('\n}\n', calSrc.indexOf('function openCalendarFilters()')));
   assert(/openFilterSheet\(\{/.test(fn), 'der Kalender oeffnet das geteilte Blatt');
   assert(/anchor: \(\) =>/.test(fn), 'am Desktop das geteilte Popover am Knopf');
@@ -2453,7 +2453,7 @@ test('R24 E6: Kalender verwalten ist eine Zeilenliste mit Bearbeiten-Blatt', () 
 
 test('Filterblatt (D2): „Mir zugewiesen" steht in beiden Blaettern als erster Schalter der Personengruppe, die Personen sind Chips', () => {
   const calSrc = calendarSource();
-  const taskSrc = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const taskSrc = tasksSource();
   // R19: die Teile kommen aus calendarFilterParts (eine Quelle fuer Blatt und Seitenleiste).
   assert(/heading: t\('calendar\.filtersPeople'\), html: meRow \+ peopleChips/.test(calSrc)
     && /peopleChips: people\.length \? personFilterChipsHtml\(people\)/.test(calSrc),

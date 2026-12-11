@@ -13023,9 +13023,9 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
     while ((treffer = re.exec(src)) !== null) {
       // Die umschliessende Funktion: rueckwaerts bis zur naechsten Deklaration
       // auf Spaltenposition 0, vorwaerts bis zu ihrer schliessenden Klammer.
-      const kopf = src.lastIndexOf('\nfunction ', treffer.index);
-      const akopf = src.lastIndexOf('\nasync function ', treffer.index);
-      const von = Math.max(kopf, akopf);
+      // A part of a folder page exports what another part imports (phase 4 C).
+      const von = Math.max(...['\nfunction ', '\nasync function ', '\nexport function ', '\nexport async function ']
+        .map((head) => src.lastIndexOf(head, treffer.index)));
       assert.notEqual(von, -1, `${label}: umschliessende Funktion nicht gefunden`);
       const bis = src.indexOf('\n}', treffer.index);
       const fn = src.slice(von, bis);
@@ -21729,7 +21729,9 @@ test('R17 E6: die Zwei-Felder-Zeile steht einmal in layout.css, kein Modulblatt 
 // die uebrigen Dateien stehen als Arbeitsvorrat in ALIAS_PENDING, und die
 // Liste darf nur schrumpfen.
 const ALIAS_PENDING = new Set([
-  '../public/pages/tasks.js', '../public/pages/documents/dialogs/document-fields.ts',
+  '../public/pages/tasks/dialogs/reminder.ts', '../public/pages/tasks/dialogs/rotation.ts',
+  '../public/pages/tasks/dialogs/sync-target.ts', '../public/pages/tasks/dialogs/tags.ts',
+  '../public/pages/tasks/dialogs/task-form.ts', '../public/pages/documents/dialogs/document-fields.ts',
   '../public/pages/documents/dialogs/document.ts', '../public/pages/documents/dialogs/folder-upload.ts',
   '../public/pages/documents/dialogs/folder.ts',
   '../public/pages/rewards.js', '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',

@@ -60,7 +60,7 @@ import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
-import { pageSource } from './page-files.js';
+import { pageSource, tasksSource } from './page-files.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -79,7 +79,7 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { canEditTaskDefinition } = await import('../public/utils/task-fields.js');
 const { __test: detail } = await import('../public/components/task-detail.js');
 const { renderMarkdownLight } = await import('../public/utils/html.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { __test: rewards } = await import('../public/pages/rewards.js');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
@@ -307,7 +307,7 @@ test('Leere Aufgabenliste mit `tasks: read`: kein Anlegen-CTA', () => {
 // -------------------------------------------------------------------------
 
 test('READ_SAFE_ACTIONS der Aufgabenliste enthält nur lesende Aktionen', () => {
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const start = src.indexOf("const READ_SAFE_ACTIONS = new Set([");
   assert.ok(start > -1, 'die Positivliste muss es geben - eine Denylist sagt zu unbekannten Aktionen ja');
   const body = src.slice(start, src.indexOf(']);', start));
@@ -322,7 +322,7 @@ test('READ_SAFE_ACTIONS der Aufgabenliste enthält nur lesende Aktionen', () => 
 });
 
 test('der Riegel in wireTaskList() steht VOR der ersten Aktion', () => {
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const fn = src.slice(src.indexOf('function wireTaskList(container) {'));
   const riegel = fn.indexOf('if (readOnly() && !erlaubt) return;');
   const ersteAktion = fn.indexOf("if (action === 'toggle-status')");
@@ -442,7 +442,7 @@ test('der Kaskadenloeser selbst: Zustands-Suffix und :not() zaehlen mit', () => 
 // eine Animation - weder das Zeichen noch der bedienbare Knopf, der sie frueher
 // bei jedem Neuzeichnen mitspielte. (Blattuebergreifend: test:motion.)
 const ANIMIERT_NICHT = [null, 'none'];
-const TASKS_JS = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+const TASKS_JS = tasksSource();
 
 test('eine erledigte Aufgabe im Zustandszeichen animiert nicht', () => {
   assert.ok(ANIMIERT_NICHT.includes(

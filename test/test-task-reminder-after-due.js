@@ -42,7 +42,7 @@ globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const TASK = { id: 7, title: 'Reifen wechseln', due_date: '2026-09-18', due_time: null };
 const AFTER_DUE = { remind_at: '2026-09-25T06:00:00' }; // sechs Tage NACH der Faelligkeit

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
+import { tasksSource as tasksPageSource } from './page-files.js';
 
 // Minimales Window/Navigator-Mock für Node
 const { stagger, vibrate, withBusy, scheduleUndoableDelete, wireSwipeToDismiss, wireCollapsingHeader, requestHeadCollapse, HEAD_COLLAPSE_EVENT, collapseOut, expandIn, watchNavCapsuleHeight, wireScrollFade, nextNavMinimized, NAV_MINIMIZE_DOWN, NAV_MINIMIZE_UP, bindNavMinimize, navPillGeometry, NAV_PILL_MAX_INNER, STAGGER_ROWS, durationToken, isImeComposing, drawIconsInSightOrder } = await (async () => {
@@ -79,7 +80,7 @@ test('date inputs: accept hyphen separators for YMD dates', () => {
 });
 
 test('task + recurrence date fields use the shared yuvomi-datepicker', () => {
-  const tasksSource = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const tasksSource = tasksPageSource();
   const rruleSource = readFileSync(new URL('../public/rrule-ui.js', import.meta.url), 'utf8');
   // Freies Tippen (inkl. Trennzeichen, #442) lebt jetzt im Component; die
   // Formulare binden nur noch das gemeinsame Element ein.

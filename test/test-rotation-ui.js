@@ -47,7 +47,7 @@ const echterPicker = await import('../public/components/user-multi-select.js');
 globalThis.__renderUserMultiSelect = echterPicker.renderUserMultiSelect;
 globalThis.__getSelectedUserIds = echterPicker.getSelectedUserIds;
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { __test: detail } = await import('../public/components/task-detail.js');
 
 const MITGLIEDER = [

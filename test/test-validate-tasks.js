@@ -49,6 +49,7 @@ import rateLimit from 'express-rate-limit';
 import { createTasksApp } from './tasks-app.js';
 import { assertArrayLimit } from './array-limit-cases.js';
 import { MAX_ATTACHMENTS, MAX_MEMBER_IDS, MAX_RAW_ENTRIES } from '../server/openapi/array-limits.js';
+import { tasksSource } from './page-files.js';
 
 const dbmod = await import('../server/db.js');
 const { buildOpenApiSpec } = await import('../server/openapi.js');
@@ -592,7 +593,7 @@ test('the own caller: the PUT of tasks.js sends every required field of TaskDocu
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const schema = spec.components.schemas.TaskDocumentsInput;
   assert.deepEqual(schema.required, ['document_ids']);
-  const calls = taskDocumentPuts(readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8'));
+  const calls = taskDocumentPuts(tasksSource());
   assert.equal(calls.length, 1, `the PUTs found ${JSON.stringify(calls)}`);
   for (const keys of calls) {
     for (const key of schema.required) assert.ok(keys.includes(key), `sends ${key}: ${JSON.stringify(keys)}`);

@@ -310,13 +310,13 @@ function publicScripts(dir = '') {
   return readdirSync(new URL(dir, PUBLIC), { withFileTypes: true }).flatMap((entry) => {
     const rel = `${dir}${entry.name}`;
     if (entry.isDirectory()) return rel === 'vendor' ? [] : publicScripts(`${rel}/`);
-    return /\.(?:js|mjs|html)$/.test(entry.name) ? [rel] : [];
+    return /\.(?:js|mjs|ts|html)$/.test(entry.name) ? [rel] : [];
   });
 }
 
 test('unter public/ steht keine eigene Initialen-Regel mehr', () => {
   const files = publicScripts();
-  assert.ok(files.includes('pages/tasks.js') && files.includes('router.js'), 'der Lauf sieht Seiten und Router');
+  assert.ok(files.includes('pages/tasks/index.ts') && files.includes('router.js'), 'der Lauf sieht Seiten und Router');
   assert.ok(files.length > 100, `der Lauf sieht den ganzen Baum (${files.length} Dateien)`);
 
   const found = [];

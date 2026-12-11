@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
+import { pageSourceFiles, overviewBuildSource, pageSource, tasksSource } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -41,7 +41,7 @@ const modalJs    = () => read('public/components/modal.js');
 // Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
-const tasksJs    = () => read('public/pages/tasks.js');
+const tasksJs    = () => tasksSource();
 const taskDetailJs = () => read('public/components/task-detail.js');
 const dashboardJs  = () => overviewBuildSource();
 const contactsJs = () => read('public/pages/contacts.js');
@@ -1237,7 +1237,7 @@ test('R19: im Formular einer Leseansicht fuehrt Abbrechen zurueck, der Kopf trae
     'vor dem delegierten close-modal der Seite, und nur im Formular');
   assert.match(form, /label: t\('common\.back'\),\s*onClick: \(\) => switchToDetail\(panel, opts, state\),\s*hidden: Boolean\(state\.formCancel\),/,
     'mit Abbrechen im Fuss kein Kopf-Zurueck');
-  const tasks = await read('public/pages/tasks.js');
+  const tasks = tasksSource();
   assert.match(tasks, /const countdownTucked = !task\?\.countdown;/);
   assert.match(tasks, /\$\{countdownTucked \? '' : countdownHtml\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
   assert.match(tasks, /\$\{countdownTucked \? `<div class="task-form__tucked">\$\{countdownHtml\}<\/div>` : ''\}/, 'ausgeschaltet hinter dem Aufklapper');

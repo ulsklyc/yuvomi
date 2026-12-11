@@ -28,6 +28,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
+import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -47,7 +48,7 @@ globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = { showToast() {} };
 
 const { openTaskDetail } = await import('../public/components/task-detail.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 // ── 1. Die Ansicht in der Spalte ──────────────────────────────────────────
 
@@ -292,7 +293,7 @@ test('openTaskSheet oeffnet nach dem Laden nur, solange das Signal des Bausteins
     delete globalThis.__openDetailView;
   }
   // Der Aufrufer reicht das Signal des Bausteins durch.
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   assert.match(src, /openNarrow: \(id, _trigger, \{ signal \}\) => openTaskSheet\(id, container, signal\)/,
     'mountTaskSplit gibt das Signal aus openNarrow an openTaskSheet weiter');
 });
@@ -325,7 +326,7 @@ test('der Rueckfall fuer ?open= auf eine Aufgabe ausserhalb der Liste haengt am 
   // Archiviert oder weggefiltert: das Blatt statt einer Auswahl. Es laedt erst -
   // verlaesst der Nutzer die Seite vorher, darf es nicht ueber der Zielseite
   // aufgehen (openTaskSheet prueft das Signal nach dem Laden, Test oben).
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const mount = src.slice(src.indexOf('function mountTaskSplit('));
   const body = mount.slice(0, mount.indexOf('\n}\n'));
   assert.match(body, /if \(sheetFor\) \{\s*openTaskSheet\(sheetFor, container, signal\);/,
@@ -339,7 +340,7 @@ test('Wiederholen nach dem Ladefehler baut mit dem Seiten-Signal neu auf', () =>
   // Ohne Signal haengte ein Wiederholen, dessen Antwort erst nach dem
   // Wegnavigieren kommt, den Baustein gegen den alten Baum ein - und
   // raeumte die Instanz der Zielseite ab.
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   assert.match(src, /onRetry: \(\) => render\(container, \{ user: state\.user, signal: pageSignal \}\)/,
     'der Wiederholen-Weg reicht das Signal der Seite weiter');
   const render = src.slice(src.indexOf('export async function render('));
@@ -469,7 +470,7 @@ test('Status in der Spalte bestaetigt, Nachladen scheitert: die alten Knoepfe ko
   }
   // Die Aufgaben-Seite gibt der Spalte den Weg zurueck: neu zeichnen (frisch
   // vom Server oder der Fehlerzustand mit Erneut versuchen, master-detail.js).
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   assert.match(src, /onStale: pane \? \(\) => taskMd\?\.refresh\(\{ repaint: true \}\) : undefined/,
     'openTaskView reicht onStale fuer die Spalte durch');
 });
@@ -782,7 +783,7 @@ test('der Verlauf zeichnet seine Zeilen, BEVOR Liste + Detail eingehaengt wird (
     tasks.state.viewMode = before;
     tasks.state.history = history;
   }
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const render = src.slice(src.indexOf('export async function render('));
   const awaitAt = render.indexOf("if (state.viewMode === 'history') await firstPaint;");
   const mountAt = render.indexOf('mountTaskSplit(container, signal);');

@@ -23,7 +23,7 @@
 import test from 'node:test';
 import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
-import { pageSource } from './page-files.js';
+import { pageSource, tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -45,7 +45,7 @@ globalThis.__renderUserMultiSelect = renderUserMultiSelect;
 
 const { setHouseholdSize } = await import('../public/utils/household.js');
 const { __test: budget } = await import('../public/pages/budget.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { __test: schedule } = await import('../public/pages/schedule.js');
 
 // Anna ist das einzige Mitglied; Clara ist Hauspersonal und steht nur an
@@ -745,7 +745,7 @@ test('personChipsHtml: Alle vorn als Text, je Person Scheibe + Vorname, der Nach
 test('R24: Aufgaben-Verlauf, Filterblatt, Belohnungen und Kalender bauen ihre Personen mit personChipsHtml', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
-  const tasksSrc = read('pages/tasks.js');
+  const tasksSrc = tasksSource();
   assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'history-user'[\s\S]{0,300}className: 'page-chip-row history-people'/, 'Verlauf');
   assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'assigned_to'/, 'Filterblatt');
   assert.doesNotMatch(tasksSrc, /group-toggle history-people|history-people__mark|data-history-user/, 'kein Umschalter-Dialekt mehr im Verlauf');

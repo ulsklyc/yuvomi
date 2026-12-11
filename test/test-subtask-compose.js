@@ -282,7 +282,7 @@ test('R24: der Kommentar ist EINE Zeile mit dem Senden-Pfeil im Feld, ohne Ziehg
 });
 
 test('R24: der Stand der Teilaufgaben steht als Knopf in der Metazeile, die Liste rueckt unter den Titel', async () => {
-  const { __test: tasks } = await import('../public/pages/tasks.js');
+  const { __test: tasks } = await import('../public/pages/tasks/index.ts');
   const html = tasks.renderTaskCard({
     id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', created_by: 2,
     subtask_total: 2, subtask_done: 1, assigned_users: [],

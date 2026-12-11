@@ -16,6 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { tasksSource } from './page-files.js';
 
 // /pages/tasks.js zieht zwei Web Components mit (Kategorie- und Tag-Verwalter),
 // die zur Ladezeit von HTMLElement ableiten. Node kennt das Global nicht; ein
@@ -23,7 +24,7 @@ import { readFileSync } from 'node:fs';
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const task = (over = {}) => ({ id: 1, title: 'X', category: 'household', due_date: null, ...over });
 // Kalendertag in der LOKALEN Zone. `groupBy` vergleicht gegen den lokalen Tag
@@ -110,7 +111,7 @@ test('die Kategorie-Sortierung liest weder den rohen Key noch eine feste Sprache
   // sortierte `a.localeCompare(b, 'de')` - also den internen Schluessel, in
   // fest verdrahtetem Deutsch. Beides bleibt gruen, solange die Testdaten
   // zufaellig passend heissen, deshalb hier die Regel selbst.
-  const source = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const source = tasksSource();
   const groupBySource = source
     .slice(source.indexOf('function groupBy(tasks, mode'), source.indexOf('// Render-Bausteine'))
     .split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
@@ -141,7 +142,7 @@ test('die Faelligkeits-Rechnung vergleicht Kalendertage, keine Zeitpunkte', () =
   // Deshalb hier die Regel ueber die Quelle statt ueber ein Ergebnis:
   // `new Date('2026-08-24')` ist UTC-Mitternacht, `setHours(0, 0, 0, 0)` die
   // lokale. Wer die beiden voneinander abzieht, rechnet den Zonen-Offset mit.
-  const source = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const source = tasksSource();
   const groupBySource = source
     .slice(source.indexOf('function groupBy(tasks, mode'), source.indexOf('// Render-Bausteine'))
     // Ohne die Kommentare: der Kommentar an der Fundstelle ZITIERT die alte
@@ -474,7 +475,7 @@ test('Teilaufgabe: der Knopf wird zur Eingabezeile, Enter legt an und behaelt de
 
 test('Teilaufgabe: kein modaler Prompt mehr, weder in der Leseansicht noch aus der Liste', () => {
   const detail = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
-  const page = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const page = tasksSource();
   assert.ok(!/promptModal\(/.test(detail), 'task-detail.js fragt den Titel nicht mehr per Dialog ab');
   const handler = page.slice(page.indexOf("if (action === 'add-subtask') {"));
   assert.ok(handler.length > 0 && !/promptModal\(|addSubtask\(/.test(handler.slice(0, 800)),

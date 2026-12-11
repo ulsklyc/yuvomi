@@ -34,7 +34,7 @@ globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const AUFGABE = {
   id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', points: 5,
@@ -257,7 +257,7 @@ test('der Seitenaufbau von Aufgaben und Kalender uebergeht am Display ein gespei
   const MENSCH = { id: 1 };
   const WAND = { id: 9, access_scope: 'display' };
   const { render: renderCalendar, __test: calendar } = await import('../public/pages/calendar/index.ts');
-  const tasksPage = await import('../public/pages/tasks.js');
+  const tasksPage = await import('../public/pages/tasks/index.ts');
   const vorher = { user: tasks.state.user, currentUserId: tasks.state.currentUserId, assigned: tasks.state.filters.assigned_to };
   try {
     // Aufgaben: der Schluessel setzt die eigene Id in den Personenfilter.

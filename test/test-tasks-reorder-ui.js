@@ -19,6 +19,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -33,7 +34,7 @@ globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 
 const task = (over = {}) => ({
@@ -358,7 +359,7 @@ test('der Knopf "Automatisch sortieren" steht nur in einer Gruppe mit Handordnun
 });
 
 test('Quelltext: der Griff ist vom Long-Press der Personenauswahl ausgenommen', () => {
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   assert.match(src, /e\.target\.closest\?\.\('\.list-row__drag'\)\) return;\s*\n\s*const card = e\.target\.closest\?\.\('\.task-card'\)/,
     'pointerdown am Griff startet keinen Long-Press');
 });

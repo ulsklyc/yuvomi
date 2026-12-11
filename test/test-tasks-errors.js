@@ -22,6 +22,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { tasksSource } from './page-files.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'tasks-errors-test-secret';
@@ -43,7 +44,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { ...globalThis.navigato
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { createTasksApp } = await import('./tasks-app.js');
 const { setPermissions } = await import('../public/permissions.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
 
 // ---------------------------------------------------------------------------
@@ -432,7 +433,7 @@ test('Abhaken scheitert: der Satz nennt die Aufgabe und ihren Stand - ein bekann
   } finally {
     tasks.state.tasks = vorher;
   }
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   assert.equal([...src.matchAll(/showToast\(toggleFailedSentence\(err, (?:taskId|id), nextStatus\), 'danger'\)/g)].length, 2,
     'Haken und Wisch sagen denselben Satz');
 });
