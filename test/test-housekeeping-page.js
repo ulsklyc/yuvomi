@@ -331,7 +331,8 @@ test('Uebersicht: Besuche | Zahlungen nebeneinander ab 60rem Seitenbreite, das M
     for (const tab of ['dashboard', 'tasks', 'reports', 'staff']) {
       await page.tap(`.housekeeping-tab[data-tab-id="${tab}"]`);
       assert.equal(root.getAttribute('data-tab'), tab, 'der Reiter steht an der Seite');
-      measures.add(css.value(root, '--page-measure', { env: DESKTOP }));
+      // Eine frische Kopie je Reiter: die Kaskade merkt sich den Wert am Element.
+      measures.add(css.value(root.cloneNode(false), '--page-measure', { env: DESKTOP }));
     }
     assert.equal(measures.size, 1, 'kein Reiter schaltet das Mass um');
   });
