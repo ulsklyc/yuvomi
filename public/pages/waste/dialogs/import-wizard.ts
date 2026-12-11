@@ -10,10 +10,12 @@ import { openModal, closeModal, captureModalContext, refocusAfterRender } from '
 import { errorSentence, isGone } from '/utils/friendly-error.js';
 import { maxUploadBytes, maxUploadMb } from '/utils/upload-limit.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { isSelectedTypeGone, reportError } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';
 import { labelTypeChipsHtml, labelTypeSelection, syncLabelRow, toggleLabelTypeChip } from '../dialogs/label-types.ts';
+import type { ImportDiagnostic, ImportLabel, ImportPreview, LabelRowChoice, MappingDecision, WasteSource } from '../types.ts';
 
 // -------------------------------------------------------------------------
 // ICS import wizard and source management (#1063 Phase 3)
@@ -26,20 +28,18 @@ import { labelTypeChipsHtml, labelTypeSelection, syncLabelRow, toggleLabelTypeCh
  * means the label is ignored.
  * @returns {{ typeIds: number[], createNew: boolean }}
  */
-export function defaultLabelSelection(label) {
+export function defaultLabelSelection(label: ImportLabel) {
   if (label.remembered_ignored) return { typeIds: [], createNew: false };
   if (label.remembered_type_ids?.length) return { typeIds: [...label.remembered_type_ids], createNew: false };
   if (label.suggested_type_id) return { typeIds: [label.suggested_type_id], createNew: false };
   return { typeIds: [], createNew: true };
 }
 
-
 /** Pure: blocking diagnostics not yet covered by an explicit skip. */
-export function unresolvedBlockingDiagnostics(diagnostics, skippedEventKeys) {
+export function unresolvedBlockingDiagnostics(diagnostics: ImportDiagnostic[], skippedEventKeys: string[]) {
   const skipSet = new Set(skippedEventKeys);
   return diagnostics.filter((d) => d.severity === 'blocking' && !skipSet.has(d.event_key));
 }
-
 
 /**
  * Pure: builds the commit body's `mappings` array from each label row's
@@ -48,15 +48,15 @@ export function unresolvedBlockingDiagnostics(diagnostics, skippedEventKeys) {
  * Returns `{ error, label }` instead of throwing, so the DOM-facing caller can
  * show a field-level message.
  */
-export function buildMappingDecisions(rows) {
-  const mappings = [];
+export function buildMappingDecisions(rows: LabelRowChoice[]) {
+  const mappings: MappingDecision[] = [];
   for (const row of rows) {
     const typeIds = [...new Set(row.typeIds ?? [])];
     if (!typeIds.length && !row.createNew) {
       mappings.push({ normalized_label: row.normalized_label, ignored: true });
       continue;
     }
-    const decision = { normalized_label: row.normalized_label };
+    const decision: MappingDecision = { normalized_label: row.normalized_label };
     if (typeIds.length) decision.type_ids = typeIds;
     if (row.createNew) {
       const name = (row.newTypeName || '').trim();
@@ -67,7 +67,6 @@ export function buildMappingDecisions(rows) {
   }
   return { mappings };
 }
-
 
 // Maps server/services/waste-import.js's `diag.code` onto a translated
 // sentence, mirroring MAPPING_PROFILE_STATUS_LABEL_KEYS just above it in this
@@ -84,16 +83,14 @@ const IMPORT_DIAGNOSTIC_LABEL_KEYS = {
   duplicate_instance: 'waste.importDiagnosticDuplicateInstance',
 };
 
-
 /** A code this client doesn't (yet) know gets the app's general sentence - never a blank row, and never the server's English `message` (#1909). */
-function importDiagnosticText(diag) {
-  const key = Object.hasOwn(IMPORT_DIAGNOSTIC_LABEL_KEYS, diag.code) ? IMPORT_DIAGNOSTIC_LABEL_KEYS[diag.code] : null;
+function importDiagnosticText(diag: ImportDiagnostic) {
+  const key = Object.hasOwn(IMPORT_DIAGNOSTIC_LABEL_KEYS, diag.code) ? IMPORT_DIAGNOSTIC_LABEL_KEYS[diag.code as keyof typeof IMPORT_DIAGNOSTIC_LABEL_KEYS] : null;
   if (!key) return t('waste.importDiagnosticOther');
   return t(key, { name: diag.name ?? '', count: diag.count ?? 0 });
 }
 
-
-function importDiagnosticRowHtml(diag) {
+function importDiagnosticRowHtml(diag: ImportDiagnostic) {
   if (diag.severity === 'blocking') {
     return `
       <label class="waste-import-diagnostic waste-import-diagnostic--blocking">
@@ -104,8 +101,7 @@ function importDiagnosticRowHtml(diag) {
   return `<p class="waste-import-diagnostic waste-import-diagnostic--info">${esc(importDiagnosticText(diag))}</p>`;
 }
 
-
-export function importLabelRowHtml(label, index) {
+export function importLabelRowHtml(label: ImportLabel, index: number) {
   const { typeIds, createNew } = defaultLabelSelection(label);
   const labelId = `wiz-label-${index}`;
   return `
@@ -118,8 +114,7 @@ export function importLabelRowHtml(label, index) {
     </div>`;
 }
 
-
-function importPreviewStepHtml(preview) {
+function importPreviewStepHtml(preview: ImportPreview) {
   return `
     <p class="waste-import-summary">${esc(t('waste.importSummary', { events: preview.counts.events, candidates: preview.counts.candidates }))}</p>
     ${preview.diagnostics.length ? `<div class="waste-import-diagnostics">${preview.diagnostics.map(importDiagnosticRowHtml).join('')}</div>` : ''}
@@ -129,17 +124,15 @@ function importPreviewStepHtml(preview) {
     : `<p>${esc(t('waste.importNoLabels'))}</p>`}`;
 }
 
-
 /**
  * The sentence an assistant shows inside its own dialog (#1909): the app's
  * sentence for the case the server names by `reason` - a limit with its number,
  * a calendar that changed since the preview, a failed fetch by its class - and
  * the general one for everything else. Never the server's text.
  */
-export function importErrorText(err) {
+export function importErrorText(err: unknown) {
   return errorSentence(err, 'common.unknownError');
 }
-
 
 /**
  * The import commit failed only because a label was mapped to a type somebody
@@ -149,33 +142,32 @@ export function importErrorText(err) {
  * assistant gives a label it knows no type for - and its first chip gets the
  * focus.
  */
-async function refreshImportTypeChoices(panel) {
+async function refreshImportTypeChoices(panel: HTMLElement) {
   await reloadAndRender();
-  let first = null;
-  for (const row of panel.querySelectorAll('.waste-import-label-row')) {
+  let first: HTMLElement | null = null;
+  for (const row of panel.querySelectorAll<HTMLElement>('.waste-import-label-row')) {
     const { typeIds, createNew } = labelTypeSelection(row);
     const kept = typeIds.filter((id) => state.types.some((t2) => t2.id === id));
     const lostAll = typeIds.length > 0 && kept.length === 0;
-    const group = row.querySelector('[data-role="label-types"]');
-    const labelId = group.getAttribute('aria-labelledby');
+    const group = row.querySelector('[data-role="label-types"]')!;
+    const labelId = group.getAttribute('aria-labelledby')!;
     group.nextElementSibling?.remove();
     group.insertAdjacentHTML('afterend', labelTypeChipsHtml({ labelId, typeIds: kept, createNew: createNew || lostAll }));
     group.remove();
     syncLabelRow(row);
-    if (kept.length < typeIds.length && !first) first = row.querySelector('[data-role="label-types"] .filter-chip');
+    if (kept.length < typeIds.length && !first) first = row.querySelector<HTMLElement>('[data-role="label-types"] .filter-chip');
   }
   if (window.lucide) window.lucide.createIcons({ el: panel });
   first?.focus();
 }
 
-
-export function openImportWizard(source = null) {
+export function openImportWizard(source: WasteSource | null = null) {
   const isReimport = !!source;
   // A URL source has no file to pick - the server re-fetches its own stored
   // URL (routes/waste/sources.js#icsTextForReimport), so step 1 skips the
   // file input entirely and step 2 is reached directly from a single fetch.
   const isUrlSource = isReimport && source.kind === 'url';
-  let previewData = null;
+  let previewData: (ImportPreview & { icsText: string | null }) | null = null;
 
   const content = `
     <div id="wiz-step1">
@@ -205,19 +197,19 @@ export function openImportWizard(source = null) {
     title: isReimport ? t('waste.reimportModalTitle', { name: source.name }) : t('waste.importModalTitle'),
     content,
     size: 'md',
-    onSave(panel) {
-      const errorEl = panel.querySelector('#wiz-error');
-      const showError = (msg) => { errorEl.textContent = msg; errorEl.hidden = false; };
+    onSave(panel: HTMLElement) {
+      const errorEl = panel.querySelector<HTMLElement>('#wiz-error')!;
+      const showError = (msg: string) => { errorEl.textContent = msg; errorEl.hidden = false; };
 
-      panel.querySelector('#wiz-cancel').addEventListener('click', () => closeModal());
+      panel.querySelector('#wiz-cancel')!.addEventListener('click', () => closeModal());
 
       panel.addEventListener('click', (e) => { toggleLabelTypeChip(e, '.waste-import-label-row'); });
 
-      panel.querySelector('#wiz-preview').addEventListener('click', async () => {
+      panel.querySelector('#wiz-preview')!.addEventListener('click', async () => {
         errorEl.hidden = true;
-        let icsText = null;
+        let icsText: string | null = null;
         if (!isUrlSource) {
-          const file = panel.querySelector('#wiz-file').files?.[0];
+          const file = panel.querySelector<HTMLInputElement>('#wiz-file')!.files?.[0];
           if (!file) { showError(t('waste.importNoFileError')); return; }
           // Die Grenze kennt die Seite vom Server (/version). Ohne diese Probe
           // scheitert eine deutlich zu grosse Datei schon am Rumpf der Anfrage
@@ -232,17 +224,17 @@ export function openImportWizard(source = null) {
           const res = await api.post(endpoint, isUrlSource ? {} : { ics: icsText });
           if (res.data.unchanged) {
             closeModal({ force: true, context: modalContext });
-            window.yuvomi?.showToast(t('waste.sourceUnchangedToast'), 'default');
+            showToast(t('waste.sourceUnchangedToast'), 'default');
             return;
           }
           previewData = { ...res.data, icsText };
-          const step2 = panel.querySelector('#wiz-step2');
+          const step2 = panel.querySelector<HTMLElement>('#wiz-step2')!;
           step2.replaceChildren();
-          step2.insertAdjacentHTML('beforeend', importPreviewStepHtml(previewData));
+          step2.insertAdjacentHTML('beforeend', importPreviewStepHtml(previewData!));
           step2.hidden = false;
-          panel.querySelectorAll('#wiz-step1 input').forEach((el) => { el.disabled = true; });
-          panel.querySelector('#wiz-preview').hidden = true;
-          panel.querySelector('#wiz-commit').hidden = false;
+          panel.querySelectorAll<HTMLInputElement>('#wiz-step1 input').forEach((el) => { el.disabled = true; });
+          panel.querySelector<HTMLElement>('#wiz-preview')!.hidden = true;
+          panel.querySelector<HTMLElement>('#wiz-commit')!.hidden = false;
           if (window.lucide) window.lucide.createIcons({ el: step2 });
         } catch (err) {
           // Die Quelle selbst ist weg: der Assistent hat nichts mehr zu tun.
@@ -251,29 +243,29 @@ export function openImportWizard(source = null) {
         }
       });
 
-      panel.querySelector('#wiz-commit').addEventListener('click', async () => {
+      panel.querySelector('#wiz-commit')!.addEventListener('click', async () => {
         if (!previewData) return;
         errorEl.hidden = true;
 
-        const skipEventKeys = [...panel.querySelectorAll('[data-role="skip-event"]:checked')].map((cb) => cb.value);
+        const skipEventKeys = [...panel.querySelectorAll<HTMLInputElement>('[data-role="skip-event"]:checked')].map((cb) => cb.value);
         const unresolved = unresolvedBlockingDiagnostics(previewData.diagnostics, skipEventKeys);
         if (unresolved.length) { showError(t('waste.importUnresolvedBlockingError')); return; }
 
-        const rows = [...panel.querySelectorAll('.waste-import-label-row')].map((row) => ({
-          normalized_label: row.dataset.label,
+        const rows = [...panel.querySelectorAll<HTMLElement>('.waste-import-label-row')].map((row) => ({
+          normalized_label: row.dataset.label!,
           ...labelTypeSelection(row),
-          newTypeName: row.querySelector('[data-role="label-new-type-name"]').value,
+          newTypeName: row.querySelector<HTMLSelectElement>('[data-role="label-new-type-name"]')!.value,
         }));
         const built = buildMappingDecisions(rows);
         if (built.error) { showError(t('waste.importNewTypeNameRequiredError')); return; }
 
-        const body = {
+        const body: Record<string, unknown> = {
           mappings: built.mappings,
           skip_event_keys: skipEventKeys, preview_digest: previewData.digest,
         };
         if (!isUrlSource) body.ics = previewData.icsText;
         if (isReimport) body.expected_version = previewData.expected_version;
-        else body.name = panel.querySelector('#wiz-name')?.value.trim() || t('waste.importDefaultSourceName');
+        else body.name = panel.querySelector<HTMLInputElement>('#wiz-name')?.value.trim() || t('waste.importDefaultSourceName');
 
         const modalContext = captureModalContext();
         try {
@@ -283,7 +275,7 @@ export function openImportWizard(source = null) {
           await reloadAfterSave(() => reloadAndRender());
           refocusAfterRender();
           const { added, changed, removed } = res.data.diff;
-          window.yuvomi?.showToast(t('waste.importCommittedToast', { added, changed, removed }), 'success');
+          showToast(t('waste.importCommittedToast', { added, changed, removed }), 'success');
         } catch (err) {
           if (isSelectedTypeGone(err)) {
             showError(importErrorText(err));

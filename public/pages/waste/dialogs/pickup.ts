@@ -9,17 +9,19 @@ import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
 import { openModal, closeModal, captureModalContext, confirmModal, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { typeById } from '../common.ts';
 import { deleteOrAlreadyGone, reportError } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';
 import { keepDialogForMissingType, typeOptionsHtml } from '../dialogs/type-select.ts';
+import type { WastePickup } from '../types.ts';
 
 // -------------------------------------------------------------------------
 // One-off pickup modal
 // -------------------------------------------------------------------------
 
-export function openPickupModal(pickup = null) {
+export function openPickupModal(pickup: WastePickup | null = null) {
   const isEdit = !!pickup;
   // Die eigene Abfallart einer Abholung bleibt waehlbar, auch wenn sie archiviert ist.
   const ownTypeId = isEdit ? pickup.type_id : null;
@@ -51,44 +53,44 @@ export function openPickupModal(pickup = null) {
     initialFocus: dialogInitialFocus(isEdit),
     content,
     size: 'sm',
-    onSave(panel) {
-      panel.querySelector('#wpm-cancel').addEventListener('click', () => closeModal());
-      panel.querySelector('#wpm-type').addEventListener('change', (e) => e.target.removeAttribute('aria-invalid'));
+    onSave(panel: HTMLElement) {
+      panel.querySelector('#wpm-cancel')!.addEventListener('click', () => closeModal());
+      panel.querySelector('#wpm-type')!.addEventListener('change', (e) => (e.target as HTMLElement).removeAttribute('aria-invalid'));
 
       panel.querySelector('#wpm-delete')?.addEventListener('click', async () => {
         const modalContext = captureModalContext();
         // Der Name VOR dem Nachladen: danach kann die Art schon fehlen.
-        const name = typeById(pickup.type_id)?.name ?? '';
+        const name = typeById(pickup!.type_id)?.name ?? '';
         const ok = await confirmOverModal(t('waste.pickupDeleteConfirm'), { danger: true, confirmLabel: t('common.delete'), detail: t('waste.pickupDeleteConfirmDetail') });
         if (!ok) return;
         try {
-          await deleteOrAlreadyGone(`/waste/pickups/${pickup.id}`, 'waste_pickup_not_found');
+          await deleteOrAlreadyGone(`/waste/pickups/${pickup!.id}`, 'waste_pickup_not_found');
           closeModal({ force: true, context: modalContext });
           await reloadAndRender();
           refocusAfterRender();
-          window.yuvomi?.showToast(t('waste.pickupDeletedNamed', { name }), 'success');
+          showToast(t('waste.pickupDeletedNamed', { name }), 'success');
         } catch (err) {
           reportError(err);
         }
       });
 
-      panel.querySelector('#wpm-save').addEventListener('click', async () => {
-        const typeSelect = panel.querySelector('#wpm-type');
+      panel.querySelector('#wpm-save')!.addEventListener('click', async () => {
+        const typeSelect = panel.querySelector<HTMLSelectElement>('#wpm-type')!;
         if (!typeSelect.value) { typeSelect.focus(); return; }
         const body = {
           type_id: Number(typeSelect.value),
-          date: panel.querySelector('#wpm-date').value,
-          note: panel.querySelector('#wpm-note').value.trim() || null,
+          date: panel.querySelector<HTMLInputElement>('#wpm-date')!.value,
+          note: panel.querySelector<HTMLInputElement>('#wpm-note')!.value.trim() || null,
         };
         const modalContext = captureModalContext();
         try {
-          if (isEdit) await api.put(`/waste/pickups/${pickup.id}`, body);
+          if (isEdit) await api.put(`/waste/pickups/${pickup!.id}`, body);
           else await api.post('/waste/pickups', body);
           closeModal({ force: true, context: modalContext });
           await reloadAfterSave(() => reloadAndRender());
           refocusAfterRender();
-          window.yuvomi?.showToast(typeById(body.type_id)?.name
-            ? t('waste.pickupSavedNamed', { name: typeById(body.type_id).name })
+          showToast(typeById(body.type_id)?.name
+            ? t('waste.pickupSavedNamed', { name: typeById(body.type_id)!.name })
             : t('waste.pickupSavedToast'), 'success');
         } catch (err) {
           if (await keepDialogForMissingType(err, typeSelect, ownTypeId)) return;
@@ -99,8 +101,7 @@ export function openPickupModal(pickup = null) {
   });
 }
 
-
-export async function loadPickupAndEdit(id) {
+export async function loadPickupAndEdit(id: number) {
   try {
     const res = await api.get(`/waste/pickups/${id}`);
     openPickupModal(res.data);
@@ -109,8 +110,7 @@ export async function loadPickupAndEdit(id) {
   }
 }
 
-
-export async function deletePickup(id, typeName = null) {
+export async function deletePickup(id: number, typeName: string | null = null) {
   // Der Name VOR dem Loeschen: danach steht die Abholung nicht mehr in der Liste.
   // Die Zeile reicht ihre Art mit; sonst die Abholung im Stand.
   const occ = state.occurrences.find((o) => o.origins?.some((x) => x.kind === 'one_off' && x.one_off_id === id));
@@ -121,7 +121,7 @@ export async function deletePickup(id, typeName = null) {
     await deleteOrAlreadyGone(`/waste/pickups/${id}`, 'waste_pickup_not_found');
     await reloadAndRender();
     refocusAfterRender();
-    window.yuvomi?.showToast(t('waste.pickupDeletedNamed', { name }), 'success');
+    showToast(t('waste.pickupDeletedNamed', { name }), 'success');
   } catch (err) {
     reportError(err);
   }

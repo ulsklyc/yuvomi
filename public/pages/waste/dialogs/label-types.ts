@@ -20,10 +20,10 @@ import { state } from '../state.ts';
  * wegzufallen. `createNew` ist `null`, wo es keinen "Neue Abfallart"-Chip gibt
  * (die Zuordnungen einer Quelle legen keine Art an).
  */
-export function labelTypeChipsHtml({ labelId, typeIds, createNew = null }) {
+export function labelTypeChipsHtml({ labelId, typeIds, createNew = null }: { labelId: string; typeIds: number[]; createNew?: boolean | null }) {
   const chosen = new Set(typeIds);
   const types = state.types.filter((t2) => !t2.archived || chosen.has(t2.id));
-  const chip = (attrs, on, icon, color, text) => `
+  const chip = (attrs: string, on: boolean, icon: string, color: string | null, text: string) => `
         <button type="button" class="filter-chip${on ? ' filter-chip--active' : ''}" ${attrs} aria-pressed="${on ? 'true' : 'false'}">`
     + `<i data-lucide="${esc(icon)}"${color ? ` style="color:${esc(color)}"` : ''} aria-hidden="true"></i><span>${esc(text)}</span></button>`;
   const none = !chosen.size && !createNew;
@@ -39,21 +39,18 @@ export function labelTypeChipsHtml({ labelId, typeIds, createNew = null }) {
       <p class="waste-label-types__ignored" data-role="label-ignored"${none ? '' : ' hidden'}>${esc(t('waste.importLabelIgnoredHint'))}</p>`;
 }
 
-
 /** Pure: the hidden field's value for one row's choice - what the dialog's discard guard compares. */
-export function labelTypesValue(typeIds, createNew) {
+export function labelTypesValue(typeIds: number[], createNew: boolean | null) {
   return [...[...typeIds].sort((a, b) => a - b), ...(createNew ? ['new'] : [])].join(',');
 }
 
-
 /** Reads one row's chips back: the pressed types and whether "new type" is on. */
-export function labelTypeSelection(row) {
+export function labelTypeSelection(row: HTMLElement) {
   return {
-    typeIds: [...row.querySelectorAll('[data-type-chip][aria-pressed="true"]')].map((el) => Number(el.dataset.typeChip)),
+    typeIds: [...row.querySelectorAll<HTMLElement>('[data-type-chip][aria-pressed="true"]')].map((el) => Number(el.dataset.typeChip)),
     createNew: row.querySelector('[data-new-type-chip]')?.getAttribute('aria-pressed') === 'true',
   };
 }
-
 
 /**
  * Schaltet einen Chip und haelt die Zeile nach: der Satz "wird nicht
@@ -61,26 +58,25 @@ export function labelTypeSelection(row) {
  * Art, solange ihr Chip an ist. Gibt die Zeile zurueck, oder null, wenn der
  * Klick keinen Chip traf.
  */
-export function toggleLabelTypeChip(event, rowSelector) {
-  const chip = event.target.closest('[data-type-chip], [data-new-type-chip]');
-  const row = chip?.closest(rowSelector);
-  if (!row) return null;
+export function toggleLabelTypeChip(event: Event, rowSelector: string) {
+  const chip = (event.target as HTMLElement).closest<HTMLElement>('[data-type-chip], [data-new-type-chip]');
+  const row = chip?.closest<HTMLElement>(rowSelector);
+  if (!chip || !row) return null;
   const on = chip.getAttribute('aria-pressed') !== 'true';
   chip.setAttribute('aria-pressed', on ? 'true' : 'false');
   chip.classList.toggle('filter-chip--active', on);
   syncLabelRow(row);
   row.querySelector('[data-role="label-types-value"]')?.dispatchEvent(new Event('input', { bubbles: true }));
-  if (on && chip.hasAttribute('data-new-type-chip')) row.querySelector('[data-role="label-new-type-name"]')?.focus();
+  if (on && chip.hasAttribute('data-new-type-chip')) row.querySelector<HTMLElement>('[data-role="label-new-type-name"]')?.focus();
   return row;
 }
 
-
-export function syncLabelRow(row) {
+export function syncLabelRow(row: HTMLElement) {
   const { typeIds, createNew } = labelTypeSelection(row);
-  const ignored = row.querySelector('[data-role="label-ignored"]');
+  const ignored = row.querySelector<HTMLElement>('[data-role="label-ignored"]');
   if (ignored) ignored.hidden = typeIds.length > 0 || createNew;
-  const name = row.querySelector('[data-role="label-new-type-name"]');
+  const name = row.querySelector<HTMLElement>('[data-role="label-new-type-name"]');
   if (name) name.hidden = !createNew;
-  const value = row.querySelector('[data-role="label-types-value"]');
+  const value = row.querySelector<HTMLInputElement>('[data-role="label-types-value"]');
   if (value) value.value = labelTypesValue(typeIds, createNew);
 }

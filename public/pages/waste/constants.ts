@@ -5,11 +5,14 @@
 
 import { USER_COLORS } from '/utils/color.js';
 
+/** A type preset: name key, icon and colour of a waste type created with one tap. */
+export interface TypePreset { key: string; icon: string; color: string }
+
 export const UPCOMING_WINDOW_DAYS = 90;
 
 export const WEEKDAY_CODES = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
-export const WEEKDAY_LABEL_KEYS = {
+export const WEEKDAY_LABEL_KEYS: Record<string, string> = {
   MO: 'waste.weekdayMon', TU: 'waste.weekdayTue', WE: 'waste.weekdayWed', TH: 'waste.weekdayThu',
   FR: 'waste.weekdayFri', SA: 'waste.weekdaySat', SU: 'waste.weekdaySun',
 };
@@ -18,7 +21,7 @@ export const WEEKDAY_LABEL_KEYS = {
 // own ORDINAL_WEEKDAY_VALUES accepts (#1063 Phase 9).
 export const ORDINAL_WEEKDAY_VALUES = [1, 2, 3, 4, -1];
 
-export const ORDINAL_LABEL_KEYS = {
+export const ORDINAL_LABEL_KEYS: Record<string, string> = {
   1: 'waste.ordinalFirst', 2: 'waste.ordinalSecond', 3: 'waste.ordinalThird',
   4: 'waste.ordinalFourth', '-1': 'waste.ordinalLast',
 };
@@ -26,14 +29,14 @@ export const ORDINAL_LABEL_KEYS = {
 // Sunday=0..Saturday=6, matching server/services/recurrence.js's own DAY_MAP -
 // needed here only to pre-fill a valid anchor_date, never to compute an
 // actual occurrence (the server remains the one place recurrence math lives).
-export const DAY_INDEX = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+export const DAY_INDEX: Record<string, number> = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
 
 // Die Vorlagen ziehen ihre Farbe aus der geteilten Startpalette
 // (utils/color.js, Re-Critique 2026-09-28): Sperrmuell trug vorher #7C3AED -
 // im Dark exakt die Flaeche des Primaerknopfs -, Restmuell und Wertstoff
 // lagen auf der gehobenen Dark-Karte unter 3:1. Bestehende Abfallarten
 // behalten ihre Farbe; das Raster zeigt sie dann als „Aktuelle Farbe".
-export const TYPE_PRESETS = [
+export const TYPE_PRESETS: TypePreset[] = [
   { key: 'general', icon: 'trash-2', color: '#78808C' },
   { key: 'recycling', icon: 'recycle', color: '#3B82F6' },
   { key: 'organic', icon: 'leaf', color: '#16A34A' },
@@ -41,7 +44,6 @@ export const TYPE_PRESETS = [
   { key: 'glass', icon: 'wine', color: '#059669' },
   { key: 'bulky', icon: 'armchair', color: '#D946EF' },
 ];
-
 
 /**
  * DIE KURATIERTE PALETTE ERSETZT DEN FREIEN FARBWAEHLER (Audit UX,

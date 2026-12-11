@@ -28,8 +28,8 @@ import { moveOccurrence, restoreOccurrence, skipOccurrence } from './occurrence-
 // -------------------------------------------------------------------------
 
 export function renderPage() {
-  wasteState._container.replaceChildren();
-  wasteState._container.insertAdjacentHTML('beforeend', renderAppPage({
+  wasteState._container!.replaceChildren();
+  wasteState._container!.insertAdjacentHTML('beforeend', renderAppPage({
     // Flaeche mit Spalten (DESIGN.md, Breitenregel, R16): der Kopf endet an
     // der Modulkante, die Abholungen stehen links auf dem Lesemass, Abfallarten
     // und Quellen ab der Split-Schwelle rechts daneben.
@@ -157,18 +157,17 @@ export function renderPage() {
   if (window.lucide) window.lucide.createIcons({ el: wasteState._container });
 }
 
-
 export function bindEvents() {
   // Positionierung, Esc/Light-Dismiss-Nachpflege und Menue-Tastatur der
-  // Zeilenmenues. `wasteState._container` ueberlebt jedes Re-Render, und die Funktion ist
+  // Zeilenmenues. `_container` ueberlebt jedes Re-Render, und die Funktion ist
   // ueber ein data-Attribut idempotent - dieselbe Verdrahtung wie in
   // shopping.js/recipes.js/health.js.
-  installPopoverMenus(wasteState._container);
+  installPopoverMenus(wasteState._container!);
   // Die vier Kopf-Aktionen brauchen hier KEINE eigene Verdrahtung mehr: sie
   // stehen als `data-action`-Eintraege im Ueberlaufmenue und laufen durch
   // denselben delegierten Handler wie die Zeilen-Aktionen - inklusive des
   // Nur-lesen-Riegels, den dieser Handler ohnehin zieht.
-  // Der FAB liegt in der Shell-Layer, nicht in `wasteState._container`; CSS blendet ihn
+  // Der FAB liegt in der Shell-Layer, nicht in `_container`; CSS blendet ihn
   // ueber html[data-module-readonly] aus (layout.css). Der Handler bleibt
   // trotzdem gesperrt - ausgeblendet ist nicht dasselbe wie unerreichbar.
   // Die Aktion des FAB haengt am Zustand (fabIntent) und wird deshalb nach
@@ -186,18 +185,18 @@ export function bindEvents() {
   // convention elsewhere, they carried no keyboard activation of their own.
   // Enter/Space now trigger the SAME click the row's own data-action would,
   // rather than duplicating the dispatch logic below a second time.
-  wasteState._container.addEventListener('keydown', (e) => {
+  wasteState._container!.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    const row = e.target.closest('[role="button"]');
+    const row = (e.target as HTMLElement).closest<HTMLElement>('[role="button"]');
     if (!row) return;
     e.preventDefault();
     row.click();
   });
 
-  wasteState._container.addEventListener('click', (e) => {
-    const action = e.target.closest('[data-action]');
+  wasteState._container!.addEventListener('click', (e) => {
+    const action = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
     if (!action) return;
-    const kind = action.dataset.action;
+    const kind = action.dataset.action!;
     // Der eine Riegel fuer alle Zeilen-Aktionen (siehe READ_SAFE_ACTIONS): die
     // Markup-Unterdrueckung oben nimmt die Affordanz weg, das hier nimmt auch
     // dem uebrig gebliebenen Knoten die Wirkung.
@@ -221,15 +220,15 @@ export function bindEvents() {
       const type = schedule && typeById(schedule.type_id);
       if (schedule && type) openScheduleModal(type, schedule);
     } else if (kind === 'move-occurrence') {
-      moveOccurrence(action.closest('.waste-occurrence-row')?.dataset.key);
+      moveOccurrence(action.closest<HTMLElement>('.waste-occurrence-row')?.dataset.key);
     } else if (kind === 'skip-occurrence') {
-      skipOccurrence(action.closest('.waste-occurrence-row')?.dataset.key);
+      skipOccurrence(action.closest<HTMLElement>('.waste-occurrence-row')?.dataset.key);
     } else if (kind === 'restore-occurrence') {
-      restoreOccurrence(action.closest('.waste-occurrence-row')?.dataset.key);
+      restoreOccurrence(action.closest<HTMLElement>('.waste-occurrence-row')?.dataset.key);
     } else if (kind === 'edit-pickup') {
       loadPickupAndEdit(Number(action.dataset.id));
     } else if (kind === 'delete-pickup') {
-      deletePickup(Number(action.dataset.id), typeById(Number(action.closest('.waste-occurrence-row')?.dataset.typeId))?.name ?? null);
+      deletePickup(Number(action.dataset.id), typeById(Number(action.closest<HTMLElement>('.waste-occurrence-row')?.dataset.typeId))?.name ?? null);
     } else if (kind === 'open-source') {
       loadSourceAndOpen(Number(action.dataset.id));
     } else if (kind === 'reimport-source') {
@@ -258,7 +257,7 @@ export function bindEvents() {
       if (fabIntent(state).creates === 'type') openTypeModal();
       else openPickupModal();
     } else if (kind === 'create-preset-type') {
-      createPresetType(action.dataset.preset, action);
+      createPresetType(action.dataset.preset!, action as HTMLButtonElement);
     }
   });
 }

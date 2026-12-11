@@ -11,6 +11,7 @@ import { loadData } from './data.ts';
 import { renderUpcoming } from './views/upcoming.ts';
 import { renderTypes } from './views/types.ts';
 import { renderSources } from './views/sources.ts';
+import type { WastePageState } from './types.ts';
 
 // -------------------------------------------------------------------------
 // EIN Leerzustand statt drei (Re-Critique 2026-09-28, P4)
@@ -22,10 +23,9 @@ import { renderSources } from './views/sources.ts';
  * Ansicht mit ihrer Karte. Beim Laden steht das Skelett, bei einem Ladefehler
  * der Fehler; beides ist kein "noch nichts".
  */
-export function isOnboarding(s) {
+export function isOnboarding(s: WastePageState) {
   return !s.loading && !s.error && s.types.length === 0;
 }
-
 
 /**
  * Pure: was die Seite im jeweiligen Zustand zeigt. Ohne Abfallart standen
@@ -35,11 +35,10 @@ export function isOnboarding(s) {
  * mit den Daten. Einen Kopfknopf "Abfallart hinzufuegen" gibt es seit R23
  * nicht mehr (D14): nach der ersten steht sie im Menue, davor im FAB.
  */
-export function sectionVisibility(s) {
+export function sectionVisibility(s: WastePageState) {
   const onboarding = isOnboarding(s);
   return { upcoming: !onboarding, sources: !onboarding };
 }
-
 
 /**
  * Pure: was der FAB anlegt. Ohne aktive Abfallart laesst sich kein Termin
@@ -53,13 +52,12 @@ export function sectionVisibility(s) {
  * nur im Drei-Punkte-Menue einer Abfallart stand. Die Einzelabholung steht
  * jetzt im Werkzeugmenue des Kopfs (renderPage()).
  */
-export function fabIntent(s) {
+export function fabIntent(s: WastePageState) {
   const hasActiveType = s.types.some((type) => !type.archived);
   return hasActiveType
     ? { creates: 'schedule', labelKey: 'waste.addSchedule', dockLabelKey: 'newLabel.wasteSchedule' }
     : { creates: 'type', labelKey: 'waste.addType', dockLabelKey: 'newLabel.wasteType' };
 }
-
 
 /**
  * Pure: welche Abfallart der Termin-Dialog vorschlaegt, wenn er vom
@@ -71,7 +69,6 @@ export function defaultScheduleType(types = state.types, schedules = state.sched
   return active.find((type) => !schedules.some((schedule) => schedule.type_id === type.id)) ?? active[0] ?? null;
 }
 
-
 /**
  * Pure: die Zustandsklassen der Seite. `--no-active-type` gilt, sobald der
  * Primaerknopf eine Abfallart anlegt statt eines Termins (fabIntent) - also
@@ -81,7 +78,7 @@ export function defaultScheduleType(types = state.types, schedules = state.sched
  * hinzufuegen" oeffnete in dem Zustand den Abfallart-Dialog (#1775). waste.css
  * nimmt ihn unter dieser Klasse heraus.
  */
-export function pageModeClasses(s) {
+export function pageModeClasses(s: WastePageState) {
   return {
     // WAEHREND DES LADENS STEHT DIE SEITENSPALTE NICHT DA (R20, Re-Critique
     // 2026-10-17 a2 P2-3: CLS mobil 0,24-0,42). Ihr Skelett stand unter dem
@@ -94,10 +91,9 @@ export function pageModeClasses(s) {
   };
 }
 
-
 /** Zieht Abschnitte, Kopfknopf und FAB auf den Zustand nach. */
 export function applyPageMode() {
-  const page = wasteState._container.querySelector('.waste-page');
+  const page = wasteState._container!.querySelector('.waste-page');
   for (const [name, on] of Object.entries(pageModeClasses(state))) page?.classList.toggle(name, on);
   const intent = fabIntent(state);
   const fab = findPageFab('waste-fab-new-pickup');
@@ -113,7 +109,6 @@ export function applyPageMode() {
     });
   }
 }
-
 
 export async function reloadAndRender() {
   const { signal } = wasteState._pageController ?? {};

@@ -11,12 +11,14 @@ import { todayKey } from '/shared/date.js';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, reportFieldError, dialogInitialFocus } from '/components/modal.js';
 import { intervalSentenceHtml, setIntervalSentenceKey } from '/utils/interval-sentence.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { ORDINAL_LABEL_KEYS, ORDINAL_WEEKDAY_VALUES, WEEKDAY_CODES, WEEKDAY_LABEL_KEYS } from '../constants.ts';
 import { nearestOrdinalAnchorDateKey, weekdayCodeOf } from '../dates.ts';
 import { scheduleSavedSentence, typeById } from '../common.ts';
 import { deleteOrAlreadyGone, reportError } from '../data.ts';
 import { defaultScheduleType, reloadAndRender } from '../page-mode.ts';
 import { keepDialogForMissingType, typeOptionsHtml } from '../dialogs/type-select.ts';
+import type { ApiErrorLike, WasteSchedule, WasteType } from '../types.ts';
 
 // -------------------------------------------------------------------------
 // Schedule modal
@@ -36,7 +38,7 @@ import { keepDialogForMissingType, typeOptionsHtml } from '../dialogs/type-selec
  * `#wsm-interval`. An den Grenzen (1, 52) ist der Knopf `disabled`: hier ist
  * das die Auskunft "weiter geht es nicht", kein toter Weg.
  */
-export function intervalStepperHtml(value) {
+export function intervalStepperHtml(value: number | string | null | undefined) {
   const v = Math.min(52, Math.max(1, Number(value) || 1));
   return `<div class="waste-interval-stepper">`
     + `<button type="button" class="btn btn--secondary btn--icon" data-interval-step="-1" aria-controls="wsm-interval" aria-label="${esc(t('waste.intervalDecrease'))}"${v <= 1 ? ' disabled' : ''}><i data-lucide="minus" class="icon-md" aria-hidden="true"></i></button>`
@@ -45,12 +47,11 @@ export function intervalStepperHtml(value) {
     + `</div>`;
 }
 
-
 /** Verdrahtet den Stepper: Knopf schreibt den Wert, das Feld haelt die Knoepfe nach. */
-export function wireIntervalStepper(root) {
-  const input = root.querySelector('#wsm-interval');
+export function wireIntervalStepper(root: HTMLElement) {
+  const input = root.querySelector<HTMLInputElement>('#wsm-interval');
   if (!input) return;
-  const buttons = [...root.querySelectorAll('[data-interval-step]')];
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-interval-step]')];
   const sync = () => {
     const v = Number(input.value) || 1;
     for (const btn of buttons) btn.disabled = Number(btn.dataset.intervalStep) < 0 ? v <= 1 : v >= 52;
@@ -68,8 +69,7 @@ export function wireIntervalStepper(root) {
   input.addEventListener('input', sync);
 }
 
-
-export function weekdayPickerHtml(selected) {
+export function weekdayPickerHtml(selected: string | null | undefined) {
   const set = new Set(String(selected ?? '').split(',').filter(Boolean));
   const chosen = WEEKDAY_CODES.filter((code) => set.has(code));
   return `<div class="waste-weekday-picker" role="group" aria-labelledby="wsm-weekdays-label">${WEEKDAY_CODES.map((code) => `
@@ -78,26 +78,23 @@ export function weekdayPickerHtml(selected) {
     <input type="hidden" name="weekdays" value="${chosen.join(',')}"></div>`;
 }
 
-
-function setWeekdayPickerValue(root, codes) {
+function setWeekdayPickerValue(root: HTMLElement, codes: string[]) {
   const picker = root.querySelector('.waste-weekday-picker');
   if (!picker) return;
   const set = new Set(codes);
-  picker.querySelectorAll('[data-weekday]').forEach((chip) => {
-    const on = set.has(chip.dataset.weekday);
+  picker.querySelectorAll<HTMLElement>('[data-weekday]').forEach((chip) => {
+    const on = set.has(chip.dataset.weekday!);
     chip.setAttribute('aria-pressed', on ? 'true' : 'false');
     chip.classList.toggle('filter-chip--active', on);
   });
-  const hidden = picker.querySelector('input[name="weekdays"]');
+  const hidden = picker.querySelector<HTMLInputElement>('input[name="weekdays"]');
   if (hidden) hidden.value = WEEKDAY_CODES.filter((code) => set.has(code)).join(',');
 }
 
-
-export function weekdayPickerValue(root) {
+export function weekdayPickerValue(root: HTMLElement) {
   return [...root.querySelectorAll('.waste-weekday-picker [data-weekday][aria-pressed="true"]')]
-    .map((el) => el.dataset.weekday);
+    .map((el) => (el as HTMLElement).dataset.weekday!);
 }
-
 
 /**
  * "Mindestens ein Wochentag" an der Tagesgruppe statt im Toast (Re-Critique
@@ -106,25 +103,24 @@ export function weekdayPickerValue(root) {
  * faende nur das versteckte Feld. Die naechste Wahl raeumt die Meldung weg:
  * das versteckte Feld meldet `input`, und das blubbert zur Gruppe.
  */
-function reportWeekdaysMissing(root) {
-  const picker = root.querySelector('.waste-weekday-picker');
+function reportWeekdaysMissing(root: HTMLElement) {
+  const picker = root.querySelector<HTMLElement>('.waste-weekday-picker');
   if (!picker) return false;
   reportFieldError(picker, t('waste.errorScheduleWeekdaysRequired'), { focus: false });
-  picker.querySelector('[data-weekday]')?.focus({ preventScroll: true });
+  picker.querySelector<HTMLElement>('[data-weekday]')?.focus({ preventScroll: true });
   picker.scrollIntoView?.({ block: 'center' });
   return false;
 }
 
-
-function wireWeekdayPicker(root) {
+function wireWeekdayPicker(root: HTMLElement) {
   const picker = root.querySelector('.waste-weekday-picker');
   picker?.addEventListener('click', (event) => {
-    const chip = event.target.closest('[data-weekday]');
+    const chip = (event.target as HTMLElement).closest('[data-weekday]');
     if (!chip) return;
     const on = chip.getAttribute('aria-pressed') !== 'true';
     chip.setAttribute('aria-pressed', on ? 'true' : 'false');
     chip.classList.toggle('filter-chip--active', on);
-    const hidden = picker.querySelector('input[name="weekdays"]');
+    const hidden = picker.querySelector<HTMLInputElement>('input[name="weekdays"]');
     if (hidden) {
       hidden.value = weekdayPickerValue(root).join(',');
       hidden.dispatchEvent(new Event('input', { bubbles: true }));
@@ -132,11 +128,10 @@ function wireWeekdayPicker(root) {
   });
 }
 
-
 /* `type` ist die Abfallart der Zeile, aus der der Dialog kommt. Vom
  * Primaerknopf kommt er OHNE (null): dann waehlt man die Abfallart im Dialog,
  * vorbelegt ueber defaultScheduleType(). */
-export function openScheduleModal(type, schedule = null) {
+export function openScheduleModal(type: WasteType | null, schedule: WasteSchedule | null = null) {
   const isEdit = !!schedule;
   const pickType = !type;
   const suggested = pickType ? defaultScheduleType() : null;
@@ -163,17 +158,17 @@ export function openScheduleModal(type, schedule = null) {
     </div>
     <div class="form-group" id="wsm-monthly-fields" ${kind === 'monthly_fixed_day' ? '' : 'hidden'}>
       <label class="form-label" for="wsm-month-day">${t('waste.monthDayLabel')}</label>
-      <input type="number" class="form-input" id="wsm-month-day" min="1" max="31" value="${esc(String((schedule?.month_day ?? -1) === -1 ? 1 : schedule.month_day))}">
+      <input type="number" class="form-input" id="wsm-month-day" min="1" max="31" value="${esc(String((schedule?.month_day ?? -1) === -1 ? 1 : schedule!.month_day))}">
       ${formSwitchRowHtml({ label: t('waste.monthDayLastDay'), checked: schedule?.month_day === -1, attrs: { id: 'wsm-last-day' } })}
     </div>
     <div class="form-group" id="wsm-ordinal-fields" ${isOrdinal ? '' : 'hidden'}>
       <label class="form-label" for="wsm-ordinal-position">${t('waste.ordinalPositionLabel')}</label>
       <select class="form-input" id="wsm-ordinal-position">
-        ${ORDINAL_WEEKDAY_VALUES.map((v) => `<option value="${v}"${isOrdinal && schedule.month_day === v ? ' selected' : ''}>${esc(t(ORDINAL_LABEL_KEYS[v]))}</option>`).join('')}
+        ${ORDINAL_WEEKDAY_VALUES.map((v) => `<option value="${v}"${isOrdinal && schedule!.month_day === v ? ' selected' : ''}>${esc(t(ORDINAL_LABEL_KEYS[v]))}</option>`).join('')}
       </select>
       <label class="form-label" for="wsm-ordinal-weekday">${t('waste.ordinalWeekdayLabel')}</label>
       <select class="form-input" id="wsm-ordinal-weekday">
-        ${WEEKDAY_CODES.map((code) => `<option value="${code}"${isOrdinal && schedule.weekdays === code ? ' selected' : ''}>${esc(t(WEEKDAY_LABEL_KEYS[code]))}</option>`).join('')}
+        ${WEEKDAY_CODES.map((code) => `<option value="${code}"${isOrdinal && schedule!.weekdays === code ? ' selected' : ''}>${esc(t(WEEKDAY_LABEL_KEYS[code]))}</option>`).join('')}
       </select>
     </div>
     <div class="form-group">
@@ -213,30 +208,30 @@ export function openScheduleModal(type, schedule = null) {
     initialFocus: dialogInitialFocus(isEdit),
     content,
     size: 'sm',
-    onSave(panel) {
-      panel.querySelector('#wsm-cancel').addEventListener('click', () => closeModal());
+    onSave(panel: HTMLElement) {
+      panel.querySelector('#wsm-cancel')!.addEventListener('click', () => closeModal());
 
       wireWeekdayPicker(panel);
       wireIntervalStepper(panel);
       if (!isEdit) {
         let ownWeekdays = false;
         panel.querySelector('.waste-weekday-picker')?.addEventListener('click', (event) => {
-          if (event.target.closest?.('[data-weekday]')) ownWeekdays = true;
+          if ((event.target as HTMLElement).closest?.('[data-weekday]')) ownWeekdays = true;
         });
         panel.querySelector('#wsm-anchor')?.addEventListener('change', (event) => {
-          if (ownWeekdays || panel.querySelector('#wsm-kind')?.value !== 'weekly') return;
-          const code = weekdayCodeOf(event.target.value);
+          if (ownWeekdays || panel.querySelector<HTMLSelectElement>('#wsm-kind')?.value !== 'weekly') return;
+          const code = weekdayCodeOf((event.target as HTMLInputElement).value);
           if (code) setWeekdayPickerValue(panel, [code]);
         });
       }
-      const kindSelect = panel.querySelector('#wsm-kind');
-      const weeklyFields = panel.querySelector('#wsm-weekly-fields');
-      const monthlyFields = panel.querySelector('#wsm-monthly-fields');
-      const ordinalFields = panel.querySelector('#wsm-ordinal-fields');
-      const ordinalPositionSelect = panel.querySelector('#wsm-ordinal-position');
-      const ordinalWeekdaySelect = panel.querySelector('#wsm-ordinal-weekday');
-      const anchorInput = panel.querySelector('#wsm-anchor');
-      panel.querySelector('#wsm-type')?.addEventListener('change', (e) => e.target.removeAttribute('aria-invalid'));
+      const kindSelect = panel.querySelector<HTMLSelectElement>('#wsm-kind')!;
+      const weeklyFields = panel.querySelector<HTMLElement>('#wsm-weekly-fields')!;
+      const monthlyFields = panel.querySelector<HTMLElement>('#wsm-monthly-fields')!;
+      const ordinalFields = panel.querySelector<HTMLElement>('#wsm-ordinal-fields')!;
+      const ordinalPositionSelect = panel.querySelector<HTMLSelectElement>('#wsm-ordinal-position')!;
+      const ordinalWeekdaySelect = panel.querySelector<HTMLSelectElement>('#wsm-ordinal-weekday')!;
+      const anchorInput = panel.querySelector<HTMLInputElement>('#wsm-anchor')!;
+      panel.querySelector('#wsm-type')?.addEventListener('change', (e) => (e.target as HTMLElement).removeAttribute('aria-invalid'));
 
       // Der Anker wird bei jeder Ordinal-/Wochentags-Aenderung neu berechnet
       // (naechstes passendes Datum ab heute, wie jeder andere "ab jetzt"-
@@ -254,7 +249,7 @@ export function openScheduleModal(type, schedule = null) {
         monthlyFields.hidden = kindSelect.value !== 'monthly_fixed_day';
         ordinalFields.hidden = kindSelect.value !== 'monthly_ordinal_weekday';
         // "Alle [2] Wochen" / "Alle [2] Monate" - der Satz folgt der Wiederholung, das Feld behaelt den Wert.
-        setIntervalSentenceKey(panel.querySelector('.wsm-interval-sentence'), kindSelect.value === 'weekly' ? 'common.everyNWeeks' : 'common.everyNMonths');
+        setIntervalSentenceKey(panel.querySelector<HTMLElement>('.wsm-interval-sentence')!, kindSelect.value === 'weekly' ? 'common.everyNWeeks' : 'common.everyNMonths');
         if (kindSelect.value === 'monthly_ordinal_weekday') refreshOrdinalAnchor();
       });
 
@@ -263,50 +258,50 @@ export function openScheduleModal(type, schedule = null) {
         const ok = await confirmOverModal(t('waste.scheduleDeleteConfirm'), { danger: true, confirmLabel: t('common.delete'), detail: t('waste.scheduleDeleteConfirmDetail') });
         if (!ok) return;
         try {
-          await deleteOrAlreadyGone(`/waste/schedules/${schedule.id}`, 'waste_schedule_not_found');
+          await deleteOrAlreadyGone(`/waste/schedules/${schedule!.id}`, 'waste_schedule_not_found');
           closeModal({ force: true, context: modalContext });
           await reloadAndRender();
           refocusAfterRender();
-          window.yuvomi?.showToast(t('waste.scheduleDeletedNamed', { name: typeById(schedule.type_id)?.name ?? type?.name ?? '' }), 'success');
+          showToast(t('waste.scheduleDeletedNamed', { name: typeById(schedule!.type_id)?.name ?? type?.name ?? '' }), 'success');
         } catch (err) {
           reportError(err);
         }
       });
 
-      panel.querySelector('#wsm-save').addEventListener('click', async () => {
+      panel.querySelector('#wsm-save')!.addEventListener('click', async () => {
         const kindValue = kindSelect.value;
-        const anchor = panel.querySelector('#wsm-anchor').value;
-        const validUntil = panel.querySelector('#wsm-valid-until').value || null;
-        const interval = Number(panel.querySelector('#wsm-interval').value) || 1;
-        const active = panel.querySelector('#wsm-active')?.checked ?? true;
+        const anchor = panel.querySelector<HTMLInputElement>('#wsm-anchor')!.value;
+        const validUntil = panel.querySelector<HTMLInputElement>('#wsm-valid-until')!.value || null;
+        const interval = Number(panel.querySelector<HTMLInputElement>('#wsm-interval')!.value) || 1;
+        const active = panel.querySelector<HTMLInputElement>('#wsm-active')?.checked ?? true;
 
-        const typeSelect = panel.querySelector('#wsm-type');
+        const typeSelect = panel.querySelector<HTMLSelectElement>('#wsm-type');
         if (typeSelect && !typeSelect.value) { typeSelect.focus(); return; }
-        const typeId = typeSelect ? Number(typeSelect.value) : type.id;
-        const body = { type_id: typeId, recurrence_kind: kindValue, anchor_date: anchor, interval, valid_until: validUntil, active };
+        const typeId = typeSelect ? Number(typeSelect.value) : type!.id;
+        const body: Record<string, unknown> & { type_id: number; weekdays?: string | string[]; month_day?: number } = { type_id: typeId, recurrence_kind: kindValue, anchor_date: anchor, interval, valid_until: validUntil, active };
         if (kindValue === 'weekly') {
           body.weekdays = weekdayPickerValue(panel);
-          if (!body.weekdays.length) return reportWeekdaysMissing(panel);
+          if (!(body.weekdays as string[]).length) return reportWeekdaysMissing(panel);
         } else if (kindValue === 'monthly_ordinal_weekday') {
           body.month_day = Number(ordinalPositionSelect.value);
           body.weekdays = ordinalWeekdaySelect.value;
         } else {
-          const lastDay = panel.querySelector('#wsm-last-day').checked;
-          body.month_day = lastDay ? -1 : Number(panel.querySelector('#wsm-month-day').value);
+          const lastDay = panel.querySelector<HTMLInputElement>('#wsm-last-day')!.checked;
+          body.month_day = lastDay ? -1 : Number(panel.querySelector<HTMLInputElement>('#wsm-month-day')!.value);
         }
 
         const modalContext = captureModalContext();
         try {
-          if (isEdit) await api.put(`/waste/schedules/${schedule.id}`, body);
+          if (isEdit) await api.put(`/waste/schedules/${schedule!.id}`, body);
           else await api.post('/waste/schedules', body);
           closeModal({ force: true, context: modalContext });
           await reloadAfterSave(() => reloadAndRender());
           refocusAfterRender();
-          window.yuvomi?.showToast(scheduleSavedSentence(typeById(body.type_id)?.name), 'success');
+          showToast(scheduleSavedSentence(typeById(body.type_id)?.name), 'success');
         } catch (err) {
           if (await keepDialogForMissingType(err, typeSelect)) return;
           // Dieselbe Absage vom Server (z. B. eine aeltere Seite): ans Feld.
-          if (err?.data?.reason === 'waste_schedule_weekdays_required' && kindValue === 'weekly') {
+          if ((err as ApiErrorLike)?.data?.reason === 'waste_schedule_weekdays_required' && kindValue === 'weekly') {
             reportWeekdaysMissing(panel);
             return;
           }

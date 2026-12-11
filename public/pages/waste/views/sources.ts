@@ -12,6 +12,7 @@ import { redrawList } from '/utils/list-motion.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { state, wasteState, wasteHooks } from '../state.ts';
 import { readOnly } from '../common.ts';
+import type { WasteSource } from '../types.ts';
 
 // -------------------------------------------------------------------------
 // Import sources (#1063 Phase 3)
@@ -23,15 +24,14 @@ import { readOnly } from '../common.ts';
  * #6) - a URL source paused for a reviewed refresh is its own distinct
  * state, not merely "erroring" (the fetch itself succeeded).
  */
-export function sourceHealthBadgeInfo(source) {
+export function sourceHealthBadgeInfo(source: WasteSource) {
   if (source.needs_mapping) return { code: 'needs-mapping', labelKey: 'waste.sourceNeedsMappingBadge' };
   if (source.last_error) return { code: 'error', labelKey: 'waste.sourceErrorBadge' };
   if (source.needs_refresh) return { code: 'needs-refresh', labelKey: 'waste.sourceNeedsRefreshBadge' };
   return null;
 }
 
-
-export function sourceRowHtml(source) {
+export function sourceRowHtml(source: WasteSource) {
   const badge = sourceHealthBadgeInfo(source);
   const isUrl = source.kind === 'url';
   const coverage = source.coverage_start
@@ -74,15 +74,13 @@ export function sourceRowHtml(source) {
     </div>`;
 }
 
-
 export function renderSources() {
-  const host = wasteState._container.querySelector('#waste-sources-list');
+  const host = wasteState._container!.querySelector<HTMLElement>('#waste-sources-list');
   if (!host) return;
   redrawList(host, () => drawSources(host), { selector: '.waste-source-row[data-source-id]', keyAttr: 'data-source-id' });
 }
 
-
-function drawSources(host) {
+function drawSources(host: HTMLElement) {
   if (state.loading) {
     host.replaceChildren();
     host.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 2, lines: 2 }));
@@ -118,17 +116,15 @@ function drawSources(host) {
   if (window.lucide) window.lucide.createIcons({ el: host });
 }
 
-
 /**
  * Der Satz zu einem Abruf, der mit `outcome: 'error'` endete (#1909): der
  * Server nennt die Klasse des Fehlschlags in derselben Antwort (`reason`, dazu
  * `params`), die Seite sagt ihren Satz dafuer. Der gespeicherte Text der Quelle
  * (`last_error`) kommt nicht in den Toast.
  */
-export function fetchFailureSentence(data) {
+export function fetchFailureSentence(data: { reason?: string | null; params?: Record<string, unknown> | null } | null | undefined) {
   return errorSentence({ data: { reason: data?.reason, params: data?.params } }, 'waste.errorSourceFetch');
 }
-
 
 /**
  * Der Satz zum letzten gescheiterten Abruf einer Quelle (#1909): derselbe Fall,
@@ -138,6 +134,6 @@ export function fetchFailureSentence(data) {
  * gespeicherten Fall (aelter als die Migration, oder ein Fehlschlag ohne
  * getypten Grund) bekommt den allgemeinen Satz.
  */
-export function lastFailureSentence(source) {
+export function lastFailureSentence(source: WasteSource) {
   return fetchFailureSentence({ reason: source.last_error_reason, params: source.last_error_params });
 }

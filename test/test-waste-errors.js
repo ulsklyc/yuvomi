@@ -35,7 +35,8 @@ const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
 globalThis.document.getElementById = () => null;
 
-const { __test: waste } = await import('../public/pages/waste/index.ts');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
 
 const SERVER_TEXT = 'Server sentence.';
 const fehler = (status, reason, params) => Object.assign(new Error(SERVER_TEXT), {
@@ -305,7 +306,7 @@ test('Termin aus der Zeile SEINER Abfallart speichern, die inzwischen geloescht 
   assert.deepEqual(toasts, [['waste.errorSelectedTypeGone', 'danger']]);
   assert.deepEqual(closed, [{ force: true }]);
   assert.deepEqual(gets, NACHLADEN, 'Abfallarten, Termine, Abholungen und Quellen - je einmal');
-  assert.deepEqual(waste.state().types.map((type) => type.id), [2], 'die geloeschte Abfallart ist aus dem Bestand');
+  assert.deepEqual(waste.state().types.map((/** @type {{ id: number }} */ type) => type.id), [2], 'die geloeschte Abfallart ist aus dem Bestand');
   assert.deepEqual(waste.state().schedules, []);
 });
 
@@ -341,7 +342,7 @@ for (const [name, reason, key, lauf] of [
     assert.deepEqual(toasts, [[key, 'danger']]);
     assert.deepEqual(gets.filter((path) => NACHLADEN.includes(path)), NACHLADEN);
     assert.equal(calls.filter(([verb]) => verb === 'GET').length - (geworfen ? 1 : 0), 4, 'genau ein Nachladen');
-    assert.deepEqual(waste.state().types.map((type) => type.id), [2]);
+    assert.deepEqual(waste.state().types.map((/** @type {{ id: number }} */ type) => type.id), [2]);
   });
 }
 
@@ -372,7 +373,7 @@ test('Ein scheiterndes Nachladen meldet sich nicht und loest kein weiteres aus',
 
   assert.deepEqual(toasts, [['waste.errorScheduleGone', 'danger']], 'ein Toast, keiner fuer das Nachladen');
   assert.equal(gets.length, 4, 'ein Nachlade-Lauf (vier Anfragen), kein zweiter');
-  assert.deepEqual(waste.state().types.map((type) => type.id), [1, 2], 'der alte Stand bleibt stehen, statt leer zu werden');
+  assert.deepEqual(waste.state().types.map((/** @type {{ id: number }} */ type) => type.id), [1, 2], 'der alte Stand bleibt stehen, statt leer zu werden');
 });
 
 // -------------------------------------------------------------------------
@@ -457,7 +458,7 @@ for (const [name, oeffne, select, werte, erster] of [
     assert.deepEqual(toasts, [['waste.errorSelectedTypeGone', 'danger']], 'der Satz sagt, dass die Art fehlt');
     assert.deepEqual(closed, [], 'der Dialog bleibt offen');
     assert.deepEqual(gets, NACHLADEN, 'die Seite holt den frischen Stand, einmal');
-    assert.deepEqual(waste.state().types.map((type) => type.id), [2]);
+    assert.deepEqual(waste.state().types.map((/** @type {{ id: number }} */ type) => type.id), [2]);
 
     const auswahl = d.element(select);
     assert.deepEqual(optionen(auswahl.html), [['', true, true], ['2', false, false]],

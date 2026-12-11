@@ -40,7 +40,7 @@ wasteHooks.openScheduleModal = openScheduleModal;
 
 export { __test } from './test-hooks.ts';
 
-export async function render(container, { signal: routeSignal = null } = {}) {
+export async function render(container: HTMLElement, { signal: routeSignal = null }: { signal?: AbortSignal | null } = {}) {
   // Two axes, one controller (#976/#977, same idiom as dashboard.js): the
   // router's own signal falls when this page is left; this page's own
   // controller falls on its NEXT render() (a rapid back-and-forth navigation
@@ -56,7 +56,7 @@ export async function render(container, { signal: routeSignal = null } = {}) {
   wasteState._container = container;
   resetState();
   renderPage();
-  wasteState._container.querySelector('.waste-page')?.classList.add('waste-page--loading');
+  wasteState._container!.querySelector('.waste-page')?.classList.add('waste-page--loading');
   bindEvents();
 
   await loadData();
@@ -69,8 +69,8 @@ export async function render(container, { signal: routeSignal = null } = {}) {
   state.loading = false;
 
   if (state.error) {
-    wasteState._container.querySelector('.waste-page')?.classList.remove('waste-page--loading');
-    const host = wasteState._container.querySelector('#waste-upcoming-list');
+    wasteState._container!.querySelector('.waste-page')?.classList.remove('waste-page--loading');
+    const host = wasteState._container!.querySelector<HTMLElement>('#waste-upcoming-list');
     if (host) mountLoadError(host, { title: t('waste.loadErrorTitle'), error: state.error, onRetry: () => reloadAndRender() });
     return;
   }

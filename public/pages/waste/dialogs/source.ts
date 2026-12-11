@@ -7,16 +7,18 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText, dateRangeText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
-import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, confirmOverModal, btnLoading, refocusAfterRender } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen, confirmOverModal, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { deleteOrAlreadyGone, isSelectedTypeGone, reportError } from '../data.ts';
 import { fetchFailureSentence, lastFailureSentence, sourceHealthBadgeInfo } from '../views/sources.ts';
 import { reloadAndRender } from '../page-mode.ts';
 import { labelTypeChipsHtml, labelTypeSelection, toggleLabelTypeChip } from '../dialogs/label-types.ts';
 import { openImportWizard } from '../dialogs/import-wizard.ts';
+import type { MappingProfileEntry, SourceMapping, WasteSource } from '../types.ts';
 
-export function sourceMappingRowHtml(mapping) {
+export function sourceMappingRowHtml(mapping: SourceMapping) {
   const labelId = `wsrc-mapping-${mapping.id}`;
   return `
     <div class="waste-source-mapping-row" data-mapping-id="${mapping.id}">
@@ -25,21 +27,19 @@ export function sourceMappingRowHtml(mapping) {
     </div>`;
 }
 
-
 /** Pure: whether a row's chosen types differ from the mapping as the server has it. */
-export function mappingTypesChanged(mapping, typeIds) {
+export function mappingTypesChanged(mapping: SourceMapping, typeIds: number[]) {
   const before = [...(mapping.type_ids ?? [])].sort((a, b) => a - b);
   const after = [...typeIds].sort((a, b) => a - b);
   return before.length !== after.length || before.some((id, i) => id !== after[i]);
 }
-
 
 // -------------------------------------------------------------------------
 // Mapping profile export/import (#1063 Phase 10)
 // -------------------------------------------------------------------------
 
 /** Downloads this source's resolved mappings as a portable {pattern, type_name} JSON file - no municipal/provider catalog ships with the app, so the only thing to export is a household's OWN prior decisions. */
-export async function exportMappingProfileFile(source) {
+export async function exportMappingProfileFile(source: WasteSource) {
   try {
     const res = await api.get(`/waste/sources/${source.id}/mapping-profile/export`);
     const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
@@ -54,7 +54,6 @@ export async function exportMappingProfileFile(source) {
   }
 }
 
-
 const MAPPING_PROFILE_STATUS_LABEL_KEYS = {
   applicable: 'waste.mappingProfileStatusApplicable',
   unchanged: 'waste.mappingProfileStatusUnchanged',
@@ -63,17 +62,15 @@ const MAPPING_PROFILE_STATUS_LABEL_KEYS = {
   ambiguous_type: 'waste.mappingProfileStatusAmbiguousType',
 };
 
-
-function mappingProfileEntryRowHtml(entry) {
+function mappingProfileEntryRowHtml(entry: MappingProfileEntry) {
   return `
     <div class="waste-mapping-profile-row waste-mapping-profile-row--${esc(entry.status)}">
       <span class="waste-mapping-profile-row__pattern">${esc(entry.original_label ?? entry.pattern)}</span>
       <i data-lucide="arrow-right" class="icon-sm" aria-hidden="true"></i>
       <span class="waste-mapping-profile-row__type">${esc(entry.type_name)}</span>
-      <span class="waste-badge waste-badge--${esc(entry.status)}">${esc(t(MAPPING_PROFILE_STATUS_LABEL_KEYS[entry.status] ?? entry.status))}</span>
+      <span class="waste-badge waste-badge--${esc(entry.status)}">${esc(t(MAPPING_PROFILE_STATUS_LABEL_KEYS[entry.status as keyof typeof MAPPING_PROFILE_STATUS_LABEL_KEYS] ?? entry.status))}</span>
     </div>`;
 }
-
 
 /**
  * File picker -> stateless preview -> reviewed commit, mirroring the ICS
@@ -82,7 +79,7 @@ function mappingProfileEntryRowHtml(entry) {
  * what a resolved profile entry WOULD do, since previewMappingProfileImport
  * already resolves everything it can (server/services/waste-store.js).
  */
-export function openMappingProfileImportModal(source) {
+export function openMappingProfileImportModal(source: WasteSource) {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = 'application/json';
@@ -91,12 +88,12 @@ export function openMappingProfileImportModal(source) {
     if (!file) return;
     // Kommt die Vorschau erst, nachdem der Nutzer einen anderen Dialog
     // geoeffnet oder die Seite verlassen hat, geht sie nicht mehr auf (#1997).
-    const context = captureOpenContext();
+    const wish = beginModalOpen();
     let profile;
     try {
       profile = JSON.parse(await file.text());
     } catch {
-      window.yuvomi?.showToast(t('waste.mappingProfileInvalidFile'), 'danger');
+      showToast(t('waste.mappingProfileInvalidFile'), 'danger');
       return;
     }
 
@@ -107,7 +104,7 @@ export function openMappingProfileImportModal(source) {
       reportError(err);
       return;
     }
-    if (!isModalContextCurrent(context)) return;
+    if (wish.aborted) return;
 
     const content = `
       <p>${esc(t('waste.mappingProfileApplicableCount', { count: preview.applicable_count }))}</p>
@@ -124,11 +121,11 @@ export function openMappingProfileImportModal(source) {
       title: t('waste.mappingProfileImportModalTitle'),
       content,
       size: 'md',
-      onSave(panel) {
+      onSave(panel: HTMLElement) {
         if (window.lucide) window.lucide.createIcons({ el: panel });
-        panel.querySelector('#wmp-cancel').addEventListener('click', () => closeModal());
+        panel.querySelector('#wmp-cancel')!.addEventListener('click', () => closeModal());
         panel.querySelector('#wmp-apply')?.addEventListener('click', async () => {
-          const btn = panel.querySelector('#wmp-apply');
+          const btn = panel.querySelector<HTMLButtonElement>('#wmp-apply')!;
           const stopLoading = btnLoading(btn);
           const modalContext = captureModalContext();
           try {
@@ -138,7 +135,7 @@ export function openMappingProfileImportModal(source) {
             closeModal({ force: true, context: modalContext });
             await reloadAfterSave(() => loadSourceAndOpen(source.id));
             refocusAfterRender();
-            window.yuvomi?.showToast(t('waste.mappingProfileAppliedToast'), 'success');
+            showToast(t('waste.mappingProfileAppliedToast'), 'success');
           } catch (err) {
             stopLoading();
             reportError(err);
@@ -150,8 +147,7 @@ export function openMappingProfileImportModal(source) {
   input.click();
 }
 
-
-export function openSourceModal(source) {
+export function openSourceModal(source: WasteSource) {
   const badge = sourceHealthBadgeInfo(source);
   const isUrl = source.kind === 'url';
   // reimportAction re-opens the file-picker wizard - meaningless for a URL
@@ -193,20 +189,20 @@ export function openSourceModal(source) {
     title: source.name,
     content,
     size: 'md',
-    onSave(panel) {
-      panel.querySelector('#wsrc-cancel').addEventListener('click', () => closeModal());
+    onSave(panel: HTMLElement) {
+      panel.querySelector('#wsrc-cancel')!.addEventListener('click', () => closeModal());
       panel.addEventListener('click', (e) => { toggleLabelTypeChip(e, '.waste-source-mapping-row'); });
 
-      panel.querySelector('#wsrc-mapping-profile-export').addEventListener('click', () => exportMappingProfileFile(source));
-      panel.querySelector('#wsrc-mapping-profile-import').addEventListener('click', () => openMappingProfileImportModal(source));
+      panel.querySelector('#wsrc-mapping-profile-export')!.addEventListener('click', () => exportMappingProfileFile(source));
+      panel.querySelector('#wsrc-mapping-profile-import')!.addEventListener('click', () => openMappingProfileImportModal(source));
 
-      panel.querySelector('#wsrc-reimport').addEventListener('click', () => {
+      panel.querySelector('#wsrc-reimport')!.addEventListener('click', () => {
         closeModal({ force: true });
         if (isUrl && !source.needs_mapping) triggerManualRefresh(source.id);
         else openImportWizard(source);
       });
 
-      panel.querySelector('#wsrc-delete').addEventListener('click', async () => {
+      panel.querySelector('#wsrc-delete')!.addEventListener('click', async () => {
         const modalContext = captureModalContext();
         const ok = await confirmOverModal(t('waste.sourceDeleteConfirm'), { danger: true, confirmLabel: t('common.delete'), detail: t('waste.sourceDeleteConfirmDetail') });
         if (!ok) return;
@@ -215,22 +211,22 @@ export function openSourceModal(source) {
           closeModal({ force: true, context: modalContext });
           await reloadAndRender();
           refocusAfterRender();
-          window.yuvomi?.showToast(t('waste.sourceDeletedToast'), 'success');
+          showToast(t('waste.sourceDeletedToast'), 'success');
         } catch (err) {
           reportError(err);
         }
       });
 
-      panel.querySelector('#wsrc-save').addEventListener('click', async () => {
-        const name = panel.querySelector('#wsrc-name').value.trim();
+      panel.querySelector('#wsrc-save')!.addEventListener('click', async () => {
+        const name = panel.querySelector<HTMLInputElement>('#wsrc-name')!.value.trim();
         let failedMappingId = null;
         const modalContext = captureModalContext();
         try {
           if (name && name !== source.name) await api.put(`/waste/sources/${source.id}`, { name });
-          for (const row of panel.querySelectorAll('.waste-source-mapping-row')) {
+          for (const row of panel.querySelectorAll<HTMLElement>('.waste-source-mapping-row')) {
             const mappingId = Number(row.dataset.mappingId);
             failedMappingId = mappingId;
-            const mapping = source.mappings.find((m) => m.id === mappingId);
+            const mapping = source.mappings.find((m) => m.id === mappingId)!;
             const { typeIds } = labelTypeSelection(row);
             if (!mappingTypesChanged(mapping, typeIds)) continue;
             await api.put(`/waste/sources/${source.id}/mappings/${mappingId}`, typeIds.length ? { type_ids: typeIds } : { ignored: true });
@@ -238,7 +234,7 @@ export function openSourceModal(source) {
           closeModal({ force: true, context: modalContext });
           await reloadAfterSave(() => reloadAndRender());
           refocusAfterRender();
-          window.yuvomi?.showToast(t('waste.sourceSavedToast'), 'success');
+          showToast(t('waste.sourceSavedToast'), 'success');
         } catch (err) {
           if (failedMappingId !== null && await keepSourceDialogForMissingType(err, panel, source, failedMappingId)) return;
           reportError(err);
@@ -247,7 +243,6 @@ export function openSourceModal(source) {
     },
   });
 }
-
 
 /**
  * Wie `keepDialogForMissingType`, fuer die Zuordnungen einer Quelle: eine Zeile
@@ -260,9 +255,9 @@ export function openSourceModal(source) {
  *
  * @returns {Promise<boolean>} true: behandelt
  */
-async function keepSourceDialogForMissingType(err, panel, source, mappingId) {
+async function keepSourceDialogForMissingType(err: unknown, panel: HTMLElement, source: WasteSource, mappingId: number) {
   if (!isSelectedTypeGone(err)) return false;
-  window.yuvomi?.showToast(errorSentence(err), 'danger');
+  showToast(errorSentence(err), 'danger');
   await reloadAndRender();
   let fresh;
   try {
@@ -275,17 +270,16 @@ async function keepSourceDialogForMissingType(err, panel, source, mappingId) {
   // Der Dialog vergleicht beim naechsten Speichern gegen diesen Stand.
   source.name = fresh.name;
   source.mappings = fresh.mappings;
-  const host = panel.querySelector('#wsrc-mappings');
+  const host = panel.querySelector<HTMLElement>('#wsrc-mappings')!;
   host.replaceChildren();
   host.insertAdjacentHTML('beforeend', fresh.mappings.map(sourceMappingRowHtml).join(''));
   if (window.lucide) window.lucide.createIcons({ el: host });
   host.querySelector(`[data-mapping-id="${mappingId}"] [data-role="label-types"]`)?.setAttribute('aria-invalid', 'true');
-  host.querySelector(`[data-mapping-id="${mappingId}"] [data-role="label-types"] .filter-chip`)?.focus();
+  host.querySelector<HTMLElement>(`[data-mapping-id="${mappingId}"] [data-role="label-types"] .filter-chip`)?.focus();
   return true;
 }
 
-
-export async function loadSourceAndOpen(id) {
+export async function loadSourceAndOpen(id: number) {
   try {
     const res = await api.get(`/waste/sources/${id}`);
     openSourceModal(res.data);
@@ -294,7 +288,6 @@ export async function loadSourceAndOpen(id) {
   }
 }
 
-
 /**
  * Triggers a manual, on-demand refresh of a URL source (row action and the
  * source-modal's own primary button both call this). One request, then a
@@ -302,19 +295,19 @@ export async function loadSourceAndOpen(id) {
  * source.js#refreshUrlSource produced - reusing the existing import-commit
  * toast copy for `committed` rather than adding a parallel one.
  */
-export async function triggerManualRefresh(id) {
+export async function triggerManualRefresh(id: number) {
   try {
     const res = await api.post(`/waste/sources/${id}/refresh`, {});
     await reloadAfterSave(() => reloadAndRender());
     if (res.data.outcome === 'committed') {
       const { added, changed, removed } = res.data.diff;
-      window.yuvomi?.showToast(t('waste.importCommittedToast', { added, changed, removed }), 'success');
+      showToast(t('waste.importCommittedToast', { added, changed, removed }), 'success');
     } else if (res.data.outcome === 'needs_mapping') {
-      window.yuvomi?.showToast(t('waste.sourceNeedsMappingToast'), 'default');
+      showToast(t('waste.sourceNeedsMappingToast'), 'default');
     } else if (res.data.outcome === 'error') {
-      window.yuvomi?.showToast(fetchFailureSentence(res.data), 'danger');
+      showToast(fetchFailureSentence(res.data), 'danger');
     } else {
-      window.yuvomi?.showToast(t('waste.sourceUnchangedToast'), 'default');
+      showToast(t('waste.sourceUnchangedToast'), 'default');
     }
   } catch (err) {
     reportError(err);

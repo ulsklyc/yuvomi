@@ -12,6 +12,7 @@ import { pickupWhenLabel } from '../dates.ts';
 import { state, wasteState } from '../state.ts';
 import { isUnscheduledType, readOnly, schedulesForType, typeById } from '../common.ts';
 import { onboardingHtml, remainingPresetsHtml } from '../views/onboarding.ts';
+import type { WasteSchedule, WasteType } from '../types.ts';
 
 // -------------------------------------------------------------------------
 // Types & schedules
@@ -20,14 +21,13 @@ import { onboardingHtml, remainingPresetsHtml } from '../views/onboarding.ts';
 // Der Screenreader-Name der Serienzeile: Abfallart UND Rhythmus. Der Rhythmus
 // allein („Jeden Montag") steht unter jeder Abfallart gleich da; erst die Art
 // macht die Zeile unterscheidbar.
-function scheduleRowName(schedule) {
+function scheduleRowName(schedule: WasteSchedule) {
   const summary = recurrenceSummary(schedule);
   const typeName = typeById(schedule.type_id)?.name;
   return typeName ? `${typeName}, ${summary}` : summary;
 }
 
-
-export function recurrenceSummary(schedule) {
+export function recurrenceSummary(schedule: WasteSchedule) {
   if (schedule.recurrence_kind === 'weekly') {
     const days = String(schedule.weekdays ?? '').split(',').filter(Boolean).map((code) => t(WEEKDAY_LABEL_KEYS[code]) || code).join(', ');
     return schedule.interval > 1
@@ -35,8 +35,8 @@ export function recurrenceSummary(schedule) {
       : t('waste.summaryWeekly', { days });
   }
   if (schedule.recurrence_kind === 'monthly_ordinal_weekday') {
-    const ordinal = t(ORDINAL_LABEL_KEYS[schedule.month_day]) || schedule.month_day;
-    const weekday = t(WEEKDAY_LABEL_KEYS[schedule.weekdays]) || schedule.weekdays;
+    const ordinal = t(ORDINAL_LABEL_KEYS[String(schedule.month_day)]) || schedule.month_day;
+    const weekday = t(WEEKDAY_LABEL_KEYS[String(schedule.weekdays)]) || schedule.weekdays;
     return schedule.interval > 1
       ? t('waste.summaryOrdinalWeekdayInterval', { interval: schedule.interval, ordinal, weekday })
       : t('waste.summaryOrdinalWeekday', { ordinal, weekday });
@@ -47,13 +47,11 @@ export function recurrenceSummary(schedule) {
     : t('waste.summaryMonthly', { day });
 }
 
-
-function nextOccurrenceForSchedule(scheduleId) {
+function nextOccurrenceForSchedule(scheduleId: number) {
   return state.occurrences.find((occ) => occ.origins.some((o) => o.kind === 'schedule' && o.schedule_id === scheduleId)) ?? null;
 }
 
-
-export function scheduleRowHtml(schedule) {
+export function scheduleRowHtml(schedule: WasteSchedule) {
   // DIE KARTE NENNT DIE REGEL, NICHT DEN TERMIN (R23 D14, Critique G2 P2).
   // „Naechste Abholung: Mo, 26.10. · in 2 Tagen" stand hier UND zwei Spalten
   // daneben in „Naechste Abholungen" - dieselbe Zeile zweimal. Die Karte sagt
@@ -92,7 +90,6 @@ export function scheduleRowHtml(schedule) {
     </div>`;
 }
 
-
 /**
  * Pure: was unter einer Abfallart OHNE wiederkehrenden Termin steht. "Noch
  * kein Termin" stimmt nur, wenn auch keine Abholung dieser Art ansteht - eine
@@ -100,11 +97,10 @@ export function scheduleRowHtml(schedule) {
  * "Naechste Abholungen", und die Karte widersprach ihr. Dann nennt die Zeile
  * diese Abholung.
  */
-export function typeWithoutScheduleLine(typeId, occurrences = state.occurrences) {
+export function typeWithoutScheduleLine(typeId: number, occurrences = state.occurrences) {
   const next = occurrences.find((occ) => occ.type_id === typeId);
   return next ? `${t('waste.nextPickupLabel')}: ${pickupWhenLabel(next.date_key)}` : t('waste.noSchedulesYet');
 }
-
 
 /**
  * "Noch kein Termin" MIT DEM WEG DORTHIN (R20, Re-Critique 2026-10-17 a2
@@ -113,7 +109,7 @@ export function typeWithoutScheduleLine(typeId, occurrences = state.occurrences)
  * Nicht bei einer archivierten Abfallart (sie nimmt keine Termine an) und nicht
  * bei `read`; und nicht, wenn eine Einzelabholung schon die naechste nennt.
  */
-export function typeWithoutScheduleHtml(type, ro = readOnly()) {
+export function typeWithoutScheduleHtml(type: WasteType, ro = readOnly()) {
   const line = typeWithoutScheduleLine(type.id);
   const offer = !ro && !type.archived && !state.occurrences.some((occ) => occ.type_id === type.id);
   if (!offer) return `<p class="waste-schedule-list__empty">${esc(line)}</p>`;
@@ -121,8 +117,7 @@ export function typeWithoutScheduleHtml(type, ro = readOnly()) {
     + `<button type="button" class="btn btn--secondary btn--sm" data-action="add-schedule" data-type-id="${type.id}"><i data-lucide="plus" aria-hidden="true"></i>${esc(t('waste.addSchedule'))}</button></div>`;
 }
 
-
-export function unscheduledTypesHtml(types, ro = readOnly()) {
+export function unscheduledTypesHtml(types: WasteType[], ro = readOnly()) {
   if (!types.length) return '';
   const names = types.map((type) => {
     const icon = `<i data-lucide="${esc(type.icon || 'trash-2')}" style="color:${esc(type.color)}" aria-hidden="true"></i>`;
@@ -142,8 +137,7 @@ export function unscheduledTypesHtml(types, ro = readOnly()) {
     </div>`;
 }
 
-
-export function typeCardHtml(type, index, total) {
+export function typeCardHtml(type: WasteType, index: number, total: number) {
   const schedules = schedulesForType(type.id);
   const ro = readOnly();
   const menuId = `waste-type-menu-${type.id}`;
@@ -188,15 +182,13 @@ export function typeCardHtml(type, index, total) {
     </div>`;
 }
 
-
 export function renderTypes() {
-  const host = wasteState._container.querySelector('#waste-types-list');
+  const host = wasteState._container!.querySelector<HTMLElement>('#waste-types-list');
   if (!host) return;
   redrawList(host, () => drawTypes(host), { selector: '.waste-type-card[data-type-id]', keyAttr: 'data-type-id' });
 }
 
-
-function drawTypes(host) {
+function drawTypes(host: HTMLElement) {
   if (state.loading) {
     host.replaceChildren();
     host.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 3, lines: 2 }));

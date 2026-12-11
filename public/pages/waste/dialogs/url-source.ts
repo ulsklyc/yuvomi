@@ -9,8 +9,10 @@ import { esc } from '/utils/html.js';
 import { openModal, closeModal, captureModalContext, btnLoading, refocusAfterRender } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { fetchFailureSentence } from '../views/sources.ts';
 import { reloadAndRender } from '../page-mode.ts';
+import type { ApiErrorLike } from '../types.ts';
 
 /** The refresh-interval field is minutes; keep it inside waste-url-source.js's own bounds so an obviously-wrong value fails client-side with the same message the server would give. */
 const URL_SOURCE_MIN_INTERVAL_MINUTES = 60;
@@ -19,14 +21,12 @@ const URL_SOURCE_MAX_INTERVAL_MINUTES = 43_200;
 
 const URL_SOURCE_DEFAULT_INTERVAL_MINUTES = 1440;
 
-
 /** Welches Feld des Dialogs ein Grund meint - dorthin geht nach dem Fehler der Fokus. */
 const URL_SOURCE_ERROR_FIELDS = new Map([
   ['waste_source_url_invalid', '#wurl-url'],
   ['waste_source_url_not_https', '#wurl-url'],
   ['waste_source_interval_invalid', '#wurl-interval'],
 ]);
-
 
 export function openUrlSourceWizard() {
   const content = `
@@ -56,20 +56,20 @@ export function openUrlSourceWizard() {
     title: t('waste.urlSourceModalTitle'),
     content,
     size: 'md',
-    onSave(panel) {
-      const errorEl = panel.querySelector('#wurl-error');
-      const showError = (msg) => { errorEl.textContent = msg; errorEl.hidden = false; };
+    onSave(panel: HTMLElement) {
+      const errorEl = panel.querySelector<HTMLElement>('#wurl-error')!;
+      const showError = (msg: string) => { errorEl.textContent = msg; errorEl.hidden = false; };
 
-      panel.querySelector('#wurl-cancel').addEventListener('click', () => closeModal());
+      panel.querySelector('#wurl-cancel')!.addEventListener('click', () => closeModal());
 
-      panel.querySelector('#wurl-save').addEventListener('click', async () => {
+      panel.querySelector('#wurl-save')!.addEventListener('click', async () => {
         errorEl.hidden = true;
-        const name = panel.querySelector('#wurl-name').value.trim() || t('waste.importDefaultSourceName');
-        const url = panel.querySelector('#wurl-url').value.trim();
-        const refreshIntervalMinutes = Number(panel.querySelector('#wurl-interval').value);
+        const name = panel.querySelector<HTMLInputElement>('#wurl-name')!.value.trim() || t('waste.importDefaultSourceName');
+        const url = panel.querySelector<HTMLInputElement>('#wurl-url')!.value.trim();
+        const refreshIntervalMinutes = Number(panel.querySelector<HTMLInputElement>('#wurl-interval')!.value);
         if (!url) { showError(t('waste.importNoFileError')); return; }
 
-        const btn = panel.querySelector('#wurl-save');
+        const btn = panel.querySelector<HTMLButtonElement>('#wurl-save')!;
         const stopLoading = btnLoading(btn);
         const modalContext = captureModalContext();
         try {
@@ -79,18 +79,18 @@ export function openUrlSourceWizard() {
           refocusAfterRender();
           if (res.data.outcome === 'committed') {
             const { added, changed, removed } = res.data.diff;
-            window.yuvomi?.showToast(t('waste.importCommittedToast', { added, changed, removed }), 'success');
+            showToast(t('waste.importCommittedToast', { added, changed, removed }), 'success');
           } else if (res.data.outcome === 'needs_mapping') {
-            window.yuvomi?.showToast(t('waste.sourceNeedsMappingToast'), 'default');
+            showToast(t('waste.sourceNeedsMappingToast'), 'default');
           } else if (res.data.outcome === 'error') {
-            window.yuvomi?.showToast(fetchFailureSentence(res.data), 'danger');
+            showToast(fetchFailureSentence(res.data), 'danger');
           }
         } catch (err) {
           stopLoading();
           showError(errorSentence(err, 'common.unknownError'));
           // Der Fokus geht an das Feld, das der Satz meint.
-          const field = URL_SOURCE_ERROR_FIELDS.get(err?.data?.reason);
-          if (field) panel.querySelector(field).focus();
+          const field = URL_SOURCE_ERROR_FIELDS.get((err as ApiErrorLike)?.data?.reason as string);
+          if (field) panel.querySelector<HTMLElement>(field)!.focus();
         }
       });
     },

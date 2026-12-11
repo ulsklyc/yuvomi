@@ -34,7 +34,8 @@ global.document = {
   documentElement: { lang: 'de' },
 };
 
-const { __test } = await import('../public/pages/waste/index.ts');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
 const {
   findScheduleOrigin, parseDeepLinkParams, deepLinkSelectors, recurrenceSummary, originBadges,
   defaultLabelSelection, unresolvedBlockingDiagnostics, buildMappingDecisions, sourceHealthBadgeInfo,
@@ -147,8 +148,8 @@ test('splitUpcomingByType: one primary row per type (its earliest, since occurre
     occ(1, '2026-01-05'), occ(2, '2026-01-06'), occ(1, '2026-01-12'), occ(1, '2026-01-19'), occ(2, '2026-01-13'),
   ];
   const { primary, rest } = splitUpcomingByType(occurrences);
-  assert.deepEqual(primary.map((o) => o.key), ['1:2026-01-05', '2:2026-01-06'], 'the first occurrence encountered per type is primary');
-  assert.deepEqual(rest.map((o) => o.key), ['1:2026-01-12', '1:2026-01-19', '2:2026-01-13']);
+  assert.deepEqual(primary.map((/** @type {{ key: string }} */ o) => o.key), ['1:2026-01-05', '2:2026-01-06'], 'the first occurrence encountered per type is primary');
+  assert.deepEqual(rest.map((/** @type {{ key: string }} */ o) => o.key), ['1:2026-01-12', '1:2026-01-19', '2:2026-01-13']);
 });
 
 test('splitUpcomingByType: a single occurrence per type leaves rest empty', () => {
@@ -609,7 +610,7 @@ test('USER_COLORS: kein Ton im Markenband (#6C3AED/#7C3AED), der Primaerknopf bl
 test('WASTE_TYPE_COLORS ist die geteilte Palette, und Sperrmuell traegt nicht mehr die Stimme', async () => {
   const { USER_COLORS } = await import('../public/utils/color.js');
   assert.deepEqual(WASTE_TYPE_COLORS, USER_COLORS);
-  assert.ok(!TYPE_PRESETS.some((p) => /^#7C3AED$/i.test(p.color)), 'kein Preset in #7C3AED');
+  assert.ok(!TYPE_PRESETS.some((/** @type {{ color: string }} */ p) => /^#7C3AED$/i.test(p.color)), 'kein Preset in #7C3AED');
 });
 
 // -------------------------------------------------------------------------
@@ -857,15 +858,15 @@ test('R20: ohne Termin steht der Weg daneben, die uebrigen Vorlagen bleiben, sie
   assert.doesNotMatch(__test.typeWithoutScheduleHtml({ id: 3, archived: false }, true), /add-schedule/, 'read: kein Angebot');
   const first = __test.TYPE_PRESETS[0];
   const label = `waste.preset${first.key.charAt(0).toUpperCase()}${first.key.slice(1)}`;
-  const left = __test.remainingTypePresets([{ name: ` ${label.toUpperCase()} ` }]).map((p) => p.key);
+  const left = __test.remainingTypePresets([{ name: ` ${label.toUpperCase()} ` }]).map((/** @type {{ key: string }} */ p) => p.key);
   assert.ok(!left.includes(first.key), 'eine vorhandene Vorlage faellt aus der Zeile (Name, ohne Gross/klein)');
   assert.equal(left.length, __test.TYPE_PRESETS.length - 1);
   assert.equal(__test.remainingTypePresets([]).length, __test.TYPE_PRESETS.length);
   // Codex-Review PR #2053: die Vorlage legt den Namen in der Sprache dessen
   // an, der tippt. "Bioabfall" eines deutschen Mitglieds ist fuer ein
   // englisches dieselbe Vorlage - Symbol und Farbe tragen sie ueber Sprachen.
-  const organic = __test.TYPE_PRESETS.find((p) => p.key === 'organic');
-  const foreign = __test.remainingTypePresets([{ name: 'Bioabfall', icon: organic.icon, color: organic.color.toLowerCase() }]).map((p) => p.key);
+  const organic = __test.TYPE_PRESETS.find((/** @type {{ key: string }} */ p) => p.key === 'organic');
+  const foreign = __test.remainingTypePresets([{ name: 'Bioabfall', icon: organic.icon, color: organic.color.toLowerCase() }]).map((/** @type {{ key: string }} */ p) => p.key);
   assert.ok(!foreign.includes('organic'), 'eine in einer anderen Sprache angelegte Vorlage wird erneut angeboten');
   assert.equal(foreign.length, __test.TYPE_PRESETS.length - 1);
   // Eine eigene Art mit Standardfarbe verdeckt keine Vorlage.

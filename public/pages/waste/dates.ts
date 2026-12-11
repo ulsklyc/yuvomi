@@ -13,7 +13,7 @@ import { DAY_INDEX, WEEKDAY_CODES } from './constants.ts';
  *  Date.UTC gebautes Date liest toLocalDateKey westlich von UTC einen Tag
  *  frueher. Der Eingabe-Key kommt aus todayKey(), der Ausgabe-Key ist ein
  *  Kalendertag; Zonen kommen in dieser Rechnung nirgends vor. */
-function nthWeekdayOfMonthLocal(year, month, weekday, ordinal) {
+function nthWeekdayOfMonthLocal(year: number, month: number, weekday: number, ordinal: number) {
   if (ordinal === -1) {
     const last = new Date(year, month + 1, 0);
     const diff = (last.getDay() - weekday + 7) % 7;
@@ -24,7 +24,6 @@ function nthWeekdayOfMonthLocal(year, month, weekday, ordinal) {
   return new Date(year, month, 1 + diff + (ordinal - 1) * 7);
 }
 
-
 /** Naechster Kalendertag am/nach "heute", der selbst das gewaehlte
  *  Ordinal-Vorkommen ist (n-ter/letzter Wochentag des Monats), als Datums-Key.
  *  Der Anker muss serverseitig selbst auf der Regel liegen (dieselbe
@@ -33,7 +32,7 @@ function nthWeekdayOfMonthLocal(year, month, weekday, ordinal) {
  *  suchen zu lassen. todayKeyValue ist injizierbar, damit der Test einen
  *  festen Tag unter einer fremden Zone anlegen kann; der Default bleibt
  *  todayKey(). */
-export function nearestOrdinalAnchorDateKey(ordinal, weekdayCode, todayKeyValue = todayKey()) {
+export function nearestOrdinalAnchorDateKey(ordinal: number, weekdayCode: string, todayKeyValue: string = todayKey()) {
   const weekday = DAY_INDEX[weekdayCode];
   const today = parseLocalDateKey(todayKeyValue);
   const candidateInThisMonth = nthWeekdayOfMonthLocal(today.getFullYear(), today.getMonth(), weekday, ordinal);
@@ -42,7 +41,6 @@ export function nearestOrdinalAnchorDateKey(ordinal, weekdayCode, todayKeyValue 
     : nthWeekdayOfMonthLocal(today.getFullYear(), today.getMonth() + 1, weekday, ordinal);
   return toLocalDateKey(target);
 }
-
 
 /**
  * Pure: wann eine Abholung ist, so wie man danach fragt (Critique R17, E2):
@@ -55,10 +53,9 @@ export function nearestOrdinalAnchorDateKey(ordinal, weekdayCode, todayKeyValue 
  * heute und morgen als Wort allein. Gerechnet auf den KEYS der Haushaltszone;
  * ein vergangener Tag traegt keinen Abstand.
  */
-export function pickupWhenLabel(dateKey, today = todayKey()) {
+export function pickupWhenLabel(dateKey: string, today: string = todayKey()) {
   return dateWithDistanceText(dateKey, { today, past: false });
 }
-
 
 /**
  * DER WOCHENTAG FOLGT DER ERSTEN ABHOLUNG (Critique R24, G2-Entsorgung-P2-1).
@@ -68,7 +65,7 @@ export function pickupWhenLabel(dateKey, today = todayKey()) {
  * vorgewaehlt und zieht mit, wenn man sie aendert - bis man selbst einen Tag
  * waehlt; dann gehoert die Auswahl einem selbst.
  */
-export function weekdayCodeOf(dateKey) {
+export function weekdayCodeOf(dateKey: string) {
   const date = parseLocalDateKey(dateKey);
   if (!date || Number.isNaN(date.getTime?.())) return null;
   const day = date.getDay();

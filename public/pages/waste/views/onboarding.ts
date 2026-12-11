@@ -9,6 +9,7 @@ import { emptyStateHTML } from '/utils/empty-state.js';
 import { TYPE_PRESETS } from '../constants.ts';
 import { state } from '../state.ts';
 import { presetLabel, readOnly } from '../common.ts';
+import type { TypePreset } from '../constants.ts';
 
 /**
  * Die Vorlagen, die der Haushalt noch nicht hat (R20). Im Onboarding standen
@@ -34,7 +35,6 @@ export function remainingTypePresets(types = state.types) {
     && !looks.has(`${preset.icon}|${preset.color.toUpperCase()}`));
 }
 
-
 /**
  * EINE VORLAGE IST EINE ANLEGEN-HANDLUNG, KEIN FILTER (R24, G2-Entsorgung-P3-1).
  * Sie stand als `.filter-chip` da - Filter-Optik fuer einen Knopf, der sofort
@@ -43,14 +43,13 @@ export function remainingTypePresets(types = state.types) {
  * kommt als Variable (`--waste-type-color`, waste.css), nicht als Farbe am
  * Zeichen.
  */
-function presetButtonHtml(preset) {
+function presetButtonHtml(preset: TypePreset) {
   return `
       <button type="button" class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="${preset.key}" style="--waste-type-color:${esc(preset.color)}">
         <i data-lucide="${esc(preset.icon)}" class="icon-md" aria-hidden="true"></i>
         <span>${esc(presetLabel(preset))}</span>
       </button>`;
 }
-
 
 export function remainingPresetsHtml() {
   if (readOnly()) return '';
@@ -61,7 +60,6 @@ export function remainingPresetsHtml() {
     + '</div>';
 }
 
-
 /**
  * Pure: der EINE Onboarding-Block. Die Vorlagen stehen als Chips da und legen
  * mit einem Tipp an (Name, Symbol und Farbe der Vorlage) - vorher lagen sie
@@ -69,7 +67,7 @@ export function remainingPresetsHtml() {
  * der zweite Weg, den viele Kommunen anbieten: der ICS-Import, der Arten
  * gleich mitbringt. Nur-lesen bekommt denselben Leerzustand ohne Schreibweg.
  */
-export function onboardingHtml({ readOnly: ro, emptyHtml = null }) {
+export function onboardingHtml({ readOnly: ro, emptyHtml = null }: { readOnly: boolean; emptyHtml?: string | null }) {
   // `emptyHtml` nur fuer den Test (die DOM-Attrappe dort baut keinen
   // Leerzustand); die Seite laesst ihn weg.
   // Der Satz beschreibt, was darunter steht (R23 S10, Critique G2 P3: er

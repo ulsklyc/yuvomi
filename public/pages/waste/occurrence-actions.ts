@@ -8,24 +8,24 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { openModal, closeModal, captureModalContext, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { state } from './state.ts';
 import { scheduleSavedSentence } from './common.ts';
 import { deleteOrAlreadyGone, reportError } from './data.ts';
 import { reloadAndRender } from './page-mode.ts';
 
-export function findScheduleOrigin(occurrenceKey, occurrences = state.occurrences) {
+export function findScheduleOrigin(occurrenceKey: string | undefined, occurrences = state.occurrences) {
   const occ = occurrences.find((o) => o.key === occurrenceKey);
   const origin = occ?.origins.find((o) => o.kind === 'schedule');
   if (!occ || !origin) return null;
   return { occ, scheduleId: origin.schedule_id, originalDate: origin.original_date ?? occ.date_key };
 }
 
-
 // PUT .../overrides/{originalDate} takes the whole override (#2810), `note`
 // included. The occurrence list carries no override note and the page never
 // writes one, so both callers send `note: null`, the same value the route
 // stored for a left-out note before.
-export async function moveOccurrence(occurrenceKey) {
+export async function moveOccurrence(occurrenceKey: string | undefined) {
   const found = findScheduleOrigin(occurrenceKey);
   if (!found) return;
 
@@ -46,17 +46,17 @@ export async function moveOccurrence(occurrenceKey) {
     title: t('waste.moveModalTitle'),
     content,
     size: 'sm',
-    onSave(panel) {
-      panel.querySelector('#wmm-cancel').addEventListener('click', () => closeModal());
-      panel.querySelector('#wmm-save').addEventListener('click', async () => {
-        const newDate = panel.querySelector('#wmm-date').value;
+    onSave(panel: HTMLElement) {
+      panel.querySelector('#wmm-cancel')!.addEventListener('click', () => closeModal());
+      panel.querySelector('#wmm-save')!.addEventListener('click', async () => {
+        const newDate = panel.querySelector<HTMLInputElement>('#wmm-date')!.value;
         const modalContext = captureModalContext();
         try {
           await api.put(`/waste/schedules/${found.scheduleId}/overrides/${found.originalDate}`, { replacement_date: newDate, note: null });
           closeModal({ force: true, context: modalContext });
           await reloadAfterSave(() => reloadAndRender());
           refocusAfterRender();
-          window.yuvomi?.showToast(scheduleSavedSentence(found.occ.type_name), 'success');
+          showToast(scheduleSavedSentence(found.occ.type_name), 'success');
         } catch (err) {
           reportError(err);
         }
@@ -65,8 +65,7 @@ export async function moveOccurrence(occurrenceKey) {
   });
 }
 
-
-export async function skipOccurrence(occurrenceKey) {
+export async function skipOccurrence(occurrenceKey: string | undefined) {
   const found = findScheduleOrigin(occurrenceKey);
   if (!found) return;
   const ok = await confirmModal(t('waste.skipConfirm'), { confirmLabel: t('waste.skipAction') });
@@ -75,20 +74,19 @@ export async function skipOccurrence(occurrenceKey) {
     await api.put(`/waste/schedules/${found.scheduleId}/overrides/${found.originalDate}`, { replacement_date: null, note: null });
     await reloadAfterSave(() => reloadAndRender());
     refocusAfterRender();
-    window.yuvomi?.showToast(scheduleSavedSentence(found.occ.type_name), 'success');
+    showToast(scheduleSavedSentence(found.occ.type_name), 'success');
   } catch (err) {
     reportError(err);
   }
 }
 
-
-export async function restoreOccurrence(occurrenceKey) {
+export async function restoreOccurrence(occurrenceKey: string | undefined) {
   const found = findScheduleOrigin(occurrenceKey);
   if (!found) return;
   try {
     await deleteOrAlreadyGone(`/waste/schedules/${found.scheduleId}/overrides/${found.originalDate}`, 'waste_override_not_found');
     await reloadAndRender();
-    window.yuvomi?.showToast(scheduleSavedSentence(found.occ.type_name), 'success');
+    showToast(scheduleSavedSentence(found.occ.type_name), 'success');
   } catch (err) {
     reportError(err);
   }

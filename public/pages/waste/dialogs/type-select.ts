@@ -6,16 +6,16 @@
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { isSelectedTypeGone } from '../data.ts';
 import { reloadAndRender } from '../page-mode.ts';
 
 /** Die Optionen einer Abfallart-Auswahl: die aktiven, dazu `keepArchivedId`, wenn die Auswahl eine archivierte schon traegt. */
-export function typeOptionsHtml(selectedId = null, keepArchivedId = null) {
+export function typeOptionsHtml(selectedId: number | null = null, keepArchivedId: number | null = null) {
   return state.types.filter((t2) => !t2.archived || t2.id === keepArchivedId)
     .map((t2) => `<option value="${t2.id}"${selectedId === t2.id ? ' selected' : ''}>${esc(t2.name)}</option>`).join('');
 }
-
 
 /**
  * Baut eine Abfallart-Auswahl aus dem frischen Bestand neu. Gibt es die
@@ -24,7 +24,7 @@ export function typeOptionsHtml(selectedId = null, keepArchivedId = null) {
  * laege der Termin nach einem zweiten Druck auf Speichern still bei der Art,
  * die zufaellig als erste in der Liste steht.
  */
-function refillTypeSelect(select, keepArchivedId = null) {
+function refillTypeSelect(select: HTMLSelectElement, keepArchivedId: number | null = null) {
   const chosen = Number(select.value);
   const stillThere = state.types.some((t2) => t2.id === chosen && (!t2.archived || t2.id === keepArchivedId));
   select.replaceChildren();
@@ -34,7 +34,6 @@ function refillTypeSelect(select, keepArchivedId = null) {
   if (stillThere) select.removeAttribute('aria-invalid');
   else select.setAttribute('aria-invalid', 'true');
 }
-
 
 /**
  * SPEICHERN SCHEITERT NUR AN DER GEWAEHLTEN ABFALLART (#1909): jemand anderes
@@ -48,9 +47,9 @@ function refillTypeSelect(select, keepArchivedId = null) {
  *
  * @returns {Promise<boolean>} true: behandelt, der Aufrufer meldet nichts mehr
  */
-export async function keepDialogForMissingType(err, select, keepArchivedId = null) {
+export async function keepDialogForMissingType(err: unknown, select: HTMLSelectElement | null, keepArchivedId: number | null = null) {
   if (!select || !isSelectedTypeGone(err)) return false;
-  window.yuvomi?.showToast(errorSentence(err), 'danger');
+  showToast(errorSentence(err), 'danger');
   await reloadAndRender();
   refillTypeSelect(select, keepArchivedId);
   select.focus();

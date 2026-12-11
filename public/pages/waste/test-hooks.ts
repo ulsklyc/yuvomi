@@ -24,6 +24,7 @@ import { openUrlSourceWizard } from './dialogs/url-source.ts';
 import { openReminderSettingsModal } from './dialogs/reminders.ts';
 import { findScheduleOrigin, moveOccurrence, restoreOccurrence, skipOccurrence } from './occurrence-actions.ts';
 import { deepLinkNeedsExpand, deepLinkSelectors, parseDeepLinkParams } from './deep-link.ts';
+import type { WastePageState } from './types.ts';
 
 /**
  * Die Messflaeche der Tests (test-waste-ui, test-waste-errors, test-late-modal-open).
@@ -50,8 +51,8 @@ export const __test = {
   importErrorText,
   // #1909: die echten Aufrufer hinter den Fehler-Toasts, fuer test:waste-errors.
   state: () => state,
-  setStateForTest(patch) { Object.assign(state, patch); },
-  setContainerForTest(container) { wasteState._container = container; },
+  setStateForTest(patch: Partial<WastePageState>) { Object.assign(state, patch); },
+  setContainerForTest(container: HTMLElement) { wasteState._container = container; },
   reportError, reloadAndRender, deleteOrAlreadyGone,
   moveType, createPresetType, openTypeModal, openScheduleModal, openPickupModal, openSourceModal,
   loadSourceAndOpen, loadPickupAndEdit, deletePickup, openReminderSettingsModal,

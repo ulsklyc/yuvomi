@@ -7,8 +7,10 @@ import { api } from '/api.js';
 import { todayKey, addLocalDays } from '/shared/date.js';
 import { closeModal, refocusAfterRender } from '/components/modal.js';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { UPCOMING_WINDOW_DAYS } from './constants.ts';
 import { state, wasteHooks } from './state.ts';
+import type { ApiErrorLike } from './types.ts';
 
 export async function loadData() {
   state.error = null;
@@ -30,7 +32,6 @@ export async function loadData() {
   }
 }
 
-
 /**
  * EIN WEG FUER DIE FEHLER-TOASTS DER SEITE (#1909).
  *
@@ -49,11 +50,10 @@ export async function loadData() {
  * @param {unknown} err
  * @param {string} [fallbackKey] - der allgemeine Satz der Stelle
  */
-export function reportError(err, fallbackKey) {
-  window.yuvomi?.showToast(errorSentence(err, fallbackKey), 'danger');
+export function reportError(err: unknown, fallbackKey?: string) {
+  showToast(errorSentence(err, fallbackKey), 'danger');
   if (isGone(err)) reloadAfterGone();
 }
-
 
 /**
  * Nachladen nach "gibt es nicht mehr". Ein offener Dialog geht zu: er
@@ -68,15 +68,12 @@ async function reloadAfterGone() {
   refocusAfterRender();
 }
 
-
 /** Der Grund "die im Formular gewaehlte Abfallart gibt es nicht mehr". */
 const SELECTED_TYPE_GONE = 'waste_selected_type_not_found';
 
-
-export function isSelectedTypeGone(err) {
-  return isGone(err) && err.data.reason === SELECTED_TYPE_GONE;
+export function isSelectedTypeGone(err: unknown) {
+  return isGone(err) && (err as ApiErrorLike).data!.reason === SELECTED_TYPE_GONE;
 }
-
 
 /**
  * LOESCHEN, auch wenn es schon erledigt ist (#1909): wer etwas loescht, das
@@ -85,7 +82,7 @@ export function isSelectedTypeGone(err) {
  * Erfolgsweg (Dialog zu, nachladen, Erfolgs-Toast). Nur der Grund des Dings
  * selbst zaehlt (`isAlreadyDeleted`); alles andere bleibt ein Fehler.
  */
-export async function deleteOrAlreadyGone(path, goneReason) {
+export async function deleteOrAlreadyGone(path: string, goneReason: string) {
   try {
     await api.delete(path);
   } catch (err) {

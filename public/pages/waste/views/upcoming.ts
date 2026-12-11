@@ -13,12 +13,13 @@ import { redrawList } from '/utils/list-motion.js';
 import { pickupWhenLabel } from '../dates.ts';
 import { state, wasteState } from '../state.ts';
 import { readOnly } from '../common.ts';
+import type { WasteOccurrence } from '../types.ts';
 
 // -------------------------------------------------------------------------
 // Upcoming pickups
 // -------------------------------------------------------------------------
 
-export function originBadges(occurrence) {
+export function originBadges(occurrence: WasteOccurrence) {
   const parts = [];
   if (occurrence.moved) {
     const original = occurrence.origins.find((o) => o.kind === 'schedule' && o.original_date)?.original_date;
@@ -30,8 +31,7 @@ export function originBadges(occurrence) {
   return parts.join('');
 }
 
-
-export function occurrenceRowHtml(occurrence) {
+export function occurrenceRowHtml(occurrence: WasteOccurrence) {
   const hasScheduleOrigin = occurrence.origins.some((o) => o.kind === 'schedule');
   const oneOff = occurrence.origins.find((o) => o.kind === 'one_off');
   const menuId = `waste-occ-menu-${esc(occurrence.key.replace(/[^a-z0-9]/gi, '-'))}`;
@@ -123,7 +123,6 @@ export function occurrenceRowHtml(occurrence) {
     </div>`;
 }
 
-
 /**
  * Pure: `occurrences` (already date-sorted, per-type-order tie-broken - the
  * store's own sort) split into one row per type ("primary", its earliest/
@@ -132,7 +131,7 @@ export function occurrenceRowHtml(occurrence) {
  * what the Dashboard widget already shows by default, and folds the rest
  * behind a collapsed-by-default disclosure instead of flooding the page.
  */
-export function splitUpcomingByType(occurrences) {
+export function splitUpcomingByType(occurrences: WasteOccurrence[]) {
   const seenTypes = new Set();
   const primary = [];
   const rest = [];
@@ -147,7 +146,6 @@ export function splitUpcomingByType(occurrences) {
   return { primary, rest };
 }
 
-
 /* DIE DREI LISTEN DER SEITE BAUEN SICH BEI JEDER AENDERUNG NEU (R16, Bewegung).
  * Jede hat ihren eigenen Traeger, der das Neuzeichnen ueberlebt - redrawList()
  * (utils/list-motion.js) haelt davor die Lage fest und bewegt danach, was sich
@@ -155,13 +153,12 @@ export function splitUpcomingByType(occurrences) {
  * neue Abholung, Abfallart oder Quelle zieht auf, und was nachrueckt oder die
  * Reihenfolge wechselt (Abfallart hoch/runter), gleitet an seine Stelle. */
 export function renderUpcoming() {
-  const host = wasteState._container.querySelector('#waste-upcoming-list');
+  const host = wasteState._container!.querySelector<HTMLElement>('#waste-upcoming-list');
   if (!host) return;
   redrawList(host, () => drawUpcoming(host), { selector: '.waste-occurrence-row[data-key]', keyAttr: 'data-key' });
 }
 
-
-function drawUpcoming(host) {
+function drawUpcoming(host: HTMLElement) {
   if (state.loading) {
     host.replaceChildren();
     host.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 4, lines: 2 }));

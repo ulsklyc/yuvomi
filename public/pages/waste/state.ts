@@ -5,15 +5,17 @@
  * Part of the waste page; the entry and the order of the parts: waste/index.ts.
  */
 
-export const state = { types: [], schedules: [], occurrences: [], sources: [], loading: true, error: null, upcomingExpanded: false };
+import type { WasteHooks, WasteModuleState, WastePageState } from './types.ts';
+
+export const state: WastePageState = { types: [], schedules: [], occurrences: [], sources: [], loading: true, error: null, upcomingExpanded: false };
 
 /** A fresh state for a new render(): every field back to its start value, the object stays. */
 export function resetState() {
-  for (const key of Object.keys(state)) delete state[key];
+  for (const key of Object.keys(state)) delete (state as unknown as Record<string, unknown>)[key];
   Object.assign(state, { types: [], schedules: [], occurrences: [], sources: [], loading: true, error: null, upcomingExpanded: false });
 }
 
-export const wasteState = {
+export const wasteState: WasteModuleState = {
   _container: null,
 
   // Router-bridged controller (#976/#977, see /utils/page-lifecycle.js) for the
@@ -23,10 +25,13 @@ export const wasteState = {
   _pageController: null,
 };
 
-/** Functions of a higher part that a lower part calls; index.ts installs them. */
-export const wasteHooks = {
-  reloadAndRender: null,
-  openImportWizard: null,
-  openTypeModal: null,
-  openScheduleModal: null,
+/**
+ * Functions of a higher part that a lower part calls; index.ts installs them when it loads,
+ * before render() can run. Until then each one does nothing.
+ */
+export const wasteHooks: WasteHooks = {
+  reloadAndRender: async () => {},
+  openImportWizard: () => {},
+  openTypeModal: () => {},
+  openScheduleModal: () => {},
 };
