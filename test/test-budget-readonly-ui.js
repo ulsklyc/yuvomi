@@ -582,6 +582,7 @@ test('Abos: Kopfaktionen, Listen-Riegel und Wischgeste haengen am Recht', () => 
 // Geteilte Ausgaben
 // -------------------------------------------------------------------------
 
+/** @param {{ archiviert?: boolean, user?: { access_scope: string } | null }} [opts] */
 function splitHauptteil({ archiviert = false, user = null } = {}) {
   const vorher = { ...split.state };
   Object.assign(split.state, {
