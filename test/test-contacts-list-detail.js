@@ -27,6 +27,7 @@ installMiniDom();
 
 const { __test: contacts } = await import('../public/pages/contacts.js');
 
+import { pageSource } from './page-files.js';
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 const KONTAKT = {
@@ -258,9 +259,9 @@ test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fr
   for (const [file, pattern] of [
     ['../public/pages/contacts.js', /openDetailView\(\{[\s\S]{0,200}?key: `contact:\$\{contact\.id\}`/],
     ['../public/components/task-detail.js', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
-    ['../public/pages/inventory.js', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
+    ['inventory', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
   ]) {
-    assert.match(read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
+    assert.match(file === 'inventory' ? pageSource('inventory') : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
   }
 });
 

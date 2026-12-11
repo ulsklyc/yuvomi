@@ -982,7 +982,7 @@ const withoutComments = (src) => {
 // Jede Seite, die ein Betragsfeld rendert - nicht nur das Budget-Modul. Eine
 // Waehrung gibt es auch ausserhalb von Budget (Hauspflege rechnet Tages- und
 // Stundensaetze ab, das Inventar fuehrt Kaufpreise, der Einkauf Preise).
-const inventory = read('../public/pages/inventory.js');
+const inventory = pageSource('inventory');
 const shoppingPage = read('../public/pages/shopping.js');
 const transferDialog = read('../public/components/budget-transfer-dialog.js');
 const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],

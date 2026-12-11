@@ -628,8 +628,8 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
     // seit der letzten Scheibe auch Budget, Aufgaben, Kontakte, Notizen und Vorrat.
     'budget.js: budget_category_not_found',
     'contacts.js: contacts_category_not_found',
-    'inventory.js: inventory_category_not_found',
-    'inventory.js: inventory_location_not_found',
+    'inventory/dialogs/managers.ts: inventory_category_not_found',
+    'inventory/dialogs/managers.ts: inventory_location_not_found',
     'notes.js: notes_category_not_found',
     'pantry.js: pantry_location_not_found',
     'shopping.js: shopping_category_not_found',
@@ -815,5 +815,5 @@ test('numericKeys: only the managers keyed by row ids switch it on (pantry and i
       if (/numericKeys:\s*true/.test(m[0])) found.push(`${file}: ${m[1]}`);
     }
   }
-  assert.deepEqual(found.sort(), ['inventory.js: /inventory/locations', 'pantry.js: /pantry/locations', 'shopping.js: /shopping/categories']);
+  assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry.js: /pantry/locations', 'shopping.js: /shopping/categories']);
 });

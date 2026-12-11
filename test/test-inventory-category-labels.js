@@ -17,7 +17,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutBlockComments } from './source-text.js';
 import { pageEntries, pageSource } from './page-files.js';
 
-const { __test: inventory } = await import('../public/pages/inventory.js');
+const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 
 // Wie die API sie liefert (siehe test:inventory-categories-routes): Seed-Zeilen
 // mit label_key und name = NULL, Custom-Zeilen mit name und label_key = NULL.
@@ -91,7 +91,7 @@ const localizedPages = pageEntries()
 
 test('mindestens die drei bekannten Seiten mit lokalisierten Kategorien werden erfasst', () => {
   const files = localizedPages.map((p) => p.file).sort();
-  for (const expected of ['contacts.js', 'inventory.js', 'tasks/']) {
+  for (const expected of ['contacts.js', 'inventory/', 'tasks/']) {
     assert.ok(files.includes(expected), `${expected} fuehrt label_key-Kategorien, wird aber nicht geprueft - `
       + 'der Ableitungs-Filter greift nicht mehr');
   }

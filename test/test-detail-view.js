@@ -1211,7 +1211,7 @@ test('Klick neben das Popover schliesst es und loest darunter nichts aus', async
 test('R19: schmal stehen Label und Wert einer Textzeile in einer Zeile, wo die Ansicht es waehlt', async () => {
   const dv = await read('public/components/detail-view.js');
   const css = await read('public/styles/detail-view.css');
-  const inv = await read('public/pages/inventory.js');
+  const inv = pageSource('inventory');
   assert.match(dv, /function detailBodyEl\(\{ accentColor, head, sections = \[\], rowLayout = 'stacked' \}\)/);
   assert.match(dv, /rowLayout === 'inline' \? 'detail-view detail-view--inline-rows' : 'detail-view'/);
   assert.match(dv, /!\(node instanceof HTMLElement\) && 'detail-row--text'/, 'nur reine Textwerte - Chips, Listen und Bild bleiben untereinander');
@@ -1277,7 +1277,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   assert.match(src, /if \(action\.dock\) dockNextModal\(btn\.closest\('\.split-view__detail'\)\)/, 'das Formular legt sich weiter in die Spalte');
   assert.doesNotMatch(src, /opts\.edit\??\.primary/, 'keine Option mehr, die Bearbeiten zuruecknimmt');
   for (const page of ['inventory', 'contacts', 'calendar']) {
-    const js = page === 'calendar' ? pageSource('calendar') : readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
+    const js = page === 'calendar' || page === 'inventory' ? pageSource(page) : readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
     assert.doesNotMatch(js, /^\s*primary: true,$/m, `${page}: tote Option edit.primary`);
   }
   // Die Aufgabe auf dem Telefon: mit Bearbeiten am Ende bleibt der Fuss EINE

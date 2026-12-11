@@ -13,7 +13,7 @@ const CAR = '.list-row[data-id="11"] [data-action="open-detail"]';
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/inventory.js',
+  module: '/pages/inventory/index.js',
   style: '/styles/inventory.css',
   states: {
     // The desktop selects the first item itself: the laptop's detail stands in the pane

@@ -10647,7 +10647,7 @@ test('contacts bulk selection is opt-in and hidden by default', () => {
 });
 
 test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche als Slot, Chips im Port', () => {
-  const inventoryPage = read('../public/pages/inventory.js');
+  const inventoryPage = pageSource('inventory');
   const contactsPage = read('../public/pages/contacts.js');
   const contactsCss = read('../public/styles/contacts.css');
 
@@ -19777,8 +19777,8 @@ const ERGEBNIS_DIALOGE = ['promptModal', 'confirmModal', 'selectModal', 'confirm
 function schliessNamen(lines) {
   const namen = new Set(['closeModal', ...SCHLIESS_FASSADEN, ...ERGEBNIS_DIALOGE]);
   const quelle = lines.join('\n');
-  const block = quelle.match(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/);
-  if (block) {
+  // Every import of modal.js: a folder page read as one text (pageSource) imports it once per part.
+  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
   // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.js reicht jeder

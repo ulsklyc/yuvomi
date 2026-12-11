@@ -15,8 +15,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
-const { __test: inventory } = await import('../public/pages/inventory.js');
+const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 
 const ITEM = {
   id: 42, name: 'Fernseher', category: 'electronics', status: 'owned', condition: 'good',
@@ -126,7 +127,7 @@ test('breiter gezogen mit ?open= aus dem Telefon: die Zeile des Gegenstands steh
     inventory.onInventoryModeChange({ split: true, selectedId: '7' });
     assert.equal(inventory.state.query, '', 'die Suche faellt weg, die Zeile steht da');
   } finally { resetState(); }
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   const mount = src.slice(src.indexOf('_md = mountMasterDetail({'));
   assert.match(mount.slice(0, mount.indexOf('\n    });')), /onModeChange: onInventoryModeChange/,
     'der Baustein ruft den Haken beim Wechsel der Darstellung');
@@ -223,7 +224,7 @@ test('unter der Schwelle: das Blatt eines Gegenstands geht nach dem Laden nur au
     delete globalThis.__apiStub;
     delete globalThis.__openDetailView;
   }
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   const mount = src.slice(src.indexOf('_md = mountMasterDetail({'));
   assert.match(mount.slice(0, mount.indexOf('\n    });')), /openNarrow: openItemNarrow,/,
     'der Baustein ruft den Weg, der sein Signal weiterreicht');
@@ -386,7 +387,7 @@ test('E3: die Liste zeigt ALLE Gegenstaende nach Kategorie gruppiert - kein Kate
     assert.deepEqual(groups.map((g) => [g.key, g.items.map((i) => i.id)]), [['electronics', [42, 8]], ['vehicles', [7]]],
       'jeder Gegenstand steht auf der Wurzel, in der Gruppe seiner Kategorie, in der Reihenfolge der Kategorien');
   });
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   assert.doesNotMatch(src, /data-action="open-category"/, 'keine Kategoriezeile mehr, die eine Ebene oeffnet');
   assert.doesNotMatch(src, /inventory-toolbar__back/, 'kein Rueckweg aus einer Ebene, die es nicht mehr gibt');
   assert.doesNotMatch(src, /data-inventory-level|inventoryLevel/, 'die Seite fuehrt keine Ebenen mehr');
@@ -399,7 +400,7 @@ test('E3: die Kategorien stehen als Chips - nur solche mit Bestand, mit ihrer An
       { key: 'vehicles', name: 'Fahrzeuge', count: 1 },
     ], 'die leere Kategorie „Sport" bekommt keinen Chip');
   });
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   const fn = src.slice(src.indexOf('function updateFilterChips()'), src.indexOf('\n}\n', src.indexOf('function updateFilterChips()')));
   assert.match(fn, /class="filter-chip filter-chip--sm/, 'der geteilte Chip (styles/filter-chip.css)');
   assert.match(fn, /data-category=""[^>]*aria-pressed/, '„Alle" ist der erste Chip und nennt seinen Zustand');
@@ -461,7 +462,7 @@ test('E3: die Adresse einer Auswahl behaelt den Chip (master-detail `address`)',
       'ein anderer Filterstand ist dieselbe Seite - Zurueck/Vor zeichnet sie nicht neu');
     assert.equal(inventory.mdAddress.read({ pathname: '/tasks', search: '' }), undefined);
   }));
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   const mount = src.slice(src.indexOf('_md = mountMasterDetail({'));
   assert.match(mount.slice(0, mount.indexOf('\n    });')), /address: mdAddress/, 'der Baustein liest die Adresse ueber mdAddress');
 });
@@ -514,7 +515,7 @@ test('R17: nach dem Loeschen raeumt die Liste die Adresse erst, wenn die Rueckfr
   // kommt erst nach ihrem Ausblenden an. Schrieb der Listenaufbau vorher,
   // landete `?open=` ohne den geloeschten Gegenstand auf dem MARKER-Eintrag,
   // und das `back()` trug die alte Adresse wieder herein (`?open=9` blieb).
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   const start = src.indexOf('async function removeItem(item)');
   const body = src.slice(start, src.indexOf('\n}\n', start));
   const code = body.split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
@@ -532,7 +533,7 @@ test('R17: nach dem Loeschen raeumt die Liste die Adresse erst, wenn die Rueckfr
 // Chipzeile und Kurzzeile.
 test('Inventar-Dialog: Kauf, Garantie, Foto, Dokumente hinter „Weitere Angaben" (Critique 2026-10-16)', async () => {
   const { eachRule } = await import('./css-rules.js');
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   const form = src.slice(src.indexOf('function buildItemForm('), src.indexOf('<div class="modal-panel__footer modal-panel__footer--plain">', src.indexOf('function buildItemForm(')));
   const fold = form.indexOf('${advancedSection(`');
   assert.ok(fold > -1, 'der Aufklapper steht');
@@ -554,7 +555,7 @@ test('Inventar-Dialog: Kauf, Garantie, Foto, Dokumente hinter „Weitere Angaben
 // Akzent-Knopf da, der einen leeren Filter versprach.
 test('R22: der Gegenstand heisst beim Bearbeiten so wie beim Anlegen, null Fristen sind kein Knopf', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   assert.doesNotMatch(src, /t\('common\.editItem'\)/, 'kein Artikel-Titel im Inventar');
   assert.equal((src.match(/t\('inventory\.editItem'\)/g) ?? []).length, 2, 'Dialog und Bearbeiten aus der Detailansicht');
   for (const f of ['de', 'en']) {
@@ -563,7 +564,7 @@ test('R22: der Gegenstand heisst beim Bearbeiten so wie beim Anlegen, null Frist
   }
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   assert.equal(de.inventory.editItem, 'Gegenstand bearbeiten');
-  const metrics = src.slice(src.indexOf('function renderMetrics('), src.indexOf('function groupItemsByCategory('));
+  const metrics = src.slice(src.indexOf('function renderMetrics('), src.indexOf('function updateSearchScope('));
   // Seit R24 (E2, G4-Inventar-P3-1) EINE Kurzzeile in jeder Breite und die
   // Fristen als Filterchip - ohne Frist (und ohne aktiven Filter) gar keiner.
   assert.match(metrics, /const attention = needsAttention > 0 \|\| state\.filterAttention/, 'null Fristen sind kein Knopf');
@@ -577,7 +578,7 @@ test('R22: der Gegenstand heisst beim Bearbeiten so wie beim Anlegen, null Frist
 // Blatt offen nein -> ja, nach dem Schliessen `/inventory` ohne Parameter).
 test('R22: `?open=` oeffnet auch am Telefon das Blatt des Gegenstands', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   const mount = src.slice(src.indexOf('_md = mountMasterDetail({'), src.indexOf('onModeChange: onInventoryModeChange'));
   assert.match(mount, /deepLinkNarrow: true,/);
   assert.match(mount, /openNarrow: openItemNarrow,/, 'das Blatt, das der Link oeffnet');
@@ -588,7 +589,7 @@ test('R22: `?open=` oeffnet auch am Telefon das Blatt des Gegenstands', async ()
 // Layout-Shift 0,035). Sie haelt ihren Platz, bis die Chips entschieden sind.
 test('R23: die Kategorie-Reihe haelt ihren Platz, bis die Daten da sind', async () => {
   const { eachRule } = await import('./css-rules.js');
-  const src = readFileSync(new URL('../public/pages/inventory.js', import.meta.url), 'utf8');
+  const src = pageSource('inventory');
   const render = src.slice(src.indexOf('export async function render('));
   assert.match(render.slice(0, render.indexOf("page.append(toolbar, filters, split, fab);")), /filters\.dataset\.pending = '';/);
   assert.doesNotMatch(render.slice(0, render.indexOf("page.append(toolbar, filters, split, fab);")), /filters\.hidden = true;/, 'nicht versteckt starten');

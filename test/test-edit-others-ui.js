@@ -68,7 +68,7 @@ test('Seiten fragen je Eintrag: Kalender, Notizen, Inventar, Aufgaben-Griffe', (
   assert.match(notes, /\$\{!mayChange\(note\) \? '' : rowMenuHtml\(/);
   assert.match(notes, /if \(readOnly\(\) \|\| \(mode === 'edit' && note && !mayChange\(note\)\)\)/);
 
-  const inventory = src('pages/inventory.js');
+  const inventory = pageSource('inventory');
   assert.match(inventory, /const ro = !mayChangeItem\(item\);/);
   assert.match(inventory, /async function removeItem\(item\) \{\s*if \(!mayChangeItem\(item\)\) return;/);
   assert.match(inventory, /canSeeInventoryPrices\(\) \? `<span class="inventory-row__value">/);
