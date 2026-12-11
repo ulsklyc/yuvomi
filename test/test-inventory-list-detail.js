@@ -556,6 +556,28 @@ test('Inventar-Dialog: Kauf, Garantie, Foto, Dokumente hinter „Weitere Angaben
   assert.match(filters?.body ?? '', /padding-block:\s*var\(--space-3\);/, 'Abstand oben UND unten');
 });
 
+// Phase 4, Inventar PR 2: zwei Bindungen des Formulars hielt bis dahin nur
+// niemand - der Golden Master zeigt das Formular nur einem Admin, und sein
+// Termin hat keine Monate. Mutanten `true ?` statt des Preisrechts und
+// `fieldDefault('')` statt der Monate ueberlebten jede Suite.
+test('Inventar-Formular: Kaufpreis nur mit Preisrecht, Termin-Intervalle aus dem Bestand', async () => {
+  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const item = {
+    id: 3, name: 'Auto', category: 'vehicle', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [],
+    tracked_dates: [{ id: 1, label: 'TUEV', date: '2027-03-01', reminder_offset_days: 14, interval_months: 24, interval_distance: 30000 }],
+  };
+  const form = (/** @type {Record<string, string>} */ capabilities) => {
+    setPermissions({ admin: false, modules: { inventory: 'write', budget: 'write' }, widgets: {}, capabilities });
+    try { return markupOf(inventory.buildItemForm({ mode: 'edit', item }).view); } finally { clearPermissions(); }
+  };
+  assert.match(form({}), /id="inv-purchase-price"/, 'mit Preisrecht steht das Feld da (sonst misst der Fall nichts)');
+  assert.doesNotMatch(form({ inventory_view_prices: 'none' }), /id="inv-purchase-price"/, 'ohne Preisrecht kein Kaufpreis im Formular');
+  const markup = form({});
+  const feld = (/** @type {string} */ cls) => markup.match(new RegExp(`<input[^>]*\\b${cls}\\b[^>]*>`))?.[0] ?? '';
+  assert.match(feld('js-tracked-date-interval-months'), /\svalue="24"/, 'die Monate des Termins stehen im Feld');
+  assert.match(feld('js-tracked-date-interval-distance'), /\svalue="30000"/, 'die Strecke des Termins steht im Feld');
+});
+
 // Critique R22 (a4 P3/Klein): angelegt wurde ein "Gegenstand", bearbeitet ein
 // "Artikel" (das Wort des Einkaufs); und "Braucht Aufmerksamkeit 0" stand als
 // Akzent-Knopf da, der einen leeren Filter versprach.
