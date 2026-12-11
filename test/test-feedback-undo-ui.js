@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { healthSource, pageSource } from './page-files.js';
+import { healthSource, pageSource, tasksSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -34,7 +34,7 @@ test('ux.js: offerUndo ist der eine Baustein der Quittung mit Rueckweg', () => {
 });
 
 test('Aufgaben: die Quittung liest den Titel VOR dem Neuladen und nennt offene Teilaufgaben', () => {
-  const src = read('public/pages/tasks.js');
+  const src = tasksSource();
   // An beiden Gesten (Haken, Wisch) steht der Schnappschuss vor dem Statuswechsel -
   // und seit R24 (G0-Shell-P1-2) die Quittung auch VOR dem ersten `await`: sie
   // bekommt die laufende Anfrage, nicht deren Antwort.

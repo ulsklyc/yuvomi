@@ -47,7 +47,7 @@ const echterPicker = await import('../public/components/user-multi-select.js');
 globalThis.__renderUserMultiSelect = echterPicker.renderUserMultiSelect;
 globalThis.__getSelectedUserIds = echterPicker.getSelectedUserIds;
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { __test: detail } = await import('../public/components/task-detail.js');
 
 const MITGLIEDER = [
@@ -198,9 +198,9 @@ function gate({ freq = '', mode = '', sectionHidden = true, poolHidden = true } 
     '#task-rotation-pool': pool,
   }[sel] ?? null) };
   const echtesDocument = globalThis.document;
-  globalThis.document = { querySelector: (sel) => (sel === '#task-rrule-freq' ? freqKnoten : null) };
+  globalThis.document = /** @type {any} */ ({ querySelector: (sel) => (sel === '#task-rrule-freq' ? freqKnoten : null) });
   try {
-    tasks.wireRotationGate(panel);
+    tasks.wireRotationGate(/** @type {any} */ (panel));
   } finally {
     // Der Lauscher haelt den Frequenzknoten in seiner Closure - das Dokument
     // kann gleich zurueck, es wird bei `fire` nicht mehr gelesen.
@@ -311,7 +311,7 @@ async function speichernUndSenden({ recurring, mode = '', poolIds = [], rotation
   };
   const echtesDocument = globalThis.document;
   const doc = attrappenDokument(taskId);
-  globalThis.document = doc;
+  globalThis.document = /** @type {any} */ (doc);
   const echterToast = globalThis.window.yuvomi.showToast;
   globalThis.window.yuvomi.showToast = () => {};
   const form = attrappenFormular({
@@ -326,7 +326,7 @@ async function speichernUndSenden({ recurring, mode = '', poolIds = [], rotation
   });
   try {
     await tasks.handleFormSubmit(
-      { preventDefault() {}, target: form },
+      /** @type {any} */ ({ preventDefault() {}, target: /** @type {any} */ (form) }),
       { container: null, onChanged: async () => {} },
     );
   } finally {
@@ -530,7 +530,7 @@ test('ein Klick auf hoch tauscht die Zeilen und die Raender wandern mit', () => 
   const rest = fakeRow(2, false);
   const list = fakeList([oben, unten, rest]);
   const panel = { querySelector: (sel) => (sel.includes('rotation-pool__list') ? list : null) };
-  tasks.wireRotationOrder(panel);
+  tasks.wireRotationOrder(/** @type {any} */ (panel));
   assert.deepEqual(list.order(), [3, 1], 'Ausgangslage: der erste Kopf steht oben');
   assert.equal(oben.buttons.up.disabled, true, 'oben gibt es kein hoch');
   list.fire('click', { target: unten.buttons.up });
@@ -552,7 +552,7 @@ test('die Reihenfolge der geordneten Zeilen ist die Reihenfolge des Pools', asyn
     recurring: true, mode: 'round_robin', rotationRows: list.children,
   });
   assert.deepEqual(erste.body.rotation_pool, [1, 3], 'Markup-Reihenfolge ist die gesendete Ordnung');
-  assert.equal(tasks.moveRotationRow(hinten, -1), true);
+  assert.equal(tasks.moveRotationRow(/** @type {any} */ (hinten), -1), true);
   const zweite = await speichernUndSenden({
     recurring: true, mode: 'round_robin', rotationRows: list.children,
   });
@@ -582,7 +582,7 @@ test('eine private Aufgabe, die an ein anderes Mitglied rotiert, warnt', () => {
       ? [{ checked: true, value: '2' }]
       : []),
   };
-  tasks.wireVisibilityWarning(panel, '#vis', 'task_assigned', '#warn', '#priv', 1, 'task_rotation');
+  tasks.wireVisibilityWarning(/** @type {any} */ (panel), '#vis', 'task_assigned', '#warn', '#priv', 1, 'task_rotation');
   assert.equal(privateWarn.hidden, false,
     'privat plus Pool mit einer anderen Person = Warnung, nicht Schweigen');
 });

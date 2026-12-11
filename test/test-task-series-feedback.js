@@ -26,6 +26,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
+import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -43,16 +44,16 @@ globalThis.document.documentElement.classList = {
 globalThis.CSS = globalThis.CSS ?? { escape: (v) => String(v) };
 globalThis.window = globalThis.window ?? {};
 const toasts = [];
-globalThis.window.yuvomi = {
-  showToast: (message, type = 'default', duration = 3000, onUndo = null) => {
+globalThis.window.yuvomi = /** @type {any} */ ({
+  showToast: (/** @type {any} */ message, type = 'default', duration = 3000, onUndo = null) => {
     toasts.push({ message, type, duration, onUndo });
   },
-};
+});
 
 const { seriesDoneText, repeatsElsewhere } = await import('../public/utils/task-fields.js');
 const { nowFields } = await import('../public/shared/timezone.js');
 const { openTaskDetail, __test: detail } = await import('../public/components/task-detail.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 // Ein Tag im LAUFENDEN Jahr der Haushaltszone und einer im naechsten: der
 // Helfer laesst das Jahr weg, wo es nichts unterscheidet (formatDueDate).
@@ -203,7 +204,7 @@ test('Liste, Haken und Wisch: ohne Serie und beim Wiederoeffnen bleibt der bishe
 // R22 D17 (Critique 2026-10-22, a2 Klein): „Als erledigt markiert." nannte
 // nicht, WAS - nach einem Wisch ist die Zeile weg.
 test('Liste, Haken und Wisch: die Quittung nennt die Aufgabe, ohne Titel bleibt der alte Satz', () => {
-  tasks.state.tasks = [{ id: 7, title: 'Tisch decken' }];
+  tasks.state.tasks = [/** @type {any} */ ({ id: 7, title: 'Tisch decken' })];
   try {
     tasks.acknowledgeStatusToggle(null, 7, 'done', answer(null));
     tasks.acknowledgeStatusToggle(null, 7, 'open', { data: { id: 7, status: 'open', next_due_date: null } });
@@ -221,7 +222,7 @@ test('Liste: Haken und Wisch reichen die ANTWORT ihres Schreibvorgangs an die Qu
   // Der Klick-Handler und die Wischgeste haengen an echtem DOM; was sie mit der
   // Antwort tun, laesst sich hier nur lesen. Die Quittung selbst ist oben am
   // laufenden Aufruf gemessen.
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   // Je Aufrufstelle: im Abschnitt davor steht der Schreibvorgang, dessen
   // Antwort in `response` landet - und genau die geht in die Quittung.
   // Seit R24 (G0-Shell-P1-2) die LAUFENDE Anfrage: die Quittung steht im Tipp,
@@ -236,7 +237,7 @@ test('Liste: Haken und Wisch reichen die ANTWORT ihres Schreibvorgangs an die Qu
 });
 
 test('Liste, Haken im Tipp: die Quittung steht sofort und traegt das naechste Mal der Serie nach', async () => {
-  tasks.state.tasks = [{ id: 7, title: 'Muell rausbringen', is_recurring: 1 }];
+  tasks.state.tasks = [/** @type {any} */ ({ id: 7, title: 'Muell rausbringen', is_recurring: 1 })];
   const updates = [];
   globalThis.__offerUndoUpdate = (text) => updates.push(text);
   try {
@@ -291,14 +292,14 @@ test('Brett: der Spaltenwechsel nach „Erledigt" sagt es bei einer Serie, sonst
   const container = { querySelector: () => null, querySelectorAll: () => [] };
   tasks.state.viewMode = 'kanban';
   try {
-    await tasks.runColumnMove({ id: 7, title: 'Blumen giessen', status: 'open', archived_at: null }, 'done', container);
+    await tasks.runColumnMove({ id: 7, title: 'Blumen giessen', status: 'open', archived_at: null }, 'done', /** @type {any} */ (container));
     assert.deepEqual(sent, [['/tasks/7/status', { status: 'done' }]]);
     assert.deepEqual(toasts.map((x) => x.message), [SERIES_NAMED('Blumen giessen')]);
 
     toasts.length = 0;
     response = answer(null);
-    await tasks.runColumnMove({ id: 8, status: 'open', archived_at: null }, 'done', container);
-    await tasks.runColumnMove({ id: 8, status: 'done', archived_at: null }, 'open', container);
+    await tasks.runColumnMove(/** @type {any} */ ({ id: 8, status: 'open', archived_at: null }), 'done', /** @type {any} */ (container));
+    await tasks.runColumnMove(/** @type {any} */ ({ id: 8, status: 'done', archived_at: null }), 'open', /** @type {any} */ (container));
     assert.deepEqual(toasts, []);
   } finally {
     tasks.state.viewMode = 'list';
@@ -333,11 +334,11 @@ async function saveInEditForm({ status, response, taskId = '7' }) {
     'task-id': feld(taskId),
   };
   const realDocument = globalThis.document;
-  globalThis.document = {
-    getElementById: (id) => nodes[id] ?? null,
+  globalThis.document = /** @type {any} */ ({
+    getElementById: (/** @type {any} */ id) => nodes[id] ?? null,
     documentElement: realDocument.documentElement,
     addEventListener() {},
-  };
+  });
   const form = { querySelector: () => null };
   const fields = {
     title: 'Blumen giessen', description: '', priority: 'none', category: 'household',
@@ -348,7 +349,7 @@ async function saveInEditForm({ status, response, taskId = '7' }) {
   if (status) form.status = feld(status);
   try {
     await tasks.handleFormSubmit(
-      { preventDefault() {}, target: form },
+      /** @type {any} */ ({ preventDefault() {}, target: /** @type {any} */ (form) }),
       { container: null, onChanged: async () => {} },
     );
   } finally {

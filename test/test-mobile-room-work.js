@@ -36,7 +36,7 @@ globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const css = (file) => readFileSync(new URL(`../public/styles/${file}`, import.meta.url), 'utf8');
 const tasksCss = css('tasks.css');
@@ -203,7 +203,7 @@ test('M2: ein Tipp auf einen Reiter blaettert zu dessen Spalte und markiert ihn'
   const vorher = globalThis.window;
   globalThis.window = { ...(vorher ?? {}), matchMedia: () => ({ matches: true }) };
   try {
-    tasks.wireKanbanPager(container);
+    tasks.wireKanbanPager(/** @type {any} */ (container));
     const done = dots[cols.findIndex((c) => c.status === 'done')];
     listeners.click({ target: done });
     assert.deepEqual(scrolled.at(-1), { left: 740, behavior: 'auto' },

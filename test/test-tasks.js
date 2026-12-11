@@ -6,6 +6,7 @@
 
 import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
+import { tasksSource } from './page-files.js';
 
 let passed = 0;
 let failed = 0;
@@ -33,7 +34,7 @@ const in3days  = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
 console.log('\n[Tasks-Test] CRUD + Filter + Subtasks\n');
 
 test('Sammelaktionen: Pille der Shell bzw. Detailspalte statt eigener Leiste, nur im Auswahlmodus (D5, R19)', () => {
-  const source = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const source = tasksSource();
   assert(!source.includes('id="bulk-actions-bar"'), 'keine eigene Sammelaktionsleiste mehr ueber der Liste');
   // R19: die Auswahl geht ueber den Baustein Liste + Detail - ab der
   // Split-Schwelle „N ausgewaehlt" in der Detailspalte, im Brett und darunter
@@ -236,7 +237,7 @@ test('Teilaufgaben der Detailansicht sind abhakbar, nicht nur lesbar', () => {
 // #671: Jede Filterachse nimmt mehrere Werte. Ein einzelner String im State
 // liefe beim ersten .includes/.forEach in einen TypeError.
 test('Filter-Achsen halten Listen, nicht einzelne Werte', () => {
-  const source = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const source = tasksSource();
   // Seit R16 kommen Anfangszustand UND Zuruecksetzen aus EINER Quelle
   // (`defaultFilters()`), damit der Zaehler am Filterknopf denselben Standard
   // kennt wie die beiden.

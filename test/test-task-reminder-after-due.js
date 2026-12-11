@@ -42,7 +42,7 @@ globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const TASK = { id: 7, title: 'Reifen wechseln', due_date: '2026-09-18', due_time: null };
 const AFTER_DUE = { remind_at: '2026-09-25T06:00:00' }; // sechs Tage NACH der Faelligkeit
@@ -94,7 +94,7 @@ function warningVisible(html) {
 }
 
 test('der Dialog nennt den Zustand, statt „zum Zeitpunkt" zu behaupten', () => {
-  const html = tasks.renderReminderSection(TASK, AFTER_DUE);
+  const html = tasks.renderReminderSection(/** @type {any} */ (TASK), AFTER_DUE);
   assert.equal(selectedOffset(html), 'offset_after_due');
   assert.match(html, /reminders\.offsetAfterDue/, 'der Eintrag traegt einen eigenen Text');
   assert.equal(warningVisible(html), true, 'und einen Warnton dazu');
@@ -102,36 +102,36 @@ test('der Dialog nennt den Zustand, statt „zum Zeitpunkt" zu behaupten', () =>
 });
 
 test('der gespeicherte Zeitpunkt reist im Formular mit', () => {
-  const html = tasks.renderReminderSection(TASK, AFTER_DUE);
+  const html = tasks.renderReminderSection(/** @type {any} */ (TASK), AFTER_DUE);
   assert.equal(formFromMarkup(html).querySelector('#reminder-stored-at')?.value, AFTER_DUE.remind_at);
 });
 
 test('Speichern ohne Anfassen laesst die Erinnerung STEHEN', () => {
-  const html = tasks.renderReminderSection(TASK, AFTER_DUE);
-  const remindAt = tasks.reminderRemindAtFromForm(formFromMarkup(html), {
+  const html = tasks.renderReminderSection(/** @type {any} */ (TASK), AFTER_DUE);
+  const remindAt = tasks.reminderRemindAtFromForm(/** @type {any} */ (formFromMarkup(html)), {
     dueDate: TASK.due_date, dueTime: TASK.due_time,
   });
   assert.equal(remindAt, AFTER_DUE.remind_at, 'kein stilles Verschieben auf die Faelligkeit');
 });
 
 test('wer doch einen Vorlauf waehlt, verschiebt die Erinnerung', () => {
-  const html = tasks.renderReminderSection(TASK, AFTER_DUE);
+  const html = tasks.renderReminderSection(/** @type {any} */ (TASK), AFTER_DUE);
   const form = formFromMarkup(html, { 'reminder-offset': 'offset_1d' });
-  const remindAt = tasks.reminderRemindAtFromForm(form, { dueDate: TASK.due_date, dueTime: TASK.due_time });
+  const remindAt = tasks.reminderRemindAtFromForm(/** @type {any} */ (form), { dueDate: TASK.due_date, dueTime: TASK.due_time });
   assert.equal(remindAt, ONE_DAY_BEFORE.remind_at, 'ein Tag vor der Faelligkeit');
   // Und der Rueckweg nennt wieder genau dieses Preset.
-  assert.equal(selectedOffset(tasks.renderReminderSection(TASK, { remind_at: remindAt })), 'offset_1d');
+  assert.equal(selectedOffset(tasks.renderReminderSection(/** @type {any} */ (TASK), { remind_at: remindAt })), 'offset_1d');
 });
 
 test('ein gewoehnlicher Vorlauf bringt weder den Eintrag noch den Warnton mit', () => {
-  const html = tasks.renderReminderSection(TASK, ONE_DAY_BEFORE);
+  const html = tasks.renderReminderSection(/** @type {any} */ (TASK), ONE_DAY_BEFORE);
   assert.equal(selectedOffset(html), 'offset_1d');
   assert.equal(warningVisible(html), false);
   assert.doesNotMatch(html, /value="offset_after_due"/, 'man waehlt diesen Zustand nicht, man ist darin');
 });
 
 test('ohne Erinnerung bleibt es beim Vorgabe-Preset', () => {
-  const html = tasks.renderReminderSection(TASK, null);
+  const html = tasks.renderReminderSection(/** @type {any} */ (TASK), null);
   assert.equal(selectedOffset(html), 'offset_15m');
   assert.equal(warningVisible(html), false);
   assert.equal(formFromMarkup(html).querySelector('#reminder-stored-at')?.value, '');
@@ -149,25 +149,25 @@ test('ohne Erinnerung bleibt es beim Vorgabe-Preset', () => {
 const CUSTOM = { remind_at: '2026-09-18T17:29:59' }; // 23:59:59 lokal minus 90 Minuten
 
 test('ein eigener Vorlauf ueberlebt den Weg durch das echte Markup', () => {
-  const html = tasks.renderReminderSection(TASK, CUSTOM);
+  const html = tasks.renderReminderSection(/** @type {any} */ (TASK), CUSTOM);
   assert.equal(selectedOffset(html), 'offset_custom', 'der Zustand ist „benutzerdefiniert"');
   const form = formFromMarkup(html);
   // Beide Custom-Felder kommen aus dem Markup, nicht aus dieser Datei.
   assert.equal(form.querySelector('#reminder-custom-amount')?.value, '90');
   assert.equal(form.querySelector('#reminder-custom-unit')?.value, 'minutes');
   assert.equal(
-    tasks.reminderRemindAtFromForm(form, { dueDate: TASK.due_date, dueTime: TASK.due_time }),
+    tasks.reminderRemindAtFromForm(/** @type {any} */ (form), { dueDate: TASK.due_date, dueTime: TASK.due_time }),
     CUSTOM.remind_at,
     'derselbe Zeitpunkt kommt hinten wieder heraus',
   );
 });
 
 test('die Einheit wird gelesen, nicht geraten', () => {
-  const html = tasks.renderReminderSection(TASK, CUSTOM);
+  const html = tasks.renderReminderSection(/** @type {any} */ (TASK), CUSTOM);
   // Dieselben 90 als TAGE ergeben einen anderen Zeitpunkt - wuerde die Einheit
   // ignoriert, waere dieser Test nicht von dem darueber zu unterscheiden.
   const asDays = tasks.reminderRemindAtFromForm(
-    formFromMarkup(html, { 'reminder-custom-unit': 'days' }),
+    /** @type {any} */ (formFromMarkup(html, { 'reminder-custom-unit': 'days' })),
     { dueDate: TASK.due_date, dueTime: TASK.due_time },
   );
   assert.notEqual(asDays, CUSTOM.remind_at);
@@ -316,10 +316,10 @@ test('der Sekundenverlust haengt an der Minutenaufloesung, nicht am Heilen', () 
   // Gegenprobe zum Test darueber: derselbe Verlust ohne jedes Zutun des neuen
   // Zustands - eine Aufgabe mit krummem Vorlauf, geoeffnet und gespeichert.
   const task = { due_date: '2026-09-26', due_time: null };
-  const html = tasks.renderReminderSection(task, { remind_at: AFTER_DUE.remind_at });
+  const html = tasks.renderReminderSection(/** @type {any} */ (task), { remind_at: AFTER_DUE.remind_at });
   assert.equal(selectedOffset(html), 'offset_custom', 'kein „nach der Faelligkeit" im Spiel');
   assert.equal(
-    tasks.reminderRemindAtFromForm(formFromMarkup(html), { dueDate: task.due_date, dueTime: null }),
+    tasks.reminderRemindAtFromForm(/** @type {any} */ (formFromMarkup(html)), { dueDate: task.due_date, dueTime: null }),
     '2026-09-25T05:59:59',
   );
 });
@@ -410,7 +410,7 @@ function inHouseholdZone(zone, fn) {
 /** Speichern, wie der Dialog es tut: Auswahl gesetzt, Zeitpunkt aus dem Formular. */
 function saveWith(task, preset) {
   const html = tasks.renderReminderSection(task, null);
-  return tasks.reminderRemindAtFromForm(formFromMarkup(html, { 'reminder-offset': preset }), {
+  return tasks.reminderRemindAtFromForm(/** @type {any} */ (formFromMarkup(html, { 'reminder-offset': preset })), {
     dueDate: task.due_date, dueTime: task.due_time,
   });
 }
@@ -431,9 +431,9 @@ test('#1522: Speichern rechnet von der Faelligkeit in der Haushaltszone', () => 
 test('#1522: Wiederoeffnen zeigt den Vorlauf in der Haushaltszone', () => {
   inHouseholdZone('Europe/Berlin', () => {
     const timed = { ...TASK, due_time: '09:00' };
-    assert.equal(selectedOffset(tasks.renderReminderSection(timed, { remind_at: '2026-09-18T06:00:00' })), 'offset_1h',
+    assert.equal(selectedOffset(tasks.renderReminderSection(/** @type {any} */ (timed), { remind_at: '2026-09-18T06:00:00' })), 'offset_1h',
       'eine Stunde vorher, nicht „nach der Faelligkeit"');
-    assert.equal(selectedOffset(tasks.renderReminderSection(TASK, { remind_at: '2026-09-17T21:59:59' })), 'offset_1d');
+    assert.equal(selectedOffset(tasks.renderReminderSection(/** @type {any} */ (TASK), { remind_at: '2026-09-17T21:59:59' })), 'offset_1d');
   });
 });
 
@@ -442,7 +442,7 @@ test('#1522: Speichern und Wiederoeffnen - der Vorlauf bleibt, auch ueber drei R
     const task = { ...TASK, due_time: '09:00' };
     let remindAt = saveWith(task, 'offset_1h');
     for (let round = 0; round < 3; round++) {
-      const preset = selectedOffset(tasks.renderReminderSection(task, { remind_at: remindAt }));
+      const preset = selectedOffset(tasks.renderReminderSection(/** @type {any} */ (task), { remind_at: remindAt }));
       assert.equal(preset, 'offset_1h', `Runde ${round + 1}: der Vorlauf bleibt`);
       remindAt = saveWith(task, preset);
       assert.equal(remindAt, '2026-09-18T06:00:00', `Runde ${round + 1}: der Zeitpunkt wandert nicht`);
@@ -456,7 +456,7 @@ test('#1522: an der Sommerzeitgrenze des Haushalts zaehlt ein Tag 24 echte Stund
     // 22:59:59 UTC, ein Tag Vorlauf liegt 24 Stunden davor.
     const task = { ...TASK, due_date: '2026-10-25' };
     assert.equal(saveWith(task, 'offset_1d'), '2026-10-24T22:59:59');
-    assert.equal(selectedOffset(tasks.renderReminderSection(task, { remind_at: '2026-10-24T22:59:59' })), 'offset_1d');
+    assert.equal(selectedOffset(tasks.renderReminderSection(/** @type {any} */ (task), { remind_at: '2026-10-24T22:59:59' })), 'offset_1d');
     // 29.03.2026: 02:30 gibt es in Berlin nicht. Wie der Server
     // (`localToUTCPrecise`) wird die Uhrzeit um die Luecke vorgeschoben:
     // 03:30 CEST = 01:30 UTC.
@@ -468,6 +468,6 @@ test('#1522: an der Sommerzeitgrenze des Haushalts zaehlt ein Tag 24 echte Stund
 test('#1522: steht der Haushalt in der Zone des Geraets, bleibt alles, wie es war', () => {
   inHouseholdZone('Asia/Yekaterinburg', () => {
     assert.equal(saveWith(TASK, 'offset_1d'), ONE_DAY_BEFORE.remind_at);
-    assert.equal(selectedOffset(tasks.renderReminderSection(TASK, ONE_DAY_BEFORE)), 'offset_1d');
+    assert.equal(selectedOffset(tasks.renderReminderSection(/** @type {any} */ (TASK), ONE_DAY_BEFORE)), 'offset_1d');
   });
 });

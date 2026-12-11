@@ -1,0 +1,194 @@
+/**
+ * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
+ */
+
+import { beginRowFill, drawRowIcons } from '/utils/row-fill.js';
+import { stagger, drawIconsInSightOrder } from '/utils/ux.js';
+import { maybeShowSwipeHint } from '/utils/swipe-row.js';
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { emptyStateHTML, mountLoadError, searchEmptyHTML } from '/utils/empty-state.js';
+import { taskState, taskHooks, state } from '../state.ts';
+import { readOnly } from '../access.ts';
+import { taskSortNow, sortTasks, sortTasksManual, canReorderTasks } from '../common.ts';
+import { isGroupCollapsed, groupBy } from '../groups.ts';
+import { filteredTasks } from '../data.ts';
+import { renderSwipeRow, renderTaskCard, taskResetButtonHtml, wireTaskSearchReset } from './card.ts';
+import { mdRowIds, syncPaneAfterRender } from '../pane-sync.ts';
+import { renderKanban } from './kanban.ts';
+import { loadHistory } from './history.ts';
+import { wireTaskReorder } from '../reorder.ts';
+import { updateBulkActionsBar } from '../bulk.ts';
+import { syncSortMode } from './chrome.ts';
+import { wireSwipeGestures } from '../list-events.ts';
+import type { Task } from '../types.ts';
+
+/**
+ * @param {object[]} tasks
+ * @param {string} groupMode
+ * @param {(items: object[], render: (task: object) => string) => string} [rowsHtml]
+ *   baut die Zeilen einer Gruppe - der erste Aufbau setzt dort Platzhalter
+ *   (utils/row-fill.js, Critique R22-F F2.1)
+ */
+export function renderTaskGroups(tasks: Task[], groupMode: string, rowsHtml = (items: Task[], render: (task: Task) => string) => items.map(render).join('')) {
+  if (!tasks.length) {
+    // Leere Suche ≠ leeres Modul: bei aktiver Suche wäre „Noch keine Aufgaben"
+    // schlicht falsch und der Anlegen-CTA die falsche Antwort (Notizen-Muster).
+    const isFiltered = state.searchQuery.trim().length > 0;
+    // Der Suchbegriff geht ROH in den Renderer: der escapt selbst. Vorher stand
+    // hier ein `esc()` vor der Uebergabe, weil das Ergebnis in ein
+    // Template-Literal floss - ueber den Renderer waere daraus eine zweite
+    // Maskierung geworden und „a&b" haette als „a&amp;b" auf dem Schirm gestanden.
+    // EIN Leerzustand fuer jede leere Suche (searchEmptyHTML, R19): hier stand
+    // "Keine Treffer" OHNE Ausweg, im Brett daneben "Suche leeren".
+    return isFiltered
+      ? searchEmptyHTML({ query: state.searchQuery, resetAttrs: { 'data-tasks-reset-search': '' } })
+      : emptyStateHTML({
+        icon: 'circle-check-big',
+        title: t('tasks.emptyTitle'),
+        description: t('tasks.emptyDescription'),
+        hint: t('emptyHint.tasks'),
+        // Der CTA klickt den FAB, und den gibt es bei `tasks: read` nicht mehr.
+        // Ohne diese Zeile blieb er als einziger Knopf einer leeren Seite
+        // stehen und tat beim Antippen nichts.
+        action: readOnly() ? undefined : { tone: 'secondary', label: t('tasks.emptyAction'), icon: 'plus', attrs: { id: 'empty-cta-tasks' } },
+      });
+  }
+
+  const now = taskSortNow();
+  const groups = groupBy(tasks, groupMode);
+  const reorderable = canReorderTasks(groupMode);
+  const compare = groupMode === 'category' ? sortTasksManual : sortTasks;
+  return groups.map(({ id, label, tasks: groupTasks }) => {
+    const sorted = [...groupTasks].sort((a, b) => compare(a, b, now));
+    const collapsed = isGroupCollapsed(groupMode, id);
+    return `
+    <div class="task-group list-group" data-group-id="${esc(id)}">
+      <!-- Gruppenkopf als echte Ueberschrift (Critique 2026-08-10): /tasks
+           hatte genau EIN h-Element im ganzen Dokument, und wer per H-Taste
+           navigiert, kam damit auf den Seitentitel und nicht weiter. Der
+           Seitentitel ist h1, die Gruppe darunter also h2.
+
+           Die FORM kommt seit der Zusammenfuehrung aus der geteilten
+           Gruppen-Grammatik (styles/list-row.css), wie im Einkauf und im
+           Vorrat: Label und Zaehlstand stehen NEBENEINANDER. Vorher trug der
+           Kopf ein eigenes space-between und schob die Zahl an die rechte
+           Traegerkante - auf 1280px stand sie damit 640px vom Gruppennamen
+           entfernt und las sich als unverbundener Wert. Genau diesen Befund
+           hatte der Einkauf am 2026-07-30 schon einmal. -->
+      <h2 class="list-group__title">
+        <!-- Der Kopf ist ein Knopf, keine anklickbare Ueberschrift (#812): nur
+             so kennt ihn die Tastatur, und nur so kann aria-expanded den
+             Zustand ueberhaupt melden. -->
+        <button type="button" class="list-group__toggle" data-group-toggle="${esc(id)}"
+                aria-expanded="${collapsed ? 'false' : 'true'}">
+          <i data-lucide="chevron-down" aria-hidden="true"
+             class="list-group__chevron${collapsed ? ' list-group__chevron--collapsed' : ''}"></i>
+          <span>${esc(label)}</span>
+        </button>
+        <span class="list-group__count">${groupTasks.length}</span>
+        ${reorderable && groupTasks.some((x) => x.sort_order != null) ? taskResetButtonHtml(id, label) : ''}
+      </h2>
+      ${collapsed ? '' : `<div class="row-carrier">
+        ${rowsHtml(sorted, (t: Task) => renderSwipeRow(t, renderTaskCard(t, {
+          selecting: state.bulkSelectMode,
+          selected: state.bulkSelectMode && state.selectedTaskIds.has(t.id),
+          expandedSubtasks: state.subtasksExpandedByDefault,
+          showCategory: groupMode !== 'category',
+          reorderable,
+        })))}
+      </div>`}
+    </div>`;
+  }).join('');
+}
+
+// --------------------------------------------------------
+// Partielle DOM-Updates
+// --------------------------------------------------------
+
+/** So viele Zeilen bekommen ihre Zeichen sofort - mehr stehen auf keinem Bildschirm. */
+const ICON_ROWS_NOW = 30;
+
+/**
+ * DIE ZEICHEN DER LISTE KOMMEN IN SICHT-REIHENFOLGE (R20, Re-Critique
+ * 2026-10-17 a6 P2). Jede Zeile traegt mehrere Lucide-Platzhalter; bei 200
+ * Aufgaben ersetzte `createIcons` rund tausend davon im Frame des Wechsels
+ * (210 ms bei 4x CPU). Die ersten ICON_ROWS_NOW Zeilen - der Bildschirm und
+ * mehr - bekommen ihre Zeichen sofort, der Rest danach in Happen je Task.
+ * Seit R22 (D22) je ZEILE statt je Gruppe und als geteilter Baustein
+ * (`drawIconsInSightOrder`, utils/ux.js): eine Gruppe mit 120 Aufgaben war
+ * sonst ein einziger Happen im Frame des Wechsels.
+ */
+function drawTaskIcons(listEl: HTMLElement) {
+  drawIconsInSightOrder(listEl, { rowSelector: '.swipe-row', rowsNow: ICON_ROWS_NOW } as Parameters<typeof drawIconsInSightOrder>[1]);
+}
+
+export function renderTaskList(container: HTMLElement, { paneQuiet = false } = {}) {
+  // Der Modus steht an der Seitenwurzel (`.is-selecting`, wie in den
+  // Kontakten): die Shell nimmt daran Kapsel und FAB weg (layout.css,
+  // "Auswahlmodus"), die Zeilen ihren Wisch-Pfeil.
+  container.querySelector('.tasks-page')?.classList.toggle('is-selecting', state.bulkSelectMode);
+  // Gruppieren und Auswahl entscheiden, ob es eine Handordnung gibt.
+  syncSortMode(container);
+  // VOR dem Ladefehler der Aufgaben: der Verlauf hat seinen eigenen Bestand und
+  // seinen eigenen Fehler. Ein gescheitertes `/tasks` sagt nichts darüber, ob
+  // die Vorgänge zu haben sind - stünde die Weiche danach, zeigte der Verlauf
+  // den Fehler einer Abfrage, die er gar nicht braucht.
+  if (state.viewMode === 'history') {
+    // NEU LADEN, nicht den zwischengespeicherten Bestand neu malen. Jeder
+    // schreibende Weg endet auf `loadTasks() -> renderTaskList()`, und genau
+    // dort aendert sich der Verlauf mit: ein wieder geoeffneter Haken loescht
+    // seinen Eintrag serverseitig. Ohne das Nachladen blieb die zurueckgenommene
+    // Erledigung stehen, bis jemand die Ansicht verliess.
+    // Das Versprechen geht zurueck: render() wartet beim Einstieg darauf, bevor
+    // es Liste + Detail einhaengt (der Deep-Link braucht die Zeilen).
+    return loadHistory(container, { afterWrite: true, quiet: paneQuiet });
+  }
+  // VOR der Kanban-Weiche: nach einem Ladefehler ist `state.tasks` ebenfalls
+  // leer, und beide Ansichten haengen an demselben `#task-list`. Nur die
+  // Reihenfolge trennt hier „nichts angelegt" von „nicht geladen".
+  if (state.loadError) {
+    const listEl = container.querySelector<HTMLElement>('#task-list');
+    if (listEl) {
+      mountLoadError(listEl, {
+        title: t('tasks.listLoadError'),
+        description: t('common.loadErrorDescription'),
+        error: state.loadError,
+        retryLabel: t('common.retry'),
+        onRetry: () => taskHooks.render!(container, { user: state.user, signal: taskState.pageSignal }),
+      });
+    }
+    return;
+  }
+  if (state.viewMode === 'kanban') {
+    renderKanban(container);
+    return;
+  }
+  const listEl = container.querySelector<HTMLElement>('#task-list');
+  if (!listEl) return;
+  // Die Reihenfolge VOR dem Neuzeichnen: verlaesst die ausgewaehlte Zeile die
+  // Ansicht, rueckt die Auswahl auf ihre Nachbarin (syncPaneAfterRender).
+  const orderBefore = mdRowIds(listEl);
+  // DER ERSTE AUFBAU ZEICHNET NUR, WAS IM BILD STEHT (Critique R22-F, F2.1):
+  // jede andere Zeile steht als Platzhalter in ihrer Hoehe und kommt in
+  // Happen nach (utils/row-fill.js). Mobil 4x CPU, 261 Aufgaben: der Frame des
+  // Wechsels hielt das alte Bild 276 ms. Jeder spaetere Aufbau zeichnet ganz.
+  const fill = beginRowFill(listEl, { group: '.task-group' });
+  listEl.replaceChildren();
+  listEl.insertAdjacentHTML('beforeend', renderTaskGroups(filteredTasks(), state.groupMode, fill.rows));
+  // Nachgekommene Zeilen bekommen Zeichen und Wischgeste wie die ersten
+  // (die Verdrahtung uebergeht Zeilen, die sie schon haben).
+  fill.start({ onRows: (rows) => { drawRowIcons(rows); wireSwipeGestures(container); } });
+  drawTaskIcons(listEl);
+  syncPaneAfterRender(listEl, orderBefore, { quiet: paneQuiet });
+  stagger(listEl.querySelectorAll('.swipe-row, .kanban-card'), { host: listEl });
+  updateBulkActionsBar(container);
+  wireSwipeGestures(container);
+  wireTaskReorder(container);
+  // Kein Hinweis auf eine Geste, die der Auswahlmodus gerade abschaltet.
+  if (!state.bulkSelectMode) maybeShowSwipeHint(container);
+  wireTaskSearchReset(container, listEl);
+  listEl.querySelector('#empty-cta-tasks')?.addEventListener('click', () => {
+    document.querySelector<HTMLElement>('.page-fab')?.click();
+  });
+}

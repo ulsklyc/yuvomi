@@ -14,6 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { renderMarkdownLight } from '../public/utils/html.js';
+import { tasksSource } from './page-files.js';
 
 const read = (rel) => readFile(new URL(`../${rel}`, import.meta.url), 'utf8');
 
@@ -146,7 +147,7 @@ test('die Platzhalter kommen aus der Uebersetzung, nicht aus dem Quelltext', asy
 
 test('Notizen und Aufgaben ziehen dieselbe Leiste aus derselben Datei', async () => {
   for (const page of ['public/pages/notes.js', 'public/pages/tasks.js']) {
-    const src = await read(page);
+    const src = page === 'public/pages/tasks.js' ? tasksSource() : await read(page);
     assert.match(src, /from '\/utils\/markdown-toolbar\.js'/, `${page} muss die geteilte Leiste importieren`);
     assert.match(src, /renderMarkdownToolbar\(\)/, `${page} muss sie rendern`);
     assert.match(src, /wireMarkdownToolbar\(/, `${page} muss sie verdrahten`);
@@ -155,7 +156,7 @@ test('Notizen und Aufgaben ziehen dieselbe Leiste aus derselben Datei', async ()
 });
 
 test('die Aufgaben-Notiz traegt die Leiste ueber ihrem Textfeld', async () => {
-  const src = await read('public/pages/tasks.js');
+  const src = tasksSource();
   const i = src.indexOf('${renderMarkdownToolbar()}');
   assert.ok(i > 0, 'die Leiste muss im Markup stehen');
   const after = src.slice(i, i + 400);

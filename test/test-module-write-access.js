@@ -56,7 +56,7 @@ const access = await import('../public/utils/module-access.js');
 const fab = await import('../public/utils/fab.js');
 const attach = await import('../public/components/document-attach.js');
 const transfer = await import('../public/utils/kitchen-transfer.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const PUBLIC_DIR = new URL('../public/', import.meta.url);
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
@@ -667,7 +667,8 @@ test('Kategorie-Verwalter: jeder basePath gehoert dem Modul der Seite, die ihn o
     if (rel === 'components/category-manager.js' || !src.includes('<yuvomi-category-manager>')) continue;
     const alle = [...src.matchAll(/\bbasePath:\s*/g)];
     assert.ok(alle.length > 0, `${rel} oeffnet den Verwalter ohne erkennbaren basePath`);
-    const seite = rel.replace(/^pages\//, '').replace(/\.(js|ts)$/, '');
+    // A folder page (pages/<module>/..., phase 4 C) belongs to its module.
+    const seite = rel.replace(/^pages\//, '').replace(/\.(js|ts)$/, '').split('/')[0];
     const eigenes = navZuModul.get(seite);
     assert.ok(rel.startsWith('pages/') && eigenes,
       `${rel} ist keine Modulseite - dort gibt es kein readOnly(), das den Ausloeser versteckt; hier muss entschieden werden`);

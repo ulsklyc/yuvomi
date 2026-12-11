@@ -28,6 +28,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { eachRule } from './css-rules.js';
+import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -42,7 +43,7 @@ globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const tasksCss = await readFile(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
 
 const AUFGABE = (id, status) => ({
@@ -169,7 +170,7 @@ test('eine zugeklappte Spalte wird gar nicht erst als Ablegeziel verdrahtet', as
     const { container } = fakeBoard();
     const zurueck = status ? (tasks.toggleKanbanCol(status), () => tasks.toggleKanbanCol(status)) : () => {};
     try {
-      tasks.wireKanbanSortable(container);
+      tasks.wireKanbanSortable(/** @type {any} */ (container));
       // makeSortable ist async; ein Tick reicht, der Stub loest sofort auf.
       await new Promise((r) => setTimeout(r, 0));
       return globalThis.__sortableCalls.map((c) => c.el.dataset.dropZone).sort();
@@ -320,7 +321,7 @@ test('R22: eine Spalte zeigt hoechstens KANBAN_COL_CAP Karten, darunter "N weite
 // trug das Abspielzeichen eines Medienspielers. Der Knopf sagt einen STATUS
 // an wie seine Geschwister (Haken = erledigt, Pfeil zurueck = wieder offen).
 test('R23: der Weiterschalt-Knopf der Karte traegt kein Abspielzeichen', async () => {
-  const src = await readFile(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const line = src.split('\n').find((l) => /next === 'in_progress' \? '/.test(l)) ?? '';
   assert.match(line, /next === 'in_progress' \? 'circle-dot-dashed'/, line);
   assert.doesNotMatch(src, /'circle-play'/);

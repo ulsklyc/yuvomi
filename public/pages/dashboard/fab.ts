@@ -79,7 +79,7 @@ export function wireNewMenu(container: HTMLElement, signal: AbortSignal, host: O
  * syncQuickAddDisclosure: "KEIN BOTTOM-SHEET"); ein Blatt dafuer gibt es nicht.
  */
 export const NEW_SHEETS: Record<string, (opts: NewSheetOptions) => Promise<unknown>> = {
-  '/tasks':    async (opts) => (await import('/pages/tasks.js')).openNewTask(opts),
+  '/tasks':    async (opts) => (await import('/pages/tasks/index.ts')).openNewTask(opts),
   '/calendar': async (opts) => (await import('/pages/calendar/index.ts')).openNewEvent(opts),
   '/notes':    async (opts) => (await import('/pages/notes.js')).openNewNote(opts),
 };

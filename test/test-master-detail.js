@@ -1166,7 +1166,8 @@ test('setSelectionBulk: in der Spalte zeigt das Detail die Auswahl, die Pille bl
 
 test('Aufgaben und Kontakte setzen ihre Auswahl ueber den Baustein, nicht an ihm vorbei', () => {
   for (const file of ['tasks.js', 'contacts.js']) {
-    const src = readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    const text = file === 'tasks.js' ? pageSource('tasks') : readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8');
+    const src = text.replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(src, /\b(setBulkPill|clearBulkPill)\(/, `${file} setzt die Pille selbst - am Desktop schwebte sie dann ueber dem Detail`);
     assert.match(src, /setSelectionBulk\((taskMd|md), \{ label:/, `${file} reicht die Sammelaktionen an den Baustein`);
   }

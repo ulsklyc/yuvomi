@@ -1380,7 +1380,7 @@ test('DW p11: verlaesst man die Uebersicht, waehrend ein Anlegen-Blatt laedt, ge
   const user = { id: 1, role: 'admin' };
   try {
     const sheets = {
-      '/tasks': (await import('../public/pages/tasks.js')).openNewTask,
+      '/tasks': (await import('../public/pages/tasks/index.ts')).openNewTask,
       '/calendar': (await import('../public/pages/calendar/index.ts')).openNewEvent,
       '/notes': (await import('../public/pages/notes.js')).openNewNote,
     };
@@ -1421,7 +1421,7 @@ test('Review p11 (B7): openNewTask uebernimmt tasks_default_target, ohne dass di
     },
   });
   try {
-    const { openNewTask, __test: tasks } = await import('../public/pages/tasks.js');
+    const { openNewTask, __test: tasks } = await import('../public/pages/tasks/index.ts');
     tasks.state.defaultSyncTarget = '';
     tasks.state.defaultVisibility = 'all';
     tasks.state.defaultLocked = false;

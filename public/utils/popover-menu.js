@@ -241,7 +241,7 @@ export function pageToolsActionEl(target, action) {
 /**
  * Zieht Haken und `aria-checked` eines Schalter-Eintrags nach.
  *
- * @param {ParentNode} root
+ * @param {ParentNode|null} root
  * @param {string} action   Der `data-action`-Wert des Eintrags.
  * @param {boolean} checked
  */

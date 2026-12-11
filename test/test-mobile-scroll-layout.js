@@ -274,7 +274,7 @@ test('every page scroll port names itself for the restore (R22, D2)', () => {
   }
   assert.deepEqual(unnamed, [], 'jeder Port braucht data-scroll-port="<name>" (utils/scroll-restore.js)');
   // Aufgaben setzen die Rolle erst in der Spaltenform - der Name steht am festen Markup.
-  assert.match(readFileSync(new URL('tasks.js', dir), 'utf8'), /<div id="task-list" class="split-view__list" data-scroll-port="tasks">/);
+  assert.match(readFileSync(new URL('tasks/index.ts', dir), 'utf8'), /<div id="task-list" class="split-view__list" data-scroll-port="tasks">/);
 });
 
 test('the router remembers and restores the inner ports on the way back (R22, D2)', () => {

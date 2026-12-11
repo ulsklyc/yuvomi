@@ -91,7 +91,7 @@ const localizedPages = pageEntries()
 
 test('mindestens die drei bekannten Seiten mit lokalisierten Kategorien werden erfasst', () => {
   const files = localizedPages.map((p) => p.file).sort();
-  for (const expected of ['contacts.js', 'inventory.js', 'tasks.js']) {
+  for (const expected of ['contacts.js', 'inventory.js', 'tasks/']) {
     assert.ok(files.includes(expected), `${expected} fuehrt label_key-Kategorien, wird aber nicht geprueft - `
       + 'der Ableitungs-Filter greift nicht mehr');
   }

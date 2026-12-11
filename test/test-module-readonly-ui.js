@@ -60,7 +60,7 @@ import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
-import { pageSource } from './page-files.js';
+import { pageSource, tasksSource } from './page-files.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -79,7 +79,7 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { canEditTaskDefinition } = await import('../public/utils/task-fields.js');
 const { __test: detail } = await import('../public/components/task-detail.js');
 const { renderMarkdownLight } = await import('../public/utils/html.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { __test: rewards } = await import('../public/pages/rewards.js');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
@@ -307,7 +307,7 @@ test('Leere Aufgabenliste mit `tasks: read`: kein Anlegen-CTA', () => {
 // -------------------------------------------------------------------------
 
 test('READ_SAFE_ACTIONS der Aufgabenliste enthält nur lesende Aktionen', () => {
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const start = src.indexOf("const READ_SAFE_ACTIONS = new Set([");
   assert.ok(start > -1, 'die Positivliste muss es geben - eine Denylist sagt zu unbekannten Aktionen ja');
   const body = src.slice(start, src.indexOf(']);', start));
@@ -322,7 +322,7 @@ test('READ_SAFE_ACTIONS der Aufgabenliste enthält nur lesende Aktionen', () => 
 });
 
 test('der Riegel in wireTaskList() steht VOR der ersten Aktion', () => {
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const fn = src.slice(src.indexOf('function wireTaskList(container) {'));
   const riegel = fn.indexOf('if (readOnly() && !erlaubt) return;');
   const ersteAktion = fn.indexOf("if (action === 'toggle-status')");
@@ -442,7 +442,7 @@ test('der Kaskadenloeser selbst: Zustands-Suffix und :not() zaehlen mit', () => 
 // eine Animation - weder das Zeichen noch der bedienbare Knopf, der sie frueher
 // bei jedem Neuzeichnen mitspielte. (Blattuebergreifend: test:motion.)
 const ANIMIERT_NICHT = [null, 'none'];
-const TASKS_JS = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+const TASKS_JS = tasksSource();
 
 test('eine erledigte Aufgabe im Zustandszeichen animiert nicht', () => {
   assert.ok(ANIMIERT_NICHT.includes(
@@ -1134,11 +1134,11 @@ test('Taschengeld: der Plan-Dialog selbst belegt das Feld mit dem Betrag, den de
 async function mitSeitenSonde(fn) {
   const vorher = { document: globalThis.document, api: globalThis.__apiStub, confirm: globalThis.__confirmModal };
   const sonde = { reloads: 0, gefragt: [] };
-  globalThis.document = {
+  globalThis.document = /** @type {any} */ ({
     querySelector: (sel) => { if (sel === '.rewards-page') sonde.reloads += 1; return null; },
     getElementById: () => null,
     body: /** @type {HTMLElement} */ (/** @type {unknown} */ ({})),
-  };
+  });
   globalThis.__confirmModal = async (text) => { sonde.gefragt.push(text); return true; };
   try {
     return await fn(sonde);
@@ -1621,7 +1621,7 @@ async function speichernUndAufrufeSammeln({
   })));
   try {
     await withAccess(modules, () => tasks.handleFormSubmit(
-      { preventDefault() {}, target: form },
+      /** @type {any} */ ({ preventDefault() {}, target: /** @type {any} */ (form) }),
       { container: null, onChanged: async () => {} },
     ));
   } finally {
@@ -2004,7 +2004,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
     opened = [];
     const written = [];
     const hist = { state: { path: `/notes${search}`, mark: 1 }, replaceState: (state, _, url) => written.push([state, url]) };
-    const result = withAccess({ notes: 'write' }, () => notes.openNoteFromQuery(/** @type {Location} */ (/** @type {unknown} */ ({ pathname: '/notes', search, hash })), hist));
+    const result = withAccess({ notes: 'write' }, () => notes.openNoteFromQuery(/** @type {Location} */ (/** @type {unknown} */ ({ pathname: '/notes', search, hash })), /** @type {any} */ (hist)));
     return { result, written, title: opened[0]?.title ?? null, count: opened.length };
   };
   try {
@@ -5656,7 +5656,7 @@ test('Kanon R5: die Countdown-Warnung antwortet auf einen Versuch, nicht auf ein
   const due = el({ value: '' });
   const warn = { hidden: true };
   const nodes = { '#task-countdown': toggle, '#task-due-date': due, '#task-countdown-warning': warn };
-  tasks.wireCountdownGate({ querySelector: (sel) => nodes[sel] ?? null });
+  tasks.wireCountdownGate(/** @type {any} */ ({ querySelector: (sel) => nodes[sel] ?? null }));
 
   assert.equal(toggle.disabled, true, 'ohne Faelligkeit bleibt der Schalter gesperrt');
   assert.equal(warn.hidden, true, 'auf dem frischen Formular steht keine Warnung');
@@ -5676,7 +5676,7 @@ test('Kanon R5: die Countdown-Warnung antwortet auf einen Versuch, nicht auf ein
   const frischDue = el({ value: '26.09.2026' });
   const frischWarn = { hidden: true };
   const frisch = { '#task-countdown': frischToggle, '#task-due-date': frischDue, '#task-countdown-warning': frischWarn };
-  tasks.wireCountdownGate({ querySelector: (sel) => frisch[sel] ?? null });
+  tasks.wireCountdownGate(/** @type {any} */ ({ querySelector: (sel) => frisch[sel] ?? null }));
   assert.equal(frischWarn.hidden, true);
   frischDue.value = '';
   frischDue.fire('input');

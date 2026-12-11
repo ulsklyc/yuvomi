@@ -2938,7 +2938,7 @@ test('Aufgaben-Standardwerte: Aenderung der Sperre speichert per PUT /preference
 test('Aufgaben-Standardwerte: neue Aufgabe belegt Sichtbarkeit und Sperre aus den Einstellungen vor (#2125)', async () => {
   globalThis.HTMLElement    ??= class {};
   globalThis.customElements ??= { define() {}, get() {} };
-  const { __test: tasks } = await import('../public/pages/tasks.js');
+  const { __test: tasks } = await import('../public/pages/tasks/index.ts');
   const prevVisibility = tasks.state.defaultVisibility;
   const prevLocked    = tasks.state.defaultLocked;
   try {
@@ -2951,7 +2951,7 @@ test('Aufgaben-Standardwerte: neue Aufgabe belegt Sichtbarkeit und Sperre aus de
 
     // Bestehende Aufgabe: eigener Wert der Aufgabe, nicht die Einstellung.
     const task = { id: 1, title: 'T', visibility: 'assignees', locked: 0 };
-    const htmlEdit = tasks.renderModalContent({ task, users: [], reminder: null });
+    const htmlEdit = tasks.renderModalContent({ task: /** @type {any} */ (task), users: [], reminder: null });
     assert.match(htmlEdit, /value="assignees"\s+selected/, 'bearbeitete Aufgabe: Sichtbarkeit aus der Aufgabe, nicht aus der Einstellung');
     assert.doesNotMatch(htmlEdit, /id="task-locked"[^>]*checked/, 'bearbeitete Aufgabe: locked=0 darf kein checked setzen');
   } finally {

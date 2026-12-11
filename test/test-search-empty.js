@@ -14,7 +14,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installMiniDom, MiniElement } from './mini-dom.js';
-import { pageSource } from './page-files.js';
+import { pageSource, tasksSource } from './page-files.js';
 
 installMiniDom();
 const { searchEmptyOptions, searchEmptyHTML, mountSearchEmpty } = await import('../public/utils/empty-state.js');
@@ -62,7 +62,7 @@ test('jede Seite mit Suche nimmt den Baustein, kein eigener Dialekt', () => {
     assert.doesNotMatch(page, /variant: 'no-results',\s*(?:icon: '[^']+',\s*)?title: t\('(?:tasks|pantry|recipes|inventory|notes|search)\.no?Results?/,
       `${name}: eigener Titel fuer die leere Suche`);
   }
-  const tasks = read('../public/pages/tasks.js');
+  const tasks = tasksSource();
   assert.equal((tasks.match(/searchEmptyHTML\(/g) || []).length, 2, 'Aufgaben: Liste UND Brett');
   assert.doesNotMatch(tasks, /kanban-reset-search/, 'das Brett hat keinen eigenen Knopf mehr');
   // R23 (Critique G1): der Kalender baute einen eigenen Satz plus "Neuer Termin"

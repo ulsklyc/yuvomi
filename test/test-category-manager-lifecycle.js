@@ -634,7 +634,7 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
     'pantry.js: pantry_location_not_found',
     'shopping.js: shopping_category_not_found',
     'shopping.js: shopping_store_not_found',
-    'tasks.js: tasks_category_not_found',
+    'tasks/dialogs/tags.ts: tasks_category_not_found',
   ]);
 });
 
