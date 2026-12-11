@@ -367,3 +367,67 @@ test('Einstellung an: das gemerkte Set nennt den Ersteller und setzt ihn', async
   assert.equal(tasksPage.state.filters.creator, BEN.id);
   tasksPage.state.filters.creator = null;
 });
+
+// --------------------------------------------------------
+// Wo der Ersteller erscheint, entscheidet die Einstellung - an allen drei
+// Stellen, gemessen am Markup bzw. Rueckgabewert der echten Renderer: Karte
+// (renderTaskCard), Filtergruppe (filterSheetGroups) und Detailzeile
+// (creatorDetailRow). Ein Ein-Personen-Haushalt zeigt ihn nie.
+
+const { setHouseholdSize } = await import('../public/utils/household.js');
+const { __test: taskDetail } = await import('../public/components/task-detail.js');
+
+/** setHouseholdSize spiegelt an `document.documentElement` - mehr DOM braucht es nicht. */
+function householdOf(/** @type {number} */ size) {
+  const before = globalThis.document;
+  globalThis.document = /** @type {any} */ ({ documentElement: { classList: { toggle() {}, remove() {} } } });
+  try { setHouseholdSize(size); } finally { globalThis.document = before; }
+}
+
+const BENS_TASK = {
+  id: 2, title: 'von Ben', status: 'open', priority: 'medium', category: 'household',
+  created_by: BEN.id, created_by_name: 'Ben', created_by_color: BEN.avatar_color,
+  created_at: '2026-12-01T10:00:00Z', subtask_total: 0, tags: [],
+};
+
+test('Karte: der Ersteller steht nur mit der Einstellung und nur im Mehr-Personen-Haushalt', () => {
+  householdOf(2);
+  creatorPage({ showCreator: true });
+  assert.match(tasksPage.renderTaskCard(BENS_TASK), /task-card__creator[^]*Ben/,
+    'Gegenprobe: mit der Einstellung an traegt die Karte den Ersteller');
+
+  tasksPage.state.showCreator = false;
+  assert.doesNotMatch(tasksPage.renderTaskCard(BENS_TASK), /task-card__creator/,
+    'Einstellung aus: die Karte nennt keinen Ersteller');
+
+  tasksPage.state.showCreator = true;
+  householdOf(1);
+  assert.doesNotMatch(tasksPage.renderTaskCard(BENS_TASK), /task-card__creator/,
+    'allein im Haushalt gibt es nur einen Ersteller - kein Name');
+  householdOf(2);
+});
+
+test('Filterblatt: die Ersteller-Gruppe steht nur mit der Einstellung', () => {
+  householdOf(2);
+  creatorPage({ showCreator: true });
+  const headings = () => tasksPage.filterSheetGroups().map((/** @type {{ heading: string }} */ g) => g.heading);
+  assert.ok(headings().includes('tasks.filterCreatorLabel'),
+    'Gegenprobe: zwei Ersteller in der Liste, Einstellung an - die Gruppe steht');
+
+  tasksPage.state.showCreator = false;
+  assert.ok(!headings().includes('tasks.filterCreatorLabel'), 'Einstellung aus: keine Ersteller-Gruppe');
+});
+
+test('Detailansicht: die Ersteller-Zeile steht nur mit der Einstellung und nur im Mehr-Personen-Haushalt', () => {
+  householdOf(2);
+  const on = taskDetail.creatorDetailRow(BENS_TASK, { showCreator: true });
+  assert.equal(on?.icon, 'user-pen', 'Gegenprobe: mit der Einstellung an steht die Zeile');
+  assert.match(on.value, /^Ben · /);
+
+  assert.equal(taskDetail.creatorDetailRow(BENS_TASK, { showCreator: false }), null, 'Einstellung aus: keine Zeile');
+
+  householdOf(1);
+  assert.equal(taskDetail.creatorDetailRow(BENS_TASK, { showCreator: true }), null,
+    'allein im Haushalt: keine Zeile, auch mit der Einstellung an');
+  householdOf(2);
+});

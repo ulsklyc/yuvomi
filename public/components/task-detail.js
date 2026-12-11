@@ -990,6 +990,24 @@ function rotationDetailRow(task, ctx) {
   return { ...row, value };
 }
 
+/**
+ * Ersteller (#2451): wer hat diese Aufgabe angelegt, und wann? Die Daten
+ * lagen immer vor (created_by ist NOT NULL), wurden aber nie angezeigt.
+ * Nützlich in Haushalten, wo Kinder Aufgaben erstellen. Hinter derselben
+ * Einstellung wie die Karte in tasks.js (Review zu #2451): aus heisst
+ * aus, und ein Ein-Personen-Haushalt hat ohnehin nur einen Ersteller.
+ * Eigene Funktion, damit test:tasks-creator die Regel am Rueckgabewert misst.
+ *
+ * @param {{ created_by_name?: string | null, created_at?: string }} task
+ * @param {{ showCreator?: boolean }} ctx
+ */
+function creatorDetailRow(task, ctx) {
+  return ctx.showCreator && task.created_by_name && !isSoloHousehold()
+    ? { icon: 'user-pen', label: t('tasks.createdByLabel'),
+        value: `${task.created_by_name} · ${dateText(task.created_at)}` }
+    : null;
+}
+
 function renderTaskDetail(task, reminders = [], ctx) {
 
   return [
@@ -1039,15 +1057,7 @@ function renderTaskDetail(task, reminders = [], ctx) {
     task.is_recurring
       ? { icon: 'history', label: t('tasks.historySeriesTitle'), node: seriesHistoryNode(task), multiline: true }
       : null,
-    // Ersteller (#2451): wer hat diese Aufgabe angelegt, und wann? Die Daten
-    // lagen immer vor (created_by ist NOT NULL), wurden aber nie angezeigt.
-    // Nützlich in Haushalten, wo Kinder Aufgaben erstellen. Hinter derselben
-    // Einstellung wie die Karte in tasks.js (Review zu #2451): aus heisst
-    // aus, und ein Ein-Personen-Haushalt hat ohnehin nur einen Ersteller.
-    ctx.showCreator && task.created_by_name && !isSoloHousehold()
-      ? { icon: 'user-pen', label: t('tasks.createdByLabel'),
-          value: `${task.created_by_name} · ${dateText(task.created_at)}` }
-      : null,
+    creatorDetailRow(task, ctx),
     // Ganz unten und immer sichtbar: die Unterhaltung ist der einzige Abschnitt,
     // der auch dann etwas anbietet, wenn er leer ist - nämlich das Eingabefeld.
     { icon: 'message-square', label: t('tasks.commentsLabel'), node: commentsNode(task, ctx), multiline: true },
@@ -1685,4 +1695,4 @@ function seriesHistoryNode(task) {
  * der sich die Nur-lesen-Regel (#467) an dieser Ansicht MESSEN laesst - alles
  * andere hier haengt an `openDetailView` und damit am echten DOM.
  */
-export const __test = { subtaskListNode, descriptionNode, documentListNode, doerChoices, wireDetailDoerMenu, wireDetailMoreMenu, DOER_BUTTON_ID, completeFor, advanceTaskStatus, toggleTaskArchive, toggleDescriptionCheck, commentRowNode, startCommentEdit, rotationDetailRow };
+export const __test = { subtaskListNode, descriptionNode, documentListNode, doerChoices, wireDetailDoerMenu, wireDetailMoreMenu, DOER_BUTTON_ID, completeFor, advanceTaskStatus, toggleTaskArchive, toggleDescriptionCheck, commentRowNode, startCommentEdit, rotationDetailRow, creatorDetailRow };
