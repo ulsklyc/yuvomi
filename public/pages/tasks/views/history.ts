@@ -1,0 +1,288 @@
+/**
+ * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
+ */
+
+import { api } from '/api.js';
+import { btnLoading } from '/components/modal.js';
+import { stagger, wireScrollFade } from '/utils/ux.js';
+import { t, formatTime } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { renderAvatarStack } from '/components/user-multi-select.js';
+import { emptyStateHTML, mountLoadError } from '/utils/empty-state.js';
+import { isSoloHousehold } from '/utils/household.js';
+import { personChipsHtml } from '/utils/filter-sheet.js';
+import { zonedDateKey } from '/shared/timezone.js';
+import { historyDayLabel } from '/utils/day-label.js';
+import { taskState, taskHooks, state } from '../state.ts';
+import { mdRowIds, syncHistoryPane } from '../pane-sync.ts';
+
+// --------------------------------------------------------
+// Verlauf (#791)
+//
+// Die dritte Ansicht neben Liste und Board, und die einzige, die keine Aufgaben
+// zeigt, sondern Vorgänge: wer wann was abgehakt hat. Sie hängt an demselben
+// `#task-list` wie die beiden anderen - eine zweite Fläche daneben hieße, dass
+// jede Änderung am Seitenlayout an zwei Stellen nachgezogen werden muss.
+//
+// SIE BEGINNT LEER. Aufgezeichnet wird seit der Migration, und was davor
+// abgehakt wurde, hat niemand aufgeschrieben. Der Leerzustand sagt das, statt
+// „nichts erledigt" zu behaupten - das wäre für einen Haushalt, der seit Monaten
+// Aufgaben abhakt, schlicht gelogen.
+// --------------------------------------------------------
+
+/**
+ * Einträge nach dem Kalendertag der Anzeigezone bündeln.
+ *
+ * Über `zonedDateKey` und nicht über `completed_at.slice(0, 10)`: der
+ * gespeicherte Zeitpunkt ist UTC, und ein Haken um 23:30 Ortszeit landete damit
+ * westlich von UTC unter dem Tag danach - dieselbe Falle, gegen die
+ * `toLocalDateKey()` in der ganzen App steht.
+ */
+function groupHistoryByDay(entries) {
+  const groups = [];
+  const index = new Map();
+  for (const entry of entries) {
+    const day = zonedDateKey(entry.completed_at);
+    if (!index.has(day)) {
+      index.set(day, { day, entries: [] });
+      groups.push(index.get(day));
+    }
+    index.get(day).entries.push(entry);
+  }
+  return groups;
+}
+
+/**
+ * Wen eine Verlaufszeile nennt. Ein Eintrag ohne Person kommt aus zwei
+ * Richtungen: die Person hat den Haushalt verlassen, oder der CalDAV-Sync hat
+ * einen auf dem Telefon gesetzten Haken uebernommen und weiss nicht, von wem
+ * (#1836) - "Nicht mehr im Haushalt" waere fuer den zweiten Fall falsch.
+ */
+function historyPersonLabel(entry) {
+  if (entry.person_name) return entry.person_name;
+  return entry.source === 'caldav' ? t('tasks.historyViaSync') : t('tasks.historyUnknownMember');
+}
+
+/**
+ * DER VERLAUF NENNT, WER ES GETAN HAT (#1205). `person_*` ist die benannte
+ * erledigende Person und ohne Benennung die abhakende - der Server loest das in
+ * EINEM Ausdruck auf, damit die Rueckfallregel nicht in jedem Renderer noch
+ * einmal steht, und filtert nach demselben Ausdruck. Wer abgehakt hat, faellt
+ * damit nicht unter den Tisch: unterscheiden sich die beiden, steht es in der
+ * Metazeile daneben. Es wegzulassen waere die teurere Auskunft - „Lea hat
+ * aufgeraeumt" liest sich sonst wie Leas eigener Eintrag, obwohl Mama ihn
+ * gesetzt hat.
+ */
+export function renderHistoryEntry(entry) {
+  const name = historyPersonLabel(entry);
+  const tickedBy = entry.done_by_user_id && entry.done_by_user_id !== entry.user_id
+    ? (entry.user_name || t('tasks.historyUnknownMember'))
+    : null;
+  const avatar = renderAvatarStack(
+    [{ display_name: name, color: entry.person_color, avatar_data: entry.person_avatar }],
+    { size: 32, maxVisible: 1 },
+  );
+  // Der Avatar traegt hier NICHTS bei, was nicht daneben stuende: der Name
+  // steht als Text in der Metazeile. Ohne aria-hidden liest die Sprachausgabe
+  // „AJ ... Alex Johnson" - derselbe Mensch zweimal, einmal als Kuerzel.
+  //
+  // LISTE + DETAIL (#1550): die Zeile ist eine Zeile des Bausteins wie eine
+  // Aufgabe in der Liste. `data-md-id` ist die AUFGABE, nicht der Vorgang -
+  // `?open=` nennt in der ganzen App eine Aufgabe, und eine Aufgabe ist
+  // hoechstens einmal erledigt (uniq_task_completion), also traegt keine
+  // zweite Zeile dieselbe ID. `data-task-id` laesst das Loeschen aus der
+  // Spalte die Zeile sofort ausblenden (taskRowsIn in task-detail.js), wie in
+  // der Liste. Die Zeile ist selbst der Knopf, also braucht sie kein
+  // `data-md-focus`: Pfeile, Enter und Esc landen auf ihr.
+  return `
+    <button type="button" class="list-row history-row" data-history-task="${entry.task_id}" data-md-id="${entry.task_id}" data-task-id="${entry.task_id}">
+      <span class="history-row__avatar" aria-hidden="true">${avatar}</span>
+      <span class="list-row__main history-row__main">
+        <span class="list-row__name">${esc(entry.title)}</span>
+        <span class="list-row__meta">
+          ${esc(name)}${tickedBy ? ` <span class="history-row__by">${esc(t('tasks.historyTickedBy', { name: tickedBy }))}</span>` : ''}${entry.is_recurring
+            ? ` <i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i>` : ''}
+        </span>
+      </span>
+      <time class="history-row__time" datetime="${esc(entry.completed_at)}">${esc(formatTime(entry.completed_at))}</time>
+    </button>`;
+}
+
+/** Die Personenauswahl - „Alle" plus je ein Mitglied.
+ *
+ * EINE PERSONENZEILE (Critique R24 G2-Quer-P2-1): dieselbe Zeile wie im
+ * Filterblatt und in den Belohnungen (`personChipsHtml`, utils/filter-sheet.js) -
+ * Chips mit Scheibe und Vorname, "Alle" als Text. Bis R24 stand hier der alte
+ * Umschalter-Dialekt `.group-toggle` (den tasks.js fuer die Ansicht laengst
+ * ersetzt hatte): am Desktop in eine halbe Breite gekappt, "Leo Joh..."
+ * abgeschnitten, mobil nur Avatar-Kuerzel ohne Namen (#1068 musste den Namen
+ * deshalb ins aria-label retten). Die Zeile scrollt erst, wenn sie nicht passt.
+ *
+ * ZWEI FELDNAMEN FUER DIESELBE FARBE: `state.users` kommt aus
+ * `/tasks/meta/options` und heisst dort `avatar_color` - das liest der
+ * Baustein selbst. Ein Haushalt aus einer Person braucht die Auswahl nicht. */
+function renderHistoryPeople() {
+  if (isSoloHousehold()) return '';
+  return personChipsHtml({
+    filter: 'history-user',
+    label: t('tasks.historyPersonFilter'),
+    people: state.users,
+    isActive: (u) => state.history.userId === u.id,
+    all: { label: t('common.all'), active: state.history.userId === null },
+    className: 'page-chip-row history-people',
+  });
+}
+
+/** Die Personen-Chips verdrahten - beide Zweige von renderHistory zeigen sie. */
+function wireHistoryPeople(root, container) {
+  const people = root.querySelector('.history-people');
+  // Die Reihe scrollt, sobald sie nicht passt - in der Listenbahn neben dem
+  // Detail (#1550, 420-520px) schon mit vier Mitgliedern. Ohne Anriss saehe
+  // sie dort vollstaendig aus (DESIGN.md, Scroll-Affordanz).
+  wireScrollFade(people);
+  root.querySelectorAll('[data-filter="history-user"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const raw = btn.dataset.value;
+      state.history.userId = raw === '' ? null : Number(raw);
+      loadHistory(container);
+    });
+  });
+}
+
+function renderHistory(container, { afterWrite = false, quiet = false } = {}) {
+  const listEl = container.querySelector('#task-list');
+  if (!listEl) return;
+  // Die Reihenfolge VOR dem Neuzeichnen - fuer das Weiterruecken der Spalte,
+  // wie in der Liste (syncHistoryPane).
+  const orderBefore = mdRowIds(listEl);
+
+  if (state.history.error) {
+    // Die Personenauswahl bleibt STEHEN. Ohne sie war ein Fehler unter einem
+    // aktiven Personenfilter eine Sackgasse: „Erneut versuchen" schickte
+    // dieselbe scheiternde Abfrage los, und es gab kein „Alle", auf das man
+    // haette ausweichen koennen.
+    listEl.replaceChildren();
+    listEl.insertAdjacentHTML('beforeend', renderHistoryPeople());
+    const errorBox = document.createElement('div');
+    listEl.appendChild(errorBox);
+    mountLoadError(errorBox, {
+      title: t('tasks.historyLoadError'),
+      description: t('common.loadErrorDescription'),
+      error: state.history.error,
+      retryLabel: t('common.retry'),
+      onRetry: () => loadHistory(container),
+    });
+    wireHistoryPeople(listEl, container);
+    if (window.lucide) window.lucide.createIcons({ el: listEl });
+    syncHistoryPane(listEl, orderBefore, { afterWrite, quiet });
+    return;
+  }
+
+  const { entries, hasMore } = state.history;
+  const body = entries.length
+    ? groupHistoryByDay(entries).map(({ day, entries: dayEntries }) => `
+        <div class="task-group list-group">
+          <h2 class="list-group__title">
+            <span>${esc(historyDayLabel(day))}</span>
+            <span class="list-group__count">${dayEntries.length}</span>
+          </h2>
+          <div class="row-carrier">${dayEntries.map(renderHistoryEntry).join('')}</div>
+        </div>`).join('')
+    // Ein Leerzustand ohne Anlegen-Knopf: „erledige etwas" ist keine Handlung,
+    // die dieser Bildschirm anbieten kann, und der Hinweis erklärt stattdessen,
+    // warum hier auch in einem gut geführten Haushalt nichts stehen kann.
+    : emptyStateHTML({
+      icon: 'history',
+      title: state.history.userId === null ? t('tasks.historyEmptyTitle') : t('tasks.historyEmptyPersonTitle'),
+      description: t('tasks.historyEmptyDescription'),
+      // Der Hinweis erklaert, warum der Verlauf des HAUSHALTS leer sein kann,
+      // obwohl seit Monaten abgehakt wird. Unter einem Personenfilter erklaert
+      // er die falsche Sache: dort ist die Antwort schlicht, dass diese Person
+      // nichts abgehakt hat.
+      hint: state.history.userId === null ? t('tasks.historyEmptyHint') : undefined,
+    });
+
+  listEl.replaceChildren();
+  listEl.insertAdjacentHTML('beforeend', `
+    ${renderHistoryPeople()}
+    ${body}
+    ${hasMore ? `<div class="history-more">
+      <button type="button" class="btn btn--secondary" id="history-more">${t('tasks.historyLoadMore')}</button>
+    </div>` : ''}
+  `);
+  if (window.lucide) window.lucide.createIcons({ el: listEl });
+  stagger(listEl.querySelectorAll('.history-row'), { host: listEl });
+
+  wireHistoryPeople(listEl, container);
+  listEl.querySelector('#history-more')?.addEventListener('click', (e) => {
+    // Kein Zuruecksetzen noetig und keins moeglich: `loadHistory` faengt seinen
+    // Fehler selbst ab und wirft nie, und danach baut `renderHistory` die
+    // Flaeche samt diesem Knopf neu auf - der Spinner geht mit ihm.
+    btnLoading(e.currentTarget);
+    loadHistory(container, { append: true });
+  });
+  listEl.querySelectorAll('[data-history-task]').forEach((row) => {
+    row.addEventListener('click', () => openHistoryEntry(row.dataset.historyTask, row, container));
+  });
+  syncHistoryPane(listEl, orderBefore, { afterWrite, quiet });
+}
+
+/**
+ * Ein Verlaufseintrag fuehrt zu seiner Aufgabe - der einzige Weg von hier weg.
+ *
+ * DERSELBE WEG WIE DER TITEL EINER AUFGABE IN DER LISTE (#1550): ab der
+ * Schwelle waehlt der Klick die Zeile aus und die Aufgabe steht rechts in der
+ * Spalte, darunter geht ihr Blatt auf (openTaskSheet ueber `openNarrow`).
+ * Bis dahin oeffnete der Verlauf das Blatt auf jeder Breite selbst, und neben
+ * der 720px-Bahn blieb die rechte Haelfte leer.
+ */
+export function openHistoryEntry(id, trigger, container) {
+  if (taskState.taskMd) taskState.taskMd.open(id, trigger);
+  else taskHooks.openTaskSheet(id, container);
+}
+
+/**
+ * Verlauf laden. `append` hängt die nächste Seite an, alles andere fängt vorn
+ * an - ein Personenwechsel darf keine Mischung aus zwei Abfragen stehen lassen.
+ *
+ * `afterWrite`: nachgeladen, weil etwas geschrieben wurde (renderTaskList) -
+ * die Spalte zieht dann nach (syncHistoryPane); `quiet`: die Aenderung kam
+ * aus der Spalte selbst, sie zeigt sie schon.
+ */
+export async function loadHistory(container, { append = false, afterWrite = false, quiet = false, beforeRender = null } = {}) {
+  // Ein zweiter Aufruf, waehrend einer laeuft, WARTET auf den ersten und faehrt
+  // dann selbst - er wird nicht verworfen. Ein blosses `return` hier hatte den
+  // Klick auf ein Personen-Chip stillschweigend geschluckt: `userId` war schon
+  // umgestellt, geladen wurde nichts, und ohne ein abschliessendes Zeichnen
+  // blieb die alte Liste unter dem neu markierten Chip stehen.
+  while (state.history.loading) {
+    // eslint-disable-next-line no-await-in-loop
+    await state.history.loading;
+  }
+  let release;
+  state.history.loading = new Promise((r) => { release = r; });
+  const params = new URLSearchParams({ limit: '50' });
+  if (state.history.userId !== null) params.set('user_id', String(state.history.userId));
+  if (append && state.history.cursor) {
+    params.set('before_at', state.history.cursor.before_at);
+    params.set('before_id', String(state.history.cursor.before_id));
+  }
+  try {
+    const res = await api.get(`/tasks/completions?${params}`);
+    state.history.entries = append ? [...state.history.entries, ...(res.data ?? [])] : (res.data ?? []);
+    state.history.hasMore = !!res.has_more;
+    state.history.cursor = res.next_cursor ?? null;
+    state.history.error = null;
+  } catch (err) {
+    console.error('[Tasks] Verlauf-Ladefehler:', err);
+    state.history.error = err;
+    if (!append) { state.history.entries = []; state.history.hasMore = false; state.history.cursor = null; }
+  } finally {
+    state.history.loading = null;
+    release();
+    // `beforeRender` (setViewMode): stellt den Kopf im selben Task um, in dem
+    // der Verlauf zeichnet - oder sagt `false`, wenn inzwischen eine andere
+    // Ansicht gewaehlt ist.
+    if (!beforeRender || beforeRender() !== false) renderHistory(container, { afterWrite, quiet });
+  }
+}

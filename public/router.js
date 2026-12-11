@@ -134,7 +134,7 @@ const ROUTES = [
   { path: '/join',     page: '/pages/join.js',     requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'join.title' },
   { path: '/pair',     page: '/pages/pair-display.js', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'pairDisplay.title' },
   { path: '/',         page: '/pages/dashboard/index.ts', requiresAuth: true, module: 'dashboard', titleKey: 'dashboard.title' },
-  { path: '/tasks',    page: '/pages/tasks.js',     requiresAuth: true, module: 'tasks',     titleKey: 'nav.tasks' },
+  { path: '/tasks',    page: '/pages/tasks/index.ts', requiresAuth: true, module: 'tasks',     titleKey: 'nav.tasks' },
   { path: '/shopping', page: '/pages/shopping.js',  requiresAuth: true, module: 'shopping',  titleKey: 'nav.shopping' },
   { path: '/meals',    page: '/pages/meals/index.ts', requiresAuth: true, module: 'meals',     titleKey: 'nav.meals' },
   { path: '/calendar', page: '/pages/calendar/index.ts', requiresAuth: true, module: 'calendar',  titleKey: 'nav.calendar' },

@@ -35,7 +35,7 @@ import type { DashboardRefresh, DashboardUser } from './widgets.ts';
  */
 async function openTaskFromOverview(taskId: string, container: HTMLElement, refresh: DashboardRefresh | null, user: DashboardUser | null) {
   try {
-    const { openTaskById } = await import('/pages/tasks.js');
+    const { openTaskById } = await import('/pages/tasks/index.ts');
     await openTaskById(taskId, { user, container, onChanged: refresh as DashboardRefresh | undefined });
   } catch (err) {
     console.error('[Dashboard] Aufgabe konnte nicht geöffnet werden:', err);
