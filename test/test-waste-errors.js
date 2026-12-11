@@ -24,7 +24,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
+import { litDocument, mountedMarkup, nodesMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class HTMLElement extends EventTarget {};
 globalThis.customElements = { define() {}, get() {} };
@@ -35,7 +36,8 @@ const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
 globalThis.document.getElementById = () => null;
 
-const { __test: waste } = await import('../public/pages/waste.js');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
 
 const SERVER_TEXT = 'Server sentence.';
 const fehler = (status, reason, params) => Object.assign(new Error(SERVER_TEXT), {
@@ -57,19 +59,22 @@ const SOURCE = () => ({
 /**
  * Eine Zeile mit Abfallart-Chips als Attrappe (#2273): die gedrueckten Arten,
  * der "Neue Abfallart"-Chip (null: es gibt keinen) und das Namensfeld. Ein
- * Neubau der Chips (`insertAdjacentHTML`) liest den Stand aus dem Markup.
+ * Neubau der Chips (gezeichnet hinter die alte Gruppe) liest den Stand aus dem Markup.
  */
 function chipZeile(dataset, typeIds, createNew = null, fokus = [], fokusName = '') {
+  /** @type {{ typeIds: number[], createNew: boolean | null, html: string | null }} */
   const stand = { typeIds: [...typeIds], createNew, html: null };
   const name = { value: dataset.label ?? '', hidden: !createNew };
   const ignoriert = { hidden: typeIds.length > 0 || !!createNew };
   const gruppe = {
     getAttribute: () => 'label-id',
     nextElementSibling: { remove() {} },
-    insertAdjacentHTML(_position, html) {
+    ownerDocument: litDocument,
+    after(/** @type {unknown[]} */ ...nodes) {
+      const html = nodesMarkup(nodes);
       stand.html = html;
       stand.typeIds = [...html.matchAll(/data-type-chip="(\d+)" aria-pressed="true"/g)].map((m) => Number(m[1]));
-      stand.createNew = /data-new-type-chip aria-pressed="true"/.test(html) ? true : (/data-new-type-chip/.test(html) ? false : null);
+      stand.createNew = /<button[^>]*data-new-type-chip[^>]*aria-pressed="true"/.test(html) ? true : (/data-new-type-chip/.test(html) ? false : null);
     },
     remove() {},
   };
@@ -169,8 +174,10 @@ async function dialog(oeffne, { werte = {}, listen = {} } = {}) {
         focus() { fokus.push(selector); }, click() {},
         setAttribute(name, value) { this.attrs[name] = value; }, removeAttribute(name) { delete this.attrs[name]; },
         getAttribute: () => null,
-        // Neu gebautes Markup: `html` ist, was nach replaceChildren() eingefuegt wurde.
-        replaceChildren() { this.html = ''; },
+        // Neu gebautes Markup: `html` ist, was die Seite zuletzt hineingezeichnet hat.
+        ownerDocument: litDocument,
+        replaceChildren(/** @type {unknown[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
+        prepend(/** @type {unknown[]} */ ...nodes) { this.html = nodesMarkup(nodes) + (this.html ?? ''); },
         insertAdjacentHTML(_position, html) { this.html = (this.html ?? '') + html; },
         classList: { add() {}, remove() {}, toggle() {} },
         querySelector: () => null, querySelectorAll: () => [],
@@ -305,7 +312,7 @@ test('Termin aus der Zeile SEINER Abfallart speichern, die inzwischen geloescht 
   assert.deepEqual(toasts, [['waste.errorSelectedTypeGone', 'danger']]);
   assert.deepEqual(closed, [{ force: true }]);
   assert.deepEqual(gets, NACHLADEN, 'Abfallarten, Termine, Abholungen und Quellen - je einmal');
-  assert.deepEqual(waste.state().types.map((type) => type.id), [2], 'die geloeschte Abfallart ist aus dem Bestand');
+  assert.deepEqual(waste.state().types.map((/** @type {{ id: number }} */ type) => type.id), [2], 'die geloeschte Abfallart ist aus dem Bestand');
   assert.deepEqual(waste.state().schedules, []);
 });
 
@@ -341,7 +348,7 @@ for (const [name, reason, key, lauf] of [
     assert.deepEqual(toasts, [[key, 'danger']]);
     assert.deepEqual(gets.filter((path) => NACHLADEN.includes(path)), NACHLADEN);
     assert.equal(calls.filter(([verb]) => verb === 'GET').length - (geworfen ? 1 : 0), 4, 'genau ein Nachladen');
-    assert.deepEqual(waste.state().types.map((type) => type.id), [2]);
+    assert.deepEqual(waste.state().types.map((/** @type {{ id: number }} */ type) => type.id), [2]);
   });
 }
 
@@ -372,7 +379,7 @@ test('Ein scheiterndes Nachladen meldet sich nicht und loest kein weiteres aus',
 
   assert.deepEqual(toasts, [['waste.errorScheduleGone', 'danger']], 'ein Toast, keiner fuer das Nachladen');
   assert.equal(gets.length, 4, 'ein Nachlade-Lauf (vier Anfragen), kein zweiter');
-  assert.deepEqual(waste.state().types.map((type) => type.id), [1, 2], 'der alte Stand bleibt stehen, statt leer zu werden');
+  assert.deepEqual(waste.state().types.map((/** @type {{ id: number }} */ type) => type.id), [1, 2], 'der alte Stand bleibt stehen, statt leer zu werden');
 });
 
 // -------------------------------------------------------------------------
@@ -435,8 +442,9 @@ for (const [name, reason, erfolg, pfad, oeffne] of [
 const GEWAEHLT_WEG = () => fehler(400, 'waste_selected_type_not_found');
 
 /** Die Optionen, die eine neu gebaute Auswahl traegt: [value, selected, disabled]. */
-const optionen = (html) => [...html.matchAll(/<option value="([^"]*)"([^>]*)>/g)]
-  .map(([, value, attrs]) => [value, / selected/.test(attrs), / disabled/.test(attrs)]);
+// fake-dom schreibt ein leeres Attribut nackt (`<option value disabled selected>`).
+const optionen = (html) => [...html.matchAll(/<option value(?:="([^"]*)")?([^>]*)>/g)]
+  .map(([, value = '', attrs]) => [value, / selected/.test(attrs), / disabled/.test(attrs)]);
 
 for (const [name, oeffne, select, werte, erster] of [
   ['Termin (Primaerknopf, mit Auswahl)', () => waste.openScheduleModal(null), '#wsm-type', {
@@ -457,12 +465,12 @@ for (const [name, oeffne, select, werte, erster] of [
     assert.deepEqual(toasts, [['waste.errorSelectedTypeGone', 'danger']], 'der Satz sagt, dass die Art fehlt');
     assert.deepEqual(closed, [], 'der Dialog bleibt offen');
     assert.deepEqual(gets, NACHLADEN, 'die Seite holt den frischen Stand, einmal');
-    assert.deepEqual(waste.state().types.map((type) => type.id), [2]);
+    assert.deepEqual(waste.state().types.map((/** @type {{ id: number }} */ type) => type.id), [2]);
 
     const auswahl = d.element(select);
     assert.deepEqual(optionen(auswahl.html), [['', true, true], ['2', false, false]],
       'die geloeschte Art ist weg, die verbliebene steht da, und KEINE ist an ihrer Stelle gewaehlt');
-    assert.match(auswahl.html, /^<option value="" disabled selected>waste\.typeSelectPlaceholder<\/option>/);
+    assert.match(auswahl.html, /^<option value(?:="")? disabled selected>waste\.typeSelectPlaceholder<\/option>/);
     assert.equal(auswahl.attrs['aria-invalid'], 'true');
     assert.deepEqual(d.fokus, [select], 'der Fokus steht auf der Auswahl');
     // Die uebrigen Eingaben fasst niemand an.
@@ -527,8 +535,8 @@ test('Quelle speichern, eine Zuordnung zeigt auf eine geloeschte Abfallart: der 
       '#wsrc-name': { value: 'Mein Kalender' },
       '#wsrc-mappings': {
         html: null,
-        replaceChildren() { this.html = ''; },
-        insertAdjacentHTML(_position, html) { this.html += html; },
+        ownerDocument: litDocument,
+        replaceChildren(/** @type {unknown[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
         querySelector: (selector) => ({ focus() { fokus.push(selector); }, setAttribute(name, value) { attrs[name] = value; } }),
       },
     },
@@ -667,7 +675,7 @@ async function assistentMitVorschau(entscheidungen) {
   const fokus = [];
   const zeilen = entscheidungen.map(([label, typeIds, createNew = false]) => chipZeile({ label }, typeIds, createNew, fokus, label));
   const d = await assistent(null, {
-    '#wiz-step2': { replaceChildren() {}, insertAdjacentHTML() {} },
+    '#wiz-step2': { ownerDocument: litDocument, replaceChildren() {} },
   }, { '.waste-import-label-row': zeilen, '#wiz-step1 input': [] });
   await mit({ post: async () => ({ data: VORSCHAU() }) }, () => d.klick('#wiz-preview'));
   return { d, zeilen, fokus };
@@ -887,7 +895,7 @@ async function quellenDialogText(quelle) {
     delete globalThis.__openModal;
   }
   assert.ok(opts, 'der Dialog wurde geoeffnet');
-  return String(opts.content);
+  return mountedMarkup(opts);
 }
 
 for (const [name, fall, satz] of [
@@ -902,7 +910,7 @@ for (const [name, fall, satz] of [
       ...SOURCE(), kind: 'url', url: 'https://example.com/cal.ics',
       last_error: 'No calendar entries in the response', ...fall,
     });
-    assert.ok(text.includes(`<p class="waste-source-detail__error">${satz.replace(/"/g, '&quot;')}</p>`), text.slice(0, 2000));
+    assert.ok(text.includes(`<p class="waste-source-detail__error">${satz}</p>`), text.slice(0, 2000));
     assert.doesNotMatch(text, /No calendar entries in the response/);
   });
 }
@@ -939,7 +947,7 @@ test('Woechentlich ohne Tag: die Meldung steht an der Tagesgruppe, der Fokus auf
   assert.equal(gemeldet[0][1], 'waste.errorScheduleWeekdaysRequired');
   assert.deepEqual(chipFokus, ['chip'], 'der Fokus geht auf den ersten Tag');
   assert.equal(gescrollt, 1);
-  const src = readFileSync(new URL('../public/pages/waste.js', import.meta.url), 'utf8');
+  const src = pageSource('waste');
   assert.match(src, /err\?\.data\?\.reason === 'waste_schedule_weekdays_required' && kindValue === 'weekly'\) \{\s*reportWeekdaysMissing\(panel\);/,
     'dieselbe Absage vom Server geht ebenfalls ans Feld');
   assert.match(src, /<div class="form-group form-field" id="wsm-weekly-fields"/, 'die Gruppe traegt den Feldfehler');

@@ -62,6 +62,8 @@ export function pagesInBothForms(dir = PAGES_DIR) {
 export function pageSource(module, dir = PAGES_DIR) {
   // TRANSITIONAL (split expenses PR 3 removes it): the page as the text readers knew it.
   if (module === 'split-expenses' && dir === PAGES_DIR) return splitExpensesSource();
+  // TRANSITIONAL (waste PR 3 removes it): the page as the text readers knew it.
+  if (module === 'waste' && dir === PAGES_DIR) return wasteSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -201,7 +203,39 @@ export function splitExpensesSource() {
 }
 
 /**
- * TRANSITIONAL (goes with healthSource and splitExpensesSource): the code as Node runs it, with the room the types
+ * The parts of the waste page in the order their code first stood in waste.js before the cut
+ * (phase 4 C, waste PR 2). A part missing here throws in wasteSource().
+ */
+export const WASTE_PART_ORDER = [
+  'constants.ts', 'dates.ts', 'state.ts', 'common.ts', 'data.ts', 'views/upcoming.ts', 'views/types.ts',
+  'views/onboarding.ts', 'page-mode.ts', 'type-actions.ts', 'views/sources.ts', 'dialogs/type-select.ts', 'dialogs/type.ts',
+  'dialogs/schedule.ts', 'dialogs/pickup.ts', 'dialogs/import-wizard.ts', 'dialogs/label-types.ts', 'dialogs/source.ts',
+  'dialogs/url-source.ts', 'dialogs/reminders.ts', 'occurrence-actions.ts', 'shell.ts', 'deep-link.ts', 'index.ts',
+  'test-hooks.ts', 'types.ts',
+];
+
+/**
+ * TRANSITIONAL: the waste page as the suites that read waste.js as text knew it, before it was
+ * cut into public/pages/waste/ (phase 4 C, waste PR 2). The parts in WASTE_PART_ORDER, typed
+ * code as Node runs it with the room of the types closed up (typesClosedUp, as healthSource),
+ * the module lets read through `wasteState.` and the calls up through `wasteHooks.` written bare
+ * again, and the `export ` the cut put before a shared name dropped. Goes with the waste text
+ * readers (waste PR 3).
+ * @returns {string}
+ */
+export function wasteSource() {
+  const dir = join(PAGES_DIR, 'waste');
+  const missing = pageSourceFiles(dir).filter((file) => !WASTE_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`wasteSource: parts without a place in WASTE_PART_ORDER: ${missing.join(', ')}`);
+  return WASTE_PART_ORDER.filter((file) => existsSync(join(dir, file)))
+    .map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
+    .join('\n')
+    .replace(/\bwaste(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function render\b|const __test\b)/gm, '');
+}
+
+/**
+ * TRANSITIONAL (goes with healthSource, splitExpensesSource and wasteSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and

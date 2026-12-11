@@ -137,7 +137,7 @@ test('jeder Aufrufer nennt seinen Ausloeser', () => {
   const callers = [
     '../public/settings/pages/modules-health.js',
     '../public/pages/schedule.js',
-    '../public/pages/waste.js',
+    '../public/pages/waste/dialogs/type.ts',
   ];
   for (const file of callers) {
     const src = readFileSync(new URL(file, import.meta.url), 'utf8');
