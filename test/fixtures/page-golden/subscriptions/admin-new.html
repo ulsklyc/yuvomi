@@ -1,0 +1,765 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/subscriptions 200
+# GET /api/v1/budget/subscriptions/meta 200
+# GET /api/v1/budget/subscriptions/settings 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div aria-busy="false" class="app-page app-page--full subscriptions-page" data-composition="full">
+    <div class="subscriptions-summary" id="subscriptions-summary">
+      <div class="budget-glance budget-glance--everywhere budget-glance--lead row-carrier">
+        <div class="budget-glance__row budget-glance__row--static">
+          <span class="budget-glance__lead">
+            <span class="budget-glance__label">
+              Monatliche Kosten
+            </span>
+            <span class="budget-glance__value budget-glance__value--neutral">
+              0,00 €
+            </span>
+          </span>
+          <span class="budget-glance__flows">
+            <span class="budget-glance__flow">
+              Jahresprognose
+              <span class="budget-glance__amount">
+                0,00 €
+              </span>
+            </span>
+          </span>
+        </div>
+      </div>
+    </div>
+    <section aria-labelledby="subscriptions-list-title" class="subscriptions-list-section">
+      <div class="section-toolbar subscriptions-section-head">
+        <div class="subscriptions-section-head__lead">
+          <h2 class="u-section-title" id="subscriptions-list-title" tabindex="-1">
+            Abonnements
+          </h2>
+          <span class="list-group__count" id="subscriptions-list-count">
+            0
+          </span>
+        </div>
+        <span class="subscriptions-rates-slot" id="subscriptions-rates-slot">
+        </span>
+        <label class="page-search subscriptions-search" for="subscriptions-search">
+          <span class="page-search__label sr-only">
+            Abonnements suchen
+          </span>
+          <span class="page-search__control">
+            <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+            </i>
+            <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="subscriptions-search" placeholder="Abonnements durchsuchen" spellcheck="false" type="search">
+            <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+              <i aria-hidden="true" data-lucide="x">
+              </i>
+            </button>
+          </span>
+        </label>
+        <button aria-haspopup="dialog" aria-label="Filter" class="btn btn--secondary subscriptions-filter-btn" id="subscriptions-filters" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+          </i>
+          <span class="subscriptions-filter-btn__label">
+            Filter
+          </span>
+          <span aria-hidden="true" class="subscriptions-filter-btn__count" hidden>
+            0
+          </span>
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary popover-menu__trigger subscriptions-tools" popovertarget="subscriptions-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div aria-label="Weitere Aktionen" class="popover-menu subscriptions-tools-menu" id="subscriptions-tools-menu" popover role="menu">
+          <div aria-labelledby="subscriptions-tools-sort-label" class="popover-menu__group" role="group">
+            <div class="popover-menu__label" id="subscriptions-tools-sort-label">
+              Sortierung
+            </div>
+            <button aria-checked="true" class="popover-menu__item" data-sort="due" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Nächstes Fälligkeitsdatum
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="cost-desc" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Höchste monatliche Kosten
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="cost-asc" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Niedrigste monatliche Kosten
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="name" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Alphabetisch
+              </span>
+            </button>
+          </div>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" id="subscriptions-manage" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Kategorien und Zahlungsarten verwalten
+            </span>
+          </button>
+          <button class="popover-menu__item" id="subscriptions-settings" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="settings-2">
+            </i>
+            <span>
+              Abonnement-Einstellungen
+            </span>
+          </button>
+        </div>
+      </div>
+      <div aria-label="Aktive Filter" class="subscriptions-active-filters" hidden id="subscriptions-active-filters" role="group">
+      </div>
+      <div id="subscriptions-content">
+        <div class="row-carrier subscriptions-list" id="subscriptions-list">
+          <div class="empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="repeat-2">
+            </i>
+            <h2 class="empty-state__title">
+              Noch keine Abonnements
+            </h2>
+            <p class="empty-state__description">
+              Füge wiederkehrende Dienste und Zahlungen hinzu, um Verlängerungen und monatliche Ausgaben zu sehen.
+            </p>
+            <button class="btn btn--primary empty-state__cta" id="subscriptions-empty-add" type="button">
+              Abonnement hinzufügen
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div id="subscriptions-analytics">
+      <section class="subscriptions-analytics">
+        <article class="subscriptions-chart subscriptions-chart--area">
+          <h2 class="subscriptions-chart__title u-section-title">
+            Verlängerungsprognose
+          </h2>
+          <div class="subscriptions-chart__card">
+            <svg aria-hidden="true" class="subscriptions-area-chart" preserveAspectRatio="none" viewBox="0 0 100 52">
+              <polygon points="0,52 0,46 20,46 40,46 60,46 80,46 100,46 100,52">
+              </polygon>
+              <polyline points="0,46 20,46 40,46 60,46 80,46 100,46" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <div aria-hidden="true" class="subscriptions-chart-axis">
+              <span>
+                Mär
+              </span>
+              <span>
+                Apr
+              </span>
+              <span>
+                Mai
+              </span>
+              <span>
+                Jun
+              </span>
+              <span>
+                Jul
+              </span>
+              <span>
+                Aug
+              </span>
+            </div>
+            <ul class="sr-only">
+              <li>
+                Mär: 0,00 €
+              </li>
+              <li>
+                Apr: 0,00 €
+              </li>
+              <li>
+                Mai: 0,00 €
+              </li>
+              <li>
+                Jun: 0,00 €
+              </li>
+              <li>
+                Jul: 0,00 €
+              </li>
+              <li>
+                Aug: 0,00 €
+              </li>
+            </ul>
+          </div>
+        </article>
+        <article class="subscriptions-chart">
+          <h2 class="subscriptions-chart__title u-section-title">
+            Nach Kategorie
+          </h2>
+          <div class="subscriptions-chart__card">
+            <p>
+              Noch keine Ausgabendaten.
+            </p>
+          </div>
+        </article>
+        <article class="subscriptions-chart">
+          <h2 class="subscriptions-chart__title u-section-title">
+            Nach Zahlungsart
+          </h2>
+          <div class="subscriptions-chart__card">
+            <p>
+              Noch keine Ausgabendaten.
+            </p>
+          </div>
+        </article>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--lg">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Neues Abonnement
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <form class="subscription-form" id="subscription-form" novalidate>
+        <section class="subscription-form__identity subscription-form__section">
+          <div class="subscription-logo-tools">
+            <span class="media-picker">
+              <button aria-label="Logo hochladen" class="subscription-logo-picker" id="subscription-logo-button" type="button">
+                <span id="subscription-logo-preview">
+                  <strong>
+                    +
+                  </strong>
+                </span>
+              </button>
+              <span aria-hidden="true" class="media-picker__badge">
+                <i data-lucide="pencil">
+                </i>
+              </span>
+            </span>
+            <input accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Logo hochladen" class="sr-only" id="subscription-logo" tabindex="-1" type="file">
+            <button class="btn btn--secondary btn--sm subscription-find-logo-btn" id="subscription-find-logo" type="button">
+              <i aria-hidden="true" data-lucide="scan-search">
+              </i>
+              Logo finden
+            </button>
+          </div>
+          <div class="subscription-form__identity-fields">
+            <div class="form-group">
+              <label class="form-label" for="subscription-name">
+                Name
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <input :value class="form-input" id="subscription-name" maxlength="200" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="subscription-description">
+                Beschreibung
+              </label>
+              <input :value class="form-input" id="subscription-description" maxlength="5000">
+            </div>
+          </div>
+        </section>
+        <section class="subscription-form__section">
+          <h3 class="subscription-form__title">
+            Abrechnungsdetails
+          </h3>
+          <div class="subscription-form__billing-grid">
+            <div class="form-group">
+              <label class="form-label" for="subscription-amount">
+                Betrag
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <div class="budget-amount-field budget-amount-field--choice">
+                <input :value autocomplete="off" class="budget-amount-input form-input" id="subscription-amount" inputmode="decimal" placeholder="0,00" required spellcheck="false" type="text">
+                <select aria-label="Währung" class="budget-amount-field__unit budget-amount-field__unit--choice" id="subscription-currency" name="currency">
+                  <option value="AED">
+                    AED
+                  </option>
+                  <option value="ARS">
+                    ARS
+                  </option>
+                  <option value="AUD">
+                    AUD
+                  </option>
+                  <option value="BBD">
+                    BBD
+                  </option>
+                  <option value="BOB">
+                    BOB
+                  </option>
+                  <option value="BRL">
+                    BRL
+                  </option>
+                  <option value="BSD">
+                    BSD
+                  </option>
+                  <option value="BYN">
+                    BYN
+                  </option>
+                  <option value="BZD">
+                    BZD
+                  </option>
+                  <option value="CAD">
+                    CAD
+                  </option>
+                  <option value="CHF">
+                    CHF
+                  </option>
+                  <option value="CLP">
+                    CLP
+                  </option>
+                  <option value="CNY">
+                    CNY
+                  </option>
+                  <option value="COP">
+                    COP
+                  </option>
+                  <option value="CRC">
+                    CRC
+                  </option>
+                  <option value="CUP">
+                    CUP
+                  </option>
+                  <option value="CZK">
+                    CZK
+                  </option>
+                  <option value="DKK">
+                    DKK
+                  </option>
+                  <option value="DOP">
+                    DOP
+                  </option>
+                  <option :selected value="EUR">
+                    EUR
+                  </option>
+                  <option value="GBP">
+                    GBP
+                  </option>
+                  <option value="GTQ">
+                    GTQ
+                  </option>
+                  <option value="GYD">
+                    GYD
+                  </option>
+                  <option value="HKD">
+                    HKD
+                  </option>
+                  <option value="HNL">
+                    HNL
+                  </option>
+                  <option value="HTG">
+                    HTG
+                  </option>
+                  <option value="HUF">
+                    HUF
+                  </option>
+                  <option value="IDR">
+                    IDR
+                  </option>
+                  <option value="ILS">
+                    ILS
+                  </option>
+                  <option value="INR">
+                    INR
+                  </option>
+                  <option value="IRR">
+                    IRR
+                  </option>
+                  <option value="JMD">
+                    JMD
+                  </option>
+                  <option value="JPY">
+                    JPY
+                  </option>
+                  <option value="KRW">
+                    KRW
+                  </option>
+                  <option value="KZT">
+                    KZT
+                  </option>
+                  <option value="MOP">
+                    MOP
+                  </option>
+                  <option value="MXN">
+                    MXN
+                  </option>
+                  <option value="MYR">
+                    MYR
+                  </option>
+                  <option value="NIO">
+                    NIO
+                  </option>
+                  <option value="NOK">
+                    NOK
+                  </option>
+                  <option value="NZD">
+                    NZD
+                  </option>
+                  <option value="PAB">
+                    PAB
+                  </option>
+                  <option value="PEN">
+                    PEN
+                  </option>
+                  <option value="PHP">
+                    PHP
+                  </option>
+                  <option value="PLN">
+                    PLN
+                  </option>
+                  <option value="PYG">
+                    PYG
+                  </option>
+                  <option value="RSD">
+                    RSD
+                  </option>
+                  <option value="RUB">
+                    RUB
+                  </option>
+                  <option value="SAR">
+                    SAR
+                  </option>
+                  <option value="SEK">
+                    SEK
+                  </option>
+                  <option value="SGD">
+                    SGD
+                  </option>
+                  <option value="SRD">
+                    SRD
+                  </option>
+                  <option value="TRY">
+                    TRY
+                  </option>
+                  <option value="TTD">
+                    TTD
+                  </option>
+                  <option value="TWD">
+                    TWD
+                  </option>
+                  <option value="UAH">
+                    UAH
+                  </option>
+                  <option value="USD">
+                    USD
+                  </option>
+                  <option value="UYU">
+                    UYU
+                  </option>
+                  <option value="VES">
+                    VES
+                  </option>
+                  <option value="VND">
+                    VND
+                  </option>
+                  <option value="XCD">
+                    XCD
+                  </option>
+                  <option value="ZAR">
+                    ZAR
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group subscription-form__cycle">
+              <span class="form-label" id="subscription-cycle-label">
+                Abrechnungszyklus
+              </span>
+              <div aria-labelledby="subscription-cycle-label" class="interval-sentence" data-interval-units role="group">
+                <span class="interval-sentence__word" data-interval-part="before">
+                  Alle
+                </span>
+                <input :value="1" aria-labelledby="subscription-cycle-label" class="form-input" id="subscription-interval" inputmode="numeric" max="365" min="1" step="1" type="number">
+                <select aria-labelledby="subscription-cycle-label" class="form-input" id="subscription-cycle">
+                  <option value="daily">
+                    Tag
+                  </option>
+                  <option value="weekly">
+                    Woche
+                  </option>
+                  <option :selected value="monthly">
+                    Monat
+                  </option>
+                  <option value="yearly">
+                    Jahr
+                  </option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group subscription-form__next">
+              <label class="form-label" for="subscription-next-date">
+                Nächste Zahlung
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <yuvomi-datepicker id="subscription-next-date" required type="date" value="2026-03-11">
+              </yuvomi-datepicker>
+            </div>
+          </div>
+        </section>
+        <section class="subscription-form__section">
+          <h3 class="subscription-form__title">
+            Verlängerung und Erinnerungen
+          </h3>
+          <label class="toggle-row toggle-row--switch">
+            <span class="toggle-row__label">
+              Zahlungserinnerung
+            </span>
+            <span class="toggle">
+              <input :checked id="subscription-reminder-enabled" role="switch" type="checkbox">
+              <span aria-hidden="true" class="toggle__track">
+              </span>
+            </span>
+          </label>
+          <div class="form-group">
+            <label class="form-label" for="subscription-reminder">
+              Erinnerungstage
+            </label>
+            <input :value="3" class="form-input" id="subscription-reminder" max="365" min="0" step="1" type="number">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="subscription-end-type">
+              Ende
+            </label>
+            <select class="form-input" id="subscription-end-type">
+              <option :selected value="never">
+                Läuft unbegrenzt
+              </option>
+              <option value="on_date">
+                An einem Datum
+              </option>
+              <option value="after_count">
+                Nach Anzahl Zahlungen
+              </option>
+            </select>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group" hidden id="subscription-end-date-field">
+              <label class="form-label" for="subscription-end-date">
+                Enddatum
+              </label>
+              <yuvomi-datepicker id="subscription-end-date" type="date" value>
+              </yuvomi-datepicker>
+            </div>
+            <div class="form-group" hidden id="subscription-end-count-field">
+              <label class="form-label" for="subscription-end-count">
+                Anzahl Zahlungen
+              </label>
+              <input :value class="form-input" id="subscription-end-count" max="1200" min="1" step="1" type="number">
+            </div>
+          </div>
+        </section>
+        <details class="form-advanced">
+          <summary class="form-advanced__summary">
+            <span class="form-advanced__label">
+              <span>
+                Weitere Angaben
+              </span>
+              <span class="form-advanced__hint">
+                Kategorie, Zahlungsart, Farbe und Notizen
+              </span>
+            </span>
+            <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <div class="form-advanced__body">
+            <section class="subscription-form__section">
+              <h3 class="subscription-form__title">
+                Organisation
+              </h3>
+              <div class="form-group">
+                <label class="form-label" for="subscription-visibility">
+                  Sichtbarkeit
+                </label>
+                <select aria-describedby="subscription-visibility-hint" class="form-input" id="subscription-visibility">
+                  <option value="private">
+                    Privat
+                  </option>
+                  <option :selected value="shared">
+                    Mit dem Haushalt teilen
+                  </option>
+                </select>
+                <p class="form-hint" id="subscription-visibility-hint">
+                  Alle im Haushalt sehen dieses Abonnement und seine Zahlungen.
+                </p>
+              </div>
+              <div class="subscription-form__organization-grid">
+                <div class="form-group subscriptions-combobox" data-combobox="subscription-category">
+                  <label class="form-label" for="subscription-category-search">
+                    Kategorie
+                  </label>
+                  <div class="subscriptions-combobox__control">
+                    <i aria-hidden="true" data-lucide="search">
+                    </i>
+                    <input :value="Nicht kategorisiert" aria-autocomplete="list" aria-controls="subscription-category-options" aria-expanded="false" autocomplete="off" class="form-input" id="subscription-category-search" placeholder="Kategorie suchen" role="combobox" type="text">
+                    <input id="subscription-category" type="hidden" value>
+                  </div>
+                  <div class="subscriptions-combobox__options" hidden id="subscription-category-options" role="listbox">
+                    <button aria-selected="true" data-value role="option" type="button">
+                      Nicht kategorisiert
+                    </button>
+                    <button aria-selected="false" data-value="1" role="option" type="button">
+                      Unterhaltung
+                    </button>
+                    <button aria-selected="false" data-value="2" role="option" type="button">
+                      Produktivität
+                    </button>
+                    <button aria-selected="false" data-value="3" role="option" type="button">
+                      Versorgungsdienste
+                    </button>
+                    <button aria-selected="false" data-value="4" role="option" type="button">
+                      Gesundheit
+                    </button>
+                    <button aria-selected="false" data-value="5" role="option" type="button">
+                      Bildung
+                    </button>
+                    <button aria-selected="false" data-value="6" role="option" type="button">
+                      Sonstiges
+                    </button>
+                  </div>
+                </div>
+                <div class="form-group subscriptions-combobox" data-combobox="subscription-method">
+                  <label class="form-label" for="subscription-method-search">
+                    Zahlungsart
+                  </label>
+                  <div class="subscriptions-combobox__control">
+                    <i aria-hidden="true" data-lucide="search">
+                    </i>
+                    <input :value="Nicht angegeben" aria-autocomplete="list" aria-controls="subscription-method-options" aria-expanded="false" autocomplete="off" class="form-input" id="subscription-method-search" placeholder="Zahlungsart suchen" role="combobox" type="text">
+                    <input id="subscription-method" type="hidden" value>
+                  </div>
+                  <div class="subscriptions-combobox__options" hidden id="subscription-method-options" role="listbox">
+                    <button aria-selected="true" data-value role="option" type="button">
+                      Nicht angegeben
+                    </button>
+                    <button aria-selected="false" data-value="1" role="option" type="button">
+                      Kreditkarte
+                    </button>
+                    <button aria-selected="false" data-value="2" role="option" type="button">
+                      Debitkarte
+                    </button>
+                    <button aria-selected="false" data-value="3" role="option" type="button">
+                      PayPal
+                    </button>
+                    <button aria-selected="false" data-value="4" role="option" type="button">
+                      Apple Pay
+                    </button>
+                    <button aria-selected="false" data-value="5" role="option" type="button">
+                      Google Pay
+                    </button>
+                    <button aria-selected="false" data-value="6" role="option" type="button">
+                      Banküberweisung
+                    </button>
+                    <button aria-selected="false" data-value="7" role="option" type="button">
+                      Sonstiges
+                    </button>
+                  </div>
+                </div>
+                <div class="form-group subscription-form__color">
+                  <span class="form-label" id="subscription-color-label">
+                    Markenfarbe
+                  </span>
+                  <div class="color-picker" data-color-picker>
+                    <div aria-labelledby="subscription-color-label" class="color-picker__swatches" role="radiogroup">
+                      <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#0F766E" role="radio" style="--swatch: #0F766E;" tabindex="0" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                      </button>
+                      <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                      </button>
+                    </div>
+                    <span class="color-picker__custom">
+                      <input :value="#0f766e" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                      <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                      </i>
+                    </span>
+                    <input id="subscription-color" type="hidden" value="#0F766E">
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="subscription-form__section">
+              <h3 class="subscription-form__title">
+                Dienstdetails
+              </h3>
+              <div class="form-group">
+                <label class="form-label" for="subscription-account">
+                  Registriert unter
+                </label>
+                <input :value autocomplete="off" class="form-input" id="subscription-account" maxlength="200" spellcheck="false" type="text">
+                <p class="form-hint">
+                  E-Mail-Adresse oder Benutzername. Kein Passwortfeld - Yuvomi speichert keine Passwörter.
+                </p>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="subscription-notes">
+                  Notizen
+                </label>
+                <textarea :value class="form-input" id="subscription-notes" rows="3">
+                </textarea>
+              </div>
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    Ins Budget aufnehmen
+                  </span>
+                  <span class="toggle">
+                    <input :checked aria-describedby="subscription-enabled-hint" id="subscription-enabled" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+                <p class="form-hint form-switch__hint" id="subscription-enabled-hint">
+                  Aktive Abonnements werden in den Budgetausgaben berücksichtigt.
+                </p>
+              </div>
+            </section>
+          </div>
+        </details>
+      </form>
+    </div>
+    <div class="modal-panel__footer subscriptions-modal-footer">
+      <button class="btn btn--secondary" form="subscription-form" id="subscription-cancel" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="subscription-form" type="submit">
+        Hinzufügen
+      </button>
+    </div>
+  </div>
+</dialog>
