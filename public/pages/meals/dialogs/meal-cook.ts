@@ -3,7 +3,9 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
+import { html } from 'lit-html';
 import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
+import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { renderUserMultiSelect, getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
 import { withChosenPeople } from '/utils/people-picker.js';
 import { isSoloHousehold } from '/utils/household.js';
@@ -30,13 +32,13 @@ const COOK_INPUT = 'meal_cook';
  * Antwort. Das Feld bleibt im DOM und behaelt seinen Wert, der Absende-Pfad
  * liest es unveraendert - dieselbe Regel wie "Zugewiesen an" bei den Aufgaben.
  */
-export function cookPickerHtml(meal: Meal | null | undefined) {
+export function cookPicker(meal: Meal | null | undefined): Markup {
   const cook = mealCook(meal);
   const people = withChosenPeople(state.members, cook ? [cook] : []);
   const hidden = isSoloHousehold() && people.length <= 1;
-  return `
-    <div class="form-group meal-modal__cook"${hidden ? ' hidden' : ''}>
-      ${renderUserMultiSelect(people as Parameters<typeof renderUserMultiSelect>[0], cook ? [cook.id] : [], COOK_INPUT, 'meals.cookLabel', 'userMultiSelect.nobody')}
+  return html`
+    <div class="form-group meal-modal__cook" ?hidden=${hidden}>
+      ${foreign(renderUserMultiSelect(people as Parameters<typeof renderUserMultiSelect>[0], cook ? [cook.id] : [], COOK_INPUT, 'meals.cookLabel', 'userMultiSelect.nobody'))}
     </div>`;
 }
 
@@ -114,7 +116,7 @@ export async function refreshCookPicker(panel: HTMLElement, meal: Meal | null | 
   const old = panel.querySelector('.meal-modal__cook');
   if (!old) return;
   swapFieldsKeepingDirtyBase(panel, () => {
-    old.insertAdjacentHTML('afterend', cookPickerHtml(meal));
+    draw(old, cookPicker(meal), 'afterend');
     old.remove();
     wireCookPicker(panel);
     showCookForScope(panel, meal);

@@ -6,6 +6,7 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, selectModal, askOverModal, wireBlurValidation, reportFieldError, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t } from '/i18n.js';
+import { draw } from '/utils/lit-draw.ts';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
 import { announceTransfer, transferMessage, mountMissingShoppingList, mayTransferMealToShopping } from '/utils/kitchen-transfer.js';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';
@@ -22,7 +23,7 @@ import { loadWeek } from '../data.ts';
 import { deleteMeal, mealDeleteScopeQuestion } from '../meal-actions.ts';
 import { wireMealTitleCombobox } from './meal-title-combobox.ts';
 import { refreshCookPicker, showCookForScope, wireCookPicker } from './meal-cook.ts';
-import { buildModalContent, recipeIngredientsOf, recipeIngredientsToRows, wireMealTypeChips } from './meal-form.ts';
+import { mealFormMarkup, recipeIngredientsOf, recipeIngredientsToRows, wireMealTypeChips } from './meal-form.ts';
 import { closeModal, collectModalIngredients, saveModal } from './meal-save.ts';
 import { openMealReadModal } from './meal-read.ts';
 import type { MealIngredient, MealModalOptions, Recipe } from '../types.ts';
@@ -67,12 +68,14 @@ export function openMealModal(opts: MealModalOptions) {
   // (refreshCookPicker()); `state.members` bleibt die eine Buchfuehrung.
   const membersMissing = state.members.length === 0;
 
-  const content = buildModalContent(opts);
+  const form = mealFormMarkup(opts);
 
   openSharedModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('meals.editMeal') : t('meals.addMealTitle'),
-    content,
+    mount(body: HTMLElement) {
+      draw(body, form);
+    },
     size: 'md',
     // Die Karte antippen holt am Finger keine Tastatur (R23, D13).
     initialFocus: isEdit ? 'edit' : 'first-field',

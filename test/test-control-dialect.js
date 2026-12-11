@@ -2787,7 +2787,7 @@ test('R23 D13: Mahlzeit aus einem Rezept zeigt dessen Zutaten zum Lesen, "Anpass
   const meals = mealsSource();
   const of = fnBody(meals, 'function recipeIngredientsOf(', '\n}\n');
   assert.match(of, /if \(!meal\?\.recipe_id \|\| meal\.ingredients\?\.length\) return \[\]/, 'nur ohne eigene Zutaten - die Regel des Servers');
-  const build = fnBody(meals, 'function buildModalContent(', '\n}\n');
+  const build = fnBody(meals, 'function mealFormMarkup(', '\n}\n');
   assert.match(build, /recipeIngredientsOf\(isEdit \? meal : null\)/);
   assert.match(build, /meal-recipe-ingredients__list/);
   assert.match(build, /id="meal-own-ingredients" hidden/, 'die eigenen Zeilen stehen bereit, verborgen');

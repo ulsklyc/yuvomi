@@ -25,6 +25,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
 
+/** The meal dialog body as markup (mealFormMarkup returns a template). */
+/**
+ * @param {any} page the page's `__test` surface
+ * @param {any} opts the options of openMealModal()
+ * @returns {any} markup; loose like the surface it reads
+ */
+const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
+
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 globalThis.window = globalThis.window ?? {};
@@ -110,7 +118,7 @@ const dialog = () => {
   const zuvor = meals.state.lists;
   meals.state.lists = [LISTE];
   try {
-    return meals.buildModalContent({ mode: 'edit', date: '2026-09-21', mealType: 'lunch', meal: mahlzeit() });
+    return modalMarkup(meals, { mode: 'edit', date: '2026-09-21', mealType: 'lunch', meal: mahlzeit() });
   } finally {
     meals.state.lists = zuvor;
   }
@@ -371,7 +379,7 @@ function loeschenStehtLinks(fuss, id, abbrechenId) {
 test('Mahlzeit bearbeiten: Loeschen steht links im Dialogfuss, beim Anlegen nicht (R8 H10)', async () => {
   await withAccess(BEIDE, () => {
     loeschenStehtLinks(fussVon(dialog()), 'modal-delete', 'modal-cancel');
-    const neu = meals.buildModalContent({ mode: 'create', date: '2026-09-21', mealType: 'lunch', meal: null });
+    const neu = modalMarkup(meals, { mode: 'create', date: '2026-09-21', mealType: 'lunch', meal: null });
     assert.doesNotMatch(fussVon(neu), /modal-delete/, 'ohne Bestand gibt es nichts zu loeschen');
   });
 });

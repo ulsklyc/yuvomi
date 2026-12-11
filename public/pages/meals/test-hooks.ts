@@ -14,8 +14,8 @@ import { buildRandomMealAssignments, mealTitleSuggestions, railRecipeTarget } fr
 import { formatWeekLabel, onNarrowWeekLabelQueryChange, startWeek, syncTodayButton, weekNavHtml } from './views/week-nav.ts';
 import { addRecipeToSlot, deleteMeal, moveMeal, transferMeal } from './meal-actions.ts';
 import { wireDragDrop } from './drag.ts';
-import { cookPickerHtml, showCookForScope } from './dialogs/meal-cook.ts';
-import { buildModalContent } from './dialogs/meal-form.ts';
+import { cookPicker, showCookForScope } from './dialogs/meal-cook.ts';
+import { mealFormMarkup } from './dialogs/meal-form.ts';
 import { saveModal } from './dialogs/meal-save.ts';
 import { mealRead } from './dialogs/meal-read.ts';
 import { openMealModal } from './dialogs/meal.ts';
@@ -74,7 +74,7 @@ export const __test: Record<string, any> & { buildRandomMealAssignments: typeof 
   // #1290: der Transfer in den Einkauf braucht BEIDE Schreibrechte - Markup
   // (Kachel und Dialog) und der Handler werden als Programm gefahren
   // (test-kitchen-transfer-ui.js).
-  buildModalContent,
+  mealFormMarkup,
   openMealModal,
   transferMeal,
   // Re-Kritik 2026-09-28 (A4 P1-1): Rezept einplanen ohne Ziehen - Ziel der
@@ -102,7 +102,7 @@ export const __test: Record<string, any> & { buildRandomMealAssignments: typeof 
   // Wert in der Leseansicht und der Absende-Pfad (test-meals-cook.js).
   mealCook,
   mealCookMark,
-  cookPickerHtml,
+  cookPicker,
   loadMembers,
   showCookForScope,
   // #2075: loadPreferences() und loadWeek() werden exportiert, damit der Test

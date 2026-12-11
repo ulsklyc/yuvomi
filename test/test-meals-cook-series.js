@@ -27,6 +27,7 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mountedMarkup, litDocument, nodesMarkup } from './lit-markup.js';
 import { createContactsMealsApp } from './contacts-meals-app.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
@@ -153,15 +154,15 @@ async function dialog(s, index) {
   meals.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [] });
 
   let opened = null;
-  globalThis.__openModal = (opts) => { opened = opts; };
+  globalThis.__openModal = (opts) => { opened = { ...opts, content: mountedMarkup(opts) }; };
   meals.openMealModal({ mode: 'edit', meal, date: meal.date, mealType: meal.meal_type });
   assert.ok(opened, 'Vorbedingung: der Editor ist aufgegangen');
 
-  const boxes = [...opened.content.matchAll(/<input type="checkbox" class="user-ms__checkbox([^"]*)" value="([^"]*)"([^>]*)>/g)]
+  const boxes = [...opened.content.matchAll(/<input type="checkbox" class="user-ms__checkbox([^"]*)" value(?:="([^"]*)")?([^>]*)>/g)]
     .map((m) => {
       const none = m[1].includes('user-ms__none');
       return {
-        value: m[2], checked: /\bchecked\b/.test(m[3]), none,
+        value: m[2] ?? '', checked: /\bchecked\b/.test(m[3]), none,
         classList: { contains: (cls) => (cls === 'user-ms__none' ? none : cls === 'user-ms__checkbox') },
         matches: (sel) => sel === '.user-ms__checkbox',
       };
@@ -441,7 +442,13 @@ test('leere Mitgliederliste: der Dialog laedt sie beim Oeffnen nach und reicht d
   globalThis.__apiStub = { get: async (path) => { abrufe.push(path); return { data: mitglieder }; } };
 
   const eingesetzt = [];
-  const altesFeld = { insertAdjacentHTML: (wo, html) => eingesetzt.push([wo, html]), remove: () => eingesetzt.push(['remove']) };
+  // Die neue Auswahl zeichnet cookPicker() mit lit hinter die alte (draw(old, ..., 'afterend')
+  // = old.after()); ihre Knoten kommen aus dem Dokument von lit-html und werden als Markup gelesen.
+  const altesFeld = {
+    ownerDocument: litDocument,
+    after: (/** @type {any[]} */ ...nodes) => eingesetzt.push(['afterend', nodesMarkup(nodes)]),
+    remove: () => eingesetzt.push(['remove']),
+  };
   const knoten = () => ({
     value: '', checked: false, hidden: false, dataset: {}, style: {},
     addEventListener() {}, setAttribute() {}, removeAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {},
@@ -453,7 +460,7 @@ test('leere Mitgliederliste: der Dialog laedt sie beim Oeffnen nach und reicht d
   const oeffnen = async (members) => {
     Object.assign(meals.state, { members, meals: [meal], recipes: [], lists: [], categories: [], modal: null });
     let opened = null;
-    globalThis.__openModal = (opts) => { opened = opts; };
+    globalThis.__openModal = (opts) => { opened = { ...opts, content: mountedMarkup(opts) }; };
     meals.openMealModal({ mode: 'edit', meal, date: meal.date, mealType: meal.meal_type });
     opened.onSave(panel);
     await new Promise((r) => setTimeout(r, 0));

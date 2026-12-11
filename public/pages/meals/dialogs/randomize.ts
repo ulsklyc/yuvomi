@@ -6,6 +6,8 @@
 import { api } from '/api.js';
 import { openModal as openSharedModal, captureModalContext } from '/components/modal.js';
 import { t } from '/i18n.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
@@ -21,9 +23,10 @@ export function openRandomizeModal() {
   openSharedModal({
     title: t('meals.randomizeTitle'),
     size: 'sm',
-    content: `
+    mount(body: HTMLElement) {
+      draw(body, html`
       <div class="meal-randomize-modal">
-        ${formSwitchRowHtml({ label: t('meals.randomizeReplaceExisting'), attrs: { id: 'meal-randomize-replace' } })}
+        ${foreign(formSwitchRowHtml({ label: t('meals.randomizeReplaceExisting'), attrs: { id: 'meal-randomize-replace' } }))}
         <!-- Vorschau statt Blindflug: der Lauf füllt bis zu 28 Slots und kann
              eine ganze geplante Woche überschreiben. Vorher nannte der Dialog
              weder das eine noch das andere (Critique 2026-07-29). -->
@@ -32,7 +35,8 @@ export function openRandomizeModal() {
           <button class="btn btn--secondary" id="meal-randomize-cancel">${t('common.cancel')}</button>
           <button class="btn btn--primary" id="meal-randomize-run">${t('meals.randomizePlan')}</button>
         </div>
-      </div>`,
+      </div>`);
+    },
     onSave(panel) {
       const replaceBox = panel.querySelector('#meal-randomize-replace');
       const preview = panel.querySelector('#meal-randomize-preview');

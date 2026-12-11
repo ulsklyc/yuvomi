@@ -17,12 +17,21 @@ import { parseQuantity } from '../server/services/shopping-import.js';
 import { eachRule } from './css-rules.js';
 import { mealsSource as mealsPageSource } from './page-files.js';
 import { markupOf } from './lit-markup.js';
+
+/** The meal dialog body as markup (mealFormMarkup returns a template). */
+/**
+ * @param {any} page the page's `__test` surface
+ * @param {any} opts the options of openMealModal()
+ * @returns {any} markup; loose like the surface it reads
+ */
+const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 // Dieselben Module, die meals.js ueber den Loader sieht (browser-absolute Pfade):
 // das Griff-Label wird gegen genau das t()/esc() verglichen, das es erzeugt hat.
 import { t as pageT } from '/i18n.js';
 import { esc as pageEsc } from '/utils/html.js';
 
 /** A slot of the week grid as the markup the browser shows (renderSlot returns a template). */
+/** @type {(...args: any[]) => any} markup; loose like the `__test` surface it reads */
 const renderSlotMarkup = (...args) => markupOf(mealsUi.renderSlot(...args));
 
 const mealsSource = mealsPageSource();
@@ -1814,7 +1823,7 @@ test('R9 M6: die Mahlzeit-Zeile traegt den Typ als Vorsatz, der Papierkorb ist m
   const header = grid.match(/<div class="day-header[\s\S]*?<\/div>/)?.[0] ?? '';
   assert(/<button class="day-add"/.test(header), 'der Tagesknopf steht im Tageskopf, nicht als 48px-Kachel unter dem Tag');
   assert(/<span class="day-add__label">/.test(header), 'das Wort des Tagesknopfs braucht eine eigene Klasse (mobil faellt es, der Knopf behaelt sein aria-label)');
-  const modal = mealsUi.buildModalContent({ mode: 'edit', date: '2026-09-21', mealType: 'dinner',
+  const modal = modalMarkup(mealsUi, { mode: 'edit', date: '2026-09-21', mealType: 'dinner',
     meal: { id: 7, title: 'Pasta & Co', meal_type: 'dinner', date: '2026-09-21', ingredients: [] } });
   assert(/id="modal-delete" data-delete-name="Pasta &amp; Co"/.test(modal),
     'Loeschen lebt mobil im Dialogfuss - dort nennt es seine Mahlzeit (M8, data-delete-name)');
@@ -1898,16 +1907,18 @@ test('Kueche: "Zutat hinzufuegen" ist in beiden Editoren derselbe Knopf, Dialog-
 test('Mahlzeit-Dialog: Name zuerst auf jedem Weg, Mahlzeitart als Chips wie im Rezept (D4)', () => {
   const at = (html, id) => html.indexOf(`id="${id}"`);
   for (const fromSlot of [true, false]) {
-    const html = mealsUi.buildModalContent({ mode: 'create', date: '2026-09-28', mealType: 'lunch', fromSlot });
+    const html = modalMarkup(mealsUi, { mode: 'create', date: '2026-09-28', mealType: 'lunch', fromSlot });
     assert(at(html, 'modal-title') > -1 && at(html, 'modal-date') > -1, 'beide Felder stehen da');
     assert(at(html, 'modal-title') < at(html, 'modal-type-chips'), `Name vor der Mahlzeitart (fromSlot=${fromSlot})`);
     assert(at(html, 'modal-type-chips') < at(html, 'modal-date'), `Mahlzeitart vor dem Tag (fromSlot=${fromSlot})`);
   }
-  const html = mealsUi.buildModalContent({ mode: 'create', date: '2026-09-28', mealType: 'lunch' });
+  const html = modalMarkup(mealsUi, { mode: 'create', date: '2026-09-28', mealType: 'lunch' });
   assert(!/<select[^>]*id="modal-type"/.test(html), 'keine Auswahlliste mehr');
   assert(/id="modal-type-chips" role="radiogroup"/.test(html), 'Einfachauswahl als Radiogruppe');
-  assert(/class="filter-chip meal-type-chip filter-chip--active" role="radio"\s+data-meal-type="lunch" aria-checked="true" tabindex="0"/.test(html),
-    'der gewaehlte Chip ist aktiv und der eine Tab-Halt');
+  // Die Vorlage setzt gebundene Attribute nach den festen: je Attribut pruefen.
+  const lunchChip = html.match(/<button[^>]*data-meal-type="lunch"[^>]*>/)?.[0] ?? '';
+  assert(['class="filter-chip meal-type-chip filter-chip--active"', 'role="radio"', 'aria-checked="true"', 'tabindex="0"'].every((attr) => lunchChip.includes(attr)),
+    `der gewaehlte Chip ist aktiv und der eine Tab-Halt: ${lunchChip}`);
   assert(/<input type="hidden" id="modal-type" value="lunch">/.test(html), 'das versteckte Feld traegt den Wert fuer Speichern und Dirty-Check');
   assert((html.match(/aria-checked="true"/g) ?? []).length === 1, 'genau einer gewaehlt');
   assert(/onSave\(panel\) \{\s*wireMealTypeChips\(panel\);/.test(mealsSource), 'die Chips werden beim Oeffnen verdrahtet');
@@ -2014,7 +2025,7 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
   }
   const dot = [...eachRule(css)].find((r) => r.selector.trim() === '.filter-chip[data-meal-type]::before');
   assert(/background:\s*var\(--meal-type-dot/.test(dot?.body ?? ''), 'der Punkt nimmt den Ton');
-  const html = mealsUi.buildModalContent({ mode: 'create', date: '2026-09-21', mealType: 'dinner' });
+  const html = modalMarkup(mealsUi, { mode: 'create', date: '2026-09-21', mealType: 'dinner' });
   assert(/class="filter-chip meal-type-chip[^"]*"[^>]*data-meal-type="dinner"/.test(html), 'der Mahlzeit-Dialog baut die Chips mit data-meal-type');
   const recipes = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
   assert(/class="filter-chip recipe-meal-types__chip" data-meal-type=/.test(recipes), 'der Rezept-Dialog ebenso');
@@ -2026,11 +2037,13 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
 // Markup, beide durch denselben Serialisierer (das Original per foreign()).
 // --------------------------------------------------------
 const { readRowTemplate } = await import('../public/pages/meals/dialogs/read-rows.ts');
-const { readRowHtml } = await import('/utils/read-row.js');
+const { readRowHtml } = await import('../public/utils/read-row.js');
 const { html: litHtml } = await import('lit-html');
-const { foreign } = await import('/utils/lit-draw.ts');
+const { foreign } = await import('../public/utils/lit-draw.ts');
 /** Markup mit sortierten Attributen: die Vorlage setzt gebundene Attribute nach den festen. */
+/** @param {string} markup */
 const sortedAttrs = (markup) => markup.replace(/<([a-z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*>/g,
+  /** @param {string} _ @param {string} tag @param {string} attrs */
   (_, tag, attrs) => `<${tag}${(attrs.match(/\s+[\w:-]+(?:="[^"]*")?/g) ?? []).map((a) => ` ${a.trim()}`).sort().join('')}>`);
 test('readRowTemplate zeichnet dasselbe Markup wie readRowHtml', () => {
   const html = litHtml;
@@ -2042,7 +2055,8 @@ test('readRowTemplate zeichnet dasselbe Markup wie readRowHtml', () => {
     { icon: 'chef-hat', label: 'Rezept', value: null },
   ];
   for (const fall of faelle) {
-    const original = sortedAttrs(markupOf(html`${foreign(readRowHtml(fall))}`));
+    // `value: null` gehoert zum Fall (das Original nimmt es wie '', die JSDoc nennt es nicht).
+    const original = sortedAttrs(markupOf(html`${foreign(readRowHtml(/** @type {any} */ (fall)))}`));
     const zwilling = sortedAttrs(markupOf(readRowTemplate(fall)));
     assert(zwilling === original, `Abweichung fuer ${JSON.stringify(fall)}:\n  Zwilling: ${zwilling}\n  Original: ${original}`);
   }
@@ -2051,6 +2065,20 @@ test('readRowTemplate zeichnet dasselbe Markup wie readRowHtml', () => {
   const zwilling = sortedAttrs(markupOf(readRowTemplate({ ...link, valueMarkup: html`<a class="meal-read__link" href="https://example.org/x">https://example.org/x</a>` })));
   assert(zwilling === original, `Abweichung mit fertigem Wert:\n  Zwilling: ${zwilling}\n  Original: ${original}`);
   assert(markupOf(readRowTemplate({ ...link, valueMarkup: undefined, value: '' })) === '', 'ein leerer Wert ist keine Zeile');
+});
+
+// Zwilling des Aufklappers (dialogs/form-parts.ts): advancedSectionTemplate
+// zeichnet, was advancedSection() aus components/modal.js als String baut -
+// gegen das ECHTE modal.js (der Loader stubt es fuer die Seite).
+const { advancedSection: echtesAdvancedSection } = await import('../public/components/modal.js');
+const { advancedSectionTemplate } = await import('../public/pages/meals/dialogs/form-parts.ts');
+test('advancedSectionTemplate zeichnet dasselbe Markup wie advancedSection', () => {
+  const inhalt = '<div class="form-group"><label class="form-label" for="x">Feld</label></div>';
+  for (const optionen of [{}, { open: true }, { hint: 'Rezept, Notizen & <Link>' }, { label: 'Mehr "Details"', open: true, hint: 'h' }]) {
+    const original = sortedAttrs(markupOf(litHtml`${foreign(echtesAdvancedSection(inhalt, optionen))}`));
+    const zwilling = sortedAttrs(markupOf(advancedSectionTemplate(foreign(inhalt), optionen)));
+    assert(zwilling === original, `Abweichung fuer ${JSON.stringify(optionen)}:\n  Zwilling: ${zwilling}\n  Original: ${original}`);
+  }
 });
 
 // --------------------------------------------------------

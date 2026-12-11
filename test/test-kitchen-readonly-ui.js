@@ -32,7 +32,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { litDocument, markupOf, nodesMarkup, mountedMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -107,7 +107,7 @@ async function modalMitschnitt(fn) {
   const geoeffnet = [];
   const zuvor = globalThis.__openModal;
   const zuvorDetail = globalThis.__openDetailView;
-  globalThis.__openModal = (opts) => { geoeffnet.push(opts); };
+  globalThis.__openModal = (opts) => { geoeffnet.push({ ...opts, content: mountedMarkup(opts) }); };
   // Die Mahlzeit liest sich seit R24 (E1) im Leseblatt (openDetailView); sein
   // Inhalt steht im ersten Abschnitt, sein Fuss in `actions`.
   globalThis.__openDetailView = (opts) => {
@@ -116,7 +116,7 @@ async function modalMitschnitt(fn) {
   // Das Leseblatt zeichnet seinen Abschnitt mit lit (dialogs/meal-read.ts): ein neues Element
   // nimmt die Knoten aus dem Dokument von lit-html an und haelt ihr Markup.
   const erzeuge = globalThis.document.createElement;
-  globalThis.document.createElement = (tag) => mitLitKnoten(erzeuge.call(globalThis.document, tag));
+  globalThis.document.createElement = /** @param {string} tag */ (tag) => mitLitKnoten(erzeuge.call(globalThis.document, tag));
   try {
     await fn();
   } finally {
@@ -155,9 +155,10 @@ function aktionenImBaum(el) {
  * Das Raster zeichnet die Woche mit lit (views/week-grid.ts, utils/lit-draw.ts):
  * die Knoten entstehen im Dokument von lit-html und kommen hier als ihr Markup an.
  */
+/** @param {any} el @returns {any} */
 function mitLitKnoten(el) {
   Object.assign(el, { ownerDocument: litDocument });
-  el.replaceChildren = (...nodes) => {
+  el.replaceChildren = (/** @type {any[]} */ ...nodes) => {
     el.childNodes = [];
     el.insertAdjacentHTML('beforeend', nodesMarkup(nodes));
   };

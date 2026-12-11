@@ -3,16 +3,19 @@
  * Part of the meals page; the entry and the order of the parts: meals/index.ts.
  */
 
-import { advancedSection } from '/components/modal.js';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
+import { fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { t, formatDateInput } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { DEFAULT_CATEGORY_NAME } from '/utils/shopping-categories.js';
 import { mayTransferMealToShopping } from '/utils/kitchen-transfer.js';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';
 import { state } from '../state.ts';
 import { MEAL_TYPES, mealCategories } from '../common.ts';
-import { cookPickerHtml } from './meal-cook.ts';
+import { cookPicker } from './meal-cook.ts';
+import { advancedSectionTemplate } from './form-parts.ts';
 import type { Meal, MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
 /** Beschriftung des Zutaten-Aufklappers: "Zutaten · 6" (wie "Geplant · n" im Budget). */
@@ -93,7 +96,7 @@ export function recipeIngredientsToRows(panel: HTMLElement, ingredients: MealIng
   block.prepend(label);
 }
 
-export function buildModalContent({ mode, date, mealType, meal, recipeId = null }: MealModalOptions | { mode: 'create'; date?: string; mealType?: string; meal?: undefined; recipeId?: number | null }) {
+export function mealFormMarkup({ mode, date, mealType, meal, recipeId = null }: MealModalOptions | { mode: 'create'; date?: string; mealType?: string; meal?: undefined; recipeId?: number | null }): Markup {
   const isEdit   = mode === 'edit';
   const isRecurring = isEdit && meal.recurrence_template_id;
   // MAHLZEITART ALS CHIPS WIE IM REZEPT-DIALOG (Critique 2026-10-16, D4).
@@ -105,12 +108,13 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
   const chosenType = types.some((mt) => mt.key === mealType) ? mealType : types[0]?.key;
   const typeChips = types.map((mt) => {
     const on = mt.key === chosenType;
-    return `<button type="button" class="filter-chip meal-type-chip${on ? ' filter-chip--active' : ''}" role="radio"
-              data-meal-type="${mt.key}" aria-checked="${on}" tabindex="${on ? '0' : '-1'}">${esc(mt.label)}</button>`;
-  }).join('');
+    return html`<button type="button" class="filter-chip meal-type-chip${on ? ' filter-chip--active' : ''}" role="radio"
+              data-meal-type="${mt.key}" aria-checked="${on}" tabindex="${on ? '0' : '-1'}">${mt.label}</button>`;
+  });
 
-  const listOpts = state.lists.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
+  const listOpts = state.lists.map((l) => html`<option value="${l.id}">${l.name}</option>`);
 
+  // Die Zeilen baut der geteilte Baustein als String (utils/ingredient-row.js).
   const ingRows = isEdit && meal.ingredients?.length
     ? meal.ingredients.map((ing) => ingredientRowHTML({
         name: ing.name,
@@ -120,6 +124,7 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
         categories: mealCategories(),
       })).join('')
     : '';
+  const ingRowsMarkup = ingRows ? foreign(ingRows) : nothing;
 
   const hasIngOpen = isEdit && meal.ingredients?.some((i) => !i.on_shopping_list);
   // Der Abschnitt „Auf die Einkaufsliste" entfaellt GANZ, wenn der Server den
@@ -127,21 +132,21 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
   const canTransfer = hasIngOpen && mayTransferMealToShopping(meal.id);
 
   const chosenRecipeId = isEdit ? meal.recipe_id : recipeId;
-  const recipeOptionHtml = (r: Recipe) => `<option value="${r.id}" ${chosenRecipeId === r.id ? 'selected' : ''}>${esc(r.title)}</option>`;
+  const recipeOption = (r: Recipe) => html`<option value="${r.id}" ?selected=${chosenRecipeId === r.id}>${r.title}</option>`;
   // Optgroups nur, sobald gespiegelte Rezepte wirklich vorkommen: ohne Mirror-
   // Account bleibt die flache Liste von vorher unverändert (kein UI-Rauschen).
   const hasMirroredRecipes = state.recipes.some((r) => r.source !== 'native');
   const mirroredSources = [...new Set(state.recipes.map((r) => r.source).filter((s) => s !== 'native'))].sort();
   const recipeOptions = hasMirroredRecipes
     ? [
-      `<option value="">${t('meals.savedRecipePlaceholder')}</option>`,
-      `<optgroup label="${esc(t('recipes.sourceNative'))}">${state.recipes.filter((r) => r.source === 'native').map(recipeOptionHtml).join('')}</optgroup>`,
-      ...mirroredSources.map((s) => `<optgroup label="${esc(t(`recipes.source${s![0].toUpperCase()}${s!.slice(1)}`))}">${state.recipes.filter((r) => r.source === s).map(recipeOptionHtml).join('')}</optgroup>`),
-    ].join('')
+      html`<option value="">${t('meals.savedRecipePlaceholder')}</option>`,
+      html`<optgroup label="${t('recipes.sourceNative')}">${state.recipes.filter((r) => r.source === 'native').map(recipeOption)}</optgroup>`,
+      ...mirroredSources.map((s) => html`<optgroup label="${t(`recipes.source${s![0].toUpperCase()}${s!.slice(1)}`)}">${state.recipes.filter((r) => r.source === s).map(recipeOption)}</optgroup>`),
+    ]
     : [
-      `<option value="">${t('meals.savedRecipePlaceholder')}</option>`,
-      ...state.recipes.map(recipeOptionHtml),
-    ].join('');
+      html`<option value="">${t('meals.savedRecipePlaceholder')}</option>`,
+      ...state.recipes.map(recipeOption),
+    ];
 
   // Wie beim Bearbeiten einer Mahlzeit mit Rezept: aus der Rezept-Spalte
   // geoeffnet, steht die Rezeptauswahl offen da, damit sichtbar ist, WOHER Titel
@@ -156,7 +161,7 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
   // Nur die POSITION wechselt: dieselben Knoten mit denselben ids, die
   // Verdrahtung (Wiederholungs-Ende zeigen, Koch der Vorlage zeigen) greift
   // unveraendert.
-  const scopeHtml = isRecurring ? `
+  const scope = isRecurring ? html`
     <div class="meal-recurrence-note">
       <i data-lucide="repeat-2" class="icon-sm" aria-hidden="true"></i>
       <span>${t('meals.recurrenceEditHint')}</span>
@@ -173,19 +178,19 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
       <yuvomi-datepicker type="date" id="modal-repeat-until"
                          value="${meal.recurrence_end_date ? formatDateInput(meal.recurrence_end_date) : ''}"></yuvomi-datepicker>
       <p class="form-hint">${t('meals.recurrenceUntilHint')}</p>
-    </div>` : '';
+    </div>` : nothing;
 
-  const advancedFieldsHtml = `
+  // PORTIONEN STATT FAKTOR (R24, E12): hier stand ein Zahlenfeld
+  // „Zutaten skalieren" (Schritt 0,1), das nur mit gewaehltem Rezept wirkte
+  // und sonst still blieb. Der Stepper erscheint, sobald ein Rezept die
+  // Zeilen fuellt, und rechnet sie in dessen Portionen um - derselbe
+  // Baustein wie im Rezept (utils/servings-stepper.js).
+  const advancedFields = html`
     <div class="form-group">
       <label class="form-label" for="modal-recipe-id">${t('meals.savedRecipeLabel')}</label>
       <select class="form-input" id="modal-recipe-id">${recipeOptions}</select>
     </div>
 
-    ${/* PORTIONEN STATT FAKTOR (R24, E12): hier stand ein Zahlenfeld
-        * „Zutaten skalieren" (Schritt 0,1), das nur mit gewaehltem Rezept wirkte
-        * und sonst still blieb. Der Stepper erscheint, sobald ein Rezept die
-        * Zeilen fuellt, und rechnet sie in dessen Portionen um - derselbe
-        * Baustein wie im Rezept (utils/servings-stepper.js). */ ''}
     <div class="form-group meal-servings" id="modal-servings-slot" hidden></div>
     <div class="form-group">
       <button class="btn btn--secondary btn--sm meal-save-as-recipe" id="modal-save-as-recipe" type="button">${t('meals.saveAsRecipe')}</button>
@@ -194,19 +199,19 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
     <div class="form-group">
       <label class="form-label" for="modal-notes">${t('meals.notesLabel')}</label>
       <textarea class="form-input" id="modal-notes" rows="2"
-                placeholder="${t('meals.notesPlaceholder')}">${esc(isEdit && meal.notes ? meal.notes : '')}</textarea>
+                placeholder="${t('meals.notesPlaceholder')}" .value=${live(isEdit && meal.notes ? meal.notes : '')}></textarea>
     </div>
 
     <div class="form-group">
       <label class="form-label" for="modal-recipe-url">${t('meals.recipeUrlLabel')}</label>
       <input type="url" class="form-input" id="modal-recipe-url"
              placeholder="${t('meals.recipeUrlPlaceholder')}"
-             value="${esc(isEdit && meal.recipe_url ? meal.recipe_url : '')}">
+             ${fieldDefault(isEdit && meal.recipe_url ? meal.recipe_url : '')}>
     </div>
 
-    ${isEdit ? '' : `
+    ${isEdit ? nothing : html`
     <div class="meal-recurrence-option">
-      ${formSwitchRowHtml({ label: t('meals.recurrenceLabel'), hint: t('meals.recurrenceHint'), hintId: 'modal-repeat-weekly-hint', attrs: { id: 'modal-repeat-weekly' } })}
+      ${foreign(formSwitchRowHtml({ label: t('meals.recurrenceLabel'), hint: t('meals.recurrenceHint'), hintId: 'modal-repeat-weekly-hint', attrs: { id: 'modal-repeat-weekly' } }))}
       <div class="form-group" id="modal-repeat-until-group" hidden>
         <label class="form-label" for="modal-repeat-until">${t('meals.recurrenceUntilLabel')}</label>
         <yuvomi-datepicker type="date" id="modal-repeat-until" value=""></yuvomi-datepicker>
@@ -214,27 +219,27 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
       </div>
     </div>`}`;
 
-  const whenHtml = `
+  const when = html`
     <div class="form-group">
       <span class="form-label" id="modal-type-label">${t('meals.mealTypeLabel')}</span>
       <div class="meal-type-chips" id="modal-type-chips" role="radiogroup" aria-labelledby="modal-type-label">${typeChips}</div>
-      <input type="hidden" id="modal-type" value="${esc(chosenType ?? '')}">
+      <input type="hidden" id="modal-type" ${fieldDefault(chosenType ?? '')}>
     </div>
     <div class="form-group">
       <label class="form-label" for="modal-date">${t('meals.dateLabel')}</label>
       <yuvomi-datepicker type="date" id="modal-date" value="${formatDateInput(date)}"></yuvomi-datepicker>
     </div>
 `;
-  const nameHtml = `
+  const name = html`
     <div class="form-group" style="position:relative;">
-      <label class="form-label" for="modal-title">${t('common.nameLabel')}${REQUIRED_MARK}</label>
+      <label class="form-label" for="modal-title">${t('common.nameLabel')}${foreign(REQUIRED_MARK)}</label>
       <input type="text" class="form-input" id="modal-title" required
              placeholder="${t('meals.titlePlaceholder')}"
-             value="${esc(isEdit ? meal.title : '')}"
+             ${fieldDefault(isEdit ? meal.title : '')}
              autocomplete="off" role="combobox" aria-autocomplete="list"
              aria-expanded="false" aria-controls="modal-autocomplete">
       <div id="modal-autocomplete" class="meal-modal__autocomplete" role="listbox"
-           aria-label="${esc(t('meals.suggestionsLabel'))}" hidden></div>
+           aria-label="${t('meals.suggestionsLabel')}" hidden></div>
     </div>
 `;
   // NAME ZUERST, IMMER (Re-Critique 2026-09-28 A4 P2-9 fuer den Slot;
@@ -251,8 +256,8 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
   // die Liste haelt den Dialog so kurz wie der Aufklapper und zeigt dabei,
   // WAS die Mahlzeit braucht. Beim Anlegen und ohne Zutaten bleiben die
   // Zeilen offen: dort IST die Eingabe die Arbeit.
-  const ingFieldsHtml = `
-      <div class="ingredient-list" id="ingredient-list">${ingRows}</div>
+  const ingFields = html`
+      <div class="ingredient-list" id="ingredient-list">${ingRowsMarkup}</div>
       <button class="btn btn--secondary add-ingredient-btn" id="add-ingredient-btn" type="button">
         <i data-lucide="plus" class="icon-md" aria-hidden="true"></i>
         ${t('meals.addIngredient')}
@@ -265,39 +270,42 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
   const recipeIngs = recipeIngredientsOf(isEdit ? meal : null);
   const ownIngs = isEdit ? (meal.ingredients ?? []) : [];
   const readIngs = recipeIngs.length ? recipeIngs : ownIngs;
-  const ingredientsHtml = readIngs.length
-    ? `
+  const ingredients = readIngs.length
+    ? html`
     <div class="form-group meal-recipe-ingredients" id="meal-recipe-ingredients">
       <div class="meal-recipe-ingredients__head">
         <span class="form-label" id="meal-recipe-ingredients-label">${recipeIngs.length ? t('meals.recipeIngredientsLabel') : t('meals.ingredientsLabel')}</span>
         <button type="button" class="btn btn--ghost btn--sm" id="meal-recipe-ingredients-edit">${t('meals.recipeIngredientsEdit')}</button>
       </div>
       <ul class="meal-recipe-ingredients__list" aria-labelledby="meal-recipe-ingredients-label">
-        ${readIngs.map((ing) => `<li>${ing.quantity ? `<span class="meal-recipe-ingredients__qty">${esc(ing.quantity)}</span> ` : ''}${esc(ing.name)}</li>`).join('')}
+        ${readIngs.map((ing) => html`<li>${ing.quantity ? html`<span class="meal-recipe-ingredients__qty">${ing.quantity}</span> ` : nothing}${ing.name}</li>`)}
       </ul>
-      <div id="meal-own-ingredients" hidden>${ingFieldsHtml}</div>
+      <div id="meal-own-ingredients" hidden>${ingFields}</div>
     </div>`
-    : `
+    : html`
     <div class="form-group">
-      <label class="form-label">${t('meals.ingredientsLabel')}</label>${ingFieldsHtml}
+      <label class="form-label">${t('meals.ingredientsLabel')}</label>${ingFields}
     </div>`;
 
-  return `
-    ${scopeHtml}
-    ${nameHtml + whenHtml}
-    ${cookPickerHtml(isEdit ? meal : null)}
+  // Loeschen links im Dialogfuss (Kanon, R8 H10): am Desktop war eine
+  // Mahlzeit sonst nur ueber den Papierkorb der Karte loeschbar. Es geht
+  // denselben Weg wie dort (`deleteMeal`: Serienabfrage, Rueckgaengig).
+  return html`
+    ${scope}
+    ${name}${when}
+    ${cookPicker(isEdit ? meal : null)}
 
-    ${ingredientsHtml}
+    ${ingredients}
 
-    ${advancedSection(advancedFieldsHtml, { open: advancedOpen, hint: t('meals.moreDetailsHint') })}
+    ${advancedSectionTemplate(advancedFields, { open: advancedOpen, hint: t('meals.moreDetailsHint') })}
 
-    ${canTransfer ? `
+    ${canTransfer ? html`
     <div class="shopping-transfer">
       <div class="shopping-transfer__label">
         <i data-lucide="shopping-cart" class="icon-sm" aria-hidden="true"></i>
         ${t('meals.transferLabel')}
       </div>
-      ${state.lists.length ? `
+      ${state.lists.length ? html`
       <select class="shopping-transfer__select" id="transfer-list-select">${listOpts}</select>
       <button class="btn btn--secondary shopping-transfer__btn" id="transfer-btn" type="button">
         ${t('meals.transferNow')}
@@ -308,14 +316,11 @@ export function buildModalContent({ mode, date, mealType, meal, recipeId = null 
       // schlechteste der vier Formen dieses Zustands, weil es bedienbar aussieht
       // (Audit 2026-07-30, P1-A). Der Platzhalter wird beim Verdrahten aus dem
       // geteilten Baustein gefüllt.
-      : '<div id="transfer-missing" class="shopping-transfer__missing"></div>'}
-    </div>` : ''}
+      : html`<div id="transfer-missing" class="shopping-transfer__missing"></div>`}
+    </div>` : nothing}
 
-    ${/* Loeschen links im Dialogfuss (Kanon, R8 H10): am Desktop war eine
-        * Mahlzeit sonst nur ueber den Papierkorb der Karte loeschbar. Es geht
-        * denselben Weg wie dort (`deleteMeal`: Serienabfrage, Rueckgaengig). */ ''}
     <div class="modal-panel__footer modal-panel__footer--plain">
-      ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="modal-delete" data-delete-name="${esc(meal.title)}"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}</button>` : ''}
+      ${isEdit ? html`<button type="button" class="btn btn--danger-outline" id="modal-delete" data-delete-name="${meal.title}"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
       <button class="btn btn--secondary" id="modal-cancel">${t('common.cancel')}</button>
       <button class="btn btn--primary" id="modal-save">${isEdit ? t('common.save') : t('common.add')}</button>
     </div>`;

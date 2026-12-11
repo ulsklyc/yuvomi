@@ -21,7 +21,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { litDocument, markupOf, nodesMarkup, mountedMarkup } from './lit-markup.js';
+
+/** The meal dialog body as markup (mealFormMarkup returns a template). */
+/**
+ * @param {any} page the page's `__test` surface
+ * @param {any} opts the options of openMealModal()
+ * @returns {any} markup; loose like the surface it reads
+ */
+const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -126,7 +134,7 @@ async function modalMitschnitt(fn) {
   const geoeffnet = [];
   const zuvor = globalThis.__openModal;
   const zuvorDetail = globalThis.__openDetailView;
-  globalThis.__openModal = (opts) => { geoeffnet.push(opts); };
+  globalThis.__openModal = (opts) => { geoeffnet.push({ ...opts, content: mountedMarkup(opts) }); };
   // Die Leseansicht der Mahlzeit ist seit R24 (E1) ein Leseblatt
   // (openDetailView); ihr Inhalt steht im ersten Abschnitt.
   globalThis.__openDetailView = (opts) => {
@@ -135,10 +143,11 @@ async function modalMitschnitt(fn) {
   // Das Leseblatt zeichnet seinen Abschnitt mit lit (dialogs/meal-read.ts): ein neues Element
   // nimmt die Knoten aus dem Dokument von lit-html an und haelt ihr Markup.
   const erzeuge = globalThis.document.createElement;
-  globalThis.document.createElement = (tag) => {
+  globalThis.document.createElement = /** @param {string} tag */ (tag) => {
+    /** @type {any} */
     const el = erzeuge.call(globalThis.document, tag);
     Object.assign(el, { ownerDocument: litDocument });
-    el.replaceChildren = (...nodes) => {
+    el.replaceChildren = (/** @type {any[]} */ ...nodes) => {
       el.childNodes = [];
       el.insertAdjacentHTML('beforeend', nodesMarkup(nodes));
     };
@@ -483,12 +492,12 @@ test('die Mitgliederliste kommt aus /family/members - auch bei `read`, wo sie da
 /** Die Optionen einer gerenderten Auswahl: [{ value, checked, name }]. */
 function optionen(html) {
   const widget = abschnitt(html, 'data-ms-name="meal_cook"', 'id="ingredient-list"');
-  return [...widget.matchAll(/<input type="checkbox" class="user-ms__checkbox([^"]*)" value="([^"]*)"([^>]*)>[\s\S]*?<span class="user-ms__name">([^<]*)<\/span>/g)]
-    .map((m) => ({ value: m[2], checked: /\bchecked\b/.test(m[3]), name: m[4], none: m[1].includes('user-ms__none') }));
+  return [...widget.matchAll(/<input type="checkbox" class="user-ms__checkbox([^"]*)" value(?:="([^"]*)")?([^>]*)>[\s\S]*?<span class="user-ms__name">([^<]*)<\/span>/g)]
+    .map((m) => ({ value: m[2] ?? '', checked: /\bchecked\b/.test(m[3]), name: m[4], none: m[1].includes('user-ms__none') }));
 }
 
 test('Dialog: die Koch-Auswahl ist die Personenauswahl - Mitglieder plus "Niemand", der gespeicherte Koch gewaehlt', async () => {
-  const bauen = (opts) => withAccess(SCHREIBEN, () => mitPlan({}, () => meals.buildModalContent(opts)));
+  const bauen = (opts) => withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, opts)));
 
   const neu = await bauen({ mode: 'create', date: '2026-10-07', mealType: 'lunch' });
   assert.match(neu, /<label class="label">meals\.cookLabel<\/label>/, 'mit eigener Beschriftung');
@@ -507,12 +516,12 @@ test('Dialog: die Koch-Auswahl ist die Personenauswahl - Mitglieder plus "Nieman
 
 test('Dialog: ein gespeicherter Koch, der kein Mitglied (mehr) ist, steht in der Auswahl - sonst naehme das Speichern ihn still heraus', async () => {
   const meal = mitBen({ cook_user_id: 7, cook_name: 'Clara', cook_color: '#5856D6' });
-  const html = await withAccess(SCHREIBEN, () => mitPlan({}, () => meals.buildModalContent({ mode: 'edit', date: meal.date, mealType: 'lunch', meal })));
+  const html = await withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, { mode: 'edit', date: meal.date, mealType: 'lunch', meal })));
   assert.deepEqual(optionen(html).map((o) => [o.name, o.checked]), [
     ['userMultiSelect.nobody', false], ['Anna', false], ['Ben', false], ['Clara', true],
   ]);
   // Neu angeboten wird sie nicht: an einer anderen Mahlzeit fehlt sie.
-  const andere = await withAccess(SCHREIBEN, () => mitPlan({}, () => meals.buildModalContent({ mode: 'edit', date: meal.date, mealType: 'lunch', meal: mahlzeit() })));
+  const andere = await withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, { mode: 'edit', date: meal.date, mealType: 'lunch', meal: mahlzeit() })));
   assert.deepEqual(optionen(andere).map((o) => o.name), ['userMultiSelect.nobody', 'Anna', 'Ben']);
 });
 
@@ -521,18 +530,19 @@ test('Dialog: ein gespeicherter Koch, der kein Mitglied (mehr) ist, steht in der
 // Einstellungen". Der Umfang entscheidet, was Speichern tut - er steht oben.
 // Die Zutaten sind beim Bearbeiten eingeklappt und nennen ihre Zahl.
 async function dialogMitAbschnitten(opts) {
+  // Der Dialog zeichnet "Weitere Einstellungen" mit dem Zwilling
+  // advancedSectionTemplate (dialogs/form-parts.ts): jeder Aufklapper wird im
+  // gezeichneten Markup durch eine Marke ersetzt, sein Rumpf und `open` gehen
+  // in die Liste - wie vorher ueber den Stub von advancedSection().
   const abschnitte = [];
-  const vorher = globalThis.__advancedSection;
-  globalThis.__advancedSection = (inner, options) => {
-    abschnitte.push({ inner, options });
-    return `<!--abschnitt-${abschnitte.length - 1}-->`;
-  };
-  try {
-    const html = await withAccess(SCHREIBEN, () => mitPlan({}, () => meals.buildModalContent(opts)));
-    return { html, abschnitte };
-  } finally {
-    if (vorher === undefined) delete globalThis.__advancedSection; else globalThis.__advancedSection = vorher;
-  }
+  const gezeichnet = await withAccess(SCHREIBEN, () => mitPlan({}, () => modalMarkup(meals, opts)));
+  const html = gezeichnet.replace(/<details class="form-advanced"( open)?>[\s\S]*?<div class="form-advanced__body">([\s\S]*?)<\/div><\/details>/g,
+    /** @param {string} _ @param {string | undefined} offen @param {string} inner */
+    (_, offen, inner) => {
+      abschnitte.push({ inner, options: { open: Boolean(offen) } });
+      return `<!--abschnitt-${abschnitte.length - 1}-->`;
+    });
+  return { html, abschnitte };
 }
 
 test('Dialog einer Serie: der Umfang steht als Erstes im Dialog, nicht hinter "Weitere Einstellungen"', async () => {
@@ -574,7 +584,8 @@ test('Dialog: die Zutaten einer Mahlzeit stehen beim Bearbeiten als Leseliste mi
   assert.match(html, /id="meal-recipe-ingredients-label">meals\.ingredientsLabel</, 'eigene Zutaten heissen "Zutaten", nicht "aus dem Rezept"');
   assert.match(html, /id="meal-recipe-ingredients-edit"/, '"Anpassen" fuehrt in die Zeilen');
   assert.equal((html.match(/<li>/g) ?? []).length, 3, 'jede Zutat eine Zeile der Leseliste');
-  assert.match(html, /<span class="meal-recipe-ingredients__qty">200 g<\/span> Zutat 1/, 'die Menge vorn');
+  // Leerraum zwischen Tags faellt in markupOf() weg (test/lit-markup.js).
+  assert.match(html, /<span class="meal-recipe-ingredients__qty">200 g<\/span>\s*Zutat 1/, 'die Menge vorn');
   assert.match(html, /<div id="meal-own-ingredients" hidden>[\s\S]*id="ingredient-list"/, 'die Zeilen stehen verborgen darunter');
   assert.equal((html.match(/class="ingredient-row/g) ?? []).length, 3, 'und tragen alle drei - Speichern liest sie');
 
@@ -590,7 +601,7 @@ test('Dialog: die Zutaten einer Mahlzeit stehen beim Bearbeiten als Leseliste mi
 
 test('Dialog im Solo-Haushalt: die Auswahl ist verborgen, nicht entfernt', async () => {
   const feld = (html) => html.match(/<div class="form-group meal-modal__cook"([^>]*)>/)?.[1];
-  const bauen = (members, meal = null) => withAccess(SCHREIBEN, () => mitPlan({ members }, () => meals.buildModalContent(
+  const bauen = (members, meal = null) => withAccess(SCHREIBEN, () => mitPlan({ members }, () => modalMarkup(meals, 
     meal ? { mode: 'edit', date: meal.date, mealType: 'lunch', meal } : { mode: 'create', date: '2026-10-07', mealType: 'lunch' },
   )));
   try {
@@ -832,17 +843,18 @@ test('Stylesheets: die Koch-Zeichen schrumpfen nicht, und der Avatar der Kachel 
  *
  * Der Loader stubt modal.js fuer die Seite; hier haengt ueber seinen Haken die
  * ECHTE Funktion, und gefragt wird der echte isFormDirty(). Die Felder der
- * Attrappe entstehen aus dem ECHTEN Markup (Dialoginhalt und cookPickerHtml()
+ * Attrappe entstehen aus dem ECHTEN Markup (Dialoginhalt und cookPicker()
  * ueber die echte Personenauswahl), und die Antwort auf `/family/members`
  * kommt, wann der Test es sagt. */
 const echtesModal = await import('../public/components/modal.js');
 
 /** Die Koch-Checkboxen eines Markups als Felder, wie der Waechter sie liest. */
 function kochFelder(html) {
-  return [...String(html).matchAll(/<input type="checkbox" class="([^"]*)" value="([^"]*)"([^>]*)>/g)]
+  // Ein leeres value schreibt der Serialisierer von lit-markup.js als blosses `value`.
+  return [...String(html).matchAll(/<input type="checkbox" class="([^"]*)" value(?:="([^"]*)")?([^>]*)>/g)]
     .filter((m) => /data-ms-input="meal_cook"/.test(m[3]))
     .map((m) => ({
-      type: 'checkbox', name: '', id: '', value: m[2], checked: /(^|\s)checked(\s|$)/.test(m[3]),
+      type: 'checkbox', name: '', id: '', value: m[2] ?? '', checked: /(^|\s)checked(\s|$)/.test(m[3]),
       classList: { contains: (name) => m[1].split(/\s+/).includes(name) },
     }));
 }
@@ -862,10 +874,13 @@ function dialogAttrappe(content) {
   const zutaten = [];
   let koch = kochFelder(content);
   let nachgereicht = null;
+  // Die neue Auswahl zeichnet cookPicker() mit lit hinter die alte
+  // (draw(old, ..., 'afterend') = old.after()); ihre Knoten kommen aus dem
+  // Dokument von lit-html und werden hier als Markup gelesen.
   const auswahl = {
-    insertAdjacentHTML(position, html) {
-      assert.equal(position, 'afterend');
-      nachgereicht = kochFelder(html);
+    ownerDocument: litDocument,
+    after(/** @type {any[]} */ ...nodes) {
+      nachgereicht = kochFelder(nodesMarkup(nodes));
     },
     remove() { koch = nachgereicht; },
   };

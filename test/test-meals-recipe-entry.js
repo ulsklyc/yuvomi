@@ -22,6 +22,15 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mountedMarkup, markupOf } from './lit-markup.js';
+
+/** The meal dialog body as markup (mealFormMarkup returns a template). */
+/**
+ * @param {any} page the page's `__test` surface
+ * @param {any} opts the options of openMealModal()
+ * @returns {any} markup; loose like the surface it reads
+ */
+const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 
 // ---------------------------------------------------------------------------
 // Attrappen
@@ -186,7 +195,7 @@ test('Spalte: Klick auf den Knopf oeffnet "Mahlzeit hinzufuegen" mit gesetztem R
   meals.setContainerForTest({ querySelector: (sel) => (sel === '#recipe-sidebar' ? sidebar : null) });
   let opened = null;
   const zuvor = globalThis.__openModal;
-  globalThis.__openModal = (opts) => { opened = opts; };
+  globalThis.__openModal = (opts) => { opened = { ...opts, content: mountedMarkup(opts) }; };
   try {
     delete sidebar.dataset.eventsWired;
     meals.wireRecipeSidebar();
@@ -232,7 +241,7 @@ test('Autocomplete: gespeicherte Rezepte stehen vor der Historie, ohne Doppelung
 });
 
 test('Autocomplete: das Namensfeld ist eine ARIA-1.2-Combobox', () => {
-  const html = meals.buildModalContent({ mode: 'create', date: '2026-09-30', mealType: 'dinner', fromSlot: true });
+  const html = modalMarkup(meals, { mode: 'create', date: '2026-09-30', mealType: 'dinner', fromSlot: true });
   const input = html.match(/<input[^>]*id="modal-title"[^>]*>/)?.[0] ?? '';
   assert.match(input, /role="combobox"/);
   assert.match(input, /aria-autocomplete="list"/);
@@ -253,7 +262,7 @@ test('Autocomplete: Rezepttreffer per Tastatur waehlen setzt Rezept, Zutaten und
   const zuvorModal = globalThis.__openModal;
   const zuvorApi = globalThis.__apiStub;
   let opened = null;
-  globalThis.__openModal = (opts) => { opened = opts; };
+  globalThis.__openModal = (opts) => { opened = { ...opts, content: mountedMarkup(opts) }; };
   globalThis.__apiStub = { get: async () => ({ data: [{ title: 'Pita mit Falafel' }] }) };
   try {
     meals.openMealModal({ mode: 'create', date: '2026-09-30', mealType: 'dinner', fromSlot: true });
