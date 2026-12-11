@@ -1108,30 +1108,3 @@ test('#1746 Eine pausierte Serie nennt keinen Fehlschlag: sie wird nicht neu ver
   });
 });
 
-// --------------------------------------------------------------------------
-// Der Aufklapper als Template (Phase 4, Schritt 2c)
-// --------------------------------------------------------------------------
-// Ausgabe- und Serien-Dialog zeichnen "Weitere Angaben" mit
-// advancedSectionTemplate() (dialogs/split-form.ts), dem Zwilling von
-// advancedSection() aus components/modal.js. Diese Probe haelt die beiden
-// Schreibweisen gleich - jede Variante gegen das echte Original, nicht gegen
-// den Stub des Testladers (globalThis.__advancedSection).
-test('2c: advancedSectionTemplate der Aufteilung zeichnet dasselbe wie advancedSection (components/modal.js)', async () => {
-  const { advancedSection } = await import('../public/components/modal.js');
-  const { advancedSectionTemplate } = await import('../public/pages/split-expenses/dialogs/split-form.ts');
-  const { parseHtml } = await import('./fake-dom.js');
-  // Leerraum am Rand eines Textes zeigt der Browser nicht (Block-Elemente); er faellt hier weg.
-  const norm = (/** @type {string} */ markup) => parseHtml(`<div>${markup}</div>`).children[0].innerHTML.replace(/>\s+/g, '>').replace(/\s+</g, '<');
-  const faelle = /** @type {Array<[string, { label?: string, open?: boolean, hint?: string }]>} */ ([
-    ['ohne Optionen', {}],
-    ['mit Label', { label: 'Details & <mehr>' }],
-    ['offen', { label: 'Details', open: true }],
-    ['mit Hinweis', { label: 'Details', hint: 'Muster "und" Verlauf' }],
-    ['offen mit Hinweis', { open: true, hint: 'Hinweis' }],
-  ]);
-  for (const [fall, optionen] of faelle) {
-    const original = norm(advancedSection('Inhalt', optionen));
-    assert.match(original, /form-advanced/, `${fall}: das Original ist gezeichnet`);
-    assert.equal(norm(markupOf(advancedSectionTemplate('Inhalt', optionen))), original, fall);
-  }
-});

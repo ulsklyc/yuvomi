@@ -340,27 +340,3 @@ export function rejectSplitAmounts(form: HTMLElement, currency: string, { origin
   }
   return false;
 }
-
-/**
- * Das Aufklappelement "Weitere Angaben" als lit-html-Template: dasselbe Markup
- * wie `advancedSection()` (components/modal.js), dessen Inhalt ein String sein
- * muss. modal.js bleibt ohne lit-html (es liegt im Kern-Bundle); die Gleichheit
- * der beiden haelt test:split-recurring-ui fest. Zwilling von
- * `advancedSectionTemplate` der Gesundheit (health/ui-parts.ts).
- */
-export function advancedSectionTemplate(inner: unknown, { label, open = false, hint = '' }: { label?: string; open?: boolean; hint?: string } = {}): Markup {
-  const text = label ?? t('modal.moreDetails');
-  const labelPart = hint
-    ? html`<span class="form-advanced__label"><span>${text}</span><span class="form-advanced__hint">${hint}</span></span>`
-    : html`<span>${text}</span>`;
-  return html`
-    <details class="form-advanced" ?open=${open}>
-      <summary class="form-advanced__summary">
-        ${labelPart}
-        <i data-lucide="chevron-down" class="form-advanced__chevron" aria-hidden="true"></i>
-      </summary>
-      <div class="form-advanced__body">
-        ${inner}
-      </div>
-    </details>`;
-}

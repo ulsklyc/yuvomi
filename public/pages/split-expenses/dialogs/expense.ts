@@ -22,7 +22,8 @@ import { state, splitHooks } from '../state.ts';
 import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, money, readOnly } from '../common.ts';
 import { defaultSplitValues, deriveSplitValues } from '../split-values.ts';
 import { loadGroupData, pendingExpenseDeletes, refreshDashboard } from '../data.ts';
-import { advancedSectionTemplate, collectSplitPayload, decimalString, editedExpenses, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireSplitFields } from './split-form.ts';
+import { collectSplitPayload, decimalString, editedExpenses, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, shareBasis, wireSplitFields } from './split-form.ts';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { openGroupModal } from './group.ts';
 import type { ExpenseDraft, SplitExpense, SplitPrefill } from '../types.ts';
 
@@ -153,7 +154,7 @@ export function openExpenseModal(expense: SplitExpense | ExpenseDraft | null = n
         </div>
         ${groupMemberCheckboxes(selectedIds, splitValues)}
         <p class="form-hint" id="split-method-hint">${t(`splitExpenses.splitHint.${method}`)}</p>
-        ${advancedSectionTemplate(html`
+        ${advancedSectionMarkup(html`
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${expense?.description || ''}></textarea></label>
         ${foreign(renderDocumentAttachField({
           attachments: isEdit ? (expense!.attachments || []) : [],

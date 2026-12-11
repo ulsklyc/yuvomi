@@ -18,7 +18,8 @@ import { categoryLabel, categoryOptions, collapseSplitRow, dialogBody, isArchive
 import { defaultSplitValues } from '../split-values.ts';
 import { frequencyLabel, mayActOnRecurring, recurringSplitValues, recurringStateIcon, recurringStateText } from '../recurring-model.ts';
 import { loadGroupData } from '../data.ts';
-import { advancedSectionTemplate, collectSplitPayload, decimalString, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, wireSplitFields } from './split-form.ts';
+import { collectSplitPayload, decimalString, groupMemberCheckboxes, memberOptions, rejectSplitAmounts, reportSplitProblem, wireSplitFields } from './split-form.ts';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { recurringPastDateChoice } from './recurring-missed.ts';
 import type { RecurringForm, SplitRecurring } from '../types.ts';
 
@@ -128,7 +129,7 @@ export function openRecurringModal(recurring: SplitRecurring | null = null) {
         </select></label>
         ${groupMemberCheckboxes(selectedIds, splitValues)}
         <p class="form-hint" id="split-method-hint">${t(`splitExpenses.splitHint.${method}`)}</p>
-        ${advancedSectionTemplate(html`
+        ${advancedSectionMarkup(html`
         <label class="form-field"><span class="form-label">${t('splitExpenses.notes')}</span><textarea class="form-input" name="description" rows="3" maxlength="5000" .defaultValue=${recurring?.description || ''}></textarea></label>`, {
           hint: t('splitExpenses.notes'),
           open: Boolean(recurring?.description),
