@@ -700,6 +700,15 @@ function renderTaskCard(task, opts = {}) {
             ${renderLockedBadge(task)}
             ${renderVisibilityBadge(task.visibility)}
             ${showCategory && task.category !== FALLBACK_CATEGORY ? `<span class="due-date task-card__category">${esc(catLabel(task.category))}</span>` : ''}
+            ${/* DER NAME BRAUCHT SEINE ROLLE (Review zu #2451): nackt gelesen
+                  stand hier ein Personenname in einer Zeile, in der sonst die
+                  Zustaende der Aufgabe stehen - er las sich als die
+                  ZUGEWIESENE Person. Das Zeichen und das Etikett sind dieselben,
+                  die die Detailansicht fuer `created_by` fuehrt
+                  (components/task-detail.js: `user-pen` + tasks.createdByLabel),
+                  also kostet die Rolle hier ein Symbol statt ~70px Text in der
+                  engen Metazeile - die Vorlesehilfe hoert das Etikett ganz. */''}
+            ${state.showCreator && task.created_by_name && !isSoloHousehold() ? `<span class="due-date task-card__creator"><i data-lucide="user-pen" class="icon-sm" aria-hidden="true"></i><span class="sr-only">${esc(t('tasks.createdByLabel'))} </span>${esc(task.created_by_name)}</span>` : ''}
             ${renderTagBadges(task.tags, ROW_TAG_BADGES_VISIBLE, task.priority)}
           </div>
         </div>
@@ -1638,7 +1647,10 @@ ${reminderTucked ? `<div class="task-form__tucked">${reminderHtml}</div>` : ''}`
  * einen dritten Zustand mit leerem Status, der auch Erledigtes zeigt.
  */
 const DEFAULT_STATUS_FILTER = Object.freeze(['open']);
-const defaultFilters = () => ({ status: [...DEFAULT_STATUS_FILTER], priority: [], assigned_to: [], category: [], tags: [] });
+const defaultFilters = () => ({
+  status: [...DEFAULT_STATUS_FILTER], priority: [], assigned_to: [], category: [], tags: [],
+  creator: /** @type {number|null} */ (null),
+});
 
 let state = {
   tasks:           [],
@@ -1691,6 +1703,7 @@ let state = {
   history:         { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null },
   showFuture:      false,
   subtasksExpandedByDefault: false,
+  showCreator:     false,
   // Persönliche Standard-Erinnerungsliste für neue Aufgaben (#695), leer = nur
   // lokal. Wird beim Öffnen des Dialogs als Vorauswahl gesetzt.
   defaultSyncTarget: '',
@@ -1805,9 +1818,13 @@ function writeDueTodayToUrl(on) {
  */
 function filteredTasks() {
   const q = state.searchQuery.trim().toLowerCase();
-  const base = state.dueToday
+  let base = state.dueToday
     ? state.tasks.filter((task) => isDueByToday(task))
     : state.tasks;
+  const creator = activeCreatorFilter();
+  if (creator) {
+    base = base.filter((task) => task.created_by === creator);
+  }
   if (!q) return base;
   return base.filter((task) =>
     (task.title       || '').toLowerCase().includes(q) ||
@@ -4431,7 +4448,19 @@ function activeFilterCount() {
     + state.filters.category.length
     + state.filters.tags.length
     + (state.showFuture ? 1 : 0)
-    + (state.dueToday ? 1 : 0);
+    + (state.dueToday ? 1 : 0)
+    + (activeCreatorFilter() ? 1 : 0);
+}
+
+/**
+ * Der Ersteller-Filter, so weit er WIRKT (#2451): nur bei eingeschalteter
+ * Einstellung. Sonst steht keine Ersteller-Gruppe im Blatt - ein Filter, der
+ * vor dem Ausschalten gesetzt wurde, engte die Liste sonst unsichtbar ein,
+ * ohne "Alle"-Chip als Weg zurueck.
+ * @returns {number | null}
+ */
+function activeCreatorFilter() {
+  return state.showCreator ? state.filters.creator : null;
 }
 
 /**
@@ -4555,6 +4584,12 @@ function filterSheetGroups() {
     });
     f.category.forEach((v) => parts.push(catLabel(v)));
     parts.push(...f.tags);
+    if (f.creator) {
+      const u = /** @type {{id: number, display_name: string}|undefined} */ (
+        state.users.find((/** @type {{id: number, display_name: string}} */ user) => user.id === f.creator)
+      );
+      if (u) parts.push(u.display_name);
+    }
     return parts.length ? { set: f, label: parts.join(' · ') } : null;
   }).filter(Boolean);
   if (recent.length) {
@@ -4590,6 +4625,46 @@ function filterSheetGroups() {
         filter: 'assigned_to', label: t('tasks.filterGroupPerson'), people: state.users,
         isActive: (u) => hasFilter('assigned_to', String(u.id)),
       }) });
+    // Ersteller-Filter (#2451): gleicher Baustein wie bei den Notizen, aber
+    // nur wenn die Einstellung an ist (Review: "mit der Einstellung aus
+    // aendert sich nichts") und mehrere verschiedene Ersteller in der
+    // geladenen Liste stehen.
+    if (state.showCreator) {
+      /** @typedef {{ id: number, display_name: string, avatar_color?: string }} CreatorChip */
+      /** @type {Map<number, CreatorChip>} */
+      const creatorMap = new Map();
+      const loaded = /** @type {Array<{ created_by?: number, created_by_name?: string, created_by_color?: string }>} */ (state.tasks);
+      for (const task of loaded) {
+        if (task.created_by && task.created_by_name && !creatorMap.has(task.created_by)) {
+          creatorMap.set(task.created_by, { id: task.created_by, display_name: task.created_by_name, avatar_color: task.created_by_color });
+        }
+      }
+      // DER FILTER DARF SICH NICHT SELBST VERSTECKEN (Review zu #2451). Die
+      // Gruppe stand nur bei >= 2 Erstellern in der GELADENEN Liste. Sobald der
+      // Filter griff, blieb dort genau einer uebrig: die Gruppe verschwand, der
+      // Filter aber nicht - und mit der Gruppe ging der "Alle"-Chip, also der
+      // einzige Weg zurueck. Ist der Filter gesetzt, steht die Gruppe deshalb
+      // immer.
+      if (state.filters.creator && !creatorMap.has(state.filters.creator)) {
+        // Der gefilterte Ersteller steht vielleicht in keiner geladenen Aufgabe
+        // mehr (ein anderer Filter greift, oder die Seite endet vorher): dann
+        // holt ihn die Mitgliederliste. Findet auch die ihn nicht (geloeschtes
+        // Mitglied), bleibt die Gruppe trotzdem stehen - ihr "Alle"-Chip ist der
+        // Weg zurueck, und dafuer braucht es keinen Namen.
+        const members = /** @type {CreatorChip[]} */ (state.users ?? []);
+        const u = members.find((x) => x.id === state.filters.creator);
+        if (u) creatorMap.set(u.id, { id: u.id, display_name: u.display_name, avatar_color: u.avatar_color });
+      }
+      if (creatorMap.size >= 2 || state.filters.creator) {
+        groups.push({ heading: t('tasks.filterCreatorLabel'),
+          html: personChipsHtml({
+            filter: 'creator', label: t('tasks.filterCreatorLabel'),
+            people: [...creatorMap.values()],
+            isActive: (u) => state.filters.creator === u.id,
+            all: { label: t('common.all'), active: !state.filters.creator },
+          }) });
+      }
+    }
   }
   // KATEGORIE UND TAG SIND EINGEKLAPPT, SOLANGE NICHTS GEWAEHLT IST (Critique
   // 2026-10-05, R16). Das Blatt mass 35 Bedienelemente und 1084px in 591px;
@@ -4641,9 +4716,15 @@ function filterSheetGroups() {
 function syncFilterSheet(panel) {
   if (!panel?.isConnected) return;
   panel.querySelectorAll('[data-filter]').forEach((chip) => {
-    const on = chip.dataset.filter === 'tag'
-      ? hasTagFilter(chip.dataset.value)
-      : hasFilter(chip.dataset.filter, chip.dataset.value);
+    let on;
+    if (chip.dataset.filter === 'tag') {
+      on = hasTagFilter(chip.dataset.value);
+    } else if (chip.dataset.filter === 'creator') {
+      const val = chip.dataset.value;
+      on = val ? state.filters.creator === Number(val) : !state.filters.creator;
+    } else {
+      on = hasFilter(chip.dataset.filter, chip.dataset.value);
+    }
     chip.classList.toggle('filter-chip--active', on);
     chip.setAttribute('aria-pressed', String(on));
     // WAS WIRKT, STEHT OFFEN - auch wenn es NACH dem Oeffnen des Blatts gesetzt
@@ -4793,6 +4874,8 @@ async function onFilterSheetClick(e, container) {
     try {
       state.filters = normalizeFilterSet(JSON.parse(recent.dataset.recentFilter));
     } catch { return; }
+    // Einstellung aus: kein Ersteller-Filter, den das Blatt nicht zeigt (#2451).
+    if (!state.showCreator) state.filters.creator = null;
     renderFilters(container);
     await loadTasks(container);
     return;
@@ -4801,6 +4884,13 @@ async function onFilterSheetClick(e, container) {
   if (!chip) return;
   if (chip.dataset.filter === 'tag') {
     await toggleTagFilter(chip.dataset.value, container);
+    return;
+  }
+  if (chip.dataset.filter === 'creator') {
+    const val = chip.dataset.value;
+    state.filters.creator = val ? Number(val) : null;
+    renderFilters(container);
+    renderTaskList(container);
     return;
   }
   await toggleValueFilter(chip.dataset.filter, chip.dataset.value, container);
@@ -4933,6 +5023,7 @@ async function toggleTagFilter(tag, container) {
  * die niemand mehr absichtlich gesetzt hat.
  */
 function normalizeFilterSet(f = {}) {
+  const { creator } = /** @type {{ creator?: number | string | null }} */ (f);
   const asList = (value) => (Array.isArray(value) ? value : (value ? [value] : [])).filter(Boolean).map(String);
   return {
     status:      asList(f.status),
@@ -4940,6 +5031,7 @@ function normalizeFilterSet(f = {}) {
     assigned_to: asList(f.assigned_to),
     category:    asList(f.category),
     tags:        asList(Array.isArray(f.tags) ? f.tags : (f.tag ? [f.tag] : [])),
+    creator:     creator ? Number(creator) : null,
   };
 }
 
@@ -4997,7 +5089,12 @@ function storedRecentFilters() {
  * dieser Datei, sie koennen nicht veralten.
  */
 function getRecentFilters() {
-  const sets = storedRecentFilters();
+  // Ersteller nur bei eingeschalteter Einstellung (#2451): sonst nennte der
+  // Chip ihn und setzte einen Filter, den keine Gruppe im Blatt zeigt. Lesend
+  // wie der Rest hier - der Speicher behaelt ihn fuer das Wiedereinschalten.
+  const sets = state.showCreator
+    ? storedRecentFilters()
+    : storedRecentFilters().map((f) => ({ ...f, creator: null }));
   // Nach einem Ladefehler stehen `users`, `categories` und `allTags` auf `[]`
   // (siehe den catch-Zweig in render()). „Leer" hiesse dann „gibt es nicht",
   // und ein Serverfehler naehme dem Nutzer seine gemerkten Filter weg - genau
@@ -5026,11 +5123,15 @@ function getRecentFilters() {
       // Tag-Vergleich kleingeschrieben, wie ueberall sonst in dieser Datei
       // (`hasTagFilter`): der Server behaelt die Schreibweise des Anlegens.
       tags:        knownTags ? f.tags.filter((tag) => knownTags.has(String(tag).toLowerCase())) : f.tags,
+      // Ersteller ist ein Haushaltsmitglied wie "zugewiesen an" - dieselbe
+      // `knownUsers`-Pruefung, sonst brachte ein geloeschtes Mitglied einen
+      // Filter zurueck, den niemand mehr aufloesen kann (Review zu #2451).
+      creator:     knownUsers && f.creator != null && !knownUsers.has(String(f.creator)) ? null : f.creator,
     }))
     // Ein Set, von dem nichts uebrig bleibt, ist kein Chip mehr. Es bliebe
     // sonst als leere Pille stehen und setzte beim Klick alle Filter zurueck.
     .filter((f) => f.status.length || f.priority.length || f.assigned_to.length
-      || f.category.length || f.tags.length);
+      || f.category.length || f.tags.length || f.creator);
 
   // Und was nach dem Beschneiden gleich AUSSIEHT, ist auch gleich: „Offen +
   // Garten" faellt mit „Offen" zusammen, sobald es Garten nicht mehr gibt.
@@ -5085,12 +5186,15 @@ function recentFilterKey(f) {
   // eigenen Trenner tragen. Der Schluessel wird bei jedem Aufruf neu gerechnet
   // und nirgends gespeichert - die geaenderte Form braucht keine Migration.
   const axis = (values) => [...values].map((v) => String(v).toLowerCase()).sort();
-  return JSON.stringify([f.status, f.priority, f.assigned_to, f.category, f.tags].map(axis));
+  // Ersteller ist eine Achse mit einem Wert statt mehreren (#2451) - kein
+  // `axis()` noetig, aber mit in der Struktur, sonst faellt "Offen + von Max"
+  // mit "Offen" zusammen.
+  return JSON.stringify([...[f.status, f.priority, f.assigned_to, f.category, f.tags].map(axis), f.creator ?? null]);
 }
 
 function saveRecentFilter(filters) {
   const set = normalizeFilterSet(filters);
-  if (!set.status.length && !set.priority.length && !set.assigned_to.length && !set.category.length && !set.tags.length) return;
+  if (!set.status.length && !set.priority.length && !set.assigned_to.length && !set.category.length && !set.tags.length && !set.creator) return;
   const key = recentFilterKey(set);
   const recent = storedRecentFilters().filter((f) => recentFilterKey(f) !== key);
   recent.unshift(set);
@@ -6345,6 +6449,7 @@ function openTaskView(task, reminder, container, { pane = null } = {}) {
     currentUserId: state.currentUserId,
     isAdmin: state.isAdmin,
     categories: state.categories,
+    showCreator: state.showCreator,
     container,
     // In der Spalte zeigt die Ansicht ihre eigene Aenderung (Teilaufgabe,
     // Kommentar) schon selbst - die Liste zieht nach, ohne das Detail neu zu
@@ -6871,6 +6976,7 @@ export async function openTaskById(taskId, { user = null, container = null, onCh
     currentUserId: state.currentUserId,
     isAdmin: state.isAdmin,
     categories: state.categories,
+    showCreator: state.showCreator,
     container,
     onChanged,
     edit: !canOfferEdit ? null : {
@@ -7075,6 +7181,7 @@ export async function render(container, { user, signal } = {}) {
     state.allTags = meta.tags ?? [];
     state.defaultPoints = Number(meta.default_points) || 0;
     state.subtasksExpandedByDefault = preferencesData.data?.tasks_subtasks_expanded === true;
+    state.showCreator = preferencesData.data?.tasks_show_creator === true;
     applyNewTaskDefaults(preferencesData.data);
   } catch (err) {
     console.error('[Tasks] Ladefehler:', err);
@@ -7093,6 +7200,7 @@ export async function render(container, { user, signal } = {}) {
     state.metaStale = { users: false, categories: false, tags: false };
     state.defaultPoints = 0;
     state.subtasksExpandedByDefault = false;
+    state.showCreator = false;
     applyNewTaskDefaults(null);
   }
 
