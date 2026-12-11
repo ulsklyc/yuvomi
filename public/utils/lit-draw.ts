@@ -122,6 +122,27 @@ class ForeignSvgMarkup extends Directive {
  */
 export const foreignSvg = directive(ForeignSvgMarkup);
 
+/**
+ * `lazyImage()`'s own gate (#3164): its argument is always meant to be the
+ * `data:image/...` URL an upload produced, never anything a browser would
+ * fetch or run. `safeUrl()` refuses every `data:` scheme outright (right for
+ * an `href`), so this checks the one thing that matters here: the scheme is
+ * `data:` and its media type starts with `image/`. `new URL()` is the WHATWG
+ * parser the browser itself uses, so a disguised value (`\u0000data:...`,
+ * stray whitespace) is read exactly as the browser would read it, the same
+ * reasoning `safeUrl()` documents (utils/safe-url.ts).
+ */
+function isDataImageUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return false;
+  }
+  return parsed.protocol === 'data:' && /^image\//i.test(parsed.pathname);
+}
+
 class LazyImage extends Directive {
   constructor(part: PartInfo) {
     super(part);
@@ -135,7 +156,7 @@ class LazyImage extends Directive {
   override update(part: ChildPart, [src]: [string]) {
     const scope = part.options?.creationScope as Document | undefined;
     const img = (typeof scope?.createElement === 'function' ? scope : document).createElement('img');
-    img.setAttribute('src', src);
+    if (isDataImageUrl(src)) img.setAttribute('src', src);
     img.setAttribute('alt', '');
     img.setAttribute('loading', 'lazy');
     return img;
@@ -145,11 +166,14 @@ class LazyImage extends Directive {
 /**
  * An uploaded picture (avatar, birthday photo, quick-link image) as
  * `<img src alt="" loading="lazy">` in child position. The picture is stored
- * as a `data:` URL, which `safeUrl()` refuses for every URL binding of a
- * template (LIT-URL); for an image it is no script. The node is built the way
- * the quick-links manager builds its face (`faceInner`), with the same
- * attributes the markup strings wrote. The argument is the URL itself, a
- * string, so `sameMarkup` compares it like any other value.
+ * as a `data:image/...` URL, which `safeUrl()` refuses for every URL binding
+ * of a template (LIT-URL); for an image it is no script, but `src` only gets
+ * set when the value really is a `data:image/...` URL (`isDataImageUrl`,
+ * #3164) - anything else (an external URL, `javascript:`, a non-image `data:`
+ * document) draws no `src` at all. The node is built the way the quick-links
+ * manager builds its face (`faceInner`), with the same attributes the markup
+ * strings wrote. The argument is the URL itself, a string, so `sameMarkup`
+ * compares it like any other value.
  */
 export const lazyImage = directive(LazyImage);
 
