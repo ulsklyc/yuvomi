@@ -89,7 +89,7 @@ function recordApi(postAnswer = (_path, body) => ({ data: { archived: body.ids.l
 function fakeContainer() {
   return {
     container: { querySelector: () => null },
-    click: (action) => tasks.runBulkAction(action, { querySelector: () => null }),
+    click: (action) => tasks.runBulkAction(action, /** @type {any} */ ({ querySelector: () => null })),
   };
 }
 
@@ -175,7 +175,7 @@ test('Erledigt-Spalte: schickt genau die gezeigten erledigten Karten, nach der R
   ];
   tasks.state.searchQuery = 'muell';
 
-  await tasks.archiveDoneColumn({ querySelector: () => null });
+  await tasks.archiveDoneColumn(/** @type {any} */ ({ querySelector: () => null }));
 
   assert.deepEqual(asked, ['tasks.kanbanArchiveDoneConfirm']);
   // Nur die erledigte Karte, die die Suche uebrig laesst - nicht die offene,
@@ -188,7 +188,7 @@ test('Erledigt-Spalte: abgebrochene Rueckfrage schickt nichts', async () => {
   globalThis.__confirmModal = async () => false;
   tasks.state.tasks = [{ id: 5, title: 'X', status: 'done', archived_at: null }];
 
-  await tasks.archiveDoneColumn({ querySelector: () => null });
+  await tasks.archiveDoneColumn(/** @type {any} */ ({ querySelector: () => null }));
 
   assert.deepEqual(calls, []);
 });
@@ -224,17 +224,17 @@ test('Pille: ausserhalb des Auswahlmodus leer, darin „Fertig" - und mit Auswah
   try {
     tasks.state.bulkSelectMode = false;
     pillLayer.bar = { stale: true };
-    tasks.updateBulkActionsBar(container);
+    tasks.updateBulkActionsBar(/** @type {any} */ (container));
     assert.equal(pillLayer.bar, null, 'ohne Auswahlmodus raeumt die Pille ab');
 
     tasks.state.bulkSelectMode = true;
-    tasks.updateBulkActionsBar(container);
+    tasks.updateBulkActionsBar(/** @type {any} */ (container));
     assert.deepEqual(pillCapsules().map((c) => c.label), ['tasks.bulkFinish'],
       'leere Auswahl: nur der Ausstieg, keine Kapsel ohne Gegenstand');
 
     tasks.state.selectedTaskIds.add(1);
     tasks.state.selectedTaskIds.add(2);
-    tasks.updateBulkActionsBar(container);
+    tasks.updateBulkActionsBar(/** @type {any} */ (container));
     const caps = pillCapsules();
     assert.deepEqual(caps.map((c) => c.label), ['tasks.bulkMarkDone', 'tasks.bulkDelete', 'tasks.bulkFinish'],
       'drei Kapseln - Ablegen und Tags stehen waehrend der Auswahl im Werkzeugmenue');
@@ -246,7 +246,7 @@ test('Pille: ausserhalb des Auswahlmodus leer, darin „Fertig" - und mit Auswah
     assert.equal(caps[1].aria, 'tasks.bulkDeleteLabel{"count":2}', 'Loeschen nennt, wie viele - als Aussage');
 
     tasks.state.selectedTaskIds.delete(1);
-    tasks.updateBulkActionsBar(container);
+    tasks.updateBulkActionsBar(/** @type {any} */ (container));
     assert.equal(pillCapsules()[0].label, 'tasks.bulkMarkOpen', 'nur Erledigtes gewaehlt: die Statuskapsel oeffnet wieder');
   } finally {
     tasks.state.bulkSelectMode = false;
@@ -324,13 +324,13 @@ test('Auswahlmodus: keine Wischgeste - ein Wisch hakt nicht ab und oeffnet nicht
   const vorher = tasks.state.user;
   tasks.state.user = { id: 2 };
   try {
-    const normal = tasks.wireSwipeGestures(container);
+    const normal = tasks.wireSwipeGestures(/** @type {any} */ (container));
     assert.ok(normal.leading && normal.trailing, 'Gegenprobe: ausserhalb der Auswahl beide Seiten');
     assert.ok(hoerer.includes('touchend'), 'Gegenprobe: die Zeile ist verdrahtet');
 
     hoerer.length = 0;
     tasks.state.bulkSelectMode = true;
-    const auswahl = tasks.wireSwipeGestures(container);
+    const auswahl = tasks.wireSwipeGestures(/** @type {any} */ (container));
     assert.equal(auswahl.leading, null, 'kein Abhaken per Wisch in der Auswahl');
     assert.equal(auswahl.trailing, null, 'kein Oeffnen per Wisch in der Auswahl');
     assert.deepEqual(hoerer, [], 'die Zeile bekommt gar keine Beruehrungs-Hoerer');

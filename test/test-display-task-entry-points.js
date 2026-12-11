@@ -100,11 +100,11 @@ test('am Display faellt nur die SCHREIB-Seite der Wischgeste weg, die Lese-Seite
   // Display ueberall sonst darf.
   const liste = () => ({ querySelectorAll: () => [], querySelector: () => null, addEventListener() {} });
 
-  const amDisplay = alsRolle('display', () => tasks.wireSwipeGestures({ querySelector: liste }));
+  const amDisplay = alsRolle('display', () => tasks.wireSwipeGestures(/** @type {any} */ ({ querySelector: liste })));
   assert.equal(amDisplay.leading, null, 'am Display keine Schreib-Seite');
   assert.ok(amDisplay.trailing, 'aber die Lese-Seite bleibt - sie oeffnet nur die Detailansicht');
 
-  const alsMensch = alsRolle(null, () => tasks.wireSwipeGestures({ querySelector: liste }));
+  const alsMensch = alsRolle(null, () => tasks.wireSwipeGestures(/** @type {any} */ ({ querySelector: liste })));
   assert.ok(alsMensch.leading, 'beim Menschen bleiben beide Seiten');
   assert.ok(alsMensch.trailing);
 });

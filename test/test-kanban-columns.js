@@ -170,7 +170,7 @@ test('eine zugeklappte Spalte wird gar nicht erst als Ablegeziel verdrahtet', as
     const { container } = fakeBoard();
     const zurueck = status ? (tasks.toggleKanbanCol(status), () => tasks.toggleKanbanCol(status)) : () => {};
     try {
-      tasks.wireKanbanSortable(container);
+      tasks.wireKanbanSortable(/** @type {any} */ (container));
       // makeSortable ist async; ein Tick reicht, der Stub loest sofort auf.
       await new Promise((r) => setTimeout(r, 0));
       return globalThis.__sortableCalls.map((c) => c.el.dataset.dropZone).sort();

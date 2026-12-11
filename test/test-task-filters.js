@@ -431,7 +431,7 @@ test('ein Chip im Blatt schaltet seinen Wert und bleibt DERSELBE Knoten (Lehre a
   baseState();
   const { chips, container } = mountSheet();
   const high = chips[1];
-  await tasks.onFilterSheetClick({ target: high }, container);
+  await tasks.onFilterSheetClick(/** @type {any} */ ({ target: /** @type {any} */ (high) }), container);
   assert.deepEqual(tasks.state.filters.priority, ['high']);
   assert.equal(high.getAttribute('aria-pressed'), 'true', 'der getippte Knoten traegt den neuen Zustand selbst');
   assert.equal(high.classList.contains('filter-chip--active'), true);
@@ -439,10 +439,10 @@ test('ein Chip im Blatt schaltet seinen Wert und bleibt DERSELBE Knoten (Lehre a
 
   // Tags vergleichen ohne Schreibweise - der Chip heisst „Garten", der Filter „garten".
   tasks.state.filters.tags = ['garten'];
-  tasks.renderFilters(container);
+  tasks.renderFilters(/** @type {any} */ (container));
   assert.equal(chips[2].getAttribute('aria-pressed'), 'true');
 
-  await tasks.onFilterSheetClick({ target: high }, container);
+  await tasks.onFilterSheetClick(/** @type {any} */ ({ target: /** @type {any} */ (high) }), container);
   assert.deepEqual(tasks.state.filters.priority, [], 'ein zweiter Tipp nimmt den Wert wieder heraus');
   assert.equal(high.getAttribute('aria-pressed'), 'false');
 });
@@ -469,7 +469,7 @@ test('ein gemerktes Set klappt die Falte seiner Achse auf - derselbe Knoten, nic
   const recent = new SheetEl({ dataset: {
     recentFilter: JSON.stringify({ status: ['open'], priority: [], assigned_to: [], category: [], tags: ['garten'] }),
   } });
-  await tasks.onFilterSheetClick({ target: recent }, container);
+  await tasks.onFilterSheetClick(/** @type {any} */ ({ target: /** @type {any} */ (recent) }), container);
   assert.deepEqual(tasks.state.filters.tags, ['garten']);
   assert.equal(tagChip.getAttribute('aria-pressed'), 'true');
   assert.equal(tagFold.open, true, 'die Falte mit dem wirkenden Tag steht offen');
@@ -477,7 +477,7 @@ test('ein gemerktes Set klappt die Falte seiner Achse auf - derselbe Knoten, nic
 
   // Faellt die Wahl wieder weg, bleibt die Falte offen: zuklappen naehme dem
   // Chip, auf dem der Fokus steht, den Boden.
-  await tasks.onFilterSheetClick({ target: tagChip }, container);
+  await tasks.onFilterSheetClick(/** @type {any} */ ({ target: /** @type {any} */ (tagChip) }), container);
   assert.deepEqual(tasks.state.filters.tags, []);
   assert.equal(tagFold.open, true);
 });
@@ -485,13 +485,13 @@ test('ein gemerktes Set klappt die Falte seiner Achse auf - derselbe Knoten, nic
 test('die Schalter im Blatt: „Mir zugewiesen" ist die eigene ID in der Personenachse', async () => {
   baseState({ filters: { status: ['open'], priority: [], assigned_to: ['2'], category: [], tags: [] } });
   const { mine, future, container } = mountSheet();
-  await tasks.onFilterSheetChange(mine, container);
+  await tasks.onFilterSheetChange(/** @type {any} */ (mine), /** @type {any} */ (container));
   assert.deepEqual(tasks.state.filters.assigned_to, ['2', '1'],
     'eine schon gewaehlte zweite Person bleibt stehen (#671)');
   assert.equal(mine.checked, true, 'der Schalter wird aus dem Zustand nachgezogen');
 
   future.checked = true;
-  await tasks.onFilterSheetChange(future, container);
+  await tasks.onFilterSheetChange(/** @type {any} */ (future), /** @type {any} */ (container));
   assert.equal(tasks.state.showFuture, true);
   assert.equal(store.get('yuvomi:taskShowFuture'), '1', 'pro Geraet gemerkt wie vorher der Chip');
 });
@@ -503,7 +503,7 @@ test('„Filter zuruecksetzen" stellt den Standard her, keinen dritten Zustand (
   tasks.state.filters.priority = ['high'];
   tasks.state.filters.status = ['done'];
   const { container } = mountSheet();
-  await tasks.resetTaskFilters(container);
+  await tasks.resetTaskFilters(/** @type {any} */ (container));
   assert.deepEqual(tasks.state.filters, { status: ['open'], priority: [], assigned_to: [], category: [], tags: [], creator: null });
   assert.equal(tasks.state.showFuture, false);
   assert.equal(tasks.activeFilterCount(), 0);
@@ -514,7 +514,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
   const byAction = () => Object.fromEntries(tasks.toolsMenuItems().filter((i) => i.action).map((i) => [i.action, i]));
   // R19: der Verlauf ist keine Schalter-Zeile mehr, sondern die dritte Wahl
   // der Ansichtsgruppe (view-history, neben Liste und Kanban).
-  const views = () => Object.fromEntries(tasks.toolsMenuItems().find((i) => i.group)?.items.map((i) => [i.action, i]) ?? []);
+  const views = () => Object.fromEntries(tasks.toolsMenuItems().find((i) => i.group)?.items.map((/** @type {any} */ i) => [i.action, i]) ?? []);
   assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history']);
   assert.deepEqual(Object.keys(byAction()), ['open-filters', 'bulk-select', 'sort-mode', 'bulk-archive', 'bulk-tag-add', 'bulk-tag-remove', 'manage-categories', 'manage-tags'],
     'alles, was vorher als loses Icon im Kopf stand, steht beschriftet im Menue (R23 D13: dazu der Sortiermodus am Finger; #2425: der Filter unter 390px)');
@@ -590,15 +590,15 @@ test('im Blatt ein Schalter; Ausschalten nimmt ihn aus Zustand UND Adresse, Aufh
   const replaced = [];
   const prevLocation = globalThis.location;
   const prevHistory = globalThis.history;
-  globalThis.location = { pathname: '/tasks', search: '?due=today', hash: '' };
-  globalThis.history = {
+  globalThis.location = /** @type {any} */ ({ pathname: '/tasks', search: '?due=today', hash: '' });
+  globalThis.history = /** @type {any} */ ({
     state: null,
-    replaceState: (_s, _t, path) => {
+    replaceState: (/** @type {any} */ _s, /** @type {any} */ _t, /** @type {any} */ path) => {
       replaced.push(path);
       const [, search = ''] = path.split('?');
       globalThis.location.search = search ? `?${search}` : '';
     },
-  };
+  });
   try {
     baseState({ dueToday: true });
     const show = tasks.filterSheetGroups().find((g) => g.heading === 'tasks.filterGroupShow').html;
@@ -607,16 +607,16 @@ test('im Blatt ein Schalter; Ausschalten nimmt ihn aus Zustand UND Adresse, Aufh
 
     const { container } = mountSheet();
     const input = new SheetEl({ dataset: { filterDueToday: 'true' }, checked: false });
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, false);
     assert.deepEqual(replaced, ['/tasks'], 'die Adresse verliert ?due=today');
 
     input.checked = true;
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, true);
     assert.equal(replaced.at(-1), '/tasks?due=today', 'und bekommt ihn beim Einschalten zurueck');
 
-    await tasks.resetTaskFilters(container);
+    await tasks.resetTaskFilters(/** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, false, '„Alle Filter aufheben" nimmt ihn mit');
     assert.equal(replaced.at(-1), '/tasks');
     assert.equal(tasks.activeFilterCount(), 0);
@@ -656,14 +656,14 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
   const prevHistory = globalThis.history;
   const prevStub = globalThis.__apiStub;
   const abfragen = [];
-  globalThis.location = { pathname: '/tasks', search: '', hash: '' };
-  globalThis.history = {
+  globalThis.location = /** @type {any} */ ({ pathname: '/tasks', search: '', hash: '' });
+  globalThis.history = /** @type {any} */ ({
     state: null,
-    replaceState: (_s, _t, path) => {
+    replaceState: (/** @type {any} */ _s, /** @type {any} */ _t, /** @type {any} */ path) => {
       const [, search = ''] = path.split('?');
       globalThis.location.search = search ? `?${search}` : '';
     },
-  };
+  });
   globalThis.__apiStub = { get: async (url) => { abfragen.push(url); return { data: [] }; } };
   try {
     // Einstieg ueber die Adresse: der Massstab.
@@ -675,7 +675,7 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
     baseState({ dueToday: false, dueTodayWidened: false });
     const { container } = mountSheet();
     const input = new SheetEl({ dataset: { filterDueToday: 'true' }, checked: true });
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, true);
     assert.deepEqual(tasks.state.filters.status, perAdresse.status,
       'das Blatt weitet den Status wie die Adresse - sonst zeigt derselbe Filter andere Zeilen');
@@ -689,7 +689,7 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
     // Ausschalten nimmt die eigene Weitung zurueck und laedt wieder.
     const vorAus = abfragen.length;
     input.checked = false;
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, false);
     assert.deepEqual(tasks.state.filters.status, ['open'], 'zurueck auf den Standard');
     assert.ok(abfragen.length > vorAus, 'und laedt ohne „In Bearbeitung" nach');
@@ -698,16 +698,16 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
     // Ueber die Adresse eingeschaltet, im Blatt ausgeschaltet: ebenso zurueck.
     baseState({ dueToday: false, dueTodayWidened: false });
     tasks.applyDueTodayFromAddress('?due=today');
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.deepEqual(tasks.state.filters.status, ['open']);
 
     // Ein bewusst gesetzter Status bleibt in beide Richtungen stehen.
     baseState({ dueToday: false, dueTodayWidened: false,
       filters: { status: ['open', 'in_progress'], priority: [], assigned_to: [], category: [], tags: [] } });
     input.checked = true;
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     input.checked = false;
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.deepEqual(tasks.state.filters.status, ['open', 'in_progress'],
       'eine selbst gewaehlte Auswahl ist keine Weitung des Filters');
   } finally {
@@ -765,7 +765,7 @@ async function withFilterEnv({ wide, popoverApi = true }, fn) {
   };
   env.resize = () => { for (const fn of [...(env.windowListeners.resize ?? [])]) fn(); };
   globalThis.document = {
-    activeElement: {},
+    activeElement: /** @type {any} */ ({}),
     getElementById: () => null,
     createElement: () => pop,
     body: { appendChild: (el) => env.appended.push(el) },
@@ -939,7 +939,7 @@ test('E13: die Aufgaben reichen ihren Filterknopf als Anker herein', async () =>
     const realNow = Date.now;
     Date.now = () => realNow() + 1000;
     let panel;
-    try { panel = tasks.openTaskFilters(container); } finally { Date.now = realNow; tasks.state.filterSheet = null; }
+    try { panel = tasks.openTaskFilters(/** @type {any} */ (container)); } finally { Date.now = realNow; tasks.state.filterSheet = null; }
     assert.equal(panel, env.pop, 'openTaskFilters oeffnet am Desktop das Popover');
     assert.equal(btn.attrs['aria-expanded'], 'true', 'am Knopf #tasks-filter-btn');
     assert.deepEqual(env.modals, []);
@@ -996,13 +996,13 @@ test('R20: abgehakt faellt nur die Zeile heraus, die Zaehler ziehen nach - sonst
       { id: 3, title: 'C', category: 'haushalt', status: 'open', priority: 'none', tags: [] },
     ];
     const ok = patchEnv([['haushalt', [1, 2, 3]]]);
-    assert.equal(tasks.patchRowRemoval(ok.container, 2), true, 'die Liste zeichnet alles neu, obwohl nur eine Zeile ging');
+    assert.equal(tasks.patchRowRemoval(/** @type {any} */ (ok.container), 2), true, 'die Liste zeichnet alles neu, obwohl nur eine Zeile ging');
     assert.deepEqual(ok.removed, ['row:2']);
     assert.equal(ok.groups[0].count.textContent, '2', 'der Zaehler der Gruppe zieht nicht nach');
 
     // Die Folge der uebrigen hat sich geaendert (hier: 3 vor 1 im DOM) -> neu zeichnen.
     const moved = patchEnv([['haushalt', [3, 2, 1]]]);
-    assert.equal(tasks.patchRowRemoval(moved.container, 2), false, 'eine geaenderte Folge wird gepatcht statt neu gezeichnet');
+    assert.equal(tasks.patchRowRemoval(/** @type {any} */ (moved.container), 2), false, 'eine geaenderte Folge wird gepatcht statt neu gezeichnet');
     assert.deepEqual(moved.removed, []);
 
     // Die letzte Zeile einer Gruppe nimmt die Gruppe mit.
@@ -1010,7 +1010,7 @@ test('R20: abgehakt faellt nur die Zeile heraus, die Zaehler ziehen nach - sonst
       { id: 1, title: 'A', category: 'haushalt', status: 'open', priority: 'none', tags: [] },
     ];
     const alone = patchEnv([['haushalt', [1]], ['garten', [2]]]);
-    assert.equal(tasks.patchRowRemoval(alone.container, 2), true);
+    assert.equal(tasks.patchRowRemoval(/** @type {any} */ (alone.container), 2), true);
     assert.deepEqual(alone.removed, ['group:garten']);
   } finally {
     tasks.state.tasks = prev.tasks;
@@ -1235,7 +1235,7 @@ test('die Gruppierung im Blatt wird gemerkt und nach einem Neuladen wiederherges
     const panel = { querySelector: (sel) => (sel === '#group-mode-toggle' ? bar : null) };
     const container = { querySelector: () => null, querySelectorAll: () => [] };
 
-    tasks.wireGroupMode(panel, container);
+    tasks.wireGroupMode(/** @type {any} */ (panel), /** @type {any} */ (container));
     heard.click({ target: buttons[1] });
     assert.equal(tasks.state.groupMode, 'due', 'die Wahl gilt sofort');
     assert.equal(store.get(GROUP_KEY), 'due', 'und steht im Speicher dieses Geraets');
@@ -1275,7 +1275,7 @@ test('ein gesperrter Speicher bricht weder das Merken noch das Wiederherstellen'
     assert.doesNotThrow(() => tasks.restoreGroupMode());
     assert.equal(tasks.state.groupMode, 'category', 'ohne Speicher gilt der Standard');
     assert.doesNotThrow(() => tasks.setGroupMode(
-      { querySelector: () => null, querySelectorAll: () => [] }, 'due'));
+      /** @type {any} */ ({ querySelector: () => null, querySelectorAll: () => /** @type {any} */ ([]) }), 'due'));
     assert.equal(tasks.state.groupMode, 'due', 'die Wahl gilt trotzdem in dieser Sitzung');
   } finally {
     globalThis.localStorage = echt;

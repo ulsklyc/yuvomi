@@ -1134,11 +1134,11 @@ test('Taschengeld: der Plan-Dialog selbst belegt das Feld mit dem Betrag, den de
 async function mitSeitenSonde(fn) {
   const vorher = { document: globalThis.document, api: globalThis.__apiStub, confirm: globalThis.__confirmModal };
   const sonde = { reloads: 0, gefragt: [] };
-  globalThis.document = {
+  globalThis.document = /** @type {any} */ ({
     querySelector: (sel) => { if (sel === '.rewards-page') sonde.reloads += 1; return null; },
     getElementById: () => null,
     body: /** @type {HTMLElement} */ (/** @type {unknown} */ ({})),
-  };
+  });
   globalThis.__confirmModal = async (text) => { sonde.gefragt.push(text); return true; };
   try {
     return await fn(sonde);
@@ -1621,7 +1621,7 @@ async function speichernUndAufrufeSammeln({
   })));
   try {
     await withAccess(modules, () => tasks.handleFormSubmit(
-      { preventDefault() {}, target: form },
+      /** @type {any} */ ({ preventDefault() {}, target: /** @type {any} */ (form) }),
       { container: null, onChanged: async () => {} },
     ));
   } finally {
@@ -2004,7 +2004,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
     opened = [];
     const written = [];
     const hist = { state: { path: `/notes${search}`, mark: 1 }, replaceState: (state, _, url) => written.push([state, url]) };
-    const result = withAccess({ notes: 'write' }, () => notes.openNoteFromQuery(/** @type {Location} */ (/** @type {unknown} */ ({ pathname: '/notes', search, hash })), hist));
+    const result = withAccess({ notes: 'write' }, () => notes.openNoteFromQuery(/** @type {Location} */ (/** @type {unknown} */ ({ pathname: '/notes', search, hash })), /** @type {any} */ (hist)));
     return { result, written, title: opened[0]?.title ?? null, count: opened.length };
   };
   try {
@@ -5656,7 +5656,7 @@ test('Kanon R5: die Countdown-Warnung antwortet auf einen Versuch, nicht auf ein
   const due = el({ value: '' });
   const warn = { hidden: true };
   const nodes = { '#task-countdown': toggle, '#task-due-date': due, '#task-countdown-warning': warn };
-  tasks.wireCountdownGate({ querySelector: (sel) => nodes[sel] ?? null });
+  tasks.wireCountdownGate(/** @type {any} */ ({ querySelector: (sel) => nodes[sel] ?? null }));
 
   assert.equal(toggle.disabled, true, 'ohne Faelligkeit bleibt der Schalter gesperrt');
   assert.equal(warn.hidden, true, 'auf dem frischen Formular steht keine Warnung');
@@ -5676,7 +5676,7 @@ test('Kanon R5: die Countdown-Warnung antwortet auf einen Versuch, nicht auf ein
   const frischDue = el({ value: '26.09.2026' });
   const frischWarn = { hidden: true };
   const frisch = { '#task-countdown': frischToggle, '#task-due-date': frischDue, '#task-countdown-warning': frischWarn };
-  tasks.wireCountdownGate({ querySelector: (sel) => frisch[sel] ?? null });
+  tasks.wireCountdownGate(/** @type {any} */ ({ querySelector: (sel) => frisch[sel] ?? null }));
   assert.equal(frischWarn.hidden, true);
   frischDue.value = '';
   frischDue.fire('input');

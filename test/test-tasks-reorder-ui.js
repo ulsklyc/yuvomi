@@ -18,7 +18,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
@@ -47,28 +46,28 @@ const ids = (list) => list.map((t) => t.id);
 test('sortTasksManual: eingeordnete Aufgaben nach Rang, ohne Ruecksicht auf Faelligkeit', () => {
   const frueh = task({ id: 1, sort_order: 2, due_date: '2030-01-02' });
   const spaet = task({ id: 2, sort_order: 1, due_date: '2030-06-01' });
-  assert.deepEqual(ids([frueh, spaet].sort((a, b) => tasks.sortTasksManual(a, b, NOW))), [2, 1]);
+  assert.deepEqual(ids([frueh, spaet].sort((a, b) => tasks.sortTasksManual(a, b, /** @type {any} */ (NOW)))), [2, 1]);
 });
 
 test('sortTasksManual: Rangloses steht hinter allem Eingeordneten', () => {
   const dringend = task({ id: 1, sort_order: null, priority: 'urgent', due_date: '2030-01-02' });
   const ranked = task({ id: 2, sort_order: 5 });
-  const sorted = [dringend, ranked].sort((a, b) => tasks.sortTasksManual(a, b, NOW));
+  const sorted = [dringend, ranked].sort((a, b) => tasks.sortTasksManual(a, b, /** @type {any} */ (NOW)));
   assert.deepEqual(ids(sorted), [2, 1], 'auch eine dringende neue Aufgabe verschiebt die Handordnung nicht');
 });
 
 test('sortTasksManual: ohne jeden Rang gilt die bisherige Ordnung', () => {
   const a = task({ id: 1, priority: 'low', due_date: '2030-02-01' });
   const b = task({ id: 2, priority: 'high', due_date: '2030-01-05' });
-  const manual = [a, b].sort((x, y) => tasks.sortTasksManual(x, y, NOW));
-  const standard = [a, b].sort((x, y) => tasks.sortTasks(x, y, NOW));
+  const manual = [a, b].sort((x, y) => tasks.sortTasksManual(x, y, /** @type {any} */ (NOW)));
+  const standard = [a, b].sort((x, y) => tasks.sortTasks(x, y, /** @type {any} */ (NOW)));
   assert.deepEqual(ids(manual), ids(standard));
 });
 
 test('sortTasksManual: gleicher Rang faellt auf die bisherige Ordnung zurueck', () => {
   const a = task({ id: 1, sort_order: 3, priority: 'low' });
   const b = task({ id: 2, sort_order: 3, priority: 'urgent' });
-  assert.deepEqual(ids([a, b].sort((x, y) => tasks.sortTasksManual(x, y, NOW))), [2, 1]);
+  assert.deepEqual(ids([a, b].sort((x, y) => tasks.sortTasksManual(x, y, /** @type {any} */ (NOW)))), [2, 1]);
 });
 
 function mitZustand(patch, fn) {
@@ -123,9 +122,9 @@ test('die Wischgeste ignoriert den Griff', () => {
   // `wireSwipeGestures` baut die Optionen und gibt sie zurueck (siehe dort). Mit
   // einer Liste wird verdrahtet, der Griff steht in `ignore`: ein Zug daran ist
   // Umsortieren, kein Wisch. Gegenprobe: ohne Liste kommt gar nichts zurueck.
-  assert.equal(tasks.wireSwipeGestures({ querySelector: () => null }), undefined);
+  assert.equal(tasks.wireSwipeGestures(/** @type {any} */ ({ querySelector: () => null })), undefined);
   const liste = { querySelectorAll: () => [], querySelector: () => null, addEventListener() {} };
-  const optionen = tasks.wireSwipeGestures({ querySelector: (sel) => (sel === '#task-list' ? liste : null) });
+  const optionen = tasks.wireSwipeGestures(/** @type {any} */ ({ querySelector: (sel) => (sel === '#task-list' ? liste : null) }));
   assert.equal(optionen.ignore, '.list-row__drag');
 });
 
@@ -206,7 +205,7 @@ test('Pfeil am Griff: ordnet die Zeilen um und sendet PATCH /tasks/reorder mit d
     const { container, listEl, listeners, live } = fakeContainer([group]);
     globalThis.__sortableCalls = [];
     try {
-      mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(container));
+      mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(/** @type {any} */ (container)));
       await tick();
       assert.equal(globalThis.__sortableCalls.length, 1, 'ein Sortable je Gruppe');
       assert.equal(globalThis.__sortableCalls[0].el, rowsEl);
@@ -262,7 +261,7 @@ test('die Raenge im State kommen aus der Antwort des Servers, nicht aus der Posi
   try {
     const { group, rowsEl } = fakeGroup([[11, 'A'], [12, 'B']]);
     const { container, listeners } = fakeContainer([group]);
-    mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(container));
+    mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(/** @type {any} */ (container)));
     listeners.keydown({
       key: 'ArrowDown',
       preventDefault() {},
@@ -273,7 +272,7 @@ test('die Raenge im State kommen aus der Antwort des Servers, nicht aus der Posi
     const rank = (id) => tasks.state.tasks.find((t) => t.id === id).sort_order;
     assert.equal(rank(12), 3, 'der Rang steht, wie der Server ihn vergeben hat');
     assert.equal(rank(11), 6);
-    assert.ok(![1, 2].includes(rank(11)) && ![1, 2].includes(rank(12)), 'nicht 1..n');
+    assert.ok(![1, 2].includes(/** @type {any} */ (rank(11))) && ![1, 2].includes(/** @type {any} */ (rank(12))), 'nicht 1..n');
   } finally {
     tasks.state.tasks = vorher;
     delete globalThis.__apiStub;
@@ -284,7 +283,7 @@ test('Pfeil an der Kante bewegt nichts und sendet nichts', async () => {
   await mitApi(async (calls) => {
     const { group, rowsEl } = fakeGroup([[1, 'A'], [2, 'B']]);
     const { container, listeners } = fakeContainer([group]);
-    mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(container));
+    mitZustand({ groupMode: 'category' }, () => tasks.wireTaskReorder(/** @type {any} */ (container)));
     listeners.keydown({
       key: 'ArrowUp',
       preventDefault() {},
@@ -302,7 +301,7 @@ test('ohne Berechtigung haengt gar kein Sortable und kein Tastaturpfad dran', as
     const { container, listeners } = fakeContainer([group]);
     globalThis.__sortableCalls = [];
     try {
-      mitZustand(patch, () => tasks.wireTaskReorder(container));
+      mitZustand(patch, () => tasks.wireTaskReorder(/** @type {any} */ (container)));
       await tick();
       return { sortables: globalThis.__sortableCalls.length, keyboard: 'keydown' in listeners };
     } finally {
@@ -324,7 +323,7 @@ test('ohne Berechtigung haengt gar kein Sortable und kein Tastaturpfad dran', as
 
 test('Zuruecksetzen: sendet die IDs der Gruppe an POST /tasks/reorder/reset und laedt neu', async () => {
   const fehler = [];
-  globalThis.window = { yuvomi: { showToast: (msg) => fehler.push(msg) } };
+  globalThis.window = { yuvomi: /** @type {any} */ ({ showToast: (/** @type {any} */ msg) => fehler.push(msg) }) };
   try {
     await mitApi(async (calls) => {
       const { group } = fakeGroup([[21, 'A'], [22, 'B']]);
@@ -335,7 +334,7 @@ test('Zuruecksetzen: sendet die IDs der Gruppe an POST /tasks/reorder/reset und 
         querySelector: (sel) => (sel === '#tasks-reorder-announce' ? live : null),
         querySelectorAll: () => [],
       };
-      await mitZustand({ groupMode: 'category' }, () => tasks.resetTaskOrder(group, container));
+      await mitZustand({ groupMode: 'category' }, () => tasks.resetTaskOrder(/** @type {any} */ (group), /** @type {any} */ (container)));
       assert.deepEqual(calls.filter((c) => c.method === 'POST'),
         [{ method: 'POST', path: '/tasks/reorder/reset', body: { ids: [21, 22] } }]);
       assert.deepEqual(fehler, [], 'kein Fehler-Toast');

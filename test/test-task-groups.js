@@ -39,7 +39,7 @@ const heute = () => dateKey(new Date());
 const inTagen = (n) => dateKey(new Date(Date.now() + n * 86400000));
 
 test('groupBy liefert Gruppen mit id, label und Aufgaben', () => {
-  const groups = tasks.groupBy([task({ id: 1 }), task({ id: 2, category: 'school' })], 'category');
+  const groups = tasks.groupBy([/** @type {any} */ (task({ id: 1 })), /** @type {any} */ (task({ id: 2, category: 'school' }))], 'category');
   assert.equal(groups.length, 2);
   for (const g of groups) {
     assert.ok(typeof g.id === 'string' && g.id.length > 0, 'jede Gruppe braucht eine id');
@@ -49,17 +49,17 @@ test('groupBy liefert Gruppen mit id, label und Aufgaben', () => {
 });
 
 test('die id einer Kategorie ist ihr Schlüssel, nicht ihr übersetztes Label', () => {
-  const [gruppe] = tasks.groupBy([task({ category: 'household' })], 'category');
+  const [gruppe] = tasks.groupBy([/** @type {any} */ (task({ category: 'household' }))], 'category');
   assert.equal(gruppe.id, 'household',
     'das Label kann "Haushalt" oder "Household" sein - gespeichert wird der Schlüssel');
 });
 
 test('die Fälligkeits-Gruppen tragen feste ids', () => {
   const groups = tasks.groupBy([
-    task({ id: 1, due_date: inTagen(-3) }),
-    task({ id: 2, due_date: heute() }),
-    task({ id: 3, due_date: inTagen(30) }),
-    task({ id: 4, due_date: null }),
+    /** @type {any} */ (task({ id: 1, due_date: inTagen(-3) })),
+    /** @type {any} */ (task({ id: 2, due_date: heute() })),
+    /** @type {any} */ (task({ id: 3, due_date: inTagen(30) })),
+    /** @type {any} */ (task({ id: 4, due_date: null })),
   ], 'due');
 
   const ids = groups.map((g) => g.id);
@@ -85,10 +85,10 @@ test('die Kategorie-Gruppen folgen der verwalteten Reihenfolge, nicht dem Alphab
   // Genau der Fall aus #845: „Household" wurde im Verwalter nach oben gezogen,
   // stand auf der Aufgabenseite aber weiter hinter „CA Rental" und „Finance".
   const groups = tasks.groupBy([
-    task({ id: 1, category: 'finance' }),
-    task({ id: 2, category: 'household' }),
-    task({ id: 3, category: 'ca-rental' }),
-  ], 'category', CATEGORIES);
+    /** @type {any} */ (task({ id: 1, category: 'finance' })),
+    /** @type {any} */ (task({ id: 2, category: 'household' })),
+    /** @type {any} */ (task({ id: 3, category: 'ca-rental' })),
+  ], 'category', /** @type {any} */ (CATEGORIES));
 
   assert.deepEqual(groups.map((g) => g.id), ['household', 'ca-rental', 'finance'],
     'die Reihenfolge kommt aus sort_order - alphabetisch stuende CA Rental zuerst');
@@ -98,9 +98,9 @@ test('eine Kategorie ohne Eintrag in der Liste steht hinten, nicht vorne', () =>
   // Eine gerade geloeschte oder noch nicht nachgeladene Kategorie darf die
   // verwaltete Reihenfolge nicht aufmischen: MAX_SAFE_INTEGER, nicht -1.
   const groups = tasks.groupBy([
-    task({ id: 1, category: 'ghost' }),
-    task({ id: 2, category: 'misc' }),
-  ], 'category', CATEGORIES);
+    /** @type {any} */ (task({ id: 1, category: 'ghost' })),
+    /** @type {any} */ (task({ id: 2, category: 'misc' })),
+  ], 'category', /** @type {any} */ (CATEGORIES));
 
   assert.deepEqual(groups.map((g) => g.id), ['misc', 'ghost'],
     'ein unbekannter Key faellt ans Ende');
@@ -200,9 +200,9 @@ test('die Faelligkeits-Beschriftung folgt der Anzeigezone, nicht dem Browser', (
 
       // Und die Gruppierung sagt fuer dieselben Tage dasselbe.
       const groups = tasks.groupBy([
-        task({ id: 1, due_date: today }),
-        task({ id: 2, due_date: shift(1) }),
-        task({ id: 3, due_date: shift(-1) }),
+        /** @type {any} */ (task({ id: 1, due_date: today })),
+        /** @type {any} */ (task({ id: 2, due_date: shift(1) })),
+        /** @type {any} */ (task({ id: 3, due_date: shift(-1) })),
       ], 'due');
       assert.ok(groups.some((g) => g.id === 'today'), `${zone}: Gruppe "heute" fehlt`);
       assert.ok(groups.some((g) => g.id === 'overdue'), `${zone}: Gruppe "ueberfaellig" fehlt`);
@@ -391,15 +391,15 @@ function eventDom() {
       setAttribute(k, v) { this.attrs.set(k, String(v)); },
       getAttribute(k) { return this.attrs.get(k) ?? null; },
       removeAttribute(k) { this.attrs.delete(k); },
-      appendChild(n) { n.parent = this; this.children.push(n); return n; },
+      appendChild(n) { n.parent = this; this.children.push(/** @type {any} */ (n)); return n; },
       append(...ns) { ns.forEach((n) => this.appendChild(n)); },
       replaceChildren(...ns) { this.children = []; this.append(...ns); },
       // Wie im echten DOM: ein schon eingehaengter Knoten WANDERT.
       insertBefore(n, ref) {
         if (n.parent) n.parent.children = n.parent.children.filter((c) => c !== n);
         n.parent = this;
-        const i = this.children.indexOf(ref);
-        this.children.splice(i < 0 ? this.children.length : i, 0, n);
+        const i = this.children.indexOf(/** @type {any} */ (ref));
+        this.children.splice(i < 0 ? this.children.length : i, 0, /** @type {any} */ (n));
         return n;
       },
       contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; },

@@ -261,7 +261,7 @@ test('tasks: a long press on a row opens the doer menu after release and keeps t
   t.mock.timers.enable({ apis: ['setTimeout'] });
   tasks.state.bulkSelectMode = false;
   const { list, panel, fire } = doerList();
-  tasks.wireDoerContextMenu(list);
+  tasks.wireDoerContextMenu(/** @type {any} */ (list));
 
   fire('pointerdown');
   t.mock.timers.tick(600);
@@ -277,7 +277,7 @@ test('tasks: a short tap, a scroll or a held mouse button never opens the doer m
   t.mock.timers.enable({ apis: ['setTimeout'] });
   tasks.state.bulkSelectMode = false;
   const { list, panel, fire } = doerList();
-  tasks.wireDoerContextMenu(list);
+  tasks.wireDoerContextMenu(/** @type {any} */ (list));
 
   fire('pointerdown'); t.mock.timers.tick(200); fire('pointerup'); t.mock.timers.tick(600);
   assert.equal(panel.shown, 0, 'ein Tipp ist ein Tipp');
@@ -294,7 +294,7 @@ test('tasks: the context menu (right click, menu key) opens the same doer panel'
   t.mock.timers.enable({ apis: ['setTimeout'] });
   tasks.state.bulkSelectMode = false;
   const { list, panel, fire } = doerList();
-  tasks.wireDoerContextMenu(list);
+  tasks.wireDoerContextMenu(/** @type {any} */ (list));
 
   const ev = fire('contextmenu');
   assert.equal(ev.defaultPrevented, true, 'das Systemmenue weicht');
@@ -317,7 +317,7 @@ test('tasks: the doer menu opens where the row was pressed, the menu key at the 
   t.mock.timers.enable({ apis: ['setTimeout'] });
   tasks.state.bulkSelectMode = false;
   const { list, panel, fire } = doerList();
-  tasks.wireDoerContextMenu(list);
+  tasks.wireDoerContextMenu(/** @type {any} */ (list));
 
   fire('contextmenu', { clientX: 452, clientY: 356 });
   assert.deepEqual(panel.at, [452, 356], 'ein Rechtsklick ohne laufenden Druck: am Zeiger');
@@ -344,7 +344,7 @@ test('tasks: in select mode a long press selects, it does not ask for a person',
   tasks.state.bulkSelectMode = true;
   try {
     const { list, panel, fire } = doerList();
-    tasks.wireDoerContextMenu(list);
+    tasks.wireDoerContextMenu(/** @type {any} */ (list));
     fire('pointerdown'); t.mock.timers.tick(600); fire('pointerup'); t.mock.timers.tick(1);
     fire('contextmenu');
     assert.equal(panel.shown, 0);
@@ -602,7 +602,7 @@ function taskVisibilityForm({ visibility = 'all', assigned = [], task = null } =
   const form = { nodes, details, assigned: [...assigned] };
   globalThis.__getSelectedUserIds = () => form.assigned;
   const panel = { querySelector: (sel) => nodes[sel] ?? null, querySelectorAll: () => [], addEventListener: () => {} };
-  tasks.wireTaskForm(panel, { task });
+  tasks.wireTaskForm(/** @type {any} */ (panel), { task });
   form.pick = (value) => { nodes['#task-visibility'].value = value; nodes['#task-visibility'].fire('change'); };
   form.assign = async (ids) => {
     form.assigned = ids;
