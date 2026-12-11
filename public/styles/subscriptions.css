@@ -1,4 +1,4 @@
-@layer legacy {
+@layer pages {
 .subscriptions-page {
   /* Sub-Domain erbt den Parent-Akzent (DESIGN.md §2): Abos leben unter Budget
    * und tragen Teal - nicht das globale Violett (Akzentregel „Modul-Akzent führt"). */
@@ -889,11 +889,11 @@
   gap: var(--space-1);
 }
 
+/* The modal lifts this footer onto the panel (components/modal.js), where
+ * `.modal-panel > .modal-panel__footer` (layout.css) sets its border, padding
+ * and margin. Only the gap is the page's own. */
 .subscriptions-modal-footer {
   justify-content: flex-end;
-  margin-top: var(--space-4);
-  padding: var(--space-3) 0 0;
-  border: 0;
   gap: var(--space-2);
 }
 
@@ -1250,4 +1250,4 @@
 .subscriptions-logo-option {
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
-} /* @layer legacy */
+} /* @layer pages */
