@@ -338,6 +338,7 @@ test('Onboarding: eine Vorlage ist ein kleiner Sekundaerknopf, ihre Farbe eine V
     assert.equal(chips.length, __test.TYPE_PRESETS.length);
     for (const chip of chips) {
       const preset = __test.TYPE_PRESETS.find((/** @type {{ key: string }} */ p) => p.key === chip.dataset.preset);
+      assert.ok(preset, `Reichweite: ${chip.dataset.preset} ist eine Vorlage`);
       for (const cls of ['btn', 'btn--secondary', 'btn--sm', 'waste-onboarding__preset']) assert.ok(chip.classList.contains(cls), `${chip.dataset.preset}: ${cls}`);
       assert.ok(!chip.classList.contains('filter-chip'), 'keine Filter-Optik fuer eine Anlegen-Handlung');
       assert.equal(one(chip, 'i').getAttribute('style'), null, 'keine Farbe als Inline-Stil am Zeichen');
@@ -414,12 +415,18 @@ test('Abfallart-Dialog: der geteilte Farbwaehler statt <input type="color">, die
     preset.value = organic.key;
     fire(preset, 'change');
     assert.equal(one(panel, '#wtm-color').value, organic.color, 'die Vorlage setzt den Wert des Waehlers');
+    /** Was das letzte Speichern schickte. */
+    const last = () => {
+      const call = page.sent.at(-1);
+      assert.ok(call, 'Speichern schickt etwas');
+      return { route: call.slice(0, 2), body: /** @type {any} */ (call[2]) };
+    };
     await page.tap('#wtm-save');
-    assert.deepEqual(page.sent.at(-1)?.slice(0, 2), ['POST', '/waste/types']);
-    assert.equal(/** @type {any} */ (page.sent.at(-1)?.[2]).color, organic.color);
+    assert.deepEqual(last().route, ['POST', '/waste/types']);
+    assert.equal(last().body.color, organic.color);
     one(panel, '#wtm-color').value = '#3B82F6';
     await page.tap('#wtm-save');
-    assert.equal(/** @type {any} */ (page.sent.at(-1)?.[2]).color, '#3B82F6', 'Speichern liest das Wertfeld, nicht die Oeffnungsfarbe');
+    assert.equal(last().body.color, '#3B82F6', 'Speichern liest das Wertfeld, nicht die Oeffnungsfarbe');
   });
 });
 
@@ -532,7 +539,7 @@ test('Termin-Dialog: die Absage "Wochentag fehlt" vom Server geht an die Tagesgr
   const toasts = [];
   await withWaste({
     ...FULL,
-    yuvomi: { showToast: (/** @type {unknown} */ ...args) => toasts.push(args) },
+    yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => toasts.push(args) },
     globals: { __reportFieldError: (/** @type {unknown[]} */ ...args) => reported.push(args) },
     answers: { 'PUT /waste/schedules/1': () => { throw Object.assign(new Error('x'), { status: 400, data: { error: 'x', reason: 'waste_schedule_weekdays_required' } }); } },
   }, async (page) => {
