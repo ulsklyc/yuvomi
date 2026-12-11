@@ -30,8 +30,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { sheet, elementOf, DESKTOP } from './css-cascade.js';
 import { litDocument, markupOf, nodesMarkup, mountedMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
@@ -588,15 +587,19 @@ test('Essensplan: die Zieh-Verdrahtung folgt einem Rechtewechsel in beide Richtu
   });
 });
 
-test('CSS: der leere Platz ohne Handlung bekommt unter dem Zeiger keine Kante', () => {
-  const regeln = [...eachRule(readFileSync(new URL('../public/styles/meals.css', import.meta.url), 'utf8'))];
-  const hover = regeln.flatMap(({ selector }) => selector.split(','))
-    .map((s) => s.trim())
-    .filter((s) => /\.meal-slot--empty\S*:(hover|focus-within)/.test(s));
-  assert.ok(hover.length >= 2, 'die Hover-Regel des leeren Platzes fehlt');
-  for (const selector of hover) {
-    assert.match(selector, /\.meal-slot--empty:not\(\.meal-slot--static\):(hover|focus-within)/,
-      `${selector} traefe auch den Platz, der nur Zustand ist`);
+test('CSS: der leere Platz ohne Handlung bekommt unter dem Zeiger keine Kante', async () => {
+  // Am gezeichneten Platz im Board gemessen: was gilt unter Zeiger und Fokus.
+  const css = sheet('meals.css');
+  const platz = async (modules) => elementOf(`<div class="meals-page"><div class="week-grid">${await withAccess(modules, () => leererPlatz())}</div></div>`, '.meal-slot--empty');
+  const kante = (el, zustand) => css.value(el, 'border-top-color', {
+    env: DESKTOP, state: zustand ? new Map([[el, new Set([zustand])]]) : undefined,
+  });
+  const lesend = await platz(LESEN);
+  const schreibend = await platz(SCHREIBEN);
+  assert.equal(kante(schreibend), 'transparent', 'Vorbedingung: ohne Zeiger hat der leere Platz keine Kante');
+  for (const zustand of ['hover', 'focus-within']) {
+    assert.notEqual(kante(schreibend, zustand), 'transparent', `Gegenfall: mit Schreibrecht kommt die Kante bei ${zustand}`);
+    assert.equal(kante(lesend, zustand), 'transparent', `bei \`read\` bleibt der Platz unter ${zustand} ohne Kante`);
   }
 });
 

@@ -675,6 +675,15 @@ export class FakeElement {
     else if (position === 'afterend') this.after(...nodes);
     else throw new Error(`insertAdjacentHTML: ${position}`);
   }
+  /** @param {InsertPosition} position @param {FakeElement} el */
+  insertAdjacentElement(position, el) {
+    if (position === 'beforeend') this.append(el);
+    else if (position === 'afterbegin') this.prepend(el);
+    else if (position === 'beforebegin') this.before(el);
+    else if (position === 'afterend') this.after(el);
+    else throw new Error(`insertAdjacentElement: ${position}`);
+    return el;
+  }
 
   /** @param {string} type @param {FakeListener} fn @param {{ signal?: AbortSignal | null, once?: boolean, capture?: boolean } | boolean} [opts] */
   addEventListener(type, fn, opts) {
