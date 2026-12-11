@@ -66,7 +66,7 @@ export function categoryColorIndex(byCategory, catalog = []) {
 /**
  * Die Farbe einer Kategorie als CSS-Wert, oder `null` ohne Ausgaben im
  * Zeitraum (dann hat sie keinen Balken, der eine Farbe braucht).
- * @param {Map<string, number>} index - aus categoryColorIndex()
+ * @param {Map<string, number> | null} index - aus categoryColorIndex(); null ohne Zuordnung (nur der Katalog zaehlt)
  * @param {string} category
  * @returns {string|null}
  */
@@ -92,7 +92,7 @@ export const TEXTURED_SERIES = Object.freeze([5, 6]);
 /**
  * Die Textur einer Kategorie (`'hatch'`) oder `null` - aus derselben Zuordnung
  * wie categoryColor(), damit Farbe und Muster nie auseinanderlaufen.
- * @param {Map<string, number>} index - aus categoryColorIndex()
+ * @param {Map<string, number> | null} index - aus categoryColorIndex(); null ohne Zuordnung (nur der Katalog zaehlt)
  * @param {string} category
  * @returns {'hatch'|null}
  */
@@ -109,7 +109,7 @@ export function categoryTexture(index, category) {
  * Kategorie, die im gezeigten Zeitraum keine Ausgabe hat (ein Suchtreffer aus
  * einem anderen Monat), nimmt die bevorzugte Farbe ihrer Katalogstelle. Was der
  * Katalog nicht kennt, bleibt ohne Farbe (`null`, der Punkt steht neutral).
- * @param {Map<string, number>} index - aus categoryColorIndex()
+ * @param {Map<string, number> | null} index - aus categoryColorIndex(); null ohne Zuordnung (nur der Katalog zaehlt)
  * @param {string} category
  * @param {string[]} [catalog]  Schluessel der Ausgabenkategorien in Katalog-Reihenfolge
  * @returns {{ color: string|null, texture: 'hatch'|null }}

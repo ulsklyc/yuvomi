@@ -20,6 +20,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
+import { splitExpensesSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -30,7 +32,7 @@ const miniDomAbraeumen = installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { setDisplayTimeZone, _resetDisplayTimeZoneCache } = await import('../public/shared/timezone.js');
-const { __test: split } = await import('../public/pages/split-expenses.js');
+const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 test.after(() => miniDomAbraeumen());
 
@@ -92,14 +94,14 @@ function buehne({ activity, cursor, antwort, groupId = 2, modus = 'write' }) {
   const posts = [];
   const box = {
     html: '',
-    replaceChildren() { this.html = ''; },
+    ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { this.html = nodesMarkup(n); },
     insertAdjacentHTML(_p, m) { this.html += m; },
     querySelector: () => ({ focus() {} }),
   };
   // Alles ausser dem Verlauf: ein stummes Element, damit renderAll() nach
   // einem Storno durchlaeuft (Kopf, Gruppen, Hauptteil).
   const leer = {
-    hidden: false, removeAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {},
+    hidden: false, removeAttribute() {}, ownerDocument: litDocument, replaceChildren() {}, insertAdjacentHTML() {},
     querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
   };
   const vorher = { ...split.state };
@@ -110,14 +112,14 @@ function buehne({ activity, cursor, antwort, groupId = 2, modus = 'write' }) {
     meta: { currencies: ['EUR'], default_currency: 'EUR' },
     activity, activityCursor: cursor, activityGroupId: groupId, activityLoadingMore: false,
   });
-  split.renderMainForTest({ querySelector: (sel) => (sel === '.split-activity' ? box : leer) });
+  split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '.split-activity' ? box : leer) }));
   globalThis.__apiStub = {
     get: async (path) => { gets.push(path); return antwort(path); },
     post: async (path, body) => { posts.push([path, body]); return { data: {} }; },
   };
   globalThis.__confirmModal = async () => true;
   setPermissions({ admin: false, modules: { budget: modus }, widgets: {}, capabilities: {} });
-  const zeichne = () => { box.replaceChildren(); box.insertAdjacentHTML('beforeend', split.renderActivity()); return box.html; };
+  const zeichne = () => { box.replaceChildren(); box.insertAdjacentHTML('beforeend', markupOf(split.renderActivity())); return box.html; };
   zeichne();
   return {
     box, gets, posts, zeichne,
@@ -139,14 +141,14 @@ test('"Mehr laden" steht nur, solange der Server eine weitere Seite meldet - bei
     for (const modus of ['write', 'read']) {
       for (const archiviert of [false, true]) {
         Object.assign(split.state, { activity: ersteSeite(), activityCursor: CURSOR, activityLoadingMore: false, groupStatus: archiviert ? 'archived' : 'active' });
-        const html = withAccess({ budget: modus }, () => split.renderActivity());
+        const html = withAccess({ budget: modus }, () => markupOf(split.renderActivity()));
         assert.match(html, /<button type="button" class="btn btn--secondary split-activity-more" data-activity-more>splitExpenses\.loadMoreActivity<\/button>/, `${modus} archiv=${archiviert}`);
       }
     }
     Object.assign(split.state, { activity: ersteSeite(), activityCursor: null, groupStatus: 'active' });
-    assert.doesNotMatch(withAccess({ budget: 'write' }, () => split.renderActivity()), /data-activity-more/, 'alles geladen');
+    assert.doesNotMatch(withAccess({ budget: 'write' }, () => markupOf(split.renderActivity())), /data-activity-more/, 'alles geladen');
     Object.assign(split.state, { activity: ersteSeite(), activityCursor: CURSOR, activityLoadingMore: true });
-    assert.match(withAccess({ budget: 'write' }, () => split.renderActivity()), /data-activity-more aria-disabled="true" aria-busy="true"/, 'waehrend des Ladens gesperrt');
+    assert.match(withAccess({ budget: 'write' }, () => markupOf(split.renderActivity())), /data-activity-more aria-disabled="true" aria-busy="true"/, 'waehrend des Ladens gesperrt');
   } finally { Object.assign(split.state, vorher); }
 });
 
@@ -156,7 +158,7 @@ test('Mehr laden: Klick aus dem Markup holt die Seite hinter dem Cursor und haen
     antwort: () => ({ data: [eintrag(88), zahlung(87, 7)], pagination: { limit: 12, has_more: false, next_cursor: null } }),
   });
   try {
-    await split.onActivityClick(klickAus(b.box.html, 'data-activity-more'));
+    await split.onActivityClick(/** @type {any} */ (klickAus(b.box.html, 'data-activity-more')));
     assert.deepEqual(b.gets, ['/split-expenses/groups/2/activity?limit=12&before_at=2026-09-20T10%3A00%3A00Z&before_id=12']);
     assert.deepEqual(split.state.activity.map((a) => a.id), [...ersteSeite().map((a) => a.id), 88, 87]);
     assert.equal(split.state.activityCursor, null);
@@ -170,8 +172,8 @@ test('Mehr laden: ein zweiter Klick waehrend die Seite unterwegs ist, laedt nich
   const b = buehne({ activity: ersteSeite(), cursor: CURSOR, antwort: () => seite.promise });
   try {
     const klick = klickAus(b.box.html, 'data-activity-more');
-    const erster = split.onActivityClick(klick);
-    const zweiter = split.onActivityClick(klick);
+    const erster = split.onActivityClick(/** @type {any} */ (klick));
+    const zweiter = split.onActivityClick(/** @type {any} */ (klick));
     assert.match(b.box.html, /data-activity-more aria-disabled="true" aria-busy="true"/, 'der Knopf ist gesperrt');
     seite.resolve({ data: [eintrag(88)], pagination: { limit: 12, has_more: true, next_cursor: { before_at: '2026-09-19T08:00:00Z', before_id: 88 } } });
     await Promise.all([erster, zweiter]);
@@ -193,7 +195,7 @@ test('Mehr laden: eine Antwort nach dem Gruppenwechsel haengt nichts an die neue
     },
   });
   try {
-    const laden = split.onActivityClick(klickAus(b.box.html, 'data-activity-more'));
+    const laden = split.onActivityClick(/** @type {any} */ (klickAus(b.box.html, 'data-activity-more')));
     split.state.activeGroupId = 5;
     await split.loadGroupData();
     assert.deepEqual(split.state.activity.map((a) => a.id), [500]);
@@ -246,16 +248,16 @@ test('Storno an einem nachgeladenen Eintrag: POST an dessen Zahlung, danach blei
     // Der Cursor, wie ihn dieser Server-Doppel nach Seite 1 geliefert haette.
     split.state.activityCursor = { before_at: zeitpunkt(89), before_id: 89 };
     b.zeichne();
-    await split.onActivityClick(klickAus(b.box.html, 'data-activity-more'));
+    await split.onActivityClick(/** @type {any} */ (klickAus(b.box.html, 'data-activity-more')));
     assert.deepEqual(split.state.activity.slice(-2).map((a) => a.id), [87, 86]);
     const post = globalThis.__apiStub.post;
     globalThis.__apiStub.post = async (...args) => { storniert = true; return post(...args); };
-    await split.onActivityClick(klickAus(b.box.html, 'data-reverse-settlement="7"'));
+    await split.onActivityClick(/** @type {any} */ (klickAus(b.box.html, 'data-reverse-settlement="7"')));
     assert.deepEqual(b.posts, [['/split-expenses/groups/2/settlements/7/reverse', {}]]);
     // Nach dem Neuladen: die Zahlung ist noch geladen, jetzt als storniert.
     const nachher = split.state.activity.find((a) => a.id === 87);
     assert.ok(nachher, 'die stornierte Zahlung ist nach dem Neuladen noch im Verlauf');
-    assert.equal(nachher.settlement.reversed_at, '2026-09-21T08:00:00Z');
+    assert.equal(/** @type {any} */ (nachher.settlement).reversed_at, '2026-09-21T08:00:00Z');
     assert.equal(split.state.activity[0].id, 200, 'der Storno-Eintrag steht vorn');
     assert.equal(new Set(split.state.activity.map((a) => a.id)).size, split.state.activity.length, 'keine Dubletten');
     // Die erste Abfrage nach dem Storno fragt die ganze bisherige Tiefe (+1 fuer den neuen Eintrag).
@@ -318,12 +320,12 @@ function ausgabenBuehne({ server, antwort = null, groupId = 2, modus = 'write', 
   const gets = [];
   const box = {
     html: '',
-    replaceChildren() { this.html = ''; },
+    ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { this.html = nodesMarkup(n); },
     insertAdjacentHTML(_p, m) { this.html += m; },
     querySelector: () => ({ focus() {} }),
   };
   const leer = {
-    hidden: false, removeAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {},
+    hidden: false, removeAttribute() {}, ownerDocument: litDocument, replaceChildren() {}, insertAdjacentHTML() {},
     querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
   };
   const vorher = { ...split.state };
@@ -335,7 +337,7 @@ function ausgabenBuehne({ server, antwort = null, groupId = 2, modus = 'write', 
     meta: { currencies: ['EUR'], default_currency: 'EUR' },
     ...(geladen || {}),
   });
-  split.renderMainForTest({ querySelector: (sel) => (sel === '#split-expense-list' ? box : leer) });
+  split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-expense-list' ? box : leer) }));
   const routeAntwort = (path) => {
     const m = path.match(/\/groups\/(\d+)\/expenses\?/);
     if (!m) return { data: [] };
@@ -355,7 +357,7 @@ function ausgabenBuehne({ server, antwort = null, groupId = 2, modus = 'write', 
   setPermissions({ admin: false, modules: { budget: modus }, widgets: {}, capabilities: {} });
   const zeichne = () => {
     box.replaceChildren();
-    box.insertAdjacentHTML('beforeend', split.renderExpenses(split.state.groupStatus === 'archived' || modus === 'read'));
+    box.insertAdjacentHTML('beforeend', markupOf(split.renderExpenses(split.state.groupStatus === 'archived' || modus === 'read')));
     return box.html;
   };
   return {
@@ -387,7 +389,7 @@ test('Ausgaben (#2108): 31 Ausgaben zeigen "Mehr laden", der Klick holt die 31. 
         const html = b.zeichne();
         assert.match(html, /<button type="button" class="btn btn--secondary split-expenses-more" data-expenses-more>splitExpenses\.loadMoreActivity<\/button>/, `${modus} archiv=${archiviert}`);
         assert.doesNotMatch(html, /data-expense-(?:id|view)="101"/, 'die 31. steht noch nicht da');
-        await split.onExpenseListClick(klickAus(html, 'data-expenses-more'));
+        await split.onExpenseListClick(/** @type {any} */ (klickAus(html, 'data-expenses-more')));
         assert.equal(b.ausgabenGets().length, 2);
         assert.deepEqual(abfrage(b.ausgabenGets()[1]), { limit: '30', ...CURSOR_102 }, 'hinter dem Cursor der letzten Zeile, kein offset');
         assert.equal(split.state.expenses.length, 31);
@@ -413,7 +415,7 @@ test('Ausgaben (#2108): nach Bearbeiten und Loeschen bleibt die geladene Tiefe',
   const b = ausgabenBuehne({ server });
   try {
     await split.loadGroupData();
-    await split.onExpenseListClick(klickAus(b.zeichne(), 'data-expenses-more'));
+    await split.onExpenseListClick(/** @type {any} */ (klickAus(b.zeichne(), 'data-expenses-more')));
     assert.equal(split.state.expenses.length, 31);
     // Bearbeiten der 31. - der Speicherweg laedt danach loadGroupData().
     server[2] = server[2].map((e) => (e.id === 101 ? { ...e, title: 'Fähre zurück' } : e));
@@ -453,14 +455,14 @@ test('Ausgaben (#2108): Gruppenwechsel und Kategoriewechsel beginnen bei Seite 1
   const b = ausgabenBuehne({ server: { 2: einunddreissig(), 5: [ausgabe(500)] } });
   try {
     await split.loadGroupData();
-    await split.onExpenseListClick(klickAus(b.zeichne(), 'data-expenses-more'));
+    await split.onExpenseListClick(/** @type {any} */ (klickAus(b.zeichne(), 'data-expenses-more')));
     split.state.activeGroupId = 5;
     await split.loadGroupData();
     assert.equal(b.ausgabenGets().at(-1), '/split-expenses/groups/5/expenses?limit=30');
     assert.deepEqual(split.state.expenses.map((e) => e.id), [500]);
     split.state.activeGroupId = 2;
     await split.loadGroupData();
-    await split.onExpenseListClick(klickAus(b.zeichne(), 'data-expenses-more'));
+    await split.onExpenseListClick(/** @type {any} */ (klickAus(b.zeichne(), 'data-expenses-more')));
     assert.equal(split.state.expenses.length, 31);
     split.state.category = 'travel';
     await split.loadGroupData();
@@ -478,7 +480,7 @@ test('Ausgaben (#2108): loescht jemand zwischen zwei Seiten eine Ausgabe weiter 
   try {
     await split.loadGroupData();
     server[2] = server[2].filter((e) => e.id !== 131);
-    await split.onExpenseListClick(klickAus(b.zeichne(), 'data-expenses-more'));
+    await split.onExpenseListClick(/** @type {any} */ (klickAus(b.zeichne(), 'data-expenses-more')));
     assert.ok(split.state.expenses.some((e) => e.id === 101), 'die bisher ungesehene 31. ist angehaengt');
     assert.equal(split.state.expensesCursor, null);
   } finally { b.abbauen(); }
@@ -493,8 +495,8 @@ test('Ausgaben (#2108): ein zweiter Klick waehrend der Ladung laedt nicht doppel
   try {
     await split.loadGroupData();
     const klick = klickAus(b.zeichne(), 'data-expenses-more');
-    const erster = split.onExpenseListClick(klick);
-    const zweiter = split.onExpenseListClick(klick);
+    const erster = split.onExpenseListClick(/** @type {any} */ (klick));
+    const zweiter = split.onExpenseListClick(/** @type {any} */ (klick));
     assert.match(b.box.html, /data-expenses-more aria-disabled="true" aria-busy="true"/, 'der Knopf ist gesperrt');
     split.state.activeGroupId = 5;
     await split.loadGroupData();
@@ -510,12 +512,12 @@ test('Datum: der Tag in der Haushaltszone, nicht der UTC-Tag', () => {
   try {
     Object.assign(split.state, { activity: [eintrag(1, { created_at: '2026-09-20T23:30:00Z' })], activityCursor: null, groupStatus: 'active' });
     setDisplayTimeZone('Europe/Berlin');
-    const berlin = withAccess({ budget: 'write' }, () => split.renderActivity());
+    const berlin = withAccess({ budget: 'write' }, () => markupOf(split.renderActivity()));
     assert.match(berlin, /Alex · 2026-09-21</, '23:30 UTC ist in Berlin schon der 21.');
     setDisplayTimeZone('America/New_York');
-    assert.match(withAccess({ budget: 'write' }, () => split.renderActivity()), /Alex · 2026-09-20</, 'in New York noch der 20.');
+    assert.match(withAccess({ budget: 'write' }, () => markupOf(split.renderActivity())), /Alex · 2026-09-20</, 'in New York noch der 20.');
     Object.assign(split.state, { activity: [eintrag(1, { created_at: '2026-09-21T02:30:00Z' })] });
-    assert.match(withAccess({ budget: 'write' }, () => split.renderActivity()), /Alex · 2026-09-20</, '02:30 UTC ist in New York noch der Vortag');
+    assert.match(withAccess({ budget: 'write' }, () => markupOf(split.renderActivity())), /Alex · 2026-09-20</, '02:30 UTC ist in New York noch der Vortag');
   } finally {
     setDisplayTimeZone(null);
     _resetDisplayTimeZoneCache();
@@ -530,7 +532,7 @@ test('geloeschte Ausgabe (#1382): Zeichen am Anlege-Eintrag, Loesch-Eintrag nenn
   const metadata = { title: 'Einkauf', amount_minor: 3000, amount: '30.00', currency: 'EUR' };
   const zeichne = (activity, modus = 'write') => {
     Object.assign(split.state, { activity, activityCursor: null, groupStatus: 'active' });
-    return withAccess({ budget: modus }, () => split.renderActivity());
+    return withAccess({ budget: modus }, () => markupOf(split.renderActivity()));
   };
   try {
     // Aktiv: die Zeile nennt die Ausgabe, kein Zeichen, nicht durchgestrichen.
@@ -576,7 +578,7 @@ test('Buchung wiederhergestellt: eigener Typtext, "System" als Akteur, in jeder 
       activity: [eintrag(1, { type: 'ledger_restored', actor_id: null, actor_name: null, metadata: { title: 'Einkauf', amount_minor: 1850, currency: 'EUR' } })],
       activityCursor: null, groupStatus: 'active',
     });
-    const html = withAccess({ budget: 'write' }, () => split.renderActivity());
+    const html = withAccess({ budget: 'write' }, () => markupOf(split.renderActivity()));
     assert.match(html, /<strong>splitExpenses\.activityType\.ledger_restored<\/strong>/);
     assert.match(html, /splitExpenses\.system · /, 'ohne Akteur steht "System"');
     assert.doesNotMatch(html, /data-reverse-settlement/, 'keine Handlung am Eintrag');
@@ -609,7 +611,7 @@ test('Buchung wiederhergestellt: nennt Titel und Betrag, maskiert', () => {
       ],
       activityCursor: null, groupStatus: 'active',
     });
-    const html = withAccess({ budget: 'write' }, () => split.renderActivity());
+    const html = withAccess({ budget: 'write' }, () => markupOf(split.renderActivity()));
     const details = [...html.matchAll(/<span class="split-activity-payment">([^<]*)<\/span>/g)].map((m) => m[1]);
     assert.equal(details.length, 2, 'je Eintrag eine Zeile');
     assert.match(details[0], /^Brot &lt;b&gt;&amp;&lt;\/b&gt; · /, 'Titel maskiert');
@@ -634,7 +636,7 @@ test('Buchung entfernt: eigener Typtext, "System", Titel und Betrag maskiert, in
       activity: [eintrag(1, { type: 'ledger_removed', actor_id: null, actor_name: null, metadata: { title: 'Urlaub <i>', amount_minor: 1850, amount: '18.50', currency: 'EUR' } })],
       activityCursor: null, groupStatus: 'active',
     });
-    const html = withAccess({ budget: 'write' }, () => split.renderActivity());
+    const html = withAccess({ budget: 'write' }, () => markupOf(split.renderActivity()));
     assert.match(html, /<strong>splitExpenses\.activityType\.ledger_removed<\/strong>/);
     assert.match(html, /splitExpenses\.system · /, 'ohne Akteur steht "System"');
     const details = [...html.matchAll(/<span class="split-activity-payment">([^<]*)<\/span>/g)].map((m) => m[1]);
@@ -680,7 +682,7 @@ test('der Verlauf nennt die Ausgabe und den Betrag von damals - nicht fuenfmal �
     activityCursor: null,
   });
   try {
-    const html = withAccess({ budget: 'write' }, () => split.renderActivity());
+    const html = withAccess({ budget: 'write' }, () => markupOf(split.renderActivity()));
     const items = html.split('split-activity-item').slice(1);
     assert.equal(items.length, 7);
     assert.match(items[0], /<span class="split-activity-payment">Wocheneinkauf · [^<]*142[.,]30[^<]*<\/span>/,
@@ -706,9 +708,9 @@ test('die Gruppenzahl steht am Kopf der Liste, die Kennzahlen nennen ihre Gruppe
   // Critique R19: „Du schuldest 24,14 €" galt der gewaehlten Gruppe, die
   // Nachbarkachel „Aktive Gruppen 2" allen Gruppen - ohne Bereichsangabe. Die
   // Betraege nennen jetzt ihre Gruppe, die Zahl steht nur am Kopf der Liste.
-  const summary = { html: '', replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, h) { this.html += h; } };
+  const summary = { html: '', ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { this.html = nodesMarkup(n); }, insertAdjacentHTML(_p, h) { this.html += h; } };
   const zaehler = { textContent: '' };
-  const glance = { html: '', replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, h) { this.html += h; }, querySelector: () => null };
+  const glance = { html: '', ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { this.html = nodesMarkup(n); }, insertAdjacentHTML(_p, h) { this.html += h; }, querySelector: () => null };
   const vorher = { ...split.state };
   const render = (extra) => {
     summary.html = '';
@@ -718,7 +720,7 @@ test('die Gruppenzahl steht am Kopf der Liste, die Kennzahlen nennen ihre Gruppe
       dashboard: { total_owed: [], total_owing: [] }, meta: { currencies: ['EUR'], default_currency: 'EUR' }, ...extra,
     });
     glance.html = '';
-    split.renderSummaryForTest({ querySelector: (sel) => (sel === '#split-summary' ? summary : sel === '#split-group-count' ? zaehler : sel === '#split-glance' ? glance : null) });
+    split.renderSummaryForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-summary' ? summary : sel === '#split-group-count' ? zaehler : sel === '#split-glance' ? glance : null) }));
   };
   try {
     render();
@@ -727,7 +729,7 @@ test('die Gruppenzahl steht am Kopf der Liste, die Kennzahlen nennen ihre Gruppe
     // R22 D9: EINE Saldo-Aussage - die Richtung, die nicht null ist. Bis dahin
     // "Du bekommst 0,00 €" gross und "Du schuldest 24,14 €" klein daneben.
     assert.equal((summary.html.match(/class="metric-card[ "]/g) ?? []).length, 1, 'eine Kachel: die Schuld');
-    assert.match(summary.html, /metric-card__label">splitExpenses\.youOweInGroup\{&quot;group&quot;:&quot;Haus &lt;&amp;&gt;&quot;\}</, 'der Name der Gruppe steht escaped im Label');
+    assert.match(summary.html, /metric-card__label">splitExpenses\.youOweInGroup\{"group":"Haus &lt;&amp;&gt;"\}</, 'der Name der Gruppe steht als Text im Label (lit bindet ihn; ein Text zeigt `"` statt `&quot;`)');
     assert.doesNotMatch(summary.html, /youAreOwed/, 'keine Null-Kachel "Du bekommst"');
     // R19: die Kurzzeile (nur schmal, direkt ueber der Gruppenwahl) nennt die
     // Gruppe NICHT - mit ihr brach "Du bekommst in Haushalt" bei 390px um.
@@ -757,8 +759,9 @@ test('die Gruppenzahl steht am Kopf der Liste, die Kennzahlen nennen ihre Gruppe
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/split-expenses.css', import.meta.url), 'utf8');
   assert.ok(![...eachRule(css)].some((r) => r.selector.includes('.split-summary-groups')), 'keine Regel fuer eine Karte, die es nicht mehr gibt');
-  const src = readFileSync(new URL('../public/pages/split-expenses.js', import.meta.url), 'utf8');
-  assert.match(src, /class="split-panel-title u-section-title">\$\{t\('splitExpenses\.groups'\)\}<span class="list-group__count split-panel-count" id="split-group-count">/);
+  const src = splitExpensesSource();
+  // Je Stufe (h2/h3) eine feste Vorlage, beide mit dem Zaehler am Titel (Phase 4, 2c).
+  assert.equal((src.match(/class="split-panel-title u-section-title">\$\{title\}<span class="list-group__count split-panel-count" id="split-group-count">/g) ?? []).length, 2);
 });
 
 // Critique R23 P1: eine Gruppensuche ohne Treffer zeigte "Ausgeglichen 0,00 €"
@@ -769,7 +772,7 @@ test('Gruppensuche ohne Treffer: Such-Leerzustand einmal, Kennzahl aus allen Gru
   const vorher = { ...split.state };
   const box = () => ({
     html: '', hidden: false,
-    replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, h) { this.html += h; },
+    ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { this.html = nodesMarkup(n); }, insertAdjacentHTML(_p, h) { this.html += h; },
     querySelector: () => null, querySelectorAll: () => [], removeAttribute() {}, setAttribute() {},
   });
   const boxen = { '#split-groups': box(), '#split-main': box(), '#split-glance': box(), '#split-summary': box(), '#split-groups-total': box() };
@@ -781,16 +784,16 @@ test('Gruppensuche ohne Treffer: Such-Leerzustand einmal, Kennzahl aus allen Gru
       dashboard: { total_owed: [], total_owing: [{ amount: '196.14', currency: 'EUR' }] },
       meta: { currencies: ['EUR'], default_currency: 'EUR' },
     });
-    split.renderGroupsForTest(root);
+    split.renderGroupsForTest(/** @type {any} */ (root));
     const liste = boxen['#split-groups'].html;
     assert.match(liste, /common\.searchNoResultsTitle/, 'die Liste sagt "keine Treffer"');
     assert.match(liste, /urlaub/, 'mit dem Suchbegriff');
     assert.match(liste, /data-split-reset-search/, 'mit dem Weg zurueck');
     assert.doesNotMatch(liste, /emptyGroupsTitle/, 'nicht "Noch keine Gruppen"');
     boxen['#split-main'].html = 'alt';
-    split.renderMainForTest(root);
+    split.renderMainForTest(/** @type {any} */ (root));
     assert.equal(boxen['#split-main'].html, '', 'kein zweiter Leerzustand im Hauptbereich');
-    split.renderSummaryForTest(root);
+    split.renderSummaryForTest(/** @type {any} */ (root));
     const glance = boxen['#split-glance'].html;
     assert.match(glance, /196,14/, 'die Kennzahl gilt allen Gruppen');
     assert.doesNotMatch(glance, /splitExpenses\.balanced/, 'nicht "Ausgeglichen"');
@@ -805,8 +808,7 @@ test('Gruppensuche ohne Treffer: Such-Leerzustand einmal, Kennzahl aus allen Gru
 // ueber dem Leerzustand. loadGroupData() leert ohne Gruppe - es muss nur
 // immer laufen.
 test('Einstieg ohne Gruppe leert die Salden der zuletzt gesehenen Gruppe', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/split-expenses.js', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  const src = splitExpensesSource().replace(/^\s*\/\/.*$/gm, '');
   const fn = src.slice(src.indexOf('async function loadInitial()'), src.indexOf('async function loadGroupData()'));
   assert.ok(fn.length > 0, 'loadInitial nicht gefunden - der Scanner greift nicht');
   assert.doesNotMatch(fn, /if\s*\(state\.activeGroupId\)\s*await loadGroupData\(\)/, 'nicht nur mit aktiver Gruppe');
@@ -816,12 +818,12 @@ test('Einstieg ohne Gruppe leert die Salden der zuletzt gesehenen Gruppe', async
 // Re-Critique 2026-10-17 (A4 P3): ein Saldo liest sich aus Sicht dessen, der
 // die Seite offen hat. Linda las "Linda Johnson schuldet Alex Johnson".
 test('R20: der eigene Saldo heisst "Du schuldest ..." bzw. "... schuldet dir", fremde nennen beide', async () => {
-  const { debtSentence } = await import('../public/pages/split-expenses.js');
+  const { debtSentence } = await import('../public/pages/split-expenses/index.ts');
   const debt = { from_user_id: 1, from_name: 'Linda Johnson', to_user_id: 2, to_name: 'Alex Johnson' };
-  assert.equal(debtSentence(debt, 1), 'splitExpenses.debtYouOwe{"name":"Alex Johnson"}');
-  assert.equal(debtSentence(debt, '2'), 'splitExpenses.debtOwesYou{"name":"Linda Johnson"}');
-  assert.equal(debtSentence(debt, 3), 'splitExpenses.debtOwes{"from":"Linda Johnson","to":"Alex Johnson"}');
-  assert.equal(debtSentence(debt, null), 'splitExpenses.debtOwes{"from":"Linda Johnson","to":"Alex Johnson"}');
+  assert.equal(debtSentence(/** @type {any} */ (debt), 1), 'splitExpenses.debtYouOwe{"name":"Alex Johnson"}');
+  assert.equal(debtSentence(/** @type {any} */ (debt), '2'), 'splitExpenses.debtOwesYou{"name":"Linda Johnson"}');
+  assert.equal(debtSentence(/** @type {any} */ (debt), 3), 'splitExpenses.debtOwes{"from":"Linda Johnson","to":"Alex Johnson"}');
+  assert.equal(debtSentence(/** @type {any} */ (debt), null), 'splitExpenses.debtOwes{"from":"Linda Johnson","to":"Alex Johnson"}');
 
   const { readFileSync, readdirSync } = await import('node:fs');
   const dir = new URL('../public/locales/', import.meta.url);
@@ -841,25 +843,25 @@ test('R20: der eigene Saldo heisst "Du schuldest ..." bzw. "... schuldet dir", f
 // Critique R22 (D9, a4 P2): die Gruppe "Haushalt" vom Typ Haushalt stand als
 // "Haushalt / Haushalt" im Kopf und "Haushalt · Haushalt · 2 Mitglieder" in der Wahl.
 test('R22 D9: der Gruppentyp faellt weg, wo er den Namen wiederholt', () => {
-  assert.equal(split.groupTypeLabel({ name: 'splitExpenses.groupType.household', type: 'household' }), '', 'gleich dem Namen: kein Typ');
-  assert.equal(split.groupTypeLabel({ name: ' SPLITEXPENSES.GROUPTYPE.HOUSEHOLD ', type: 'household' }), '', 'Gross/klein und Rand zaehlen nicht');
-  assert.equal(split.groupTypeLabel({ name: 'Italienurlaub 2026', type: 'travel' }), 'splitExpenses.groupType.travel');
+  assert.equal(split.groupTypeLabel(/** @type {any} */ ({ name: 'splitExpenses.groupType.household', type: 'household' })), '', 'gleich dem Namen: kein Typ');
+  assert.equal(split.groupTypeLabel(/** @type {any} */ ({ name: ' SPLITEXPENSES.GROUPTYPE.HOUSEHOLD ', type: 'household' })), '', 'Gross/klein und Rand zaehlen nicht');
+  assert.equal(split.groupTypeLabel(/** @type {any} */ ({ name: 'Italienurlaub 2026', type: 'travel' })), 'splitExpenses.groupType.travel');
 });
 
 test('R22 D9: die Summe aller Gruppen nennt nur die Richtung, die nicht null ist', () => {
-  const total = { html: '', hidden: true, replaceChildren() { this.html = ''; }, insertAdjacentHTML(_p, h) { this.html += h; } };
-  const box = () => ({ html: '', replaceChildren() {}, insertAdjacentHTML() {}, querySelector: () => null });
+  const total = { html: '', hidden: true, ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { this.html = nodesMarkup(n); }, insertAdjacentHTML(_p, h) { this.html += h; } };
+  const box = () => ({ html: '', ownerDocument: litDocument, replaceChildren() {}, insertAdjacentHTML() {}, querySelector: () => null });
   const vorher = { ...split.state };
   const run = (dashboard) => {
     total.html = '';
     Object.assign(split.state, { groupStatus: 'active', groups: [{ id: 1, name: 'A' }], activeGroupId: 1, user: { id: 7 },
       balances: { balances: [] }, dashboard, meta: { currencies: ['EUR'], default_currency: 'EUR' } });
-    split.renderSummaryForTest({ querySelector: (sel) => (sel === '#split-groups-total' ? total : sel === '#split-group-count' ? { textContent: '' } : box()) });
+    split.renderSummaryForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-groups-total' ? total : sel === '#split-group-count' ? { textContent: '' } : box()) }));
     return total.html;
   };
   try {
     const owing = run({ total_owed: [], total_owing: [{ amount: '196.14', currency: 'EUR' }] });
-    assert.match(owing, /splitExpenses\.youOwe <strong>196,14/);
+    assert.match(owing, /splitExpenses\.youOwe ?<strong>196,14/);
     assert.doesNotMatch(owing, /youAreOwed/, 'keine Null in Gegenrichtung');
     assert.match(run({ total_owed: [], total_owing: [] }), /split-groups-total__part">splitExpenses\.balanced</);
   } finally {

@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { formatMoney, formatSignedAmount, formatMoneyAxis, currencySymbol, setFallbackCurrency } from '../public/utils/money.js';
 import { toDecimalString, toAmountDecimalString, amountInputToCents, centsToAmountInput, amountToInput, breaksOffAtSeparator, toStoredNumber, amountInputProblem, amountExample, amountPlaceholder, currencyFractionDigits, parseAmountInput, smallestUnitLabel } from '../public/utils/money.js';
 import { parseQuantity } from '../server/services/shopping-import.js';
+import { splitExpensesSource } from './page-files.js';
 
 /**
  * Fuehrt `fn` unter einer anderen Format-Locale aus. Die Locale ist im Browser
@@ -385,8 +386,7 @@ test('formatMoney: `digits` ersetzt die Stellen der Waehrung, ohne Option bleibt
 });
 
 test('jeder Speicherweg der Aufteilung verlangt einen Betrag', async () => {
-  const { readFileSync } = await import('node:fs');
-  const quelle = readFileSync(new URL('../public/pages/split-expenses.js', import.meta.url), 'utf8');
+  const quelle = splitExpensesSource();
   // Seit #1647 liegen die Aufrufe fuer Betrag und Genau-Anteile in
   // rejectSplitAmounts(), das Ausgabe und Serie teilen - dort heisst der
   // Abbruch `return true;`.

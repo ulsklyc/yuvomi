@@ -16,7 +16,7 @@ const STACK_BORDER_PX = 2;
 
 /**
  * Rendert einen Avatar-Stack für mehrere zugewiesene Benutzer.
- * @param {Array<{id, display_name, color}>} users
+ * @param {Array<{id?: number|string, display_name?: string|null, color?: string|null, avatar_data?: string|null}>} users
  * @param {object} opts
  * @param {number} [opts.size=28]      Avatar-Größe in px
  * @param {number} [opts.maxVisible=3] Maximale Avatare vor "+N"-Anzeige
@@ -83,7 +83,7 @@ function userChipName(displayName, surname) {
 
 /**
  * Rendert das Multi-Select-Widget als Dropdown-Checkbox-Liste.
- * @param {Array<{id, display_name, avatar_color}>} allUsers  Alle verfügbaren Benutzer
+ * @param {Array<{id, display_name, avatar_color?}>} allUsers  Alle verfügbaren Benutzer
  * @param {number[]} selectedIds                               Bereits ausgewählte IDs
  * @param {string}   inputName                                 Name-Attribut des Widgets
  * @param {string}   labelKey                                  i18n-Schlüssel für das Label

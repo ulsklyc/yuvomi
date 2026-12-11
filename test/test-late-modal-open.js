@@ -49,11 +49,11 @@ const { __test: pantry } = await import('../public/pages/pantry.js');
 const { __test: recipes } = await import('../public/pages/recipes.js');
 const { __test: rewards } = await import('../public/pages/rewards.js');
 const { __test: shopping } = await import('../public/pages/shopping.js');
-const { __test: split } = await import('../public/pages/split-expenses.js');
+const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 const { __test: waste } = await import('../public/pages/waste.js');
 const { __test: family } = await import('../public/settings/pages/admin-family.js');
 const { __test: health } = await import('../public/settings/pages/modules-health.js');
-const { __test: documents } = await import('../public/pages/documents.js');
+const { __test: documents } = await import('../public/pages/documents/index.ts');
 const { __test: install } = await import('../public/settings/pages/modules-install.js');
 const { bindDefaultPoints } = await import('../public/settings/pages/modules-rewards.js');
 

@@ -211,7 +211,7 @@ export function pageToolsMenuHtml({ id, label, items = [], foldSearch = null }) 
  * (`onItemClick`), und das Feld geht wie immer ueber `:focus-within` auf.
  *
  * @param {{input: string, label: string}} opts  ID des Suchfelds und Name.
- * @returns {object} Eintrag fuer `items`
+ * @returns {{ action: string, label: string, icon: string, attrs: Record<string, string> }} Eintrag fuer `items`
  */
 export function foldSearchItem({ input, label }) {
   return { action: 'fold-search', label, icon: 'search', attrs: { 'data-fold-search': input } };

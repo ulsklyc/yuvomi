@@ -377,7 +377,7 @@ test('schedule: members and existing plan owners stay on offer', () => {
 // --------------------------------------------------------------------------
 
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-const { __test: documents } = await import('../public/pages/documents.js');
+const { __test: documents } = await import('../public/pages/documents/index.ts');
 const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
 
 test('calendar: editing an event keeps its stored visibility in the form when at most one member is listed', () => {
@@ -417,9 +417,11 @@ test('documents: a stored grant for a non-member stays on offer and checked', as
   // Der Speicherpfad baut allowed_member_ids aus den angehakten Kaestchen:
   // ein Kaestchen, das fehlt, entzieht beim Speichern den Zugriff.
   await loadDocumentPeople();
-  const html = documents.memberOptions([CLARA.id]);
-  // Seit R24 (D4 people-checkbox) Chips wie renderUserMultiSelect.
-  const boxes = [...html.matchAll(/<input type="checkbox" class="user-ms__checkbox" value="(\d+)" data-ms-input="document-members"\s*(checked)?/g)].map((m) => [Number(m[1]), Boolean(m[2])]);
+  const html = markupOf(documents.memberOptions([CLARA.id]));
+  // Seit R24 (D4 people-checkbox) Chips wie renderUserMultiSelect. Die Reihenfolge der Attribute legt lit fest.
+  const boxes = [...html.matchAll(/<input ([^>]*)>/g)].map((m) => m[1])
+    .filter((attrs) => /type="checkbox"/.test(attrs) && /class="user-ms__checkbox"/.test(attrs) && /data-ms-input="document-members"/.test(attrs))
+    .map((attrs) => [Number(/value="(\d+)"/.exec(attrs)?.[1]), /(^|\s)checked(=""|\s|$)/.test(attrs)]);
   assert.deepEqual(boxes, [[ANNA.id, false], [CLARA.id, true]]);
   assert.match(html, /<span class="user-ms__name">Clara<\/span>/, 'the grant is shown by name');
 });
@@ -433,7 +435,7 @@ test('budget: the responsible filter chip names a stored non-member responsible'
 
 test('documents: without stored grants only members are offered', async () => {
   await loadDocumentPeople();
-  const html = documents.memberOptions([]);
+  const html = markupOf(documents.memberOptions([]));
   assert.deepEqual([...html.matchAll(/value="(\d+)"/g)].map((m) => Number(m[1])), [ANNA.id]);
 });
 
@@ -513,7 +515,7 @@ test('privacy: with one member, the protective fields stay while another account
   const event = /** @type {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} */ (/** @type {unknown} */ ({ id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] }));
   const render = () => ({
     task: tasks.renderModalContent({ task: null, users: [ANNA] }),
-    document: documents.documentVisibilityFieldHtml(null),
+    document: markupOf(documents.documentVisibilityFieldMarkup(null)),
     event: calendar.buildEventModalContent({ mode: 'edit', event }),
   });
   try {

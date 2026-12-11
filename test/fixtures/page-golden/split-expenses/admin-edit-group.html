@@ -1,0 +1,900 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/meta 200
+# GET /api/v1/family/members 200
+# GET /api/v1/preferences 200
+# GET /api/v1/split-expenses/dashboard 200
+# GET /api/v1/split-expenses/groups 200
+# GET /api/v1/split-expenses/groups/2/activity?limit=12 200
+# GET /api/v1/split-expenses/groups/2/balances 200
+# GET /api/v1/split-expenses/groups/2/expenses?limit=30 200
+# GET /api/v1/split-expenses/groups/2/member-candidates 200
+# GET /api/v1/split-expenses/groups/2/members 200
+# GET /api/v1/split-expenses/groups/2/recurring 200
+# GET /api/v1/split-expenses/meta 200
+<main id="component-root">
+  <div class="app-page app-page--split split-page" data-composition="split">
+    <h2 class="sr-only">
+      Aufteilung
+    </h2>
+    <div class="split-layout">
+      <aside class="split-groups-panel">
+        <button aria-controls="split-groups-body" aria-expanded="false" class="split-group-switch" id="split-group-switch" type="button">
+          <span class="budget-tile split-group__avatar">
+            <i aria-hidden="true" data-lucide="home">
+            </i>
+          </span>
+          <span class="split-group__body">
+            <span class="sr-only">
+              Gruppen:
+            </span>
+            <span class="split-group__name">
+              golden.group
+            </span>
+            <span class="split-group__meta">
+              Haushalt · 3 Mitglieder
+            </span>
+          </span>
+          <i aria-hidden="true" class="icon-md split-group-switch__chevron" data-lucide="chevron-down">
+          </i>
+        </button>
+        <div class="split-groups-body" id="split-groups-body">
+          <div class="section-toolbar split-panel-head">
+            <h3 class="split-panel-title u-section-title">
+              Gruppen
+              <span class="list-group__count split-panel-count" id="split-group-count">
+                2
+              </span>
+            </h3>
+            <label class="page-search split-search" for="split-group-search">
+              <span class="page-search__label sr-only">
+                Gruppen durchsuchen
+              </span>
+              <span class="page-search__control">
+                <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+                </i>
+                <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="split-group-search" placeholder="Gruppen durchsuchen" spellcheck="false" type="search">
+                <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                  <i aria-hidden="true" data-lucide="x">
+                  </i>
+                </button>
+              </span>
+            </label>
+            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary btn--sm popover-menu__trigger split-section-tools" popovertarget="split-section-tools" title="Weitere Aktionen" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+              </i>
+            </button>
+            <div class="popover-menu" id="split-section-tools" popover role="menu">
+              <button class="popover-menu__item" data-action="add-group" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+                <span>
+                  Neue Gruppe
+                </span>
+              </button>
+            </div>
+          </div>
+          <div aria-label="Status" class="has-seg-indicator segmented split-status-filter u-scroll-fade" id="split-status-filter" role="radiogroup">
+            <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+            </span>
+            <button aria-checked="true" class="is-active segmented__item" data-seg-active data-tab-id="active" role="radio" tabindex="0" type="button">
+              Aktiv
+            </button>
+            <button aria-checked="false" class="segmented__item" data-tab-id="archived" role="radio" tabindex="-1" type="button">
+              Archiviert
+            </button>
+          </div>
+          <p class="split-groups-total" id="split-groups-total">
+            <span class="split-groups-total__label">
+              Alle Gruppen
+            </span>
+            <span class="split-groups-total__part">
+              Du bekommst
+              <strong>
+                10,00 CHF · 20,00 €
+              </strong>
+            </span>
+          </p>
+          <div class="split-groups" id="split-groups">
+            <button class="split-group split-group--active" data-group-id="2" type="button">
+              <span class="budget-tile split-group__avatar">
+                <i aria-hidden="true" data-lucide="home">
+                </i>
+              </span>
+              <span class="split-group__body">
+                <span class="split-group__name">
+                  golden.group
+                </span>
+                <span class="split-group__meta">
+                  Haushalt · 3 Mitglieder
+                </span>
+              </span>
+            </button>
+            <button class="split-group" data-group-id="3" type="button">
+              <span class="budget-tile split-group__avatar">
+                <i aria-hidden="true" data-lucide="plane">
+                </i>
+              </span>
+              <span class="split-group__body">
+                <span class="split-group__name">
+                  golden.split.trip
+                </span>
+                <span class="split-group__meta">
+                  Reise · 3 Mitglieder
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </aside>
+      <div class="split-main-column">
+        <div id="split-glance">
+          <div class="budget-glance row-carrier">
+            <div class="budget-glance__row budget-glance__row--static">
+              <span class="budget-glance__lead">
+                <span class="budget-glance__label">
+                  Du bekommst
+                </span>
+                <span class="budget-glance__value budget-glance__value--positive">
+                  10,00 CHF · 20,00 €
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <section class="budget-glance-details metric-grid" id="split-summary">
+          <div class="metric-card metric-card--positive">
+            <div class="metric-card__label">
+              golden.group: Du bekommst
+            </div>
+            <div class="metric-card__value">
+              10,00 CHF · 20,00 €
+            </div>
+          </div>
+        </section>
+        <div class="split-main" id="split-main">
+          <section class="split-group-header split-group-header--tools-only">
+            <div class="split-group-header__text">
+              <h3 class="split-group-name">
+                golden.group
+              </h3>
+              <p class="split-group-type">
+                Haushalt
+              </p>
+              <p class="split-group-desc">
+                Gemeinsame Familienausgaben und Salden.
+              </p>
+            </div>
+            <div class="split-header-actions">
+              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary popover-menu__trigger split-group-tools" popovertarget="split-group-tools-menu" title="Weitere Aktionen" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                </i>
+              </button>
+              <div aria-label="Weitere Aktionen" class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu">
+                <button class="popover-menu__item" id="split-invite" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="user-plus">
+                  </i>
+                  <span>
+                    Mitglied hinzufügen
+                  </span>
+                </button>
+                <button class="popover-menu__item" id="split-edit-group" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Gruppe bearbeiten
+                  </span>
+                </button>
+                <button class="popover-menu__item" id="split-archive-group" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="archive">
+                  </i>
+                  <span>
+                    Gruppe archivieren
+                  </span>
+                </button>
+                <div class="popover-menu__separator" role="separator">
+                </div>
+                <button class="popover-menu__item popover-menu__item--danger" id="split-delete-group" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Gruppe löschen
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+          <div class="split-content-grid">
+            <section class="split-section split-section--balances">
+              <div class="split-section-head">
+                <div class="split-section-head__lead">
+                  <h4 class="split-section-title u-section-title">
+                    Salden
+                  </h4>
+                  <span>
+                    vereinfachte Schulden
+                  </span>
+                </div>
+                <div class="split-section-actions">
+                  <button class="btn btn--secondary btn--sm" id="split-settle">
+                    <i aria-hidden="true" class="icon-md" data-lucide="hand-coins">
+                    </i>
+                    Ausgleichen
+                  </button>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary popover-menu__trigger split-group-tools" popovertarget="split-group-tools-menu" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div id="split-balances">
+                <div class="row-carrier">
+                  <div class="split-debt">
+                    <span>
+                      member schuldet dir
+                    </span>
+                    <strong>
+                      10,00 CHF
+                    </strong>
+                  </div>
+                  <div class="split-debt">
+                    <span>
+                      member schuldet dir
+                    </span>
+                    <strong>
+                      10,00 €
+                    </strong>
+                  </div>
+                  <div class="split-debt">
+                    <span>
+                      child schuldet dir
+                    </span>
+                    <strong>
+                      10,00 €
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="split-section split-section--expenses">
+              <div class="split-section-head">
+                <h4 class="split-section-title u-section-title">
+                  Letzte Ausgaben
+                </h4>
+              </div>
+              <div id="split-expense-list">
+                <div class="row-carrier split-expense-rows" tabindex="-1">
+                  <button class="split-expense" data-expense-id="2" data-row-key="expense-2" type="button">
+                    <span aria-hidden="true" class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot">
+                    </span>
+                    <div class="split-expense__body">
+                      <strong>
+                        golden.expense.ticket
+                      </strong>
+                      <span>
+                        Bezahlt von: Admin · 11.03.
+                      </span>
+                    </div>
+                    <div class="split-expense__amount">
+                      20,00 CHF
+                    </div>
+                  </button>
+                  <button class="split-expense" data-expense-id="1" data-row-key="expense-1" type="button">
+                    <span aria-hidden="true" class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot">
+                    </span>
+                    <div class="split-expense__body">
+                      <strong>
+                        golden.expense.dinner
+                      </strong>
+                      <span>
+                        Bezahlt von: Admin · 11.03.
+                      </span>
+                    </div>
+                    <div class="split-expense__amount">
+                      30,00 €
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </section>
+            <section class="split-section split-section--totals">
+              <div class="split-section-head">
+                <div class="split-section-head__lead">
+                  <h4 class="split-section-title u-section-title">
+                    Bezahlt je Person
+                  </h4>
+                  <span>
+                    Ausgelegt, darunter der eigene Anteil
+                  </span>
+                </div>
+              </div>
+              <div class="row-carrier">
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      Admin
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 CHF
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    20,00 CHF
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      member
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 CHF
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    0,00 CHF
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      Admin
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 €
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    30,00 €
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      child
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 €
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    0,00 €
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      member
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 €
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    0,00 €
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="split-section split-section--totals">
+              <div class="split-section-head">
+                <h4 class="split-section-title u-section-title">
+                  Nach Kategorie
+                </h4>
+              </div>
+              <div class="row-carrier">
+                <div class="split-expense split-total">
+                  <span aria-hidden="true" class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot">
+                  </span>
+                  <div class="split-expense__body">
+                    <strong>
+                      Ohne Kategorie
+                    </strong>
+                  </div>
+                  <div class="split-expense__amount">
+                    20,00 CHF
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <span aria-hidden="true" class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot">
+                  </span>
+                  <div class="split-expense__body">
+                    <strong>
+                      Ohne Kategorie
+                    </strong>
+                  </div>
+                  <div class="split-expense__amount">
+                    30,00 €
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="split-section">
+              <div class="split-section-head">
+                <h4 class="split-section-title u-section-title">
+                  Wiederkehrend
+                </h4>
+                <button class="btn btn--secondary btn--sm split-recurring-add" data-recurring-add type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                  </i>
+                  Wiederkehrende Ausgabe hinzufügen
+                </button>
+              </div>
+              <div id="split-recurring-list">
+                <div class="split-muted">
+                  Keine wiederkehrenden Ausgaben.
+                </div>
+              </div>
+            </section>
+            <section class="split-section">
+              <div class="split-section-head">
+                <h4 class="split-section-title u-section-title">
+                  Aktivität
+                </h4>
+              </div>
+              <div class="split-activity">
+                <div class="split-muted">
+                  Noch keine Aktivität.
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Gruppe bearbeiten
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <form class="split-form" id="split-group-form" novalidate>
+        <label class="form-field">
+          <span class="form-label">
+            Name
+            <span aria-hidden="true" class="required-marker">
+              *
+            </span>
+          </span>
+          <input :value="golden.group" class="form-input" maxlength="200" name="name" required>
+        </label>
+        <label class="form-field">
+          <span class="form-label">
+            Beschreibung
+          </span>
+          <textarea :value class="form-input" maxlength="5000" name="description" rows="3">
+          </textarea>
+        </label>
+        <label class="form-field">
+          <span class="form-label">
+            Typ
+          </span>
+          <select class="form-input" name="type">
+            <option :selected value="household">
+              Haushalt
+            </option>
+            <option value="couple">
+              Paar
+            </option>
+            <option value="travel">
+              Reise
+            </option>
+            <option value="event">
+              Event
+            </option>
+            <option value="shopping">
+              Einkaufen
+            </option>
+            <option value="general">
+              Allgemein
+            </option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span class="form-label">
+            Währung
+          </span>
+          <select class="form-input" name="default_currency">
+            <option value="AED">
+              AED
+            </option>
+            <option value="ARS">
+              ARS
+            </option>
+            <option value="AUD">
+              AUD
+            </option>
+            <option value="BBD">
+              BBD
+            </option>
+            <option value="BOB">
+              BOB
+            </option>
+            <option value="BRL">
+              BRL
+            </option>
+            <option value="BSD">
+              BSD
+            </option>
+            <option value="BYN">
+              BYN
+            </option>
+            <option value="BZD">
+              BZD
+            </option>
+            <option value="CAD">
+              CAD
+            </option>
+            <option value="CHF">
+              CHF
+            </option>
+            <option value="CLP">
+              CLP
+            </option>
+            <option value="CNY">
+              CNY
+            </option>
+            <option value="COP">
+              COP
+            </option>
+            <option value="CRC">
+              CRC
+            </option>
+            <option value="CUP">
+              CUP
+            </option>
+            <option value="CZK">
+              CZK
+            </option>
+            <option value="DKK">
+              DKK
+            </option>
+            <option value="DOP">
+              DOP
+            </option>
+            <option :selected value="EUR">
+              EUR
+            </option>
+            <option value="GBP">
+              GBP
+            </option>
+            <option value="GTQ">
+              GTQ
+            </option>
+            <option value="GYD">
+              GYD
+            </option>
+            <option value="HKD">
+              HKD
+            </option>
+            <option value="HNL">
+              HNL
+            </option>
+            <option value="HTG">
+              HTG
+            </option>
+            <option value="HUF">
+              HUF
+            </option>
+            <option value="IDR">
+              IDR
+            </option>
+            <option value="ILS">
+              ILS
+            </option>
+            <option value="INR">
+              INR
+            </option>
+            <option value="IRR">
+              IRR
+            </option>
+            <option value="JMD">
+              JMD
+            </option>
+            <option value="JPY">
+              JPY
+            </option>
+            <option value="KRW">
+              KRW
+            </option>
+            <option value="KZT">
+              KZT
+            </option>
+            <option value="MOP">
+              MOP
+            </option>
+            <option value="MXN">
+              MXN
+            </option>
+            <option value="MYR">
+              MYR
+            </option>
+            <option value="NIO">
+              NIO
+            </option>
+            <option value="NOK">
+              NOK
+            </option>
+            <option value="NZD">
+              NZD
+            </option>
+            <option value="PAB">
+              PAB
+            </option>
+            <option value="PEN">
+              PEN
+            </option>
+            <option value="PHP">
+              PHP
+            </option>
+            <option value="PLN">
+              PLN
+            </option>
+            <option value="PYG">
+              PYG
+            </option>
+            <option value="RSD">
+              RSD
+            </option>
+            <option value="RUB">
+              RUB
+            </option>
+            <option value="SAR">
+              SAR
+            </option>
+            <option value="SEK">
+              SEK
+            </option>
+            <option value="SGD">
+              SGD
+            </option>
+            <option value="SRD">
+              SRD
+            </option>
+            <option value="TRY">
+              TRY
+            </option>
+            <option value="TTD">
+              TTD
+            </option>
+            <option value="TWD">
+              TWD
+            </option>
+            <option value="UAH">
+              UAH
+            </option>
+            <option value="USD">
+              USD
+            </option>
+            <option value="UYU">
+              UYU
+            </option>
+            <option value="VES">
+              VES
+            </option>
+            <option value="VND">
+              VND
+            </option>
+            <option value="XCD">
+              XCD
+            </option>
+            <option value="ZAR">
+              ZAR
+            </option>
+          </select>
+        </label>
+        <div aria-labelledby="split-members-label" class="form-field split-members user-ms" data-ms-name="group_members" role="group">
+          <span class="form-label" id="split-members-label">
+            Mitglieder
+          </span>
+          <div class="user-ms__options">
+            <label class="user-ms__option">
+              <input :checked class="user-ms__checkbox" data-ms-input="group_members" disabled name="group_members" type="checkbox" value="user:1">
+              <span class="user-ms__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                A
+              </span>
+              <span class="user-ms__name">
+                Admin
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="user:4">
+              <span class="user-ms__avatar" style="background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                CA
+              </span>
+              <span class="user-ms__name">
+                caregiver
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input :checked class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="user:3">
+              <span class="user-ms__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                CG
+              </span>
+              <span class="user-ms__name">
+                child · Gast
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input :checked class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="user:2">
+              <span class="user-ms__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                ME
+              </span>
+              <span class="user-ms__name">
+                member
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="user:5">
+              <span class="user-ms__avatar" style="background-color: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                MM
+              </span>
+              <span class="user-ms__name">
+                member_none
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="user:6">
+              <span class="user-ms__avatar" style="background-color: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                MB
+              </span>
+              <span class="user-ms__name">
+                member_read
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="contact:16">
+              <span class="user-ms__avatar" style="background-color: rgb(37, 99, 235); color: var(--color-text-on-accent);">
+                GK
+              </span>
+              <span class="user-ms__name">
+                goldkiwi contact 0 · Kontakte
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="contact:9">
+              <span class="user-ms__avatar" style="background-color: rgb(37, 99, 235); color: var(--color-text-on-accent);">
+                GK
+              </span>
+              <span class="user-ms__name">
+                goldkiwi contact a · Kontakte
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="contact:10">
+              <span class="user-ms__avatar" style="background-color: rgb(37, 99, 235); color: var(--color-text-on-accent);">
+                GK
+              </span>
+              <span class="user-ms__name">
+                goldkiwi contact b · Kontakte
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="contact:11">
+              <span class="user-ms__avatar" style="background-color: rgb(37, 99, 235); color: var(--color-text-on-accent);">
+                GK
+              </span>
+              <span class="user-ms__name">
+                goldkiwi contact c · Kontakte
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="contact:12">
+              <span class="user-ms__avatar" style="background-color: rgb(37, 99, 235); color: var(--color-text-on-accent);">
+                GK
+              </span>
+              <span class="user-ms__name">
+                goldkiwi contact d · Kontakte
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="contact:13">
+              <span class="user-ms__avatar" style="background-color: rgb(37, 99, 235); color: var(--color-text-on-accent);">
+                GK
+              </span>
+              <span class="user-ms__name">
+                goldkiwi contact e · Kontakte
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="contact:14">
+              <span class="user-ms__avatar" style="background-color: rgb(37, 99, 235); color: var(--color-text-on-accent);">
+                GK
+              </span>
+              <span class="user-ms__name">
+                goldkiwi contact f · Kontakte
+              </span>
+            </label>
+            <label class="user-ms__option">
+              <input class="user-ms__checkbox" data-ms-input="group_members" name="group_members" type="checkbox" value="contact:15">
+              <span class="user-ms__avatar" style="background-color: rgb(37, 99, 235); color: var(--color-text-on-accent);">
+                GK
+              </span>
+              <span class="user-ms__name">
+                goldkiwi contact g · Kontakte
+              </span>
+            </label>
+          </div>
+        </div>
+        <fieldset class="split-defaults">
+          <legend>
+            Standard-Aufteilung
+          </legend>
+          <p class="form-hint">
+            Neue Ausgaben in dieser Gruppe starten mit dieser Aufteilung und diesen Werten.
+          </p>
+          <label class="form-field">
+            <span class="form-label">
+              Aufteilung
+            </span>
+            <select class="form-input" name="default_split_method">
+              <option :selected value="equal">
+                Gleich
+              </option>
+              <option value="percentage">
+                Prozent
+              </option>
+              <option value="shares">
+                Anteile
+              </option>
+            </select>
+          </label>
+          <div class="split-participant-row" data-default-row="1">
+            <span>
+              Admin
+            </span>
+            <input :value aria-label="Admin Wert" class="form-input split-default-value" hidden inputmode="decimal" name="default_value_1" placeholder>
+          </div>
+          <div class="split-participant-row" data-default-row="2">
+            <span>
+              member
+            </span>
+            <input :value aria-label="member Wert" class="form-input split-default-value" hidden inputmode="decimal" name="default_value_2" placeholder>
+          </div>
+          <div class="split-participant-row" data-default-row="3">
+            <span>
+              child
+            </span>
+            <input :value aria-label="child Wert" class="form-input split-default-value" hidden inputmode="decimal" name="default_value_3" placeholder>
+          </div>
+          <p class="form-hint" id="split-default-hint" role="status">
+          </p>
+        </fieldset>
+      </form>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button class="btn btn--secondary" form="split-group-form" id="split-cancel-group" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="split-group-form" id="split-save-group" type="submit">
+        Speichern
+      </button>
+    </div>
+  </div>
+</dialog>

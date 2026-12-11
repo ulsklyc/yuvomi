@@ -243,21 +243,19 @@ export function pendingDeletions(conn, accountId, module) {
 /**
  * Offene Lösch-UIDs eines Moduls als Set - der Inbound darf einen lokal
  * gelöschten Eintrag nicht wieder anlegen, solange der Server ihn noch führt.
- * Fehlt die Tabelle (gedriftete Datenbank), gilt "keine offenen Löschungen":
- * daran darf ein Inbound-Lauf nicht scheitern.
+ *
+ * Ein Lesefehler wirft (#3154). "Keine offenen Löschungen" wäre hier die
+ * falsche Antwort: der Inbound legte den gelöschten Eintrag wieder an. Der
+ * Wurf beendet den Lauf dieses Kontos vor jedem Schreiben der Liste, der
+ * nächste Lauf versucht es neu.
  * @param {Connection} conn
  */
 export function pendingDeletionUids(conn, accountId, module) {
-  try {
-    return new Set(
-      conn.prepare(
-        'SELECT uid FROM caldav_todo_pending_deletions WHERE account_id = ? AND module = ?'
-      ).all(accountId, module).map((r) => r.uid)
-    );
-  } catch (err) {
-    log.warn(`Pending deletions are not readable (${err.message}); treating them as none.`);
-    return new Set();
-  }
+  return new Set(
+    conn.prepare(
+      'SELECT uid FROM caldav_todo_pending_deletions WHERE account_id = ? AND module = ?'
+    ).all(accountId, module).map((r) => r.uid)
+  );
 }
 
 /** @param {Connection} conn */
@@ -379,22 +377,18 @@ export function pendingUpdates(conn, accountId, module) {
 }
 
 /**
- * UIDs mit ausstehendem Push - der Inbound überschreibt sie nicht.
+ * UIDs mit ausstehendem Push - der Inbound überschreibt sie nicht. Ein
+ * Lesefehler wirft wie bei pendingDeletionUids (#3154).
  * @param {Connection} conn
  */
 export function pendingUpdateUids(conn, accountId, module) {
   const def = moduleDef(module);
-  try {
-    return new Set(
-      conn.prepare(`
-        SELECT external_uid FROM ${def.table}
-        WHERE outbound_dirty = 1 AND external_source = 'caldav' AND external_account_id = ?
-      `).all(accountId).map((r) => r.external_uid)
-    );
-  } catch (err) {
-    log.warn(`Pending updates are not readable (${err.message}); treating them as none.`);
-    return new Set();
-  }
+  return new Set(
+    conn.prepare(`
+      SELECT external_uid FROM ${def.table}
+      WHERE outbound_dirty = 1 AND external_source = 'caldav' AND external_account_id = ?
+    `).all(accountId).map((r) => r.external_uid)
+  );
 }
 
 /** @param {Connection} conn */

@@ -1,0 +1,131 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/housekeeping/dashboard?timezone=Europe%2FBerlin 200
+# GET /api/v1/housekeeping/decay-tasks 200
+# GET /api/v1/housekeeping/task-templates 200
+# GET /api/v1/housekeeping/visits 200
+# GET /api/v1/housekeeping/workers?timezone=Europe%2FBerlin 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <section aria-labelledby="housekeeping-title" class="app-page app-page--columns app-page--dashboard housekeeping-page" data-composition="dashboard" data-tab="dashboard">
+    <header class="housekeeping-toolbar page-toolbar page-toolbar--narrow page-toolbar--tabs-title">
+      <h1 class="page-toolbar__title" id="housekeeping-title">
+        Haushaltshilfe
+      </h1>
+      <div class="housekeeping-period page-toolbar__center" hidden id="housekeeping-period">
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Haushaltshilfe-Navigation" class="has-seg-indicator housekeeping-tabs page-toolbar__bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="housekeeping-content" aria-current="page" aria-selected="true" class="housekeeping-tab sub-tab sub-tab--active" data-seg-active data-tab-id="dashboard" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Besuche
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="tasks" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Arbeiten
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="reports" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Berichte
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="staff" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Haushaltshilfen
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="housekeeping-content" data-popover-menus="true" id="housekeeping-content">
+      <div class="housekeeping-worker-stack">
+        <section class="housekeeping-worker-strip">
+          <div class="housekeeping-avatar" style="background: rgb(147, 51, 234);">
+            H
+          </div>
+          <div class="housekeeping-worker-strip__identity">
+            <strong>
+              helper
+            </strong>
+            <span>
+              Eingecheckt um 09:30
+            </span>
+          </div>
+          <span aria-label="Gerade im Haus" class="housekeeping-check-small housekeeping-check-small--static" role="img">
+            <i aria-hidden="true" data-lucide="log-in">
+            </i>
+            <span>
+              Gerade im Haus
+            </span>
+          </span>
+        </section>
+      </div>
+      <div class="budget-glance budget-glance--everywhere row-carrier">
+        <div class="budget-glance__row budget-glance__row--static">
+          <span class="budget-glance__lead">
+            <span class="budget-glance__label">
+              Besuche im Monat
+            </span>
+            <span class="budget-glance__value budget-glance__value--neutral">
+              2
+            </span>
+          </span>
+          <span class="budget-glance__flows">
+            <span class="budget-glance__flow">
+              Fällig
+              <span class="budget-glance__amount">
+                3
+              </span>
+            </span>
+            <span class="budget-glance__flow">
+              Erledigt im Monat
+              <span class="budget-glance__amount">
+                2
+              </span>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div class="housekeeping-dashboard-columns housekeeping-dashboard-columns--single">
+        <section class="housekeeping-section">
+          <div class="housekeeping-section-heading">
+            <h2 class="u-section-title">
+              Letzte Besuche
+            </h2>
+          </div>
+          <div class="housekeeping-card">
+            <div class="housekeeping-staff-log-list">
+              <article class="housekeeping-staff-log-row housekeeping-visit-row list-row">
+                <button class="list-row__main list-row__main--interactive" data-open-visit="2" type="button">
+                  <span class="list-row__name">
+                    Mi, 11.03.
+                  </span>
+                  <span class="list-row__meta">
+                    helper · 09:30
+                  </span>
+                </button>
+              </article>
+              <article class="housekeeping-staff-log-row housekeeping-visit-row list-row">
+                <button class="list-row__main list-row__main--interactive" data-open-visit="1" type="button">
+                  <span class="list-row__name">
+                    So, 01.03.
+                  </span>
+                  <span class="list-row__meta">
+                    helper · 09:00 - 13:00
+                  </span>
+                </button>
+              </article>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <button class="page-fab" data-dock-label="Aufgabe" hidden id="housekeeping-fab" style="display: none;" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </section>
+</main>

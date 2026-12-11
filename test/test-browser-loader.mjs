@@ -418,7 +418,9 @@ const STUBS = {
     // Suiten, die pruefen wollen, WANN eine Seite vibriert (im Moment des
     // Tipps, nicht nach der Serverantwort), setzen globalThis.__vibrateStub.
     export const vibrate = (pattern) => { globalThis.__vibrateStub?.(pattern); };
-    export const wireScrollFade = () => ({ update: () => {}, destroy: () => {} });
+    // Wer pruefen will, WELCHE Leiste den Scroll-Fade bekommt, setzt
+    // globalThis.__scrollFadeStub = (el, opts) => {}.
+    export const wireScrollFade = (el, opts) => { globalThis.__scrollFadeStub?.(el, opts); return { update: () => {}, destroy: () => {} }; };
     // Tests, die das Undo-Fenster selbst schliessen oder zuruecknehmen wollen,
     // setzen globalThis.__undoStub = (opts) => {} und bekommen commit/restore
     // in die Hand - dasselbe Muster wie __apiStub in /api.js.
@@ -612,6 +614,16 @@ const STUBS = {
   '/utils/toast-show.js': `
     export * from '${new URL('../public/utils/toast-show.js', import.meta.url).href}';
     export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
+  `,
+  // pdf.js (gevendort) liest im Browser Worker, Canvas und Netz. Ein Test, der
+  // den Seitenstapel des Betrachters faehrt, setzt globalThis.__pdfjs mit
+  // getDocument(); ohne das scheitert das Laden wie ein kaputtes PDF.
+  '/vendor/pdfjs/pdf.min.mjs': `
+    export const GlobalWorkerOptions = {};
+    export const getDocument = (...args) => {
+      if (typeof globalThis.__pdfjs?.getDocument !== 'function') throw new Error('pdf.js gibt es im Test nicht');
+      return globalThis.__pdfjs.getDocument(...args);
+    };
   `,
   // /shared/timezone.js steht ebenfalls nicht hier - localStorage ist dort in
   // try/catch gekapselt, in Node faellt der ReferenceError also auf 'keine Zone'

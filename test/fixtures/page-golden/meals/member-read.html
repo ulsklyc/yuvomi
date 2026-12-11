@@ -1,0 +1,612 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/family/members 200
+# GET /api/v1/kitchen/summary?today=2026-03-11 200
+# GET /api/v1/meals?week=2026-03-09 200
+# GET /api/v1/preferences 200
+# GET /api/v1/recipes 200
+# GET /api/v1/shopping 200
+# GET /api/v1/shopping/categories 200
+<main class="has-kitchen-tabs" id="component-root">
+  <nav aria-label="Küche" class="has-seg-indicator kitchen-tabs-bar sub-tabs-bar u-scroll-fade">
+    <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+    </span>
+    <span aria-hidden="true" class="module-seal module-seal--head">
+      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+        <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+        </path>
+        <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+        </path>
+        <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+        </path>
+      </svg>
+    </span>
+    <span aria-hidden="true" class="sub-tabs-bar__title">
+      Küche
+    </span>
+    <a aria-current="page" class="sub-tab sub-tab--active" data-seg-active data-tab-id="/meals" href="/meals" id="sub-tabs-1-tab-meals">
+      <span class="sub-tab__label">
+        Mahlzeiten
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/recipes" href="/recipes" id="sub-tabs-1-tab-recipes">
+      <span class="sub-tab__label">
+        Rezepte
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a aria-label="Einkauf: 12 offene Artikel" class="sub-tab" data-tab-id="/shopping" href="/shopping" id="sub-tabs-1-tab-shopping">
+      <span class="sub-tab__label">
+        Einkauf
+      </span>
+      <span aria-hidden="true" class="sub-tab__badge">
+        12
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/pantry" href="/pantry" id="sub-tabs-1-tab-pantry">
+      <span class="sub-tab__label">
+        Vorrat
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <div class="kitchen-tabs-bar__trailing">
+    </div>
+  </nav>
+  <div class="meals-page">
+    <h1 class="sr-only">
+      Mahlzeiten
+    </h1>
+    <div class="meals-toolbar page-toolbar page-toolbar--in-group" data-popover-menus="true">
+      <div class="page-toolbar__center week-nav" data-period-keys="1">
+        <button aria-keyshortcuts="ArrowLeft" aria-label="Vorherige Woche" class="btn btn--icon period-stepper__prev" id="week-prev" type="button">
+          <i aria-hidden="true" data-lucide="chevron-left">
+          </i>
+        </button>
+        <span class="period-stepper__value week-nav__label" id="week-label">
+          09.03. - 15.03.
+        </span>
+        <button aria-keyshortcuts="ArrowRight" aria-label="Nächste Woche" class="btn btn--icon period-stepper__next" id="week-next" type="button">
+          <i aria-hidden="true" data-lucide="chevron-right">
+          </i>
+        </button>
+        <button aria-label="Heute" class="btn btn--secondary is-current period-stepper__reset week-nav__today" id="week-today" inert title="Heute" type="button">
+          Heute
+        </button>
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+    </div>
+    <div class="meals-layout meals-layout--rail-hidden">
+      <div class="page-scrollport u-scroll-fade week-grid" data-events-wired="true" data-fade-wired="true" data-scroll-port="meals" id="week-grid">
+        <div aria-hidden="true" class="week-gutter-label" data-type="breakfast" style="--type-row: 2;">
+          <span class="week-gutter-label__text">
+            Frühstück
+          </span>
+        </div>
+        <div aria-hidden="true" class="week-gutter-label" data-type="lunch" style="--type-row: 3;">
+          <span class="week-gutter-label__text">
+            Mittagessen
+          </span>
+        </div>
+        <div aria-hidden="true" class="week-gutter-label" data-type="dinner" style="--type-row: 4;">
+          <span class="week-gutter-label__text">
+            Abendessen
+          </span>
+        </div>
+        <div aria-hidden="true" class="week-gutter-label" data-type="snack" style="--type-row: 5;">
+          <span class="week-gutter-label__text">
+            Snack
+          </span>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 2;">
+            <span class="day-header__name">
+              Mo
+            </span>
+            <span class="day-header__date">
+              09.03.
+            </span>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-09" data-type="breakfast" style="--day-col: 2; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-09" data-type="lunch" style="--day-col: 2; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--has-meal" data-date="2026-03-09" data-type="dinner" style="--day-col: 2; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <div class="meal-card" data-meal-id="3">
+                <button class="meal-card__open" data-action="meal-details" data-meal-id="3" type="button">
+                  <span class="meal-card__title">
+                    <span class="meal-card__type">
+                      Abendessen
+                    </span>
+                    <span class="meal-card__title-text">
+                      golden.meal.stew
+                    </span>
+                  </span>
+                  <span class="meal-card__meta">
+                    <span class="meal-card__cook">
+                      <span class="avatar-stack">
+                        <span class="avatar-stack__item" style="width: 20px; height: 20px; font-size: 11px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                          ME
+                        </span>
+                      </span>
+                      <span class="sr-only">
+                        Kocht: member
+                      </span>
+                    </span>
+                    <span class="meal-card__ingredients-count">
+                      3 Zutaten
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Details anzeigen
+                  </span>
+                </button>
+                <div class="meal-card__actions">
+                  <a aria-label="Rezept zu golden.meal.stew ansehen" class="meal-card__action-btn meal-card__action-btn--recipe" data-action="open-linked-recipe" href="/recipes?open=10" title="Rezept öffnen">
+                    <i aria-hidden="true" class="icon-md" data-lucide="chef-hat">
+                    </i>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-09" data-type="snack" style="--day-col: 2; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 3;">
+            <span class="day-header__name">
+              Di
+            </span>
+            <span class="day-header__date">
+              10.03.
+            </span>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-10" data-type="breakfast" style="--day-col: 3; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--has-meal" data-date="2026-03-10" data-type="lunch" style="--day-col: 3; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+              <div class="meal-card" data-meal-id="4">
+                <button class="meal-card__open" data-action="meal-details" data-meal-id="4" type="button">
+                  <span class="meal-card__title">
+                    <span class="meal-card__type">
+                      Mittagessen
+                    </span>
+                    <span class="meal-card__title-text">
+                      golden.meal.soup
+                    </span>
+                  </span>
+                  <span class="meal-card__meta">
+                    <span class="meal-card__ingredients-count">
+                      2 Zutaten ✓
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Details anzeigen
+                  </span>
+                </button>
+                <div class="meal-card__actions">
+                  <a aria-label="Rezept zu golden.meal.soup öffnen" class="meal-card__action-btn meal-card__action-btn--recipe" data-action="open-recipe" href="https://example.org/golden-soup" rel="noopener noreferrer" target="_blank" title="Rezept öffnen">
+                    <i aria-hidden="true" class="icon-md" data-lucide="link">
+                    </i>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-10" data-type="dinner" style="--day-col: 3; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-10" data-type="snack" style="--day-col: 3; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header day-header--today" style="--day-col: 4;">
+            <span class="day-header__name">
+              Mi
+            </span>
+            <span class="day-header__date">
+              11.03.
+            </span>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--has-meal" data-date="2026-03-11" data-type="breakfast" style="--day-col: 4; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+              <div class="meal-card" data-meal-id="2">
+                <button class="meal-card__open" data-action="meal-details" data-meal-id="2" type="button">
+                  <span class="meal-card__title">
+                    <span class="meal-card__type">
+                      Frühstück
+                    </span>
+                    <span class="meal-card__title-text">
+                      golden.meal.breakfast
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Details anzeigen
+                  </span>
+                </button>
+                <div class="meal-card__actions">
+                </div>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--has-meal" data-date="2026-03-11" data-type="lunch" style="--day-col: 4; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+              <div class="meal-card" data-meal-id="1">
+                <button class="meal-card__open" data-action="meal-details" data-meal-id="1" type="button">
+                  <span class="meal-card__title">
+                    <span class="meal-card__type">
+                      Mittagessen
+                    </span>
+                    <span class="meal-card__title-text">
+                      golden.meal.lunch
+                    </span>
+                  </span>
+                  <span class="meal-card__meta">
+                    <span class="meal-card__cook">
+                      <span class="avatar-stack">
+                        <span class="avatar-stack__item" style="width: 20px; height: 20px; font-size: 11px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                          ME
+                        </span>
+                      </span>
+                      <span class="sr-only">
+                        Kocht: member
+                      </span>
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Details anzeigen
+                  </span>
+                </button>
+                <div class="meal-card__actions">
+                  <a aria-label="Rezept zu golden.meal.lunch ansehen" class="meal-card__action-btn meal-card__action-btn--recipe" data-action="open-linked-recipe" href="/recipes?open=1" title="Rezept öffnen">
+                    <i aria-hidden="true" class="icon-md" data-lucide="chef-hat">
+                    </i>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-11" data-type="dinner" style="--day-col: 4; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-11" data-type="snack" style="--day-col: 4; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 5;">
+            <span class="day-header__name">
+              Do
+            </span>
+            <span class="day-header__date">
+              12.03.
+            </span>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--has-meal" data-date="2026-03-12" data-type="breakfast" style="--day-col: 5; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+              <div class="meal-card" data-meal-id="5">
+                <button class="meal-card__open" data-action="meal-details" data-meal-id="5" type="button">
+                  <span class="meal-card__title">
+                    <span class="meal-card__type">
+                      Frühstück
+                    </span>
+                    <span class="meal-card__title-text">
+                      golden.meal.porridge
+                    </span>
+                  </span>
+                  <span class="meal-card__meta">
+                    <span class="meal-card__ingredients-count">
+                      2 Zutaten
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Details anzeigen
+                  </span>
+                </button>
+                <div class="meal-card__actions">
+                  <a aria-label="Rezept zu golden.meal.porridge ansehen" class="meal-card__action-btn meal-card__action-btn--recipe" data-action="open-linked-recipe" href="/recipes?open=11" title="Rezept öffnen">
+                    <i aria-hidden="true" class="icon-md" data-lucide="chef-hat">
+                    </i>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-12" data-type="lunch" style="--day-col: 5; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-12" data-type="dinner" style="--day-col: 5; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-12" data-type="snack" style="--day-col: 5; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 6;">
+            <span class="day-header__name">
+              Fr
+            </span>
+            <span class="day-header__date">
+              13.03.
+            </span>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-13" data-type="breakfast" style="--day-col: 6; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-13" data-type="lunch" style="--day-col: 6; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--has-meal" data-date="2026-03-13" data-type="dinner" style="--day-col: 6; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <div class="meal-card" data-meal-id="6">
+                <button class="meal-card__open" data-action="meal-details" data-meal-id="6" type="button">
+                  <span class="meal-card__title">
+                    <span class="meal-card__type">
+                      Abendessen
+                    </span>
+                    <span class="meal-card__title-text">
+                      golden.meal.pizza
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Details anzeigen
+                  </span>
+                </button>
+                <div class="meal-card__actions">
+                </div>
+              </div>
+              <div class="meal-card" data-meal-id="7">
+                <button class="meal-card__open" data-action="meal-details" data-meal-id="7" type="button">
+                  <span class="meal-card__title">
+                    <span class="meal-card__type">
+                      Abendessen
+                    </span>
+                    <span class="meal-card__title-text">
+                      golden.meal.salad
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Details anzeigen
+                  </span>
+                </button>
+                <div class="meal-card__actions">
+                </div>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-13" data-type="snack" style="--day-col: 6; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 7;">
+            <span class="day-header__name">
+              Sa
+            </span>
+            <span class="day-header__date">
+              14.03.
+            </span>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-14" data-type="breakfast" style="--day-col: 7; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-14" data-type="lunch" style="--day-col: 7; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--has-meal" data-date="2026-03-14" data-type="dinner" style="--day-col: 7; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+              <div class="meal-card" data-meal-id="8">
+                <button class="meal-card__open" data-action="meal-details" data-meal-id="8" type="button">
+                  <span class="meal-card__title">
+                    <span class="meal-card__type">
+                      Abendessen
+                    </span>
+                    <span class="meal-card__title-text">
+                      golden.meal.weekly
+                    </span>
+                    <span aria-label="Wiederkehrende Mahlzeit" class="meal-card__recurrence">
+                      <i aria-hidden="true" class="icon-sm" data-lucide="repeat-2">
+                      </i>
+                    </span>
+                  </span>
+                  <span class="meal-card__meta">
+                    <span class="meal-card__cook">
+                      <span class="avatar-stack">
+                        <span class="avatar-stack__item" style="width: 20px; height: 20px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+                          A
+                        </span>
+                      </span>
+                      <span class="sr-only">
+                        Kocht: Admin
+                      </span>
+                    </span>
+                    <span class="meal-card__ingredients-count">
+                      3 Zutaten
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Details anzeigen
+                  </span>
+                </button>
+                <div class="meal-card__actions">
+                </div>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-14" data-type="snack" style="--day-col: 7; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="day-column">
+          <div class="day-header" style="--day-col: 8;">
+            <span class="day-header__name">
+              So
+            </span>
+            <span class="day-header__date">
+              15.03.
+            </span>
+          </div>
+          <div class="day-slots">
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-15" data-type="breakfast" style="--day-col: 8; --type-row: 2;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Frühstück
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-15" data-type="lunch" style="--day-col: 8; --type-row: 3;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Mittagessen
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--empty meal-slot--static" data-date="2026-03-15" data-type="dinner" style="--day-col: 8; --type-row: 4;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Abendessen
+                </span>
+              </div>
+            </div>
+            <div class="meal-slot meal-slot--has-meal" data-date="2026-03-15" data-type="snack" style="--day-col: 8; --type-row: 5;">
+              <div class="meal-slot__type-label">
+                <span class="meal-slot__type-text">
+                  Snack
+                </span>
+              </div>
+              <div class="meal-card" data-meal-id="9">
+                <button class="meal-card__open" data-action="meal-details" data-meal-id="9" type="button">
+                  <span class="meal-card__title">
+                    <span class="meal-card__type">
+                      Snack
+                    </span>
+                    <span class="meal-card__title-text">
+                      golden.meal.cake
+                    </span>
+                  </span>
+                  <span class="sr-only">
+                    Details anzeigen
+                  </span>
+                </button>
+                <div class="meal-card__actions">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

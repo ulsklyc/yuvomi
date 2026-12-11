@@ -27,6 +27,12 @@ export function budgetCategoryLabelKey(category) {
   return BUDGET_CATEGORY_LABEL_KEYS[key] ?? null;
 }
 
+/**
+ * @param {string | null | undefined} category
+ * @param {string} [fallback]
+ * @param {((key: string) => string) | null} [translate]
+ * @returns {string}
+ */
 export function budgetCategoryLabel(category, fallback = '', translate = null) {
   const labelKey = budgetCategoryLabelKey(category);
   if (labelKey && typeof translate === 'function') return translate(labelKey);

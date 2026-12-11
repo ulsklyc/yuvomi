@@ -1,4 +1,4 @@
-@layer legacy {
+@layer pages {
 .split-page {
   /* Eigenständige Gast-Route: Split-Blau. Eingebettet im Budget übernimmt der
    * Parent-Akzent (Teal), siehe .budget-page-Override unten (Sub-Domain-Regel). */
@@ -1107,4 +1107,4 @@ button.split-expense:hover {
     background: var(--color-surface-hover);
   }
 }
-} /* @layer legacy */
+} /* @layer pages */

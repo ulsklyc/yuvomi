@@ -165,14 +165,12 @@ img, svg, video {
     z-index: var(--z-top-layer);
   }
 
-  .popover-menu.\:popover-open,
-  .documents-context-menu.\:popover-open {
+  .popover-menu.\:popover-open {
     display: flex;
   }
 
   .filter-popover.\:popover-open,
-  .ydp-popover.\:popover-open,
-  .documents-context-menu.\:popover-open {
+  .ydp-popover.\:popover-open {
     opacity: 1;
     transform: none;
     pointer-events: auto;
@@ -244,14 +242,6 @@ img, svg, video {
     background: var(--holi-color);
   }
 
-  :root .dms-result__open {
-    background: var(--color-text-secondary);
-  }
-
-  :root .document-viewer__pdf-indicator {
-    background: var(--color-surface-2);
-  }
-
   /* Flaechen, die Inhalt verdecken. */
   :root .search-overlay {
     background-color: var(--color-bg);
@@ -267,8 +257,6 @@ img, svg, video {
   :root .search-result[aria-selected="true"],
   :root .tasks-page .task-card--selected > .task-card__main,
   :root .contact-item--selected,
-  :root .document-row.is-selected,
-  :root .split-group--active,
   :root .budget-bar-row.is-category-selected {
     background-color: var(--color-accent-subtle);
   }
@@ -282,20 +270,6 @@ img, svg, video {
   :root .filter-chip--active {
     background-color: var(--color-accent-light);
     border-color: var(--color-accent);
-  }
-
-  @media (max-width: 1023px) {
-    :root .documents-folder-chip[data-folder-active] {
-      background-color: var(--color-accent-light);
-      border-color: var(--color-accent);
-    }
-  }
-
-  @media (max-width: 767px) {
-    :root .documents-folder-chip[data-category-active] {
-      background-color: var(--color-accent-light);
-      border-color: var(--color-accent);
-    }
   }
 
   /* Die Farbe, die jemand gewaehlt hat: als Ring statt als Tonung. */
@@ -473,3 +447,55 @@ h1, h2, h3, h4, h5, h6 {
   border: 0;
 }
 } /* @layer legacy */
+
+/* DIE RUECKFAELLE DER SEITENBLAETTER IN `@layer pages` (Phase 4, Dokumente PR 2b,
+ * Geteilte Ausgaben PR 2).
+ * Ein Rueckfall schlaegt seine Quelle ueber die Spezifitaet (`:root` davor) - das
+ * geht nur in derselben Schicht: steht das Seitenblatt in `pages`, gewaenne seine
+ * Regel gegen jeden Rueckfall aus `legacy`, und `color-mix()` mit `var()` fiele
+ * erst beim Berechnen weg (durchsichtig), der Popover-Zwilling verloere gegen
+ * die geschlossene Grundregel (offen, aber unsichtbar). Darum stehen sie hier,
+ * im selben Blatt wie alle Rueckfaelle, aber in der Schicht ihrer Quelle.
+ * test:old-browser-fallbacks prueft die Schicht mit. */
+@layer pages {
+@supports not selector(:popover-open) {
+  .documents-context-menu.\:popover-open {
+    display: flex;
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
+@supports not (color: color-mix(in srgb, red, red)) {
+  :root .dms-result__open {
+    background: var(--color-text-secondary);
+  }
+
+  :root .document-viewer__pdf-indicator {
+    background: var(--color-surface-2);
+  }
+
+  :root .document-row.is-selected {
+    background-color: var(--color-accent-subtle);
+  }
+
+  :root .split-group--active {
+    background-color: var(--color-accent-subtle);
+  }
+
+  @media (max-width: 1023px) {
+    :root .documents-folder-chip[data-folder-active] {
+      background-color: var(--color-accent-light);
+      border-color: var(--color-accent);
+    }
+  }
+
+  @media (max-width: 767px) {
+    :root .documents-folder-chip[data-category-active] {
+      background-color: var(--color-accent-light);
+      border-color: var(--color-accent);
+    }
+  }
+}
+} /* @layer pages */

@@ -229,7 +229,7 @@ for (const start of ['2026-01-29', '2026-01-30', '2026-01-31', '2028-01-29', '20
     const soll = monatsSoll(start, 13);
     const termine = [start];
     for (let i = 0; i < 12; i += 1) {
-      const schritt = nextRunNotBefore(termine.at(-1), 'monthly', tagDanach(termine.at(-1)), anker);
+      const schritt = nextRunNotBefore(/** @type {any} */ (termine.at(-1)), 'monthly', tagDanach(termine.at(-1)), anker);
       assert.equal(schritt.skipped, 1);
       termine.push(schritt.date);
     }

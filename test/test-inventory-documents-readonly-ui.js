@@ -31,8 +31,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { sheet, parseHtml, DESKTOP, PHONE } from './css-cascade.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
+/** @typedef {import('./css-cascade.js').CssNode} CssNode */
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -51,7 +52,8 @@ if (!globalThis.navigator?.pdfViewerEnabled) {
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: inventory } = await import('../public/pages/inventory.js');
-const { __test: documents, render: renderDocuments } = await import('../public/pages/documents.js');
+const { __test: documents, render: renderDocuments } = await import('../public/pages/documents/index.ts');
+/** @typedef {Parameters<typeof documents.saveDocument>[2]} FolderUploadPanel */
 
 async function withAccess(modules, fn, { admin = false } = {}) {
   setPermissions({ admin, modules, widgets: {}, capabilities: {} });
@@ -142,6 +144,13 @@ async function mitElementen(fn, { popoverApi = true } = {}) {
   const koerper = globalThis.document.body.childNodes.length;
   globalThis.document.createElement = (tag) => {
     const el = new MiniElement(tag);
+    // Das Ordner-Menue zeichnet seine Eintraege mit lit (context-menu.ts, utils/lit-draw.ts): die
+    // Knoten entstehen im Dokument von lit-html und kommen hier als ihr Markup an.
+    Object.assign(el, { ownerDocument: litDocument });
+    el.replaceChildren = (...nodes) => {
+      el.childNodes = [];
+      el.insertAdjacentHTML('beforeend', nodesMarkup(nodes));
+    };
     const klassen = () => el.className.split(' ').filter(Boolean);
     el.classList = {
       add: (...namen) => { el.className = [...new Set([...klassen(), ...namen])].join(' '); },
@@ -185,8 +194,9 @@ function seite(vorab = '') {
       return eintraege.get(selektor);
     },
   };
+  // Die Traeger zeichnet die Seite mit lit (utils/lit-draw.ts): Elemente aus dem Dokument von lit-html.
   const gezeichnet = (id) => {
-    if (!traeger.has(id)) traeger.set(id, new MiniElement('div'));
+    if (!traeger.has(id)) traeger.set(id, litDocument.createElement('div'));
     return traeger.get(id);
   };
   const BEKANNT = ['documents-list', 'documents-folder-browser', 'documents-tools-menu', 'paperless-folder-nav', 'paperless-folder-content'];
@@ -194,7 +204,9 @@ function seite(vorab = '') {
     isConnected: true,
     dataset: {},
     addEventListener() {},
-    replaceChildren() { html = ''; },
+    ownerDocument: litDocument,
+    /** @param {unknown[]} nodes */
+    replaceChildren(...nodes) { html = nodesMarkup(nodes); },
     insertAdjacentHTML(_position, markup) { html += markup; },
     querySelectorAll: () => [],
     querySelector(selektor) {
@@ -203,8 +215,8 @@ function seite(vorab = '') {
       return id === 'documents-tools-menu' ? menue : gezeichnet(id);
     },
     get html() { return html; },
-    liste: () => gezeichnet('documents-list').innerHTML,
-    ordner: () => gezeichnet('documents-folder-browser').innerHTML,
+    liste: () => nodesMarkup([...gezeichnet('documents-list').childNodes]),
+    ordner: () => nodesMarkup([...gezeichnet('documents-folder-browser').childNodes]),
     eintrag: (selektor) => menue.querySelector(selektor),
   };
 }
@@ -389,7 +401,7 @@ async function mitDokumenten(patch, fn) {
     selectMode: false, selected: new Set(), view: 'list',
   }, patch);
   // Die Seite fehlt: jede Zeichnung findet keinen Traeger und kehrt um.
-  documents.setContainerForTest({ querySelector: () => null, querySelectorAll: () => [], isConnected: false });
+  documents.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ querySelector: () => null, querySelectorAll: () => [], isConnected: false })));
   try {
     return await fn();
   } finally {
@@ -402,7 +414,7 @@ const hatKebab = (html) => /data-action="menu"/.test(html);
 
 test('Dokumente: der Kebab folgt dem Dokument - `read` nie, `write` nur am eigenen, Admin immer', async () => {
   const zeichne = (modules, doc, opts) => withAccess(modules, () => mitDokumenten({}, () => ({
-    zeile: documents.renderListItem(doc), karte: documents.renderGridCard(doc),
+    zeile: markupOf(documents.renderListItem(doc)), karte: markupOf(documents.renderGridCard(doc)),
   })), opts);
 
   for (const doc of [dokument(), eigenes()]) {
@@ -429,20 +441,26 @@ test('Dokumente: der Kebab folgt dem Dokument - `read` nie, `write` nur am eigen
   assert.equal(hatKebab(admin.zeile), true, 'ein Admin verwaltet jedes Dokument, wie am Server');
 });
 
-test('Dokumente: die Zeile behaelt ihr Auge, wenn kein Kebab da ist', () => {
+test('Dokumente: die Zeile behaelt ihr Auge, wenn kein Kebab da ist', async () => {
   // In der Zeile faellt das Auge weg, weil das Kebab-Menue „Ansehen" fuehrt
   // (seit R21 in jeder Breite, D10). Ohne Kebab waere die Zeile dann fuer die
-  // Tastatur zu.
-  const css = readFileSync(new URL('../public/styles/documents.css', import.meta.url), 'utf8');
-  const versteckt = [...eachRule(css)].filter((rule) => /\[data-action="view"\]/.test(rule.selector) && /display:\s*none/.test(rule.body));
-  assert.equal(versteckt.length, 1, 'genau eine Regel blendet das Auge aus');
-  assert.match(versteckt[0].selector, /\.document-row__actions:not\(\[data-read-bar\]\)/,
-    'und sie nimmt die kebablose Leiste aus');
+  // Tastatur zu. Gemessen an der gezeichneten Zeile, durch die Kaskade von
+  // documents.css (test/css-cascade.js).
+  /** @param {Record<string, string>} modules @param {Parameters<typeof documents.renderListItem>[0]} doc */
+  const zeile = async (modules, doc) => parseHtml(await withAccess(modules, () => mitDokumenten({}, () => markupOf(documents.renderListItem(doc)))));
+  const css = sheet('documents.css');
+  for (const env of [DESKTOP, PHONE]) {
+    const lesen = await zeile(LESEN, dokument());
+    assert.notEqual(css.value(/** @type {CssNode} */ (lesen.querySelector('.document-row__actions [data-action="view"]')), 'display', { env }), 'none', 'ohne Kebab bleibt das Auge');
+    assert.equal(css.value(/** @type {CssNode} */ (lesen.querySelector('.document-row__actions a[download]')), 'display', { env }), 'none', 'dafuer EIN Knopf: Herunterladen bietet der Betrachter');
+    const mein = await zeile(SCHREIBEN, eigenes());
+    assert.equal(css.value(/** @type {CssNode} */ (mein.querySelector('.document-row__actions [data-action="view"]')), 'display', { env }), 'none', 'Gegenfall: mit Kebab fuehrt das Menue „Ansehen"');
+  }
 });
 
 test('Dokumente bei `read`: keine Mehrfachauswahl, und der Leerzustand laedt zu nichts ein', async () => {
   const lesen = await withAccess(LESEN, () => mitDokumenten({}, () => {
-    const menue = documents.documentsToolsMenuHtml();
+    const menue = markupOf(documents.documentsToolsMenuMarkup());
     const leer = documents.emptyStateFor();
     documents.state.category = 'taxes';
     const gefiltert = documents.emptyStateFor();
@@ -458,7 +476,7 @@ test('Dokumente bei `read`: keine Mehrfachauswahl, und der Leerzustand laedt zu 
   assert.equal(lesen.selectMode, false, 'und der Handler oeffnet die Auswahl nicht');
 
   const voll = await withAccess(SCHREIBEN, () => mitDokumenten({}, () => ({
-    menue: documents.documentsToolsMenuHtml(), leer: documents.emptyStateFor(),
+    menue: markupOf(documents.documentsToolsMenuMarkup()), leer: documents.emptyStateFor(),
   })));
   assert.match(voll.menue, /data-action="enter-select"/, 'Gegenfall');
   assert.deepEqual(voll.leer.actions.map((a) => a.id), ['documents-empty-upload', 'documents-empty-folder']);
@@ -511,23 +529,23 @@ test('Dokumente: der Betrachter ist die Leseansicht - ohne Stift, mit allem, was
   for (const [fall, modules, doc] of [['read', LESEN, eigenes({ description: 'Unterschrieben am 3. Mai', visibility: 'restricted', allowed_member_ids: [ICH] })], ['write, fremd', SCHREIBEN, dokument()]]) {
     const opts = await betrachte(modules, doc);
     assert.ok(opts, `${fall}: der Betrachter geht auf`);
-    assert.doesNotMatch(opts.content, /edit-document/, `${fall}: kein Bearbeiten-Stift`);
-    assert.match(opts.content, new RegExp(`href="/api/v1/documents/${doc.id}/download"`), `${fall}: Herunterladen bleibt`);
-    assert.match(opts.content, /class="document-viewer__body"/, `${fall}: die Vorschau bleibt`);
-    assert.match(opts.content, /document-viewer__details/, `${fall}: die Lesezeilen stehen da`);
-    assert.match(opts.content, /documents\.descriptionLabel[\s\S]*Unterschrieben am 3\. Mai/, `${fall}: Beschreibung`);
-    assert.match(opts.content, /documents\.visibilityLabel[\s\S]*documents\.visibility\.restricted/, `${fall}: Sichtbarkeit`);
-    assert.match(opts.content, /documents\.allowedMembersLabel[\s\S]*Mira/, `${fall}: fuer wen freigegeben`);
-    assert.match(opts.content, /documents\.expiryReminderLabel[\s\S]*14/, `${fall}: Erinnerungs-Vorlauf`);
-    assert.doesNotMatch(opts.content, /<input|<select|<textarea/, `${fall}: keine Eingabe`);
+    assert.doesNotMatch(mountedMarkup(opts), /edit-document/, `${fall}: kein Bearbeiten-Stift`);
+    assert.match(mountedMarkup(opts), new RegExp(`href="/api/v1/documents/${doc.id}/download"`), `${fall}: Herunterladen bleibt`);
+    assert.match(mountedMarkup(opts), /class="document-viewer__body"/, `${fall}: die Vorschau bleibt`);
+    assert.match(mountedMarkup(opts), /document-viewer__details/, `${fall}: die Lesezeilen stehen da`);
+    assert.match(mountedMarkup(opts), /documents\.descriptionLabel[\s\S]*Unterschrieben am 3\. Mai/, `${fall}: Beschreibung`);
+    assert.match(mountedMarkup(opts), /documents\.visibilityLabel[\s\S]*documents\.visibility\.restricted/, `${fall}: Sichtbarkeit`);
+    assert.match(mountedMarkup(opts), /documents\.allowedMembersLabel[\s\S]*Mira/, `${fall}: fuer wen freigegeben`);
+    assert.match(mountedMarkup(opts), /documents\.expiryReminderLabel[\s\S]*14/, `${fall}: Erinnerungs-Vorlauf`);
+    assert.doesNotMatch(mountedMarkup(opts), /<input|<select|<textarea/, `${fall}: keine Eingabe`);
   }
 
   const archiviert = await betrachte(LESEN, dokument({ status: 'archived' }));
-  assert.match(archiviert.content, /documents\.statusLabel[\s\S]*documents\.statusArchived/, 'der Archiv-Status stand nur im Dialog');
+  assert.match(mountedMarkup(archiviert), /documents\.statusLabel[\s\S]*documents\.statusArchived/, 'der Archiv-Status stand nur im Dialog');
 
   const mein = await betrachte(SCHREIBEN, eigenes());
-  assert.match(mein.content, /data-action="edit-document"/, 'Gegenfall: am eigenen Dokument steht der Stift');
-  assert.doesNotMatch(mein.content, /document-viewer__details/, 'Gegenfall: wer bearbeiten darf, findet die Werte im Dialog');
+  assert.match(mountedMarkup(mein), /data-action="edit-document"/, 'Gegenfall: am eigenen Dokument steht der Stift');
+  assert.doesNotMatch(mountedMarkup(mein), /document-viewer__details/, 'Gegenfall: wer bearbeiten darf, findet die Werte im Dialog');
 });
 
 test('Dokumente bei `read`: Hochladen und jede Ordner-Handlung bleiben zu', async () => {
@@ -561,10 +579,10 @@ test('Dokumente bei `read`: Hochladen und jede Ordner-Handlung bleiben zu', asyn
 
 test('Dokumente: die Mehrfachauswahl nimmt nur, was die Person verwalten darf', async () => {
   const ergebnis = await withAccess(SCHREIBEN, () => mitDokumenten({ selectMode: true }, async () => {
-    const kreisFremd = documents.renderSelectBox(dokument());
-    const kreisEigen = documents.renderSelectBox(eigenes());
+    const kreisFremd = markupOf(documents.renderSelectBox(dokument()));
+    const kreisEigen = markupOf(documents.renderSelectBox(eigenes()));
     // Der Tipp auf die fremde Karte waehlt nichts aus.
-    documents.toggleDocumentSelection({ dataset: { id: '9' }, querySelector: () => null, classList: { toggle() {} } });
+    documents.toggleDocumentSelection(/** @type {HTMLElement} */ (/** @type {unknown} */ ({ dataset: { id: '9' }, querySelector: () => null, classList: { toggle() {} } })));
     const nachTipp = [...documents.state.selected];
     // Und selbst ein eingeschmuggelter Eintrag kommt bei keiner Sammelaktion an.
     documents.state.selected = new Set([9, 10]);
@@ -613,7 +631,7 @@ async function archivSeite(search) {
     return await mitDokumenten({ status: 'archived', selectMode: true, selected: new Set([7]), allDocuments: [], documents: [] }, async () => {
       const ende = new AbortController();
       try {
-        const liste = await aufrufe(() => renderDocuments(seite(), { user: { id: ICH }, signal: ende.signal }));
+        const liste = await aufrufe(() => renderDocuments(/** @type {HTMLElement} */ (/** @type {unknown} */ (seite())), { user: { id: ICH }, signal: ende.signal }));
         return {
           liste, status: documents.state.status, auswahl: documents.state.selectMode, gewaehlt: documents.state.selected.size,
         };
@@ -651,7 +669,7 @@ async function mitSeite({ user, docs = [dokument(), eigenes()] } = {}, fn) {
     const s = seite();
     const ende = new AbortController();
     try {
-      await aufrufe(() => renderDocuments(s, { user, signal: ende.signal }), {
+      await aufrufe(() => renderDocuments(/** @type {HTMLElement} */ (/** @type {unknown} */ (s)), { user, signal: ende.signal }), {
         'GET /documents?status=active': { data: docs },
         'GET /documents/folders': { data: ORDNER },
         'GET /family/members': { data: [{ id: ICH, display_name: 'Mira' }, { id: ANDERE, display_name: 'Jonas' }] },
@@ -672,7 +690,7 @@ function artikel(html, id) {
 test('Dokumente: `render()` nimmt die Person aus dem Kontext - das eigene Dokument traegt Kebab, Stift und Auswahl, das fremde nicht', async () => {
   const stift = async (doc) => {
     const [opts] = await modalMitschnitt(() => documents.runDocumentAction('view', doc));
-    return /data-action="edit-document"/.test(opts.content);
+    return /data-action="edit-document"/.test(mountedMarkup(opts));
   };
   const zeichne = (user) => withAccess(SCHREIBEN, () => mitSeite({ user }, async (s) => {
     const liste = s.liste();
@@ -718,7 +736,7 @@ test('Dokumente bei `read`: die Ordnerleiste traegt weder „+" noch Kebab, und 
   };
   const zeichne = (modules) => withAccess(modules, () => mitSeite({ user: { id: ICH } }, async (s) => {
     const knopf = anker();
-    const gebaut = await mitElementen(() => documents.openFolderMenu(ORDNER[0], knopf));
+    const gebaut = await mitElementen(() => documents.openFolderMenu(ORDNER[0], /** @type {HTMLElement} */ (/** @type {unknown} */ (knopf))));
     const menues = gebaut.filter((el) => el.getAttribute('popover') !== null);
     return { kopf: s.html, ordner: s.ordner(), menues: menues.map((el) => el.innerHTML), knopf: knopf.attribute };
   }));
@@ -755,7 +773,7 @@ test('Dokumente ohne Popover-API: das Ordner-Menue haengt kein Panel ein und wir
     const vorher = globalThis.document.body.childNodes.length;
     let fehler = null;
     await mitElementen(async () => {
-      try { await documents.openFolderMenu(ORDNER[0], knopf); } catch (err) { fehler = err; }
+      try { await documents.openFolderMenu(ORDNER[0], /** @type {HTMLElement} */ (/** @type {unknown} */ (knopf))); } catch (err) { fehler = err; }
     }, { popoverApi: false });
     return { fehler, eingehaengt: globalThis.document.body.childNodes.length - vorher };
   }));
@@ -798,8 +816,8 @@ test('Dokumente: „Alle auswaehlen" nimmt nur Verwaltbares, und die Pille nennt
     const s = seite('<div id="documents-list"></div>');
     const pille = new MiniElement('div');
     const finde = globalThis.document.getElementById;
-    documents.setContainerForTest(s);
-    globalThis.document.getElementById = (id) => (id === 'bulk-pill-layer' ? pille : null);
+    documents.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (s)));
+    globalThis.document.getElementById = (id) => (id === 'bulk-pill-layer' ? /** @type {HTMLElement} */ (/** @type {unknown} */ (pille)) : null);
     try {
       let alle;
       await mitElementen(() => {
@@ -860,7 +878,7 @@ test('Dokumente: der direkte Aufruf des Speicherns sendet nichts ohne Verwaltung
     const inhalte = [];
     let verhindert = 0;
     const ereignis = { target: formular, preventDefault() { verhindert += 1; } };
-    await aufrufe(() => documents.saveDocument(ereignis, doc, felder()), {}, inhalte);
+    await aufrufe(() => documents.saveDocument(/** @type {Event} */ (/** @type {unknown} */ (ereignis)), doc, /** @type {FolderUploadPanel} */ (/** @type {unknown} */ (felder()))), {}, inhalte);
     return { gesendet: inhalte.map(([was, rumpf]) => [was, rumpf.name]), verhindert, fehler: formular.querySelector('#document-error').textContent };
   }));
   // Das Hochladen liest die Datei ueber FileReader; den gibt es in Node nicht.

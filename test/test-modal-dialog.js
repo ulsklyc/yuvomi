@@ -525,7 +525,7 @@ test('die wartende Tafel ist unsichtbar und faehrt erst ein, wenn das Formular s
 
 test('die FAB-Blaetter der Module oeffnen gestuft', async () => {
   // Wer den Schalter nur im Test setzt, beweist nur, dass openModal ihn kennt.
-  const { readFileSync } = await import('node:fs');
+  /** @type {Array<[string, string, RegExp]>} */
   const callers = [
     ['tasks', 'openTaskModal', /staged:\s*!isEdit/],
     ['calendar', 'openEventModal', /staged:\s*!isEdit/],
@@ -558,7 +558,7 @@ test('die FAB-Blaetter der Module oeffnen gestuft', async () => {
     ['health', 'openPeriodModal', /staged:\s*!isEdit/],
   ];
   for (const [file, fn, expected] of callers) {
-    const src = file === 'calendar' || file === 'health' ? pageSource(file) : readFileSync(new URL(`../public/pages/${file}.js`, import.meta.url), 'utf8');
+    const src = pageSource(file);
     const start = src.search(new RegExp(`(?:^|\\n)(?:export )?(?:async )?function ${fn}\\(`));
     assert.ok(start >= 0, `${file}.js: ${fn} fehlt`);
     const next = src.slice(start + 1).search(/\n(?:export )?(?:async )?function /);

@@ -26,11 +26,29 @@
  * taken after the last step settled. A selector that matches nothing fails
  * the state instead of drawing the page without its dialog.
  *
+ * A page whose `render()` rejects when its main read fails (the router then
+ * draws its error card, public/router.js) names the rejection in `rejects`:
+ * the master records it in the trail (`# render rejected: ...`) with the
+ * markup the page left behind, so a cut keeps both. A rejection the state
+ * does not name fails it, and so does a named one that does not come.
+ *
+ * A page that the app only draws inside another one (split expenses inside the
+ * budget) names the options its host passes to `render()` in `params`
+ * (`{ embedded: true }`); a state may override them, to keep the standalone
+ * branch drawn as well.
+ *
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
  * (STYLE_PROPS in test/page-golden.js) go to
  * test/fixtures/page-computed-style/<page>/<state>.styles. The move of every
  * stylesheet into `@layer legacy` (D1) and each cut leave them unchanged.
+ *
+ * A NEW PAGE needs one file and its masters, nothing else: test/page-golden/<page>.js
+ * with `order` (the next free number), `spec` (its states) and, if it reads rows of its
+ * own, `seed`; then UPDATE_GOLDEN=1 writes test/fixtures/page-golden/<page>/ and
+ * test/fixtures/page-computed-style/<page>/. This file and the shared seed are
+ * not touched any more, so two pages can get their masters in parallel PRs
+ * (test/page-golden-pages.js says how the files are collected).
  *
  * Run: npm run test:page-golden (builds the test layout first). Runs in CI in
  * the browser job next to test:fasting-browser and in test:document-guards.
@@ -44,6 +62,7 @@ import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage } from './component-harness.js';
 import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
+import { PAGES, PAGE_DIR } from './page-golden-pages.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -56,139 +75,9 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 const LOCALE = 'de';
 
 /**
- * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[] }} State
- * @typedef {{ module: string, style: string, states: Record<string, State> }} PageSpec
+ * @typedef {import('./page-golden-pages.js').State} State
+ * @typedef {import('./page-golden-pages.js').PageSpec} PageSpec
  */
-
-/**
- * The pages with a master, in the order of the Phase 4 plan. A page gets its
- * entry before it is cut (the plan's rule), never in the same PR as the cut.
- * @type {Record<string, PageSpec>}
- */
-export const PAGES = {
-  dashboard: {
-    module: '/pages/dashboard/index.js',
-    style: '/styles/dashboard.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': { role: 'member_none' },
-      'display': { role: 'display' },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/dashboard', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Dashboard\] Ladefehler: ApiError: Internal server error\. Status: 500$/],
-      },
-      // The page's own dialogs (plan E3).
-      'admin-availability': { role: 'admin', actions: ['[data-avail-set][role="button"]'] },
-      'admin-customize': { role: 'admin', actions: ['#dashboard-customize-btn'] },
-      'admin-mobile-customize': { role: 'admin', device: 'mobile', actions: ['#dashboard-customize-btn'] },
-      'admin-options-tasks': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="tasks"]'] },
-      'admin-options-calendar': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="calendar"]'] },
-      'admin-options-notes': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="notes"]'] },
-      'admin-customize-publish': { role: 'admin', actions: ['#dashboard-customize-btn', '#dashboard-customize-publish'] },
-    },
-  },
-  calendar: {
-    module: '/pages/calendar/index.js',
-    style: '/styles/calendar.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': {
-        role: 'member_none',
-        console: [/^\[Calendar\] loadRange Fehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
-      },
-      'display': { role: 'display' },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/calendar', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Calendar\] loadRange Fehler: ApiError: Internal server error\.$/],
-      },
-      // The other views (month is the desktop default).
-      'admin-week': { role: 'admin', actions: ['#cal-view-tab-week'] },
-      'admin-day': { role: 'admin', actions: ['#cal-view-tab-day'] },
-      'admin-agenda': { role: 'admin', actions: ['#cal-view-tab-agenda'] },
-      // The page's own dialogs (plan E3).
-      'admin-new-event': { role: 'admin', actions: ['#fab-new-event'] },
-      'admin-event-detail': { role: 'admin', actions: ['.month-day__event[data-id="1"]'] },
-      'admin-filters': { role: 'admin', actions: ['#cal-filters'] },
-      'admin-calendars': { role: 'admin', actions: ['#cal-calendars'] },
-    },
-  },
-  health: {
-    module: '/pages/health/index.js',
-    style: '/styles/health.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': {
-        role: 'member_none',
-        console: [/^\[Health\] overview mount error: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
-      },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/health/vitals', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Health\] overview mount error: ApiError: Internal server error\.$/],
-      },
-      // The areas without a dialog state of their own (the overview is the default).
-      'admin-fasting': { role: 'admin', actions: ['[data-md-id="fasting"]'] },
-      'admin-prevention': { role: 'admin', actions: ['[data-md-id="prevention"]'] },
-      'admin-activity': { role: 'admin', actions: ['[data-md-id="activity"]'] },
-      'admin-nutrition': { role: 'admin', actions: ['[data-md-id="nutrition"]'] },
-      // The page's own dialogs (plan E3), each over its area: the area is drawn with it.
-      'admin-vital-new': { role: 'admin', actions: ['[data-md-id="vitals"]', '#health-fab'] },
-      'admin-med-plan': { role: 'admin', actions: ['[data-md-id="meds"]', '[data-med-edit="1"]'] },
-      'admin-lab-new': { role: 'admin', actions: ['[data-md-id="labs"]', '#health-fab'] },
-      'admin-cycle-log': { role: 'admin', actions: ['[data-md-id="cycle"]', '#health-fab'] },
-    },
-  },
-  tasks: {
-    module: '/pages/tasks.js',
-    style: '/styles/tasks.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': {
-        role: 'member_none',
-        console: [/^\[Tasks\] Ladefehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
-      },
-      'display': { role: 'display' },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/tasks', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Tasks\] Ladefehler: ApiError: Internal server error\.$/],
-      },
-      // The other views (the list, grouped by category, is the default).
-      'admin-kanban': { role: 'admin', actions: ['[data-view="kanban"]'] },
-      'admin-history': { role: 'admin', actions: ['[data-view="history"]'] },
-      // The page's own dialogs (plan E3).
-      'admin-filters': { role: 'admin', actions: ['#tasks-filter-btn'] },
-      'admin-detail': { role: 'admin', actions: ['[data-action="open-task"][data-id="26"]'] },
-      'admin-new-task': { role: 'admin', actions: ['#fab-new-task'] },
-      'admin-new-task-more': { role: 'admin', actions: ['#fab-new-task', '#task-form .form-advanced__summary'] },
-      // The yearly series of page-golden-seed.js, which starts later: "planned" on
-      // (the filter sheet closed again), then recurrence, assignee and reminder drawn filled.
-      'admin-edit-series': {
-        role: 'admin',
-        actions: ['#tasks-filter-btn', '[data-filter-future]', '#tasks-filter-btn',
-          '[data-action="open-task"][data-id="41"]', '#detail-pane-edit'],
-      },
-    },
-  },
-};
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
 
@@ -281,6 +170,12 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     });
 
     await page.evaluate(`(async () => {
+      // Web Share is part of the machine: Chrome on macOS has navigator.share and
+      // canShare, headless Chrome on Linux has neither, and the documents viewer then
+      // reads the file for sharing and draws its share button only on the Mac (first
+      // CI run of #3183). Every state draws without it, as on Linux.
+      delete Navigator.prototype.share;
+      delete Navigator.prototype.canShare;
       // The first-run guides (onboarding, the customise hint) are dialogs of
       // their own that a timer opens after the render; a state records them on
       // purpose or not at all. Same markers as document-guards-harness.js.
@@ -312,8 +207,20 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       const root = document.getElementById('component-root');
       const controller = new AbortController();
       window.__goldenController = controller;
-      await mod.render(root, { user: ctx.user, signal: controller.signal });
+      window.__goldenRejected = null;
+      try {
+        await mod.render(root, { ...${JSON.stringify({ ...spec.params, ...state.params })}, user: ctx.user, signal: controller.signal });
+      } catch (err) {
+        window.__goldenRejected = String(err);
+      }
     })()`);
+    const rejected = /** @type {string | null} */ (await page.evaluate('window.__goldenRejected'));
+    if (state.rejects) {
+      assert.ok(rejected !== null, `render() rejects (${state.rejects})`);
+      assert.match(rejected, state.rejects, 'render() rejects as the state names it');
+    } else if (rejected !== null) {
+      assert.fail(`render() rejected: ${rejected}`);
+    }
 
     const settle = async () => {
       const started = performance.now();
@@ -357,7 +264,8 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       .filter((line) => !(state.console ?? []).some((re) => re.test(line.replace(/^console: /, ''))));
     assert.deepEqual(errors, [], 'the page reported errors while drawing');
     if (styled) return markup;
-    const trail = [...reads].sort().map((line) => `# ${line}`).join('\n');
+    const trail = [...[...reads].sort(), ...(rejected === null ? [] : [`render rejected: ${rejected}`])]
+      .map((line) => `# ${line}`).join('\n');
     return `${trail}\n${markup}`;
   } finally {
     await context.close();
@@ -391,6 +299,15 @@ function lineDiff(actual, expected) {
   }
   return report.join('\n');
 }
+
+test('every page file has both master directories, and every master directory a page file', { skip: UPDATE }, () => {
+  const dirs = (/** @type {URL} */ root) => readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  const files = readdirSync(PAGE_DIR).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -'.js'.length)).sort();
+  assert.ok(files.length > 0, 'test/page-golden/ holds the pages');
+  assert.deepEqual(Object.keys(PAGES).sort(), files, 'every file under test/page-golden/ is drawn');
+  assert.deepEqual(dirs(FIXTURE_DIR), files, 'test/fixtures/page-golden/<page>/ <-> test/page-golden/<page>.js');
+  assert.deepEqual(dirs(STYLE_DIR), files, 'test/fixtures/page-computed-style/<page>/ <-> test/page-golden/<page>.js');
+});
 
 for (const [pageName, spec] of Object.entries(PAGES)) {
   const dir = new URL(`${pageName}/`, FIXTURE_DIR);
@@ -513,6 +430,34 @@ test('normaliser: a measured custom property is masked, a fixed length is not', 
     assert.equal(a, b, 'two machines measure the same flag differently; the master does not see it');
     assert.match(a, /style="--w: measured; --at: 0.4;"/);
     assert.match(fixed, /style="width: 28px;"/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('normaliser: the detail popover\'s placement is masked, a plain element\'s is not', async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const [popover, title, plain] = /** @type {[string, string, string]} */ (await page.evaluate(`(() => {
+      const serialize = ${serializeDocument.toString()};
+      const root = document.getElementById('component-root');
+      const draw = (className) => {
+        root.replaceChildren();
+        const el = document.createElement('div');
+        el.className = className;
+        el.setAttribute('style', 'top: 714.969px; left: 8px; transform-origin: 0px 100%');
+        root.append(el);
+        return serialize();
+      };
+      return [draw('detail-popover'), draw('detail-popover__title'), draw('meal-card')];
+    })()`));
+    assert.match(popover, /style="top: measured; left: measured; transform-origin: measured 100%;"/);
+    assert.match(title, /style="top: 714\.969px; left: 8px; transform-origin: 0px 100%;"/, 'only the popover itself, not its parts');
+    assert.match(plain, /style="top: 714\.969px; left: 8px; transform-origin: 0px 100%;"/);
   } finally {
     await context.close();
   }

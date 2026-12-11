@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource, splitExpensesSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -30,7 +30,7 @@ const folderPage = (path) => {
 };
 const read = (path) => {
   const page = folderPage(path);
-  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+  return (page === 'dashboard' ? overviewBuildSource() : page === 'split-expenses' ? splitExpensesSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
 /** @param {string} name */
 const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
@@ -337,7 +337,6 @@ const LATE_MODAL_BESTAND = {
   // im Slot liegt - als Fehlermeldung nach einer gescheiterten Anfrage oder
   // als Frage, die aus einer Antwort entsteht.
   confirm: {
-    'pages/documents.js': 0,
     'pages/rewards.js': 0,
     'settings/pages/modules-install.js': 0,
     'settings/pages/modules-rewards.js': 0,
@@ -4536,7 +4535,7 @@ test('wer eine Pille zeigt, markiert seinen Scrollport', () => {
   // `.app-content`. Dort traegt der Platzhalter `.page-transition::after` den
   // Nachlauf, und --shell-tail enthaelt --bulk-pill-tail (R11 H4, gemessen 390px:
   // 156px = Leiste 76 + Pille 80). Die Regel dazu steht hier mit.
-  const STANDARD_PORT = ['/documents.js'];
+  const STANDARD_PORT = ['/documents/select-mode.ts'];
   assert.match(layout, /\.app-content:not\(:has\(\.page-scrollport\)\) > \.page-transition::after\s*\{[^}]*block-size:\s*var\(--shell-tail\)/,
     'der Standard-Port muss den Nachlauf am Platzhalter tragen - sonst deckt die Ausnahme unten nichts');
   for (const page of walkJsFiles('../public/pages/')) {
@@ -7073,7 +7072,7 @@ test('responsive adaptation uses tablet space without crowding module toolbars',
   // Der Dokument-Kopf lehnt sich am kanonischen page-toolbar--wrap-Muster an
   // (Titel + Suche + Aktionen brechen bei Bedarf um), die Filter leben in einer
   // eigenen Zeile darunter — kein in die Kopfzeile gequetschter Filter-Block (#506).
-  const documentsPageSrc = read('../public/pages/documents.js');
+  const documentsPageSrc = pageSource('documents');
   assert.match(documentsPageSrc, /class="page-toolbar page-toolbar--wrap(?: page-toolbar--title-tools)?(?: page-toolbar--fold-search)? documents-toolbar"/);
   assert.match(documentsPageSrc, /<div class="documents-filters">/);
   assert.match(
@@ -10671,7 +10670,7 @@ test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche
 });
 
 test('documents and navigation settings use progressive disclosure instead of stacked control cards', () => {
-  const documentsPage = read('../public/pages/documents.js');
+  const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
   const navigationPage = read('../public/settings/pages/modules-navigation.js');
   const settingsCss = read('../public/styles/settings.css');
@@ -11474,7 +11473,7 @@ test('every primary "new" control names its noun from newLabel.* (one register)'
     .replace(/^[ \t]*\/\/.*$/gm, '');
 
   const deLocale = JSON.parse(read('../public/locales/de.json'));
-  const pages = walkJsFiles('../public/pages/').filter((p) => p.endsWith('.js'));
+  const pages = walkJsFiles('../public/pages/').filter((p) => /\.(js|ts)$/.test(p));
 
   const fabs = [];
   const toolbarButtons = [];
@@ -21334,11 +21333,13 @@ test('R16: im Budget steht jeder Abschnittstitel auf der Buehne, die Zeilen lieg
   // seit #1888/#1941 mit den Summen je Person und je Kategorie), Titel ueber
   // dem Traeger.
   assert.doesNotMatch(split, /split-card\b/, 'die Karte mit Titel darin ist entfallen');
-  assert.equal((split.match(/class="split-section-title u-section-title"/g) ?? []).length, 6);
-  assert.equal((split.match(/return `<div class="row-carrier">\$\{rows\.map/g) ?? []).length, 2, 'Summen je Person und je Kategorie im Traeger');
-  assert.match(split, /return `<div class="row-carrier">\$\{rows\}<\/div>`;/, 'Serien im Traeger');
-  assert.match(split, /return `<div class="row-carrier">\$\{debts\.map/, 'Salden im Traeger');
-  assert.match(split, /return `<div class="row-carrier split-expense-rows" tabindex="-1">\$\{state\.expenses\.map/, 'Ausgaben im Traeger');
+  // Seit Phase 4 (2c) zeichnet EIN Helfer den Titel (sectionTitle, h3/h4 als feste Vorlagen).
+  assert.equal((split.match(/class="split-section-title u-section-title"/g) ?? []).length, 2, 'der Titel steht nur im Helfer');
+  assert.equal((split.match(/\$\{sectionTitle\(sectionTag, /g) ?? []).length, 6, 'sechs Abschnitte tragen ihn');
+  assert.equal((split.match(/return html`<div class="row-carrier">\$\{rows\.map/g) ?? []).length, 2, 'Summen je Person und je Kategorie im Traeger');
+  assert.match(split, /return html`<div class="row-carrier">\$\{rows\}<\/div>`;/, 'Serien im Traeger');
+  assert.match(split, /return html`<div class="row-carrier">\$\{debts\.map/, 'Salden im Traeger');
+  assert.match(split, /return html`<div class="row-carrier split-expense-rows" tabindex="-1">\$\{state\.expenses\.map/, 'Ausgaben im Traeger');
   assert.match(split, /class="split-activity-list row-carrier"/, 'Verlauf im Traeger');
   const splitCss = rulesOf(read('../public/styles/split-expenses.css'));
   const sektion = splitCss.filter((rule) => selectorsOf(rule).some((sel) => /^\.split-section(?:-head)?$/.test(sel)) && /background(?:-color)?:|box-shadow:/.test(rule.body));
@@ -21720,7 +21721,9 @@ test('R17 E6: die Zwei-Felder-Zeile steht einmal in layout.css, kein Modulblatt 
 // die uebrigen Dateien stehen als Arbeitsvorrat in ALIAS_PENDING, und die
 // Liste darf nur schrumpfen.
 const ALIAS_PENDING = new Set([
-  '../public/pages/tasks.js', '../public/pages/documents.js',
+  '../public/pages/tasks.js', '../public/pages/documents/dialogs/document-fields.ts',
+  '../public/pages/documents/dialogs/document.ts', '../public/pages/documents/dialogs/folder-upload.ts',
+  '../public/pages/documents/dialogs/folder.ts',
   '../public/pages/rewards.js', '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
   '../public/pages/join.js', '../public/pages/login.js', '../public/pages/reset-password.js',
   '../public/pages/forgot-password.js', '../public/components/user-multi-select.js',
@@ -21753,7 +21756,9 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
   for (const field of fields) {
     assert.match(field, /^<span class="form-label">\$\{t\('[^']+'\)\}/, `das Label ist .form-label: ${field.slice(0, 80)}`);
     const required = /\srequired(?=[\s>])/.test(tagOf(field));
-    const star = field.slice(0, field.indexOf('</span>')).includes('${REQUIRED_MARK}');
+    // Als String (`${REQUIRED_MARK}`) oder, seit Phase 4 (2c), als Knoten in einer Vorlage (`${foreign(REQUIRED_MARK)}`).
+    const head = field.slice(0, field.indexOf('</span>'));
+    const star = head.includes('${REQUIRED_MARK}') || head.includes('${foreign(REQUIRED_MARK)}');
     assert.equal(star, required, `Stern genau am Pflichtfeld: ${field.slice(0, 90)}`);
   }
   const amounts = fields.filter((field) => /name="amount"/.test(tagOf(field)));
@@ -23572,13 +23577,14 @@ test('a starred label marks a required field, and a required field in a mixed fo
       if (!attrs) continue;
       seen += 1;
       const starred = /REQUIRED_MARK|required-marker/.test(text);
-      // Auch bedingt (`${isEdit ? '' : 'required'}`) - dann haengt der Stern an derselben Bedingung.
-      const required = /\srequired\b|'required'/.test(attrs);
+      // Auch bedingt (`${isEdit ? '' : 'required'}`, in lit `?required=${isEdit}`) - dann haengt der Stern an derselben Bedingung.
+      const litRequired = /\s\?required=\$\{/.test(attrs);
+      const required = /\srequired\b|'required'/.test(attrs) || litRequired;
       if (starred && !required) starNoReq.push(`${rel} #${id}`);
       // Nur bedingt Pflicht (`${isEdit ? 'required' : ''}`), aber der Stern steht
       // immer: das Kannfeld beim Anlegen sah aus wie Pflicht (Codex-Review zu #2059).
-      const conditionalReq = /[?:]\s*'required'/.test(attrs) && !/\srequired\b/.test(attrs.replace(/'required'/g, ''));
-      const conditionalStar = /[?:]\s*REQUIRED_MARK\b/.test(text);
+      const conditionalReq = (/[?:]\s*'required'/.test(attrs) || litRequired) && !/\srequired\b/.test(attrs.replace(/'required'/g, ''));
+      const conditionalStar = /[?:]\s*(?:foreign\()?REQUIRED_MARK\b/.test(text);
       if (starred && conditionalReq && !conditionalStar) starNoReq.push(`${rel} #${id}: Stern immer, Pflicht nur bedingt`);
       if (!starred && required && !/type="(?:checkbox|radio|hidden)"/.test(attrs) && !SINGLE_FIELD.has(`${rel} #${id}`)) reqNoStar.push(`${rel} #${id}`);
     }

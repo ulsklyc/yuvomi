@@ -60,6 +60,8 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  * @returns {string}
  */
 export function pageSource(module, dir = PAGES_DIR) {
+  // TRANSITIONAL (split expenses PR 3 removes it): the page as the text readers knew it.
+  if (module === 'split-expenses' && dir === PAGES_DIR) return splitExpensesSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -165,7 +167,41 @@ export function healthSource() {
 }
 
 /**
- * TRANSITIONAL (goes with healthSource): the code as Node runs it, with the room the types
+ * The parts of the split expenses page in the order their code first stood in
+ * split-expenses.js before the cut (views/groups.ts ahead of index.ts: the group list head
+ * stood before render()) (phase 4 C, split expenses PR 2). A part missing here
+ * throws in splitExpensesSource().
+ */
+export const SPLIT_EXPENSES_PART_ORDER = [
+  'state.ts', 'views/groups.ts', 'index.ts', 'common.ts', 'data.ts', 'shell.ts', 'views/summary.ts', 'views/main.ts',
+  'views/category-filter.ts', 'views/totals.ts', 'views/expenses.ts', 'recurring-model.ts', 'views/recurring.ts',
+  'dialogs/recurring-missed.ts', 'views/activity.ts', 'group-actions.ts', 'dialogs/split-form.ts', 'split-values.ts',
+  'dialogs/group-defaults.ts', 'dialogs/member.ts', 'dialogs/group.ts', 'dialogs/expense.ts', 'dialogs/recurring.ts',
+  'dialogs/settlement.ts', 'test-hooks.ts', 'types.ts',
+];
+
+/**
+ * TRANSITIONAL: the split expenses page as the suites that read split-expenses.js as text
+ * knew it, before it was cut into public/pages/split-expenses/ (phase 4 C, split expenses
+ * PR 2). The parts in SPLIT_EXPENSES_PART_ORDER, typed code as Node runs it with the room
+ * of the types closed up (typesClosedUp, as healthSource), the module lets read through
+ * `splitState.` and the redraw through `splitHooks.` written bare again, and the `export `
+ * the cut put before a shared name dropped. Goes with the split expenses text readers
+ * (split expenses PR 3).
+ * @returns {string}
+ */
+export function splitExpensesSource() {
+  const dir = join(PAGES_DIR, 'split-expenses');
+  const missing = pageSourceFiles(dir).filter((file) => !SPLIT_EXPENSES_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`splitExpensesSource: parts without a place in SPLIT_EXPENSES_PART_ORDER: ${missing.join(', ')}`);
+  return SPLIT_EXPENSES_PART_ORDER.map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
+    .join('\n')
+    .replace(/\bsplit(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!(async )?function (render|prefillSplitExpense|canAddSplitExpense|openNewSplitExpense|debtSentence)\b|const __test\b)/gm, '');
+}
+
+/**
+ * TRANSITIONAL (goes with healthSource and splitExpensesSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and
@@ -188,13 +224,41 @@ function typesClosedUp(src) {
     const left = out.at(-1) ?? '';
     const right = js[end] ?? '';
     const word = /[\w$]/;
-    const blank = left !== '\n' && left !== '' && (/[={}]/.test(right) || (word.test(left) && word.test(right)));
+    // An operator after a stripped cast or `!` (`x as T ? a : b`, `n! > 0`) keeps its blank.
+    const blank = left !== '\n' && left !== '' && (/[={}]/.test(right) || (word.test(left) && word.test(right))
+      || (/[\w$)\]]/.test(left) && /[<>?:|&+*%-]/.test(right)));
     out += blank ? ' ' : GAP;
     i = end;
   }
-  return out
-    .replace(new RegExp(`(?<![\\w$)\\]])\\(([\\w$.?]+)${GAP}\\)(?=[.[?(,);])`, 'g'), '$1')
+  return castParensDropped(out
+    .replace(new RegExp(`(?<![\\w$)\\]])\\(([\\w$.?]+)${GAP}\\)(?=[.[?(,);])`, 'g'), '$1'), GAP)
     .replaceAll(GAP, '');
+}
+
+/**
+ * TRANSITIONAL (goes with typesClosedUp): a cast around a longer expression that is then read on
+ * (`(f(x) as T[]).map(`, `(a || b as T)(`) leaves its parentheses with the stripped room before
+ * the closing one; the untyped code had none there. Drops such a pair when it is not a call
+ * (nothing callable before the opening one) and the code goes on with `.`, `[`, `?.` or `(`.
+ * @param {string} src
+ * @param {string} gap
+ * @returns {string}
+ */
+function castParensDropped(src, gap) {
+  let out = src;
+  for (let close = out.indexOf(`${gap})`); close >= 0; close = out.indexOf(`${gap})`, close + 1)) {
+    const end = close + gap.length;
+    if (!/^\s*(?:[.[(]|\?\.)/.test(out.slice(end + 1, end + 40))) continue;
+    let depth = 0;
+    let open = -1;
+    for (let i = end; i >= 0; i -= 1) {
+      if (out[i] === ')') depth += 1;
+      else if (out[i] === '(') { depth -= 1; if (depth === 0) { open = i; break; } }
+    }
+    if (open < 0 || /[\w$)\]]/.test(out[open - 1] ?? '')) continue;
+    out = `${out.slice(0, open)}${out.slice(open + 1, end)}${out.slice(end + 1)}`;
+  }
+  return out;
 }
 
 /** The parts of the health page in the order their code stood in health.js; every part once. */

@@ -14,11 +14,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   setting is off, and a one-person household never shows it.
 
 ### Fixed
+- **A document dialog whose item disappeared closes even when a question lay on top of it.** If
+  you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
+  an answer that the document or folder no longer exists left the dialog open after Cancel, still
+  showing the item that was gone. The dialog now closes as soon as it comes back, as it already
+  did after a successful save.
 - **Going to another page while the current one still loads keeps the new address.** With a
   dialog open on a page that was still loading, tapping another page closed the dialog, and
   the browser's step back for that dialog landed after the new page's address: the new page was
   drawn under the old address, and Back led somewhere unexpected. The new page now waits for
   that step before it writes its address (#3161).
+- **A reminders sync that cannot read its waiting local deletions and edits stops instead of
+  undoing them.** When the list of tasks and shopping items deleted or edited here but not yet
+  sent to the CalDAV server could not be read, the sync treated it as empty: it could bring a
+  deleted task back or overwrite a local edit with the server's copy. That account's sync now
+  stops before it writes anything for the list, logs the error, and tries again on the next
+  run (#3154).
+
+### Security
+- **The household's own meal names show as text in the week plan.** Any member can rename the
+  four meals for the whole household. In the week plan the name sat unescaped in the row label
+  and in the label of every slot, so a name containing HTML was drawn as markup for everyone in
+  the household. The name is now escaped there, as it already was in the meal dialog, the
+  recipes page, the dashboard and the settings.
 
 ## [2.99.0] - 2026-12-07
 
