@@ -1864,7 +1864,7 @@ test('Essensplan-Board am Desktop: Woche oben, Kopf einzeilig, leere Slots ohne 
   const find = (sel) => rules.find((r) => r.selector.split(',').some((s) => s.trim() === sel));
   assert(/align-content:\s*start/.test(find('.week-grid')?.body ?? ''), 'die Woche dehnt ihre Zeilen nicht auf die Hoehe');
   assert(/justify-content:\s*flex-start/.test(find('.day-header')?.body ?? ''), 'Wochentag und Datum stehen beieinander');
-  // Zwei Klassen: glass.css setzt die Slotflaeche mit `.meals-page .meal-slot`,
+  // Zwei Klassen: meals.css setzt die Slotflaeche mit `.meals-page .meal-slot`,
   // eine Klasse allein verlor dagegen still (im Browser gemessen: weiss).
   const empty = find('.week-grid .meal-slot--empty');
   assert(/border-color:\s*transparent/.test(empty?.body ?? ''), `der leere Slot traegt keine Kante: ${empty?.body}`);
