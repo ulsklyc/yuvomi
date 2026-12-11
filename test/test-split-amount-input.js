@@ -371,6 +371,46 @@ test('Genau-Anteile: negativ, 0 und leer bleiben am Feld, auch wenn die Summe st
   });
 });
 
+// Phase 4, Geteilte Ausgaben PR 3: loest den Text-Leser aus test-money-utils
+// ab ("jeder Speicherweg verlangt einen Betrag", `required: true` an jedem
+// Aufruf von rejectSplitAmount). `required` des Browsers nimmt ein Feld aus
+// Leerzeichen an; der Speicherweg haelt es auf. Bei Ausgabe und Serie greift
+// schon reportSplitProblem (keine Zahl > 0), bei der Zahlung und an einem
+// Genau-Anteil, dessen Summe sonst aufgeht, erst `required` des Speicherwegs.
+test('Jeder Speicherweg verlangt einen Betrag: leer oder nur Leerzeichen geht nicht an den Server', async () => {
+  const serie = () => split.openRecurringModal(null);
+  const wege = [
+    ['Ausgabe', neueAusgabe, '#split-expense-form'],
+    ['Serie', serie, '#split-recurring-form'],
+    ['Zahlung', split.openSettlementModal, '#split-settlement-form'],
+  ];
+  await unter('de', async () => {
+    for (const [name, oeffnen, formId] of wege) {
+      const gut = await speichern(oeffnen, formular({ amount: '12,50', formId }).panel);
+      assert.deepEqual(gut.gemeldet, [], `${name}: Positivfall ohne Meldung`);
+      for (const eingabe of ['', '   ']) {
+        const { panel, felder } = formular({ amount: eingabe, formId });
+        const { gesendet, gemeldet } = await speichern(oeffnen, panel);
+        assert.deepEqual(gesendet, [], `${name}: "${eingabe}" geht nicht an den Server`);
+        assert.equal(gemeldet.length, 1, `${name}: "${eingabe}" nennt einen Grund`);
+        if (name === 'Zahlung') {
+          assert.equal(gemeldet[0].input, felder['[name="amount"]'], `Zahlung: "${eingabe}" am Betrag`);
+          assert.equal(gemeldet[0].text, 'common.amountNotPositive');
+        }
+      }
+    }
+    for (const [name, oeffnen, formId] of wege.slice(0, 2)) {
+      for (const eingabe of ['', '  ']) {
+        const { panel, felder } = formular({ amount: '10', method: 'exact', teilnehmer: { 1: eingabe, 3: '10' }, formId });
+        const { gesendet, gemeldet } = await speichern(oeffnen, panel);
+        assert.deepEqual(gesendet, [], `${name}: Anteil "${eingabe}" geht nicht an den Server`);
+        assert.equal(gemeldet[0]?.input, felder['[name="split_value_1"]'], `${name}: Anteil "${eingabe}" am Feld`);
+        assert.equal(gemeldet[0]?.text, 'common.amountNotPositive');
+      }
+    }
+  });
+});
+
 test('Bestandsschutz endet am Waehrungswechsel: 12.50 EUR, auf JPY umgestellt, bleibt am Feld', async () => {
   const bestand = (currency) => ({
     id: 5, title: 'Abendessen', amount: '12.50', currency, payer_id: 1, split_method: 'equal',
