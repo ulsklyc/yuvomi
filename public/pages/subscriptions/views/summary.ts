@@ -24,7 +24,7 @@ export function renderSummary() {
   const hasBudget = budget > 0;
   // Die echte Auslastung (121 % statt "100 %") nennt die Fussnote vor der
   // Liste (renderOverBudgetNote).
-  const isOverBudget = hasBudget && summary.remaining_budget < 0;
+  const isOverBudget = hasBudget && summary.remaining_budget! < 0;
   // Geteilte Kennzahl-Zeile und -Karte des Budget-Moduls (budget.css). Die
   // frühere eigene .subscriptions-summary-card war die zweite von fünf
   // Bauarten im selben Modul (Critique 2026-07-30, P0).
@@ -59,7 +59,7 @@ export function renderSummary() {
    * einer Ueberschreitung ("Teuerste zuerst") steht seit S13 vor der Liste. */
   const budgetFlow = hasBudget
     ? { label: t(isOverBudget ? 'subscriptions.overBudget' : 'subscriptions.remainingBudget'),
-      amount: money(Math.abs(summary.remaining_budget)), tone: isOverBudget ? 'negative' : '' }
+      amount: money(Math.abs(summary.remaining_budget!)), tone: isOverBudget ? 'negative' : '' }
     : null;
   return `
     ${metricGlanceHtml({
@@ -67,7 +67,8 @@ export function renderSummary() {
     value: money(used),
     lead: true,
     everywhere: true,
-    flows: [budgetFlow, { label: t('subscriptions.yearlyProjection'), amount: money(used * 12) }],
+    // metricGlanceHtml filtert leere Nebenwerte selbst (flows.filter(Boolean)); ihr JSDoc nennt null nicht.
+    flows: [budgetFlow, { label: t('subscriptions.yearlyProjection'), amount: money(used * 12) }] as { label: string; amount?: string; tone?: string }[],
   })}
   `;
 }
@@ -83,15 +84,15 @@ export function renderSummary() {
 export function renderOverBudgetNote() {
   const summary = state.summary;
   const budget = Number(summary?.monthly_budget || 0);
-  if (!(budget > 0) || !(summary.remaining_budget < 0)) return '';
-  const realPercentage = Math.round((Number(summary.monthly_total || 0) / budget) * 100);
+  if (!(budget > 0) || !(summary!.remaining_budget! < 0)) return '';
+  const realPercentage = Math.round((Number(summary!.monthly_total || 0) / budget) * 100);
   return `<p class="subscriptions-over-budget">${esc(percentText(realPercentage))} ${t('subscriptions.budgetUsed')} <button type="button" class="subscriptions-over-budget-action" id="subscriptions-over-budget-action">${t('subscriptions.overBudgetAction')}</button></p>`;
 }
 
 /** „Teuerste zuerst": sortiert die Liste und bringt ihren Kopf in den Blick. */
 export function showMostExpensive() {
   setSort('cost-desc');
-  const heading = subsState.container.querySelector('#subscriptions-list-title');
+  const heading = subsState.container!.querySelector<HTMLElement>('#subscriptions-list-title');
   if (!heading) return;
   // NUR der eigene Scrollport bewegt sich. `scrollIntoView` scrollte auch die
   // Vorfahren mit und schob den Budget-Kopf samt Tabs aus dem Bild.

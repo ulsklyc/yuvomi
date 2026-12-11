@@ -52,7 +52,7 @@ const UNITS = (() => {
     if (!units.has(key)) units.set(key, []);
     units.get(key).push(file);
   }
-  return [...units].map(([unit, files]) => ({ unit, source: files.map((f) => readFileSync(f, 'utf8')).join('\n') }));
+  return [...units].map(([unit, files]) => ({ unit, source: files.map((/** @type {any} */ f) => readFileSync(f, 'utf8')).join('\n') }));
 })();
 
 // ---------------------------------------------------------------------------

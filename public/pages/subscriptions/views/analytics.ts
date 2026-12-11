@@ -7,8 +7,15 @@ import { getNumberFormat, t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { todayKey } from '/shared/date.js';
 import { state } from '../state.ts';
+import type { AmountBucket, Subscription } from '../types.ts';
 import { categoryLabel, money, paymentMethodLabel } from '../common.ts';
 import { addCycleDate, addMonths, monthKey, monthLabel, subscriptionEndBoundary } from '../dates.ts';
+
+/** Eine Zeile eines Diagramms: Beschriftung und Betrag. */
+interface ChartRow {
+  label: string;
+  amount: number;
+}
 
 export function renderAnalytics() {
   const categories = amountRows(state.summary?.by_category || [], categoryLabel);
@@ -23,14 +30,14 @@ export function renderAnalytics() {
   `;
 }
 
-function amountRows(rows, labelFor) {
+function amountRows(rows: AmountBucket[], labelFor: (row: AmountBucket) => string) {
   return rows
     .map((row) => ({ ...row, label: labelFor(row), amount: Number(row.amount || 0) }))
     .filter((row) => row.amount > 0)
     .sort((a, b) => b.amount - a.amount);
 }
 
-function dueAmount(subscription) {
+function dueAmount(subscription: Subscription) {
   if (subscription.monthly_base === null) return 0;
   if (subscription.currency === (state.summary?.base_currency || state.settings.base_currency)) return Number(subscription.amount || 0);
   const nativeMonthly = Number(subscription.monthly_native || 0);
@@ -75,7 +82,7 @@ function renewalForecast() {
 // „196,86 €" - der hoechste Monat, aber weder sichtbar noch vorlesbar als
 // solcher benannt, und die Kurve selbst ist aria-hidden. Jetzt traegt die Zahl
 // ihr Label, und die sechs Monatswerte stehen als Liste fuer Screenreader.
-export function renderAreaChart(title, rows) {
+export function renderAreaChart(title: string, rows: ChartRow[]) {
   const max = Math.max(...rows.map((row) => row.amount), 1);
   const points = rows.map((row, index) => {
     const x = rows.length === 1 ? 50 : Math.round((index / (rows.length - 1)) * 100);
@@ -83,7 +90,7 @@ export function renderAreaChart(title, rows) {
     return `${x},${y}`;
   }).join(' ');
   const areaPoints = `0,52 ${points} 100,52`;
-  const peak = rows.reduce((best, row) => (row.amount > (best?.amount ?? 0) ? row : best), null);
+  const peak = rows.reduce<ChartRow | null>((best, row) => (row.amount > (best?.amount ?? 0) ? row : best), null);
   return `
     <article class="subscriptions-chart subscriptions-chart--area">
       <h2 class="u-section-title subscriptions-chart__title">${title}</h2>
@@ -114,7 +121,7 @@ export function renderAreaChart(title, rows) {
 // Zeile IST ihr Textaequivalent - eine Liste mit Name, Betrag und Anteil in
 // Klartext; nur der Balken ist Dekor. Die Balkenlaenge misst am groessten
 // Posten, der Anteil am Ganzen - beides ehrlich, kein Mindestbreiten-Trick.
-export function renderBreakdown(title, rows) {
+export function renderBreakdown(title: string, rows: ChartRow[]) {
   const max = Math.max(...rows.map((row) => row.amount), 1);
   const total = rows.reduce((sum, row) => sum + row.amount, 0) || 1;
   const percent = getNumberFormat({ style: 'percent', maximumFractionDigits: 0 });

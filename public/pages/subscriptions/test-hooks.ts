@@ -40,5 +40,5 @@ export const __test = {
   metadataRows, persistMetaOrder,
   dueLabel,
   // Eine neue Instanz der Seite, wie ein render() sie anlegt.
-  setContainerForTest: (target) => { subsState.container = target; subsState.pageGeneration += 1; },
+  setContainerForTest: (target: HTMLElement) => { subsState.container = target; subsState.pageGeneration += 1; },
 };

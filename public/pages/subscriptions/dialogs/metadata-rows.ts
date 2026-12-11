@@ -4,7 +4,7 @@
  */
 
 import { api } from '/api.js';
-import { closeModal, refocusAfterRender, captureModalContext, isModalContextCurrent, isOwnModalOpen } from '/components/modal.js';
+import { closeModal, refocusAfterRender, captureModalContext, isOwnModalOpen, beginModalOpen } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { rowMenuHtml } from '/utils/row-action.js';
@@ -14,9 +14,10 @@ import { state, subsState, subsHooks, pageOwner } from '../state.ts';
 import { categoryLabel, paymentMethodLabel, readOnly } from '../common.ts';
 import { reload } from '../data.ts';
 import { reportError } from '../errors.ts';
+import type { MetaItem } from '../types.ts';
 import { subscriptionColorOptions } from './fields.ts';
 
-export function metadataRows(items, kind) {
+export function metadataRows(items: MetaItem[], kind: string) {
   const isCat = kind === 'categories';
   const editLabel = isCat ? t('subscriptions.editCategory') : t('subscriptions.editPaymentMethod');
   return items.map((item, index) => {
@@ -24,7 +25,7 @@ export function metadataRows(items, kind) {
     // alle nur „Nach oben" oder „Kategorie loeschen" hiessen, waren fuer einen
     // Screenreader in jeder Zeile dieselben (Komponenten-Kanon, DESIGN.md).
     const name = isCat ? categoryLabel(item) : paymentMethodLabel(item);
-    const named = (catKey, methodKey) => t(isCat ? catKey : methodKey, { name });
+    const named = (catKey: string, methodKey: string) => t(isCat ? catKey : methodKey, { name });
     // D10 ZEILEN-ENDZONE (#2152): [Mehr-Knopf][Griff]. Bis dahin standen hier
     // vier Icons nebeneinander - Auf, Ab, Stift und ein dauerhaft roter
     // Papierkorb - und schoben den Namen mobil in eine zweite Zeile. Der Name
@@ -59,7 +60,7 @@ export function metadataRows(items, kind) {
       </div>
       <div class="subscriptions-metadata-row__edit" hidden>
         <input class="form-input subscriptions-metadata-edit-name" value="${esc(isCat ? categoryLabel(item) : paymentMethodLabel(item))}" data-original-name="${esc(item.name ?? '')}" maxlength="100" aria-label="${editLabel}">
-        ${isCat ? colorPickerHtml({ value: item.color, label: t('subscriptions.brandColorLabel'), options: subscriptionColorOptions(), inputClass: 'subscriptions-metadata-edit-color', className: 'subscriptions-metadata-row__color' }) : ''}
+        ${isCat ? colorPickerHtml({ value: item.color!, label: t('subscriptions.brandColorLabel'), options: subscriptionColorOptions(), inputClass: 'subscriptions-metadata-edit-color', className: 'subscriptions-metadata-row__color' }) : ''}
         <div class="subscriptions-metadata-row__actions">
           <button class="btn btn--icon" data-act="save" aria-label="${t('common.save')}">
             <i data-lucide="check" aria-hidden="true"></i>
@@ -83,7 +84,7 @@ export function metadataRows(items, kind) {
  *
  * @returns {Promise<boolean>} ob der Server die Handlung angenommen hat
  */
-export async function saveMetadata(write, goneId = null) {
+export async function saveMetadata(write: () => Promise<unknown>, goneId: number | null = null) {
   const dialog = captureModalContext();
   const owner = pageOwner();
   try {
@@ -98,10 +99,10 @@ export async function saveMetadata(write, goneId = null) {
   const own = isOwnModalOpen(dialog);
   await closeModal({ force: true, context: dialog });
   // Auch das Laden danach braucht Zeit: was der Nutzer IN DIESER Zeit oeffnet,
-  // gehoert ebenso ihm. Der Kontext von jetzt (eigener Dialog zu) muss nach dem
-  // Laden noch gelten - sonst hat inzwischen ein anderer Dialog den Slot.
-  const afterClose = captureModalContext();
-  if (await reload(undefined, { owner }) && own && isModalContextCurrent(afterClose)) {
+  // gehoert ebenso ihm. Der Wunsch, neu aufzubauen, faellt, sobald inzwischen
+  // ein anderer Dialog den Slot hat oder die Seite wechselte.
+  const reopen = beginModalOpen();
+  if (await reload(undefined, { owner }) && own && !reopen.aborted) {
     refocusAfterRender();
     subsHooks.openMetadataModal();
   }
@@ -111,17 +112,17 @@ export async function saveMetadata(write, goneId = null) {
 /** Die Sortable-Instanzen des Verwalten-Dialogs: frei beim Neuaufbau und beim Schliessen. */
 export const metaSortables = sortableSet();
 
-export function restoreMetaFocus(panel) {
+export function restoreMetaFocus(panel: HTMLElement) {
   const intent = subsState.metaFocus;
   subsState.metaFocus = null;
   if (!intent) return;
-  const list = panel.querySelector(intent.kind === 'categories' ? '#subscription-category-list' : '#subscription-method-list');
-  const rows = [...(list?.querySelectorAll(':scope > li') ?? [])];
+  const list = panel.querySelector<HTMLElement>(intent.kind === 'categories' ? '#subscription-category-list' : '#subscription-method-list');
+  const rows = [...(list?.querySelectorAll<HTMLLIElement>(':scope > li') ?? [])];
   const row = rows.find((li) => Number(li.dataset.id) === intent.id)
     ?? rows[Math.min(intent.index ?? 0, rows.length - 1)];
   if (!row) return;
-  const handle = intent.target === 'handle' ? row.querySelector('[data-meta-handle]') : null;
-  (handle ?? row.querySelector('.row-action--more') ?? row.querySelector('[data-act="edit"]'))?.focus();
+  const handle = intent.target === 'handle' ? row.querySelector<HTMLElement>('[data-meta-handle]') : null;
+  (handle ?? row.querySelector<HTMLElement>('.row-action--more') ?? row.querySelector<HTMLElement>('[data-act="edit"]'))?.focus();
 }
 
 /**
@@ -130,12 +131,12 @@ export function restoreMetaFocus(panel) {
  * geteilter Merker nahm einen Zug der Zahlungsarten mit der Folge der
  * Kategorien zurueck.
  */
-const metaOrderRuns = new Map();
+const metaOrderRuns = new Map<string, { ids: number[] }>();
 
-const metaKeyOf = (list) => (list.id.includes('category') ? 'categories' : 'payment_methods');
+const metaKeyOf = (list: HTMLElement) => (list.id.includes('category') ? 'categories' : 'payment_methods');
 
 /** Neue Reihenfolge einer Liste speichern - Pfeiltaste, Menue und Drag-Ende teilen diesen Weg. */
-export async function persistMetaOrder(list, ids) {
+export async function persistMetaOrder(list: HTMLElement, ids: number[]) {
   // Der Riegel am Schreibweg selbst: Pfeiltaste, Menue und Drag-Ende kommen
   // alle hier vorbei (Nur-lesen-Regel, test:budget-readonly-ui).
   if (readOnly()) return null;
@@ -145,7 +146,7 @@ export async function persistMetaOrder(list, ids) {
   // zurueckgenommen - die Liste zeigt dann wieder, was gerade gespeichert wird.
   const running = metaOrderRuns.get(key);
   if (running) {
-    restoreOrder(list, running.ids, (li) => li.dataset.id);
+    restoreOrder(list, running.ids, (li) => li.dataset.id!);
     return null;
   }
   metaOrderRuns.set(key, { ids });
@@ -160,21 +161,21 @@ export async function persistMetaOrder(list, ids) {
     // Ziehen hat die Zeile schon umgehaengt. Zurueck auf den gespeicherten
     // Stand, sonst stuenden Reihenfolge, Griff-Positionen und gesperrtes
     // Auf/Ab falsch da. Der Fokuswunsch des Schritts verfaellt mit ihm.
-    restoreOrder(list, state.meta[key].map((row) => row.id), (li) => li.dataset.id);
+    restoreOrder(list, state.meta[key].map((row) => row.id), (li) => li.dataset.id!);
     subsState.metaFocus = null;
   }
   return saved;
 }
 
-export function moveMetaRow(row, delta, target) {
+export function moveMetaRow(row: HTMLLIElement | null, delta: number, target: 'handle' | 'more') {
   const list = row?.closest('ul');
   if (!list) return null;
-  const rows = [...list.querySelectorAll(':scope > li')];
-  const index = rows.indexOf(row);
+  const rows = [...list.querySelectorAll<HTMLLIElement>(':scope > li')];
+  const index = rows.indexOf(row!);
   const next = index + delta;
   if (index < 0 || next < 0 || next >= rows.length) return null;
   if (metaOrderRuns.has(metaKeyOf(list))) return null;
   [rows[index], rows[next]] = [rows[next], rows[index]];
-  subsState.metaFocus = { kind: row.dataset.kind, id: Number(row.dataset.id), target, index: next };
+  subsState.metaFocus = { kind: row!.dataset.kind!, id: Number(row!.dataset.id), target, index: next };
   return persistMetaOrder(list, rows.map((li) => Number(li.dataset.id)));
 }

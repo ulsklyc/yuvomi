@@ -9,6 +9,7 @@ import { t } from '/i18n.js';
 import { parseAmountInput } from '/utils/money.js';
 import { amountInputAttrs, setAmountCurrency, amountFieldError } from '/utils/amount-field.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { pageOwner, state } from '../state.ts';
 import { readOnly } from '../common.ts';
 import { reload } from '../data.ts';
@@ -43,25 +44,25 @@ export async function openSettingsModal() {
     title: t('subscriptions.settingsTitle'),
     content,
     size: 'sm',
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       wireCombobox(panel, 'subscriptions-base-currency');
-      panel.querySelector('#subscriptions-base-currency').addEventListener('change', (event) => {
-        setAmountCurrency(panel.querySelector('#subscriptions-budget'), event.target.value);
+      panel.querySelector<HTMLInputElement>('#subscriptions-base-currency')!.addEventListener('change', (event: Event) => {
+        setAmountCurrency(panel.querySelector<HTMLInputElement>('#subscriptions-budget'), (event.target as HTMLInputElement).value);
       });
-      panel.querySelector('#subscriptions-settings-cancel').addEventListener('click', closeModal);
-      panel.querySelector('#subscriptions-settings-form').addEventListener('submit', async (event) => {
+      panel.querySelector<HTMLButtonElement>('#subscriptions-settings-cancel')!.addEventListener('click', closeModal as () => void);
+      panel.querySelector<HTMLFormElement>('#subscriptions-settings-form')!.addEventListener('submit', async (event: Event) => {
         event.preventDefault();
         if (readOnly()) return;
         // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des Markups melden sich am Feld (constraintErrors, components/modal.js).
-        if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
-        const baseCurrency = panel.querySelector('#subscriptions-base-currency').value;
+        if (reportFieldErrors(constraintErrors(event.currentTarget as HTMLFormElement))) return;
+        const baseCurrency = panel.querySelector<HTMLInputElement>('#subscriptions-base-currency')!.value;
         if (!baseCurrency) {
           reportFieldError(panel.querySelector('#subscriptions-base-currency-search'), t('subscriptions.currencyRequired'));
           return;
         }
         // Der Betrag als TEXT (D1); ein Bestandsbudget neben dem Raster bleibt
         // unangetastet speicherbar. Leer heisst kein Budget (0).
-        const budgetProblem = amountFieldError(panel.querySelector('#subscriptions-budget'), baseCurrency, {
+        const budgetProblem = amountFieldError(panel.querySelector<HTMLInputElement>('#subscriptions-budget'), baseCurrency, {
           sign: 'nonNegative',
           original: state.settings.monthly_budget ?? null,
           originalCurrency: state.settings.base_currency ?? null,
@@ -74,12 +75,12 @@ export async function openSettingsModal() {
         const dialog = captureModalContext();
         try {
           await api.put('/budget/subscriptions/settings', {
-            monthly_budget: parseAmountInput(panel.querySelector('#subscriptions-budget').value) ?? 0,
+            monthly_budget: parseAmountInput(panel.querySelector<HTMLInputElement>('#subscriptions-budget')!.value) ?? 0,
             base_currency: baseCurrency,
           });
           await closeModal({ force: true, context: dialog });
           if (await reloadAfterSave(() => reload({ refreshRates: true }, { owner }))) refocusAfterRender();
-          window.yuvomi?.showToast(t('subscriptions.settingsSaved'), 'success');
+          showToast(t('subscriptions.settingsSaved'), 'success');
         } catch (err) {
           reportError(err, { owner });
         }

@@ -13,6 +13,7 @@ import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
 import { toggleRowHtml, formSwitchRowHtml } from '/settings/components.js';
 import { colorPickerHtml, wireColorPicker } from '/utils/color-picker.js';
 import { intervalSentenceHtml } from '/utils/interval-sentence.js';
+import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { SUBSCRIPTION_COLOR_DEFAULT, readOnly } from '../common.ts';
 import { DEFAULT_REMINDER_DAYS, isCompleted } from '../dates.ts';
@@ -22,8 +23,9 @@ import { accountFieldHtml, metaComboboxMarkup, subscriptionColorOptions, visibil
 import { openLogoPickerModal } from './logo-picker.ts';
 import { fileToDataUrl, saveSubscription } from './subscription-save.ts';
 import { openSubscriptionReadView } from './read-view.ts';
+import type { Subscription } from '../types.ts';
 
-export function openSubscriptionModal(subscription = null) {
+export function openSubscriptionModal(subscription: Subscription | null = null) {
   // Der Riegel steht VOR jeder Vorbereitung: der Anlegeweg entfaellt ganz, ein
   // bestehendes Abo geht als Leseansicht auf (P1-Muster wie openNoteModal).
   if (readOnly()) {
@@ -41,12 +43,12 @@ export function openSubscriptionModal(subscription = null) {
   // Sekundärfelder: Organisation + Service hinter „Weitere Einstellungen".
   // Beim Bearbeiten automatisch geöffnet, falls bereits Werte abseits der Defaults gesetzt sind.
   const advancedOpen = edit && (
-    !!subscription.category_id
-    || !!subscription.payment_method_id
-    || (!!subscription.brand_color && subscription.brand_color !== SUBSCRIPTION_COLOR_DEFAULT)
-    || !!subscription.notes
-    || subscription.enabled === false
-    || (state.meta.budget_mode === 'personal' && subscription.visibility === 'private')
+    !!subscription!.category_id
+    || !!subscription!.payment_method_id
+    || (!!subscription!.brand_color && subscription!.brand_color !== SUBSCRIPTION_COLOR_DEFAULT)
+    || !!subscription!.notes
+    || subscription!.enabled === false
+    || (state.meta.budget_mode === 'personal' && subscription!.visibility === 'private')
   );
 
   const advancedFieldsHtml = `
@@ -127,7 +129,7 @@ export function openSubscriptionModal(subscription = null) {
                Suffix des Felds, derselbe Baustein wie Ausgabe und Serie. */ ''}
           <div class="form-group">
             <label class="form-label" for="subscription-amount">${t('subscriptions.amountLabel')}${REQUIRED_MARK}</label>
-            ${amountFieldHtml({ id: 'subscription-amount', currency: formCurrency, value: subscription?.amount ?? '', currencies: CURRENCY_CODES, currencyId: 'subscription-currency', currencyName: 'currency' })}
+            ${amountFieldHtml({ id: 'subscription-amount', currency: formCurrency, value: subscription?.amount ?? '', currencies: CURRENCY_CODES as string[], currencyId: 'subscription-currency', currencyName: 'currency' })}
           </div>
           ${/* DER ZYKLUS IST EIN SATZ (Critique R24 G4-Budget-P3-3): "Alle [1] [Monat]"
                statt "Abrechnungszyklus" als Suchfeld und daneben "Alle" ueber einer
@@ -190,7 +192,7 @@ export function openSubscriptionModal(subscription = null) {
       ${advancedSection(advancedFieldsHtml, { open: advancedOpen, hint: t('subscriptions.moreDetailsHint') })}
       <div class="modal-panel__footer subscriptions-modal-footer">
         ${edit ? `<button type="button" class="btn btn--danger-outline" id="subscription-delete"
-                aria-label="${esc(t('common.deleteNamed', { name: subscription.name }))}">
+                aria-label="${esc(t('common.deleteNamed', { name: subscription!.name }))}">
           <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}
         </button>` : ''}
         <button class="btn btn--secondary" type="button" id="subscription-cancel">${t('common.cancel')}</button>
@@ -204,76 +206,76 @@ export function openSubscriptionModal(subscription = null) {
     initialFocus: edit ? 'edit' : 'first-field',
     content,
     size: 'lg',
-    onSave(panel) {
+    onSave(panel: HTMLElement) {
       wireColorPicker(panel);
-      let searchedLogoData = null;
-      const logoPreview = panel.querySelector('#subscription-logo-preview');
-      const showLogo = (data) => {
+      let searchedLogoData: string | null = null;
+      const logoPreview = panel.querySelector<HTMLElement>('#subscription-logo-preview')!;
+      const showLogo = (data: string | null) => {
         logoPreview.replaceChildren();
         if (data) {
           logoPreview.insertAdjacentHTML('afterbegin', `<img src="${esc(data)}" alt="">`);
         } else {
-          logoPreview.insertAdjacentHTML('afterbegin', `<strong>${esc(panel.querySelector('#subscription-name').value.slice(0, 2).toUpperCase() || '+')}</strong>`);
+          logoPreview.insertAdjacentHTML('afterbegin', `<strong>${esc(panel.querySelector<HTMLInputElement>('#subscription-name')!.value.slice(0, 2).toUpperCase() || '+')}</strong>`);
         }
       };
       // Die Kachel oeffnet die Dateiwahl (media-picker): das Feld selbst ist
       // versteckt und nicht im Tab-Lauf.
-      panel.querySelector('#subscription-logo-button').addEventListener('click', () => panel.querySelector('#subscription-logo').click());
+      panel.querySelector<HTMLButtonElement>('#subscription-logo-button')!.addEventListener('click', () => panel.querySelector<HTMLInputElement>('#subscription-logo')!.click());
       // Ein Abo darf 0 kosten (Gratis-Tarif, Server prüft amount >= 0): das
       // Speichern prueft deshalb mit `sign: 'nonNegative'`.
-      panel.querySelector('#subscription-currency').addEventListener('change', (event) => {
-        setAmountCurrency(panel.querySelector('#subscription-amount'), event.target.value);
+      panel.querySelector<HTMLSelectElement>('#subscription-currency')!.addEventListener('change', (event: Event) => {
+        setAmountCurrency(panel.querySelector<HTMLInputElement>('#subscription-amount'), (event.target as HTMLSelectElement).value);
       });
       wireCombobox(panel, 'subscription-category');
       wireCombobox(panel, 'subscription-method');
       wireAccountField(panel);
-      const visibility = panel.querySelector('#subscription-visibility');
+      const visibility = panel.querySelector<HTMLSelectElement>('#subscription-visibility');
       visibility?.addEventListener('change', () => {
-        panel.querySelector('#subscription-visibility-hint').textContent = t(`subscriptions.visibilityHint_${visibility.value}`);
+        panel.querySelector<HTMLElement>('#subscription-visibility-hint')!.textContent = t(`subscriptions.visibilityHint_${visibility!.value}`);
       });
-      const reminderEnabled = panel.querySelector('#subscription-reminder-enabled');
+      const reminderEnabled = panel.querySelector<HTMLInputElement>('#subscription-reminder-enabled')!;
       reminderEnabled.addEventListener('change', () => {
-        panel.querySelector('#subscription-reminder').disabled = !reminderEnabled.checked;
+        panel.querySelector<HTMLInputElement>('#subscription-reminder')!.disabled = !reminderEnabled.checked;
       });
       // Ende-Bedingung (#594): das passende Zusatzfeld ein-/ausblenden.
-      const endTypeSelect = panel.querySelector('#subscription-end-type');
+      const endTypeSelect = panel.querySelector<HTMLSelectElement>('#subscription-end-type')!;
       endTypeSelect.value = subscription?.end_type || 'never';
       const syncEndFields = () => {
-        panel.querySelector('#subscription-end-date-field').hidden = endTypeSelect.value !== 'on_date';
-        panel.querySelector('#subscription-end-count-field').hidden = endTypeSelect.value !== 'after_count';
+        panel.querySelector<HTMLElement>('#subscription-end-date-field')!.hidden = endTypeSelect.value !== 'on_date';
+        panel.querySelector<HTMLElement>('#subscription-end-count-field')!.hidden = endTypeSelect.value !== 'after_count';
       };
       endTypeSelect.addEventListener('change', syncEndFields);
       syncEndFields();
-      panel.querySelector('#subscription-cancel').addEventListener('click', closeModal);
+      panel.querySelector<HTMLButtonElement>('#subscription-cancel')!.addEventListener('click', closeModal as () => void);
       // EINE ZEILENBEDIENUNG (R14 P8): Loeschen steht hier im Fuss, nicht mehr
       // als Papierkorb an der Zeile. Erst schliessen, dann fragen - die
       // Rueckfrage steht dann nicht ueber einem offenen Formular.
-      panel.querySelector('#subscription-delete')?.addEventListener('click', () => {
+      panel.querySelector<HTMLButtonElement>('#subscription-delete')?.addEventListener('click', () => {
         closeModal({ force: true });
-        void deleteSubscription(subscription);
+        void deleteSubscription(subscription!);
       });
-      panel.querySelector('#subscription-logo').addEventListener('change', async (event) => {
-        const file = event.target.files[0];
+      panel.querySelector<HTMLInputElement>('#subscription-logo')!.addEventListener('change', async (event: Event) => {
+        const file = (event.target as HTMLInputElement).files![0];
         if (!file) return;
         try {
           searchedLogoData = await fileToDataUrl(file);
           showLogo(searchedLogoData);
         } catch (err) {
-          event.target.value = '';
-          window.yuvomi?.showToast(errorText(err), 'danger');
+          (event.target as HTMLInputElement).value = '';
+          showToast(errorText(err), 'danger');
         }
       });
-      panel.querySelector('#subscription-name').addEventListener('input', () => {
+      panel.querySelector<HTMLInputElement>('#subscription-name')!.addEventListener('input', () => {
         if (!logoPreview.querySelector('img')) showLogo(null);
       });
-      panel.querySelector('#subscription-find-logo').addEventListener('click', async () => {
-        openLogoPickerModal(panel, subscription?.website_url || panel.querySelector('#subscription-name').value.trim(), (logoData) => {
+      panel.querySelector<HTMLButtonElement>('#subscription-find-logo')!.addEventListener('click', async () => {
+        openLogoPickerModal(panel, subscription?.website_url || panel.querySelector<HTMLInputElement>('#subscription-name')!.value.trim(), (logoData) => {
           searchedLogoData = logoData;
           showLogo(searchedLogoData);
-          window.yuvomi?.showToast(t('subscriptions.logoFound'), 'success');
+          showToast(t('subscriptions.logoFound'), 'success');
         });
       });
-      panel.querySelector('#subscription-form').addEventListener('submit', async (event) => {
+      panel.querySelector<HTMLFormElement>('#subscription-form')!.addEventListener('submit', async (event: Event) => {
         event.preventDefault();
         await saveSubscription(panel, subscription, searchedLogoData);
       });

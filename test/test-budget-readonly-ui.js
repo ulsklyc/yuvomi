@@ -55,7 +55,8 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { pathAccess } = await import('../public/utils/module-access.js');
 const { __test: budget } = await import('../public/pages/budget.js');
 const { __test: plans } = await import('../public/pages/budget-plans.js');
-const { __test: abos } = await import('../public/pages/subscriptions/index.ts');
+// The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 /** Rechte setzen, messen, aufraeumen (synchron, wie withAccess in P1/P2). */
@@ -1763,7 +1764,7 @@ test('Abo: the payment reminder switch defaults on and displays a saved off choi
     const reminderIcon = reminderEnabled === false ? 'bell-off' : 'bell';
     if (reminderEnabled === false) assert.ok(card.includes(`data-lucide="${reminderIcon}"`));
     const reminderRow = abos.subscriptionReadSections(subscription)
-      .find(row => row.label === 'subscriptions.reminderDaysLabel');
+      .find((/** @type {any} */ row) => row.label === 'subscriptions.reminderDaysLabel');
     assert.equal(reminderRow.icon, reminderIcon);
   }
 });

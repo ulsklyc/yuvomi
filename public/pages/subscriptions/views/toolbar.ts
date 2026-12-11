@@ -17,9 +17,9 @@ import { SORT_OPTIONS, activeFilters } from '../filters.ts';
  */
 export function renderFilters() {
   const filters = activeFilters();
-  const button = subsState.container.querySelector('#subscriptions-filters');
+  const button = subsState.container!.querySelector<HTMLElement>('#subscriptions-filters');
   if (button) {
-    const count = button.querySelector('.subscriptions-filter-btn__count');
+    const count = button.querySelector<HTMLElement>('.subscriptions-filter-btn__count');
     button.classList.toggle('subscriptions-filter-btn--active', filters.length > 0);
     if (count) {
       count.hidden = filters.length === 0;
@@ -29,7 +29,7 @@ export function renderFilters() {
     // (Label-Verlust-Regel), der Knopf ist dann nur noch sein Icon.
     button.setAttribute('aria-label', filters.length ? t('subscriptions.filtersActive', { count: filters.length }) : t('subscriptions.filters'));
   }
-  const row = subsState.container.querySelector('#subscriptions-active-filters');
+  const row = subsState.container!.querySelector<HTMLElement>('#subscriptions-active-filters');
   if (row) {
     row.hidden = filters.length === 0;
     setHtml(row, `
@@ -57,7 +57,7 @@ export function renderFilters() {
  */
 export function toolsMenuHtml() {
   const label = t('common.moreActions');
-  const check = (on) => `<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
+  const check = (on: boolean) => `<i data-lucide="check" class="icon-md popover-menu__item-check${on ? '' : ' popover-menu__item-check--hidden'}" aria-hidden="true"></i>`;
   return `
     <button type="button" class="btn btn--secondary btn--icon subscriptions-tools popover-menu__trigger"
             popovertarget="subscriptions-tools-menu" aria-haspopup="menu" aria-expanded="false"
@@ -87,14 +87,14 @@ export function toolsMenuHtml() {
 
 /** Haken und aria-checked der Sortierung nachziehen, ohne das Menue neu zu bauen. */
 export function syncToolsMenu() {
-  subsState.container?.querySelectorAll('#subscriptions-tools-menu [data-sort]').forEach((item) => {
+  subsState.container?.querySelectorAll<HTMLElement>('#subscriptions-tools-menu [data-sort]').forEach((item) => {
     const on = item.dataset.sort === state.sort;
     item.setAttribute('aria-checked', String(on));
     item.querySelector('.popover-menu__item-check')?.classList.toggle('popover-menu__item-check--hidden', !on);
   });
 }
 
-export function selectHtml(id, label, options, value) {
+export function selectHtml(id: string, label: string, options: (string | number)[][], value: string) {
   return `
     <div class="form-group">
       <label class="form-label" for="${id}">${esc(label)}</label>

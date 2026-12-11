@@ -90,13 +90,16 @@ const JS = ALL_FILES
  */
 const JS_PAGES = (() => {
   const folder = (/** @type {string} */ file) => /^public\/pages\/[^/]+\//.exec(file)?.[0] ?? null;
+  /** @type {Map<string, { file: string, src: string }>} */
   const pages = new Map();
+  /** @type {{ file: string, src: string }[]} */
   const out = [];
   for (const entry of JS) {
     const dir = folder(entry.file);
     if (!dir) { out.push(entry); continue; }
-    if (!pages.has(dir)) { pages.set(dir, { file: dir, src: '' }); out.push(pages.get(dir)); }
-    pages.get(dir).src += `${entry.src}\n`;
+    let page = pages.get(dir);
+    if (!page) { page = { file: dir, src: '' }; pages.set(dir, page); out.push(page); }
+    page.src += `${entry.src}\n`;
   }
   return out;
 })();

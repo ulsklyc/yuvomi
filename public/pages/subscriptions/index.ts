@@ -23,6 +23,7 @@ import { resetFilters } from './filter-actions.ts';
 import { openSubscriptionModal } from './dialogs/subscription.ts';
 import { openMetadataModal } from './dialogs/metadata.ts';
 import { bindToolbar, renderContent } from './shell.ts';
+import type { SubscriptionsPageState } from './types.ts';
 
 // The hooks of state.ts (subsHooks): lower parts reload and draw through them.
 subsHooks.renderContent = renderContent;
@@ -35,7 +36,7 @@ export { __test } from './test-hooks.ts';
 export { openSubscriptionModal } from './dialogs/subscription.ts';
 export { clearSubscriptionFilters } from './filter-actions.ts';
 
-export async function render(target, { user } = {}) {
+export async function render(target: HTMLElement, { user }: { user?: SubscriptionsPageState['user'] } = {}) {
   subsState.container = target;
   subsState.pageGeneration += 1;
   const owner = pageOwner();
@@ -46,7 +47,7 @@ export async function render(target, { user } = {}) {
   // 720px angenommen und den Sprung zu den Diagrammen darunter erzeugt - als
   // Budget-Reiter wie als Gast-Route. Zielmodus ist `dashboard`, sobald
   // Werkzeugzeile, Raster und Liste dasselbe Mass lesen.
-  setHtml(subsState.container, `
+  setHtml(subsState.container!, `
     <div class="subscriptions-page app-page app-page--full" data-composition="full" aria-busy="true">
       <!-- EINE WERKZEUGZEILE STATT VIER SELECTS (Critique 2026-09-25, P2).
            Hier standen Suche, vier beschriftete Selects, Zuruecksetzen und zwei
@@ -114,15 +115,15 @@ export async function render(target, { user } = {}) {
     // Vorher stand hier ein Leerzustands-Markup ohne Rolle und ohne CTA: der
     // Fehler war fuer Screenreader stumm und die Seite eine Sackgasse - neu
     // laden ging nur ueber den Browser. `mountLoadError` erzwingt beides.
-    mountLoadError(subsState.container.querySelector('#subscriptions-content'), {
+    mountLoadError(subsState.container!.querySelector<HTMLElement>('#subscriptions-content')!, {
       title: t('subscriptions.loadError'),
       description: t('common.loadErrorDescription'),
       error: err,
       retryLabel: t('common.retry'),
-      onRetry: () => render(subsState.container, { user: state.user }),
+      onRetry: () => render(subsState.container!, { user: state.user }),
     });
   } finally {
-    subsState.container.querySelector('.subscriptions-page')?.setAttribute('aria-busy', 'false');
+    subsState.container!.querySelector('.subscriptions-page')?.setAttribute('aria-busy', 'false');
     if (window.lucide) window.lucide.createIcons({ el: subsState.container });
   }
 }

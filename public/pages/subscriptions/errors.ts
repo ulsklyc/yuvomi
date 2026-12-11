@@ -3,9 +3,11 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
-import { closeModal, refocusAfterRender, isModalContextCurrent } from '/components/modal.js';
+import { closeModal, refocusAfterRender, isOwnModalOpen } from '/components/modal.js';
 import { errorSentence, isGone } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { isCurrentOwner, state } from './state.ts';
+import type { ApiErrorLike, ModalContext, PageOwner } from './types.ts';
 import { reload } from './data.ts';
 import { syncFilterSheet } from './dialogs/filter-sheet.ts';
 
@@ -16,7 +18,8 @@ import { syncFilterSheet } from './dialogs/filter-sheet.ts';
  * Fehlers zu lesen.
  */
 export class PageProblem extends Error {
-  constructor(sentence) {
+  declare sentence: string;
+  constructor(sentence: string) {
     super(sentence);
     this.name = 'PageProblem';
     this.sentence = sentence;
@@ -29,13 +32,13 @@ export class PageProblem extends Error {
  * Server mit `reason` nennt, sonst den allgemeinen der Stelle. Der Text des
  * Servers kommt nie an.
  */
-export function errorText(err, fallbackKey = 'common.unknownError') {
+export function errorText(err: unknown, fallbackKey: string = 'common.unknownError') {
   if (err instanceof PageProblem) return err.sentence;
   return errorSentence(err, fallbackKey);
 }
 
 // Welche Gruende eine Kategorie oder Zahlungsart meinen, die es nicht mehr gibt.
-const GONE_META = new Map([
+const GONE_META = new Map<string | undefined, 'categoryId' | 'paymentMethodId'>([
   ['subscriptions_category_not_found', 'categoryId'],
   ['subscriptions_selected_category_not_found', 'categoryId'],
   ['subscriptions_payment_method_not_found', 'paymentMethodId'],
@@ -50,7 +53,7 @@ const GONE_META = new Map([
  * @param {string} reason
  * @param {number|string|null|undefined} id - die id, die der Aufrufer kennt
  */
-export function resetGoneFilter(reason, id) {
+export function resetGoneFilter(reason: string | undefined, id: number | string | null | undefined) {
   const filterKey = GONE_META.get(reason);
   if (!filterKey || id === null || id === undefined || id === '') return;
   if (state[filterKey] !== '' && Number(state[filterKey]) === Number(id)) {
@@ -71,15 +74,24 @@ export function resetGoneFilter(reason, id) {
  * neu auf (Verwalten-Dialog), aber erst, wenn das neueste Laden angewandt ist.
  * Nach jedem await fragt die Seite, ob sie noch dieselbe ist.
  */
-export async function reportError(err, { fallbackKey = 'common.unknownError', owner = null, dialog = null, goneId = null, reopen = null } = {}) {
-  window.yuvomi?.showToast(errorText(err, fallbackKey), 'danger');
+export async function reportError(
+  err: unknown,
+  { fallbackKey = 'common.unknownError', owner = null, dialog = null, goneId = null, reopen = null }: {
+    fallbackKey?: string;
+    owner?: PageOwner | null;
+    dialog?: ModalContext | null;
+    goneId?: number | string | null;
+    reopen?: (() => void) | null;
+  } = {},
+) {
+  showToast(errorText(err, fallbackKey), 'danger');
   if (!isGone(err)) return;
   // Ohne die vor dem Request festgehaltene Instanz wird nichts nachgezogen.
   if (!isCurrentOwner(owner)) return;
-  const wasOpen = Boolean(dialog) && isModalContextCurrent(dialog);
-  if (wasOpen) await closeModal({ force: true });
+  const wasOpen = Boolean(dialog) && isOwnModalOpen(dialog);
+  if (wasOpen) await closeModal({ force: true, context: dialog });
   if (!isCurrentOwner(owner)) return;
-  resetGoneFilter(err.data.reason, goneId);
+  resetGoneFilter((err as ApiErrorLike).data!.reason!, goneId);
   // Ein scheiterndes Laden meldet nichts weiter - der Satz steht schon da.
   if (!await reload(undefined, { owner, quiet: true })) return;
   refocusAfterRender();
@@ -90,4 +102,4 @@ const SELECTED_META_GONE = new Map([
   ['subscriptions_selected_category_not_found', 'subscription-category'],
   ['subscriptions_selected_payment_method_not_found', 'subscription-method'],
 ]);
-export const selectedMetaGone = (err) => (isGone(err) ? SELECTED_META_GONE.get(err.data.reason) : undefined);
+export const selectedMetaGone = (err: unknown) => (isGone(err) ? SELECTED_META_GONE.get((err as ApiErrorLike).data!.reason!) : undefined);

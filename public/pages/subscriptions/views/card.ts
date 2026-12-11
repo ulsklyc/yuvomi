@@ -10,12 +10,13 @@ import { dateText } from '/utils/date-format.js';
 import { wireSwipeRows } from '/utils/swipe-row.js';
 import { rowActionHtml, rowMenuHtml } from '/utils/row-action.js';
 import { state } from '../state.ts';
+import type { Subscription } from '../types.ts';
 import { SUBSCRIPTION_COLOR_DEFAULT, money, readOnly, rowCategoryLabel } from '../common.ts';
 import { cycleLabel, daysUntil, dueLabel, endInfoLabel, isCompleted, reminderDiffers, statusMeta } from '../dates.ts';
 import { activeFilters, hasActiveFilters } from '../filters.ts';
 import { deleteSubscription, renewSubscription } from '../actions.ts';
 
-export function renderCard(subscription) {
+export function renderCard(subscription: Subscription) {
   const brandColor = subscription.brand_color || subscription.category_color || SUBSCRIPTION_COLOR_DEFAULT;
   const status = statusMeta(subscription);
   const endInfo = endInfoLabel(subscription);
@@ -135,6 +136,10 @@ export function renderCard(subscription) {
   `;
 }
 
+/** A swipe direction of wireSwipeRows() (utils/swipe-row.js, untyped: its defaults read as `null`). */
+type SwipeAction = { reveal: string; run: (row: HTMLElement) => void };
+type WireSwipeRows = (listEl: Element, options: { card: string; leading?: SwipeAction; trailing?: SwipeAction }) => void;
+
 /**
  * Die Wischgesten der Abo-Liste. Zuordnung nach dem app-weiten Rang: der
  * Zeilenanfang traegt die primaere positive Aktion (eine Zahlung buchen), das
@@ -146,12 +151,12 @@ export function renderCard(subscription) {
  * vorweggenommen. Der Knopf daneben ruft dieselbe Funktion, damit die Geste
  * keine zweite Schreibweise derselben Arbeit wird.
  */
-export function wireSubscriptionSwipe(host) {
-  wireSwipeRows(host, {
+export function wireSubscriptionSwipe(host: Element) {
+  (wireSwipeRows as WireSwipeRows)(host, {
     card: '.subscription-card',
     leading: {
       reveal: '.swipe-reveal--done',
-      run: (row) => {
+      run: (row: HTMLElement) => {
         const subscription = subscriptionFor(row);
         // Eine abgeschlossene Zeile hat kein Panel am Anfang (#2011); der Wisch
         // dorthin federt zurueck, renewSubscription fragt gar nicht erst.
@@ -160,7 +165,7 @@ export function wireSubscriptionSwipe(host) {
     },
     trailing: {
       reveal: '.swipe-reveal--delete',
-      run: (row) => {
+      run: (row: HTMLElement) => {
         const subscription = subscriptionFor(row);
         if (subscription) deleteSubscription(subscription);
       },
@@ -174,7 +179,7 @@ export function wireSubscriptionSwipe(host) {
 // Referenz waere fuer ihn keine Kante, und er haette den Rueckweg nicht
 // gefunden, obwohl er da ist. Eine Verdrahtung, die ein Guard nicht lesen kann,
 // ist eine, die beim naechsten Mal niemand prueft.
-function subscriptionFor(row) {
+function subscriptionFor(row: HTMLElement) {
   return state.subscriptions.find((item) => item.id === Number(row.dataset.swipeId));
 }
 

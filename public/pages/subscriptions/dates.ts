@@ -8,8 +8,9 @@ import { todayKey } from '/shared/date.js';
 import { dateText, daysFromTodayText } from '/utils/date-format.js';
 import { COUNTDOWN_EXACT_DAYS } from '/utils/countdown.js';
 import { UNIT_SENTENCE_KEYS } from '/utils/interval-sentence.js';
+import type { BillingCycle, Subscription } from './types.ts';
 
-export function addMonths(date, count) {
+export function addMonths(date: Date, count: number) {
   const next = new Date(date);
   const day = next.getDate();
   next.setMonth(next.getMonth() + count, 1);
@@ -18,7 +19,7 @@ export function addMonths(date, count) {
   return next;
 }
 
-export function addCycleDate(date, cycle, interval) {
+export function addCycleDate(date: Date, cycle: BillingCycle, interval: number) {
   const next = new Date(date);
   if (cycle === 'daily') next.setDate(next.getDate() + interval);
   else if (cycle === 'weekly') next.setDate(next.getDate() + (interval * 7));
@@ -29,7 +30,7 @@ export function addCycleDate(date, cycle, interval) {
 
 // Letztes einzuplanendes Fälligkeitsdatum bei begrenztem Abo (#594), sonst null.
 // Für 'after_count' wird das Startdatum um die verbleibenden Zyklen fortgeschrieben.
-export function subscriptionEndBoundary(subscription) {
+export function subscriptionEndBoundary(subscription: Subscription) {
   if (subscription.end_type === 'on_date' && subscription.end_date) {
     return new Date(`${subscription.end_date}T00:00:00`);
   }
@@ -45,11 +46,11 @@ export function subscriptionEndBoundary(subscription) {
   return null;
 }
 
-export function monthKey(date) {
+export function monthKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export function monthLabel(key) {
+export function monthLabel(key: string) {
   const [year, month] = key.split('-').map(Number);
   return new Intl.DateTimeFormat(getLocale(), { month: 'short' }).format(new Date(year, month - 1, 1));
 }
@@ -59,21 +60,22 @@ export function monthLabel(key) {
 // "Co 5 miesięcy". Bis dahin setzte sie ein festes Pluralwort ein
 // (`subscriptions.cyclePlural`), das im Polnischen, Tschechischen, Russischen
 // und Ukrainischen bei 2-4 falsch war. Bei 1 bleibt das Adverb ("Monatlich").
-export function cycleLabel(subscription) {
+export function cycleLabel(subscription: Subscription) {
   const key = `subscriptions.cycle.${subscription.billing_cycle}`;
-  const sentence = UNIT_SENTENCE_KEYS[subscription.billing_cycle];
+  const sentence = UNIT_SENTENCE_KEYS[subscription.billing_cycle as keyof typeof UNIT_SENTENCE_KEYS];
   return subscription.cycle_interval === 1 || !sentence
     ? t(key)
     : t(sentence, { count: subscription.cycle_interval });
 }
 
-export function daysUntil(date) {
-  const today = new Date(`${todayKey()}T00:00:00`);
-  const due = new Date(`${date}T00:00:00`);
+export function daysUntil(date: string) {
+  // The checker types a Date as an object: both dates carry a type-only cast on their declaration.
+  const today = new Date(`${todayKey()}T00:00:00`) as Date & number;
+  const due = new Date(`${date}T00:00:00`) as Date & number;
   return Math.round((due - today) / 86400000);
 }
 
-export function dueLabel(subscription) {
+export function dueLabel(subscription: Subscription) {
   const days = daysUntil(subscription.next_payment_date);
   if (days < 0) return t('subscriptions.overdueDays', { count: Math.abs(days) });
   if (days === 0) return t('subscriptions.dueToday');
@@ -87,11 +89,11 @@ export function dueLabel(subscription) {
 }
 
 /** Abgeschlossen (#594)? Karte, Leseansicht und Dialog fragen dasselbe (#2009). */
-export function isCompleted(subscription) {
+export function isCompleted(subscription: Subscription | null | undefined) {
   return subscription?.status === 'completed';
 }
 
-export function statusMeta(subscription) {
+export function statusMeta(subscription: Subscription) {
   const status = subscription.status || (subscription.enabled ? 'active' : 'paused');
   if (status === 'completed') return { cardClass: 'subscription-card--completed', badgeClass: 'subscription-status--completed', label: t('subscriptions.completed') };
   if (status === 'active') return { cardClass: '', badgeClass: 'subscription-status--active', label: t('subscriptions.active') };
@@ -99,7 +101,7 @@ export function statusMeta(subscription) {
 }
 
 // Ende-Zeile in der Card (#594): abgeschlossen, Enddatum oder Restzahlungen.
-export function endInfoLabel(subscription) {
+export function endInfoLabel(subscription: Subscription) {
   if (subscription.status === 'completed') {
     // completed_at ist ein ZEITPUNKT: dateText rechnet ihn in die Haushaltszone
     // (R23) - der abgeschnittene UTC-String nannte abends den Folgetag.
@@ -132,6 +134,6 @@ export function endInfoLabel(subscription) {
 export const DEFAULT_REMINDER_DAYS = 3;
 
 /** Weicht die Erinnerung dieses Abos vom Standard ab (aus oder andere Frist)? */
-export function reminderDiffers(subscription) {
+export function reminderDiffers(subscription: Subscription) {
   return subscription.reminder_enabled === false || Number(subscription.reminder_days ?? DEFAULT_REMINDER_DAYS) !== DEFAULT_REMINDER_DAYS;
 }

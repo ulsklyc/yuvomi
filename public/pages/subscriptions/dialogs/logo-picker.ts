@@ -9,9 +9,20 @@ import { esc } from '/utils/html.js';
 import { attachOverlay } from '/utils/overlay-history.js';
 import { inertOutside } from '/utils/background-inert.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { setHtml } from '../common.ts';
 
-function logoOptionsMarkup(options) {
+/** Ein Treffer der Logo-Suche (`/budget/subscriptions/logo-search`). */
+interface LogoOption {
+  logo_data: string;
+}
+
+/** Das Overlay des Pickers; `_releaseBackground` gibt den Hintergrund frei (inertOutside). */
+interface LogoPickerOverlay extends HTMLElement {
+  _releaseBackground: () => void;
+}
+
+function logoOptionsMarkup(options: LogoOption[]) {
   return options.length ? options.map((option, index) => `
     <button class="subscriptions-logo-option" type="button" data-logo-index="${index}" aria-label="${esc(t('subscriptions.useLogo'))}">
       <img src="${esc(option.logo_data)}" alt="">
@@ -20,10 +31,10 @@ function logoOptionsMarkup(options) {
   `).join('') : `<p class="subscriptions-logo-empty">${t('subscriptions.logoSearchEmpty')}</p>`;
 }
 
-export function openLogoPickerModal(panel, initialQuery, onSelect) {
+export function openLogoPickerModal(panel: HTMLElement, initialQuery: string, onSelect: (logoData: string) => void) {
   // Der Knopf "Logo suchen", der den Picker oeffnet - dorthin geht der Fokus zurueck.
-  const opener = document.activeElement;
-  const stale = panel.querySelector('.subscriptions-logo-picker-modal');
+  const opener = document.activeElement as HTMLElement | null;
+  const stale = panel.querySelector<LogoPickerOverlay>('.subscriptions-logo-picker-modal');
   stale?._releaseBackground?.();
   stale?.remove();
   panel.insertAdjacentHTML('beforeend', `
@@ -51,13 +62,13 @@ export function openLogoPickerModal(panel, initialQuery, onSelect) {
       </div>
     </div>
   `);
-  const overlay = panel.querySelector('.subscriptions-logo-picker-modal');
+  const overlay = panel.querySelector<LogoPickerOverlay>('.subscriptions-logo-picker-modal')!;
   // Das Abo-Formular darunter ist gesperrt, solange der Picker offen ist
   // (utils/background-inert.js); freigegeben VOR der Fokus-Rueckgabe.
   overlay._releaseBackground = inertOutside(overlay);
-  const results = overlay.querySelector('#subscription-logo-results');
-  const input = overlay.querySelector('#subscription-logo-search-input');
-  let options = [];
+  const results = overlay.querySelector<HTMLElement>('#subscription-logo-results')!;
+  const input = overlay.querySelector<HTMLInputElement>('#subscription-logo-search-input')!;
+  let options: LogoOption[] = [];
   const close = () => {
     // Mit dem Picker ginge das fokussierte Suchfeld weg, und der Fokus fiele auf
     // body - aus der Fokusfalle des Abo-Formulars heraus (Codex-Review zu #2055).
@@ -65,7 +76,7 @@ export function openLogoPickerModal(panel, initialQuery, onSelect) {
     overlay._releaseBackground();
     overlay.remove();
     if (!hadFocus) return;
-    const target = opener?.isConnected ? opener : panel.querySelector('#subscription-find-logo');
+    const target = opener?.isConnected ? opener : panel.querySelector<HTMLElement>('#subscription-find-logo');
     target?.focus();
   };
   // Der Picker liegt ueber dem Abo-Formular; die Zurueck-Geste meint ihn (#871).
@@ -73,7 +84,7 @@ export function openLogoPickerModal(panel, initialQuery, onSelect) {
   const search = async () => {
     const query = input.value.trim();
     if (!query) return;
-    const button = overlay.querySelector('[type="submit"]');
+    const button = overlay.querySelector<HTMLButtonElement>('[type="submit"]')!;
     button.disabled = true;
     setHtml(results, `<p class="subscriptions-logo-empty">${t('subscriptions.logoSearching')}</p>`);
     try {
@@ -84,22 +95,22 @@ export function openLogoPickerModal(panel, initialQuery, onSelect) {
       const message = errorSentence(err, 'subscriptions.logoSearchError');
       options = [];
       setHtml(results, `<p class="subscriptions-logo-empty">${esc(message)}</p>`);
-      window.yuvomi?.showToast(message, 'danger');
+      showToast(message, 'danger');
     } finally {
       button.disabled = false;
       if (window.lucide) window.lucide.createIcons({ el: overlay });
     }
   };
-  overlay.addEventListener('click', (event) => {
+  overlay.addEventListener('click', (event: MouseEvent) => {
     if (event.target === overlay) close();
-    const option = event.target.closest('[data-logo-index]');
+    const option = (event.target as HTMLElement).closest<HTMLElement>('[data-logo-index]');
     if (!option) return;
     const selected = options[Number(option.dataset.logoIndex)];
     if (!selected) return;
     onSelect(selected.logo_data);
     close();
   });
-  overlay.addEventListener('keydown', (event) => {
+  overlay.addEventListener('keydown', (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       // Esc meint den Picker, nicht das Abo-Formular darunter (onEscape in
       // modal.js wertet preventDefault als "schon erledigt").
@@ -107,8 +118,8 @@ export function openLogoPickerModal(panel, initialQuery, onSelect) {
       close();
     }
   });
-  overlay.querySelector('#subscription-logo-picker-close').addEventListener('click', close);
-  overlay.querySelector('#subscription-logo-search-form').addEventListener('submit', async (event) => {
+  overlay.querySelector<HTMLButtonElement>('#subscription-logo-picker-close')!.addEventListener('click', close);
+  overlay.querySelector<HTMLFormElement>('#subscription-logo-search-form')!.addEventListener('submit', async (event: Event) => {
     event.preventDefault();
     await search();
   });

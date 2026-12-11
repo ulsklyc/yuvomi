@@ -3385,7 +3385,8 @@ test('Abo-Zeile: Metaangaben brechen um statt unter den Betrag zu laufen', async
   assert.match(columns, /^auto\s+minmax\(0,\s*1fr\)\s+auto$/, 'Marke fest, Text schrumpft, Betrag als eigene Spalte');
   assert.match(base('.subscription-card__cost'), /white-space:\s*nowrap/, 'der Betrag schrumpft nicht');
 
-  const { __test: abos } = await import('../public/pages/subscriptions/index.ts');
+  // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+  const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
   const html = abos.renderCard({
     id: 7, name: 'Streaming', description: '', status: 'active', enabled: 1, amount: 39, currency: 'EUR',
     monthly_base: 39, next_payment_date: '2020-01-01', billing_cycle: 'monthly', cycle_interval: 1,
@@ -3422,15 +3423,15 @@ test('Abo-Zeile: Metaangaben brechen um statt unter den Betrag zu laufen', async
  * Ein laufendes Abo zeigt seine Faelligkeit weiter.
  */
 test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async () => {
-  const { __test: abos } = await import('../public/pages/subscriptions/index.ts');
-  const sub = (extra) => ({
+  const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
+  const sub = (/** @type {any} */ extra) => ({
     id: 8, name: 'Kurs', description: '', amount: 10, currency: 'EUR', monthly_base: 10,
     next_payment_date: '2099-02-15', billing_cycle: 'monthly', cycle_interval: 1, reminder_days: 3,
     end_type: 'after_count', occurrence_count: 1, occurrences_done: 1, ...extra,
   });
   const completed = sub({ status: 'completed', enabled: false, completed_at: '2099-01-15T08:00:00Z', occurrences_remaining: 0 });
   const active = sub({ status: 'active', enabled: true, completed_at: null, occurrence_count: 3, occurrences_remaining: 2 });
-  const nextRow = (s) => abos.subscriptionReadSections(s).find((row) => row.label === 'subscriptions.detailNextPaymentLabel');
+  const nextRow = (/** @type {any} */ s) => abos.subscriptionReadSections(s).find((/** @type {any} */ row) => row.label === 'subscriptions.detailNextPaymentLabel');
 
   const doneCard = abos.renderCard(completed);
   assert.doesNotMatch(doneCard, /subscription-card__due/, 'abgeschlossen: keine Faelligkeit auf der Karte');
@@ -3441,7 +3442,7 @@ test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async ()
   // #2011: auch keine naechste ZAHLUNG und keine Erinnerung - der Server lehnt
   // "Bezahlt" ab, syncReminder hat die Erinnerung entfernt. Weder Knopf noch
   // Wischpanel noch Erinnerungs-Chip; die Leseansicht laesst die Zeile weg.
-  const reminderRow = (s) => abos.subscriptionReadSections(s).find((row) => row.label === 'subscriptions.reminderDaysLabel');
+  const reminderRow = (/** @type {any} */ s) => abos.subscriptionReadSections(s).find((/** @type {any} */ row) => row.label === 'subscriptions.reminderDaysLabel');
   assert.doesNotMatch(doneCard, /data-action="renew"/, 'abgeschlossen: kein Bezahlt-Knopf');
   assert.doesNotMatch(doneCard, /swipe-reveal--done/, 'abgeschlossen: kein Bezahlt-Panel der Wischgeste');
   assert.doesNotMatch(doneCard, /subscriptions\.reminderMeta|subscriptions\.noReminder|data-lucide="bell/, 'abgeschlossen: kein Erinnerungs-Chip');
@@ -4121,7 +4122,7 @@ test('Darlehen tragen eine Flaeche wie jede Karte, ohne Hover-Sprung (Re-Critiqu
  * Zeile, die die Karten aufklappt. Dieselbe Zeile jetzt fuer Abos, Darlehen,
  * Aufteilung; die Darlehen-Summenzeile („2 aktiv · 175.444,93 € offen")
  * wiederholte die Karte RESTSCHULD und entfaellt. */
-const { __test: abosGlance } = await import('../public/pages/subscriptions/index.ts');
+const { __test: abosGlance } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 const { __test: splitGlance } = await import('../public/pages/split-expenses/index.ts');
 
 function glanceVorDetails(html, id, controls) {
@@ -6956,7 +6957,7 @@ test('#1844: der Tipp auf die erwartete Abo-Zeile wechselt in den Abo-Reiter - a
 });
 
 test('#1844: der Sprung zum Abo nimmt die Filter der Abo-Liste weg - das Abo, zu dem die Zeile fuehrt, steht da', async () => {
-  const abosModul = await import('../public/pages/subscriptions/index.ts');
+  const abosModul = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
   const { state } = abosModul.__test;
   const vorher = { query: state.query, categoryId: state.categoryId, paymentMethodId: state.paymentMethodId, status: state.status, sort: state.sort };
   try {
@@ -7911,11 +7912,11 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
 // R23 S11 (Rest aus S7, D11): "Faellig in 140 Tagen" verlangte Kopfrechnen.
 // Bis 30 Tage genau, darueber die grobe Stufe wie jeder Abstand der App.
 test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre', async () => {
-  const { __test: abos } = await import('../public/pages/subscriptions/index.ts');
+  const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
   const { todayKey } = await import('/shared/date.js');
   const { addLocalDays } = await import('/shared/date.js');
   const { daysFromTodayText } = await import('/utils/date-format.js');
-  const due = (days) => abos.dueLabel({ next_payment_date: addLocalDays(todayKey(), days) });
+  const due = (/** @type {any} */ days) => abos.dueLabel({ next_payment_date: addLocalDays(todayKey(), days) });
   assert.match(due(6), /subscriptions\.dueInDays/, 'bis 30 Tage genau');
   assert.match(due(30), /subscriptions\.dueInDays/);
   assert.equal(due(140), daysFromTodayText(140), '140 Tage: Monate');

@@ -8,6 +8,7 @@ import { formatMoney } from '/utils/money.js';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { fitMetricLeads } from '/utils/metric-card.js';
 import { state } from './state.ts';
+import type { Subscription } from './types.ts';
 
 export const SUBSCRIPTION_COLOR_DEFAULT = '#0F766E';
 
@@ -31,7 +32,7 @@ export function readOnly() {
 // ist damit standardmaessig gesperrt statt standardmaessig offen.
 export const READ_SAFE_ACTIONS = new Set(['view']);
 
-export function setHtml(element, html) {
+export function setHtml(element: Element, html: string) {
   element.replaceChildren();
   element.insertAdjacentHTML('afterbegin', html);
   // Leitzahl in fester Stufe, kleiner nur bei Ueberlauf (R23, D12).
@@ -43,7 +44,7 @@ export function setHtml(element, html) {
 // Zahl in zwei Untertabs verschieden geschrieben sein konnte (Critique P0).
 // Abo-Beträge tragen die Rolle `plain`: Rechnungsbeträge ohne Kontorichtung,
 // also kein Vorzeichen und keine Ampelfarbe.
-export function money(amount, currency = state.summary?.base_currency || state.settings.base_currency) {
+export function money(amount: number | null | undefined, currency: string = state.summary?.base_currency || state.settings.base_currency) {
   return formatMoney(amount, currency);
 }
 
@@ -55,16 +56,22 @@ export function money(amount, currency = state.summary?.base_currency || state.s
 // beide Tabellen `label_key`, wie task_categories, contact_categories und
 // inventory_categories es laengst tun; Umbenennen loescht ihn, dann gilt der
 // eigene Name. Der Rueckfall ist das leere Fach, nicht ein englisches Wort.
-function metaLabel(item, emptyKey) {
+/** Was eine Bezeichnung braucht: ein Eintrag aus /meta oder die Namens- und Schluesselfelder eines Abos. */
+interface LabelSource {
+  name?: string | null;
+  label_key?: string | null;
+}
+
+function metaLabel(item: LabelSource | null | undefined, emptyKey: string) {
   if (item?.label_key) return t(item.label_key);
   return item?.name || t(emptyKey);
 }
 
-export function categoryLabel(category) {
+export function categoryLabel(category: LabelSource | null | undefined) {
   return metaLabel(category, 'subscriptions.uncategorized');
 }
 
-export function paymentMethodLabel(method) {
+export function paymentMethodLabel(method: LabelSource | null | undefined) {
   return metaLabel(method, 'subscriptions.unspecified');
 }
 
@@ -74,10 +81,10 @@ export function paymentMethodLabel(method) {
 // sonst - genau so macht es inventory.js mit `itemCategoryLabel`. Ohne sie
 // laesst sich ein Aufrufer leicht mit dem nackten `*_name` abspeisen, und
 // genau daran hing #950.
-export function rowCategoryLabel(row) {
+export function rowCategoryLabel(row: Subscription | null | undefined) {
   return categoryLabel({ name: row?.category_name, label_key: row?.category_label_key });
 }
 
-export function rowPaymentMethodLabel(row) {
+export function rowPaymentMethodLabel(row: Subscription | null | undefined) {
   return paymentMethodLabel({ name: row?.payment_method_name, label_key: row?.payment_method_label_key });
 }

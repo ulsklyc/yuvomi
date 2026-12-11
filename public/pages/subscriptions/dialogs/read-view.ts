@@ -10,6 +10,7 @@ import { subsHooks } from '../state.ts';
 import { money, rowCategoryLabel, rowPaymentMethodLabel } from '../common.ts';
 import { cycleLabel, dueLabel, endInfoLabel, isCompleted, statusMeta } from '../dates.ts';
 import { renewSubscription } from '../actions.ts';
+import type { Subscription } from '../types.ts';
 
 /**
  * Die Zeilen der Leseansicht eines Abos (#1265 P7): was der Bearbeiten-Dialog
@@ -19,7 +20,7 @@ import { renewSubscription } from '../actions.ts';
  * das Abo laeuft, und die Notizen. Die Markenfarbe traegt der Farbstreifen.
  * Leere Zeilen faellt `detailRowEl` selbst weg - die Antwort folgt dem Datensatz.
  */
-export function subscriptionReadSections(subscription) {
+export function subscriptionReadSections(subscription: Subscription) {
   const converted = subscription.monthly_base === null
     ? t('subscriptions.conversionUnavailable')
     : t('subscriptions.monthlyEquivalent', { amount: money(subscription.monthly_base) });
@@ -60,8 +61,8 @@ export function subscriptionReadSections(subscription) {
  * das Abo eine naechste Zahlung hat. Bei `budget: read` (P1-Muster) dasselbe
  * Blatt ohne Fuss.
  */
-export function openSubscriptionReadView(subscription, { editable = false } = {}) {
-  const leave = (next) => async ({ close } = {}) => {
+export function openSubscriptionReadView(subscription: Subscription, { editable = false }: { editable?: boolean } = {}) {
+  const leave = (next: () => unknown) => async ({ close }: { close?: (options: { force: boolean }) => unknown } = {}) => {
     await (close ?? closeDetailView)({ force: true });
     await next();
   };

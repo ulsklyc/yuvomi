@@ -6,15 +6,21 @@
 import { api } from '/api.js';
 import { getLocale } from '/i18n.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { state, subsState, subsHooks, pageOwner, isCurrentOwner, pendingDeletes } from './state.ts';
+import type { PageOwner, Subscription } from './types.ts';
 
-export function load(options) {
+interface LoadOptions {
+  refreshRates?: boolean;
+}
+
+export function load(options?: LoadOptions) {
   const run = loadOnce(options);
   subsState.latestLoad = run;
   return run;
 }
 
-async function loadOnce({ refreshRates = false } = {}) {
+async function loadOnce({ refreshRates = false }: LoadOptions = {}) {
   const params = new URLSearchParams();
   if (state.query) params.set('q', state.query);
   if (state.categoryId) params.set('category_id', state.categoryId);
@@ -27,7 +33,7 @@ async function loadOnce({ refreshRates = false } = {}) {
   // dessen Aufrufer sagt es dann).
   const ticket = ++subsState.loadTicket;
   const outdated = () => ticket !== subsState.loadTicket;
-  const newest = () => subsState.latestLoad.then(() => true, () => false);
+  const newest = () => subsState.latestLoad!.then(() => true, () => false);
   let answers;
   try {
     answers = await Promise.all([
@@ -41,7 +47,7 @@ async function loadOnce({ refreshRates = false } = {}) {
   }
   if (outdated()) return newest();
   const [list, meta, settings] = answers;
-  state.subscriptions = (list.data?.subscriptions || []).filter((entry) => !pendingDeletes.has(entry.id));
+  state.subscriptions = (list.data?.subscriptions || []).filter((entry: Subscription) => !pendingDeletes.has(entry.id));
   state.summary = list.data?.summary || null;
   state.rates = list.data?.rates || null;
   state.meta = meta.data || state.meta;
@@ -55,7 +61,7 @@ async function loadOnce({ refreshRates = false } = {}) {
  * @returns {Promise<boolean>} ob ein frischer Stand gezeichnet wurde (dann darf
  *   der Aufrufer den Fokus zuruecktragen oder einen Dialog neu aufbauen)
  */
-export async function reload(options, { motion = false, quiet = false, owner = pageOwner() } = {}) {
+export async function reload(options?: LoadOptions, { motion = false, quiet = false, owner = pageOwner() }: { motion?: boolean; quiet?: boolean; owner?: PageOwner | null } = {}) {
   // Eine Antwort fuer eine andere Instanz laedt nicht: das Laden schriebe den
   // Stand, den die neue Seite gerade zeigt.
   if (!isCurrentOwner(owner)) return false;
@@ -68,12 +74,12 @@ export async function reload(options, { motion = false, quiet = false, owner = p
   } catch (err) {
     if (!isCurrentOwner(owner)) return false;
     if (quiet) console.warn('[Subscriptions] reload failed:', err);
-    else window.yuvomi?.showToast(errorSentence(err, 'subscriptions.loadError'), 'danger');
+    else showToast(errorSentence(err, 'subscriptions.loadError'), 'danger');
     return false;
   }
 }
 
-export function sortedSubscriptions() {
+export function sortedSubscriptions(): Subscription[] {
   return [...state.subscriptions].sort((a, b) => {
     if (state.sort === 'cost-desc') return (b.monthly_base ?? -1) - (a.monthly_base ?? -1);
     if (state.sort === 'cost-asc') return (a.monthly_base ?? Infinity) - (b.monthly_base ?? Infinity);

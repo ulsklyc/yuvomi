@@ -12,6 +12,20 @@ import { isCurrentOwner, state } from '../state.ts';
 import { SUBSCRIPTION_COLOR_DEFAULT, categoryLabel, paymentMethodLabel } from '../common.ts';
 import { reload } from '../data.ts';
 import { resetGoneFilter } from '../errors.ts';
+import type { PageOwner, Subscription } from '../types.ts';
+
+/** Ein Eintrag der Auswahl: der Wert und was er heisst. */
+interface ComboboxItem {
+  value: string | number;
+  label: string;
+}
+
+/** Eine Kategorie- oder Zahlungsart-Auswahl des Abo-Dialogs (META_COMBOBOXES). */
+interface MetaComboboxConfig {
+  label: string;
+  placeholder: string;
+  items: () => ComboboxItem[];
+}
 
 export function currencyItems() {
   let names;
@@ -30,7 +44,14 @@ export function currencyItems() {
 // anderen Feldern, traegt ein sichtbares Label und zeigt den GEWAEHLTEN Wert
 // („EUR · Euro"). Deshalb `type="text"` (die Rolle kommt aus role="combobox")
 // und die Feldform des Formulars, nicht die Suchkapsel (Komponenten-Kanon).
-export function comboboxMarkup({ id, label, items, value = '', placeholder, required = false }) {
+export function comboboxMarkup({ id, label, items, value = '', placeholder, required = false }: {
+  id: string;
+  label: string;
+  items: ComboboxItem[];
+  value?: string | number;
+  placeholder: string;
+  required?: boolean;
+}) {
   const selected = items.find((item) => String(item.value) === String(value));
   return `
     <div class="form-group subscriptions-combobox" data-combobox="${id}">
@@ -52,23 +73,23 @@ export function comboboxMarkup({ id, label, items, value = '', placeholder, requ
   `;
 }
 
-export function wireCombobox(panel, id) {
-  const root = panel.querySelector(`[data-combobox="${id}"]`);
-  const search = root.querySelector(`#${id}-search`);
-  const value = root.querySelector(`#${id}`);
-  const options = [...root.querySelectorAll('[role="option"]')];
+export function wireCombobox(panel: HTMLElement, id: string) {
+  const root = panel.querySelector<HTMLElement>(`[data-combobox="${id}"]`)!;
+  const search = root.querySelector<HTMLInputElement>(`#${id}-search`)!;
+  const value = root.querySelector<HTMLInputElement>(`#${id}`)!;
+  const options = [...root.querySelectorAll<HTMLButtonElement>('[role="option"]')];
   let suppressFocusOpen = false;
   const open = () => {
-    root.querySelector('.subscriptions-combobox__options').hidden = false;
+    root.querySelector<HTMLElement>('.subscriptions-combobox__options')!.hidden = false;
     search.setAttribute('aria-expanded', 'true');
   };
   const close = () => {
-    root.querySelector('.subscriptions-combobox__options').hidden = true;
+    root.querySelector<HTMLElement>('.subscriptions-combobox__options')!.hidden = true;
     search.setAttribute('aria-expanded', 'false');
   };
-  const select = (option) => {
-    value.value = option.dataset.value;
-    search.value = option.textContent.trim();
+  const select = (option: HTMLButtonElement) => {
+    value.value = option.dataset.value!;
+    search.value = option.textContent!.trim();
     options.forEach((item) => item.setAttribute('aria-selected', String(item === option)));
     close();
     // Das Wertfeld ist ein verstecktes Input, das nur programmatisch gesetzt
@@ -76,7 +97,7 @@ export function wireCombobox(panel, id) {
     // hängen an der Währungs-Combobox und müssen dabei nachziehen.
     value.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  const selectFromKeyboard = (option) => {
+  const selectFromKeyboard = (option: HTMLButtonElement) => {
     select(option);
     suppressFocusOpen = true;
     search.focus({ preventScroll: true });
@@ -85,7 +106,7 @@ export function wireCombobox(panel, id) {
   const filter = () => {
     const query = search.value.trim().toLocaleLowerCase(getLocale());
     options.forEach((option) => {
-      option.hidden = Boolean(query) && !option.textContent.toLocaleLowerCase(getLocale()).includes(query);
+      option.hidden = Boolean(query) && !option.textContent!.toLocaleLowerCase(getLocale()).includes(query);
     });
     open();
   };
@@ -98,9 +119,9 @@ export function wireCombobox(panel, id) {
     value.value = '';
     filter();
   });
-  search.addEventListener('keydown', (event) => {
+  search.addEventListener('keydown', (event: KeyboardEvent) => {
     const visible = options.filter((option) => !option.hidden);
-    const active = visible.indexOf(document.activeElement);
+    const active = visible.indexOf(document.activeElement as HTMLButtonElement);
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       open();
@@ -111,7 +132,7 @@ export function wireCombobox(panel, id) {
       event.stopPropagation();
       selectFromKeyboard(visible[0]);
     }
-    if (event.key === 'Escape' && !root.querySelector('.subscriptions-combobox__options').hidden) {
+    if (event.key === 'Escape' && !root.querySelector<HTMLElement>('.subscriptions-combobox__options')!.hidden) {
       // Offene Liste: Esc schliesst nur sie. preventDefault sagt dem Modal
       // (onEscape), dass das Esc verbraucht ist - sonst ginge das Formular mit.
       event.preventDefault();
@@ -119,14 +140,14 @@ export function wireCombobox(panel, id) {
     }
   });
   options.forEach((option) => {
-    option.addEventListener('pointerdown', (event) => {
+    option.addEventListener('pointerdown', (event: PointerEvent) => {
       event.preventDefault();
     });
-    option.addEventListener('click', (event) => {
+    option.addEventListener('click', (event: MouseEvent) => {
       event.preventDefault();
       select(option);
     });
-    option.addEventListener('keydown', (event) => {
+    option.addEventListener('keydown', (event: KeyboardEvent) => {
       const visible = options.filter((item) => !item.hidden);
       const index = visible.indexOf(option);
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -150,7 +171,7 @@ export function wireCombobox(panel, id) {
  * Optionen, beim Oeffnen wie beim Neuaufbau nach "die gewaehlte gibt es nicht
  * mehr" - damit beide nicht auseinanderlaufen (#1909, Codex an #1994).
  */
-const META_COMBOBOXES = {
+const META_COMBOBOXES: Record<string, MetaComboboxConfig> = {
   'subscription-category': {
     label: 'subscriptions.categoryLabel',
     placeholder: 'subscriptions.categorySearchPlaceholder',
@@ -169,7 +190,7 @@ const META_COMBOBOXES = {
   },
 };
 
-export function metaComboboxMarkup(id, value = '', { without = null } = {}) {
+export function metaComboboxMarkup(id: string, value: string | number = '', { without = null }: { without?: string | null } = {}) {
   const config = META_COMBOBOXES[id];
   const items = config.items().filter((item) => without === null || String(item.value) !== without);
   return comboboxMarkup({ id, label: t(config.label), items, value, placeholder: t(config.placeholder) });
@@ -184,18 +205,18 @@ export function metaComboboxMarkup(id, value = '', { without = null } = {}) {
  * das Laden, faellt wenigstens die geloeschte aus der Auswahl. Eine andere
  * Seiteninstanz bleibt unberuehrt.
  */
-export async function offerCurrentMeta(panel, id, reason, owner) {
-  const goneId = String(panel.querySelector(`#${id}`)?.value ?? '');
+export async function offerCurrentMeta(panel: HTMLElement, id: string, reason: string | undefined, owner: PageOwner) {
+  const goneId = String(panel.querySelector<HTMLInputElement>(`#${id}`)?.value ?? '');
   if (!isCurrentOwner(owner)) return;
   resetGoneFilter(reason, goneId);
   await reload(undefined, { owner, quiet: true });
   if (!isCurrentOwner(owner)) return;
-  const root = panel.querySelector(`[data-combobox="${id}"]`);
+  const root = panel.querySelector<HTMLElement>(`[data-combobox="${id}"]`);
   if (!root) return;
   root.insertAdjacentHTML('afterend', metaComboboxMarkup(id, '', { without: goneId }));
   root.remove();
   wireCombobox(panel, id);
-  panel.querySelector(`#${id}-search`)?.focus();
+  panel.querySelector<HTMLElement>(`#${id}-search`)?.focus();
 }
 
 /**
@@ -205,7 +226,7 @@ export async function offerCurrentMeta(panel, id, reason, owner) {
  * der Hinweis darunter sagt es. Ohne Konten gibt es das Feld nicht, wie im
  * Buchungsdialog.
  */
-export function accountFieldHtml(subscription) {
+export function accountFieldHtml(subscription: Subscription | null) {
   const accounts = state.meta.accounts ?? [];
   if (!accounts.length) return '';
   const current = subscription?.account_id ?? null;
@@ -229,11 +250,11 @@ export function accountFieldHtml(subscription) {
 }
 
 /** Der Archiv-Hinweis folgt der Wahl: er steht, solange ein archiviertes gewaehlt ist. */
-export function wireAccountField(panel) {
-  const select = panel.querySelector('#subscription-account-id');
+export function wireAccountField(panel: HTMLElement) {
+  const select = panel.querySelector<HTMLSelectElement>('#subscription-account-id');
   if (!select) return;
   select.addEventListener('change', () => {
-    const hint = panel.querySelector('#subscription-account-id-archived');
+    const hint = panel.querySelector<HTMLElement>('#subscription-account-id-archived');
     if (hint) hint.hidden = select.selectedOptions?.[0]?.dataset.archived !== 'true';
   });
 }
@@ -244,7 +265,7 @@ export function wireAccountField(panel) {
  * geteilten sieht ohnehin jeder alles. Ein neues Abo steht auf "geteilt" wie
  * eine neue Buchung; die Buchungen des Abos folgen seiner Stufe.
  */
-export function visibilityFieldHtml(subscription) {
+export function visibilityFieldHtml(subscription: Subscription | null) {
   if (state.meta.budget_mode !== 'personal') return '';
   const level = subscription?.visibility === 'private' ? 'private' : 'shared';
   return `
@@ -262,18 +283,18 @@ export function visibilityFieldHtml(subscription) {
  * Zahlungsart bleibt der Dialog offen, die Seite laedt neu, und die Wahl kommt
  * aus dem frischen Stand, auf "Kein Konto".
  */
-export async function offerCurrentAccounts(panel, owner) {
-  const goneId = Number(panel.querySelector('#subscription-account-id')?.value) || null;
+export async function offerCurrentAccounts(panel: HTMLElement, owner: PageOwner) {
+  const goneId = Number(panel.querySelector<HTMLSelectElement>('#subscription-account-id')?.value) || null;
   if (!isCurrentOwner(owner)) return;
   await reload(undefined, { owner, quiet: true });
   if (!isCurrentOwner(owner)) return;
-  const field = panel.querySelector('[data-subscription-account-field]');
+  const field = panel.querySelector<HTMLElement>('[data-subscription-account-field]');
   if (!field) return;
   state.meta.accounts = (state.meta.accounts ?? []).filter((account) => account.id !== goneId);
   field.insertAdjacentHTML('afterend', accountFieldHtml(null));
   field.remove();
   wireAccountField(panel);
-  panel.querySelector('#subscription-account-id')?.focus();
+  panel.querySelector<HTMLSelectElement>('#subscription-account-id')?.focus();
 }
 
 /**

@@ -10,6 +10,7 @@ import { categoryLabel, paymentMethodLabel } from '../common.ts';
 import { reload } from '../data.ts';
 import { STATUS_OPTIONS } from '../filters.ts';
 import { selectHtml } from '../views/toolbar.ts';
+import type { StatusFilter } from '../types.ts';
 
 /**
  * Das Filterblatt (Muster: openCalendarFilters). Ein ANSICHTSBLATT, kein
@@ -32,24 +33,24 @@ export function openFilterSheet() {
     </div>
   `;
   openModal({ title: t('subscriptions.filters'), content, size: 'sm', initialFocus: 'first-field', dirtyGuard: false });
-  const panel = document.querySelector('#shared-modal-overlay .modal-panel');
+  const panel = document.querySelector<HTMLElement>('#shared-modal-overlay .modal-panel');
   if (!panel) return;
   // Jedes Feld schreibt genau seine Eigenschaft. Ein Schreiben ueber einen
   // berechneten Schluessel (`state[field] = value`) faerbt fuer die
   // Datenflussanalyse JEDE Eigenschaft von state ein, auch die Abo-Liste, die
   // im Bearbeiten-Dialog landet (CodeQL js/xss-through-dom, #3052).
-  const SETTERS = new Map([
+  const SETTERS = new Map<string, (value: string) => void>([
     ['subscriptions-category-filter', (value) => { state.categoryId = value; }],
     ['subscriptions-method-filter', (value) => { state.paymentMethodId = value; }],
-    ['subscriptions-status-filter', (value) => { state.status = value; }],
+    ['subscriptions-status-filter', (value) => { state.status = value as StatusFilter; }],
   ]);
-  panel.addEventListener('change', async (event) => {
-    const set = SETTERS.get(event.target.id);
+  panel.addEventListener('change', async (event: Event) => {
+    const set = SETTERS.get((event.target as HTMLSelectElement).id);
     if (!set) return;
-    set(event.target.value);
+    set((event.target as HTMLSelectElement).value);
     await reload();
   });
-  panel.querySelector('#subscriptions-sheet-reset')?.addEventListener('click', subsHooks.resetFilters);
+  panel.querySelector<HTMLButtonElement>('#subscriptions-sheet-reset')?.addEventListener('click', subsHooks.resetFilters);
 }
 
 /** Ein offenes Filterblatt zeigt den Stand, den Chips oder Zuruecksetzen gerade gesetzt haben. */
@@ -60,7 +61,7 @@ export function syncFilterSheet() {
     'subscriptions-status-filter': state.status,
   };
   for (const [id, value] of Object.entries(values)) {
-    const select = document.querySelector(`#shared-modal-overlay #${id}`);
+    const select = document.querySelector<HTMLSelectElement>(`#shared-modal-overlay #${id}`);
     if (select) select.value = value;
   }
 }

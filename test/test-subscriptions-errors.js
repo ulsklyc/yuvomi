@@ -60,7 +60,8 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
 const dbmod = await import('../server/db.js');
 const routes = await import('../server/routes/subscriptions.js');
 const { setPermissions } = await import('../public/permissions.js');
-const { __test: page, render: renderPage } = await import('../public/pages/subscriptions/index.ts');
+// The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: page, render: renderPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
 
 // ---------------------------------------------------------------------------
@@ -513,7 +514,7 @@ test('Seite: ein Abo speichern - der Fall wird sein Satz; "gibt es nicht mehr" s
     let draws = 0;
     const { gets, closed } = await mitSeite(async (container) => {
       const lauf = await mit({ get: serverDanach(), put: async () => { throw err; } }, () => page.saveSubscription(panel, abo()));
-      liste = page.state.subscriptions.map((s) => s.id);
+      liste = page.state.subscriptions.map((/** @type {any} */ s) => s.id);
       summe = page.state.summary?.active_count ?? null;
       draws = container.draws;
       return lauf;
@@ -544,7 +545,7 @@ test('Seite: ein Abo speichern - wechselt der Dialog zwischen Anfrage und Antwor
       assert.deepEqual(toasts, [['subscriptions.errorSubscriptionGone', 'danger']]);
       assert.deepEqual(closed, [], 'der andere Dialog bleibt offen');
       assert.ok(einmalGeladen(gets), gets.join(', '));
-      assert.deepEqual(page.state.subscriptions.map((s) => s.id), [4], 'die Seite zeigt trotzdem den Stand des Servers');
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), [4], 'die Seite zeigt trotzdem den Stand des Servers');
     });
   } finally {
     delete globalThis.__modalContextId;
@@ -558,7 +559,7 @@ test('Seite: beim Anlegen braucht die Seite keine id - "gibt es nicht mehr" laed
       () => page.saveSubscription(panel, null));
     assert.deepEqual(toasts, [['subscriptions.errorSubscriptionGone', 'danger']]);
     assert.ok(einmalGeladen(gets), gets.join(', '));
-    assert.deepEqual(page.state.subscriptions.map((s) => s.id), [4]);
+    assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), [4]);
   });
 });
 
@@ -644,7 +645,7 @@ test('Seite: verlaengern - "gibt es nicht mehr" und "schon abgeschlossen" laden 
       assert.deepEqual(toasts, [[expected, 'danger']], label);
       if (gone) assert.ok(einmalGeladen(gets), `${label}: ${gets.join(', ')}`);
       else assert.deepEqual(gets, [], `${label}: kein Laden`);
-      assert.deepEqual(page.state.subscriptions.map((s) => s.id), gone ? [4] : [3], label);
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), gone ? [4] : [3], label);
       assert.equal(page.state.summary?.monthly_total ?? null, gone ? 9.99 : null, `${label}: Kennzahlen`);
       assertNoServerText();
     });
@@ -689,7 +690,7 @@ test('Seite: loeschen - keine Rueckfrage, das Abo geht sofort, der Server erst m
       assert.equal(gefragt, 0, 'keine Rueckfrage');
       assert.equal(undo.opts?.message, 'common.deletedNamed{"name":"Netflix"}', 'der Satz nennt das Abo');
       assert.deepEqual(calls.filter(([v]) => v === 'DELETE'), [], 'noch nichts geloescht');
-      assert.deepEqual(page.state.subscriptions.map((x) => x.id), [], 'die Liste ohne das Abo');
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ x) => x.id), [], 'die Liste ohne das Abo');
       const ende = await mit({ delete: async () => ({}) }, () => undo.opts.commit({ keepalive: false }));
       assert.deepEqual(ende.calls.filter(([v]) => v === 'DELETE').map(([, p]) => p), ['/budget/subscriptions/3']);
     });
@@ -707,7 +708,7 @@ test('Seite: loeschen - Rueckgaengig loescht nichts und holt das Abo zurueck', a
     }, () => undo.opts.restore());
     assert.deepEqual(back.calls.filter(([v]) => v === 'DELETE'), [], 'kein Loeschen');
     assert.ok(reloaded(back.gets));
-    assert.deepEqual(page.state.subscriptions.map((x) => x.id), [3], 'das Abo steht wieder da');
+    assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ x) => x.id), [3], 'das Abo steht wieder da');
   });
 });
 
@@ -730,7 +731,7 @@ test('Seite: loeschen - "schon geloescht" ist ein Erfolg, alles andere nennt den
       assert.deepEqual(toasts, expectedToasts, label);
       if (gone) assert.deepEqual(ende.gets, [], `${label}: kein Laden noetig`);
       else assert.ok(reloaded(ende.gets), `${label}: ${ende.gets.join(', ')}`);
-      assert.deepEqual(page.state.subscriptions.map((x) => x.id), gone ? [] : [3], label);
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ x) => x.id), gone ? [] : [3], label);
       assertNoServerText();
     });
   }
@@ -1038,11 +1039,11 @@ test('Seite: eine Anlage zwischen Start und Antwort eines anderen Ladens - die s
       for (let i = 0; i < 4; i += 1) await new Promise((r) => setImmediate(r));
       assert.equal(listen, 1, 'Vorbedingung: das erste Laden laeuft');
       await page.saveSubscription(formular(ABO_FORM), null);
-      assert.deepEqual(page.state.subscriptions.map((s) => s.id), [4], 'nach der Anlage steht das neue Abo');
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), [4], 'nach der Anlage steht das neue Abo');
       ersteAntwort({ data: { subscriptions: [], summary: null, rates: null } });
       await filter;
     });
-    assert.deepEqual(page.state.subscriptions.map((s) => s.id), [4], 'die spaete, aeltere Antwort ueberschreibt es nicht');
+    assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), [4], 'die spaete, aeltere Antwort ueberschreibt es nicht');
   });
 });
 
@@ -1061,7 +1062,7 @@ test('Seite: ein ueberholtes Laden meldet erst, wenn das neueste da ist - wer da
       for (let i = 0; i < 4; i += 1) await new Promise((r) => setImmediate(r));
       assert.equal(antworten.length, 2, 'Vorbedingung: zwei Laden laufen');
       let altFertig = null;
-      alt.then((ergebnis) => { altFertig = { ergebnis, kategorien: page.state.meta.categories.map((c) => c.id) }; });
+      alt.then((/** @type {any} */ ergebnis) => { altFertig = { ergebnis, kategorien: page.state.meta.categories.map((/** @type {any} */ c) => c.id) }; });
       // Das alte antwortet zuerst, mit dem alten Stand.
       antworten[0]({ data: structuredClone(META) });
       for (let i = 0; i < 6; i += 1) await new Promise((r) => setImmediate(r));
@@ -1162,7 +1163,7 @@ test('Seite: eine spaete "gibt es nicht mehr"-Antwort nach "weg und zurueck" lae
         };
         const { gets } = await mit({ [verb]: weg }, lauf);
         assert.deepEqual(gets, [], `${label}: die neue Seite laedt nicht wegen einer fremden Antwort`);
-        assert.deepEqual(page.state.subscriptions.map((s) => [s.id, s.category_id, s.payment_method_id]), [[3, 6, 8], [4, 6, 8]], `${label}: Abos der neuen Seite`);
+        assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => [s.id, s.category_id, s.payment_method_id]), [[3, 6, 8], [4, 6, 8]], `${label}: Abos der neuen Seite`);
         assert.deepEqual(page.state.meta, META, `${label}: Kategorien und Zahlungsarten der neuen Seite`);
         assert.deepEqual([page.state.categoryId, page.state.paymentMethodId], ['6', '8'], `${label}: Filter der neuen Seite`);
         assert.equal(neu.draws, drawsVorher, `${label}${derselbe ? ' (derselbe Knoten)' : ''}: die neue Seite wird nicht gezeichnet`);

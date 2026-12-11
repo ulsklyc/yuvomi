@@ -41,7 +41,8 @@ await import('../public/components/category-manager.js');
 await import('../public/components/tag-manager.js');
 const CategoryManager = defined.get('yuvomi-category-manager');
 const TagManager = defined.get('yuvomi-tag-manager');
-const { __test: subscriptions } = await import('../public/pages/subscriptions/index.ts');
+// The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: subscriptions } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 // The quick-links manager renders with lit-html since Phase 3, P2: lit-html needs a real DOM
 // (TreeWalker, <template>) and does not load on test/mini-dom.js. Its cases here moved to the
 // browser (test:quick-links-browser, test:component-harness) - see each former case below.
@@ -432,7 +433,6 @@ test('Abos: der Verwalten-Dialog gibt seine Sortable-Instanzen beim Schliessen u
   }
   assert.equal(opened.length, 1, 'der Dialog geht auf');
   for (const opts of opened) assert.equal(typeof opts.onClose, 'function', `${opts.title}: kein onClose, die Instanzen verwaisen`);
-  const { readFileSync } = await import('node:fs');
   // The quick-links manager is held by behaviour since Phase 3, P1 (test:quick-links-browser,
   // "sortable: a rebuilt manager frees the instance of the old list ..."), and since P2 it
   // does not load here at all (lit-html needs a real DOM); the source reader

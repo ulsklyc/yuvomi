@@ -6,7 +6,9 @@
  * Part of the subscriptions page; the entry and the order of the parts: subscriptions/index.ts.
  */
 
-export const state = {
+import type { PageOwner, SubscriptionsHooks, SubscriptionsModuleState, SubscriptionsPageState } from './types.ts';
+
+export const state: SubscriptionsPageState = {
   subscriptions: [],
   summary: null,
   meta: { categories: [], payment_methods: [], billing_cycles: [] },
@@ -19,11 +21,11 @@ export const state = {
   sort: 'due',
   user: null,
 };
-export function pageOwner() {
+export function pageOwner(): PageOwner {
   return { el: subsState.container, gen: subsState.pageGeneration };
 }
-export function isCurrentOwner(owner) {
-  return Boolean(owner?.el) && subsState.container === owner.el && subsState.pageGeneration === owner.gen && owner.el.isConnected === true;
+export function isCurrentOwner(owner: PageOwner | null | undefined) {
+  return Boolean(owner?.el) && subsState.container === owner!.el && subsState.pageGeneration === owner!.gen && owner!.el!.isConnected === true;
 }
 
 /**
@@ -31,9 +33,9 @@ export function isCurrentOwner(owner) {
  * Loeschen nach der Frist des Toasts laeuft. Ein Neuladen in dieser Zeit
  * (Speichern eines anderen Abos) holte sie sonst zurueck.
  */
-export const pendingDeletes = new Set();
+export const pendingDeletes = new Set<number>();
 
-export const subsState = {
+export const subsState: SubscriptionsModuleState = {
   container: null,
 
   /** Handle des geteilten Suchfelds (wirePageSearch) - Zuruecksetzen leert es mit. */
@@ -74,7 +76,7 @@ export const subsState = {
 };
 
 /** Functions of a higher part that a lower part calls; index.ts installs them. */
-export const subsHooks = {
+export const subsHooks: SubscriptionsHooks = {
   renderContent: () => {},
   renderFilters: () => {},
   openSubscriptionModal: () => {},

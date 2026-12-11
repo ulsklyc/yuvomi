@@ -4,6 +4,7 @@
  */
 
 import { state, subsState, subsHooks } from './state.ts';
+import type { SortKey } from './types.ts';
 import { reload } from './data.ts';
 import { SORT_OPTIONS } from './filters.ts';
 import { syncToolsMenu } from './views/toolbar.ts';
@@ -26,12 +27,12 @@ export function clearSubscriptionFilters() {
 
 export async function resetFilters() {
   clearSubscriptionFilters();
-  subsState.searchField?.clear();
+  subsState.searchField?.clear!();
   syncFilterSheet();
   await reload();
 }
 
-export async function removeFilter(key) {
+export async function removeFilter(key: string | undefined) {
   if (key === 'category') state.categoryId = '';
   if (key === 'method') state.paymentMethodId = '';
   if (key === 'status') state.status = 'all';
@@ -39,12 +40,12 @@ export async function removeFilter(key) {
   await reload();
   // Der entfernte Chip ist weg - der Fokus faellt auf den naechsten Chip oder,
   // wenn keiner bleibt, zurueck auf den Filterknopf, nicht aufs Dokument.
-  const next = subsState.container.querySelector('#subscriptions-active-filters [data-remove-filter]')
-    ?? subsState.container.querySelector('#subscriptions-filters');
+  const next = subsState.container!.querySelector<HTMLElement>('#subscriptions-active-filters [data-remove-filter]')
+    ?? subsState.container!.querySelector<HTMLElement>('#subscriptions-filters');
   next?.focus();
 }
 
-export function setSort(sort) {
+export function setSort(sort: SortKey) {
   if (!SORT_OPTIONS.some(([id]) => id === sort)) return;
   state.sort = sort;
   syncToolsMenu();
