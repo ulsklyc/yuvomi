@@ -5,10 +5,11 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
+import { safeUrl } from '/utils/safe-url.ts';
 import { categoryLabel } from '/utils/shopping-categories.js';
 import { openDetailView, closeDetailView, withPrimaryEdit } from '/components/detail-view.js';
-import { readRowHtml } from '/utils/read-row.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { state, mealsHooks } from '../state.ts';
 import { MEAL_TYPES } from '../common.ts';
@@ -16,6 +17,7 @@ import { mealCanTransfer, readOnly } from '../access.ts';
 import { mealCook } from '../cook.ts';
 import { transferMeal } from '../meal-actions.ts';
 import { recipeIngredientsOf } from './meal-form.ts';
+import { readRowTemplate } from './read-rows.ts';
 import type { Meal } from '../types.ts';
 
 // --------------------------------------------------------
@@ -39,7 +41,7 @@ import type { Meal } from '../types.ts';
  * Serie kennt nur diesen einen Rhythmus (`repeat_weekly` in
  * server/routes/meals.js); kommt ein zweiter dazu, braucht er sein eigenes Wort.
  */
-export function mealReadHtml(meal: Meal) {
+export function mealRead(meal: Meal): Markup {
   const typeLabel = MEAL_TYPES().find((mt) => mt.key === meal.meal_type)?.label ?? '';
   // Ohne eigene Zutaten gelten die des Rezepts (recipeIngredientsOf, R23 D13).
   const ownOrRecipe = meal.ingredients?.length ? meal.ingredients : recipeIngredientsOf(meal);
@@ -49,27 +51,28 @@ export function mealReadHtml(meal: Meal) {
   }).join('\n');
   const recipe = meal.recipe_id ? state.recipes.find((r) => r.id === meal.recipe_id) : null;
   const url = String(meal.recipe_url ?? '').trim();
-  const link = /^https?:\/\//i.test(url)
-    ? `<a class="meal-read__link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`
-    : esc(url);
+  // Ein Link nur mit http(s); sonst steht die Adresse als Text da, leer keine Zeile.
+  const linkRow = /^https?:\/\//i.test(url)
+    ? readRowTemplate({ icon: 'link', label: t('meals.recipeUrlLabel'), valueMarkup: html`<a class="meal-read__link" href=${safeUrl(url)} target="_blank" rel="noopener noreferrer">${url}</a>` })
+    : readRowTemplate({ icon: 'link', label: t('meals.recipeUrlLabel'), value: url });
   // Der Koch als Wert (#1679): Avatar und Name, keine Auswahl. Der Avatar ist
   // hier Schmuck neben dem ausgeschriebenen Namen und fuer Screenreader stumm.
   const cook = mealCook(meal);
-  const cookHtml = cook
-    ? `<span class="meal-read__cook"><span aria-hidden="true">${renderAvatarStack([cook], { size: 24, maxVisible: 1 })}</span><span>${esc(cook.display_name)}</span></span>`
-    : null;
-  return `
-    <div class="meal-read detail-view" data-view="read" data-meal-id="${esc(String(meal.id))}">
+  const cookRow = cook
+    ? readRowTemplate({ icon: 'cooking-pot', label: t('meals.cookLabel'), valueMarkup: html`<span class="meal-read__cook"><span aria-hidden="true">${foreign(renderAvatarStack([cook], { size: 24, maxVisible: 1 }))}</span><span>${cook.display_name}</span></span>` })
+    : nothing;
+  return html`
+    <div class="meal-read detail-view" data-view="read" data-meal-id="${String(meal.id)}">
       <div class="detail-view__rows">
-        ${readRowHtml({ icon: 'calendar', label: t('meals.dateLabel'), value: meal.date ? dateText(meal.date, { weekday: true }) : '' })}
-        ${readRowHtml({ icon: 'utensils', label: t('meals.mealTypeLabel'), value: typeLabel })}
-        ${cookHtml ? readRowHtml({ icon: 'cooking-pot', label: t('meals.cookLabel'), valueHtml: cookHtml }) : ''}
-        ${readRowHtml({ icon: 'list', label: t('meals.ingredientsLabel'), value: ingredients, multiline: true })}
-        ${readRowHtml({ icon: 'chef-hat', label: t('meals.savedRecipeLabel'), value: recipe?.title ?? '' })}
-        ${readRowHtml({ icon: 'align-left', label: t('meals.notesLabel'), value: meal.notes || '', multiline: true })}
-        ${readRowHtml({ icon: 'link', label: t('meals.recipeUrlLabel'), valueHtml: link })}
-        ${readRowHtml({ icon: 'repeat-2', label: t('meals.recurrenceBadge'), value: meal.recurrence_template_id ? t('meals.recurrenceWeekly') : '' })}
-        ${readRowHtml({ icon: 'calendar-range', label: t('meals.recurrenceUntilLabel'), value: meal.recurrence_template_id && meal.recurrence_end_date ? dateText(meal.recurrence_end_date) : '' })}
+        ${readRowTemplate({ icon: 'calendar', label: t('meals.dateLabel'), value: meal.date ? dateText(meal.date, { weekday: true }) : '' })}
+        ${readRowTemplate({ icon: 'utensils', label: t('meals.mealTypeLabel'), value: typeLabel })}
+        ${cookRow}
+        ${readRowTemplate({ icon: 'list', label: t('meals.ingredientsLabel'), value: ingredients, multiline: true })}
+        ${readRowTemplate({ icon: 'chef-hat', label: t('meals.savedRecipeLabel'), value: recipe?.title ?? '' })}
+        ${readRowTemplate({ icon: 'align-left', label: t('meals.notesLabel'), value: meal.notes || '', multiline: true })}
+        ${linkRow}
+        ${readRowTemplate({ icon: 'repeat-2', label: t('meals.recurrenceBadge'), value: meal.recurrence_template_id ? t('meals.recurrenceWeekly') : '' })}
+        ${readRowTemplate({ icon: 'calendar-range', label: t('meals.recurrenceUntilLabel'), value: meal.recurrence_template_id && meal.recurrence_end_date ? dateText(meal.recurrence_end_date) : '' })}
       </div>
     </div>`;
 }
@@ -87,7 +90,7 @@ export function mealReadHtml(meal: Meal) {
  */
 export function openMealReadModal(meal: Meal, anchor: HTMLElement | null = null) {
   const body = document.createElement('div');
-  body.insertAdjacentHTML('beforeend', mealReadHtml(meal));
+  draw(body, mealRead(meal));
   const ro = readOnly();
   const leave = (next: () => unknown) => async ({ close }: { close?: (opts: { force: boolean }) => unknown } = {}) => {
     await (close ?? closeDetailView)({ force: true });

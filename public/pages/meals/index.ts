@@ -7,6 +7,8 @@
 
 import { releaseAddressOnClose } from '/utils/master-detail.js';
 import { t } from '/i18n.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { renderKitchenTabsBar, setKitchenTabsTrailing } from '/utils/kitchen-tabs.js';
 import { todayKey } from '/shared/date.js';
 import { findPageFab } from '/utils/fab.js';
@@ -18,7 +20,7 @@ import { startWeek, syncTodayButton, updateWeekLabel, weekNavHtml } from './view
 import { openMealModal } from './dialogs/meal.ts';
 import { renderWeekGrid } from './views/week-grid.ts';
 import { renderRecipeSidebar, wireRailToggle, wireRecipeSidebar } from './views/recipe-rail.ts';
-import { mealsLayoutHtml, mealsToolsMenuHtml, wireNav } from './views/frame.ts';
+import { mealsLayoutMarkup, mealsToolsMenuMarkup, wireNav } from './views/frame.ts';
 
 // The hooks of state.ts (mealsHooks): lower parts reload and draw an area through them.
 mealsHooks.renderWeekGrid = renderWeekGrid;
@@ -30,8 +32,7 @@ export { __test } from './test-hooks.ts';
 export async function render(container: HTMLElement, { user: _user }: { user?: { role?: string } | null }) {
   mealsState._container = container;
   mealsState._railSettled = false;
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <div class="meals-page">
       <h1 class="sr-only">${t('nav.meals')}</h1>
       <!-- Kanonischer Kopf, Gruppen-Variante (.page-toolbar--in-group in
@@ -44,7 +45,7 @@ export async function render(container: HTMLElement, { user: _user }: { user?: {
            Aktionsblock dazwischen - mobil gemessen 80px und 705px, einhändig
            also nie beide erreichbar. -->
       <div class="page-toolbar page-toolbar--in-group meals-toolbar">
-        <div class="page-toolbar__center week-nav">${weekNavHtml()}</div>
+        <div class="page-toolbar__center week-nav">${foreign(weekNavHtml())}</div>
         <div class="page-toolbar__actions">
           <!-- KUECHENKOPF (Kopfregel mobil, 2026-09-26): Zeile 1 ist die
                Kuechen-Leiste, Zeile 2 der Kontext des Tabs - hier der
@@ -52,10 +53,10 @@ export async function render(container: HTMLElement, { user: _user }: { user?: {
                Rezept-Spalte standen hier als loser Textknopf und loses Icon;
                mobil brach der Textknopf auf eine eigene 48px-Zeile um (Kopf
                177px). Den Primaerknopf dockt der Router am Desktop dahinter an. -->
-          ${mealsToolsMenuHtml()}
+          ${mealsToolsMenuMarkup()}
         </div>
       </div>
-      ${mealsLayoutHtml()}
+      ${mealsLayoutMarkup()}
     </div>
   `);
 

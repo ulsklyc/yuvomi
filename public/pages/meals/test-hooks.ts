@@ -17,13 +17,13 @@ import { wireDragDrop } from './drag.ts';
 import { cookPickerHtml, showCookForScope } from './dialogs/meal-cook.ts';
 import { buildModalContent } from './dialogs/meal-form.ts';
 import { saveModal } from './dialogs/meal-save.ts';
-import { mealReadHtml } from './dialogs/meal-read.ts';
+import { mealRead } from './dialogs/meal-read.ts';
 import { openMealModal } from './dialogs/meal.ts';
 import { openRandomizeModal, runRandomize } from './dialogs/randomize.ts';
 import { renderSlot } from './views/meal-slot.ts';
 import { emptyWeekOptions, onGridClick, renderWeekGrid, revealToday, wireGrid } from './views/week-grid.ts';
 import { planRecipeFromRail, renderRecipeSidebar, wireRailToggle, wireRecipeSidebar } from './views/recipe-rail.ts';
-import { mealsLayoutHtml, mealsToolsMenuHtml } from './views/frame.ts';
+import { mealsLayoutMarkup, mealsToolsMenuMarkup } from './views/frame.ts';
 
 /**
  * Loosely typed on purpose: the suites hand in hand-built stand-ins for panels, events and
@@ -36,7 +36,7 @@ export const __test: Record<string, any> & { buildRandomMealAssignments: typeof 
   // Verschieben per Ziehen (R16): optimistisch, mit Ruecksprung und Meldung.
   moveMeal,
   // Kuechenkopf (Kopfregel mobil): das EINE Werkzeugmenue (test-meals.js).
-  mealsToolsMenuHtml,
+  mealsToolsMenuMarkup,
   mealPayloadFromRecipe,
   // Skalierte Zutatenmenge: haengt an der Format-Locale und ist deshalb nur
   // verhaltensgetrieben pruefbar (siehe test-meals.js).
@@ -84,9 +84,9 @@ export const __test: Record<string, any> & { buildRandomMealAssignments: typeof 
   // #1265: Nur-lesen im Essensplan - Leseansicht, Positivliste, Verdrahtung
   // und jeder Schreibweg als Programm (test-kitchen-readonly-ui.js).
   READ_SAFE_ACTIONS,
-  mealsLayoutHtml,
+  mealsLayoutMarkup,
   emptyWeekOptions,
-  mealReadHtml,
+  mealRead,
   wireGrid,
   onGridClick,
   planRecipeFromRail,

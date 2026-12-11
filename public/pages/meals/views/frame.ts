@@ -4,6 +4,8 @@
  */
 
 import { t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { swapPeriod, wirePeriodArrowKeys } from '/utils/period-stepper.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { todayKey } from '/shared/date.js';
@@ -26,19 +28,19 @@ import { renderWeekGrid } from './week-grid.ts';
  * Schwelle wie `.meals-layout`); der Anfangszustand wird von
  * `wireRailToggle()` nachgezogen, sobald die Messung steht.
  */
-export function mealsToolsMenuHtml() {
+export function mealsToolsMenuMarkup(): Markup {
   // Bei `read` bleibt kein Eintrag: der Zufallsplan schreibt, und die
   // Rezept-Spalte, die der zweite schaltet, gibt es dann nicht (readOnly()).
   // Ein Menue ohne Eintraege waere ein Knopf, der nichts oeffnet.
-  if (readOnly()) return '';
-  return pageToolsMenuHtml({
+  if (readOnly()) return nothing;
+  return html`${foreign(pageToolsMenuHtml({
     id: 'meals-tools-menu',
     label: t('common.moreActions'),
     items: [
       { action: 'randomize-plan', label: t('meals.randomizePlan'), icon: 'shuffle' },
       { action: 'toggle-rail', label: t('meals.showRecipes'), icon: 'panel-bottom', checked: true },
     ],
-  });
+  }))}`;
 }
 
 /**
@@ -47,15 +49,15 @@ export function mealsToolsMenuHtml() {
  * Board dann die Breite, die sonst die Spalte belegte - dieselbe Klasse, die
  * der Schalter im Werkzeugmenue setzt.
  */
-export function mealsLayoutHtml() {
+export function mealsLayoutMarkup(): Markup {
   const ro = readOnly();
-  return `<div class="meals-layout${ro ? ' meals-layout--rail-hidden' : ''}">
+  return html`<div class="meals-layout${ro ? ' meals-layout--rail-hidden' : ''}">
         <div class="week-grid page-scrollport" data-scroll-port="meals" id="week-grid">
-          <div style="grid-column:1/-1">${renderSkeletonList({ rows: 5, lines: 2 })}</div>
+          <div style="grid-column:1/-1">${foreign(renderSkeletonList({ rows: 5, lines: 2 }))}</div>
         </div>
-        ${ro ? '' : '<aside class="recipe-sidebar" id="recipe-sidebar"></aside>'}
+        ${ro ? nothing : html`<aside class="recipe-sidebar" id="recipe-sidebar"></aside>`}
       </div>
-      ${ro ? '' : `<button class="page-fab" id="fab-new-meal" aria-label="${t('meals.addMealTitle')}" data-dock-label="${t('newLabel.meals')}">
+      ${ro ? nothing : html`<button class="page-fab" id="fab-new-meal" aria-label="${t('meals.addMealTitle')}" data-dock-label="${t('newLabel.meals')}">
         <i data-lucide="plus" class="icon-xl" aria-hidden="true"></i>
       </button>`}`;
 }

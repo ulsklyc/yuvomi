@@ -21,7 +21,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
-import { markupOf } from './lit-markup.js';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -132,9 +132,22 @@ async function modalMitschnitt(fn) {
   globalThis.__openDetailView = (opts) => {
     geoeffnet.push({ ...opts, content: opts.sections?.map((s) => s.node?.innerHTML ?? '').join('') ?? '' });
   };
+  // Das Leseblatt zeichnet seinen Abschnitt mit lit (dialogs/meal-read.ts): ein neues Element
+  // nimmt die Knoten aus dem Dokument von lit-html an und haelt ihr Markup.
+  const erzeuge = globalThis.document.createElement;
+  globalThis.document.createElement = (tag) => {
+    const el = erzeuge.call(globalThis.document, tag);
+    Object.assign(el, { ownerDocument: litDocument });
+    el.replaceChildren = (...nodes) => {
+      el.childNodes = [];
+      el.insertAdjacentHTML('beforeend', nodesMarkup(nodes));
+    };
+    return el;
+  };
   try {
     await fn();
   } finally {
+    globalThis.document.createElement = erzeuge;
     globalThis.__openModal = zuvor;
     globalThis.__openDetailView = zuvorDetail;
   }
@@ -203,8 +216,8 @@ test('Wochenansicht: der Name des Kochs laeuft durch esc()', async () => {
   const html = await withAccess(SCHREIBEN, () => kachel(mitBen({ cook_name: '<img src=x onerror=alert(1)>"' })));
   // The card draws with lit-html: the name is text (the serializer writes `<`
   // as &lt; there, `"` as it is) and an attribute value of the avatar (written
-  // as it is). An element from the name would follow a tag's `>`.
-  assert.doesNotMatch(html, />\s*<img src=x/, 'kein rohes Markup aus dem Namen');
+  // as it is), so the check reads the markup without attribute values.
+  assert.doesNotMatch(html.replace(/="[^"]*"/g, '=""'), /<img src=x/, 'kein rohes Markup aus dem Namen');
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;\\"/);
 });
 
@@ -413,9 +426,12 @@ test('Leseansicht bei `read`: der Name des Kochs laeuft durch esc()', async () =
   assert.match(lesend.content, /data-view="read"/, 'Vorbedingung: es ist die Leseansicht');
   const zeile = abschnitt(lesend.content, 'class="meal-read__cook"', 'data-lucide="list"');
   assert.ok(zeile, 'Vorbedingung: die Koch-Zeile ist da');
-  assert.ok(zeile.includes('<span>Ben&quot;&gt;&lt;img src=x onerror=alert(1)&gt;&amp;&lt;b&gt;</span>'),
-    'der ausgeschriebene Name steht escaped da');
-  assert.doesNotMatch(lesend.content, /<img src=x|<b>/, 'und nirgends im Dialog roh');
+  // Die Leseansicht zeichnet mit lit: der Name ist Text (`"` steht dort, wie es ist).
+  assert.ok(zeile.includes('<span>Ben"&gt;&lt;img src=x onerror=alert(1)&gt;&amp;&lt;b&gt;</span>'),
+    `der ausgeschriebene Name steht als Text da: ${zeile}`);
+  // Im title-Attribut des Avatars schreibt der Serialisierer `<` und `>` wie sie
+  // sind; ohne die Attributwerte bleibt nur, was Element oder Text ist.
+  assert.doesNotMatch(lesend.content.replace(/="[^"]*"/g, '=""'), /<img src=x|<b>/, 'und nirgends im Dialog roh');
 });
 
 // Ein Abruf, der scheitert, ist kein Haushalt ohne Mitglieder. Der leere

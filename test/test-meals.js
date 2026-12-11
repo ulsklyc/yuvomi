@@ -664,7 +664,7 @@ test('formatWeekLabel() trennt mit Bindestrich, nicht mit Halbgeviertstrich', ()
 // Textknopf auf eine eigene Zeile um (Kopf 177px). Jetzt sind beide Eintraege
 // des EINEN Werkzeugmenues - mit Label, und die Spalte als Schalter mit Haken.
 test('Wochenplan: Zufallsplan und Rezept-Spalte stehen im Werkzeugmenue', () => {
-  const html = mealsUi.mealsToolsMenuHtml();
+  const html = markupOf(mealsUi.mealsToolsMenuMarkup());
   assert(/class="[^"]*page-tools-btn[^"]*popover-menu__trigger"/.test(html), 'der Trigger ist das geteilte Werkzeugmenue');
   const panel = html.slice(html.indexOf('<div class="popover-menu"'));
   assert(/role="menuitem"[^>]*data-action="randomize-plan"/.test(panel), 'Zufallsplan ist ein Menueeintrag');
@@ -2018,6 +2018,39 @@ test('R20: die Typ-Chips tragen den Punkt ihres Mahlzeit-Tons, in beiden Dialoge
   assert(/class="filter-chip meal-type-chip[^"]*"[^>]*data-meal-type="dinner"/.test(html), 'der Mahlzeit-Dialog baut die Chips mit data-meal-type');
   const recipes = readFileSync(new URL('../public/pages/recipes.js', import.meta.url), 'utf8');
   assert(/class="filter-chip recipe-meal-types__chip" data-meal-type=/.test(recipes), 'der Rezept-Dialog ebenso');
+});
+
+// --------------------------------------------------------
+// Zwilling der Lesezeile (dialogs/read-rows.ts): readRowTemplate zeichnet,
+// was utils/read-row.js readRowHtml als String baut - je Fall dasselbe
+// Markup, beide durch denselben Serialisierer (das Original per foreign()).
+// --------------------------------------------------------
+const { readRowTemplate } = await import('../public/pages/meals/dialogs/read-rows.ts');
+const { readRowHtml } = await import('/utils/read-row.js');
+const { html: litHtml } = await import('lit-html');
+const { foreign } = await import('/utils/lit-draw.ts');
+/** Markup mit sortierten Attributen: die Vorlage setzt gebundene Attribute nach den festen. */
+const sortedAttrs = (markup) => markup.replace(/<([a-z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*>/g,
+  (_, tag, attrs) => `<${tag}${(attrs.match(/\s+[\w:-]+(?:="[^"]*")?/g) ?? []).map((a) => ` ${a.trim()}`).sort().join('')}>`);
+test('readRowTemplate zeichnet dasselbe Markup wie readRowHtml', () => {
+  const html = litHtml;
+  const faelle = [
+    { icon: 'calendar', label: 'Datum', value: 'Mo, 21.09.2026' },
+    { icon: 'list', label: 'Zutaten', value: '200 g · Linsen\n<b>Salz</b> & "Pfeffer"', multiline: true },
+    { icon: 'align-left', label: 'Notiz <i>', value: '   ' },
+    { icon: 'chef-hat', label: 'Rezept', value: '' },
+    { icon: 'chef-hat', label: 'Rezept', value: null },
+  ];
+  for (const fall of faelle) {
+    const original = sortedAttrs(markupOf(html`${foreign(readRowHtml(fall))}`));
+    const zwilling = sortedAttrs(markupOf(readRowTemplate(fall)));
+    assert(zwilling === original, `Abweichung fuer ${JSON.stringify(fall)}:\n  Zwilling: ${zwilling}\n  Original: ${original}`);
+  }
+  const link = { icon: 'link', label: 'Link' };
+  const original = sortedAttrs(markupOf(html`${foreign(readRowHtml({ ...link, valueHtml: '<a class="meal-read__link" href="https://example.org/x">https://example.org/x</a>' }))}`));
+  const zwilling = sortedAttrs(markupOf(readRowTemplate({ ...link, valueMarkup: html`<a class="meal-read__link" href="https://example.org/x">https://example.org/x</a>` })));
+  assert(zwilling === original, `Abweichung mit fertigem Wert:\n  Zwilling: ${zwilling}\n  Original: ${original}`);
+  assert(markupOf(readRowTemplate({ ...link, valueMarkup: undefined, value: '' })) === '', 'ein leerer Wert ist keine Zeile');
 });
 
 // --------------------------------------------------------

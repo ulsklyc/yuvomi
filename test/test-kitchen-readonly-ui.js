@@ -113,9 +113,14 @@ async function modalMitschnitt(fn) {
   globalThis.__openDetailView = (opts) => {
     geoeffnet.push({ ...opts, content: opts.sections?.map((sec) => sec.node?.innerHTML ?? '').join('') ?? '' });
   };
+  // Das Leseblatt zeichnet seinen Abschnitt mit lit (dialogs/meal-read.ts): ein neues Element
+  // nimmt die Knoten aus dem Dokument von lit-html an und haelt ihr Markup.
+  const erzeuge = globalThis.document.createElement;
+  globalThis.document.createElement = (tag) => mitLitKnoten(erzeuge.call(globalThis.document, tag));
   try {
     await fn();
   } finally {
+    globalThis.document.createElement = erzeuge;
     globalThis.__openModal = zuvor;
     globalThis.__openDetailView = zuvorDetail;
   }
@@ -336,13 +341,13 @@ test('Essensplan bei `read`: die gezeichnete Woche traegt kein Anlegen und kein 
 });
 
 test('Essensplan bei `read`: kein FAB, keine Rezept-Spalte, kein Werkzeugmenue', async () => {
-  const lesend = await withAccess(LESEN, () => ({ layout: meals.mealsLayoutHtml(), menu: meals.mealsToolsMenuHtml() }));
+  const lesend = await withAccess(LESEN, () => ({ layout: markupOf(meals.mealsLayoutMarkup()), menu: markupOf(meals.mealsToolsMenuMarkup()) }));
   assert.doesNotMatch(lesend.layout, /page-fab|recipe-sidebar/);
   assert.match(lesend.layout, /meals-layout--rail-hidden/, 'das Board bekommt die Breite der Spalte');
   assert.match(lesend.layout, /id="week-grid"/);
   assert.equal(lesend.menu, '', 'der Zufallsplan schreibt, der Spalten-Schalter haette nichts zu schalten');
 
-  const voll = await withAccess(SCHREIBEN, () => ({ layout: meals.mealsLayoutHtml(), menu: meals.mealsToolsMenuHtml() }));
+  const voll = await withAccess(SCHREIBEN, () => ({ layout: markupOf(meals.mealsLayoutMarkup()), menu: markupOf(meals.mealsToolsMenuMarkup()) }));
   assert.match(voll.layout, /id="fab-new-meal"/, 'Gegenfall');
   assert.match(voll.layout, /id="recipe-sidebar"/);
   assert.doesNotMatch(voll.layout, /meals-layout--rail-hidden/);
@@ -359,7 +364,7 @@ test('Essensplan bei `read`: der Leerzustand nennt den Zustand und laedt zu nich
 });
 
 test('Essensplan bei `read`: die Leseansicht zeigt alles, was der Editor zeigt', async () => {
-  const html = await withAccess(LESEN, () => mitPlan({}, () => meals.mealReadHtml(reichlich())));
+  const html = await withAccess(LESEN, () => mitPlan({}, () => markupOf(meals.mealRead(reichlich()))));
   for (const label of ['dateLabel', 'mealTypeLabel', 'ingredientsLabel', 'savedRecipeLabel', 'notesLabel', 'recipeUrlLabel', 'recurrenceBadge', 'recurrenceUntilLabel']) {
     assert.match(html, new RegExp(`meals\\.${label}`), `das Feld ${label} fehlt`);
   }
@@ -368,7 +373,11 @@ test('Essensplan bei `read`: die Leseansicht zeigt alles, was der Editor zeigt',
   assert.match(html, /200 g · Linsen \(Vorrat\)/, 'Menge, Zutat und die Kategorie, die NUR im Editor stand');
   assert.match(html, /Linsen nach Oma/, 'das gespeicherte Rezept beim Namen');
   assert.match(html, /Mit Zitrone abschmecken/);
-  assert.match(html, /<a class="meal-read__link" href="https:\/\/example\.org\/linsen" target="_blank" rel="noopener noreferrer">/);
+  // Die Vorlage setzt das gebundene href nach den festen Attributen.
+  const link = html.match(/<a class="meal-read__link"[^>]*>/)?.[0] ?? '';
+  for (const attr of ['href="https://example.org/linsen"', 'target="_blank"', 'rel="noopener noreferrer"']) {
+    assert.ok(link.includes(attr), `der Rezept-Link traegt ${attr}: ${link}`);
+  }
   assert.match(html, /detail-row__value">meals\.recurrenceWeekly</, 'die Wiederholung als ZUSTAND');
   assert.doesNotMatch(html, /meals\.recurrenceLabel/,
     'die Beschriftung des Schalters ist ein Imperativ („Woechentlich wiederholen") - in einer Leseansicht eine Aufforderung');
@@ -378,14 +387,14 @@ test('Essensplan bei `read`: die Leseansicht zeigt alles, was der Editor zeigt',
     'keine Eingabe, kein Speichern, kein Loeschen');
 
   // Ohne Wert keine Zeile - die Antwort folgt dem Datensatz.
-  const karg = await withAccess(LESEN, () => mitPlan({}, () => meals.mealReadHtml(mahlzeit({ ingredients: [] }))));
+  const karg = await withAccess(LESEN, () => mitPlan({}, () => markupOf(meals.mealRead(mahlzeit({ ingredients: [] })))));
   assert.equal((karg.match(/class="detail-row[ "]/g) ?? []).length, 2, 'nur Datum und Mahlzeit');
 
   // Nutzerdaten laufen durch esc(); ein Link ohne http(s) wird keiner.
-  const boese = await withAccess(LESEN, () => mitPlan({}, () => meals.mealReadHtml(mahlzeit({
+  const boese = await withAccess(LESEN, () => mitPlan({}, () => markupOf(meals.mealRead(mahlzeit({
     notes: '<img src=x onerror=alert(1)>', recipe_url: 'javascript:alert(1)',
     ingredients: [{ id: 1, name: '<b>Linsen</b>', quantity: null, category: null }],
-  }))));
+  })))));
   assert.doesNotMatch(boese, /<img|<b>|<a /);
 });
 

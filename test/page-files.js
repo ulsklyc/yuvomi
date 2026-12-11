@@ -326,6 +326,6 @@ const MEALS_PART_ORDER = [
   'views/week-nav.ts#updateWeekLabel', 'views/week-grid.ts', 'views/recipe-rail.ts#renderRecipeSidebar', 'views/meal-slot.ts',
   'views/frame.ts#setWeekBusy', 'views/week-grid.ts#wireGrid', 'views/recipe-rail.ts#wireRecipeSidebar',
   'views/week-grid.ts#clearRecipeDropTargets', 'meal-actions.ts', 'dialogs/randomize.ts', 'drag.ts',
-  'meal-actions.ts#_mealMoves', 'dialogs/meal-read.ts', 'access.ts#mealCanTransfer', 'dialogs/meal.ts', 'dialogs/meal-cook.ts',
+  'meal-actions.ts#_mealMoves', 'dialogs/read-rows.ts', 'dialogs/meal-read.ts', 'access.ts#mealCanTransfer', 'dialogs/meal.ts', 'dialogs/meal-cook.ts',
   'dialogs/meal-form.ts', 'dialogs/meal-save.ts', 'meal-actions.ts#mealDeleteScopeQuestion', 'test-hooks.ts',
 ];
