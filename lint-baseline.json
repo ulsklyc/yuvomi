@@ -175,7 +175,7 @@
  "public/utils/health-person-switcher.js\tknip/exports": 1,
  "public/utils/health-vitals.js\tknip/exports": 2,
  "public/utils/household.js\tknip/exports": 1,
- "public/utils/interval-sentence.js\tknip/exports": 2,
+ "public/utils/interval-sentence.js\tknip/exports": 1,
  "public/utils/kitchen-tabs.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 4,
  "public/utils/kitchen-transfer.js\tknip/exports": 2,
  "public/utils/kitchen-transfer.js\toxlint/no-restricted-syntax/SHELL-GLOBAL": 6,
