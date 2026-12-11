@@ -54,6 +54,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 // @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
 import { assertArrayLimit } from './array-limit-cases.js';
@@ -724,11 +725,11 @@ test('the own callers: every override PUT of the two pages sends every required 
     return schema.required;
   };
   const pages = [
-    ['public/pages/waste.js', '/api/v1/waste/schedules/{id}/overrides/{originalDate}', 2],
+    ['waste', '/api/v1/waste/schedules/{id}/overrides/{originalDate}', 2],
     ['public/pages/schedule.js', '/api/v1/schedule/overrides/{dateKey}', 1],
   ];
   for (const [file, path, count] of /** @type {Array<[string, string, number]>} */ (pages)) {
-    const calls = overridePuts(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
+    const calls = overridePuts(file === 'waste' ? pageSource('waste') : readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'));
     assert.equal(calls.length, count, `${file}: the override PUTs found ${JSON.stringify(calls)}`);
     const required = requiredOf(path);
     for (const call of calls) {

@@ -1,0 +1,95 @@
+/**
+ * Moving, skipping and restoring one calculated occurrence.
+ * Part of the waste page; the entry and the order of the parts: waste/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { openModal, closeModal, captureModalContext, confirmModal, refocusAfterRender } from '/components/modal.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { state } from './state.ts';
+import { scheduleSavedSentence } from './common.ts';
+import { deleteOrAlreadyGone, reportError } from './data.ts';
+import { reloadAndRender } from './page-mode.ts';
+
+export function findScheduleOrigin(occurrenceKey, occurrences = state.occurrences) {
+  const occ = occurrences.find((o) => o.key === occurrenceKey);
+  const origin = occ?.origins.find((o) => o.kind === 'schedule');
+  if (!occ || !origin) return null;
+  return { occ, scheduleId: origin.schedule_id, originalDate: origin.original_date ?? occ.date_key };
+}
+
+
+// PUT .../overrides/{originalDate} takes the whole override (#2810), `note`
+// included. The occurrence list carries no override note and the page never
+// writes one, so both callers send `note: null`, the same value the route
+// stored for a left-out note before.
+export async function moveOccurrence(occurrenceKey) {
+  const found = findScheduleOrigin(occurrenceKey);
+  if (!found) return;
+
+  const content = `
+    <div class="form-group">
+      <label class="form-label" for="wmm-date">${t('waste.moveNewDateLabel')}</label>
+      <yuvomi-datepicker required id="wmm-date" name="date" type="date" value="${esc(found.occ.date_key)}"></yuvomi-datepicker>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <div></div>
+      <div class="modal-panel__footer-group">
+        <button class="btn btn--secondary" id="wmm-cancel">${t('common.cancel')}</button>
+        <button class="btn btn--primary" id="wmm-save">${t('common.save')}</button>
+      </div>
+    </div>`;
+
+  openModal({
+    title: t('waste.moveModalTitle'),
+    content,
+    size: 'sm',
+    onSave(panel) {
+      panel.querySelector('#wmm-cancel').addEventListener('click', () => closeModal());
+      panel.querySelector('#wmm-save').addEventListener('click', async () => {
+        const newDate = panel.querySelector('#wmm-date').value;
+        const modalContext = captureModalContext();
+        try {
+          await api.put(`/waste/schedules/${found.scheduleId}/overrides/${found.originalDate}`, { replacement_date: newDate, note: null });
+          closeModal({ force: true, context: modalContext });
+          await reloadAfterSave(() => reloadAndRender());
+          refocusAfterRender();
+          window.yuvomi?.showToast(scheduleSavedSentence(found.occ.type_name), 'success');
+        } catch (err) {
+          reportError(err);
+        }
+      });
+    },
+  });
+}
+
+
+export async function skipOccurrence(occurrenceKey) {
+  const found = findScheduleOrigin(occurrenceKey);
+  if (!found) return;
+  const ok = await confirmModal(t('waste.skipConfirm'), { confirmLabel: t('waste.skipAction') });
+  if (!ok) return;
+  try {
+    await api.put(`/waste/schedules/${found.scheduleId}/overrides/${found.originalDate}`, { replacement_date: null, note: null });
+    await reloadAfterSave(() => reloadAndRender());
+    refocusAfterRender();
+    window.yuvomi?.showToast(scheduleSavedSentence(found.occ.type_name), 'success');
+  } catch (err) {
+    reportError(err);
+  }
+}
+
+
+export async function restoreOccurrence(occurrenceKey) {
+  const found = findScheduleOrigin(occurrenceKey);
+  if (!found) return;
+  try {
+    await deleteOrAlreadyGone(`/waste/schedules/${found.scheduleId}/overrides/${found.originalDate}`, 'waste_override_not_found');
+    await reloadAndRender();
+    window.yuvomi?.showToast(scheduleSavedSentence(found.occ.type_name), 'success');
+  } catch (err) {
+    reportError(err);
+  }
+}

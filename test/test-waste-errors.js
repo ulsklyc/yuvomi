@@ -24,7 +24,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class HTMLElement extends EventTarget {};
 globalThis.customElements = { define() {}, get() {} };
@@ -35,7 +35,7 @@ const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
 globalThis.document.getElementById = () => null;
 
-const { __test: waste } = await import('../public/pages/waste.js');
+const { __test: waste } = await import('../public/pages/waste/index.ts');
 
 const SERVER_TEXT = 'Server sentence.';
 const fehler = (status, reason, params) => Object.assign(new Error(SERVER_TEXT), {
@@ -939,7 +939,7 @@ test('Woechentlich ohne Tag: die Meldung steht an der Tagesgruppe, der Fokus auf
   assert.equal(gemeldet[0][1], 'waste.errorScheduleWeekdaysRequired');
   assert.deepEqual(chipFokus, ['chip'], 'der Fokus geht auf den ersten Tag');
   assert.equal(gescrollt, 1);
-  const src = readFileSync(new URL('../public/pages/waste.js', import.meta.url), 'utf8');
+  const src = pageSource('waste');
   assert.match(src, /err\?\.data\?\.reason === 'waste_schedule_weekdays_required' && kindValue === 'weekly'\) \{\s*reportWeekdaysMissing\(panel\);/,
     'dieselbe Absage vom Server geht ebenfalls ans Feld');
   assert.match(src, /<div class="form-group form-field" id="wsm-weekly-fields"/, 'die Gruppe traegt den Feldfehler');

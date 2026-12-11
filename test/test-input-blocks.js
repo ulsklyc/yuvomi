@@ -14,7 +14,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { mealsSource } from './page-files.js';
+import { mealsSource, pageSource } from './page-files.js';
 
 const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
 const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
@@ -87,7 +87,7 @@ test('Intervall-Satz: jede Sprache hat die vier Saetze mit genau einem {{count}}
 });
 
 test('Intervall-Satz: Entsorgung, Abos und Haushaltshilfe benutzen ihn (Critique R24)', () => {
-  const waste = read('pages/waste.js');
+  const waste = pageSource('waste');
   assert.match(waste, /intervalSentenceHtml\(\{\s*key: kind === 'weekly' \? 'common\.everyNWeeks' : 'common\.everyNMonths'/);
   assert.match(waste, /setIntervalSentenceKey\(panel\.querySelector\('\.wsm-interval-sentence'\)/, 'der Satz folgt der Wiederholung');
   assert.doesNotMatch(waste, /intervalLabelWeekly|intervalLabelMonthly/, 'kein Etikett "Alle N Wochen" mehr');

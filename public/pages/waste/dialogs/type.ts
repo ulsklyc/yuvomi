@@ -1,0 +1,212 @@
+/**
+ * The waste type dialog with its icon picker.
+ * Part of the waste page; the entry and the order of the parts: waste/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { colorPickerHtml, setColorPickerValue, wireColorPicker } from '/utils/color-picker.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { TYPE_PRESETS, WASTE_TYPE_COLORS } from '../constants.ts';
+import { deleteOrAlreadyGone, reportError } from '../data.ts';
+import { reloadAndRender } from '../page-mode.ts';
+
+// -------------------------------------------------------------------------
+// Type modal
+// -------------------------------------------------------------------------
+
+function iconButtonHtml(icon) {
+  return `<button type="button" class="btn btn--secondary waste-icon-picker" data-action="pick-type-icon">`
+    + (icon ? `<i data-lucide="${esc(icon)}" aria-hidden="true"></i>` : '<i data-lucide="image-off" aria-hidden="true"></i>')
+    + `<span>${esc(t('schedule.chooseIcon'))}</span></button>`
+    + `<input type="hidden" name="icon" value="${esc(icon ?? '')}">`;
+}
+
+
+/** Swaps only the leading <i data-lucide> node, same pattern as schedule.js's setShiftIconButtonIcon(). */
+function setTypeIconButtonIcon(button, iconName) {
+  button.querySelectorAll('i[data-lucide], svg.lucide').forEach((el) => el.remove());
+  button.insertAdjacentHTML('afterbegin', `<i data-lucide="${esc(iconName || 'image-off')}" aria-hidden="true"></i>`);
+  window.lucide?.createIcons({ el: button });
+}
+
+
+/**
+ * Was ohne Suchbegriff im Symbolraster steht, wenn es um eine ABFALLART geht.
+ *
+ * Die allgemeine Reihe des Dialogs (components/icon-picker.js, SUGGESTIONS)
+ * stammt vom ersten Aufrufer, den Schnellzugriffen, und zeigt Symbole fuer
+ * selbstgehostete Dienste: Filmklappe, Fernseher, Kopfhoerer, Server. Wer hier
+ * ein Symbol fuer „Biotonne" sucht, bekam davon keine einzige brauchbare
+ * Kachel zu sehen und musste erst wissen, dass es ein Suchfeld gibt - und
+ * darin auf ENGLISCH raten.
+ *
+ * Die Reihe folgt deshalb den ueblichen Tonnen in dieser Reihenfolge: Rest-,
+ * Bio-, Papier-, Verpackungs- und Glasabfall, dann Elektro-, Sonder-, Sperr-
+ * und Gartenabfall. Gesucht wird weiterhin im ganzen Lucide-Vorrat; das hier
+ * ist nur die Starthilfe.
+ *
+ * Jeder Name ist gegen den gemessenen Vorrat geprueft - ein unbekannter faellt
+ * im Dialog stillschweigend weg (searchIcons filtert gegen `iconNames()`) und
+ * hinterliesse eine Luecke, die niemand als Tippfehler erkennt.
+ *
+ * ACHTUNG BEI ZIFFERN AM ENDE: die Schreibweise heisst hier `trash2`, NICHT
+ * `trash-2`. `iconNames()` bildet die Namen aus Lucides PascalCase-Schluesseln
+ * (utils/lucide-icons.js, kebab()), und dessen Trennregel setzt nur zwischen
+ * Buchstaben einen Bindestrich - aus `Trash2` wird `trash2`. Mit `trash-2`
+ * blieben genau zwei der vierzig Kacheln unsichtbar (gemessen: 38 statt 40).
+ * Fuer `data-lucide=` sind beide Schreibweisen gleichwertig, deshalb faellt
+ * der Unterschied nur hier auf.
+ */
+const TYPE_ICON_SUGGESTIONS = [
+  'trash2', 'trash', 'container', 'recycle', 'box',
+  'leaf', 'sprout', 'apple', 'carrot', 'egg',
+  'newspaper', 'archive', 'package', 'boxes', 'shopping-bag',
+  'wine', 'glass-water', 'milk', 'beer', 'droplet',
+  'battery', 'cpu', 'monitor', 'smartphone', 'lightbulb',
+  'biohazard', 'flame', 'pill', 'paint-bucket', 'cigarette',
+  'sofa', 'construction', 'hammer', 'truck', 'shirt',
+  'tree-deciduous', 'trees', 'flower2', 'wheat', 'bone',
+];
+
+
+async function pickTypeIcon(button) {
+  const form = button.closest('form') || button.closest('.modal-panel');
+  const hidden = form?.querySelector('input[name="icon"]');
+  if (!hidden) return;
+  const { openIconPicker } = await import('/components/icon-picker.js');
+  const chosen = await openIconPicker(hidden.value || null, { suggestions: TYPE_ICON_SUGGESTIONS, owner: button });
+  if (chosen === undefined) return;
+  hidden.value = chosen ?? '';
+  setTypeIconButtonIcon(button, chosen);
+}
+
+
+export function openTypeModal(type = null) {
+  const isEdit = !!type;
+  const presetOptions = TYPE_PRESETS.map((p) => `<option value="${p.key}">${esc(t(`waste.preset${p.key.charAt(0).toUpperCase()}${p.key.slice(1)}`))}</option>`).join('');
+  // Die Vorgabe fuer eine NEUE Abfallart ist jetzt ein Mitglied der Palette
+  // (vorher `#22C55E`, das in keinem Raster auftauchte und den Dialog damit
+  // ohne aktiven Swatch geoeffnet haette).
+  const selColor = isEdit ? (type.color || WASTE_TYPE_COLORS[0]) : WASTE_TYPE_COLORS[2];
+
+  const content = `
+    ${isEdit ? '' : `
+    <div class="form-group">
+      <label class="form-label" for="wtm-preset">${t('waste.typePresetLabel')}</label>
+      <select class="form-input" id="wtm-preset">
+        <option value="">${t('waste.presetNone')}</option>
+        ${presetOptions}
+      </select>
+    </div>`}
+    <div class="form-group">
+      <label class="form-label" for="wtm-name">${t('waste.typeNameLabel')}${REQUIRED_MARK}</label>
+      <input type="text" class="form-input" id="wtm-name" maxlength="100" value="${esc(isEdit ? type.name : '')}" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">${t('waste.typeIconLabel')}</label>
+      <div id="wtm-icon-wrap">${iconButtonHtml(isEdit ? type.icon : 'trash-2')}</div>
+    </div>
+    <div class="form-group">
+      <span class="form-label" id="wtm-color-label">${t('waste.typeColorLabel')}</span>
+      ${colorPickerHtml({ id: 'wtm-color', value: selColor, labelledBy: 'wtm-color-label' })}
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      ${isEdit ? `
+      <div class="modal-panel__footer-group modal-panel__footer-group--tight">
+          <button type="button" class="btn btn--danger-outline" id="wtm-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>
+          <button type="button" class="btn btn--secondary btn--icon" id="wtm-archive" aria-label="${esc(type.archived ? t('waste.restoreAction') : t('waste.archiveAction'))}"><i data-lucide="${type.archived ? 'archive-restore' : 'archive'}" class="icon-md" aria-hidden="true"></i></button>
+      </div>` : ''}
+      <div class="modal-panel__footer-group">
+        <button type="button" class="btn btn--secondary" id="wtm-cancel">${t('common.cancel')}</button>
+        <button type="button" class="btn btn--primary" id="wtm-save">${isEdit ? t('common.save') : t('common.add')}</button>
+      </div>
+    </div>`;
+
+  openModal({
+    staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
+    title: isEdit ? t('waste.editType') : t('waste.newType'),
+    initialFocus: dialogInitialFocus(isEdit),
+    content,
+    // 520 statt 400: Loeschen, Archivieren, Abbrechen und Speichern brauchen
+    // 395px, das 400er-Blatt hat innen 366 - der Fuss brach in zwei Zeilen.
+    size: 'md',
+    onSave(panel) {
+      panel.querySelector('#wtm-cancel').addEventListener('click', () => closeModal());
+      panel.querySelector('[data-action="pick-type-icon"]').addEventListener('click', (e) => pickTypeIcon(e.currentTarget));
+
+      // Die Farbe ist der geteilte Waehler (utils/color-picker.js, Critique
+      // R24 E6) - Familientoene, "Eigene" dahinter, eine Bestandsfarbe
+      // ausserhalb der Reihe bleibt als eigener Swatch gewaehlt.
+      wireColorPicker(panel);
+
+      panel.querySelector('#wtm-preset')?.addEventListener('change', (e) => {
+        const preset = TYPE_PRESETS.find((p) => p.key === e.target.value);
+        if (!preset) return;
+        panel.querySelector('#wtm-name').value = t(`waste.preset${preset.key.charAt(0).toUpperCase()}${preset.key.slice(1)}`);
+        // Die Preset-Farbe steht garantiert im Raster (die ersten sechs
+        // Eintraege von WASTE_TYPE_COLORS SIND die Preset-Farben), also
+        // markiert die Vorlage jetzt einen Swatch, statt ein Eingabefeld zu
+        // fuellen. Das Raster bleibt danach frei bedienbar - eine Vorlage ist
+        // ein Startpunkt, keine Festlegung.
+        setColorPickerValue(panel.querySelector('[data-color-picker]'), preset.color);
+        const hidden = panel.querySelector('input[name="icon"]');
+        hidden.value = preset.icon;
+        setTypeIconButtonIcon(panel.querySelector('[data-action="pick-type-icon"]'), preset.icon);
+      });
+
+      panel.querySelector('#wtm-archive')?.addEventListener('click', async () => {
+        const modalContext = captureModalContext();
+        try {
+          await api.put(`/waste/types/${type.id}`, { archived: !type.archived });
+          closeModal({ force: true, context: modalContext });
+          await reloadAfterSave(() => reloadAndRender());
+          refocusAfterRender();
+          window.yuvomi?.showToast(t(type.archived ? 'waste.typeRestoredNamed' : 'waste.typeArchivedNamed', { name: type.name }), 'success');
+        } catch (err) {
+          reportError(err);
+        }
+      });
+
+      panel.querySelector('#wtm-delete')?.addEventListener('click', async () => {
+        const modalContext = captureModalContext();
+        const ok = await confirmOverModal(t('waste.typeDeleteConfirm'), { danger: true, confirmLabel: t('common.delete'), detail: t('waste.typeDeleteConfirmDetail') });
+        if (!ok) return;
+        try {
+          await deleteOrAlreadyGone(`/waste/types/${type.id}`, 'waste_type_not_found');
+          closeModal({ force: true, context: modalContext });
+          await reloadAndRender();
+          refocusAfterRender();
+          window.yuvomi?.showToast(t('common.deletedNamed', { name: type.name }), 'success');
+        } catch (err) {
+          reportError(err);
+        }
+      });
+
+      panel.querySelector('#wtm-save').addEventListener('click', async () => {
+        const name = panel.querySelector('#wtm-name').value.trim();
+        if (!name) { panel.querySelector('#wtm-name').focus(); return; }
+        const body = {
+          name,
+          icon: panel.querySelector('input[name="icon"]').value || 'trash-2',
+          // Der Rueckfall greift nur bei leerem Wertfeld - dann gilt der
+          // Stand, mit dem der Dialog geoeffnet wurde, nicht etwa eine leere Farbe.
+          color: panel.querySelector('#wtm-color')?.value || selColor,
+        };
+        const modalContext = captureModalContext();
+        try {
+          if (isEdit) await api.put(`/waste/types/${type.id}`, body);
+          else await api.post('/waste/types', body);
+          closeModal({ force: true, context: modalContext });
+          await reloadAfterSave(() => reloadAndRender());
+          refocusAfterRender();
+          window.yuvomi?.showToast(t(isEdit ? 'common.savedNamed' : 'common.createdNamed', { name: body.name }), 'success');
+        } catch (err) {
+          reportError(err);
+        }
+      });
+    },
+  });
+}

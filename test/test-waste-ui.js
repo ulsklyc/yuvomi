@@ -18,6 +18,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 import { eachRule } from './css-rules.js';
 
 global.HTMLElement = class HTMLElement {};
@@ -33,7 +34,7 @@ global.document = {
   documentElement: { lang: 'de' },
 };
 
-const { __test } = await import('../public/pages/waste.js');
+const { __test } = await import('../public/pages/waste/index.ts');
 const {
   findScheduleOrigin, parseDeepLinkParams, deepLinkSelectors, recurrenceSummary, originBadges,
   defaultLabelSelection, unresolvedBlockingDiagnostics, buildMappingDecisions, sourceHealthBadgeInfo,
@@ -47,7 +48,7 @@ const {
 // ersten test(): unter Node 22 beginnen registrierte Tests schon beim naechsten
 // Top-Level-await zu laufen, und ein spaeter definiertes const liegt dann noch in
 // der temporal dead zone (ReferenceError, nur in der 22er-CI).
-const WASTE_SRC = readFileSync(new URL('../public/pages/waste.js', import.meta.url), 'utf8');
+const WASTE_SRC = pageSource('waste');
 // Fuer die "das gibt es nicht mehr"-Zusagen: die Begruendungen im Quelltext
 // NENNEN die abgeschafften Dinge ausdruecklich (`toolbar-new-btn`,
 // `<input type="color">`), damit der naechste Leser weiss, warum sie fehlen.
@@ -972,7 +973,7 @@ test('R20: waehrend des Ladens steht die Seitenspalte nicht da (kein Sprung nach
   assert.equal(pageModeClasses({ loading: false, error: null, types: [] })['waste-page--loading'], false);
   const css = readFileSync(new URL('../public/styles/waste.css', import.meta.url), 'utf8');
   assert.match(css, /\.waste-page--loading \.page-columns__rail \{\s*display: none;/);
-  const src = readFileSync(new URL('../public/pages/waste.js', import.meta.url), 'utf8');
+  const src = pageSource('waste');
   assert.match(src, /renderPage\(\);\s*_container\.querySelector\('\.waste-page'\)\?\.classList\.add\('waste-page--loading'\);/, 'die Klasse steht ab dem ersten Bild');
   assert.match(src, /if \(state\.error\) \{\s*_container\.querySelector\('\.waste-page'\)\?\.classList\.remove\('waste-page--loading'\);/, 'ein Ladefehler gibt die Spalte frei');
 });
@@ -1152,7 +1153,7 @@ test('R24 S13: Hoch/Runter tauscht mit der naechsten stehenden Karte, nie mit ei
     delete globalThis.__apiStub;
     __test.setStateForTest(before);
   }
-  const src = readFileSync(new URL('../public/pages/waste.js', import.meta.url), 'utf8');
+  const src = pageSource('waste');
   const render = src.slice(src.indexOf('function renderTypes('), src.indexOf('// Import sources'));
   assert.match(render, /listed\.map\(\(type, index\) => typeCardHtml\(type, index, listed\.length\)\)/,
     'Position und Grenzen des Menues zaehlen nur die stehenden Karten');
