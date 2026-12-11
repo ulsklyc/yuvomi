@@ -38,7 +38,7 @@ import { openBulkTagDialog } from './dialogs/tags.ts';
  * rueckgaengig zu machen (handleBulkDelete) - die Frage schuetzt vor dem
  * Fehltipp neben „Fertig", das Rueckgaengig vor dem Irrtum.
  */
-export function updateBulkActionsBar(container) {
+export function updateBulkActionsBar(container: HTMLElement) {
   // Ein spaet ankommender Neuaufbau einer verlassenen Seite darf die Pille
   // eines anderen Moduls nicht abraeumen.
   if (container && container.isConnected === false) return;
@@ -82,7 +82,7 @@ export function updateBulkActionsBar(container) {
 }
 
 /** Eine Sammelaktion auf die aktuelle Auswahl. */
-export async function runBulkAction(action, container) {
+export async function runBulkAction(action: string, container: HTMLElement) {
   if (readOnly()) return;
   const taskIds = [...state.selectedTaskIds];
   if (taskIds.length === 0) return;
@@ -127,7 +127,7 @@ export async function runBulkAction(action, container) {
  * Den Zustand traegt der Haken im Menue; sichtbar ist er ausserdem an den
  * Auswahlkreisen jeder Zeile und an der Pille.
  */
-export function toggleBulkSelect(container) {
+export function toggleBulkSelect(container: HTMLElement) {
   if (state.bulkSelectMode) { exitBulkSelect(container); return; }
   // Die Mehrfachauswahl existiert nur fuer die Sammelaktionen, und die
   // schreiben alle. Ohne sie waere sie eine Auswahl ohne Verb.
@@ -135,7 +135,7 @@ export function toggleBulkSelect(container) {
   state.bulkSelectMode = true;
   state.selectedTaskIds.clear();
   syncPopoverMenuItem(container.querySelector('#tasks-tools-menu'), 'bulk-select', true);
-  taskHooks.renderTaskList(container);
+  taskHooks.renderTaskList!(container);
 }
 
 /**
@@ -143,19 +143,19 @@ export function toggleBulkSelect(container) {
  * Stand der Fokus in der Pille, die gleich verschwindet, geht er an den
  * Menueknopf, ueber den man hineingekommen ist - sonst fiele er auf <body>.
  */
-function exitBulkSelect(container) {
+function exitBulkSelect(container: HTMLElement) {
   if (!state.bulkSelectMode) return;
   const pillHadFocus = !!document.activeElement?.closest?.('.list-bulkbar');
   state.bulkSelectMode = false;
   state.selectedTaskIds.clear();
   syncPopoverMenuItem(container.querySelector('#tasks-tools-menu'), 'bulk-select', false);
-  taskHooks.renderTaskList(container);
-  if (pillHadFocus) container.querySelector('.tasks-toolbar .page-tools-btn')?.focus();
+  taskHooks.renderTaskList!(container);
+  if (pillHadFocus) container.querySelector<HTMLElement>('.tasks-toolbar .page-tools-btn')?.focus();
 }
 
 /** Escape beendet die Auswahl - ein Modus, den nur das Menue verlaesst, waere eine Falle. */
-export function wireBulkEscape(container) {
-  const onKey = (e) => {
+export function wireBulkEscape(container: HTMLElement) {
+  const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !state.bulkSelectMode || e.defaultPrevented) return;
     if (!container.isConnected) { document.removeEventListener('keydown', onKey); return; }
     // Ein offener Dialog oder ein offenes Menue schliesst zuerst selbst.
@@ -167,7 +167,7 @@ export function wireBulkEscape(container) {
 }
 
 /** Ein Tipp auf den Auswahlkreis: in die Auswahl oder heraus. */
-export function toggleTaskSelection(btn, container) {
+export function toggleTaskSelection(btn: HTMLElement, container: HTMLElement) {
   const taskId = Number(btn.dataset.id);
   if (!Number.isInteger(taskId)) return;
   const on = !state.selectedTaskIds.has(taskId);
@@ -197,7 +197,7 @@ const ARCHIVE_BATCH = 500;
  * das, statt eine stille Teilausfuehrung als Erfolg zu melden. Neu geladen
  * wird in jedem Fall, auch nach einem Fehler.
  */
-export async function archiveTaskIds(taskIds, container) {
+export async function archiveTaskIds(taskIds: number[], container: HTMLElement) {
   let skipped = 0;
   const scope = window.yuvomi?.feedbackScope?.() ?? null;
   try {
@@ -215,16 +215,16 @@ export async function archiveTaskIds(taskIds, container) {
   }
   // Wie beim Ansichtswechsel: scheitert das Nachladen am Netz, wird wenigstens
   // der vorhandene Bestand neu gezeichnet.
-  await loadTasks(container).catch(() => taskHooks.renderTaskList(container));
+  await loadTasks(container).catch(() => taskHooks.renderTaskList!(container));
 }
 
 // Bulk-Delete mit Optimistic-Update + Undo-Toast — spiegelt handleDeleteTask
 // für mehrere Aufgaben: Karten sofort ausblenden, 5s Undo-Fenster, dann erst
 // die API-Aufrufe. Ersetzt den nativen window.confirm-Dialog (Critique P1).
-export function handleBulkDelete(taskIds, container) {
-  const els = taskIds
-    .map(id => container.querySelector(`[data-task-id="${id}"]`))
-    .filter(Boolean);
+export function handleBulkDelete(taskIds: Array<number | string>, container: HTMLElement) {
+  const els: HTMLElement[] = taskIds
+    .map((id) => container.querySelector<HTMLElement>(`[data-task-id="${id}"]`))
+    .filter(Boolean) as HTMLElement[];
   const prevDisplay = new Map();
   els.forEach(el => { prevDisplay.set(el, el.style.display); el.style.display = 'none'; });
 
@@ -236,10 +236,10 @@ export function handleBulkDelete(taskIds, container) {
   // Status, Ablage, Loeschen) sonst fuenf Sekunden bedienbar neben einer Liste,
   // in der sie schon fehlt. Dieselbe Regel wie beim Austritt einer einzelnen
   // Zeile: weiter auf die Nachbarin, sonst Leerzustand.
-  const listEl = container.querySelector('#task-list');
+  const listEl = container.querySelector<HTMLElement>('#task-list');
   const shown = taskState.taskMd?.selectedId() ?? null;
   const shownGoes = shown != null && listEl && taskIds.some((id) => String(id) === String(shown));
-  if (shownGoes) moveSelectionOn(listEl, mdRowIds(listEl), shown);
+  if (shownGoes) moveSelectionOn(listEl!, mdRowIds(listEl!), shown!);
   const movedTo = shownGoes ? (taskState.taskMd?.selectedId() ?? null) : null;
 
   const restore = () => {

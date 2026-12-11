@@ -5,12 +5,13 @@
 import { todayKey } from '/shared/date.js';
 import { taskHooks, state, RECENT_FILTERS_KEY, RECENT_FILTERS_MAX, ASSIGNED_TO_ME_KEY, GROUP_MODE_KEY, GROUP_MODES } from './state.ts';
 import { actingAsDisplay } from './access.ts';
+import type { Task, TaskFilters } from './types.ts';
 
 /**
  * `?due=today` in der Adresse? Andere Werte kennt die Seite (noch) nicht und
  * laesst sie still fallen, statt eine leere Liste zu zeigen.
  */
-export function dueTodayFromSearch(search) {
+export function dueTodayFromSearch(search: string) {
   return new URLSearchParams(search || '').get('due') === 'today';
 }
 
@@ -30,7 +31,7 @@ export function dueTodayFromSearch(search) {
  * ein Neuladen der geschriebenen Adresse vergroesserte die Liste (Review R11).
  * Nachladen muss der Aufrufer: der Seitenaufbau laedt ohnehin gleich danach.
  */
-export function setDueToday(on) {
+export function setDueToday(on: boolean) {
   state.dueToday = !!on;
   const status = state.filters.status;
   if (state.dueToday) {
@@ -50,7 +51,7 @@ export function setDueToday(on) {
 }
 
 /** Die Adresse beim Betreten lesen - ueber denselben Weg wie das Blatt. */
-export function applyDueTodayFromAddress(search) {
+export function applyDueTodayFromAddress(search: string) {
   setDueToday(dueTodayFromSearch(search));
 }
 
@@ -60,7 +61,7 @@ export function applyDueTodayFromAddress(search) {
  * Apples Erinnerungen. Der Tag kommt aus `todayKey()` (Haushaltszone), der
  * Vergleich ist ein reiner Schluesselvergleich YYYY-MM-DD.
  */
-export function isDueByToday(task, today = todayKey()) {
+export function isDueByToday(task: Task, today: string = todayKey()) {
   return task.status !== 'done' && !!task.due_date && String(task.due_date).slice(0, 10) <= today;
 }
 
@@ -69,7 +70,7 @@ export function isDueByToday(task, today = todayKey()) {
  * wie der Budget-Reiter: ein Filter ist kein Ort, zu dem „Zurueck" einzeln
  * fuehren soll. `path` im State, weil der Router ihn bei popstate liest.
  */
-export function writeDueTodayToUrl(on) {
+export function writeDueTodayToUrl(on: boolean) {
   const loc = globalThis.location;
   const hist = globalThis.history;
   if (!loc || typeof hist?.replaceState !== 'function') return;
@@ -96,15 +97,15 @@ export function activeCreatorFilter() {
 // Die Gruppierung gehoert wie die Ansicht (`yuvomi-tasks-view`) dem Geraet, nicht
 // dem Konto (D#2397). Ein unbekannter Wert faellt auf den Standard zurueck.
 export function restoreGroupMode() {
-  let saved = null;
+  let saved: string | null = null;
   try { saved = localStorage.getItem(GROUP_MODE_KEY); } catch {}
-  state.groupMode = GROUP_MODES.includes(saved) ? saved : 'category';
+  state.groupMode = GROUP_MODES.includes(saved as string) ? saved! : 'category';
 }
 
-export function setGroupMode(container, mode) {
+export function setGroupMode(container: HTMLElement, mode: string) {
   state.groupMode = mode;
   try { localStorage.setItem(GROUP_MODE_KEY, mode); } catch {}
-  taskHooks.renderTaskList(container);
+  taskHooks.renderTaskList!(container);
 }
 
 // „Mir zugewiesen" ist ein Schnellzugriff auf den assigned_to-Filter mit der
@@ -142,7 +143,7 @@ export function persistAssignedToMe() {
 }
 
 /** Ist dieser Tag gerade gefiltert? Schreibweise zählt dabei nicht. */
-export function hasTagFilter(tag) {
+export function hasTagFilter(tag: string) {
   const key = String(tag).toLowerCase();
   return state.filters.tags.some((active) => active.toLowerCase() === key);
 }
@@ -151,14 +152,14 @@ export function hasTagFilter(tag) {
  * Tag im Filter an- oder abwählen. Mehrere Tags engen UND-verknüpft ein, also
  * fügt ein Klick hinzu statt zu ersetzen.
  */
-export async function toggleTagFilter(tag, container) {
+export async function toggleTagFilter(tag: string, container: HTMLElement) {
   const key = String(tag).toLowerCase();
   state.filters.tags = hasTagFilter(tag)
     ? state.filters.tags.filter((active) => active.toLowerCase() !== key)
     : [...state.filters.tags, tag];
   if (state.filters.tags.length) saveRecentFilter(state.filters);
-  taskHooks.renderFilters(container);
-  await taskHooks.loadTasks(container);
+  taskHooks.renderFilters!(container);
+  await taskHooks.loadTasks!(container);
 }
 
 /**
@@ -170,9 +171,9 @@ export async function toggleTagFilter(tag, container) {
  * keine Arrays, und der erste `.includes` darauf risse die Seite auf, für Werte,
  * die niemand mehr absichtlich gesetzt hat.
  */
-export function normalizeFilterSet(f = {}) {
+export function normalizeFilterSet(f: Record<string, any> = {}): TaskFilters {
   const { creator } = /** @type {{ creator?: number | string | null }} */ (f);
-  const asList = (value) => (Array.isArray(value) ? value : (value ? [value] : [])).filter(Boolean).map(String);
+  const asList = (value: any) => (Array.isArray(value) ? value : (value ? [value] : [])).filter(Boolean).map(String);
   return {
     status:      asList(f.status),
     priority:    asList(f.priority),
@@ -184,23 +185,23 @@ export function normalizeFilterSet(f = {}) {
 }
 
 /** Ist dieser Wert in der Achse gerade gewählt? */
-export function hasFilter(key, value) {
-  return (state.filters[key] || []).includes(String(value));
+export function hasFilter(key: string, value: unknown) {
+  return ((state.filters as Record<string, Array<number | string>>)[key] || []).includes(String(value));
 }
 
 /**
  * Wert einer ODER-Achse an- oder abwählen. Ein Klick ergänzt, statt zu
  * ersetzen - sonst bliebe es bei einem Wert pro Reihe (#671).
  */
-export async function toggleValueFilter(key, value, container) {
-  const current = state.filters[key] || [];
+export async function toggleValueFilter(key: string, value: unknown, container: HTMLElement) {
+  const current = (state.filters as Record<string, Array<number | string>>)[key] || [];
   const next = String(value);
-  state.filters[key] = current.includes(next)
+  (state.filters as Record<string, Array<number | string>>)[key] = current.includes(next)
     ? current.filter((v) => v !== next)
     : [...current, next];
-  if (state.filters[key].length) saveRecentFilter(state.filters);
-  taskHooks.renderFilters(container);
-  await taskHooks.loadTasks(container);
+  if ((state.filters as Record<string, Array<number | string>>)[key].length) saveRecentFilter(state.filters);
+  taskHooks.renderFilters!(container);
+  await taskHooks.loadTasks!(container);
 }
 
 /**
@@ -211,7 +212,7 @@ export async function toggleValueFilter(key, value, container) {
  * die Hintertuer, und ein einmal unvollstaendiger Referenzbestand (Ladefehler,
  * noch nicht geladene Tags) haette die Chips fuer immer entfernt.
  */
-export function storedRecentFilters() {
+export function storedRecentFilters(): TaskFilters[] {
   try {
     return JSON.parse(localStorage.getItem(RECENT_FILTERS_KEY) ?? '[]').map(normalizeFilterSet);
   } catch { return []; }
@@ -236,7 +237,7 @@ export function storedRecentFilters() {
  * Status und Prioritaet stehen bewusst nicht drin: das sind feste Konstanten
  * dieser Datei, sie koennen nicht veralten.
  */
-export function getRecentFilters() {
+export function getRecentFilters(): TaskFilters[] {
   // Ersteller nur bei eingeschalteter Einstellung (#2451): sonst nennte der
   // Chip ihn und setzte einen Filter, den keine Gruppe im Blatt zeigt. Lesend
   // wie der Rest hier - der Speicher behaelt ihn fuer das Wiedereinschalten.
@@ -309,7 +310,7 @@ export function getRecentFilters() {
  * Ansicht. Zwei Kopien davon liefen genau dann auseinander, wenn eine neue
  * Achse dazukommt - und dann still.
  */
-function recentFilterKey(f) {
+function recentFilterKey(f: TaskFilters) {
   // STRUKTURELL KODIERT, NICHT MIT TRENNZEICHEN VERKETTET.
   //
   // Hier stand `join(',')` INNERHALB einer Achse, und das Komma darf in einem
@@ -333,14 +334,14 @@ function recentFilterKey(f) {
   // stellen: es kodiert die Achsen als Struktur, also kann kein Wert seinen
   // eigenen Trenner tragen. Der Schluessel wird bei jedem Aufruf neu gerechnet
   // und nirgends gespeichert - die geaenderte Form braucht keine Migration.
-  const axis = (values) => [...values].map((v) => String(v).toLowerCase()).sort();
+  const axis = (values: Array<number | string>) => [...values].map((v) => String(v).toLowerCase()).sort();
   // Ersteller ist eine Achse mit einem Wert statt mehreren (#2451) - kein
   // `axis()` noetig, aber mit in der Struktur, sonst faellt "Offen + von Max"
   // mit "Offen" zusammen.
   return JSON.stringify([...[f.status, f.priority, f.assigned_to, f.category, f.tags].map(axis), f.creator ?? null]);
 }
 
-export function saveRecentFilter(filters) {
+export function saveRecentFilter(filters: TaskFilters) {
   const set = normalizeFilterSet(filters);
   if (!set.status.length && !set.priority.length && !set.assigned_to.length && !set.category.length && !set.tags.length && !set.creator) return;
   const key = recentFilterKey(set);

@@ -7,6 +7,7 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { initials } from '/utils/initials.js';
 import { getReadableTextColor, safeHexColor } from '/utils/color.js';
+import type { Task, TaskUser } from '../types.ts';
 
 /**
  * Die Rotationsmodi einer Serie - die Werte sind das Vokabular von
@@ -48,13 +49,13 @@ export const ROTATION_MODES = [
  * Mitglieder (#1381) zeigt der Pool nicht - der Server behaelt sie durch
  * jeden Save durch (mergeRotationPool), ihr Loeschen gibt es hier bewusst nicht.
  */
-export function renderRotationSection(users = [], task = null) {
+export function renderRotationSection(users: TaskUser[] = [], task: Task | null = null) {
   if (users.length < 2) return '';
   // Ein Bestandswert ausserhalb der Liste faellt auf „ohne" zurueck - wie das
   // Statusfeld oben: der Browser wuerde sonst die erste Option zeigen, waehrend
   // die Zusammenfassung den alten Wert nennt.
-  const mode = ROTATION_MODES.some((m) => m.value === task?.rotation_mode) ? task.rotation_mode : '';
-  const pool = Array.isArray(task?.rotation_pool) ? task.rotation_pool.map(Number) : [];
+  const mode = ROTATION_MODES.some((m) => m.value === task?.rotation_mode) ? task!.rotation_mode : '';
+  const pool = Array.isArray(task?.rotation_pool) ? (task!.rotation_pool as number[]).map(Number) : [];
   const shown = !!task?.recurrence_rule || !!mode;
   const modeOptions = [
     { value: '', label: t('tasks.rotationModeNone') },
@@ -86,13 +87,13 @@ export function renderRotationSection(users = [], task = null) {
  * der Kategorieverwaltung). Am oberen und unteren Rand der gesetzten Reihung
  * ist der jeweilige Schritt deaktiviert - es gibt nichts vorbei.
  */
-export function renderRotationPool(users = [], pool = []) {
+export function renderRotationPool(users: TaskUser[] = [], pool: number[] = []) {
   const poolIds = [...new Set(pool)];
   const poolSet = new Set(poolIds);
   const ordered = [
     ...poolIds.map((id) => users.find((u) => u.id === id)).filter(Boolean),
     ...users.filter((u) => !poolSet.has(u.id)),
-  ];
+  ] as TaskUser[];
   const checkedTotal = ordered.filter((u) => poolSet.has(u.id)).length;
   let checkedSeen = 0;
   const items = ordered.map((u) => {
@@ -101,7 +102,7 @@ export function renderRotationPool(users = [], pool = []) {
     const inner = u.avatar_data
       ? `<img src="${esc(u.avatar_data)}" alt="${esc(u.display_name ?? '')}" loading="lazy">`
       : esc(initials(u.display_name));
-    const move = (dir, labelKey, disabled) => `
+    const move = (dir: string, labelKey: string, disabled: boolean) => `
         <button type="button" class="row-action rotation-pool__move" data-rotation-move="${dir}" data-user-id="${u.id}"
                 aria-label="${esc(t(labelKey, { name: u.display_name ?? '' }))}"${disabled ? ' disabled' : ''}>
           <i data-lucide="chevron-${dir}" class="icon-md" aria-hidden="true"></i>
@@ -148,15 +149,15 @@ export function renderRotationPool(users = [], pool = []) {
  * weil die Frage „gibt es diese Aufgabe zweimal?" nur das Formular beantworten
  * kann, nicht der Baustein.
  */
-export function wireRotationGate(panel) {
-  const section = panel.querySelector('#task-rotation-section');
+export function wireRotationGate(panel: HTMLElement) {
+  const section = panel.querySelector<HTMLElement>('#task-rotation-section');
   if (!section) return;
-  const modeSelect = panel.querySelector('#task-rotation-mode');
-  const poolWrap = panel.querySelector('#task-rotation-pool');
+  const modeSelect = panel.querySelector<HTMLSelectElement>('#task-rotation-mode');
+  const poolWrap = panel.querySelector<HTMLElement>('#task-rotation-pool');
   // Dasselbe Dokument wie in bindRRuleEvents oben: der Dialog haengt im
   // Dokument, nicht in einem Shadow-Tree, und das Frequenzfeld kennt nur diese
   // eine Instanz je Formular.
-  const freqSelect = document.querySelector('#task-rrule-freq');
+  const freqSelect = document.querySelector<HTMLInputElement>('#task-rrule-freq');
   const sync = () => {
     const hasRule = !!freqSelect?.value;
     const hasMode = !!modeSelect?.value;
@@ -169,8 +170,8 @@ export function wireRotationGate(panel) {
 }
 
 /** Die gesetzten Zeilen des Pool-Editors, in DOM-Reihenfolge (= Ablieferungsreihenfolge). */
-function rotationCheckedRows(listEl) {
-  return [...listEl.children].filter((li) => li.querySelector('input.user-ms__checkbox')?.checked);
+function rotationCheckedRows(listEl: HTMLElement) {
+  return [...listEl.children].filter((li) => li.querySelector<HTMLInputElement>('input.user-ms__checkbox')?.checked);
 }
 
 /**
@@ -179,7 +180,7 @@ function rotationCheckedRows(listEl) {
  * die Reihenfolge danach unveraendert aus dem Markup). Ueber die Raender der
  * Reihung hinaus gibt es nichts - false, wenn nichts zu tun war.
  */
-export function moveRotationRow(row, delta) {
+export function moveRotationRow(row: HTMLElement, delta: number) {
   const listEl = row.parentElement;
   if (!listEl) return false;
   const checked = rotationCheckedRows(listEl);
@@ -192,12 +193,12 @@ export function moveRotationRow(row, delta) {
 }
 
 /** Rand-Knoepfe: oben gibt es kein hoch, unten kein runter (wie in der Kategorieverwaltung). */
-function syncRotationPoolButtons(listEl) {
+function syncRotationPoolButtons(listEl: HTMLElement) {
   const checked = rotationCheckedRows(listEl);
   for (const li of listEl.children) {
     const ordinal = checked.indexOf(li);
     for (const dir of ['up', 'down']) {
-      const btn = li.querySelector(`[data-rotation-move="${dir}"]`);
+      const btn = li.querySelector<HTMLButtonElement>(`[data-rotation-move="${dir}"]`);
       if (!btn) continue;
       const disabled = ordinal === -1 || ordinal === (dir === 'up' ? 0 : checked.length - 1);
       if (disabled) btn.setAttribute('disabled', '');
@@ -211,19 +212,19 @@ function syncRotationPoolButtons(listEl) {
  * Das Haerkchen aendert die Reihung nicht (Abwahl ist Aussage genug) - nur die
  * Raender wandern mit.
  */
-export function wireRotationOrder(panel) {
-  const listEl = panel.querySelector('#task-rotation-pool .rotation-pool__list');
+export function wireRotationOrder(panel: HTMLElement) {
+  const listEl = panel.querySelector<HTMLElement>('#task-rotation-pool .rotation-pool__list');
   if (!listEl) return;
-  listEl.addEventListener('click', (e) => {
-    const btn = e.target?.closest?.('[data-rotation-move]');
+  listEl.addEventListener('click', (e: MouseEvent) => {
+    const btn = (e.target as HTMLElement)?.closest?.('[data-rotation-move]') as HTMLButtonElement | null;
     if (!btn || btn.disabled) return;
-    const row = btn.closest('[data-rotation-row]');
+    const row = btn.closest('[data-rotation-row]') as HTMLElement | null;
     if (!row) return;
     if (moveRotationRow(row, btn.dataset.rotationMove === 'up' ? -1 : 1)) vibrate(15);
     syncRotationPoolButtons(listEl);
   });
-  listEl.addEventListener('change', (e) => {
-    if (e.target?.matches?.('.user-ms__checkbox')) syncRotationPoolButtons(listEl);
+  listEl.addEventListener('change', (e: Event) => {
+    if ((e.target as HTMLElement)?.matches?.('.user-ms__checkbox')) syncRotationPoolButtons(listEl);
   });
   syncRotationPoolButtons(listEl);
 }

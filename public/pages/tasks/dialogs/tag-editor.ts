@@ -7,8 +7,8 @@ import { t } from '/i18n.js';
 import { normalizeTagList } from '/utils/task-fields.js';
 import { taskState } from '../state.ts';
 /** Zeichnet die Chips des Tag-Editors neu. */
-export function renderTagChips(container) {
-  const wrap = container.querySelector('#task-tags-chips');
+export function renderTagChips(container: HTMLElement) {
+  const wrap = container.querySelector<HTMLElement>('#task-tags-chips');
   if (!wrap) return;
   wrap.replaceChildren();
 
@@ -36,9 +36,9 @@ export function renderTagChips(container) {
  * Verdrahtet den Tag-Editor: Enter oder Komma übernimmt, Klick auf ein Chip
  * entfernt, Backspace im leeren Feld nimmt das letzte zurück.
  */
-export function wireTagEditor(panel) {
-  const input = panel.querySelector('#task-tag-input');
-  const chips = panel.querySelector('#task-tags-chips');
+export function wireTagEditor(panel: HTMLElement) {
+  const input = panel.querySelector<HTMLInputElement>('#task-tag-input');
+  const chips = panel.querySelector<HTMLElement>('#task-tags-chips');
   if (!input || !chips) return;
 
   const commit = () => {
@@ -50,7 +50,7 @@ export function wireTagEditor(panel) {
     renderTagChips(panel);
   };
 
-  input.addEventListener('keydown', (e) => {
+  input.addEventListener('keydown', (e: KeyboardEvent) => {
     if ((e.key === 'Enter' || e.key === ',') && !isImeComposing(e)) {
       // Enter darf im Tag-Feld nicht das Formular abschicken.
       e.preventDefault();
@@ -69,8 +69,8 @@ export function wireTagEditor(panel) {
   // Auswahl aus der Vorschlagsliste löst kein keydown aus.
   input.addEventListener('change', commit);
 
-  chips.addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-tag-index]');
+  chips.addEventListener('click', (e: MouseEvent) => {
+    const chip = (e.target as HTMLElement).closest('[data-tag-index]') as HTMLElement | null;
     if (!chip) return;
     taskState.modalTags.splice(Number(chip.dataset.tagIndex), 1);
     renderTagChips(panel);

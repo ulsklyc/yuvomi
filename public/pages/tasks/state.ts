@@ -2,7 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
-
+import type { TaskHooks, TaskModuleState, TaskPageState } from './types.ts';
 
 // --------------------------------------------------------
 // Seiten-State
@@ -23,7 +23,7 @@ export const defaultFilters = () => ({
   creator: /** @type {number|null} */ (null),
 });
 
-export const state = {
+export const state: TaskPageState = {
   tasks:           [],
   // Das Fehlerobjekt des letzten Ladeversuchs, oder null. Nicht `true`:
   // `mountLoadError` liest daraus den Statuscode.
@@ -137,7 +137,7 @@ export const GROUP_MODE_KEY = 'yuvomi-tasks-group';
 export const GROUP_MODES = ['category', 'due'];
 
 /** The module state that more than one part reads or writes (the lets of tasks.js). */
-export const taskState = {
+export const taskState: TaskModuleState = {
 
   // --------------------------------------------------------
   // Verknüpfte Dokumente (#503, #733)
@@ -258,4 +258,13 @@ export const taskState = {
 };
 
 /** Calls from a lower part up into a higher one, installed by index.ts. */
-export const taskHooks = {};
+export const taskHooks: TaskHooks = {
+  archiveTaskIds: null,
+  loadTasks: null,
+  openTaskSheet: null,
+  openTaskView: null,
+  render: null,
+  renderFilters: null,
+  renderTaskList: null,
+  updateBulkActionsBar: null,
+};

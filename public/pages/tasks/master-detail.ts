@@ -14,6 +14,7 @@ import { TASK_DETAIL_PARAM, mdRowIds, visibleMdIds, taskSig, moveSelectionOn, sy
 import { renderModalContent } from './dialogs/task-form.ts';
 import { openTaskModal, wireTaskForm } from './dialogs/task-modal.ts';
 import { updateBulkActionsBar } from './bulk.ts';
+import type { Task } from './types.ts';
 
 /**
  * Die geteilte Leseansicht mit dem Kontext DIESER Seite.
@@ -23,14 +24,14 @@ import { updateBulkActionsBar } from './bulk.ts';
  * sie ohne Mounter oeffnet, bekommt eine ohne Bearbeiten-Knopf statt einen,
  * der ins Leere fuehrt.
  */
-export function openTaskView(task, reminder, container, { pane = null } = {}) {
-  const composeSubtask = taskState.composeSubtaskFor != null && taskState.composeSubtaskFor === String(task.id);
+export function openTaskView(task: Task, reminder: object | object[] | null, container: HTMLElement, { pane = null }: { pane?: HTMLElement | null } = {}) {
+  const composeSubtask = taskState.composeSubtaskFor != null && taskState.composeSubtaskFor as any === String(task.id);
   taskState.composeSubtaskFor = null;
   openTaskDetail({
     task,
     composeSubtask,
     reminder,
-    users: state.users,
+    users: state.users as any,
     currentUserId: state.currentUserId,
     isAdmin: state.isAdmin,
     categories: state.categories,
@@ -60,7 +61,7 @@ export function openTaskView(task, reminder, container, { pane = null } = {}) {
       },
       // Aus der Detailspalte: das regulaere Formular-Modal, mit Fusszeile,
       // Verwerfen-Frage und Fokusfuehrung (detail-view.js, openInPane).
-      standalone: pane ? () => openTaskModal({ task, users: state.users, reminder }, container) : undefined,
+      standalone: pane ? () => openTaskModal({ task, users: state.users as any, reminder }, container) : undefined,
     },
   });
 }
@@ -72,12 +73,12 @@ export function openTaskView(task, reminder, container, { pane = null } = {}) {
  * aus und laedt erst nach dem Rueckgaengig-Fenster; die Auswahl rueckt deshalb
  * gleich weiter, statt fuenf Sekunden eine geloeschte Aufgabe zu zeigen.
  */
-export function onPaneActionClosed(container) {
+export function onPaneActionClosed(container: HTMLElement) {
   taskState.paneRepaintDue = true;
   setTimeout(() => {
-    const listEl = container.querySelector('#task-list');
+    const listEl = container.querySelector<HTMLElement>('#task-list');
     const selected = taskState.taskMd?.selectedId();
-    if (!listEl || selected == null || !taskState.taskMd.isSplit()) return;
+    if (!listEl || selected == null || !taskState.taskMd!.isSplit()) return;
     if (visibleMdIds(listEl).has(selected)) return;
     if (!listEl.querySelector(`[data-md-id="${CSS.escape(selected)}"]`)) return;
     moveSelectionOn(listEl, mdRowIds(listEl), selected);
@@ -92,7 +93,7 @@ export function onPaneActionClosed(container) {
  * (Detail in der Spalte) oder die Seite verlassen wurde - dann gilt das
  * Ergebnis nicht mehr, und ein Blatt legte sich ueber die neue Lage.
  */
-export async function openTaskSheet(id, container, signal = null) {
+export async function openTaskSheet(id: number | string, container: HTMLElement, signal: AbortSignal | null = null) {
   try {
     const [task, reminder] = await Promise.all([
       loadTaskForEdit(id),
@@ -112,7 +113,7 @@ export async function openTaskSheet(id, container, signal = null) {
  * weder Beschreibung noch Dokumente. Dauert es, weicht der alte Inhalt einem
  * Skelett - sonst stuende die vorige Aufgabe neben der neuen Auswahl.
  */
-export async function renderTaskPane(id, body, signal, container) {
+export async function renderTaskPane(id: number | string, body: HTMLElement, signal: AbortSignal, container: HTMLElement) {
   const slow = setTimeout(() => {
     if (signal.aborted) return;
     body.replaceChildren();
@@ -127,7 +128,7 @@ export async function renderTaskPane(id, body, signal, container) {
   let reminder = null;
   try {
     [task, reminder] = await Promise.all([loadTaskForEdit(id), loadReminderForTask(id)]);
-  } catch (err) {
+  } catch (err: any) {
     clearTimeout(slow);
     if (signal.aborted) return undefined;
     // Weg oder nicht (mehr) sichtbar: `false`, der Baustein faellt still in
@@ -145,8 +146,8 @@ export async function renderTaskPane(id, body, signal, container) {
   return undefined;
 }
 
-export function mountTaskSplit(container, signal) {
-  const root = container.querySelector('.tasks-split');
+export function mountTaskSplit(container: HTMLElement, signal?: AbortSignal | null) {
+  const root = container.querySelector<HTMLElement>('.tasks-split');
   const page = container.querySelector('.tasks-page');
   if (!root || !page || signal?.aborted) return;
 
@@ -178,9 +179,9 @@ export function mountTaskSplit(container, signal) {
     // Spalte - ohne Schreibrecht steht dort keiner, dann fuehrt Enter ins
     // Detail.
     onEnter: () => {
-      const edit = root.querySelector('#detail-pane-edit');
+      const edit = root.querySelector<HTMLElement>('#detail-pane-edit');
       if (edit) edit.click();
-      else root.querySelector('.split-view__detail')?.focus();
+      else root.querySelector<HTMLElement>('.split-view__detail')?.focus();
     },
   });
   const handle = taskState.taskMd;

@@ -8,6 +8,7 @@ import { PRIO_ORDER, catLabel as catLabelOf, catSortIndex as catSortIndexOf } fr
 import { isAlreadyDeleted } from '/utils/friendly-error.js';
 import { taskHooks, state } from './state.ts';
 import { readOnly, actingAsDisplay } from './access.ts';
+import type { Task, TaskCategory } from './types.ts';
 
 /**
  * "GIBT ES NICHT MEHR" (#1909): ein anderes Haushaltsmitglied hat die Aufgabe
@@ -16,17 +17,17 @@ import { readOnly, actingAsDisplay } from './access.ts';
  * frisch, damit die Zeile nicht stehen bleibt - nur bei genau diesem Grund,
  * nie bei einer blanken 404. Gibt true zurueck, wenn nachgeladen wurde.
  */
-export async function reloadIfTaskGone(err, container) {
+export async function reloadIfTaskGone(err: unknown, container: HTMLElement | null) {
   if (!isAlreadyDeleted(err, 'tasks_task_not_found') || !container) return false;
-  await taskHooks.loadTasks(container).catch(() => {});
+  await taskHooks.loadTasks!(container).catch(() => {});
   return true;
 }
 
-export function catLabel(key, categories = state.categories) {
+export function catLabel(key: string, categories: TaskCategory[] = state.categories) {
   return catLabelOf(key, categories);
 }
 
-export function catSortIndex(key, categories = state.categories) {
+export function catSortIndex(key: string, categories: TaskCategory[] = state.categories) {
   return catSortIndexOf(key, categories);
 }
 
@@ -40,7 +41,7 @@ export function catSortIndex(key, categories = state.categories) {
  * vor und ueberholte eine spaetere Aufgabe desselben Tages, und "jetzt" war die
  * Uhr des Geraets statt die des Haushalts. Als Stempel derselben Zone sind beide
  * Seiten als Text vergleichbar. */
-function effectiveDue(task) {
+function effectiveDue(task: Task): string | null {
   if (!task.due_date) return null;
   const day = String(task.due_date).slice(0, 10);
   // Ohne Uhrzeit das Tagesende 23:59:59: als Text hinter einem ausdruecklichen
@@ -50,22 +51,22 @@ function effectiveDue(task) {
 }
 
 /** Jetzt als Wanduhr-Stempel des Haushalts - einmal je Sortierlauf, nicht je Vergleich. */
-export function taskSortNow(now = new Date()) {
+export function taskSortNow(now: Date = new Date()) {
   return `${zonedDateKey(now)}T${zonedTimeKey(now)}`;
 }
 
 // Einheitliche Sortierung: überfällig zuerst → Datum/Zeit ASC → Prio als Tiebreaker
-export function sortTasks(a, b, nowStamp) {
+export function sortTasks(a: Task, b: Task, nowStamp: string): number {
   const aDue = effectiveDue(a);
   const bDue = effectiveDue(b);
   const aOver = aDue && aDue < nowStamp ? 1 : 0;
   const bOver = bDue && bDue < nowStamp ? 1 : 0;
   if (bOver !== aOver) return bOver - aOver;
-  if (!aDue && !bDue) return (PRIO_ORDER[a.priority] ?? 4) - (PRIO_ORDER[b.priority] ?? 4);
+  if (!aDue && !bDue) return ((PRIO_ORDER as Record<string, number>)[a.priority as string] ?? 4) - ((PRIO_ORDER as Record<string, number>)[b.priority as string] ?? 4);
   if (!aDue) return 1;
   if (!bDue) return -1;
   if (aDue !== bDue) return aDue < bDue ? -1 : 1;
-  return (PRIO_ORDER[a.priority] ?? 4) - (PRIO_ORDER[b.priority] ?? 4);
+  return ((PRIO_ORDER as Record<string, number>)[a.priority as string] ?? 4) - ((PRIO_ORDER as Record<string, number>)[b.priority as string] ?? 4);
 }
 
 /**
@@ -74,7 +75,7 @@ export function sortTasks(a, b, nowStamp) {
  * bisherigen Ordnung. Eine neue Aufgabe steht damit am Ende ihrer Kategorie,
  * statt sich vor eine bestehende Handordnung zu schieben.
  */
-export function sortTasksManual(a, b, now) {
+export function sortTasksManual(a: Task, b: Task, now: string) {
   const aRank = a.sort_order ?? null;
   const bRank = b.sort_order ?? null;
   if (aRank !== null && bRank !== null && aRank !== bRank) return aRank - bRank;
@@ -88,7 +89,7 @@ export function sortTasksManual(a, b, now) {
  * in der Gruppe etwas aus. Nicht im Auswahlmodus (die Zeile ist dann
  * Auswahlflaeche), nicht bei `tasks: read` und nicht am Wandtablett.
  */
-export function canReorderTasks(groupMode) {
+export function canReorderTasks(groupMode: string) {
   // Die Handordnung gehoert dem Haushalt (R23, D15): ohne
   // `tasks_reorder_family` liest man sie, Griffe und "Zuruecksetzen" fehlen.
   return groupMode === 'category' && state.viewMode === 'list'

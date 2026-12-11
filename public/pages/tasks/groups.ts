@@ -7,6 +7,7 @@ import { todayKey, parseLocalDateKey } from '/shared/date.js';
 import { FALLBACK_CATEGORY } from '/utils/task-fields.js';
 import { state, COLLAPSED_GROUPS_KEY, COLLAPSED_KANBAN_KEY } from './state.ts';
 import { catLabel, catSortIndex } from './common.ts';
+import type { Task, TaskCategory } from './types.ts';
 
 /**
  * Gruppiert die Aufgaben und gibt je Gruppe `{ id, label, tasks }`.
@@ -17,12 +18,19 @@ import { catLabel, catSortIndex } from './common.ts';
  * verschiedene Gruppen. Die Kategorie bringt ihren stabilen Schluessel schon
  * mit, die Faelligkeits-Gruppen bekommen hier feste Namen.
  */
+/** Eine Gruppe der Aufgabenliste: stabiler Schluessel, Label und ihre Aufgaben. */
+export interface TaskGroup {
+  id: string;
+  label: string;
+  tasks: Task[];
+}
+
 /** Schluessel einer Gruppe im Speicher: Modus und Id zusammen. */
-export function groupKey(mode, id) {
+export function groupKey(mode: string, id: string | number) {
   return `${mode}:${id}`;
 }
 
-export function isGroupCollapsed(mode, id) {
+export function isGroupCollapsed(mode: string, id: string | number) {
   return state.collapsedGroups.has(groupKey(mode, id));
 }
 
@@ -34,7 +42,7 @@ export function isGroupCollapsed(mode, id) {
  * erscheint damit offen. Die Umkehrung haette sie versteckt, obwohl niemand sie
  * je zugeklappt hat.
  */
-export function toggleGroup(mode, id) {
+export function toggleGroup(mode: string, id: string | number) {
   const key = groupKey(mode, id);
   if (state.collapsedGroups.has(key)) state.collapsedGroups.delete(key);
   else state.collapsedGroups.add(key);
@@ -65,11 +73,11 @@ export function loadCollapsedGroups() {
  * Gespeichert wird wie bei den Gruppen nur das EINGEKLAPPTE - eine Spalte, die
  * jemand nie zugeklappt hat, steht offen da.
  */
-export function isKanbanColCollapsed(status) {
+export function isKanbanColCollapsed(status: string) {
   return state.collapsedKanbanCols.has(status);
 }
 
-export function toggleKanbanCol(status) {
+export function toggleKanbanCol(status: string) {
   if (state.collapsedKanbanCols.has(status)) state.collapsedKanbanCols.delete(status);
   else state.collapsedKanbanCols.add(status);
   try {
@@ -86,8 +94,8 @@ export function loadCollapsedKanbanCols() {
   }
 }
 
-export function groupBy(tasks, mode, categories = state.categories) {
-  const groups = {};
+export function groupBy(tasks: Task[], mode: string, categories: TaskCategory[] = state.categories): TaskGroup[] {
+  const groups: Record<string, Task[]> = {};
 
   if (mode === 'category') {
     for (const t of tasks) {
@@ -112,7 +120,7 @@ export function groupBy(tasks, mode, categories = state.categories) {
   const groupNoDate   = t('tasks.groupNoDate');
 
   for (const task of tasks) {
-    let key;
+    let key: string;
     if (!task.due_date)                  key = groupNoDate;
     else {
       // Beide Seiten als KALENDERTAG rechnen, nicht als Instant.
@@ -124,7 +132,7 @@ export function groupBy(tasks, mode, categories = state.categories) {
       // Kiritimati ebenso). Der Kalendertag kommt jetzt aus `todayKey()` und
       // folgt damit derselben Zone wie der Rest der App (#829).
       const diff = Math.round(
-        (parseLocalDateKey(task.due_date) - parseLocalDateKey(todayKey())) / 86400000,
+        ((parseLocalDateKey(task.due_date) as any) - (parseLocalDateKey(todayKey()) as any)) / 86400000,
       );
       if (diff < 0)       key = groupOverdue;
       else if (diff === 0) key = groupToday;

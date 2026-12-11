@@ -11,6 +11,7 @@ import { bindDocumentAttachField } from '/components/document-attach.js';
 import { normalizeTagList } from '/utils/task-fields.js';
 import { deleteTaskWithUndo } from '/components/task-detail.js';
 import { taskState, state } from '../state.ts';
+import type { Task, TaskUser } from '../types.ts';
 import { readOnly } from '../access.ts';
 import { loadTasks } from '../data.ts';
 import { wireSyncTarget } from './sync-target.ts';
@@ -20,7 +21,7 @@ import { wireRotationGate, wireRotationOrder } from './rotation.ts';
 import { renderModalContent } from './task-form.ts';
 import { handleFormSubmit } from './task-save.ts';
 
-export function openTaskModal({ task = null, users = [], reminder = null, onChanged } = {}, container) {
+export function openTaskModal({ task = null, users = [], reminder = null, onChanged }: { task?: Task | null; users?: TaskUser[]; reminder?: any; onChanged?: () => unknown } = {}, container: HTMLElement | null) {
   // Der letzte Riegel vor dem Formular - hinter FAB, Kopfknopf und
   // Leerzustands-CTA, die alle hierher fuehren.
   if (readOnly()) return;
@@ -59,8 +60,8 @@ export function openTaskModal({ task = null, users = [], reminder = null, onChan
  * Anhang mit dem Haushalt, eine private behaelt ihn, und „nur Beteiligte" wird
  * zur ausdruecklichen Freigabeliste.
  */
-function taskDocumentVisibility(panel) {
-  const value = panel.querySelector('#task-visibility')?.value || 'all';
+function taskDocumentVisibility(panel: HTMLElement) {
+  const value = panel.querySelector<HTMLSelectElement>('#task-visibility')?.value || 'all';
   if (value === 'private') return 'private';
   if (value === 'assignees') return 'restricted';
   return 'family';
@@ -75,10 +76,10 @@ function taskDocumentVisibility(panel) {
  *        aussen mountet (#918, openTaskById), setzt seine eigene Ansicht ein -
  *        die Uebersicht haelt keine Aufgabenliste, die sich neu zeichnen liesse.
  */
-export function wireTaskForm(panel, { task = null, container = null, onChanged = () => loadTasks(container) }) {
+export function wireTaskForm(panel: HTMLElement, { task = null, container = null, onChanged = () => loadTasks(container) }: { task?: Task | null; container?: HTMLElement | null; onChanged?: () => unknown }) {
   panel.querySelector('.modal-panel__body')?.classList.add('modal-panel__body--tasks-fit');
   // RRULE-Events binden
-  bindRRuleEvents(document, 'task');
+  bindRRuleEvents(document as any, 'task');
   bindUserMultiSelect(panel, 'task_assigned');
   // Der Pool ist dieselbe Personenauswahl wie die Zustaendigen; seine Kaestchen
   // brauchen keine Bindung - ohne „Niemand"-Chip tut die Checkbox genau das, was
@@ -97,7 +98,7 @@ export function wireTaskForm(panel, { task = null, container = null, onChanged =
   // Formatierungsleiste ueber der Notiz (#731). Die Leseansicht rendert sie
   // seit v2.7.0 als Markdown, geschrieben werden musste sie aber von Hand -
   // dieselbe Leiste, die die Notizen seit jeher haben, dieselbe Datei.
-  const description = panel.querySelector('#task-description');
+  const description = panel.querySelector<HTMLTextAreaElement>('#task-description');
   if (description) wireMarkdownToolbar(panel, description);
 
   // Verknüpfte Dokumente: hochladen oder ein abgelegtes wählen (#503, #733).
@@ -140,29 +141,29 @@ export function wireTaskForm(panel, { task = null, container = null, onChanged =
   wireBlurValidation(panel);
 
   // Reminder-Toggle: Felder ein-/ausblenden
-  const toggle = panel.querySelector('#reminder-toggle');
-  const fields = panel.querySelector('#reminder-fields');
-  const offset = panel.querySelector('#reminder-offset');
-  const customFields = panel.querySelector('#reminder-custom-fields');
+  const toggle = panel.querySelector<HTMLInputElement>('#reminder-toggle');
+  const fields = panel.querySelector<HTMLElement>('#reminder-fields');
+  const offset = panel.querySelector<HTMLSelectElement>('#reminder-offset');
+  const customFields = panel.querySelector<HTMLElement>('#reminder-custom-fields');
   // `fields?.` statt `fields.`: die beiden Suchen sind unabhaengig, und seit
   // der Abschnitt ganz fehlen kann (renderReminderSection gibt '' zurueck),
   // haengt die Sicherheit dieser Zeile sonst allein daran, dass `toggle` im
   // SELBEN Fall null ist und der Listener nie haengt. Das ist wahr, aber keine
   // Zusicherung, die diese Stelle selbst traegt.
   toggle?.addEventListener('change', () => {
-    if (fields) fields.style.display = toggle.checked ? '' : 'none';
+    if (fields) fields.style.display = toggle!.checked ? '' : 'none';
   });
   offset?.addEventListener('change', () => {
-    if (customFields) customFields.style.display = offset.value === 'offset_custom' ? '' : 'none';
+    if (customFields) customFields.style.display = offset!.value === 'offset_custom' ? '' : 'none';
     syncReminderAfterDue(panel);
   });
   wireReminderAfterDue(panel);
   // Form-Events
   panel.querySelector('#task-form')
-    ?.addEventListener('submit', (e) => handleFormSubmit(e, { container, onChanged }));
+    ?.addEventListener('submit', (e: Event) => handleFormSubmit(e, { container, onChanged }));
 
   panel.querySelector('[data-action="delete-task"]')
-    ?.addEventListener('click', (e) => deleteTaskWithUndo(e.currentTarget.dataset.id, {
+    ?.addEventListener('click', (e: Event) => deleteTaskWithUndo((e.currentTarget as HTMLElement).dataset.id, {
       container, onChanged,
-    }));
+    } as Parameters<typeof deleteTaskWithUndo>[1]));
 }

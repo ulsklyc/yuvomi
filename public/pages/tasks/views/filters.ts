@@ -14,6 +14,7 @@ import { readOnly, actingAsDisplay } from '../access.ts';
 import { catLabel, canReorderTasks } from '../common.ts';
 import { setDueToday, writeDueTodayToUrl, activeCreatorFilter, setGroupMode, isAssignedToMe, hasTagFilter, toggleTagFilter, normalizeFilterSet, hasFilter, toggleValueFilter, getRecentFilters } from '../filters-store.ts';
 import { loadTasks } from '../data.ts';
+import type { TaskFilters } from '../types.ts';
 
 /**
  * Wie viele Filter gerade wirken - die ZAHL am Knopf „Filter (n)".
@@ -76,7 +77,7 @@ export function toolsMenuItems() {
   // DIE ANSICHT IM MENUE, NUR UNTER 768px (D1; tasks.css blendet je Breite
   // EINEN der beiden Wege aus, wie in den Dokumenten). Darueber waehlt das
   // Segment im Kopf.
-  const items = [{
+  const items: any[] = [{
     group: t('tasks.viewToggleLabel'),
     // DER VERLAUF IST DIE DRITTE ANSICHT (R19, Critique 2026-10-16): er
     // stand als Schalter mit Haken im Menue, und waehrend er offen war, zeigte
@@ -139,16 +140,16 @@ export function toolsMenuItems() {
  *   (D#1017), Tag: je Wert ein Chip, Mehrfachauswahl je Achse (#671).
  */
 export function filterSheetGroups() {
-  const groups = [];
-  const chipsHtml = (key, label, items) => filterChipsHtml(key, label, items.map((item) => ({
+  const groups: any[] = [];
+  const chipsHtml = (key: string, label: string, items: Array<{ value: string | number; label: string }>) => filterChipsHtml(key, label, items.map((item) => ({
     ...item,
-    active: key === 'tag' ? hasTagFilter(item.value) : hasFilter(key, item.value),
+    active: key === 'tag' ? hasTagFilter(item.value as string) : hasFilter(key, item.value),
   })));
 
   const statusLabels = STATUS_LABELS();
   const priorityLabels = PRIORITY_LABELS();
-  const recent = getRecentFilters().map((f) => {
-    const parts = [];
+  const recent: Array<{ set: TaskFilters; label: string }> = getRecentFilters().map((f) => {
+    const parts: string[] = [];
     // Jeder Wert jeder Achse wird benannt: seit #671 kann ein gemerktes Set
     // "Hoch" UND "Mittel" enthalten, und ein Chip, der nur den ersten nennt,
     // schaltete beim Klick mehr, als er behauptet. Die Tags gehoeren dazu,
@@ -168,7 +169,7 @@ export function filterSheetGroups() {
       if (u) parts.push(u.display_name);
     }
     return parts.length ? { set: f, label: parts.join(' · ') } : null;
-  }).filter(Boolean);
+  }).filter(Boolean) as Array<{ set: TaskFilters; label: string }>;
   if (recent.length) {
     groups.push({
       heading: t('tasks.filterGroupRecent'),
@@ -264,7 +265,7 @@ export function filterSheetGroups() {
   // standen zwischen den Filtern, engen aber nichts ein: das eine ordnet die
   // Liste, das andere weitet sie um das, was noch nicht dran ist. Sie stehen
   // jetzt als eigener Abschnitt hinter allen Achsen.
-  const viewRows = [];
+  const viewRows: string[] = [];
   if (state.viewMode === 'list') {
     const modes = [['category', 'tasks.categoryLabel', 'folder'], ['due', 'tasks.dueDateLabel', 'calendar-clock']];
     viewRows.push(`
@@ -290,17 +291,17 @@ export function filterSheetGroups() {
  * und der Fokus fiele aufs Dokument - genau der Fehler, den #1373 im alten
  * Inline-Panel zweimal hatte. Also nur Klassen, `aria-pressed` und Haken.
  */
-export function syncFilterSheet(panel) {
+export function syncFilterSheet(panel: HTMLElement | null) {
   if (!panel?.isConnected) return;
-  panel.querySelectorAll('[data-filter]').forEach((chip) => {
+  panel.querySelectorAll<HTMLElement>('[data-filter]').forEach((chip) => {
     let on;
     if (chip.dataset.filter === 'tag') {
-      on = hasTagFilter(chip.dataset.value);
+      on = hasTagFilter(chip.dataset.value!);
     } else if (chip.dataset.filter === 'creator') {
       const val = chip.dataset.value;
       on = val ? state.filters.creator === Number(val) : !state.filters.creator;
     } else {
-      on = hasFilter(chip.dataset.filter, chip.dataset.value);
+      on = hasFilter(chip.dataset.filter!, chip.dataset.value);
     }
     chip.classList.toggle('filter-chip--active', on);
     chip.setAttribute('aria-pressed', String(on));
@@ -310,15 +311,15 @@ export function syncFilterSheet(panel) {
     // aber verborgen. Nur aufklappen, nie zuklappen und nichts neu bauen - der
     // Fokus steht vielleicht gerade in der Falte.
     if (on) {
-      const fold = chip.closest('details.filter-sheet__fold');
+      const fold = chip.closest<HTMLDetailsElement>('details.filter-sheet__fold');
       if (fold && !fold.open) fold.open = true;
     }
   });
-  const mine = panel.querySelector('[data-filter-mine]');
+  const mine = panel.querySelector<HTMLInputElement>('[data-filter-mine]');
   if (mine) mine.checked = isAssignedToMe();
-  const future = panel.querySelector('[data-filter-future]');
+  const future = panel.querySelector<HTMLInputElement>('[data-filter-future]');
   if (future) future.checked = state.showFuture;
-  const dueToday = panel.querySelector('[data-filter-due-today]');
+  const dueToday = panel.querySelector<HTMLInputElement>('[data-filter-due-today]');
   if (dueToday) dueToday.checked = state.dueToday;
 }
 
@@ -329,8 +330,8 @@ export function syncFilterSheet(panel) {
  * aendert (Tag an der Karte, Kategorie geloescht, gemerktes Set), ruft ihn
  * schon. Er baut nichts mehr, er gleicht ab.
  */
-export function renderFilters(container) {
-  syncFilterButton(container?.querySelector?.('#tasks-filter-btn'), activeFilterCount());
+export function renderFilters(container: HTMLElement) {
+  syncFilterButton(container?.querySelector?.<HTMLElement>('#tasks-filter-btn') as HTMLElement | null, activeFilterCount());
   syncFilterMenu(container);
   if (state.filterSheet && !state.filterSheet.isConnected) state.filterSheet = null;
   syncFilterSheet(state.filterSheet);
@@ -347,7 +348,7 @@ export function renderFilters(container) {
  * Im Verlauf gibt es keinen Filter (`syncViewChrome`), also auch keinen Eintrag
  * und keine Zahl.
  */
-export function syncFilterMenu(container) {
+export function syncFilterMenu(container: HTMLElement) {
   const toolbar = container?.querySelector?.('.tasks-toolbar');
   const trigger = toolbar?.querySelector('.page-tools-btn');
   if (!trigger) return;
@@ -355,16 +356,16 @@ export function syncFilterMenu(container) {
   const count = isHistory ? 0 : activeFilterCount();
   const active = count ? t('common.filtersActive', { count }) : '';
 
-  const entry = toolbar.querySelector('.popover-menu__item[data-action="open-filters"]');
+  const entry = toolbar!.querySelector<HTMLElement>('.popover-menu__item[data-action="open-filters"]');
   if (entry) {
     entry.hidden = isHistory;
-    entry.querySelector('span').textContent = active || t('common.filters');
+    entry.querySelector('span')!.textContent = active || t('common.filters');
   }
 
   if (!trigger.querySelector('.tasks-tools-btn__count')) {
     trigger.insertAdjacentHTML('beforeend', '<span class="page-filter-btn__count tasks-tools-btn__count" aria-hidden="true" hidden></span>');
   }
-  const badge = trigger.querySelector('.tasks-tools-btn__count');
+  const badge = trigger.querySelector<HTMLElement>('.tasks-tools-btn__count')!;
   badge.hidden = count === 0;
   badge.textContent = count ? String(count) : '';
 
@@ -386,11 +387,11 @@ export function syncFilterMenu(container) {
  * Knopf zurueck. Ab 1024px ist es ein Popover am Knopf ohne Overlay
  * (utils/filter-sheet.js, `anchor`).
  */
-export function openTaskFilters(container) {
+export function openTaskFilters(container: HTMLElement) {
   const panel = openFilterSheet({
     // Am Desktop haengen die Filter als Popover am Knopf (E13): die Liste
     // dahinter bleibt sichtbar und filtert live.
-    anchor: () => container?.querySelector?.('#tasks-filter-btn') ?? null,
+    anchor: () => container?.querySelector?.<HTMLElement>('#tasks-filter-btn') ?? null,
     groups: filterSheetGroups(),
     // Der Reset-Text ist der des Bausteins („Filter zuruecksetzen"): der Knopf
     // stellt den Standard her (Status „Offen"), wie der des Kalenders seinen.
@@ -405,8 +406,8 @@ export function openTaskFilters(container) {
 }
 
 /** Der Umschalter „Gruppieren nach" im Blatt. */
-export function wireGroupMode(panel, container) {
-  const groupMode = panel.querySelector('#group-mode-toggle');
+export function wireGroupMode(panel: HTMLElement, container: HTMLElement) {
+  const groupMode = panel.querySelector<HTMLElement>('#group-mode-toggle');
   if (!groupMode) return;
   wireTablist(groupMode, {
     activeId: state.groupMode,
@@ -418,7 +419,7 @@ export function wireGroupMode(panel, container) {
 }
 
 /** Schalter im Blatt (Checkboxen der toggle-rows). */
-export async function onFilterSheetChange(input, container) {
+export async function onFilterSheetChange(input: HTMLElement, container: HTMLElement) {
   if (input.matches('[data-filter-mine]')) {
     // „Mir zugewiesen" nimmt die eigene ID in den Personenfilter auf bzw.
     // wieder heraus. Seit #671 eine Achse mit mehreren Werten: eine bereits
@@ -427,7 +428,7 @@ export async function onFilterSheetChange(input, container) {
     return;
   }
   if (input.matches('[data-filter-future]')) {
-    state.showFuture = input.checked;
+    state.showFuture = (input as HTMLInputElement).checked;
     try { localStorage.setItem(SHOW_FUTURE_KEY, state.showFuture ? '1' : '0'); } catch {}
     renderFilters(container);
     await loadTasks(container);
@@ -437,7 +438,7 @@ export async function onFilterSheetChange(input, container) {
     // Derselbe Weg wie die Adresse (setDueToday): die Statusweitung laeuft mit,
     // also muss der Bestand nachgeladen werden - wie bei „Geplante anzeigen".
     // Die Adresse zieht mit, damit ein Neuladen dasselbe zeigt.
-    setDueToday(input.checked);
+    setDueToday((input as HTMLInputElement).checked);
     writeDueTodayToUrl(state.dueToday);
     renderFilters(container);
     await loadTasks(container);
@@ -445,11 +446,11 @@ export async function onFilterSheetChange(input, container) {
 }
 
 /** Chips im Blatt: ein Wert je Achse an/aus, oder ein gemerktes Set. */
-export async function onFilterSheetClick(e, container) {
-  const recent = e.target.closest('[data-recent-filter]');
+export async function onFilterSheetClick(e: Event, container: HTMLElement) {
+  const recent = (e.target as HTMLElement).closest<HTMLElement>('[data-recent-filter]');
   if (recent) {
     try {
-      state.filters = normalizeFilterSet(JSON.parse(recent.dataset.recentFilter));
+      state.filters = normalizeFilterSet(JSON.parse(recent.dataset.recentFilter!));
     } catch { return; }
     // Einstellung aus: kein Ersteller-Filter, den das Blatt nicht zeigt (#2451).
     if (!state.showCreator) state.filters.creator = null;
@@ -457,20 +458,20 @@ export async function onFilterSheetClick(e, container) {
     await loadTasks(container);
     return;
   }
-  const chip = e.target.closest('[data-filter]');
+  const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-filter]');
   if (!chip) return;
   if (chip.dataset.filter === 'tag') {
-    await toggleTagFilter(chip.dataset.value, container);
+    await toggleTagFilter(chip.dataset.value!, container);
     return;
   }
   if (chip.dataset.filter === 'creator') {
     const val = chip.dataset.value;
     state.filters.creator = val ? Number(val) : null;
     renderFilters(container);
-    taskHooks.renderTaskList(container);
+    taskHooks.renderTaskList!(container);
     return;
   }
-  await toggleValueFilter(chip.dataset.filter, chip.dataset.value, container);
+  await toggleValueFilter(chip.dataset.filter!, chip.dataset.value, container);
 }
 
 /**
@@ -480,7 +481,7 @@ export async function onFilterSheetClick(e, container) {
  * haben will. Bis R16 leerte der Knopf auch den Status: ein dritter Zustand,
  * der Erledigtes mitzeigt und weder Ruhezustand noch gewaehlt war.
  */
-export async function resetTaskFilters(container) {
+export async function resetTaskFilters(container: HTMLElement) {
   state.filters = defaultFilters();
   state.showFuture = false;
   state.dueToday = false;
@@ -495,11 +496,11 @@ export async function resetTaskFilters(container) {
  * Ablegen und die Tag-Eintraege des Werkzeugmenues gibt es nur waehrend der
  * Auswahl, und erst mit einer Aufgabe darin sind sie bedienbar.
  */
-export function syncBulkMenu(container) {
+export function syncBulkMenu(container: HTMLElement) {
   const menu = container?.querySelector?.('#tasks-tools-menu');
   if (!menu) return;
   const on = state.bulkSelectMode && !readOnly();
-  menu.querySelectorAll('.popover-menu__item[data-action="bulk-archive"], .popover-menu__item[data-action^="bulk-tag-"]').forEach((item) => {
+  menu.querySelectorAll<HTMLButtonElement>('.popover-menu__item[data-action="bulk-archive"], .popover-menu__item[data-action^="bulk-tag-"]').forEach((item) => {
     item.hidden = !on;
     item.disabled = !on || state.selectedTaskIds.size === 0;
   });

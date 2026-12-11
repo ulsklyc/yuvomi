@@ -29,12 +29,12 @@ import { mdRowIds, syncPaneAfterRender } from './pane-sync.ts';
  */
 export const EXIT_HOLD_MS = 450;
 
-function taskRowEl(container, taskId) {
-  return [...(container.querySelectorAll?.('#task-list .swipe-row') ?? [])]
+function taskRowEl(container: HTMLElement, taskId: number | string) {
+  return [...(container.querySelectorAll?.<HTMLElement>('#task-list .swipe-row') ?? [])]
     .find((row) => row.dataset.swipeId === String(taskId)) ?? null;
 }
 
-export async function reloadWithRowMotion(container, taskId, { holdUntil = 0 } = {}) {
+export async function reloadWithRowMotion(container: HTMLElement | null, taskId: number | string, { holdUntil = 0 }: { holdUntil?: number } = {}) {
   if (!container) return;
   await fetchTasks();
   const row = state.viewMode === 'list' ? taskRowEl(container, taskId) : null;
@@ -48,7 +48,7 @@ export async function reloadWithRowMotion(container, taskId, { holdUntil = 0 } =
     await collapseOut(lastInGroup ? group : row);
     if (patchRowRemoval(container, taskId)) return;
   }
-  taskHooks.renderTaskList(container);
+  taskHooks.renderTaskList!(container);
   if (!row && staysInView && state.viewMode === 'list') expandIn(taskRowEl(container, taskId));
 }
 
@@ -60,12 +60,12 @@ export async function reloadWithRowMotion(container, taskId, { holdUntil = 0 } =
  * selben Frame an, in dem die Zeile ausblendet. Eine Gruppe, die mit ihrer
  * letzten Zeile geht, behaelt ihre Zahl, bis sie weg ist.
  */
-function previewGroupCounts(container) {
-  const listEl = container?.querySelector?.('#task-list');
+function previewGroupCounts(container: HTMLElement) {
+  const listEl = container?.querySelector?.<HTMLElement>('#task-list');
   if (!listEl || state.viewMode !== 'list') return;
   const counts = new Map(groupBy(filteredTasks(), state.groupMode).map((g) => [String(g.id), g.tasks.length]));
-  for (const el of listEl.querySelectorAll(':scope > .task-group')) {
-    const n = counts.get(el.dataset.groupId);
+  for (const el of listEl.querySelectorAll<HTMLElement>(':scope > .task-group')) {
+    const n = counts.get(el.dataset.groupId as string);
     const count = el.querySelector(':scope > .list-group__title > .list-group__count');
     if (n == null || !count || count.textContent === String(n)) continue;
     count.textContent = String(n);
@@ -84,14 +84,14 @@ function previewGroupCounts(container) {
  * zeichnet die Liste wie bisher neu.
  * @returns {boolean} ob gepatcht wurde
  */
-export function patchRowRemoval(container, taskId) {
-  const listEl = container?.querySelector?.('#task-list');
+export function patchRowRemoval(container: HTMLElement, taskId: number | string) {
+  const listEl = container?.querySelector?.<HTMLElement>('#task-list');
   const row = taskRowEl(container, taskId);
   if (!listEl || !row || state.viewMode !== 'list' || state.loadError) return false;
   const id = String(taskId);
   const rowGroup = row.closest('.task-group');
   const goneGroup = rowGroup && [...rowGroup.querySelectorAll('.swipe-row')].every((r) => r === row || r.contains(row) || row.contains(r));
-  const domGroups = [...listEl.querySelectorAll(':scope > .task-group')].filter((g) => !(goneGroup && g === rowGroup));
+  const domGroups = [...listEl.querySelectorAll<HTMLElement>(':scope > .task-group')].filter((g) => !(goneGroup && g === rowGroup));
   const groups = groupBy(filteredTasks(), state.groupMode);
   if (!groups.length || domGroups.length !== groups.length) return false;
   const now = taskSortNow();
@@ -104,19 +104,19 @@ export function patchRowRemoval(container, taskId) {
     const expected = isGroupCollapsed(state.groupMode, g.id)
       ? []
       : [...g.tasks].sort((a, b) => compare(a, b, now)).map((task) => String(task.id));
-    const shown = [...el.querySelectorAll('.swipe-row')].map((r) => r.dataset.swipeId).filter((x) => x !== id);
+    const shown = [...el.querySelectorAll<HTMLElement>('.swipe-row')].map((r) => r.dataset.swipeId).filter((x) => x !== id);
     if (shown.join(',') !== expected.join(',')) return false;
-    const wantsReset = reorderable && g.tasks.some((task) => task.sort_order != null);
+    const wantsReset = reorderable && g.tasks.some((task: any) => task.sort_order != null);
     if (Boolean(el.querySelector('[data-group-reset]')) !== wantsReset) return false;
   }
   const orderBefore = mdRowIds(listEl);
-  (goneGroup ? rowGroup : row).remove();
+  (goneGroup ? rowGroup! : row).remove();
   domGroups.forEach((el, i) => {
     const count = el.querySelector(':scope > .list-group__title > .list-group__count');
     if (count) count.textContent = String(groups[i].tasks.length);
   });
   syncPaneAfterRender(listEl, orderBefore);
-  taskHooks.updateBulkActionsBar(container);
+  taskHooks.updateBulkActionsBar!(container);
   return true;
 }
 
@@ -136,7 +136,7 @@ export function patchRowRemoval(container, taskId) {
  *
  * @returns {boolean} ob die Zeile in der Liste steht
  */
-export function revealCreatedTask(container, taskId) {
+export function revealCreatedTask(container: HTMLElement | null, taskId: number | string | null) {
   if (!container || taskId == null || state.viewMode !== 'list') return false;
   const task = filteredTasks().find((entry) => String(entry.id) === String(taskId));
   if (!task) return false;
@@ -147,7 +147,7 @@ export function revealCreatedTask(container, taskId) {
     const group = groupBy([task], state.groupMode)[0];
     if (!group || !isGroupCollapsed(state.groupMode, group.id)) return false;
     toggleGroup(state.groupMode, group.id);
-    taskHooks.renderTaskList(container);
+    taskHooks.renderTaskList!(container);
     row = taskRowEl(container, taskId);
     if (!row) return false;
   }

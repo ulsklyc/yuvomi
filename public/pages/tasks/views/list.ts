@@ -21,6 +21,7 @@ import { wireTaskReorder } from '../reorder.ts';
 import { updateBulkActionsBar } from '../bulk.ts';
 import { syncSortMode } from './chrome.ts';
 import { wireSwipeGestures } from '../list-events.ts';
+import type { Task } from '../types.ts';
 
 /**
  * @param {object[]} tasks
@@ -29,7 +30,7 @@ import { wireSwipeGestures } from '../list-events.ts';
  *   baut die Zeilen einer Gruppe - der erste Aufbau setzt dort Platzhalter
  *   (utils/row-fill.js, Critique R22-F F2.1)
  */
-export function renderTaskGroups(tasks, groupMode, rowsHtml = (items, render) => items.map(render).join('')) {
+export function renderTaskGroups(tasks: Task[], groupMode: string, rowsHtml = (items: Task[], render: (task: Task) => string) => items.map(render).join('')) {
   if (!tasks.length) {
     // Leere Suche ≠ leeres Modul: bei aktiver Suche wäre „Noch keine Aufgaben"
     // schlicht falsch und der Anlegen-CTA die falsche Antwort (Notizen-Muster).
@@ -89,7 +90,7 @@ export function renderTaskGroups(tasks, groupMode, rowsHtml = (items, render) =>
         ${reorderable && groupTasks.some((x) => x.sort_order != null) ? taskResetButtonHtml(id, label) : ''}
       </h2>
       ${collapsed ? '' : `<div class="row-carrier">
-        ${rowsHtml(sorted, (t) => renderSwipeRow(t, renderTaskCard(t, {
+        ${rowsHtml(sorted, (t: Task) => renderSwipeRow(t, renderTaskCard(t, {
           selecting: state.bulkSelectMode,
           selected: state.bulkSelectMode && state.selectedTaskIds.has(t.id),
           expandedSubtasks: state.subtasksExpandedByDefault,
@@ -118,11 +119,11 @@ const ICON_ROWS_NOW = 30;
  * (`drawIconsInSightOrder`, utils/ux.js): eine Gruppe mit 120 Aufgaben war
  * sonst ein einziger Happen im Frame des Wechsels.
  */
-function drawTaskIcons(listEl) {
-  drawIconsInSightOrder(listEl, { rowSelector: '.swipe-row', rowsNow: ICON_ROWS_NOW });
+function drawTaskIcons(listEl: HTMLElement) {
+  drawIconsInSightOrder(listEl, { rowSelector: '.swipe-row', rowsNow: ICON_ROWS_NOW } as Parameters<typeof drawIconsInSightOrder>[1]);
 }
 
-export function renderTaskList(container, { paneQuiet = false } = {}) {
+export function renderTaskList(container: HTMLElement, { paneQuiet = false } = {}) {
   // Der Modus steht an der Seitenwurzel (`.is-selecting`, wie in den
   // Kontakten): die Shell nimmt daran Kapsel und FAB weg (layout.css,
   // "Auswahlmodus"), die Zeilen ihren Wisch-Pfeil.
@@ -147,14 +148,14 @@ export function renderTaskList(container, { paneQuiet = false } = {}) {
   // leer, und beide Ansichten haengen an demselben `#task-list`. Nur die
   // Reihenfolge trennt hier „nichts angelegt" von „nicht geladen".
   if (state.loadError) {
-    const listEl = container.querySelector('#task-list');
+    const listEl = container.querySelector<HTMLElement>('#task-list');
     if (listEl) {
       mountLoadError(listEl, {
         title: t('tasks.listLoadError'),
         description: t('common.loadErrorDescription'),
         error: state.loadError,
         retryLabel: t('common.retry'),
-        onRetry: () => taskHooks.render(container, { user: state.user, signal: taskState.pageSignal }),
+        onRetry: () => taskHooks.render!(container, { user: state.user, signal: taskState.pageSignal }),
       });
     }
     return;
@@ -163,7 +164,7 @@ export function renderTaskList(container, { paneQuiet = false } = {}) {
     renderKanban(container);
     return;
   }
-  const listEl = container.querySelector('#task-list');
+  const listEl = container.querySelector<HTMLElement>('#task-list');
   if (!listEl) return;
   // Die Reihenfolge VOR dem Neuzeichnen: verlaesst die ausgewaehlte Zeile die
   // Ansicht, rueckt die Auswahl auf ihre Nachbarin (syncPaneAfterRender).
@@ -188,6 +189,6 @@ export function renderTaskList(container, { paneQuiet = false } = {}) {
   if (!state.bulkSelectMode) maybeShowSwipeHint(container);
   wireTaskSearchReset(container, listEl);
   listEl.querySelector('#empty-cta-tasks')?.addEventListener('click', () => {
-    document.querySelector('.page-fab')?.click();
+    document.querySelector<HTMLElement>('.page-fab')?.click();
   });
 }

@@ -12,6 +12,8 @@ import { taskState, state } from './state.ts';
 import { reloadIfTaskGone, canReorderTasks } from './common.ts';
 import { loadTasks } from './data.ts';
 import { taskResetButtonHtml } from './views/card.ts';
+import type { SortableOptions } from './types.ts';
+
 
 export function destroyTaskSortables() {
   taskState.taskSortables.forEach((inst) => { try { inst.destroy(); } catch { /* schon abgeraeumt */ } });
@@ -19,8 +21,8 @@ export function destroyTaskSortables() {
 }
 
 /** Zeilen einer Gruppe in DOM-Reihenfolge. */
-function taskRows(rowsEl) {
-  return Array.from(rowsEl.querySelectorAll(':scope > .swipe-row'));
+function taskRows(rowsEl: HTMLElement): HTMLElement[] {
+  return Array.from(rowsEl.querySelectorAll<HTMLElement>(':scope > .swipe-row'));
 }
 
 /**
@@ -28,7 +30,7 @@ function taskRows(rowsEl) {
  * bei der Tastaturbedienung ist der Griff das fokussierte Element, und seine
  * Beschriftung die einzige Rueckmeldung darueber, wo die Aufgabe jetzt steht.
  */
-function refreshTaskHandleLabels(rowsEl) {
+function refreshTaskHandleLabels(rowsEl: HTMLElement | null) {
   if (!rowsEl) return;
   const rows = taskRows(rowsEl);
   rows.forEach((row, idx) => {
@@ -39,10 +41,10 @@ function refreshTaskHandleLabels(rowsEl) {
   });
 }
 
-function announceTaskMove(container, row) {
+function announceTaskMove(container: HTMLElement, row: HTMLElement) {
   const el = container?.querySelector('#tasks-reorder-announce');
   if (!el || !row) return;
-  const rows = taskRows(row.parentElement);
+  const rows = taskRows(row.parentElement!);
   const idx = rows.indexOf(row);
   if (idx === -1) return;
   el.textContent = t('category.reorderAnnounce', {
@@ -53,11 +55,11 @@ function announceTaskMove(container, row) {
 }
 
 /** Gruppen mit laufender Sicherung: Gruppen-ID -> { again }. */
-const taskOrderRuns = new Map();
+const taskOrderRuns = new Map<string, { again: boolean; done: Promise<unknown> | null }>();
 
 /** Liest die Reihenfolge JETZT aus dem DOM und schickt sie. @returns {Promise<boolean>} */
-async function sendTaskOrder(groupEl, container) {
-  const rowsEl = groupEl.querySelector('.row-carrier');
+async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Promise<boolean> {
+  const rowsEl = groupEl.querySelector<HTMLElement>('.row-carrier');
   if (!rowsEl) return true;
   const order = taskRows(rowsEl).map((row) => Number(row.dataset.swipeId));
   if (!order.length) return true;
@@ -84,7 +86,7 @@ async function sendTaskOrder(groupEl, container) {
     const title = groupEl.querySelector('.list-group__title');
     if (title && !title.querySelector('[data-group-reset]')) {
       const label = groupEl.querySelector('.list-group__toggle span')?.textContent?.trim() ?? '';
-      title.insertAdjacentHTML('beforeend', taskResetButtonHtml(groupEl.dataset.groupId, label));
+      title.insertAdjacentHTML('beforeend', taskResetButtonHtml(groupEl.dataset.groupId!, label));
     }
     return true;
   } catch (err) {
@@ -101,17 +103,17 @@ async function sendTaskOrder(groupEl, container) {
  * Request. Weitere Zuege waehrend eines Laufs werden zu EINER Nachfolge
  * zusammengefasst - die liest die dann aktuelle Reihenfolge.
  */
-function persistTaskOrder(groupEl, container, movedRow) {
+function persistTaskOrder(groupEl: HTMLElement | null, container: HTMLElement, movedRow: HTMLElement) {
   const key = groupEl?.dataset.groupId;
   if (!groupEl || key === undefined) return;
 
-  refreshTaskHandleLabels(groupEl.querySelector('.row-carrier'));
+  refreshTaskHandleLabels(groupEl.querySelector<HTMLElement>('.row-carrier'));
   announceTaskMove(container, movedRow);
 
   const running = taskOrderRuns.get(key);
   if (running) { running.again = true; return; }
 
-  const run = { again: false, done: null };
+  const run: { again: boolean; done: Promise<unknown> | null } = { again: false, done: null };
   taskOrderRuns.set(key, run);
   run.done = (async () => {
     try {
@@ -127,8 +129,8 @@ function persistTaskOrder(groupEl, container, movedRow) {
 }
 
 /** Verschiebt eine Zeile um einen Platz (Tastaturpfad) und haelt den Fokus am Griff. */
-export function moveTaskRow(row, delta, container) {
-  const rowsEl = row.parentElement;
+export function moveTaskRow(row: HTMLElement, delta: number, container: HTMLElement) {
+  const rowsEl = row.parentElement!;
   const rows = taskRows(rowsEl);
   const idx = rows.indexOf(row);
   const target = idx + delta;
@@ -138,8 +140,8 @@ export function moveTaskRow(row, delta, container) {
   else rowsEl.insertBefore(row, rows[target].nextSibling);
 
   vibrate(15);
-  row.querySelector('.list-row__drag')?.focus();
-  persistTaskOrder(rowsEl.closest('.task-group'), container, row);
+  row.querySelector<HTMLElement>('.list-row__drag')?.focus();
+  persistTaskOrder(rowsEl.closest<HTMLElement>('.task-group'), container, row);
 }
 
 /**
@@ -148,13 +150,13 @@ export function moveTaskRow(row, delta, container) {
  * wieder nach Faelligkeit und Prioritaet. Der Fokus geht auf den Gruppenkopf,
  * weil der Knopf mit dem Neuzeichnen verschwindet.
  */
-export async function resetTaskOrder(groupEl, container) {
-  const rowsEl = groupEl?.querySelector('.row-carrier');
+export async function resetTaskOrder(groupEl: HTMLElement | null, container: HTMLElement) {
+  const rowsEl = groupEl?.querySelector<HTMLElement>('.row-carrier');
   const key = groupEl?.dataset.groupId;
   if (!rowsEl || key === undefined) return;
   const ids = taskRows(rowsEl).map((row) => Number(row.dataset.swipeId));
   if (!ids.length) return;
-  const label = groupEl.querySelector('.list-group__toggle span')?.textContent?.trim() ?? '';
+  const label = groupEl!.querySelector('.list-group__toggle span')?.textContent?.trim() ?? '';
   try {
     // Ein Zug derselben Gruppe, der noch gesichert wird, wuerde das Zuruecksetzen
     // ueberholen, und die Raenge waeren wieder da. Erst abwarten.
@@ -163,7 +165,7 @@ export async function resetTaskOrder(groupEl, container) {
     await reloadAfterSave(() => loadTasks(container));
     const el = container.querySelector('#tasks-reorder-announce');
     if (el) el.textContent = t('tasks.resetOrderDone', { group: label });
-    const toggles = [...container.querySelectorAll('[data-group-toggle]')];
+    const toggles = [...container.querySelectorAll<HTMLElement>('[data-group-toggle]')];
     toggles.find((b) => b.dataset.groupToggle === key)?.focus();
   } catch (err) {
     window.yuvomi.showToast(errorSentence(err), 'danger');
@@ -176,20 +178,20 @@ export async function resetTaskOrder(groupEl, container) {
  * eine andere Gruppe waere ein Kategoriewechsel, keine Umsortierung - dafuer
  * gibt es den Bearbeiten-Dialog.
  */
-export function wireTaskReorder(container) {
+export function wireTaskReorder(container: HTMLElement) {
   destroyTaskSortables();
-  const listEl = container.querySelector('#task-list');
+  const listEl = container.querySelector<HTMLElement>('#task-list');
   if (!listEl || !canReorderTasks(state.groupMode)) return;
 
-  listEl.querySelectorAll('.task-group').forEach((groupEl) => {
-    const rowsEl = groupEl.querySelector('.row-carrier');
+  listEl.querySelectorAll<HTMLElement>('.task-group').forEach((groupEl) => {
+    const rowsEl = groupEl.querySelector<HTMLElement>('.row-carrier');
     if (!rowsEl) return;
     refreshTaskHandleLabels(rowsEl);
     makeSortable(rowsEl, {
       handle: '.list-row__drag',
       draggable: '.swipe-row',
-      onEnd: (evt) => persistTaskOrder(groupEl, container, evt?.item),
-    }).then((inst) => { if (inst) taskState.taskSortables.push(inst); })
+      onEnd: (evt: any) => persistTaskOrder(groupEl, container, evt?.item),
+    } as SortableOptions).then((inst) => { if (inst) taskState.taskSortables.push(inst); })
       .catch(() => { /* ohne SortableJS bleibt der Tastaturpfad */ });
   });
 
@@ -198,14 +200,14 @@ export function wireTaskReorder(container) {
   if (listEl.dataset.reorderWired) return;
   listEl.dataset.reorderWired = '1';
   listEl.addEventListener('click', (e) => {
-    const reset = e.target.closest?.('[data-group-reset]');
-    if (reset) resetTaskOrder(reset.closest('.task-group'), container);
+    const reset = (e.target as HTMLElement).closest?.('[data-group-reset]');
+    if (reset) resetTaskOrder(reset.closest<HTMLElement>('.task-group'), container);
   });
   listEl.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    const handle = e.target.closest?.('.list-row__drag');
+    const handle = (e.target as HTMLElement).closest?.('.list-row__drag');
     if (!handle) return;
     e.preventDefault();
-    moveTaskRow(handle.closest('.swipe-row'), e.key === 'ArrowUp' ? -1 : 1, container);
+    moveTaskRow(handle.closest<HTMLElement>('.swipe-row')!, e.key === 'ArrowUp' ? -1 : 1, container);
   });
 }

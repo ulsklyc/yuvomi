@@ -139,7 +139,7 @@ export const __test = {
   // (bleiben, nachziehen, weiterruecken) - ein Verhalten, das kein Textguard
   // sieht. `useTaskMd` setzt den Baustein ein, wie mountTaskSplit es tut.
   syncPaneAfterRender, neighborMdId, onPaneActionClosed,
-  useTaskMd: (md) => { taskState.taskMd = md; taskState.paneTaskSig = null; taskState.paneRepaintDue = false; },
+  useTaskMd: (md: typeof taskState.taskMd) => { taskState.taskMd = md; taskState.paneTaskSig = null; taskState.paneRepaintDue = false; },
   // Das Blatt unter der Schwelle und die Spalte: beide laden erst, dann
   // entscheidet, ob das Ergebnis noch gilt.
   openTaskSheet, renderTaskPane,

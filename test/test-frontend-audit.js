@@ -13024,8 +13024,9 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
       // Die umschliessende Funktion: rueckwaerts bis zur naechsten Deklaration
       // auf Spaltenposition 0, vorwaerts bis zu ihrer schliessenden Klammer.
       // A part of a folder page exports what another part imports (phase 4 C).
+      const at = treffer.index;
       const von = Math.max(...['\nfunction ', '\nasync function ', '\nexport function ', '\nexport async function ']
-        .map((head) => src.lastIndexOf(head, treffer.index)));
+        .map((head) => src.lastIndexOf(head, at)));
       assert.notEqual(von, -1, `${label}: umschliessende Funktion nicht gefunden`);
       const bis = src.indexOf('\n}', treffer.index);
       const fn = src.slice(von, bis);

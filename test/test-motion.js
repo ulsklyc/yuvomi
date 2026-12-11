@@ -2736,7 +2736,6 @@ test('R18: der Theme-Wechsel blendet ueber die Wurzel - nur der gewaehlte, nicht
 // (Codex zu #1794). Gespeichert IST die Aufgabe - deshalb eine Meldung auf der
 // Seite und kein zweiter Versuch am Formular.
 test('tasks: a failing reload after the dialog closed is reported on the page, not on the closed dialog', async () => {
-  const { readFileSync } = await import('node:fs');
   const src = tasksSource();
   const submit = src.slice(src.indexOf('async function handleFormSubmit('));
   const closed = submit.indexOf('closeModal({ force: true, context: dialog });');

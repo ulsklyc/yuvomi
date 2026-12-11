@@ -6,6 +6,7 @@ import { navModuleAccess } from '/permissions.js';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { canEditTaskDefinition as canEditTaskDefinitionFor } from '/utils/task-fields.js';
 import { state } from './state.ts';
+import type { Task } from './types.ts';
 
 // --------------------------------------------------------
 // Die geteilten Regeln, mit dem Blickwinkel DIESER Seite
@@ -65,7 +66,7 @@ export const READ_SAFE_ACTIONS = new Set(['open-task', 'toggle-subtasks']);
  */
 export const DISPLAY_WRITE_ACTIONS = new Set(['pick-doer']);
 
-export function canEditTaskDefinition(task, parent = null) {
+export function canEditTaskDefinition(task: Task | null, parent: Task | null = null) {
   return canEditTaskDefinitionFor(task, parent, viewer());
 }
 

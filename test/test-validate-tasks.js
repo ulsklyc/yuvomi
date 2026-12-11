@@ -44,7 +44,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import rateLimit from 'express-rate-limit';
 import { createTasksApp } from './tasks-app.js';
 import { assertArrayLimit } from './array-limit-cases.js';

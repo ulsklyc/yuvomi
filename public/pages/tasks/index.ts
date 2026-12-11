@@ -69,7 +69,7 @@ function ensureTaskStyles() {
   const href = '/styles/tasks.css';
   // Auch das Seiten-Blatt des Routers zaehlt: steht man auf /tasks, ist es da.
   if ([...document.styleSheets].some((sheet) => (sheet.href ?? '').endsWith(href))) return Promise.resolve();
-  const vorhanden = document.querySelector(`link[data-task-styles][href="${href}"]`);
+  const vorhanden = document.querySelector<HTMLElement>(`link[data-task-styles][href="${href}"]`);
   if (vorhanden) return vorhanden.dataset.ready === '1'
     ? Promise.resolve()
     : new Promise((resolve) => vorhanden.addEventListener('load', resolve, { once: true }));
@@ -78,7 +78,7 @@ function ensureTaskStyles() {
   link.rel = 'stylesheet';
   link.href = href;
   link.dataset.taskStyles = '';
-  const ready = new Promise((resolve) => {
+  const ready = new Promise<void>((resolve) => {
     link.onload = () => { link.dataset.ready = '1'; resolve(); };
     link.onerror = () => { link.dataset.ready = '1'; resolve(); };
   });
@@ -97,7 +97,7 @@ function ensureTaskStyles() {
  * Feldern direkt (server/routes/tasks.js), anders als die uebrigen Routen
  * dieses Moduls. Ein `meta.data?.users` daneben laese still `undefined`.
  */
-async function ensureAwayMeta(user) {
+async function ensureAwayMeta(user: any) {
   if (!state.users.length || !state.categories.length) {
     try {
       const { data: meta = {}, fromCache } = await api.getWithSource('/tasks/meta/options');
@@ -123,7 +123,7 @@ async function ensureAwayMeta(user) {
  * Formular vom Dashboard stand auf "alle"/offen, solange die Seite nicht da war.
  * @param {object|null|undefined} prefs  der Rumpf von `/preferences`
  */
-function applyNewTaskDefaults(prefs) {
+function applyNewTaskDefaults(prefs: any) {
   state.defaultSyncTarget = prefs?.tasks_default_target || '';
   state.defaultVisibility = prefs?.tasks_default_visibility || 'all';
   state.defaultLocked = prefs?.tasks_default_locked === true;
@@ -149,7 +149,7 @@ function applyNewTaskDefaults(prefs) {
  *        `signal` ist das der aufrufenden Seite: geht sie, bevor das Formular
  *        bereit ist, geht es nicht mehr auf.
  */
-export async function openNewTask({ user = null, onChanged = () => {}, signal = null } = {}) {
+export async function openNewTask({ user = null, onChanged = () => {}, signal = null }: { user?: any; onChanged?: () => unknown; signal?: AbortSignal | null } = {}) {
   if (readOnly() || signal?.aborted) return;
   // DAS STANDARDZIEL KOMMT MIT (Review p11, B7). Bis U2 lief "+ Neu > Aufgabe"
   // ueber die Aufgabenseite, deren render() die Praeferenzen las; ohne sie
@@ -196,7 +196,7 @@ export async function openNewTask({ user = null, onChanged = () => {}, signal = 
  *        die Zeile fuers optimistische Ausblenden beim Loeschen. `onChanged`
  *        frischt genau diese Umgebung auf.
  */
-export async function openTaskById(taskId, { user = null, container = null, onChanged = () => {} } = {}) {
+export async function openTaskById(taskId: number | string, { user = null, container = null, onChanged = () => {} }: { user?: any; container?: HTMLElement | null; onChanged?: () => void | Promise<void> } = {}) {
   const [task, reminder] = await Promise.all([
     loadTaskForEdit(taskId),
     loadReminderForTask(taskId),
@@ -241,7 +241,7 @@ export async function openTaskById(taskId, { user = null, container = null, onCh
   });
 }
 
-export async function render(container, { user, signal } = {}) {
+export async function render(container: HTMLElement, { user, signal }: { user?: any; signal?: AbortSignal | null } = {}) {
   // Ein Wiederholen, das erst nach dem Wegnavigieren ankommt, baut nichts mehr:
   // es raeumte sonst unten die Instanz ab, die eine NEUE Aufgaben-Seite schon
   // eingehaengt hat.
@@ -277,8 +277,8 @@ export async function render(container, { user, signal } = {}) {
   const urlView = new URLSearchParams(window.location.search).get('view');
   const savedView = localStorage.getItem('yuvomi-tasks-view');
   const KNOWN_VIEWS = ['list', 'kanban', 'history'];
-  state.viewMode = KNOWN_VIEWS.includes(urlView) ? urlView
-    : KNOWN_VIEWS.includes(savedView) ? savedView
+  state.viewMode = KNOWN_VIEWS.includes(urlView!) ? urlView!
+    : KNOWN_VIEWS.includes(savedView!) ? savedView!
     : 'list';
 
   // showFuture aus localStorage wiederherstellen
@@ -421,7 +421,7 @@ export async function render(container, { user, signal } = {}) {
     state.metaStale = { users: alleStale, categories: alleStale, tags: alleStale };
     state.tasks = tasksData.data ?? [];
     state.users = meta.users ?? [];
-    state.displayPeople = (displayPeople.data ?? []).filter((p) => p.can_tick_off);
+    state.displayPeople = (displayPeople.data ?? []).filter((p: any) => p.can_tick_off);
     state.categories = meta.categories ?? [];
     state.allTags = meta.tags ?? [];
     state.defaultPoints = Number(meta.default_points) || 0;

@@ -6,6 +6,7 @@ import { api } from '/api.js';
 import { taskHooks, state } from './state.ts';
 import { reminderAccess } from './access.ts';
 import { isDueByToday, activeCreatorFilter, persistAssignedToMe } from './filters-store.ts';
+import type { Task } from './types.ts';
 
 /**
  * Aufgaben nach der Toolbar-Suche gefiltert. Rein clientseitig über Titel und
@@ -13,7 +14,7 @@ import { isDueByToday, activeCreatorFilter, persistAssignedToMe } from './filter
  * loadTasks(). state.tasks bleibt ungefiltert, damit Zähler wie das
  * Überfällig-Badge die Gesamtlage melden und nicht die Suchtreffer.
  */
-export function filteredTasks() {
+export function filteredTasks(): Task[] {
   const q = state.searchQuery.trim().toLowerCase();
   let base = state.dueToday
     ? state.tasks.filter((task) => isDueByToday(task))
@@ -41,7 +42,7 @@ export function filteredTasks() {
  * stand zweimal da und ist beim Hinzukommen des Tag-Filters prompt
  * auseinandergelaufen.
  */
-export function taskQuery() {
+export function taskQuery(): string {
   const params = new URLSearchParams();
   // Kanban-Spalten SIND der Status: den Statusfilter dort nicht an den Server
   // senden, sonst blieben "In Bearbeitung"/"Erledigt" trotz vorhandener Aufgaben
@@ -55,7 +56,7 @@ export function taskQuery() {
   // Server sie sonst ausblendet (#688).
   else params.set('archived', '1');
   state.filters.priority.forEach((v) => params.append('priority', v));
-  state.filters.assigned_to.forEach((v) => params.append('assigned_to', v));
+  state.filters.assigned_to.forEach((v) => params.append('assigned_to', v as string));
   // Der Server kannte die Achse schon (normalizeCategoryFilter, mehrere Werte
   // ODER-verknuepft); nur das Panel hatte sie nie angeboten (D#1017).
   state.filters.category.forEach((v) => params.append('category', v));
@@ -64,13 +65,13 @@ export function taskQuery() {
   return params.toString() ? `?${params}` : '';
 }
 
-export async function loadTasks(container, renderOpts = {}) {
+export async function loadTasks(container: HTMLElement | null, renderOpts: { paneQuiet?: boolean } = {}) {
   // Ohne Container steht diese Seite gar nicht - die Aufgabe wurde von der
   // Uebersicht oder aus dem Kalender geoeffnet (#918), und dort frischt der
   // Aufrufer seine eigene Ansicht auf.
   if (!container) return;
   await fetchTasks();
-  taskHooks.renderTaskList(container, renderOpts);
+  taskHooks.renderTaskList!(container, renderOpts);
 }
 
 /** Nur der Bestand, ohne Neuzeichnen - fuer Wege, die dazwischen noch eine Bewegung spielen. */
@@ -100,12 +101,12 @@ export async function refreshTags() {
   }
 }
 
-export async function loadTaskForEdit(id) {
+export async function loadTaskForEdit(id: number | string) {
   const data = await api.get(`/tasks/${id}`);
   return data.data;
 }
 
-export async function loadReminderForTask(taskId) {
+export async function loadReminderForTask(taskId: number | string) {
   // Ohne JEDEN Kalenderzugriff antwortet `/reminders` mit 403, und das catch
   // unten macht daraus dasselbe null - nur eine Anfrage spaeter. Der Dialog
   // zeigt den Abschnitt in diesem Fall ohnehin nicht (siehe

@@ -24,17 +24,17 @@ import { reminderRemindAtFromForm } from './reminder.ts';
 // Formular-Handler
 // --------------------------------------------------------
 
-export async function handleFormSubmit(e, { container = null, onChanged = () => loadTasks(container) } = {}) {
+export async function handleFormSubmit(e: Event, { container = null, onChanged = () => loadTasks(container) }: { container?: HTMLElement | null; onChanged?: () => unknown } = {}) {
   e.preventDefault();
   // Das Formular steht bei `tasks: read` gar nicht erst offen (openTaskModal
   // riegelt ab, die Leseansicht bekommt keinen Mounter). Der Riegel hier faengt
   // den Rest: ein Dialog, der noch offen war, als die Rechte sich aenderten.
   if (readOnly()) return;
-  const form      = e.target;
-  const errorEl   = document.getElementById('task-form-error');
+  const form      = e.target as any;
+  const errorEl   = document.getElementById('task-form-error') as HTMLElement;
   // The form always renders its submit button; the save paths below use it unguarded.
-  const submitBtn = /** @type {HTMLButtonElement} */ (document.getElementById('task-submit-btn'));
-  const taskId    = document.getElementById('task-id').value;
+  const submitBtn = /** @type {HTMLButtonElement} */ (document.getElementById('task-submit-btn')) as HTMLButtonElement;
+  const taskId    = (document.getElementById('task-id') as HTMLInputElement).value;
 
   // Alle required-Felder sofort validieren (auch unberührte)
   if (!validateAll(form)) return;
@@ -50,7 +50,7 @@ export async function handleFormSubmit(e, { container = null, onChanged = () => 
   const startDate = parseDateInput(startDateRaw);
   const dueDateRaw = form.due_date?.value || '';
   const dueDate = parseDateInput(dueDateRaw);
-  const rrule = getRRuleValues(document, 'task');
+  const rrule = getRRuleValues(document as any, 'task');
   const reminderToggle = form.querySelector('#reminder-toggle');
   if ((startDateRaw && !isDateInputValid(startDateRaw)) || !isDateInputValid(dueDateRaw) || !rrule.valid_until) {
     errorEl.textContent = t('calendar.invalidDate');
@@ -64,7 +64,7 @@ export async function handleFormSubmit(e, { container = null, onChanged = () => 
   const pendingTag = form.querySelector('#task-tag-input')?.value ?? '';
   const tags = normalizeTagList([...taskState.modalTags, ...pendingTag.split(',')]);
 
-  const body = {
+  const body: Record<string, any> = {
     title:           form.title.value.trim(),
     description:     form.description.value.trim() || null,
     priority:        form.priority.value,
@@ -88,7 +88,7 @@ export async function handleFormSubmit(e, { container = null, onChanged = () => 
   if (syncTargetField) body.sync_target = syncTargetField.value;
   const dueTimeRaw = form.due_time?.value || '';
   const dueTime = parseTimeInput(dueTimeRaw);
-  const resetSubmit = (msg) => {
+  const resetSubmit = (msg: string) => {
     errorEl.textContent = msg;
     errorEl.hidden = false;
     submitBtn.disabled = false;
@@ -340,7 +340,7 @@ export async function handleFormSubmit(e, { container = null, onChanged = () => 
 // Ein Teilschritt ist eine gewöhnliche Aufgabe mit parent_task_id, also tragen
 // Umbenennen und Löschen die vorhandenen Task-Routen (#748). Bis dahin war der
 // einzige Weg zu einem Tippfehler: abhaken und neu tippen.
-export async function handleRenameSubtask(id, currentTitle, container) {
+export async function handleRenameSubtask(id: number | string, currentTitle: string, container: HTMLElement) {
   const title = await promptModal(t('tasks.subtaskRenamePrompt'), currentTitle);
   // Abbruch (null) und "unverändert" gehen beide ohne Request weiter; ein
   // leergeräumtes Feld ist kein gültiger Titel, das meldet promptModal selbst
@@ -356,16 +356,16 @@ export async function handleRenameSubtask(id, currentTitle, container) {
   }
 }
 
-export function handleDeleteSubtask(id, title, container) {
+export function handleDeleteSubtask(id: number | string, title: string, container: HTMLElement) {
   // LOESCHEN MIT RUECKWEG STATT RUECKFRAGE (R23 D6, Rest aus S5). Eine
   // Teilaufgabe ist kein Behaelter - nichts haengt an ihr, also keine Kaskade,
   // die eine Rueckfrage rechtfertigte. Wie die Aufgabe selbst: sofort weg,
   // fuenf Sekunden "Rueckgaengig", erst dann der Server. Ausgeblendet wird
   // jede Darstellung der Zeile (Liste und Detailspalte).
-  const els = [...container.querySelectorAll(`[data-subtask-id="${CSS.escape(String(id))}"]`)];
+  const els = [...container.querySelectorAll<HTMLElement>(`[data-subtask-id="${CSS.escape(String(id))}"]`)];
   // Der Fokus stand auf dem Menue der Zeile, die gleich abtritt: er geht an
   // den Fortschritts-Umschalter der Elternaufgabe, nicht ins Leere.
-  const parentToggle = els[0]?.closest('[data-task-id]')?.querySelector('[data-action="toggle-subtasks"]');
+  const parentToggle = els[0]?.closest('[data-task-id]')?.querySelector<HTMLElement>('[data-action="toggle-subtasks"]');
   for (const el of els) el.hidden = true;
   if (els.some((el) => el.contains(document.activeElement)) || document.activeElement === document.body) parentToggle?.focus();
   scheduleUndoableDelete({

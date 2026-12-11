@@ -33,15 +33,15 @@ import { updateBulkActionsBar, runBulkAction, toggleBulkSelect } from '../bulk.t
  * Sichtbarkeit ueber [hidden] statt style.display: ein Zustand, den auch
  * assistive Technik als „nicht vorhanden" liest.
  */
-function syncViewToggle(container) {
-  container.querySelectorAll('#view-toggle [data-view]').forEach((b) => {
+function syncViewToggle(container: HTMLElement) {
+  container.querySelectorAll<HTMLElement>('#view-toggle [data-view]').forEach((b) => {
     const on = b.dataset.view === state.viewMode;
     b.classList.toggle('is-active', on);
     b.setAttribute('aria-pressed', String(on));
   });
 }
 
-export function syncViewChrome(container) {
+export function syncViewChrome(container: HTMLElement) {
   const mode = state.viewMode;
   const isList = mode === 'list';
   const isHistory = mode === 'history';
@@ -93,9 +93,9 @@ export function syncViewChrome(container) {
   // (`.is-vacant` = `visibility: hidden`, tasks.css): nichts rueckt, und es
   // gibt weder ein totes Ziel fuer den Finger noch eines fuer die Tastatur
   // oder den Screenreader (`visibility` nimmt ihn aus beiden).
-  const search = container.querySelector('.tasks-toolbar__search');
+  const search = container.querySelector<HTMLElement>('.tasks-toolbar__search');
   if (search) search.hidden = isHistory;
-  const filterBtn = container.querySelector('#tasks-filter-btn');
+  const filterBtn = container.querySelector<HTMLButtonElement>('#tasks-filter-btn');
   if (filterBtn) {
     filterBtn.hidden = false;
     filterBtn.disabled = false;
@@ -113,7 +113,7 @@ export function syncViewChrome(container) {
   syncPopoverMenuItem(menu, 'view-list', mode === 'list');
   syncPopoverMenuItem(menu, 'view-kanban', mode === 'kanban');
   syncPopoverMenuItem(menu, 'bulk-select', state.bulkSelectMode);
-  const bulkItem = menu?.querySelector('.popover-menu__item[data-action="bulk-select"]');
+  const bulkItem = menu?.querySelector<HTMLButtonElement>('.popover-menu__item[data-action="bulk-select"]');
   if (bulkItem) bulkItem.disabled = !isList;
   syncSortMode(container);
   // Die Auswahl zu LEEREN raeumt die Pille nicht weg: sie steht, bis
@@ -131,29 +131,29 @@ export function syncViewChrome(container) {
  * wo es keine Handordnung gibt (anderes Gruppieren, Brett, Verlauf, Auswahl,
  * ohne Recht), ist er abgeschaltet und der Modus aus.
  */
-function setSortMode(container, on) {
+function setSortMode(container: HTMLElement, on: boolean) {
   const page = container.querySelector('.tasks-page');
   const allowed = canReorderTasks(state.groupMode);
   page?.classList.toggle('is-sorting', Boolean(on && allowed));
   syncSortMode(container);
 }
 
-export function syncSortMode(container) {
+export function syncSortMode(container: HTMLElement) {
   const page = container.querySelector('.tasks-page');
   const allowed = canReorderTasks(state.groupMode);
   if (!allowed) page?.classList.remove('is-sorting');
   const menu = container.querySelector('#tasks-tools-menu');
   syncPopoverMenuItem(menu, 'sort-mode', Boolean(page?.classList.contains('is-sorting')));
-  const item = menu?.querySelector('.popover-menu__item[data-action="sort-mode"]');
+  const item = menu?.querySelector<HTMLButtonElement>('.popover-menu__item[data-action="sort-mode"]');
   if (item) item.disabled = !allowed;
 }
 
-export function wireViewToggle(container) {
-  const toggle = container.querySelector('#view-toggle');
+export function wireViewToggle(container: HTMLElement) {
+  const toggle = container.querySelector<HTMLElement>('#view-toggle');
   if (!toggle) return;
   syncViewChrome(container);
-  toggle.querySelectorAll('[data-view]').forEach((btn) => {
-    btn.addEventListener('click', () => setViewMode(container, btn.dataset.view));
+  toggle.querySelectorAll<HTMLElement>('[data-view]').forEach((btn) => {
+    btn.addEventListener('click', () => setViewMode(container, btn.dataset.view!));
   });
   // Die Kapsel gleitet zwischen Liste, Kanban und Verlauf
   // (utils/segment-indicator.js, D8) und folgt `aria-pressed` aus
@@ -166,7 +166,7 @@ export function wireViewToggle(container) {
  * Menue (mobil), ueber EINEN Weg, damit Merker, Kopf und Abfrage nie auseinander-
  * laufen.
  */
-export function setViewMode(container, mode) {
+export function setViewMode(container: HTMLElement, mode: string) {
   if (mode === state.viewMode) return;
   state.viewMode = mode;
   localStorage.setItem('yuvomi-tasks-view', state.viewMode);
@@ -211,7 +211,7 @@ export function setViewMode(container, mode) {
   // Netzfehler auf ein reines Re-Render der vorhandenen Aufgaben zurück.
   fetchTasks().catch(() => {}).then(() => {
     if (!swap()) return;
-    taskHooks.renderTaskList(container);
+    taskHooks.renderTaskList!(container);
     updateBulkActionsBar(container);
   });
 }
@@ -221,20 +221,20 @@ export function setViewMode(container, mode) {
  * `data-action`; ein Listener am Kopf reicht (das Panel liegt im Top-Layer,
  * haengt im DOM aber im Kopf - ein Klick darin steigt dorthin auf).
  */
-export function wireToolbar(container) {
+export function wireToolbar(container: HTMLElement) {
   const toolbar = container.querySelector('.tasks-toolbar');
   if (!toolbar) return;
   toolbar.addEventListener('click', (e) => {
-    if (e.target.closest('#tasks-filter-btn')) {
+    if ((e.target as Element).closest('#tasks-filter-btn')) {
       openTaskFilters(container);
       return;
     }
-    const item = pageToolsActionEl(e.target);
+    const item = pageToolsActionEl(e.target) as HTMLButtonElement | null;
     if (!item || item.disabled) return;
     // Der Fokus steht auf einem Eintrag, den das Menue gerade versteckt hat.
     // Ein Dialog (Kategorien, Tags) gaebe ihn beim Schliessen dorthin zurueck,
     // und er fiele aufs Dokument - also vorher auf den Menueknopf.
-    toolbar.querySelector('.page-tools-btn')?.focus();
+    toolbar.querySelector<HTMLElement>('.page-tools-btn')?.focus();
     switch (item.dataset.action) {
       case 'view-history':
         setViewMode(container, 'history');
@@ -282,7 +282,7 @@ export function wireToolbar(container) {
   }
 }
 
-export function wireNewTaskBtn(container) {
+export function wireNewTaskBtn(container: HTMLElement) {
   const handler = () => {
     // Der FAB liegt in der Shell-Layer (am Zeigergeraet im Kopf angedockt) und
     // wird ueber html[data-module-readonly] per CSS ausgeblendet (layout.css).

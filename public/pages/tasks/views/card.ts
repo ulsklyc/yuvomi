@@ -18,6 +18,7 @@ import { readOnly, canEditTaskDefinition, reminderAccess, actingAsDisplay } from
 import { catLabel } from '../common.ts';
 import { isGroupCollapsed, toggleGroup } from '../groups.ts';
 import { toggleTagFilter } from '../filters-store.ts';
+import type { Task } from '../types.ts';
 
 // --------------------------------------------------------
 // Hilfsfunktionen
@@ -25,7 +26,7 @@ import { toggleTagFilter } from '../filters-store.ts';
 
 // Sichtbarkeits-Indikator (#474): nur für eingeschränkte Elemente ein dezentes
 // Icon — „Alle" bleibt icon-los (keine visuelle Flut, „Kraft ohne Lärm").
-function renderVisibilityBadge(visibility) {
+function renderVisibilityBadge(visibility: string | null | undefined) {
   if (!visibility || visibility === 'all') return '';
   const icon  = visibility === 'private' ? 'lock' : 'users';
   const label = visibility === 'private'
@@ -43,15 +44,15 @@ function renderVisibilityBadge(visibility) {
 // Die Stufe steht am PUNKT, nicht am Etikett: seit die Fuellung entfallen ist
 // (Skalen-Regel, DESIGN.md) traegt `.priority-badge` keine Farbe mehr, und eine
 // Modifier-Klasse ohne Regel ist tote Auszeichnung.
-export function renderPriorityBadge(priority) {
+export function renderPriorityBadge(priority: string | null | undefined) {
   if (priority === 'none') return '';
   return `<span class="priority-badge">
     <span class="priority-dot priority-dot--${priority}"></span>
-    ${PRIORITY_LABELS()[priority] ?? priority}
+    ${PRIORITY_LABELS()[priority!] ?? priority}
   </span>`;
 }
 
-function renderDueDate(dateStr, timeStr, isDone = false) {
+function renderDueDate(dateStr: string | null | undefined, timeStr: string | null | undefined, isDone: boolean = false) {
   const d = formatDueDate(dateStr, timeStr, isDone);
   if (!d) return '';
   // Das Label steht in einem eigenen Span, damit es mit Ellipse enden kann
@@ -70,7 +71,7 @@ function renderDueDate(dateStr, timeStr, isDone = false) {
  * Aufgabe noch "Beginnt am ...". Und `formatDate` bekam das Date statt des Keys
  * und rechnete es in die Anzeigezone um - mit Geraet in Berlin und Haushalt auf
  * Honolulu zeigte der Badge den Vortag. */
-function renderStartDateBadge(startDateStr) {
+function renderStartDateBadge(startDateStr: string | null | undefined) {
   if (!startDateStr) return '';
   const startKey = String(startDateStr).slice(0, 10);
   if (startKey <= todayKey()) return '';
@@ -79,7 +80,7 @@ function renderStartDateBadge(startDateStr) {
   </span>`;
 }
 
-export function renderSwipeRow(task, innerHtml) {
+export function renderSwipeRow(task: Task, innerHtml: string) {
   const isDone = task.status === 'done';
   return `
     <div class="swipe-row" data-swipe-id="${task.id}" data-swipe-status="${task.status}">
@@ -106,13 +107,13 @@ export function renderSwipeRow(task, innerHtml) {
  * (der Server sagt `task_foreign_series`). Dasselbe Zeichen wie eine Serie in
  * Yuvomi - es IST eine Serie -, das Label sagt, wo sie gefuehrt wird.
  */
-function renderForeignSeriesBadge(task) {
+function renderForeignSeriesBadge(task: Task) {
   if (!repeatsElsewhere(task)) return '';
   const label = esc(t('tasks.foreignSeries'));
   return `<span class="due-date" role="img" aria-label="${label}" title="${label}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>`;
 }
 
-export function renderLockedBadge(task) {
+export function renderLockedBadge(task: Task) {
   if (!task.locked) return '';
   const label = esc(t('tasks.lockedBadge'));
   return `<span class="due-date" role="img" aria-label="${label}" title="${label}"><i data-lucide="lock" class="icon-sm" aria-hidden="true"></i></span>`;
@@ -133,7 +134,7 @@ export function renderLockedBadge(task) {
  * `role="img"` und das Wort der Leseansicht als Name, wie die Serienmarke
  * daneben - kein neuer Schluessel.
  * @param {{ has_reminder?: boolean, status?: string, archived_at?: string | null }} task */
-export function renderReminderBadge(task) {
+export function renderReminderBadge(task: Task) {
   if (task.has_reminder !== true || task.status === 'done' || task.archived_at || reminderAccess() === 'none') return '';
   return `<span class="due-date task-card__reminder" role="img" aria-label="${esc(t('reminders.sectionTitle'))}"><i data-lucide="bell" class="icon-sm" aria-hidden="true"></i></span>`;
 }
@@ -169,7 +170,7 @@ export function renderReminderBadge(task) {
  * und Etikett voll, und der Chevron sagt "klappt auf". Hilfstechnik hoert
  * "Teilaufgaben 0/2", `aria-expanded` sagt den Zustand.
  */
-function subtaskToggleHtml(task, expanded) {
+function subtaskToggleHtml(task: Task, expanded: boolean) {
   return `<button type="button" class="subtask-toggle" data-action="toggle-subtasks" data-id="${task.id}"
                     aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="subtasks-${task.id}">
               <span class="sr-only">${esc(t('tasks.subtasksLabel'))}</span>
@@ -178,14 +179,23 @@ function subtaskToggleHtml(task, expanded) {
             </button>`;
 }
 
-export function renderTaskCard(task, opts = {}) {
+/** Die Optionen einer Listenzeile. */
+export interface TaskCardOptions {
+  expandedSubtasks?: boolean;
+  selecting?: boolean;
+  selected?: boolean;
+  showCategory?: boolean;
+  reorderable?: boolean;
+}
+
+export function renderTaskCard(task: Task, opts: TaskCardOptions = {}) {
   const { expandedSubtasks = false, selecting = false, selected = false, showCategory = true, reorderable = false } = opts;
   const isDone = task.status === 'done';
   const archived = isArchived(task);
   // Gesperrte Aufgabe (#830): abhaken bleibt, umschreiben nicht. Die Knoepfe,
   // die in einem 403 endeten, stehen deshalb gar nicht erst da.
   const canEdit = canEditTaskDefinition(task);
-  const hasSubtasks = task.subtask_total > 0;
+  const hasSubtasks = task.subtask_total! > 0;
 
   // WER DARF HIER PER TIPP ABHAKEN? Zwei Gruende sagen nein, und beide fuehren
   // zu DEMSELBEN Zeichen statt zu zwei Bauarten nebeneinander: ein Tablett hat
@@ -324,10 +334,10 @@ export function renderTaskCard(task, opts = {}) {
             ${task.is_recurring ? `<span class="due-date" role="img" aria-label="${esc(t('tasks.recurring'))}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>` : ''}
             ${task.is_recurring ? '' : renderForeignSeriesBadge(task)}
             ${renderReminderBadge(task)}
-            ${task.document_count > 0 ? `<span class="due-date task-card__docs" role="img" aria-label="${esc(t('tasks.documentsCount', { count: task.document_count }))}"><i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i></span>` : ''}
+            ${task.document_count! > 0 ? `<span class="due-date task-card__docs" role="img" aria-label="${esc(t('tasks.documentsCount', { count: task.document_count }))}"><i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i></span>` : ''}
             ${renderLockedBadge(task)}
             ${renderVisibilityBadge(task.visibility)}
-            ${showCategory && task.category !== FALLBACK_CATEGORY ? `<span class="due-date task-card__category">${esc(catLabel(task.category))}</span>` : ''}
+            ${showCategory && task.category !== FALLBACK_CATEGORY ? `<span class="due-date task-card__category">${esc(catLabel(task.category!))}</span>` : ''}
             ${/* DER NAME BRAUCHT SEINE ROLLE (Review zu #2451): nackt gelesen
                   stand hier ein Personenname in einer Zeile, in der sonst die
                   Zustaende der Aufgabe stehen - er las sich als die
@@ -395,7 +405,7 @@ export function renderTaskCard(task, opts = {}) {
 }
 
 /** Der Knopf am Gruppenkopf, der die Gruppe zur automatischen Reihenfolge zurueckbringt. */
-export function taskResetButtonHtml(id, label) {
+export function taskResetButtonHtml(id: string | number, label: string) {
   return `
         <button type="button" class="list-group__reset" data-group-reset="${esc(id)}"
                 aria-label="${esc(t('tasks.resetOrderAria', { group: label }))}">
@@ -404,13 +414,13 @@ export function taskResetButtonHtml(id, label) {
 }
 
 /** „Suche zuruecksetzen" im Leerzustand einer leeren Suche (Liste und Brett). */
-export function wireTaskSearchReset(container, listEl) {
+export function wireTaskSearchReset(container: HTMLElement, listEl: HTMLElement) {
   listEl.querySelector('[data-tasks-reset-search]')?.addEventListener('click', () => {
     state.searchQuery = '';
-    const input = container.querySelector('#tasks-search');
+    const input = container.querySelector<HTMLInputElement>('#tasks-search');
     if (input) input.value = '';
     container.querySelector('[data-page-search-clear]')?.setAttribute('hidden', '');
-    taskHooks.renderTaskList(container);
+    taskHooks.renderTaskList!(container);
     input?.focus();
   });
 }
@@ -450,11 +460,11 @@ const ROW_TAG_BADGES_VISIBLE = 1;
  * Etikett kommt aus einer fremden Liste und ist in der Sprache geschrieben, in
  * der der Nutzer es dort angelegt hat.
  */
-export function renderTagBadges(tags, limit = TAG_BADGES_VISIBLE, priority = null) {
+export function renderTagBadges(tags: string[] | null | undefined, limit: number = TAG_BADGES_VISIBLE, priority: string | null = null) {
   if (!tags?.length) return '';
   const eigenes = priority && priority !== 'none' ? PRIORITY_LABELS()[priority] : null;
   if (eigenes) {
-    const norm = (s) => String(s).trim().toLocaleLowerCase();
+    const norm = (s: string) => String(s).trim().toLocaleLowerCase();
     tags = tags.filter((tag) => norm(tag) !== norm(eigenes));
     if (!tags.length) return '';
   }
@@ -481,13 +491,13 @@ export function renderTagBadges(tags, limit = TAG_BADGES_VISIBLE, priority = nul
  * unterhalb des Containers: beim Bubbling käme er zuerst dran und hätte den
  * Dialog längst geöffnet, bevor ein stopPropagation hier noch etwas ausrichtet.
  */
-export function wireTagBadgeFilter(container) {
+export function wireTagBadgeFilter(container: HTMLElement) {
   container.addEventListener('click', async (e) => {
-    const chip = e.target.closest('[data-tag-filter]');
+    const chip = (e.target as HTMLElement).closest<HTMLElement>('[data-tag-filter]');
     if (!chip || !container.contains(chip)) return;
     e.preventDefault();
     e.stopPropagation();
-    await toggleTagFilter(chip.dataset.tagFilter, container);
+    await toggleTagFilter(chip.dataset.tagFilter!, container);
   }, true);
 
   // Gruppenkopf auf- und zuklappen (#812).
@@ -501,26 +511,26 @@ export function wireTagBadgeFilter(container) {
   // Kopf: das Neuzeichnen ersetzt den Knopf, und ohne Rueckgabe landete er auf
   // <body>.
   container.addEventListener('click', async (e) => {
-    const toggle = e.target.closest('[data-group-toggle]');
+    const toggle = (e.target as HTMLElement).closest<HTMLElement>('[data-group-toggle]');
     if (!toggle || !container.contains(toggle)) return;
     if (toggle.dataset.moving) return;
-    const id = toggle.dataset.groupToggle;
+    const id = toggle.dataset.groupToggle!;
     const collapsing = !isGroupCollapsed(state.groupMode, id);
     const hadFocus = document.activeElement === toggle;
     if (collapsing) {
       toggle.dataset.moving = '1';
       toggle.setAttribute('aria-expanded', 'false');
       toggle.querySelector('.list-group__chevron')?.classList.add('list-group__chevron--collapsed');
-      await collapseOut(toggle.closest('.list-group')?.querySelector('.row-carrier'));
+      await collapseOut(toggle.closest('.list-group')?.querySelector('.row-carrier')!);
     }
     toggleGroup(state.groupMode, id);
-    taskHooks.renderTaskList(container);
-    const fresh = [...container.querySelectorAll('[data-group-toggle]')]
+    taskHooks.renderTaskList!(container);
+    const fresh = [...container.querySelectorAll<HTMLElement>('[data-group-toggle]')]
       .find((btn) => btn.dataset.groupToggle === id);
     if (!fresh) return;
     if (hadFocus) fresh.focus();
     if (!collapsing) {
-      const chevron = fresh.querySelector('.list-group__chevron');
+      const chevron = fresh.querySelector<HTMLElement>('.list-group__chevron');
       if (chevron) {
         // Vom zugeklappten Winkel aus starten, damit die Transition etwas hat,
         // wovon sie ausgeht - das Neuzeichnen setzt ihn sonst ohne Uebergang.
@@ -584,14 +594,14 @@ export function wireTagBadgeFilter(container) {
  */
 export const DOER_PANEL_PREFIX = 'task-doer-';
 
-export function doerPanelTaskId(el) {
-  const panel = el.closest?.('.popover-menu');
+export function doerPanelTaskId(el: Element | null) {
+  const panel = el!.closest?.('.popover-menu');
   if (!panel?.id?.startsWith(DOER_PANEL_PREFIX)) return null;
   const id = Number(panel.id.slice(DOER_PANEL_PREFIX.length));
   return Number.isInteger(id) ? id : null;
 }
 
-export function renderDoerPicker(task, isDone, archived) {
+export function renderDoerPicker(task: Task, isDone: boolean, archived: boolean) {
   if (isDone || archived) return '';
   // AM TABLETT IST DIESE AUSWAHL DER EINE ERLAUBTE SCHREIBWEG (#1209), fuer
   // einen MENSCHEN mit `tasks: read` ist sie eine reine Handlung und faellt weg

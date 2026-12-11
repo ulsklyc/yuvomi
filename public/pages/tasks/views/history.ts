@@ -38,16 +38,16 @@ import { mdRowIds, syncHistoryPane } from '../pane-sync.ts';
  * westlich von UTC unter dem Tag danach - dieselbe Falle, gegen die
  * `toLocalDateKey()` in der ganzen App steht.
  */
-function groupHistoryByDay(entries) {
-  const groups = [];
-  const index = new Map();
+function groupHistoryByDay(entries: any[]) {
+  const groups: Array<{ day: string; entries: any[] }> = [];
+  const index = new Map<string, { day: string; entries: any[] }>();
   for (const entry of entries) {
     const day = zonedDateKey(entry.completed_at);
     if (!index.has(day)) {
       index.set(day, { day, entries: [] });
-      groups.push(index.get(day));
+      groups.push(index.get(day)!);
     }
-    index.get(day).entries.push(entry);
+    index.get(day)!.entries.push(entry);
   }
   return groups;
 }
@@ -58,7 +58,7 @@ function groupHistoryByDay(entries) {
  * einen auf dem Telefon gesetzten Haken uebernommen und weiss nicht, von wem
  * (#1836) - "Nicht mehr im Haushalt" waere fuer den zweiten Fall falsch.
  */
-function historyPersonLabel(entry) {
+function historyPersonLabel(entry: any): string {
   if (entry.person_name) return entry.person_name;
   return entry.source === 'caldav' ? t('tasks.historyViaSync') : t('tasks.historyUnknownMember');
 }
@@ -73,7 +73,7 @@ function historyPersonLabel(entry) {
  * aufgeraeumt" liest sich sonst wie Leas eigener Eintrag, obwohl Mama ihn
  * gesetzt hat.
  */
-export function renderHistoryEntry(entry) {
+export function renderHistoryEntry(entry: any) {
   const name = historyPersonLabel(entry);
   const tickedBy = entry.done_by_user_id && entry.done_by_user_id !== entry.user_id
     ? (entry.user_name || t('tasks.historyUnknownMember'))
@@ -134,13 +134,13 @@ function renderHistoryPeople() {
 }
 
 /** Die Personen-Chips verdrahten - beide Zweige von renderHistory zeigen sie. */
-function wireHistoryPeople(root, container) {
-  const people = root.querySelector('.history-people');
+function wireHistoryPeople(root: HTMLElement, container: HTMLElement) {
+  const people = root.querySelector<HTMLElement>('.history-people');
   // Die Reihe scrollt, sobald sie nicht passt - in der Listenbahn neben dem
   // Detail (#1550, 420-520px) schon mit vier Mitgliedern. Ohne Anriss saehe
   // sie dort vollstaendig aus (DESIGN.md, Scroll-Affordanz).
   wireScrollFade(people);
-  root.querySelectorAll('[data-filter="history-user"]').forEach((btn) => {
+  root.querySelectorAll<HTMLElement>('[data-filter="history-user"]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const raw = btn.dataset.value;
       state.history.userId = raw === '' ? null : Number(raw);
@@ -149,8 +149,8 @@ function wireHistoryPeople(root, container) {
   });
 }
 
-function renderHistory(container, { afterWrite = false, quiet = false } = {}) {
-  const listEl = container.querySelector('#task-list');
+function renderHistory(container: HTMLElement, { afterWrite = false, quiet = false }: { afterWrite?: boolean; quiet?: boolean } = {}) {
+  const listEl = container.querySelector<HTMLElement>('#task-list');
   if (!listEl) return;
   // Die Reihenfolge VOR dem Neuzeichnen - fuer das Weiterruecken der Spalte,
   // wie in der Liste (syncHistoryPane).
@@ -214,15 +214,15 @@ function renderHistory(container, { afterWrite = false, quiet = false } = {}) {
   stagger(listEl.querySelectorAll('.history-row'), { host: listEl });
 
   wireHistoryPeople(listEl, container);
-  listEl.querySelector('#history-more')?.addEventListener('click', (e) => {
+  listEl.querySelector<HTMLElement>('#history-more')?.addEventListener('click', (e) => {
     // Kein Zuruecksetzen noetig und keins moeglich: `loadHistory` faengt seinen
     // Fehler selbst ab und wirft nie, und danach baut `renderHistory` die
     // Flaeche samt diesem Knopf neu auf - der Spinner geht mit ihm.
-    btnLoading(e.currentTarget);
+    btnLoading(e.currentTarget as HTMLButtonElement);
     loadHistory(container, { append: true });
   });
-  listEl.querySelectorAll('[data-history-task]').forEach((row) => {
-    row.addEventListener('click', () => openHistoryEntry(row.dataset.historyTask, row, container));
+  listEl.querySelectorAll<HTMLElement>('[data-history-task]').forEach((row) => {
+    row.addEventListener('click', () => openHistoryEntry(row.dataset.historyTask!, row, container));
   });
   syncHistoryPane(listEl, orderBefore, { afterWrite, quiet });
 }
@@ -236,9 +236,9 @@ function renderHistory(container, { afterWrite = false, quiet = false } = {}) {
  * Bis dahin oeffnete der Verlauf das Blatt auf jeder Breite selbst, und neben
  * der 720px-Bahn blieb die rechte Haelfte leer.
  */
-export function openHistoryEntry(id, trigger, container) {
+export function openHistoryEntry(id: number | string, trigger: HTMLElement | null, container: HTMLElement) {
   if (taskState.taskMd) taskState.taskMd.open(id, trigger);
-  else taskHooks.openTaskSheet(id, container);
+  else taskHooks.openTaskSheet!(id, container);
 }
 
 /**
@@ -249,7 +249,7 @@ export function openHistoryEntry(id, trigger, container) {
  * die Spalte zieht dann nach (syncHistoryPane); `quiet`: die Aenderung kam
  * aus der Spalte selbst, sie zeigt sie schon.
  */
-export async function loadHistory(container, { append = false, afterWrite = false, quiet = false, beforeRender = null } = {}) {
+export async function loadHistory(container: HTMLElement, { append = false, afterWrite = false, quiet = false, beforeRender = null }: { append?: boolean; afterWrite?: boolean; quiet?: boolean; beforeRender?: (() => boolean) | null } = {}) {
   // Ein zweiter Aufruf, waehrend einer laeuft, WARTET auf den ersten und faehrt
   // dann selbst - er wird nicht verworfen. Ein blosses `return` hier hatte den
   // Klick auf ein Personen-Chip stillschweigend geschluckt: `userId` war schon
@@ -259,7 +259,7 @@ export async function loadHistory(container, { append = false, afterWrite = fals
     // eslint-disable-next-line no-await-in-loop
     await state.history.loading;
   }
-  let release;
+  let release!: (value?: unknown) => void;
   state.history.loading = new Promise((r) => { release = r; });
   const params = new URLSearchParams({ limit: '50' });
   if (state.history.userId !== null) params.set('user_id', String(state.history.userId));

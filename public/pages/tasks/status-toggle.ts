@@ -24,7 +24,7 @@ import { reloadWithRowMotion } from './row-motion.ts';
  *        erledigten Serie `next_due_date` (#1603) - wer abhakt, reicht sie an
  *        die Quittung weiter (`seriesDoneText`).
  */
-export async function toggleTaskStatus(id, currentStatus, doneByUserId = null) {
+export async function toggleTaskStatus(id: number | string, currentStatus: string, doneByUserId: number | null = null) {
   const next = currentStatus === 'done' ? 'open' : 'done';
   return api.patch(`/tasks/${id}/status`, doneByUserId == null
     ? { status: next }
@@ -63,7 +63,7 @@ export async function toggleTaskStatus(id, currentStatus, doneByUserId = null) {
  * @param {string} nextStatus der Status NACH dem Wechsel
  * @param {object|Promise<object>} answer die Antwort von `toggleTaskStatus` oder die laufende Anfrage
  */
-export function acknowledgeStatusToggle(container, taskId, nextStatus, answer, before = null) {
+export function acknowledgeStatusToggle(container: HTMLElement | null, taskId: number | string, nextStatus: string, answer: any, before: any = null) {
   const pending = typeof answer?.then === 'function' ? answer : null;
   const response = pending ? null : answer;
   // DIE QUITTUNG NENNT DIE AUFGABE AUCH NACH DEM AUSTRITT (Critique R23, N1).
@@ -108,7 +108,7 @@ export function acknowledgeStatusToggle(container, taskId, nextStatus, answer, b
     },
   });
   if (pending && nextStatus === 'done') {
-    pending.then((res) => {
+    pending.then((res: any) => {
       const text = seriesDoneText(res, { title: snap?.title });
       if (text) receipt?.update?.(text);
     }, () => {});
@@ -120,7 +120,7 @@ export function acknowledgeStatusToggle(container, taskId, nextStatus, answer, b
  * Titel und die offenen Teilaufgaben, die man sehen darf.
  * @returns {{ title: string, recurring: boolean, foreignSeries: boolean, openSubtaskIds: number[] } | null}
  */
-export function taskSnapshot(taskId) {
+export function taskSnapshot(taskId: number | string) {
   const task = state.tasks.find((x) => String(x.id) === String(taskId));
   if (!task) return null;
   const subs = Array.isArray(task.subtasks) ? task.subtasks : [];
@@ -139,7 +139,7 @@ export function taskSnapshot(taskId) {
  * ersten, D18). Ohne Titel (weder vorher gemerkt noch im Zustand) bleibt der
  * alte Satz.
  */
-function statusToggleSentence(taskId, nextStatus, knownTitle = null) {
+function statusToggleSentence(taskId: number | string, nextStatus: string, knownTitle: string | null | undefined = null) {
   const title = knownTitle ?? state.tasks.find((x) => String(x.id) === String(taskId))?.title;
   if (title) return t(nextStatus === 'done' ? 'tasks.checkedDoneNamed' : 'tasks.checkedOpenNamed', { title });
   return t(nextStatus === 'done' ? 'tasks.swipedDoneToast' : 'tasks.swipedOpenToast');
@@ -154,7 +154,7 @@ function statusToggleSentence(taskId, nextStatus, knownTitle = null) {
  * @param {number|string} taskId
  * @param {string} nextStatus der Status, der geschrieben werden sollte
  */
-export function toggleFailedSentence(err, taskId, nextStatus) {
+export function toggleFailedSentence(err: unknown, taskId: number | string, nextStatus: string) {
   const title = state.tasks.find((x) => String(x.id) === String(taskId))?.title;
   if (!title) return errorSentence(err);
   return errorSentence(err, nextStatus === 'done' ? 'common.errorCheckRolledBack' : 'common.errorUncheckRolledBack', { name: title });
@@ -178,7 +178,7 @@ export function toggleFailedSentence(err, taskId, nextStatus) {
  * Rueckweg fuenf Sekunden lang daneben zu legen ist dasselbe falsche Angebot,
  * nur fluechtiger.
  */
-export async function completeTaskFor(container, taskId, userId) {
+export async function completeTaskFor(container: HTMLElement | null, taskId: number | string, userId: number) {
   // AM DISPLAY AUS `displayPeople`, SONST AUS `state.users`. Beide Listen
   // tragen den Namen, aber nur die erste ist die, aus der die Wahl kam - und
   // sie ist die einzige, die das Tablett sicher hat: `/tasks/meta/options`

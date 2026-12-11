@@ -15,6 +15,7 @@ import { isSoloHousehold, hidesPrivacyControls } from '/utils/household.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.js';
 import { state } from '../state.ts';
+import type { Task, TaskUser } from '../types.ts';
 import { catLabel } from '../common.ts';
 import { syncTargetFieldHtml } from './sync-target.ts';
 import { renderReminderSection } from './reminder.ts';
@@ -50,13 +51,13 @@ export function taskAdvancedTopics({ privacy = true, recurrence = false, rotatio
   }
 }
 
-export function renderModalContent({ task = null, users = [], reminder = null } = {}) {
+export function renderModalContent({ task = null, users = [], reminder = null }: { task?: Task | null; users?: TaskUser[]; reminder?: any } = {}) {
   const isEdit = !!task;
 
   const selectedIds = task?.assigned_users?.map((u) => u.id) ?? (task?.assigned_to ? [task.assigned_to] : []);
   // Wen der Zustaendigen-Picker anbietet: die Mitglieder und wer schon an der
   // Aufgabe steht. Versteckt wird er nur, wenn darin wirklich eine Person steht.
-  const assigneePeople = withChosenPeople(users, task?.assigned_users);
+  const assigneePeople = withChosenPeople(users, task?.assigned_users as any) as any;
   const visibility = isEdit ? (task?.visibility || 'all') : (state.defaultVisibility || 'all');
   const locked = isEdit ? !!task?.locked : (state.defaultLocked === true);
 
@@ -72,7 +73,7 @@ export function renderModalContent({ task = null, users = [], reminder = null } 
   // Punkte neuer Aufgaben mit dem Haushalt-Standard vorbelegen (#578).
   const prefillPoints = !isEdit && state.defaultPoints > 0 ? state.defaultPoints : 0;
   const pointsValue = isEdit
-    ? (Number(task?.points) > 0 ? Number(task.points) : '')
+    ? (Number(task?.points) > 0 ? Number(task!.points) : '')
     : (prefillPoints || '');
 
   /* WAS IN DER SEKTION STEHT, NENNT IHRE ZUSAMMENFASSUNG - dann muss sie nicht
@@ -109,10 +110,10 @@ export function renderModalContent({ task = null, users = [], reminder = null } 
   // Prioritaet und Kategorie stehen nicht mehr in der Zusammenfassung: sie
   // stehen offen im Hauptteil (A3 P1-2, siehe unten).
   const advancedSummary = [];
-  if (isEdit && task.start_date) advancedSummary.push(dateText(task.start_date));
-  const summaryPoints = isEdit ? Number(task.points) : prefillPoints;
+  if (isEdit && task!.start_date) advancedSummary.push(dateText(task!.start_date));
+  const summaryPoints = isEdit ? Number(task!.points) : prefillPoints;
   if (summaryPoints > 0) advancedSummary.push(t('tasks.pointsSummary', { count: summaryPoints }));
-  if (isEdit && task.tags?.length) advancedSummary.push(task.tags.join(', '));
+  if (isEdit && task!.tags?.length) advancedSummary.push(task!.tags.join(', '));
   // Der Schwanz hinter dem Aufklapper ist eingezogen (Critique 2026-08-31):
   // Status, Sync-Ziel, Sichtbarkeit, Sperre und Anhaenge standen als offene
   // Feldgruppen NACH der Sektion - dieselbe Sorte Sekundaerfeld, nur an der
@@ -120,11 +121,11 @@ export function renderModalContent({ task = null, users = [], reminder = null } 
   // Zusammenfassung, wie bei allen anderen. (Sync-Ziel fehlt in der Summary:
   // sein Anzeigename kommt asynchron aus /tasks/sync-targets.)
   if (statusValue !== STATUSES()[0].value) {
-    advancedSummary.push(STATUSES().find((s) => s.value === statusValue).label);
+    advancedSummary.push(STATUSES().find((s) => s.value === statusValue)!.label);
   }
   if (!hidesPrivacyControls('tasks') && visibility !== 'all') advancedSummary.push(t(`common.visibility.${visibility}`));
   if (!hidesPrivacyControls('tasks') && locked) advancedSummary.push(t('tasks.lockedBadge'));
-  if (task?.documents?.length) advancedSummary.push(task.documents.map((d) => d.name).join(', '));
+  if (task?.documents?.length) advancedSummary.push(task!.documents.map((d: any) => d.name).join(', '));
 
   const advancedLabel = advancedSummary.length
     ? `${t('modal.moreDetails')} · ${advancedSummary.join(' · ')}`
@@ -279,7 +280,7 @@ ${syncTargetFieldHtml(task)}
       </div>
 
       ${renderDocumentAttachField({
-        attachments: (task?.documents ?? []).map((doc) => ({ document_id: doc.id, name: doc.name, mime_type: doc.mime_type })),
+        attachments: (task?.documents ?? []).map((doc: any) => ({ document_id: doc.id, name: doc.name, mime_type: doc.mime_type })),
         label: t('tasks.documentsLabel'),
       })}
 ${countdownTucked ? `<div class="task-form__tucked">${countdownHtml}</div>` : ''}
@@ -383,7 +384,7 @@ ${reminderTucked ? `<div class="task-form__tucked">${reminderHtml}</div>` : ''}`
       <div class="modal-panel__footer modal-panel__footer--plain">
         ${isEdit ? `
           <button type="button" class="btn btn--danger-outline" data-action="delete-task"
-                  data-id="${task.id}">
+                  data-id="${task!.id}">
             <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
           </button>` : ''}
         <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>

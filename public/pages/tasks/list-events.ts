@@ -19,7 +19,23 @@ import { handleRenameSubtask, handleDeleteSubtask } from './dialogs/task-save.ts
 import { toggleTaskSelection } from './bulk.ts';
 import { openTaskView, openTaskSheet } from './master-detail.ts';
 
-export function wireSwipeGestures(container) {
+/** Eine Seite der Wischgeste, wie `wireSwipeRows` sie aufruft. */
+interface SwipeSide {
+  reveal: string;
+  flyOut?: boolean;
+  run: (row: HTMLElement) => Promise<void>;
+}
+
+/** Die beiden Seiten der Wischgeste (der Vertrag von `wireSwipeRows`). */
+interface SwipeOptions {
+  card: string;
+  ignore: string;
+  sidesSwapped: boolean;
+  leading: SwipeSide | null;
+  trailing: SwipeSide | null;
+}
+
+export function wireSwipeGestures(container: HTMLElement) {
   const listEl = container.querySelector('#task-list');
   if (!listEl) return;
 
@@ -29,7 +45,7 @@ export function wireSwipeGestures(container) {
   // liesse, und ein Zaehler auf dem Aufruf beantwortet nur, DASS verdrahtet
   // wurde, nicht WELCHE Seite. Genau der Unterschied ist hier die Regel: am
   // Display faellt die Schreib-Seite weg und die Lese-Seite bleibt.
-  const optionen = {
+  const optionen: SwipeOptions = {
     card: '.task-card',
     // Der Zug am Griff ist Umsortieren, kein Wisch.
     ignore: '.list-row__drag',
@@ -62,18 +78,18 @@ export function wireSwipeGestures(container) {
     leading: (actingAsDisplay() || readOnly()) ? null : {
       reveal: '.swipe-reveal--done',
       flyOut: true,
-      run: async (row) => {
-        const taskId = row.dataset.swipeId;
-        const capturedStatus = row.dataset.swipeStatus;
+      run: async (row: HTMLElement) => {
+        const taskId = row.dataset.swipeId!;
+        const capturedStatus = row.dataset.swipeStatus!;
         const nextStatus = capturedStatus === 'done' ? 'open' : 'done';
         // Die Karte ist hinausgeflogen, und `resetCard(false)` hat sie eben
         // ohne Uebergang zurueckgesetzt: unsichtbar halten, bis die Liste neu
         // steht - sonst blitzt sie fuer den Roundtrip wieder auf, und der
         // Austritt klappte eine Zeile zusammen, die gerade zurueckkam. Das
         // Neuzeichnen (auch im Fehlerfall) bringt eine frische Karte.
-        const card = row.querySelector('.task-card');
+        const card = row.querySelector<HTMLElement>('.task-card');
         if (card) card.style.visibility = 'hidden';
-        const before = taskSnapshot(taskId);
+        const before: any = taskSnapshot(taskId);
         // Die Quittung steht mit dem Wisch, nicht nach dem Roundtrip (R24).
         const pending = toggleTaskStatus(taskId, capturedStatus);
         acknowledgeStatusToggle(container, taskId, nextStatus, pending, before);
@@ -90,8 +106,8 @@ export function wireSwipeGestures(container) {
     // eine positive führt. Die Zeile bleibt, also federt die Karte zurueck.
     trailing: {
       reveal: '.swipe-reveal--edit',
-      run: async (row) => {
-        const taskId = row.dataset.swipeId;
+      run: async (row: HTMLElement) => {
+        const taskId = row.dataset.swipeId!;
         // In der Spaltenform ist „Ansehen" das Auswaehlen - das Detail steht
         // daneben, ein Sheet darueber verdeckte es.
         if (taskState.taskMd?.isSplit()) { taskState.taskMd.select(taskId); return; }
@@ -119,7 +135,7 @@ export function wireSwipeGestures(container) {
     optionen.trailing = null;
     return optionen;
   }
-  wireSwipeRows(listEl, optionen);
+  wireSwipeRows(listEl, optionen as unknown as Parameters<typeof wireSwipeRows>[1]);
   return optionen;
 }
 
@@ -144,8 +160,8 @@ export function wireSwipeGestures(container) {
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP = 10;
 
-function doerPanelOf(card) {
-  return card?.querySelector?.(`.popover-menu[id^="${DOER_PANEL_PREFIX}"]`) ?? null;
+function doerPanelOf(card: HTMLElement | null): HTMLElement | null {
+  return card?.querySelector?.<HTMLElement>(`.popover-menu[id^="${DOER_PANEL_PREFIX}"]`) ?? null;
 }
 
 /**
@@ -154,24 +170,34 @@ function doerPanelOf(card) {
  * der Seitenleiste neben der Liste. Die Menue-Taste liefert keinen Zeiger
  * (0/0) - dann steht es unter dem Zeilenanfang, wo der Fokusring ist.
  */
-function doerMenuPoint(card, e) {
+function doerMenuPoint(card: HTMLElement | null, e: MouseEvent): { x: number; y: number } | null {
   if (e && (e.clientX || e.clientY)) return { x: e.clientX, y: e.clientY };
   const rect = card?.getBoundingClientRect?.();
   return rect ? { x: rect.left + 12, y: rect.bottom } : null;
 }
 
-function openDoerMenu(card, point) {
-  return showPopoverMenuAt(doerPanelOf(card), point);
+function openDoerMenu(card: HTMLElement | null, point: { x: number; y: number } | null) {
+  return showPopoverMenuAt(doerPanelOf(card)!, point!);
 }
 
-export function wireDoerContextMenu(listEl) {
-  let press = null;
+/** Ein laufender Druck auf eine Zeile (Long-Press bzw. Rechtsklick). */
+interface PressState {
+  card: HTMLElement | null;
+  x: number;
+  y: number;
+  armed: boolean;
+  primary: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
+export function wireDoerContextMenu(listEl: HTMLElement) {
+  let press: PressState | null = null;
   let swallowClick = false;
   const clear = () => {
     if (press?.timer) clearTimeout(press.timer);
     press = null;
   };
-  const openAfterRelease = (card, primary, point) => {
+  const openAfterRelease = (card: HTMLElement | null, primary: boolean, point: { x: number; y: number }) => {
     // Der Klick, der dem Loslassen folgt, gehoert zum Druck und nicht zur
     // Zeile - sonst hakte er ab oder oeffnete das Detail. Nur fuer die
     // Primaertaste: ein Rechtsklick erzeugt keinen `click`, und ein stehen
@@ -188,9 +214,9 @@ export function wireDoerContextMenu(listEl) {
     if (state.bulkSelectMode) return;
     // Der Griff der Handordnung gehoert dem Umsortieren: ein Halten daran ohne
     // Bewegung oeffnete sonst beim Loslassen die Personenauswahl.
-    if (e.target.closest?.('.list-row__drag')) return;
-    const card = e.target.closest?.('.task-card');
-    if (!doerPanelOf(card) || e.target.closest('.popover-menu')) return;
+    if ((e.target as HTMLElement).closest?.('.list-row__drag')) return;
+    const card = (e.target as HTMLElement).closest?.('.task-card') as HTMLElement | null;
+    if (!doerPanelOf(card) || (e.target as HTMLElement).closest('.popover-menu')) return;
     const primary = e.pointerType !== 'mouse' || e.button === 0;
     press = { card, x: e.clientX, y: e.clientY, armed: false, primary, timer: null };
     // Die Maus hat ihr Kontextmenue (Rechtsklick) - ein Halten mit der
@@ -219,7 +245,7 @@ export function wireDoerContextMenu(listEl) {
   });
   listEl.addEventListener('contextmenu', (e) => {
     if (state.bulkSelectMode) return;
-    const card = e.target.closest?.('.task-card');
+    const card = (e.target as HTMLElement).closest?.('.task-card') as HTMLElement | null;
     if (!doerPanelOf(card)) return;
     e.preventDefault();
     // Waehrend eines Drucks (macOS-Rechtsklick, Android-Long-Press) erst nach
@@ -240,8 +266,8 @@ export function wireDoerContextMenu(listEl) {
   }, { capture: true });
 }
 
-export function wireTaskList(container) {
-  const listEl = container.querySelector('#task-list');
+export function wireTaskList(container: HTMLElement) {
+  const listEl = container.querySelector<HTMLElement>('#task-list');
   if (!listEl) return;
 
   // Positionierung, Light-Dismiss und Pfeiltasten der Personenauswahl kommen
@@ -252,20 +278,20 @@ export function wireTaskList(container) {
   wireDoerContextMenu(listEl);
 
   listEl.addEventListener('click', async (e) => {
-    const target = e.target.closest('[data-action]');
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
     if (!target) {
       // IM AUSWAHLMODUS IST DIE GANZE ZEILE DAS ZIEL (R20, Re-Critique
       // 2026-10-17 A1 P2-5). Nur Kreis und Titel waehlten aus; ein Tipp auf
       // die Metazeile oder die Avatare darunter tat nichts - eine tote Flaeche
       // mitten in einer Zeile, die gerade als Ganzes waehlbar sein soll.
       if (state.bulkSelectMode && !readOnly()) {
-        const circle = e.target.closest('.task-card__main')?.querySelector('[data-action="toggle-select"]');
+        const circle = (e.target as HTMLElement).closest('.task-card__main')?.querySelector<HTMLElement>('[data-action="toggle-select"]');
         if (circle) toggleTaskSelection(circle, container);
       }
       return;
     }
-    const action = target.dataset.action;
-    const id     = target.dataset.id;
+    const action = target.dataset.action!;
+    const id     = target.dataset.id!;
 
     // Der eine Riegel fuer alle Zeilen-Aktionen (siehe READ_SAFE_ACTIONS).
     // Ausgeblendet ist nicht dasselbe wie unerreichbar: ein Knopf, den es im
@@ -282,13 +308,13 @@ export function wireTaskList(container) {
     // Im Auswahlmodus waehlt auch der Titel aus, statt zu oeffnen - die ganze
     // Zeile ist dann Auswahlflaeche, wie in Apples Erinnerungen.
     if (action === 'open-task' && state.bulkSelectMode) {
-      const circle = target.closest('.task-card')?.querySelector('[data-action="toggle-select"]');
+      const circle = target.closest('.task-card')?.querySelector<HTMLElement>('[data-action="toggle-select"]');
       if (circle) toggleTaskSelection(circle, container);
       return;
     }
 
     if (action === 'toggle-status') {
-      const status = target.dataset.status;
+      const status = target.dataset.status!;
       const nextStatus = status === 'done' ? 'open' : 'done';
       // Eine fremde Serie hakt die andere App ab (#2506): kein Haken, der beim
       // Neuladen zurueckspringt, sondern gleich der Satz, wo es geht.
@@ -312,7 +338,7 @@ export function wireTaskList(container) {
       // Die Haltezeit laeuft ab dem Tipp, neben dem Roundtrip - ein langsames
       // Netz verlaengert sie nicht noch einmal (EXIT_HOLD_MS).
       const holdUntil = performance.now() + EXIT_HOLD_MS;
-      const before = taskSnapshot(id);
+      const before: any = taskSnapshot(id);
       // Derselbe Rückweg wie beim Wischen - und dieselbe Quittung, mit dem
       // Tipp (R24): sie wartet weder auf den Server noch auf den Austritt.
       const pending = toggleTaskStatus(id, status);
@@ -377,10 +403,10 @@ export function wireTaskList(container) {
     // weiter den Weg unter der Schwelle.
     if (action === 'open-task') {
       if (taskState.taskMd) taskState.taskMd.open(id, target);
-      else await openTaskSheet(id, container);
+      else await openTaskSheet(id!, container);
     }
 
-    if (action === 'edit-task') await openTaskSheet(id, container);
+    if (action === 'edit-task') await openTaskSheet(id!, container);
 
     if (action === 'archive-task' || action === 'unarchive-task') {
       const archive = action === 'archive-task';
@@ -402,23 +428,23 @@ export function wireTaskList(container) {
     if (action === 'add-subtask') {
       const parentId = String(target.dataset.parent);
       const paneComposer = taskState.taskMd?.isSplit() && String(taskState.taskMd.selectedId()) === parentId
-        ? container.querySelector('.detail-subtask--add')
+        ? container.querySelector<HTMLElement>('.detail-subtask--add')
         : null;
       if (paneComposer) {
         paneComposer.click();
       } else {
-        taskState.composeSubtaskFor = parentId;
+        taskState.composeSubtaskFor = parentId as any;
         if (taskState.taskMd) taskState.taskMd.open(parentId, target);
         else await openTaskSheet(parentId, container);
       }
     }
 
     if (action === 'rename-subtask') {
-      await handleRenameSubtask(id, target.dataset.title, container);
+      await handleRenameSubtask(id, target.dataset.title!, container);
     }
 
     if (action === 'delete-subtask') {
-      handleDeleteSubtask(id, target.dataset.title, container);
+      handleDeleteSubtask(id, target.dataset.title!, container);
     }
   });
 }

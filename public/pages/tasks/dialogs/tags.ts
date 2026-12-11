@@ -22,11 +22,11 @@ import { renderFilters } from '../views/filters.ts';
  * Nach jeder Änderung wandert die frische Liste direkt in den State - der
  * Server liefert sie in derselben Antwort mit, ein Nachladen entfällt.
  */
-export function openTagManager(container) {
+export function openTagManager(container: HTMLElement) {
   if (readOnly()) return;
-  let manager = null;
-  const onChanged = async (e) => {
-    state.allTags = e.detail?.tags ?? state.allTags;
+  let manager: HTMLElement | null = null;
+  const onChanged = async (e: Event) => {
+    state.allTags = (e as CustomEvent).detail?.tags ?? state.allTags;
     // Ein Tag, der gerade umbenannt oder gelöscht wurde, kann noch im Filter
     // stehen. Bliebe er dort, filterte die Liste auf einen Namen, den es nicht
     // mehr gibt, und zeigte dauerhaft nichts an.
@@ -41,7 +41,7 @@ export function openTagManager(container) {
     size: 'lg',
     onSave: (panel) => {
       manager = panel.querySelector('yuvomi-tag-manager');
-      manager.addEventListener('tag-manager-changed', onChanged);
+      manager!.addEventListener('tag-manager-changed', onChanged);
     },
     onClose: () => manager?.removeEventListener('tag-manager-changed', onChanged),
   });
@@ -54,7 +54,7 @@ export function openTagManager(container) {
  * nicht aus dem Gesamtbestand: einen Tag anzubieten, den keine der markierten
  * Aufgaben trägt, wäre eine Aktion, die garantiert nichts tut.
  */
-export function openBulkTagDialog(taskIds, mode, container) {
+export function openBulkTagDialog(taskIds: number[], mode: string, container: HTMLElement) {
   if (readOnly()) return;
   const selected = state.tasks.filter((task) => taskIds.includes(task.id));
   const pool = mode === 'remove'
@@ -84,9 +84,9 @@ export function openBulkTagDialog(taskIds, mode, container) {
         </div>
       </form>`,
     onSave: (panel) => {
-      const form = panel.querySelector('#bulk-tag-form');
+      const form = panel.querySelector('#bulk-tag-form') as any;
       panel.querySelector('#bulk-tag-input')?.focus();
-      form?.addEventListener('submit', async (e) => {
+      form?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         const tag = form.elements.tag.value.trim();
         if (!tag) return;
@@ -108,7 +108,7 @@ export function openBulkTagDialog(taskIds, mode, container) {
             'success');
           closeModal({ force: true, context: dialog });
           state.selectedTaskIds.clear();
-          taskHooks.updateBulkActionsBar(container);
+          taskHooks.updateBulkActionsBar!(container);
           renderFilters(container);
           await reloadAfterSave(() => loadTasks(container));
           refocusAfterRender();
@@ -124,7 +124,7 @@ export function openBulkTagDialog(taskIds, mode, container) {
 // Kategorie-Verwaltung (#494)
 // --------------------------------------------------------
 
-export function openTaskCategoryManager(container) {
+export function openTaskCategoryManager(container: HTMLElement) {
   if (readOnly()) return;
   // Die Auffrischung haengt am Ereignis, nicht am Schliessen: beim Loeschen
   // raeumt `confirmOverModal` das Modal darunter ab, bevor `api.delete` laeuft
@@ -152,7 +152,7 @@ export function openTaskCategoryManager(container) {
         await loadTasks(container); // die Abfrage hat sich geaendert; laedt und rendert
         return;
       }
-      taskHooks.renderTaskList(container);
+      taskHooks.renderTaskList!(container);
     } catch (err) {
       // NICHT „meldet der Manager selbst": der quittiert nur seine eigene
       // Mutation, und `_notifyChanged()` kommt erst nach deren Erfolg. Was hier
@@ -173,7 +173,7 @@ export function openTaskCategoryManager(container) {
       manager.configure({
         basePath: '/tasks/categories',
         groups: [{ key: '', addLabelKey: 'tasks.addCategory' }],
-        labelResolver: (item) => (item.label_key ? t(item.label_key) : (item.name || item.key)),
+        labelResolver: (item: any) => (item.label_key ? t(item.label_key) : (item.name || item.key)),
         titleKey: 'tasks.manageCategories',
         hintKey: 'category.manageHint',
         deleteDetailKey: 'category.deleteConfirmDetail',

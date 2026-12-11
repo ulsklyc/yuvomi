@@ -9,6 +9,7 @@ import { getSelectedUserIds } from '/components/user-multi-select.js';
 import { resolveReminderPreset, remindAtFromPreset, parseRemindAtAsUtc } from '/utils/reminder-offset.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { reminderAccess } from '../access.ts';
+import type { Task } from '../types.ts';
 
 /**
  * Der Zeitpunkt einer Erinnerung als lesbarer Text in der Anzeigezone.
@@ -18,7 +19,7 @@ import { reminderAccess } from '../access.ts';
  * zeigte in einer gesetzten Haushaltszone die falsche Stunde an. Der Umweg
  * ueber `parseRemindAtAsUtc` macht daraus erst einen Zeitpunkt.
  */
-function reminderWhenText(reminder) {
+function reminderWhenText(reminder: any) {
   if (!reminder?.remind_at) return '';
   const at = parseRemindAtAsUtc(reminder.remind_at);
   if (Number.isNaN(at.getTime())) return '';
@@ -45,7 +46,7 @@ function reminderWhenText(reminder) {
  * Der gespeicherte Zeitpunkt reist im versteckten Feld mit, weil das Speichern
  * ihn braucht - es rechnet fuer diesen Eintrag NICHT, sondern reicht ihn durch.
  */
-export function renderReminderSection(task = null, reminder = null) {
+export function renderReminderSection(task: Task | null = null, reminder: any = null) {
   const access = reminderAccess();
   // GESPERRT WIRD NUR, WO ES ZUSTAND GIBT. `none` hat keinen (das Lesen
   // antwortet mit 403), aber `read` ohne Erinnerung genauso wenig: ein
@@ -166,7 +167,7 @@ export function renderReminderSection(task = null, reminder = null) {
  * @returns {{preset: string, amount: string, unit: string}|null} die neue
  *          Auffuellung, oder null wenn nichts umzustellen ist
  */
-export function afterDueResolution(currentValue, { dueDate = '', dueTime = null, storedRemindAt = null } = {}) {
+export function afterDueResolution(currentValue: string, { dueDate = '', dueTime = null, storedRemindAt = null }: { dueDate?: string; dueTime?: string | null; storedRemindAt?: string | null } = {}) {
   if (currentValue !== 'offset_after_due') return null;
   if (!dueDate || !storedRemindAt) return null;
   const resolved = resolveReminderPreset(
@@ -193,15 +194,15 @@ export function afterDueResolution(currentValue, { dueDate = '', dueTime = null,
  * @returns {string|null} naiv-UTC `remind_at`, oder null bei „keine" bzw. einer
  *          unbrauchbaren Eingabe
  */
-export function reminderRemindAtFromForm(form, { dueDate, dueTime = null } = {}) {
-  const preset = form.querySelector('#reminder-offset')?.value || 'offset_none';
+export function reminderRemindAtFromForm(form: HTMLFormElement, { dueDate, dueTime = null }: { dueDate?: string; dueTime?: string | null } = {}) {
+  const preset = form.querySelector<HTMLSelectElement>('#reminder-offset')?.value || 'offset_none';
   if (preset === 'offset_none') return null;
   return remindAtFromPreset(preset, {
     dueDate,
     dueTime,
-    amount: form.querySelector('#reminder-custom-amount')?.value,
-    unit: form.querySelector('#reminder-custom-unit')?.value || 'days',
-    storedRemindAt: form.querySelector('#reminder-stored-at')?.value || null,
+    amount: form.querySelector<HTMLInputElement>('#reminder-custom-amount')?.value,
+    unit: form.querySelector<HTMLSelectElement>('#reminder-custom-unit')?.value || 'days',
+    storedRemindAt: form.querySelector<HTMLInputElement>('#reminder-stored-at')?.value || null,
   });
 }
 
@@ -216,19 +217,19 @@ export function reminderRemindAtFromForm(form, { dueDate, dueTime = null } = {})
 // - „Nur ich" mit mindestens einer anderen Person als dem Ersteller: die Zugewiesenen sehen den Eintrag
 //   nicht. Die Kombination bleibt erlaubt und die
 //   Zuweisung stehen - Bestandsdaten und API-Clients fuehren sie.
-export function wireVisibilityWarning(panel, selectSel, msName, warnSel, privateWarnSel, creatorId = null, poolMsName = null) {
-  const select = panel.querySelector(selectSel);
-  const warn   = panel.querySelector(warnSel);
+export function wireVisibilityWarning(panel: HTMLElement, selectSel: string, msName: string, warnSel: string, privateWarnSel: string, creatorId: number | null = null, poolMsName: string | null = null) {
+  const select = panel.querySelector<HTMLSelectElement>(selectSel);
+  const warn   = panel.querySelector<HTMLElement>(warnSel);
   if (!select || !warn) return;
-  const privateWarn = privateWarnSel ? panel.querySelector(privateWarnSel) : null;
-  const ms = panel.querySelector(`.user-ms[data-ms-name="${msName}"]`);
+  const privateWarn = privateWarnSel ? panel.querySelector<HTMLElement>(privateWarnSel) : null;
+  const ms = panel.querySelector<HTMLElement>(`.user-ms[data-ms-name="${msName}"]`);
   // #1763: eine Rotation rotiert die naechste Instanz an ein Pool-Mitglied -
   // bliebe die Warnung an den aktuellen Zustaendigen haengen, warnte sie still
   // am Fall vorbei: ein privater Plan, der an jemanden rotiert, der ihn nicht
   // sehen kann, ist der genaue Fehlerfall. Der Pool zaehlt bei der
   // Privat-Warnung mit; die Zuordnungs-Warnung bleibt pro Instanz (sie meint
   // die aktuellen Zustaendigen).
-  const poolMs = poolMsName ? panel.querySelector(`.user-ms[data-ms-name="${poolMsName}"]`) : null;
+  const poolMs = poolMsName ? panel.querySelector<HTMLElement>(`.user-ms[data-ms-name="${poolMsName}"]`) : null;
   const update = () => {
     const ids = getSelectedUserIds(panel, msName).map(Number);
     warn.hidden = !(select.value === 'assignees' && ids.length === 0);
@@ -267,10 +268,10 @@ export function wireVisibilityWarning(panel, selectSel, msName, warnSel, private
  * `input` kommt aus dem inneren Feld beim Tippen. Beide anhoeren, sonst haengt
  * der Schalter je nach Bedienweg (Kalenderblatt vs. Tastatur) hinterher.
  */
-export function wireCountdownGate(panel) {
-  const toggle = panel.querySelector('#task-countdown');
-  const due    = panel.querySelector('#task-due-date');
-  const warn   = panel.querySelector('#task-countdown-warning');
+export function wireCountdownGate(panel: HTMLElement) {
+  const toggle = panel.querySelector<HTMLInputElement>('#task-countdown');
+  const due    = panel.querySelector<HTMLInputElement>('#task-due-date');
+  const warn   = panel.querySelector<HTMLElement>('#task-countdown-warning');
   if (!toggle || !due) return;
   // DIE WARNUNG ANTWORTET AUF EINEN VERSUCH, sie kuendigt keinen an (Critique
   // 2026-09-26): sie stand orange auf jedem frischen Formular, bevor jemand
@@ -310,9 +311,9 @@ export function wireCountdownGate(panel) {
  * Zustand ueberhaupt entsteht. Beide enden in derselben Regel, damit sie nicht
  * auseinanderlaufen koennen.
  */
-export function syncReminderAfterDue(panel) {
-  const offset = panel.querySelector('#reminder-offset');
-  const warn   = panel.querySelector('#reminder-after-due-warning');
+export function syncReminderAfterDue(panel: HTMLElement) {
+  const offset = panel.querySelector<HTMLSelectElement>('#reminder-offset');
+  const warn   = panel.querySelector<HTMLElement>('#reminder-after-due-warning');
   if (!offset) return;
   // EIN GESPERRTER ABSCHNITT WIRD AUCH HIER NICHT ANGEFASST. Das
   // Faelligkeitsdatum gehoert dem Aufgaben-Modul und ist mit `calendar: read`
@@ -323,9 +324,9 @@ export function syncReminderAfterDue(panel) {
   // gesetzt hat, statt die Rechtefrage ein zweites Mal zu stellen.
   if (offset.disabled) return;
   const next = afterDueResolution(offset.value, {
-    dueDate: parseDateInput(panel.querySelector('#task-due-date')?.value || ''),
-    dueTime: parseTimeInput(panel.querySelector('#task-due-time')?.value || '') || null,
-    storedRemindAt: panel.querySelector('#reminder-stored-at')?.value || null,
+    dueDate: parseDateInput(panel.querySelector<HTMLInputElement>('#task-due-date')?.value || ''),
+    dueTime: parseTimeInput(panel.querySelector<HTMLInputElement>('#task-due-time')?.value || '') || null,
+    storedRemindAt: panel.querySelector<HTMLInputElement>('#reminder-stored-at')?.value || null,
   });
   // Nur schreiben, wenn die Auswahl den Eintrag auch fuehrt - sonst faende der
   // Browser ihn nicht und setzte die Auswahl stillschweigend auf den ersten:
@@ -333,9 +334,9 @@ export function syncReminderAfterDue(panel) {
   // Erinnerung.
   if (next && [...offset.options].some((o) => o.value === next.preset)) {
     offset.value = next.preset;
-    const amount = panel.querySelector('#reminder-custom-amount');
-    const unit   = panel.querySelector('#reminder-custom-unit');
-    const custom = panel.querySelector('#reminder-custom-fields');
+    const amount = panel.querySelector<HTMLInputElement>('#reminder-custom-amount');
+    const unit   = panel.querySelector<HTMLSelectElement>('#reminder-custom-unit');
+    const custom = panel.querySelector<HTMLElement>('#reminder-custom-fields');
     if (amount) amount.value = next.amount;
     if (unit) unit.value = next.unit;
     // Ein programmatisch gesetzter Wert loest KEIN `change` aus, der Listener
@@ -351,9 +352,9 @@ export function syncReminderAfterDue(panel) {
  * Grund wie bei `wireCountdownGate`: sonst haengt die Anzeige je nach
  * Bedienweg (Kalenderblatt vs. Tastatur) hinterher.
  */
-export function wireReminderAfterDue(panel) {
+export function wireReminderAfterDue(panel: HTMLElement) {
   for (const sel of ['#task-due-date', '#task-due-time']) {
-    const field = panel.querySelector(sel);
+    const field = panel.querySelector<HTMLElement>(sel);
     if (!field) continue;
     field.addEventListener('change', () => syncReminderAfterDue(panel));
     field.addEventListener('input', () => syncReminderAfterDue(panel));

@@ -5,6 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { state } from '../state.ts';
+import type { Task } from '../types.ts';
 
 // --------------------------------------------------------
 // Sync-Ziel einer neuen Aufgabe (#695)
@@ -24,7 +25,7 @@ import { state } from '../state.ts';
  *   steht dort ein Satz, der sagt, dass sie abgeglichen wird - sonst sieht die
  *   Maske aus, als haette man die Wahl vergessen.
  */
-export function syncTargetFieldHtml(task) {
+export function syncTargetFieldHtml(task: Task | null) {
   if (task?.parent_task_id) return '';
 
   if (task?.external_source === 'caldav') {
@@ -59,8 +60,8 @@ export function syncTargetFieldHtml(task) {
  * wartet. Der persoenliche Standard dagegen wird NICHT nachgetragen: er soll
  * eine neue Aufgabe nicht auf eine Liste richten, die es nicht mehr gibt.
  */
-export async function wireSyncTarget(panel, task) {
-  const select = panel.querySelector('#task-sync-target');
+export async function wireSyncTarget(panel: HTMLElement, task: Task | null) {
+  const select = panel.querySelector<HTMLSelectElement>('#task-sync-target');
   if (!select) return;
 
   let lists = [];

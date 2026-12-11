@@ -9,15 +9,15 @@ import { filteredTasks } from './data.ts';
 export const TASK_DETAIL_PARAM = 'open';
 
 /** Alle Zeilen-IDs in Dokumentreihenfolge (auch verborgene). */
-export function mdRowIds(listEl) {
-  return [...listEl.querySelectorAll('[data-md-id]')].map((row) => row.dataset.mdId);
+export function mdRowIds(listEl: HTMLElement): string[] {
+  return [...listEl.querySelectorAll<HTMLElement>('[data-md-id]')].map((row) => row.dataset.mdId!);
 }
 
 /** Die IDs der Zeilen, die gerade zu sehen sind. */
-export function visibleMdIds(listEl) {
-  return new Set([...listEl.querySelectorAll('[data-md-id]')]
+export function visibleMdIds(listEl: HTMLElement): Set<string> {
+  return new Set([...listEl.querySelectorAll<HTMLElement>('[data-md-id]')]
     .filter((row) => !row.hidden && row.getClientRects().length > 0)
-    .map((row) => row.dataset.mdId));
+    .map((row) => row.dataset.mdId!));
 }
 
 /**
@@ -25,7 +25,7 @@ export function visibleMdIds(listEl) {
  * dann die darueber - wie Mail nach dem Loeschen einer Nachricht. `null`, wenn
  * keine mehr steht (dann Leerzustand).
  */
-export function neighborMdId(order, goneId, visible) {
+export function neighborMdId(order: string[], goneId: string | number, visible: Set<string>): string | null {
   const index = order.indexOf(String(goneId));
   if (index < 0) return null;
   for (let i = index + 1; i < order.length; i += 1) if (visible.has(order[i])) return order[i];
@@ -34,7 +34,7 @@ export function neighborMdId(order, goneId, visible) {
 }
 
 /** Fingerabdruck einer Aufgabe aus der Liste - aendert er sich, ist das Detail alt. */
-export function taskSig(id) {
+export function taskSig(id: string | number): string | null {
   const task = state.tasks.find((x) => String(x.id) === String(id));
   return task ? JSON.stringify(task) : null;
 }
@@ -52,7 +52,7 @@ export function taskSig(id) {
  *   Leerzustand. Die Adresse wird ersetzt, nicht gestapelt - das Weiterruecken
  *   ist keine Navigation, die ein Zurueck verdiente.
  */
-export function syncPaneAfterRender(listEl, orderBefore, { quiet = false } = {}) {
+export function syncPaneAfterRender(listEl: HTMLElement, orderBefore: string[], { quiet = false }: { quiet?: boolean } = {}) {
   if (!taskState.taskMd) return;
   const selected = taskState.taskMd.selectedId();
   if (selected == null) { taskState.taskMd.refresh(); return; }
@@ -86,7 +86,7 @@ export function syncPaneAfterRender(listEl, orderBefore, { quiet = false } = {})
  *   (refresh): bleibt die Zeile, bleibt die Auswahl; fiel eine gezeigte weg,
  *   steht die erste rechts.
  */
-export function syncHistoryPane(listEl, orderBefore, { afterWrite = false, quiet = false } = {}) {
+export function syncHistoryPane(listEl: HTMLElement, orderBefore: string[], { afterWrite = false, quiet = false }: { afterWrite?: boolean; quiet?: boolean } = {}) {
   if (!taskState.taskMd) return;
   const selected = taskState.taskMd.selectedId();
   if (selected == null) { taskState.taskMd.refresh(); return; }
@@ -101,14 +101,14 @@ export function syncHistoryPane(listEl, orderBefore, { afterWrite = false, quiet
 }
 
 /** Die ausgewaehlte Zeile ist weg: auf die Nachbarin oder in den Leerzustand. */
-export function moveSelectionOn(listEl, order, goneId) {
+export function moveSelectionOn(listEl: HTMLElement, order: string[], goneId: string | number) {
   taskState.paneRepaintDue = false;
-  const next = taskState.taskMd.isSplit() ? neighborMdId(order, goneId, visibleMdIds(listEl)) : null;
+  const next = taskState.taskMd!.isSplit() ? neighborMdId(order, goneId, visibleMdIds(listEl)) : null;
   // Stand der Fokus auf der gegangenen Zeile, faellt er mit ihr auf <body>.
   // Dann geht er mit der Auswahl - Tastaturbedienung verliert sonst ihren Ort.
   const focusLost = !document.activeElement || document.activeElement === document.body;
-  if (next) taskState.taskMd.select(next, { history: 'replace', focus: focusLost ? 'row' : false });
-  else taskState.taskMd.clear({ history: 'replace' });
+  if (next) taskState.taskMd!.select(next, { history: 'replace', focus: focusLost ? 'row' : false });
+  else taskState.taskMd!.clear({ history: 'replace' });
 }
 
 /**
@@ -119,7 +119,7 @@ export function moveSelectionOn(listEl, order, goneId) {
  * diese Funktion die Klasse - gefragt wird dabei das CSS (steht die
  * Detailspalte?), nicht eine zweite Schwelle.
  */
-export function syncSplitHeight(container) {
+export function syncSplitHeight(container: HTMLElement) {
   const page = container.querySelector('.tasks-page');
   const detail = page?.querySelector('.split-view__detail');
   if (!page || !detail) return;

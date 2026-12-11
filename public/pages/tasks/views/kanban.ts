@@ -18,6 +18,7 @@ import { readOnly } from '../access.ts';
 import { taskSortNow, sortTasks } from '../common.ts';
 import { isKanbanColCollapsed, toggleKanbanCol } from '../groups.ts';
 import { filteredTasks, loadTasks, loadTaskForEdit, loadReminderForTask } from '../data.ts';
+import type { KanbanCol, SortableOptions, Task } from '../types.ts';
 import { renderPriorityBadge, renderLockedBadge, renderReminderBadge, wireTaskSearchReset, TAG_BADGES_VISIBLE, renderTagBadges } from './card.ts';
 
 // --------------------------------------------------------
@@ -35,11 +36,11 @@ export const KANBAN_COLS = () => [
 ];
 
 /** In welcher Spalte steht die Aufgabe? Die Ablage sticht den Status. */
-function kanbanColumnOf(task) {
+function kanbanColumnOf(task: Task) {
   return isArchived(task) ? 'archived' : task.status;
 }
 
-function kanbanNextStatus(status) {
+function kanbanNextStatus(status: string) {
   if (status === 'open')        return 'in_progress';
   if (status === 'in_progress') return 'done';
   return 'open';
@@ -53,7 +54,7 @@ function kanbanNextStatus(status) {
  * das ging vorher nicht, weil die Spalte den Status SETZTE - eine erledigte
  * Aufgabe kam als offene zurück (#688).
  */
-async function moveTaskToColumn(before, column) {
+async function moveTaskToColumn(before: Pick<Task, 'id' | 'status' | 'archived_at'>, column: string) {
   // `before` ist der Stand VOR dem optimistischen Update - der State ist zu
   // diesem Zeitpunkt schon umgeschrieben, und die Entscheidung, ob überhaupt ein
   // Statuswechsel nötig ist, muss sich auf den alten Stand beziehen.
@@ -69,7 +70,7 @@ async function moveTaskToColumn(before, column) {
 }
 
 /** Optimistisches Spiegelbild von moveTaskToColumn auf dem State-Objekt. */
-function applyColumnLocally(task, column) {
+function applyColumnLocally(task: Task, column: string) {
   if (column === 'archived') {
     task.archived_at = new Date().toISOString();
     return;
@@ -79,7 +80,7 @@ function applyColumnLocally(task, column) {
 }
 
 /** Board-Bewegung mit optimistischem Vorgriff - der eine Weg für alle drei Gesten. */
-export async function runColumnMove(task, column, container) {
+export async function runColumnMove(task: Task, column: string, container: HTMLElement) {
   // Der Schreibweg des Boards - Knopf UND Zug muenden hier. Vor dem
   // OPTIMISTISCHEN `applyColumnLocally`: sonst spraenge die Karte erst in die
   // neue Spalte und nach dem 403 zurueck, genau das Symptom aus dem Review.
@@ -103,7 +104,7 @@ export async function runColumnMove(task, column, container) {
   if (seriesText) window.yuvomi.showToast(seriesText, 'default', 5000, null, { scope });
 }
 
-export function renderKanbanCard(task) {
+export function renderKanbanCard(task: Task) {
   const archived = isArchived(task);
   const due  = formatDueDate(task.due_date, task.due_time, task.status === 'done' || archived);
   // Aus der Ablage führt nur ein Schritt: zurück. Wohin, sagt der Status, den
@@ -175,12 +176,12 @@ export function renderKanbanCard(task) {
     </div>`;
 }
 
-export function renderKanban(container) {
-  const listEl = container.querySelector('#task-list');
+export function renderKanban(container: HTMLElement) {
+  const listEl = container.querySelector<HTMLElement>('#task-list');
   if (!listEl) return;
 
   const cols = KANBAN_COLS();
-  const grouped = {};
+  const grouped: Record<string, Task[]> = {};
   for (const col of cols) grouped[col.status] = [];
   for (const t of filteredTasks()) {
     const column = kanbanColumnOf(t);
@@ -223,7 +224,7 @@ export function renderKanban(container) {
  * Reiter seine Spalte und ihre Zahl - "Offen 11", "In Bearbeitung 1" - wie
  * die Kapseln eines Segments; die Zeile scrollt, wenn eine Sprache sie
  * sprengt. `grouped` fehlt nur im Test, dann ohne Zahl. */
-export function kanbanPagerHtml(cols, grouped = null) {
+export function kanbanPagerHtml(cols: KanbanCol[], grouped: Record<string, Task[]> | null = null) {
   const current = cols.some((col) => col.status === taskState.kanbanPage) ? taskState.kanbanPage : cols[0]?.status;
   return `
     <div class="kanban-pager" role="group" aria-label="${esc(t('tasks.kanbanView'))}">
@@ -234,18 +235,18 @@ export function kanbanPagerHtml(cols, grouped = null) {
     </div>`;
 }
 
-export function wireKanbanPager(container) {
+export function wireKanbanPager(container: HTMLElement) {
   taskState.kanbanPagerObserver?.disconnect();
   taskState.kanbanPagerObserver = null;
-  const board = container.querySelector('.kanban-board');
-  const pager = container.querySelector('.kanban-pager');
+  const board = container.querySelector<HTMLElement>('.kanban-board');
+  const pager = container.querySelector<HTMLElement>('.kanban-pager');
   if (!board || !pager) return;
 
-  const columnOf = (status) => board.querySelector(`.kanban-col[data-status="${status}"]`);
-  const mark = (status) => {
+  const columnOf = (status: string) => board.querySelector(`.kanban-col[data-status="${status}"]`);
+  const mark = (status: string | undefined) => {
     if (!status) return;
     taskState.kanbanPage = status;
-    pager.querySelectorAll('[data-kanban-page]').forEach((dot) => {
+    pager.querySelectorAll<HTMLElement>('[data-kanban-page]').forEach((dot) => {
       if (dot.dataset.kanbanPage === status) {
         dot.setAttribute('aria-current', 'true');
         // Die Reiterzeile scrollt, wenn sie breiter ist als das Telefon: der
@@ -268,7 +269,7 @@ export function wireKanbanPager(container) {
   // weiches scrollBy wie einen Wisch - es hielt an der naechsten Spalte. Ein
   // Tipp auf "Erledigt" aus "Offen" landete in "In Bearbeitung" (gemessen
   // scrollLeft 370 statt 740). Eine absolute Lage waehlt die Spalte dort.
-  const scrollToColumn = (status, behavior) => {
+  const scrollToColumn = (status: string, behavior: ScrollBehavior) => {
     const col = columnOf(status);
     if (!col) return;
     const delta = col.getBoundingClientRect().left - board.getBoundingClientRect().left;
@@ -276,10 +277,10 @@ export function wireKanbanPager(container) {
   };
 
   pager.addEventListener('click', (e) => {
-    const dot = e.target.closest?.('[data-kanban-page]');
+    const dot = (e.target as Element).closest?.<HTMLElement>('[data-kanban-page]');
     if (!dot) return;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    scrollToColumn(dot.dataset.kanbanPage, reduce ? 'auto' : 'smooth');
+    scrollToColumn(dot.dataset.kanbanPage!, reduce ? 'auto' : 'smooth');
     mark(dot.dataset.kanbanPage);
   });
 
@@ -292,13 +293,13 @@ export function wireKanbanPager(container) {
   // (Chrome/Edge); Safari und Firefox kennen es nicht, dort zieht ein
   // IntersectionObserver die Punkte nach - schon waehrend des Wischens.
   if ('onscrollsnapchange' in window) {
-    board.addEventListener('scrollsnapchange', (e) => mark(e.snapTargetInline?.dataset?.status));
+    board.addEventListener('scrollsnapchange', (e: any) => mark(e.snapTargetInline?.dataset?.status));
   } else if (typeof IntersectionObserver === 'function') {
     taskState.kanbanPagerObserver = new IntersectionObserver((entries) => {
       const seen = entries.find((entry) => entry.isIntersecting);
-      if (seen) mark(seen.target.dataset.status);
+      if (seen) mark((seen.target as HTMLElement).dataset.status);
     }, { root: board, threshold: 0.6 });
-    board.querySelectorAll('.kanban-col').forEach((col) => taskState.kanbanPagerObserver.observe(col));
+    board.querySelectorAll('.kanban-col').forEach((col) => taskState.kanbanPagerObserver!.observe(col));
   }
 }
 
@@ -334,13 +335,13 @@ export function destroyKanbanSortables() {
  * Spalte bleibt moeglich - die neue Karte haengt sich an.
  */
 export const KANBAN_COL_CAP = 50;
-export const kanbanColsShown = new Set();
+export const kanbanColsShown = new Set<string>();
 
-export function showWholeKanbanCol(status) {
+export function showWholeKanbanCol(status: string) {
   kanbanColsShown.add(status);
 }
 
-function kanbanColCards(status, tasks) {
+function kanbanColCards(status: string, tasks: Task[]) {
   if (kanbanColsShown.has(status) || tasks.length <= KANBAN_COL_CAP) {
     return tasks.map((task) => renderKanbanCard(task)).join('');
   }
@@ -351,7 +352,7 @@ function kanbanColCards(status, tasks) {
             </button>`;
 }
 
-export function kanbanBoardHtml(cols, grouped) {
+export function kanbanBoardHtml(cols: KanbanCol[], grouped: Record<string, Task[]>) {
   return `
     <div class="kanban-board">
       ${cols.map((col) => {
@@ -409,20 +410,20 @@ export function kanbanBoardHtml(cols, grouped) {
  * bis es zu sehen war. Die Rueckfrage steht davor, weil der Rueckweg eine
  * Karte nach der anderen waere.
  */
-export async function archiveDoneColumn(container) {
+export async function archiveDoneColumn(container: HTMLElement) {
   const ids = filteredTasks().filter((task) => kanbanColumnOf(task) === 'done').map((task) => task.id);
   if (!ids.length) return;
   const ok = await confirmModal(t('tasks.kanbanArchiveDoneConfirm'), {
     confirmLabel: t('tasks.kanbanArchiveDoneAction'),
   });
   if (!ok) return;
-  await taskHooks.archiveTaskIds(ids, container);
+  await taskHooks.archiveTaskIds!(ids, container);
   // Die Rueckfrage gibt den Fokus beim Schliessen zurueck, das Neuzeichnen
   // nimmt den Knopf dann weg - ohne das landete er auf document.body.
   refocusAfterRender();
 }
 
-export function wireKanbanSortable(container) {
+export function wireKanbanSortable(container: HTMLElement) {
   const board = container.querySelector('.kanban-board');
   if (!board) return;
   // Das Ziehen IST der Spaltenwechsel (runColumnMove -> PATCH /tasks/:id/status).
@@ -433,12 +434,12 @@ export function wireKanbanSortable(container) {
   // haengen die alten Instanzen an Knoten, die es nicht mehr gibt.
   destroyKanbanSortables();
 
-  board.querySelectorAll('[data-drop-zone]').forEach((zone) => {
+  board.querySelectorAll<HTMLElement>('[data-drop-zone]').forEach((zone) => {
     // Eine zugeklappte Spalte ist kein Ziel (#1250). `hidden` nimmt sie aus der
     // Anzeige, aber SortableJS urteilt nicht darueber: eine Instanz auf einem
     // versteckten Knoten nimmt eine Karte weiterhin entgegen, und sie
     // verschwindet dann in einer Spalte, die niemand sieht.
-    if (isKanbanColCollapsed(zone.dataset.dropZone)) return;
+    if (isKanbanColCollapsed(zone.dataset.dropZone!)) return;
     makeSortable(zone, {
       // Ohne `draggable` waeren auch der Leerzustands-Hinweis und alles andere
       // im Spaltenkoerper ziehbar.
@@ -457,13 +458,13 @@ export function wireKanbanSortable(container) {
       filter: '[data-next-status]',
       group: 'kanban-board',
       sort: false,
-      onEnd: (evt) => {
+      onEnd: (evt: any) => {
         const column = evt.to?.dataset.dropZone;
         const task = state.tasks.find((t) => String(t.id) === String(evt.item?.dataset.taskId));
         if (!column || !task || kanbanColumnOf(task) === column) return;
         runColumnMove(task, column, container);
       },
-    }).then((inst) => { if (inst) taskState.kanbanSortables.push(inst); })
+    } as SortableOptions).then((inst) => { if (inst) taskState.kanbanSortables.push(inst); })
       .catch(() => { /* ohne SortableJS bleibt der Weiterschalt-Knopf jeder Karte */ });
   });
 }
@@ -476,7 +477,7 @@ export function wireKanbanSortable(container) {
  * Wrapper nicht mehr setzt. Ein Selektor, der die Karte an ihrer Ziehbarkeit
  * erkennt, haette die Details beim Umstellen lautlos verschlossen.
  */
-function wireKanbanClicks(container) {
+function wireKanbanClicks(container: HTMLElement) {
   const board = container.querySelector('.kanban-board');
   if (!board) return;
 
@@ -486,9 +487,9 @@ function wireKanbanClicks(container) {
     // billigste Antwort ist und das Brett neu zeichnet, bevor irgendein
     // Nachladen anlaeuft. Und er gilt AUCH bei `tasks: read`: Zuklappen aendert
     // nichts an den Daten, es ist eine Ansichtssache.
-    const colToggle = e.target.closest('[data-kanban-toggle]');
+    const colToggle = (e.target as Element).closest<HTMLElement>('[data-kanban-toggle]');
     if (colToggle) {
-      toggleKanbanCol(colToggle.dataset.kanbanToggle);
+      toggleKanbanCol(colToggle.dataset.kanbanToggle!);
       renderKanban(container);
       return;
     }
@@ -496,45 +497,45 @@ function wireKanbanClicks(container) {
     // Die ganze Spalte zeigen (KANBAN_COL_CAP). Der Fokus geht auf die erste
     // nachgeladene Karte, nicht zurueck an den Anfang des Bretts: der Knopf,
     // auf dem er stand, gibt es danach nicht mehr.
-    const more = e.target.closest('[data-kanban-more]');
+    const more = (e.target as Element).closest<HTMLElement>('[data-kanban-more]');
     if (more) {
-      const status = more.dataset.kanbanMore;
+      const status = more.dataset.kanbanMore!;
       showWholeKanbanCol(status);
       renderKanban(container);
-      container.querySelector(`.kanban-col[data-status="${CSS.escape(status)}"] .kanban-card:nth-child(${KANBAN_COL_CAP + 1}) .kanban-card__title`)?.focus();
+      container.querySelector<HTMLElement>(`.kanban-col[data-status="${CSS.escape(status)}"] .kanban-card:nth-child(${KANBAN_COL_CAP + 1}) .kanban-card__title`)?.focus();
       return;
     }
 
-    if (e.target.closest('[data-kanban-archive-done]')) {
+    if ((e.target as Element).closest<HTMLElement>('[data-kanban-archive-done]')) {
       if (readOnly()) return;
       await archiveDoneColumn(container);
       return;
     }
 
-    const statusBtn = e.target.closest('[data-next-status]');
+    const statusBtn = (e.target as Element).closest<HTMLElement>('[data-next-status]');
     // Bei `tasks: read` gibt es den Knopf nicht mehr; taucht er doch auf (per
     // Devtools), faellt der Klick bewusst DURCH auf die Karte und oeffnet die
     // Leseansicht - der Weg, den die Karte an dieser Stelle ohnehin anbietet.
     if (statusBtn && !readOnly()) {
       e.stopPropagation();
-      const card = statusBtn.closest('.kanban-card[data-task-id]');
+      const card = statusBtn.closest<HTMLElement>('.kanban-card[data-task-id]');
       if (!card) return;
       const task = state.tasks.find((t) => String(t.id) === String(card.dataset.taskId));
       if (!task) return;
       // Der Knopf einer abgelegten Karte holt zurueck, statt weiterzuschalten -
       // sein data-next-status traegt dann den Status, den die Aufgabe behalten hat.
-      await runColumnMove(task, statusBtn.dataset.nextStatus, container);
+      await runColumnMove(task, statusBtn.dataset.nextStatus!, container);
       return;
     }
 
-    const card = e.target.closest('.kanban-card[data-task-id]');
+    const card = (e.target as Element).closest<HTMLElement>('.kanban-card[data-task-id]');
     if (!card) return;
     try {
       const [task, reminder] = await Promise.all([
-        loadTaskForEdit(card.dataset.taskId),
-        loadReminderForTask(card.dataset.taskId),
+        loadTaskForEdit(card.dataset.taskId!),
+        loadReminderForTask(card.dataset.taskId!),
       ]);
-      taskHooks.openTaskView(task, reminder, container);
+      taskHooks.openTaskView!(task, reminder, container);
     } catch (err) {
       window.yuvomi.showToast(t('tasks.loadError'), 'danger');
     }
