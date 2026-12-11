@@ -582,10 +582,10 @@ test('Abos: Kopfaktionen, Listen-Riegel und Wischgeste haengen am Recht', () => 
 // Geteilte Ausgaben
 // -------------------------------------------------------------------------
 
-function splitHauptteil({ archiviert = false } = {}) {
+function splitHauptteil({ archiviert = false, user = null } = {}) {
   const vorher = { ...split.state };
   Object.assign(split.state, {
-    groupStatus: archiviert ? 'archived' : 'active', activeGroupId: 2, user: null,
+    groupStatus: archiviert ? 'archived' : 'active', activeGroupId: 2, user,
     groups: [{ id: 2, name: 'Urlaub Ostsee', type: 'trip', description: '', member_count: 3 }],
     expenses: [{ id: 40, title: 'Ferienwohnung', amount: 600, currency: 'EUR', payer_name: 'Alex', expense_date: '2026-08-02', category: 'other' }],
     balances: { balances: [], simplified_debts: [{ from_name: 'Emma', to_name: 'Alex', amount: 200, currency: 'EUR' }] },
@@ -635,6 +635,11 @@ test('Archiv: mit Schreibrecht bleibt „Wiederherstellen", bei `budget: read` n
     assert.match(html, /data-expense-view="40"/, 'sie oeffnet dort die Leseansicht');
   });
   withAccess({ budget: 'read' }, () => assert.doesNotMatch(splitHauptteil({ archiviert: true }), /split-restore-group/));
+  // Ein Gast der Aufteilung stellt keine Gruppe wieder her: der Knopf steht, aber verborgen.
+  withAccess({ budget: 'write' }, () => assert.match(splitHauptteil({ archiviert: true, user: { access_scope: 'split_guest' } }),
+    /<button[^>]*(?:id="split-restore-group"[^>]* hidden\b|\bhidden[^>]*id="split-restore-group")/));
+  withAccess({ budget: 'write' }, () => assert.doesNotMatch(splitHauptteil({ archiviert: true }),
+    /<button[^>]*(?:id="split-restore-group"[^>]* hidden\b|\bhidden[^>]*id="split-restore-group")/));
 });
 
 // --- Storno einer Zahlung im Verlauf (#1309) ---
@@ -1334,6 +1339,8 @@ test('Ausgabe: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs - ohne Ha
     keineHandlung(lesend, 'Ausgabe');
     assert.equal(lesend.title, 'Ferienwohnung');
     jederWert(werte, mountedMarkup(editor), zeilen(lesend.sections), 'Ausgabe');
+    // Der Titel steht in der Leseansicht als Ueberschrift, im Editor vorbelegt.
+    assert.match(mountedMarkup(editor), /name="title"[^>]*value="Ferienwohnung"/);
 
     withAccess({ budget: 'read', documents: 'none' }, () => (
       assert.equal(zeilen(split.expenseReadSections(/** @type {any} */ (ausgabe)))['splitExpenses.receiptsLabel'], undefined)));
