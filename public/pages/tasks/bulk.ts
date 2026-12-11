@@ -10,6 +10,7 @@ import { syncPopoverMenuItem } from '/utils/popover-menu.js';
 import { setSelectionBulk } from '/utils/master-detail.js';
 import { isArchived } from '/utils/task-fields.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { feedbackScope, showToast } from '/utils/toast-show.js';
 import { taskState, taskHooks, state } from './state.ts';
 import { readOnly } from './access.ts';
 import { reloadIfTaskGone } from './common.ts';
@@ -105,19 +106,19 @@ export async function runBulkAction(action: string, container: HTMLElement) {
     return;
   }
 
-  const scope = window.yuvomi?.feedbackScope?.() ?? null;
+  const scope = feedbackScope();
   try {
     if (action === 'mark-done' || action === 'mark-open') {
       const status = action === 'mark-done' ? 'done' : 'open';
       await Promise.all(taskIds.map(id => api.patch(`/tasks/${id}/status`, { status })));
-      window.yuvomi.showToast(t('tasks.bulkStatusChanged'), 'success', 3000, null, { scope });
+      showToast(t('tasks.bulkStatusChanged'), 'success', 3000, null, { scope });
     }
 
     state.selectedTaskIds.clear();
     updateBulkActionsBar(container);
     await loadTasks(container);
   } catch (err) {
-    window.yuvomi.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
     await reloadIfTaskGone(err, container);
   }
 }
@@ -199,19 +200,19 @@ const ARCHIVE_BATCH = 500;
  */
 export async function archiveTaskIds(taskIds: number[], container: HTMLElement) {
   let skipped = 0;
-  const scope = window.yuvomi?.feedbackScope?.() ?? null;
+  const scope = feedbackScope();
   try {
     for (let i = 0; i < taskIds.length; i += ARCHIVE_BATCH) {
       const res = await api.post('/tasks/archive', { ids: taskIds.slice(i, i + ARCHIVE_BATCH) });
       skipped += res?.data?.skipped ?? 0;
     }
-    window.yuvomi.showToast(
+    showToast(
       skipped
         ? `${t('tasks.bulkArchived')} ${t('tasks.tagsSkippedLocked', { count: skipped })}`
         : t('tasks.bulkArchived'),
       'success', 3000, null, { scope });
   } catch (err) {
-    window.yuvomi.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
   }
   // Wie beim Ansichtswechsel: scheitert das Nachladen am Netz, wird wenigstens
   // der vorhandene Bestand neu gezeichnet.
@@ -270,7 +271,7 @@ export function handleBulkDelete(taskIds: Array<number | string>, container: HTM
     },
     restore: (err) => {
       restore();
-      if (err) window.yuvomi.showToast(errorSentence(err), 'danger');
+      if (err) showToast(errorSentence(err), 'danger');
     },
   });
 }

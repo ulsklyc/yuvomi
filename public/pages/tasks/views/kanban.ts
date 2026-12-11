@@ -13,6 +13,7 @@ import { makeSortable } from '/utils/sortable.js';
 import { isArchived, formatDueDate, seriesDoneText } from '/utils/task-fields.js';
 import { setTaskArchived } from '/components/task-detail.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { feedbackScope, showToast } from '/utils/toast-show.js';
 import { taskState, taskHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { taskSortNow, sortTasks } from '../common.ts';
@@ -89,19 +90,19 @@ export async function runColumnMove(task: Task, column: string, container: HTMLE
   applyColumnLocally(task, column);
   renderKanban(container);
   let seriesText = null;
-  const scope = window.yuvomi?.feedbackScope?.() ?? null;
+  const scope = feedbackScope();
   try {
     const response = await moveTaskToColumn(before, column);
     if (column === 'done') seriesText = seriesDoneText(response, { title: task.title });
   } catch (err) {
-    window.yuvomi.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
   }
   await loadTasks(container);
   // NACH dem Neuladen, wie in der Liste: die Karte liegt in „Erledigt", und in
   // „Offen" ist im selben Moment eine gleich aussehende aufgetaucht. Der Satz
   // sagt, dass das die naechste ist und nicht dieselbe (#1603). Ohne Serie
   // bleibt das Brett still - die gewanderte Karte ist dort die Quittung.
-  if (seriesText) window.yuvomi.showToast(seriesText, 'default', 5000, null, { scope });
+  if (seriesText) showToast(seriesText, 'default', 5000, null, { scope });
 }
 
 export function renderKanbanCard(task: Task) {
@@ -537,7 +538,7 @@ function wireKanbanClicks(container: HTMLElement) {
       ]);
       taskHooks.openTaskView!(task, reminder, container);
     } catch (err) {
-      window.yuvomi.showToast(t('tasks.loadError'), 'danger');
+      showToast(t('tasks.loadError'), 'danger');
     }
   });
 }

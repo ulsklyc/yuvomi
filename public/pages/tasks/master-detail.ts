@@ -6,6 +6,7 @@ import { flushRowFill } from '/utils/row-fill.js';
 import { t } from '/i18n.js';
 import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.js';
 import { normalizeTagList } from '/utils/task-fields.js';
+import { showToast } from '/utils/toast-show.js';
 import { openTaskDetail } from '/components/task-detail.js';
 import { taskState, state } from './state.ts';
 import { readOnly } from './access.ts';
@@ -102,7 +103,7 @@ export async function openTaskSheet(id: number | string, container: HTMLElement,
     if (signal?.aborted) return;
     openTaskView(task, reminder, container);
   } catch (err) {
-    if (!signal?.aborted) window.yuvomi.showToast(t('tasks.loadError'), 'danger');
+    if (!signal?.aborted) showToast(t('tasks.loadError'), 'danger');
   }
 }
 
