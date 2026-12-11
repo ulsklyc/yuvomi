@@ -118,7 +118,7 @@ export function wireSwipeGestures(container: HTMLElement) {
             loadReminderForTask(taskId),
           ]);
           openTaskView(task, reminder, container);
-        } catch (err) {
+        } catch {
           showToast(t('tasks.loadError'), 'danger');
         }
       },

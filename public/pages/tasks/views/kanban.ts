@@ -537,7 +537,7 @@ function wireKanbanClicks(container: HTMLElement) {
         loadReminderForTask(card.dataset.taskId!),
       ]);
       taskHooks.openTaskView!(task, reminder, container);
-    } catch (err) {
+    } catch {
       showToast(t('tasks.loadError'), 'danger');
     }
   });

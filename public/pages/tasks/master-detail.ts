@@ -102,7 +102,7 @@ export async function openTaskSheet(id: number | string, container: HTMLElement,
     ]);
     if (signal?.aborted) return;
     openTaskView(task, reminder, container);
-  } catch (err) {
+  } catch {
     if (!signal?.aborted) showToast(t('tasks.loadError'), 'danger');
   }
 }
