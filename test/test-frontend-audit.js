@@ -1755,7 +1755,9 @@ test('#936: ein verknuepftes Rezept hat von der Essenskarte aus einen Ausgang', 
   // und weil der interne Knopf dem externen vorgeht, naehme er den noch mit.
   assert.match(meals, /meal\.recipe_id && recipesReachable\(\)/,
     'der interne Knopf haengt nicht an der Erreichbarkeit des Rezeptmoduls');
-  assert.match(meals, /isModuleDisabled\?\.\('recipes'\)/);
+  // Seit Mahlzeiten PR 2 aus dem Shell-Modul statt ueber window.yuvomi (SHELL-GLOBAL).
+  assert.match(meals, /import \{ isModuleDisabled \} from '\/shell\/modules\.ts';/);
+  assert.match(meals, /!isModuleDisabled\('recipes'\)/);
 
   // Und der Deep-Link muss an einem stehengebliebenen Filter vorbeikommen:
   // `state` ueberlebt den Seitenwechsel, und ein Rezept, das die letzte Suche
@@ -21423,7 +21425,8 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   // Die 13 Felder, deren Text den Stern verloren hat, tragen ihn als Element.
   const mit = (file, re) => assert.match(read(`../public/pages/${file}`), re, `${file}: ${re}`);
   mit('inventory.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
-  mit('meals.js', /t\('common\.nameLabel'\)\}\$\{REQUIRED_MARK\}/);
+  // Mahlzeiten zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
+  mit('meals.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('pantry.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
   mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{REQUIRED_MARK\}/);
   mit('contacts.js', /t\('contacts\.nameGroupLabel'\)\}\$\{REQUIRED_MARK\}/);
