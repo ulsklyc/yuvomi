@@ -105,6 +105,7 @@ export function seed({ db, ids }) {
       @username, @endType, @endDate, @count, @done, @completedAt,
       @admin, @admin, @visibility, '2026-01-05T08:00:00Z', '2026-01-05T08:00:00Z')
   `);
+  /** @param {Record<string, unknown>} fields the columns that differ from the defaults below */
   const row = (fields) => insert.run({
     description: null, currency: 'EUR', cycle: 'monthly', interval: 1, category: null, method: null,
     reminderDays: 3, reminder: 1, enabled: 1, website: null, logo: null, brand: null, notes: null,
