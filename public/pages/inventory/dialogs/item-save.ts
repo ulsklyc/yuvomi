@@ -10,17 +10,31 @@ import { errorSentence } from '/utils/friendly-error.js';
 import { parseAmountInput } from '/utils/money.js';
 import { amountFieldError } from '/utils/amount-field.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import type { bindDocumentAttachField } from '/components/document-attach.js';
+import { draw } from '/utils/lit-draw.ts';
+import { showToast } from '/utils/toast-show.js';
 import { inventoryState } from '../state.ts';
-import { readOnly, itemCurrency, categoryTracksOdometer, locationOptionsHtml } from '../common.ts';
+import { readOnly, itemCurrency, categoryTracksOdometer, locationOptions } from '../common.ts';
 import { loadItems, loadLocations } from '../data.ts';
 import { renderList, updateAttentionBadge, applyGone } from '../views/list.ts';
 import { collectTrackedDates } from './tracked-dates.ts';
+import type { InventoryItem, PickedBooking } from '../types.ts';
 
+/** The attachment field of the form (components/document-attach.js#bindDocumentAttachField). */
+type AttachmentField = NonNullable<ReturnType<typeof bindDocumentAttachField>>;
 
-export async function saveItem(panel, mode, item, attachments, pickedBooking, photoData) {
+/** The value of a field of the form. */
+function valueOf(panel: ParentNode, selector: string): string {
+  return panel.querySelector<HTMLInputElement>(selector)!.value;
+}
+
+export async function saveItem(
+  panel: HTMLElement, mode: 'create' | 'edit', item: InventoryItem | null,
+  attachments: AttachmentField | null, pickedBooking: PickedBooking | null, photoData: string | null,
+) {
   if (readOnly()) return;
-  const saveBtn = panel.querySelector('#inv-save');
-  const nameInput = panel.querySelector('#inv-name');
+  const saveBtn = panel.querySelector<HTMLButtonElement>('#inv-save')!;
+  const nameInput = panel.querySelector<HTMLInputElement>('#inv-name')!;
   const name = nameInput.value.trim();
   if (!name) { reportFieldError(nameInput, t('common.nameRequired')); return; }
 
@@ -28,40 +42,40 @@ export async function saveItem(panel, mode, item, attachments, pickedBooking, ph
   // nie still 1,2. 0 ist erlaubt (Geschenk), leer heisst "kein Preis".
   // Ohne Preisrecht (R23) steht das Feld nicht da; der Server laesst den
   // gespeicherten Preis dann stehen.
-  const priceInput = panel.querySelector('#inv-purchase-price');
+  const priceInput = panel.querySelector<HTMLInputElement>('#inv-purchase-price');
   const priceProblem = priceInput ? amountFieldError(priceInput, itemCurrency(item), {
     sign: 'nonNegative', original: item?.purchase_price ?? null, originalCurrency: item?.currency ?? null,
   }) : null;
   if (priceProblem) { reportFieldError(...priceProblem); return; }
-  const warrantyRaw = panel.querySelector('#inv-warranty').value.trim();
-  const category = panel.querySelector('#inv-category').value;
+  const warrantyRaw = valueOf(panel, '#inv-warranty').trim();
+  const category = valueOf(panel, '#inv-category');
   // Kilometerstand ist auf odometer-tragende Kategorien begrenzt - unabhaengig
   // vom (bei anderen Kategorien versteckten) Feldinhalt zaehlt hier nur die
   // aktuelle Kategorie, sonst ueberlebte ein vor dem Kategoriewechsel
   // eingetragener Wert unsichtbar.
-  const odometerRaw = categoryTracksOdometer(category) ? panel.querySelector('#inv-odometer').value.trim() : '';
+  const odometerRaw = categoryTracksOdometer(category) ? valueOf(panel, '#inv-odometer').trim() : '';
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     name,
     category,
     // Die Orts-ID als Zahl (#2810); Ziffern-Text nimmt der Server nur noch als Altform.
-    location_id: Number(panel.querySelector('#inv-location').value) || null,
-    purchase_date: panel.querySelector('#inv-purchase-date').value || null,
+    location_id: Number(valueOf(panel, '#inv-location')) || null,
+    purchase_date: valueOf(panel, '#inv-purchase-date') || null,
     ...(priceInput ? { purchase_price: parseAmountInput(priceInput.value) } : {}),
-    status: panel.querySelector('#inv-status').value,
-    brand: panel.querySelector('#inv-brand').value.trim() || null,
-    model: panel.querySelector('#inv-model').value.trim() || null,
-    serial_number: panel.querySelector('#inv-serial').value.trim() || null,
-    vendor: panel.querySelector('#inv-vendor').value.trim() || null,
-    account_username: panel.querySelector('#inv-account').value.trim() || null,
+    status: valueOf(panel, '#inv-status'),
+    brand: valueOf(panel, '#inv-brand').trim() || null,
+    model: valueOf(panel, '#inv-model').trim() || null,
+    serial_number: valueOf(panel, '#inv-serial').trim() || null,
+    vendor: valueOf(panel, '#inv-vendor').trim() || null,
+    account_username: valueOf(panel, '#inv-account').trim() || null,
     warranty_months: warrantyRaw === '' ? null : Number(warrantyRaw),
-    condition: panel.querySelector('#inv-condition').value,
-    notes: panel.querySelector('#inv-notes').value.trim() || null,
+    condition: valueOf(panel, '#inv-condition'),
+    notes: valueOf(panel, '#inv-notes').trim() || null,
     tracked_dates: collectTrackedDates(panel),
     photo_data: photoData,
     odometer: odometerRaw === '' ? null : Number(odometerRaw),
-    odometer_unit: odometerRaw === '' ? null : panel.querySelector('#inv-odometer-unit').value,
-    odometer_on: categoryTracksOdometer(category) ? (panel.querySelector('#inv-odometer-on').value || null) : null,
+    odometer_unit: odometerRaw === '' ? null : valueOf(panel, '#inv-odometer-unit'),
+    odometer_on: categoryTracksOdometer(category) ? (valueOf(panel, '#inv-odometer-on') || null) : null,
   };
 
   saveBtn.disabled = true;
@@ -71,18 +85,18 @@ export async function saveItem(panel, mode, item, attachments, pickedBooking, ph
     if (attachments) payload.attachment_document_ids = await attachments.commit();
     if (pickedBooking) payload.entry_id = pickedBooking.entry.id;
     if (mode === 'create') await api.post('/inventory/items', payload);
-    else await api.put(`/inventory/items/${item.id}`, payload);
+    else await api.put(`/inventory/items/${item!.id}`, payload);
     await reloadAfterSave(() => loadItems());
     // Nur dieser Dialog, nicht einer, der waehrend der Anfrage aufgegangen
     // ist (#1997).
     closeSharedModal({ force: true, context: dialog });
     renderList({ repaint: true, motion: true });
     updateAttentionBadge();
-    window.yuvomi?.showToast(mode === 'create' ? t('inventory.created') : t('inventory.updated'), 'success');
+    showToast(mode === 'create' ? t('inventory.created') : t('inventory.updated'), 'success');
   } catch (err) {
     saveBtn.disabled = false;
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
-    const reason = err?.data?.reason;
+    showToast(errorSentence(err), 'danger');
+    const reason = (err as { data?: { reason?: string } })?.data?.reason;
     if (reason === 'inventory_selected_location_not_found') {
       // Der gewaehlte Ort ist weg (#1909): das Formular bleibt offen und bietet
       // die aktuellen Orte an - mit demselben Helfer wie beim Oeffnen.
@@ -90,9 +104,9 @@ export async function saveItem(panel, mode, item, attachments, pickedBooking, ph
     } else if (reason === 'inventory_booking_not_found') {
       // Die vorgemerkte Buchung ist weg: die Vormerkung faellt, der Rest des
       // Formulars bleibt stehen.
-      panel.querySelector('[data-clear-picked-booking]')?.click();
+      panel.querySelector<HTMLElement>('[data-clear-picked-booking]')?.click();
     } else if (mode !== 'create') {
-      await closeIfItemGone(err, item.id, owner, dialog);
+      await closeIfItemGone(err, item!.id, owner, dialog);
     }
   }
 }
@@ -102,24 +116,23 @@ export async function saveItem(panel, mode, item, attachments, pickedBooking, ph
  * es geht zu, solange es noch das offene ist, und der Gegenstand faellt aus
  * der Liste.
  */
-export async function closeIfItemGone(err, itemId, owner, dialog) {
-  if (err?.data?.reason !== 'inventory_item_not_found') return;
+export async function closeIfItemGone(err: unknown, itemId: number, owner: HTMLElement | null, dialog: ReturnType<typeof captureModalContext>) {
+  if ((err as { data?: { reason?: string } })?.data?.reason !== 'inventory_item_not_found') return;
   closeSharedModal({ force: true, context: dialog });
-  await applyGone(err, itemId, owner);
+  await applyGone(err as Parameters<typeof applyGone>[0], itemId, owner);
   refocusAfterRender();
 }
 
 /** Die Orte frisch holen und die Auswahl im offenen Formular neu bauen. */
-async function offerCurrentLocations(panel) {
+async function offerCurrentLocations(panel: HTMLElement) {
   try {
     await loadLocations();
   } catch {
     return;
   }
-  const select = panel.querySelector('#inv-location');
+  const select = panel.querySelector<HTMLSelectElement>('#inv-location');
   if (!select) return;
-  select.replaceChildren();
-  select.insertAdjacentHTML('beforeend', locationOptionsHtml());
+  draw(select, locationOptions());
   select.value = '';
   select.focus();
 }

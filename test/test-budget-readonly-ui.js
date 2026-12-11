@@ -1411,7 +1411,7 @@ test('Inventar-Formular: verknuepfte Buchungen und ihre Knoepfe nur mit Leserech
   // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.js).
   const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [] };
-  const markup = (modules, mode) => withAccess(modules, () => inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).content);
+  const markup = (modules, mode) => withAccess(modules, () => markupOf(inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).view));
   for (const budget of ['read', 'write']) {
     const edit = markup({ inventory: 'write', budget }, 'edit');
     assert.match(edit, /data-linked-entries/, `budget: ${budget}: der Abschnitt steht da`);

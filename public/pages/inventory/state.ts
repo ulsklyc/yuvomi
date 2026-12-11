@@ -5,7 +5,9 @@
  * Part of the inventory page; the entry and the order of the parts: inventory/index.ts.
  */
 
-export const state = {
+import type { InventoryHooks, InventoryModuleState, InventoryPageState } from './types.ts';
+
+export const state: InventoryPageState = {
   items: [],
   locations: [],
   categories: [],
@@ -15,9 +17,9 @@ export const state = {
 };
 
 /** Gegenstaende in der Ruecknahmefrist: lokal weg, am Server noch da (R23, D6). */
-export const pendingItemDeletes = new Set();
+export const pendingItemDeletes = new Set<number>();
 
-export const inventoryState = {
+export const inventoryState: InventoryModuleState = {
   _container: null,
   _search: null,
   _householdCurrency: 'EUR',
@@ -31,7 +33,7 @@ export const inventoryState = {
  * Functions of a higher part that a lower part calls; index.ts installs them when it loads,
  * before render() can run. Until then each one does nothing.
  */
-export const inventoryHooks = {
+export const inventoryHooks: InventoryHooks = {
   openItemDetail: () => {},
   openItemModal: () => {},
 };

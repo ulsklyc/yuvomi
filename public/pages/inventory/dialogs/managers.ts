@@ -4,12 +4,17 @@
  */
 
 import { t } from '/i18n.js';
-import { openModal as openSharedModal, refocusAfterRender, captureOpenContext, isModalContextCurrent } from '/components/modal.js';
+import { openModal as openSharedModal, refocusAfterRender, beginModalOpen } from '/components/modal.js';
 import { loadErrorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { readOnly, categoryLabel } from '../common.ts';
 import { loadLocations, loadItems, loadCategories } from '../data.ts';
 import { renderList, updateAttentionBadge } from '../views/list.ts';
 
+/** The `<yuvomi-category-manager>` element as these dialogs use it (components/category-manager.js). */
+interface CategoryManagerElement extends HTMLElement {
+  configure(options: Record<string, unknown>): void;
+}
 
 // --------------------------------------------------------
 // Ort-Verwaltung (zwei Ebenen ueber dieselbe Komponente wie Budget-Kategorien)
@@ -18,9 +23,9 @@ export async function openLocationManager() {
   if (readOnly()) return;
   // Laedt die Komponente erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   await import('/components/category-manager.js');
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
 
   // Die Auffrischung haengt am Ereignis, nicht am Schliessen: beim Loeschen
   // raeumt `confirmOverModal` das Modal darunter ab, bevor `api.delete` laeuft
@@ -46,7 +51,7 @@ export async function openLocationManager() {
       console.error('[Inventory] Auffrischen nach Ort-Aenderung fehlgeschlagen:', err);
       // Ein Ladefehler: sein Satz (Netz, Bremse, Server), nie der Text des
       // Servers (#1909).
-      window.yuvomi?.showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
+      showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
     }
   };
 
@@ -54,8 +59,8 @@ export async function openLocationManager() {
     title: t('inventory.manageLocations'),
     size: 'lg',
     content: '<yuvomi-category-manager></yuvomi-category-manager>',
-    onSave: (panel) => {
-      const manager = panel.querySelector('yuvomi-category-manager');
+    onSave: (panel: HTMLElement) => {
+      const manager = panel.querySelector('yuvomi-category-manager') as CategoryManagerElement;
       manager.addEventListener('category-manager-changed', onChanged);
       manager.configure({
         basePath: '/inventory/locations',
@@ -88,9 +93,9 @@ export async function openCategoryManager() {
   if (readOnly()) return;
   // Laedt die Komponente erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht die Verwaltung nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   await import('/components/category-manager.js');
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
 
   // Wie bei den Orten: das Ereignis traegt die Auffrischung, nicht das
   // Schliessen (siehe `_notifyChanged` in components/category-manager.js).
@@ -108,15 +113,15 @@ export async function openCategoryManager() {
       // Wie beim Ort-Manager: hier landet nur ein Fehler der Auffrischung,
       // nie einer der Mutation - die hat der Manager schon quittiert.
       console.error('[Inventory] Auffrischen nach Kategorie-Aenderung fehlgeschlagen:', err);
-      window.yuvomi?.showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
+      showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
     }
   };
 
   openSharedModal({
     title: t('inventory.manageCategories'),
     content: '<yuvomi-category-manager></yuvomi-category-manager>',
-    onSave: (panel) => {
-      const manager = panel.querySelector('yuvomi-category-manager');
+    onSave: (panel: HTMLElement) => {
+      const manager = panel.querySelector('yuvomi-category-manager') as CategoryManagerElement;
       manager.addEventListener('category-manager-changed', onChanged);
       manager.configure({
         basePath: '/inventory/categories',
@@ -137,6 +142,3 @@ export async function openCategoryManager() {
   });
 }
 
-// --------------------------------------------------------
-// Gegenstands-Liste
-// --------------------------------------------------------

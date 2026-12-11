@@ -16546,8 +16546,9 @@ test('ein versteckter Datei-Input ohne <label for> ist benannt und ausser Tab-Fo
       seen += 1;
       const id = tag.match(/\bid="([^"]+)"/)?.[1];
       if (id && labelledFor(src, id)) continue;
-      // Ein leerer Name ist keiner: `aria-label=""` zaehlt nicht.
-      const named = /\baria-label(?:ledby)?="[^"]*[^"\s][^"]*"/.test(tag);
+      // Ein leerer Name ist keiner: `aria-label=""` zaehlt nicht. Eine lit-html-Vorlage
+      // bindet den Namen ohne Anfuehrung (`aria-label=${t('...')}`).
+      const named = /\baria-label(?:ledby)?=(?:"[^"]*[^"\s][^"]*"|\$\{[^}]*\S[^}]*\})/.test(tag);
       const untabbable = /\btabindex="-1"/.test(tag);
       if (!named || !untabbable) {
         offenders.push(`${rel}: ${id ?? tag.slice(0, 60)}${named ? '' : ' ohne Namen'}${untabbable ? '' : ' in der Tab-Folge'}`);
@@ -21432,7 +21433,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   }
   // Die 13 Felder, deren Text den Stern verloren hat, tragen ihn als Element.
   const mit = (file, re) => assert.match(read(`../public/pages/${file}`), re, `${file}: ${re}`);
-  mit('inventory.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
+  mit('inventory.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   // Mahlzeiten zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   mit('meals.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('pantry.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);

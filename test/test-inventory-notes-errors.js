@@ -28,6 +28,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import express from 'express';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { litDocument, nodesMarkup } from './lit-markup.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'inventory-notes-errors-test-secret';
@@ -370,9 +371,11 @@ function feld(wert = '') {
   const el = {
     value: wert, checked: false, disabled: false, hidden: false, textContent: '', html: null, focused: 0, clicked: 0,
     dataset: {}, style: {}, handlers: {}, isConnected: true,
+    // Die Ortsauswahl zeichnet lit-html (draw): in dieses Dokument, als Fragment.
+    ownerDocument: litDocument,
     focus() { this.focused += 1; },
     click() { this.clicked += 1; this.handlers.click?.({ target: this, preventDefault() {} }); },
-    replaceChildren() { this.html = ''; },
+    replaceChildren(/** @type {any[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
     insertAdjacentHTML(_where, html) { this.html = (this.html ?? '') + html; },
     addEventListener(type, fn) { this.handlers[type] = fn; },
     setAttribute() {}, removeAttribute() {}, appendChild() {}, remove() {}, closest: () => null,

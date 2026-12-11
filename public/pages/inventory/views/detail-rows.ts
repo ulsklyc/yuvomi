@@ -12,6 +12,14 @@ import { warrantyStatus, dateStatus } from '/utils/inventory-warranty.js';
 import { inventoryState } from '../state.ts';
 import { readOnly, formatOdometer, odometerUnitLabel, roleLabel, itemCategoryLabel, statusLabel } from '../common.ts';
 import { historyDetailNode } from './history.ts';
+import type { InventoryItem, ItemAttachment, ItemHistory, TrackedDate } from '../types.ts';
+
+/** One line of a detail list: text with an optional link and a line below. */
+interface DetailListEntry {
+  href?: string;
+  text: string;
+  sub?: string;
+}
 
 // --------------------------------------------------------
 // Detailansicht (nur Lesen, mit Inline-Wechsel ins Formular)
@@ -25,7 +33,7 @@ import { historyDetailNode } from './history.ts';
  * @param {{href?: string, text: string, sub?: string}[]} entries
  * @returns {HTMLElement|null}
  */
-function inventoryDetailListNode(entries) {
+function inventoryDetailListNode(entries: DetailListEntry[]) {
   if (!entries.length) return null;
   const wrap = document.createElement('div');
   wrap.className = 'inventory-detail-list';
@@ -66,7 +74,7 @@ function inventoryDetailListNode(entries) {
  * Zahl, der Wert nannte ein Datum. Die Zeile heisst jetzt „Garantie" und nennt
  * beides.
  */
-export function warrantyDetailValue(item) {
+export function warrantyDetailValue(item: InventoryItem) {
   if (item.warranty_months == null) return '';
   const months = t('inventory.warrantyMonthsValue', { count: item.warranty_months });
   const status = warrantyStatus(item);
@@ -75,7 +83,7 @@ export function warrantyDetailValue(item) {
   // Mitternacht der BROWSER-Zone, und in einer Haushaltszone westlich davon
   // faellt der angezeigte Tag dann auf den Vortag (#829 Teil 3).
   const formattedDate = dateText(status.endDateKey);
-  let stand;
+  let stand: string;
   if (status.state === 'expired') stand = t('inventory.warrantyStatusExpired', { date: formattedDate });
   else if (status.state === 'expiring') stand = t('inventory.warrantyStatusExpiringSoon', { count: status.days });
   else stand = t('inventory.warrantyStatusValid', { date: formattedDate });
@@ -88,7 +96,7 @@ export function warrantyDetailValue(item) {
  * bei `read` gibt es das Formular nicht, also stehen die Werte in der Zeile
  * (Regel 9) - mit den Beschriftungen des Formulars, damit beide dasselbe sagen.
  */
-function trackedDateFormOnlyValues(d) {
+function trackedDateFormOnlyValues(d: TrackedDate) {
   if (!readOnly()) return [];
   return [
     d.reminder_offset_days != null ? `${t('inventory.trackedDateRemindBeforeLabel')}: ${d.reminder_offset_days}` : '',
@@ -97,7 +105,7 @@ function trackedDateFormOnlyValues(d) {
 }
 
 /** Fristen-Zeile je getrackter Frist: Bezeichnung + Datum + Countdown. */
-export function trackedDateDetailEntries(item) {
+export function trackedDateDetailEntries(item: InventoryItem): DetailListEntry[] {
   return (item.tracked_dates || []).map((d) => {
     const status = dateStatus(d.date);
     const countdown = !status ? '' : status.days < 0
@@ -119,7 +127,7 @@ export function trackedDateDetailEntries(item) {
  * Aktion je Zeile vorgesehen ist. `onDone` bekommt die einzelne getrackte
  * Frist und loest die Abschluss-Karte aus (siehe openCompletionSheet).
  */
-export function trackedDatesDetailNode(item, onDone) {
+export function trackedDatesDetailNode(item: InventoryItem, onDone: ((trackedDate: TrackedDate) => unknown) | null) {
   const rows = item.tracked_dates || [];
   if (!rows.length) return null;
   const entries = trackedDateDetailEntries(item);
@@ -167,7 +175,7 @@ export function trackedDatesDetailNode(item, onDone) {
  *  schickt jeden Eintrag durch detailRowEl) - ein eigener Top-Level-Bild-Slot
  *  existiert in der geteilten Komponente nicht, deshalb als erste Zeile statt
  *  als Kopfbild. */
-function photoDetailNode(photoData) {
+function photoDetailNode(photoData: string | null | undefined) {
   if (!photoData) return null;
   const img = document.createElement('img');
   img.className = 'inventory-detail-photo';
@@ -183,7 +191,7 @@ function photoDetailNode(photoData) {
  * Leserecht kommt vom Server `attachments: null` (#1358) - dann gibt es keine
  * Zeile und keinen Hinweis; eine Zeile ohne ID wird nie zum Link.
  */
-export function attachmentDetailEntries(attachments) {
+export function attachmentDetailEntries(attachments: ItemAttachment[] | null | undefined): DetailListEntry[] {
   if (pathAccess('/documents') === 'none') return [];
   return (attachments || []).filter((doc) => doc?.document_id).map((doc) => ({
     text: doc.name || doc.original_name || '',
@@ -196,7 +204,7 @@ export function attachmentDetailEntries(attachments) {
  * (detailRowEl), also keine Fallunterscheidung hier noetig.
  * @returns {Array} Sections fuer openDetailView
  */
-export function renderItemDetail(item, history, onDoneTrackedDate, historyLoadFailed) {
+export function renderItemDetail(item: InventoryItem, history: ItemHistory | null, onDoneTrackedDate: ((trackedDate: TrackedDate) => unknown) | null, historyLoadFailed: boolean) {
   const bookingEntries = (item.linked_entries || []).map((link) => ({
     text: `${link.title} · ${formatMoney(link.amount, inventoryState._householdCurrency)}`,
     sub: `${roleLabel(link.role)} · ${dateText(link.date)}`,
@@ -256,7 +264,7 @@ export function renderItemDetail(item, history, onDoneTrackedDate, historyLoadFa
   ];
 }
 /** Kilometerstand-Zeile: Wert + Einheit + Ablesedatum, oder leer ohne Wert. */
-function odometerDetailValue(item) {
+function odometerDetailValue(item: InventoryItem) {
   if (item.odometer == null) return '';
   const value = `${formatOdometer(item.odometer)} ${odometerUnitLabel(item.odometer_unit)}`;
   return item.odometer_on ? `${value} · ${dateText(item.odometer_on)}` : value;

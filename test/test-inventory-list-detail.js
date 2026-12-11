@@ -16,6 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
+import { markupOf } from './lit-markup.js';
 
 const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 
@@ -26,7 +27,7 @@ const ITEM = {
 };
 
 test('jede Gegenstandszeile ist fuer den Baustein waehlbar (data-md-id) und fokussierbar (data-md-focus)', () => {
-  const html = inventory.renderItemRow(ITEM);
+  const html = markupOf(inventory.renderItemRow(ITEM));
   const row = html.match(/<div class="list-row"[^>]*>/)?.[0];
   assert.ok(row, 'Zeile nicht gefunden - der Test liest das Markup nicht mehr');
   assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.js');
@@ -234,9 +235,9 @@ test('unter der Schwelle: das Blatt eines Gegenstands geht nach dem Laden nur au
 // ── R10 L3: Detail gegliedert, Status nur als Ausnahme, Kennzahlen als Zeilen ──
 
 test('die Zeile nennt den Status nur, wenn er vom Normalfall abweicht (A6 P3-3)', () => {
-  assert.doesNotMatch(inventory.renderItemRow({ ...ITEM, status: 'active' }), /inventory-status-badge/,
+  assert.doesNotMatch(markupOf(inventory.renderItemRow({ ...ITEM, status: 'active' })), /inventory-status-badge/,
     '„Vorhanden" in jeder Zeile ist Rauschen');
-  assert.match(inventory.renderItemRow({ ...ITEM, status: 'sold' }), /inventory-status-badge--sold/,
+  assert.match(markupOf(inventory.renderItemRow({ ...ITEM, status: 'sold' })), /inventory-status-badge--sold/,
     'die Ausnahme bleibt sichtbar');
 });
 
@@ -308,23 +309,24 @@ test('R24 E2 (vorher A8 P1-2, R23 D12): keine Kennzahlkarten mehr - die Kurzzeil
 test('Kilometerstand: Wartungen am selben Tag fallen nicht auf einen Punkt', async () => {
   const { chartScales } = await import('../public/utils/chart.js');
   const { left, right } = chartScales();
-  const cxOf = (svg) => [...svg.matchAll(/<circle cx="([\d.]+)"/g)].map((m) => Number(m[1]));
+  // Gebundene Attribute stehen im Markup nach den festen (lit-html): cx irgendwo im Tag.
+  const cxOf = (svg) => [...svg.matchAll(/<circle\b[^>]*\scx="([\d.]+)"/g)].map((m) => Number(m[1]));
 
-  const gleicherTag = inventory.odometerChartMarkup([
+  const gleicherTag = markupOf(inventory.odometerChart([
     { date: '2026-05-01', value: 12000 },
     { date: '2026-05-01', value: 12040 },
-  ], 'km');
+  ], 'km'));
   const cx = cxOf(gleicherTag);
   assert.equal(cx.length, 2, 'zwei Messpunkte - der Test liest das Markup nicht mehr');
   assert.ok(Math.abs(cx[0] - left) < 0.5, `erster Punkt bei ${cx[0]}, erwartet ${left}`);
   assert.ok(Math.abs(cx[1] - right) < 0.5, `zweiter Punkt bei ${cx[1]}, erwartet ${right} - nicht auf dem ersten`);
 
   // Mit Spanne bleibt es die Zeitachse: der Februar steht bei seinem Tag.
-  const verteilt = cxOf(inventory.odometerChartMarkup([
+  const verteilt = cxOf(markupOf(inventory.odometerChart([
     { date: '2026-01-01', value: 1000 },
     { date: '2026-02-01', value: 1500 },
     { date: '2026-12-31', value: 9000 },
-  ], 'km'));
+  ], 'km')));
   const erwartet = left + (31 / 364) * (right - left);
   assert.ok(Math.abs(verteilt[1] - erwartet) < 1, `Februar bei ${verteilt[1]}, erwartet ${erwartet.toFixed(1)}`);
 });
@@ -535,11 +537,15 @@ test('Inventar-Dialog: Kauf, Garantie, Foto, Dokumente hinter „Weitere Angaben
   const { eachRule } = await import('./css-rules.js');
   const src = pageSource('inventory');
   const form = src.slice(src.indexOf('function buildItemForm('), src.indexOf('<div class="modal-panel__footer modal-panel__footer--plain">', src.indexOf('function buildItemForm(')));
-  const fold = form.indexOf('${advancedSection(`');
+  const fold = form.indexOf('${advancedSectionMarkup(html`');
   assert.ok(fold > -1, 'der Aufklapper steht');
-  for (const id of ['inv-purchase-date', 'inv-purchase-price', 'inv-warranty', 'inv-photo', 'inv-attachment-category']) {
+  for (const id of ['inv-purchase-date', 'inv-purchase-price', 'inv-warranty', 'inv-attachment-category']) {
     assert.ok(form.indexOf(`id="${id}"`) > fold, `${id} steht hinter dem Aufklapper`);
   }
+  // Das Foto ist ein eigener Teil (dialogs/item-photo.ts): sein Feld steht hinter dem Aufklapper.
+  assert.ok(form.indexOf('${photoField(photoData)}') > fold, 'das Foto steht hinter dem Aufklapper');
+  const photo = src.slice(src.indexOf('function photoField('), src.indexOf('function wirePhoto('));
+  assert.match(photo, /id="inv-photo"/, 'das Feld des Fotos ist das Foto-Feld');
   for (const id of ['inv-name', 'inv-category', 'inv-location', 'inv-status']) {
     assert.ok(form.indexOf(`id="${id}"`) > -1 && form.indexOf(`id="${id}"`) < fold, `${id} steht vorn`);
   }
@@ -577,7 +583,6 @@ test('R22: der Gegenstand heisst beim Bearbeiten so wie beim Anlegen, null Frist
 // ins Inventar; unter der Schwelle blieb der Treffer zu (Probe 390x844:
 // Blatt offen nein -> ja, nach dem Schliessen `/inventory` ohne Parameter).
 test('R22: `?open=` oeffnet auch am Telefon das Blatt des Gegenstands', async () => {
-  const { readFileSync } = await import('node:fs');
   const src = pageSource('inventory');
   const mount = src.slice(src.indexOf('_md = mountMasterDetail({'), src.indexOf('onModeChange: onInventoryModeChange'));
   assert.match(mount, /deepLinkNarrow: true,/);
@@ -590,13 +595,36 @@ test('R22: `?open=` oeffnet auch am Telefon das Blatt des Gegenstands', async ()
 test('R23: die Kategorie-Reihe haelt ihren Platz, bis die Daten da sind', async () => {
   const { eachRule } = await import('./css-rules.js');
   const src = pageSource('inventory');
-  const render = src.slice(src.indexOf('export async function render('));
-  assert.match(render.slice(0, render.indexOf("page.append(toolbar, filters, split, fab);")), /filters\.dataset\.pending = '';/);
-  assert.doesNotMatch(render.slice(0, render.indexOf("page.append(toolbar, filters, split, fab);")), /filters\.hidden = true;/, 'nicht versteckt starten');
+  // Der Seitenrahmen entsteht in shell.ts (buildInventoryFrame), bevor render() ihn einhaengt.
+  const frame = src.slice(src.indexOf('function buildInventoryFrame('), src.indexOf('return { page, toolbar, filters, list, split, fab };'));
+  assert.match(frame, /filters\.dataset\.pending = '';/);
+  assert.doesNotMatch(frame, /filters\.hidden = true;/, 'nicht versteckt starten');
   const update = src.slice(src.indexOf('function updateFilterChips()'), src.indexOf('function computeMetrics('));
   assert.ok(update.indexOf("host.removeAttribute('data-pending');") > 0 && update.indexOf("host.removeAttribute('data-pending');") < update.indexOf('host.hidden ='),
     'erst mit den Daten entscheidet sich, ob es Chips gibt');
   const css = readFileSync(new URL('../public/styles/inventory.css', import.meta.url), 'utf8');
   const pending = [...eachRule(css)].filter((r) => r.selector.trim() === '.inventory-filters[data-pending]');
   assert.ok(pending.some((r) => /min-block-size:\s*calc\(var\(--target-md\) \+ 2 \* var\(--space-3\)\)/.test(r.body)), 'eine Chiphoehe plus Polster');
+});
+
+// Das Betragsfeld des Inventar-Formulars zeichnet lit-html: `amountAttrs()`
+// (utils/amount-attrs.ts) ist der Zwilling von `amountInputAttrs()` und muss
+// dieselben Attribute setzen, die der Helfer als Text anhaengt.
+test('Betragsfeld-Zwilling: amountAttrs setzt die Attribute, die amountInputAttrs anhaengt', async () => {
+  const { amountInputAttrs } = await import('../public/utils/amount-field.js');
+  const { amountAttrs } = await import('../public/utils/amount-attrs.ts');
+  const { html } = await import('lit-html');
+  const attrs = (markup) => {
+    const tag = markup.match(/<input\b[^>]*>/)?.[0] ?? '';
+    // Ein leerer Wert steht im gezeichneten Markup als blosser Name (`value`), im Text als `value=""`.
+    return Object.fromEntries([...tag.matchAll(/\s([\w-]+)(?:="([^"]*)")?/g)].map((m) => [m[1], m[2] ?? '']));
+  };
+  for (const [currency, value] of /** @type {[string, any][]} */ ([['EUR', 40], ['EUR', '12.5'], ['JPY', 1200], ['KWD', 0], ['EUR', null], ['EUR', '']])) {
+    assert.deepEqual(
+      attrs(markupOf(html`<input id="inv-purchase-price" ${amountAttrs(currency, value)}>`)),
+      attrs(`<input id="inv-purchase-price"${amountInputAttrs(currency, value ?? '')}>`),
+      `${currency} ${JSON.stringify(value)}`,
+    );
+  }
+  assert.equal(Object.keys(attrs(markupOf(html`<input ${amountAttrs('EUR', 1)}>`))).length, 6, 'der Vergleich sieht wirklich sechs Attribute');
 });

@@ -268,10 +268,10 @@ export function subscriptionsSource() {
  * cut (phase 4 C, inventory PR 2). A part missing here throws in inventorySource().
  */
 export const INVENTORY_PART_ORDER = [
-  'state.ts', 'common.ts', 'data.ts', 'dialogs/managers.ts', 'filters.ts', 'views/item-row.ts', 'views/list.ts',
-  'views/detail-rows.ts', 'views/history.ts', 'views/detail.ts', 'dialogs/completion.ts', 'dialogs/item-form.ts',
+  'state.ts', 'common.ts', 'data.ts', 'dialogs/managers.ts', 'filters.ts', 'views/list.ts',
+  'views/detail-rows.ts', 'views/history.ts', 'views/detail.ts', 'dialogs/completion.ts', 'dialogs/item-form.ts', 'dialogs/item-photo.ts',
   'dialogs/booking-picker.ts', 'dialogs/tracked-dates.ts', 'dialogs/item-save.ts', 'shell.ts', 'index.ts',
-  'deep-link.ts', 'test-hooks.ts', 'types.ts',
+  'deep-link.ts', 'types.ts',
 ];
 
 /**

@@ -5,7 +5,7 @@
 
 import { api } from '/api.js';
 import { state, pendingItemDeletes } from './state.ts';
-
+import type { InventoryItem } from './types.ts';
 
 export async function loadLocations() {
   const res = await api.get('/inventory/locations');
@@ -19,5 +19,5 @@ export async function loadCategories() {
 
 export async function loadItems() {
   const res = await api.get('/inventory/items');
-  state.items = (res.data ?? []).filter((entry) => !pendingItemDeletes.has(entry.id));
+  state.items = (res.data ?? []).filter((entry: InventoryItem) => !pendingItemDeletes.has(entry.id));
 }

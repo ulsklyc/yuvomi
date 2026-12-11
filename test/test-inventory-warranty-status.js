@@ -207,8 +207,8 @@ test('die Inventarzeile zeigt die Frist als sichtbaren Chip statt eines stummen 
   const page = pageSource('inventory');
   const row = page.slice(page.indexOf('function renderItemRow'), page.indexOf('function updateSearchScope'));
   assert.doesNotMatch(row, /shield-alert/, 'das stumme Icon mit sr-only-Satz ohne Frist und Datum ist weg');
-  assert.match(row, /deadlineChipHtml\(item\)/);
-  const chip = page.slice(page.indexOf('function deadlineChipHtml'), page.indexOf('function renderItemRow'));
+  assert.match(row, /deadlineChip\(item\)/);
+  const chip = page.slice(page.indexOf('function deadlineChip('), page.indexOf('function renderItemRow'));
   assert.match(chip, /deadlineChipSpec\(item\)/);
   assert.match(chip, /class="doc-badge doc-badge--\$\{spec\.tone\}"/, 'derselbe Chip wie in Dokumente');
   // Der Chip muss auf der Inventarseite auch GESTALTET sein: der Router laedt je

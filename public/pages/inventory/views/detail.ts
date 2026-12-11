@@ -7,6 +7,7 @@ import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { refocusAfterRender } from '/components/modal.js';
 import { openDetailView, closeDetailView } from '/components/detail-view.js';
+import { draw } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { mayChangeItem } from '../common.ts';
 import { loadItems } from '../data.ts';
@@ -14,6 +15,7 @@ import { renderList, updateAttentionBadge, removeItem } from './list.ts';
 import { renderItemDetail } from './detail-rows.ts';
 import { openCompletionSheet } from '../dialogs/completion.ts';
 import { buildItemForm, openItemModal } from '../dialogs/item-form.ts';
+import type { DetailOptions, InventoryItem, ItemHistory, TrackedDate } from '../types.ts';
 
 /**
  * Antippen zeigt den Gegenstand, bevor es ihn bearbeiten laesst - gleiches
@@ -28,8 +30,8 @@ import { buildItemForm, openItemModal } from '../dialogs/item-form.ts';
  * reine Aggregation, kein Teil des Item-Datensatzes) und wird deshalb separat
  * nachgeladen, bevor die Ansicht aufgeht.
  */
-export async function openItemDetail(item, { pane = null, signal = null } = {}) {
-  let history = null;
+export async function openItemDetail(item: InventoryItem, { pane = null, signal = null }: DetailOptions = {}) {
+  let history: ItemHistory | null = null;
   let historyLoadFailed = false;
   try {
     const res = await api.get(`/inventory/items/${item.id}/history`);
@@ -43,7 +45,7 @@ export async function openItemDetail(item, { pane = null, signal = null } = {}) 
   if (signal?.aborted) return;
 
   const ro = !mayChangeItem(item);
-  const onDoneTrackedDate = ro ? null : async (trackedDate) => {
+  const onDoneTrackedDate = ro ? null : async (trackedDate: TrackedDate) => {
     if (pane) {
       // In der Spalte liegt kein Overlay offen: die Abschluss-Karte geht direkt
       // auf, und ein closeDetailView() schloesse hier ein fremdes Modal. Nach
@@ -92,7 +94,7 @@ export async function openItemDetail(item, { pane = null, signal = null } = {}) 
     // Schmal Label und Wert in einer Zeile (R19, Critique 2026-10-16): 57px je
     // Feld fuer "Kaufdatum / 12.03.2024" schoben die Garantie unter den Falz.
     rowLayout: 'inline',
-    pane,
+    pane: pane ?? undefined,
     sections: renderItemDetail(item, history, onDoneTrackedDate, historyLoadFailed),
     // OHNE SCHREIBRECHT WEDER „LOESCHEN" NOCH „BEARBEITEN": `openDetailView`
     // baut beide nur, wenn der Schluessel steht (detail-view.js) - weglassen
@@ -103,21 +105,21 @@ export async function openItemDetail(item, { pane = null, signal = null } = {}) 
       variant: 'danger-outline',
       icon: 'trash-2',
       align: 'start',
-      onClick: async ({ close }) => {
+      onClick: async ({ close }: { close: (opts?: { force?: boolean }) => Promise<unknown> }) => {
         await close({ force: true });
         await removeItem(item);
         refocusAfterRender();
       },
     }],
-    edit: ro ? null : {
+    edit: ro ? undefined : {
       label: t('common.edit'),
       title: t('inventory.editItem'),
       // Bearbeiten steht als Hauptaktion unten (detail-view.js,
       // withPrimaryEdit); Loeschen bleibt zurueckgenommen am Anfang und fragt
       // weiter nach (removeItem), wie im Kalender (#1460, #1463).
-      mount: (panel, editPane) => {
+      mount: (panel: HTMLElement, editPane: HTMLElement) => {
         const form = buildItemForm({ mode: 'edit', item });
-        editPane.insertAdjacentHTML('beforeend', form.content);
+        draw(editPane, form.view, 'beforeend');
         form.wire(panel);
       },
       // Aus der Detailspalte: das regulaere Formular-Modal (detail-view.js,

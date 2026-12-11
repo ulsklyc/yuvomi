@@ -5,16 +5,19 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, svg, nothing } from 'lit-html';
+import { draw, foreignSvg } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { formatMoney } from '/utils/money.js';
 import { CHART, chartScales, chartY, chartGridMarkup, niceDomain, chartTimePositions, chartTimeLabelsMarkup } from '/utils/chart.js';
 import { inventoryState } from '../state.ts';
+import type { HistoryEntry, InventoryItem, ItemHistory } from '../types.ts';
 import { formatOdometer, roleLabel, odometerUnitLabel } from '../common.ts';
 
 /** Eine Zeile der Verlaufs-Ansicht (Service-Log-Eintrag, verknuepfte Buchung
  *  oder verknuepftes Dokument) - eine Zeitleiste aus drei Quellen, die es
  *  schon gibt (server/routes/inventory/service-log.js#loadHistory). */
-function historyEntryLine(entry, odometerUnit) {
+function historyEntryLine(entry: HistoryEntry, odometerUnit: string) {
   const line = document.createElement('div');
   line.className = 'inventory-history-entry';
   const main = document.createElement('div');
@@ -33,7 +36,7 @@ function historyEntryLine(entry, odometerUnit) {
     }
     if (entry.note) subParts.push(entry.note);
   } else if (entry.type === 'budget_entry') {
-    subParts.push(roleLabel(entry.role));
+    subParts.push(roleLabel(entry.role!));
   }
   const sub = document.createElement('span');
   sub.className = 'inventory-history-entry__sub';
@@ -44,7 +47,7 @@ function historyEntryLine(entry, odometerUnit) {
   if (entry.type === 'budget_entry') {
     const amount = document.createElement('span');
     amount.className = 'inventory-history-entry__amount';
-    amount.textContent = formatMoney(entry.amount, inventoryState._householdCurrency);
+    amount.textContent = formatMoney(entry.amount!, inventoryState._householdCurrency);
     line.appendChild(amount);
   }
   return line;
@@ -53,15 +56,15 @@ function historyEntryLine(entry, odometerUnit) {
 /** Barrierefreie Tabelle unter dem Chart - lokales Gegenstueck zu
  *  health.js#chartTableMarkup (dort ebenfalls nicht geteilt: die Geometrie in
  *  utils/chart.js ist gemeinsam, das Vokabular je Modul eigen). */
-function chartTableMarkup(caption, headers, rows) {
-  const head = headers.map((h) => `<th scope="col">${esc(h)}</th>`).join('');
+function chartTable(caption: string, headers: string[], rows: string[][]): Markup {
+  const head = headers.map((h) => html`<th scope="col">${h}</th>`);
   const body = rows.map((cells) =>
-    `<tr>${cells.map((c, i) => (i === 0
-      ? `<th scope="row">${esc(c)}</th>`
-      : `<td>${esc(c)}</td>`)).join('')}</tr>`).join('');
-  return `
+    html`<tr>${cells.map((c, i) => (i === 0
+      ? html`<th scope="row">${c}</th>`
+      : html`<td>${c}</td>`))}</tr>`);
+  return html`
     <table class="sr-only">
-      <caption>${esc(caption)}</caption>
+      <caption>${caption}</caption>
       <thead><tr>${head}</tr></thead>
       <tbody>${body}</tbody>
     </table>`;
@@ -71,10 +74,10 @@ function chartTableMarkup(caption, headers, rows) {
  *  Health-Charts (utils/chart.js#simpleLineChartMarkup-Muster), hier fuer die
  *  eine Zeitreihe, die ein Gegenstand hat. Mindestens zwei Punkte, sonst ist
  *  "ueber die Zeit" gar keine Aussage. */
-export function odometerChartMarkup(points, unit) {
-  if (points.length < 2) return '';
+export function odometerChart(points: { date: string; value: number }[], unit: string): Markup {
+  if (points.length < 2) return nothing;
   const { W, H } = CHART;
-  const { top, bottom } = chartScales();
+  const { bottom } = chartScales();
 
   // Runde Achse und Zeitachse nach Datum (C4, utils/chart.js): Wartungen
   // liegen in ungleichen Abstaenden, der Zaehlerstand je Tag ist die Aussage.
@@ -85,28 +88,28 @@ export function odometerChartMarkup(points, unit) {
   // Zwei Wartungen am selben Tag: chartTimePositions verteilt sie, statt sie
   // auf die linke Kante zu legen.
   const xs = chartTimePositions(points.map((p) => p.date));
-  const x = (i) => xs[i];
-  const y = (v) => chartY(v, min, max);
+  const x = (i: number) => xs[i];
+  const y = (v: number) => chartY(v, min, max);
 
   const spine = points.map((p, i) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
-  const area = `<polygon class="inventory-chart__area" points="${x(0).toFixed(1)},${bottom.toFixed(1)} ${spine} ${x(points.length - 1).toFixed(1)},${bottom.toFixed(1)}" />`;
-  const dots = points.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3.5" fill="var(--module-inventory)"><title>${esc(`${dateText(p.date)}: ${formatOdometer(p.value)} ${unit}`)}</title></circle>`).join('');
+  const area = svg`<polygon class="inventory-chart__area" points="${x(0).toFixed(1)},${bottom.toFixed(1)} ${spine} ${x(points.length - 1).toFixed(1)},${bottom.toFixed(1)}" />`;
+  const dots = points.map((p, i) => svg`<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3.5" fill="var(--module-inventory)"><title>${`${dateText(p.date)}: ${formatOdometer(p.value)} ${unit}`}</title></circle>`);
 
-  const grid = chartGridMarkup(min, max, (val) => formatOdometer(Math.round(val)), CHART, steps);
+  const grid = chartGridMarkup(min, max, (val: number) => formatOdometer(Math.round(val)), CHART, steps);
   const xLabels = chartTimeLabelsMarkup(from, to, dateText);
   const titleText = t('inventory.odometerChartTitle');
-  const table = chartTableMarkup(titleText, [t('inventory.completePerformedOnLabel'), t('inventory.odometerLabel')],
+  const table = chartTable(titleText, [t('inventory.completePerformedOnLabel'), t('inventory.odometerLabel')],
     points.map((p) => [dateText(p.date), `${formatOdometer(p.value)} ${unit}`]));
 
-  return `
+  return html`
     <div class="inventory-chart-section">
-      <div class="inventory-chart-section__title">${esc(titleText)}</div>
-      <svg class="chart inventory-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titleText)}">
-        ${grid}
+      <div class="inventory-chart-section__title">${titleText}</div>
+      <svg class="chart inventory-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${titleText}">
+        ${foreignSvg(grid)}
         ${area}
         <polyline fill="none" stroke="var(--module-inventory)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${spine}" />
         ${dots}
-        ${xLabels}
+        ${foreignSvg(xLabels)}
       </svg>
       ${table}
     </div>`;
@@ -115,10 +118,10 @@ export function odometerChartMarkup(points, unit) {
 /** Kilometerstand-Messpunkte: jede Service-Log-Zeile mit eigenem Wert, plus
  *  die aktuelle Ablesung des Items selbst, falls sie zu keiner Log-Zeile
  *  gehoert (z. B. direkt im Formular eingetragen, nie ueber "Erledigt"). */
-function odometerChartPoints(history, item) {
+function odometerChartPoints(history: ItemHistory | null, item: InventoryItem) {
   const points = (history?.timeline || [])
     .filter((e) => e.type === 'service_log' && e.odometer != null)
-    .map((e) => ({ date: e.date, value: e.odometer }));
+    .map((e) => ({ date: e.date, value: e.odometer! }));
   if (item.odometer != null && item.odometer_on && !points.some((p) => p.date === item.odometer_on)) {
     points.push({ date: item.odometer_on, value: item.odometer });
   }
@@ -128,7 +131,7 @@ function odometerChartPoints(history, item) {
 /** Verlaufs-Knoten: Kilometerstand-Trend (falls genug Messpunkte) + Zeitleiste
  *  + Gesamtkosten - reine Anzeige, keine eigene Datenhaltung (server-seitig
  *  eine Zusammenfuehrung, kein neuer Speicher). */
-export function historyDetailNode(history, item, historyLoadFailed) {
+export function historyDetailNode(history: ItemHistory | null, item: InventoryItem, historyLoadFailed: boolean) {
   // Ein Ladefehler sieht sonst genauso aus wie "nichts protokolliert" - beides
   // liefert history === null (Review #1257).
   if (historyLoadFailed) {
@@ -140,25 +143,25 @@ export function historyDetailNode(history, item, historyLoadFailed) {
   }
 
   const odometerUnit = odometerUnitLabel(item.odometer_unit);
-  const chartHtml = odometerChartMarkup(odometerChartPoints(history, item), odometerUnit);
+  const chart = odometerChart(odometerChartPoints(history, item), odometerUnit);
   const hasTimeline = !!(history && history.timeline.length);
-  if (!chartHtml && !hasTimeline) return null;
+  if (chart === nothing && !hasTimeline) return null;
 
   const wrap = document.createElement('div');
-  if (chartHtml) wrap.insertAdjacentHTML('beforeend', chartHtml);
+  if (chart !== nothing) draw(wrap, chart);
 
   if (hasTimeline) {
     const list = document.createElement('div');
     list.className = 'inventory-history-list';
-    history.timeline.forEach((entry) => list.appendChild(historyEntryLine(entry, odometerUnit)));
+    history!.timeline.forEach((entry) => list.appendChild(historyEntryLine(entry, odometerUnit)));
     wrap.appendChild(list);
-    if (history.total) {
+    if (history!.total) {
       const total = document.createElement('div');
       total.className = 'inventory-history-total';
       const label = document.createElement('span');
       label.textContent = t('inventory.historyTotalLabel');
       const value = document.createElement('span');
-      value.textContent = formatMoney(history.total, inventoryState._householdCurrency);
+      value.textContent = formatMoney(history!.total, inventoryState._householdCurrency);
       total.append(label, value);
       wrap.appendChild(total);
     }

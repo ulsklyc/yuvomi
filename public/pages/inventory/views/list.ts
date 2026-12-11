@@ -1,26 +1,108 @@
 /**
- * The list: metrics, chips, rows, empty states, the detail column offset, gone items and undoable delete.
+ * The list: item rows and their groups, metrics, chips, empty states, the detail column offset,
+ * gone items and undoable delete.
  * Part of the inventory page; the entry and the order of the parts: inventory/index.ts.
  */
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { metricGlanceHtml } from '/utils/metric-glance.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { emptyStateEl, searchEmptyOptions } from '/utils/empty-state.js';
 import { formatMoney } from '/utils/money.js';
 import { canSeeInventoryPrices } from '/permissions.js';
-import { countUpcomingDeadlines } from '/utils/inventory-warranty.js';
+import { countUpcomingDeadlines, deadlineChipSpec } from '/utils/inventory-warranty.js';
 import { scheduleUndoableDelete } from '/utils/ux.js';
 import { redrawList, collapseRow } from '/utils/list-motion.js';
 import { whenHistorySettled } from '/utils/overlay-history.js';
 import { setNavBadge } from '/utils/nav-badges.js';
+import { showToast } from '/utils/toast-show.js';
 import { state, inventoryState, inventoryHooks, pendingItemDeletes } from '../state.ts';
-import { readOnly, itemCategoryLabel, categoryLabel, mayChangeItem } from '../common.ts';
+import { readOnly, itemCategoryLabel, categoryLabel, mayChangeItem, statusLabel } from '../common.ts';
 import { loadItems } from '../data.ts';
 import { isShownCategory, writeFilterAddress, scrollListToTop, categoryChips, categoryFromAddress, visibleGroups } from '../filters.ts';
-import { renderGroupedItems } from './item-row.ts';
+import type { InventoryItem, ItemGroup } from '../types.ts';
+import { dateText } from '/utils/date-format.js';
+import { repeat } from 'lit-html/directives/repeat.js';
+
+/** Geteilte Gruppen-Grammatik (styles/list-row.css), identisch zu
+ *  public/pages/shopping.js#renderItems. Nimmt bereits gruppierte Daten
+ *  entgegen (groupItemsByCategory ODER groupItemsByLocation), rendert beide
+ *  gleich - die Gruppierungsstrategie ist Sache des Aufrufers. */
+function renderGroupedItems(groups: ItemGroup[]): Markup {
+  return html`${repeat(groups, (g) => g.key, (g) => html`
+    <div class="list-group" data-group-key=${g.key}>
+      <div class="list-group__title">
+        ${g.name}
+        <span class="list-group__count">${g.items.length}</span>
+      </div>
+      <div class="row-carrier">
+        ${repeat(g.items, (item) => item.id, renderItemRow)}
+      </div>
+    </div>`)}`;
+}
+
+/**
+ * Fristen-Chip der Zeile - derselbe Baustein wie der Ablauf-Chip in Dokumente
+ * (`.doc-badge`, list-row.css), damit eine Frist app-weit gleich aussieht.
+ * Vorher stand hier ein 12px-`shield-alert` mit einem sr-only-Satz, der weder
+ * Frist noch Datum nannte (Critique 2026-09-26). Welche Frist er zeigt und in
+ * welchem Ton, entscheidet deadlineChipSpec() - dieselbe Regel, aus der Filter,
+ * Kennzahl und Nav-Badge zaehlen. Die Garantie nennt ihr Enddatum ("bis"),
+ * eine getrackte Frist den Abstand ("TUeV in 12 Tagen"); das Datum steht
+ * zusaetzlich im title.
+ */
+function deadlineChip(item: InventoryItem): Markup {
+  const spec = deadlineChipSpec(item);
+  if (!spec) return nothing;
+  const date = dateText(spec.endDateKey);
+  let text: string;
+  if (spec.kind === 'warranty') {
+    text = spec.state === 'expired' ? t('inventory.warrantyChipExpired') : t('inventory.warrantyChipUntil', { date });
+  } else if (spec.state === 'expired') {
+    text = t('inventory.deadlineChipOverdue', { label: spec.label });
+  } else {
+    text = spec.days === 0
+      ? t('inventory.deadlineChipToday', { label: spec.label })
+      : t('inventory.deadlineChipInDays', { label: spec.label, count: spec.days });
+  }
+  return html`<span class="doc-badge doc-badge--${spec.tone}" title="${date}"><i data-lucide="calendar-clock" aria-hidden="true"></i>${text}</span>`;
+}
+
+/**
+ * Zeile ueber die geteilte Grammatik (styles/list-row.css) statt eigener
+ * Geometrie: .list-row traegt Flaeche/Trennlinie/Hoehe, .list-row__main
+ * (--interactive) den Klickbereich, .list-row__name/.list-row__meta Name und
+ * Ort - exakt wie pantry.js#rowEl, damit Inventar optisch nicht vom Vorrat
+ * abweicht (Groesse, Abstand, Trennlinie sind app-weit EIN Wert, nicht
+ * modulweise nachgebaut). Nur Statusbadge und Kaufpreis sind Inventar-eigen
+ * (Vorrat hat kein Aequivalent zu beidem).
+ *
+ * Der Status steht nur, wenn er vom Normalfall abweicht: „Vorhanden" in jeder
+ * Zeile war Rauschen, das die Ausnahmen (Verkauft, Verloren) verdeckte (R10 L3,
+ * A6 P3-3). Die Detailansicht nennt ihn weiter immer.
+ */
+export function renderItemRow(item: InventoryItem): Markup {
+  const hasAttachments = (item.attachments?.length ?? 0) > 0;
+  const hasBookings = (item.linked_entries?.length ?? 0) > 0;
+  return html`
+    <div class="list-row" data-id=${item.id} data-md-id=${item.id}>
+      <button type="button" class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus>
+        <span class="inventory-row__headline">
+          <span class="list-row__name">${item.name}</span>
+          ${hasAttachments ? html`<i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i><span class="sr-only">${t('inventory.hasAttachmentsLabel')}</span>` : nothing}
+          ${hasBookings ? html`<i data-lucide="receipt" class="icon-sm" aria-hidden="true"></i><span class="sr-only">${t('inventory.hasBookingsLabel')}</span>` : nothing}
+          ${item.status !== 'active' ? html`<span class="inventory-status-badge inventory-status-badge--${item.status}">${statusLabel(item.status)}</span>` : nothing}
+          ${deadlineChip(item)}
+        </span>
+        ${item.location_path ? html`<span class="list-row__meta">${item.location_path}</span>` : nothing}
+      </button>
+      ${canSeeInventoryPrices() ? html`<span class="inventory-row__value">${item.purchase_price != null ? formatMoney(item.purchase_price, item.currency) : ''}</span>` : nothing}
+    </div>`;
+}
 
 /**
  * Der Klick auf einen Chip (`null` = „Alle"). Suche und Fristen-Filter
@@ -28,7 +110,7 @@ import { renderGroupedItems } from './item-row.ts';
  * loeschen. Die Auswahl rechts folgt der Liste (renderList -> refresh): steht
  * ihre Zeile noch da, bleibt sie, sonst waehlt der Baustein die erste.
  */
-export function selectCategory(key) {
+export function selectCategory(key: string | null) {
   const next = isShownCategory(key) ? key : null;
   if (next === state.activeCategory) return;
   state.activeCategory = next;
@@ -38,11 +120,11 @@ export function selectCategory(key) {
   renderList();
   scrollListToTop();
 }
-function categoryChipHtml({ key, name, count }, active) {
-  return `
+function categoryChip({ key, name, count }: { key: string; name: string; count: number }, active: boolean): Markup {
+  return html`
     <button type="button" class="filter-chip filter-chip--sm${active ? ' filter-chip--active' : ''}"
-            data-category="${esc(key)}" aria-pressed="${active}">
-      ${esc(name)}<span class="filter-chip__count">${count}</span>
+            data-category="${key}" aria-pressed="${active}">
+      ${name}<span class="filter-chip__count">${count}</span>
     </button>`;
 }
 
@@ -55,19 +137,21 @@ function categoryChipHtml({ key, name, count }, active) {
  * keine Trefferzahl.
  */
 function updateFilterChips() {
-  const host = inventoryState._container?.querySelector('#inventory-filters');
+  const host = inventoryState._container?.querySelector<HTMLElement>('#inventory-filters');
   if (!host) return;
   const chips = categoryChips();
   host.removeAttribute('data-pending');
   host.hidden = chips.length === 0;
-  host.replaceChildren();
-  if (!chips.length) return;
-  host.insertAdjacentHTML('beforeend', `
+  if (!chips.length) {
+    host.replaceChildren();
+    return;
+  }
+  draw(host, html`
     <button type="button" class="filter-chip filter-chip--sm${state.activeCategory == null ? ' filter-chip--active' : ''}"
             data-category="" aria-pressed="${state.activeCategory == null}">
-      ${esc(t('common.all'))}<span class="filter-chip__count">${state.items.length}</span>
+      ${t('common.all')}<span class="filter-chip__count">${state.items.length}</span>
     </button>
-    ${chips.map((chip) => categoryChipHtml(chip, chip.key === state.activeCategory)).join('')}`);
+    ${chips.map((chip) => categoryChip(chip, chip.key === state.activeCategory))}`);
 }
 
 /**
@@ -75,7 +159,7 @@ function updateFilterChips() {
  * UNGEFILTERTEN Menge berechnet (wie budget-stats.js: eine Kennzahlzeile
  * bezieht sich auf den ganzen Bestand, nicht auf einen aktiven Filter).
  */
-function computeMetrics(items) {
+function computeMetrics(items: InventoryItem[]) {
   // Summe der Kaufpreise, nicht eines Zeitwerts - siehe Diskussion #696:
   // eine manuell gepflegte Wertschaetzung veraltet unbemerkt, der Kaufpreis
   // ist und bleibt ein Fakt. Nur Items in der Haushaltswaehrung fliessen ein
@@ -103,7 +187,7 @@ function computeMetrics(items) {
 export function updateAttentionBadge() {
   // Ablaufende Frist = Warnung, nicht Alarm (Valenz siehe nav-badges.js).
   setNavBadge('/inventory', countUpcomingDeadlines(state.items),
-    (count) => (count > 0 ? t('inventory.navLabelAttention', { count }) : t('nav.inventory')),
+    (count: number) => (count > 0 ? t('inventory.navLabelAttention', { count }) : t('nav.inventory')),
     'warning');
 }
 
@@ -114,26 +198,24 @@ export function updateAttentionBadge() {
  * darunter - nur wenn es Fristen gibt oder der Filter steht - ein Filterchip
  * "Braucht Aufmerksamkeit 1", derselbe Baustein wie "Laeuft bald ab" in den
  * Dokumenten: ein Tipp zeigt genau diese Gegenstaende. */
-function renderMetrics() {
+function renderMetrics(): Markup {
   const { count, totalValue, needsAttention } = computeMetrics(state.items);
   const attention = needsAttention > 0 || state.filterAttention
-    ? `<div class="page-chip-row inventory-attention" role="group" aria-label="${esc(t('inventory.metricAttentionLabel'))}">
+    ? html`<div class="page-chip-row inventory-attention" role="group" aria-label="${t('inventory.metricAttentionLabel')}">
         <button type="button" class="filter-chip filter-chip--sm${state.filterAttention ? ' filter-chip--active' : ''}"
                 data-action="toggle-attention-filter" aria-pressed="${state.filterAttention}">
-          <i data-lucide="calendar-clock" class="icon-md" aria-hidden="true"></i>${esc(t('inventory.metricAttentionLabel'))}<span class="filter-chip__count">${needsAttention}</span>
+          <i data-lucide="calendar-clock" class="icon-md" aria-hidden="true"></i>${t('inventory.metricAttentionLabel')}<span class="filter-chip__count">${needsAttention}</span>
         </button>
       </div>`
-    : '';
-  return `
-    ${metricGlanceHtml({
+    : nothing;
+  return html`
+    ${foreign(metricGlanceHtml({
     label: t('inventory.metricItemsLabel'),
     value: String(count),
     everywhere: true,
-    flows: [
-      // Ohne Preisrecht (R23) gibt es keinen Wert - die Antwort traegt keine Preise.
-      canSeeInventoryPrices() ? { label: t('inventory.metricValueLabel'), amount: formatMoney(totalValue, inventoryState._householdCurrency) } : null,
-    ],
-  })}
+    // Ohne Preisrecht (R23) gibt es keinen Wert - die Antwort traegt keine Preise.
+    flows: canSeeInventoryPrices() ? [{ label: t('inventory.metricValueLabel'), amount: formatMoney(totalValue, inventoryState._householdCurrency) }] : [],
+  }))}
     ${attention}`;
 }
 /**
@@ -143,17 +225,17 @@ function renderMetrics() {
  * der sichtbare Platzhaltertext - sonst haert eine Screenreader-Nutzerin den
  * globalen Anspruch weiter.
  */
-function updateSearchScope(text) {
+function updateSearchScope(text: string) {
   if (!inventoryState._search?.input) return;
   inventoryState._search.input.placeholder = text;
   const label = inventoryState._search.input.closest('.page-search')?.querySelector('.page-search__label');
   if (label) label.textContent = text;
 }
 
-function wireItemRows(list) {
-  list.querySelectorAll('[data-action="open-detail"]').forEach((button) => {
+function wireItemRows(list: HTMLElement) {
+  list.querySelectorAll<HTMLElement>('[data-action="open-detail"]').forEach((button) => {
     button.addEventListener('click', () => {
-      const id = Number(button.closest('.list-row')?.dataset.id);
+      const id = Number(button.closest<HTMLElement>('.list-row')?.dataset.id);
       const item = state.items.find((i) => i.id === id);
       if (!item) return;
       // Ab der Schwelle waehlt der Klick aus (Detailspalte), darunter oeffnet
@@ -179,16 +261,16 @@ const INVENTORY_ITEM_ROW = '.list-row[data-id]';
  * die Detailspalte zeichnet den ausgewaehlten Gegenstand neu. Ohne (Suche,
  * Filter) bleibt sie stehen - jeder Tastendruck in der Suche holte sonst den
  * Verlauf neu. */
-export function renderList({ repaint = false, motion = false } = {}) {
-  const host = motion ? inventoryState._container?.querySelector('#inventory-list') : null;
+export function renderList({ repaint = false, motion = false }: { repaint?: boolean; motion?: boolean } = {}) {
+  const host = motion ? inventoryState._container?.querySelector<HTMLElement>('#inventory-list') : null;
   if (host) redrawList(host, renderListBody, { selector: INVENTORY_ITEM_ROW, keyAttr: 'data-id' });
   else renderListBody();
   // Wie in Mail: verschwindet die ausgewaehlte Zeile aus der Liste (anderer
   // Ordner, Suche, geloescht), faellt die Spalte auf den Leerzustand zurueck.
   inventoryState._md?.refresh({ repaint });
   // Die Chip-Zeile kommt und geht mit dem Bestand - die Spalte darunter misst neu.
-  const page = inventoryState._container?.querySelector('.inventory-page');
-  syncDetailTop(page, page?.querySelector('.split-view__detail'));
+  const page = inventoryState._container?.querySelector<HTMLElement>('.inventory-page');
+  syncDetailTop(page, page?.querySelector<HTMLElement>('.split-view__detail'));
 }
 
 /**
@@ -207,7 +289,7 @@ export function renderList({ repaint = false, motion = false } = {}) {
  * @param {HTMLElement|null|undefined} page    `.inventory-page`
  * @param {HTMLElement|null|undefined} detail  `.split-view__detail`
  */
-export function syncDetailTop(page, detail) {
+export function syncDetailTop(page: HTMLElement | null | undefined, detail: HTMLElement | null | undefined) {
   if (!page || !detail || !detail.getClientRects().length) return;
   page.style.setProperty('--inventory-detail-top', `${Math.round(detail.getBoundingClientRect().top)}px`);
 }
@@ -239,7 +321,7 @@ function resetFilters() {
  * wiederholte. Suche und Fristen-Filter greifen in dem, was der Chip zeigt.
  */
 export function renderListBody() {
-  const list = inventoryState._container?.querySelector('#inventory-list');
+  const list = inventoryState._container?.querySelector<HTMLElement>('#inventory-list');
   if (!list) return;
 
   // Die gewaehlte Kategorie kann verschwunden sein (ihr letzter Gegenstand
@@ -261,13 +343,12 @@ export function renderListBody() {
   const category = state.activeCategory == null
     ? null
     : state.categories.find((c) => c.key === state.activeCategory)
-      ?? { key: state.activeCategory, name: itemCategoryLabel(state.items.find((i) => i.category === state.activeCategory)) };
+      ?? { key: state.activeCategory, name: itemCategoryLabel(state.items.find((i) => i.category === state.activeCategory)!) };
   updateSearchScope(category
     ? t('inventory.searchInCategoryPlaceholder', { category: categoryLabel(category) })
     : t('inventory.searchPlaceholder'));
 
-  list.replaceChildren();
-  list.insertAdjacentHTML('beforeend', renderMetrics());
+  draw(list, renderMetrics());
   list.querySelector('[data-action="toggle-attention-filter"]')?.addEventListener('click', () => {
     state.filterAttention = !state.filterAttention;
     renderList();
@@ -275,7 +356,7 @@ export function renderListBody() {
 
   const groups = visibleGroups();
   if (!groups.length) {
-    list.appendChild(emptyStateEl(
+    list.appendChild(emptyStateEl((
       state.query
         // Der EINE Leerzustand einer leeren Suche (R19): Begriff und Filter als Chips.
         ? searchEmptyOptions({
@@ -288,13 +369,13 @@ export function renderListBody() {
             title: t('inventory.attentionEmptyTitle'),
             description: t('inventory.attentionEmptyDescription'),
             action: { label: t('inventory.clearAttentionFilter'), onClick: resetFilters },
-          },
-    ));
+          }
+    ) as Parameters<typeof emptyStateEl>[0]));
     if (window.lucide) window.lucide.createIcons({ el: list });
     return;
   }
 
-  list.insertAdjacentHTML('beforeend', renderGroupedItems(groups));
+  draw(list, renderGroupedItems(groups), 'beforeend');
   wireItemRows(list);
   if (window.lucide) window.lucide.createIcons({ el: list });
 }
@@ -305,7 +386,7 @@ export function renderListBody() {
  * frisch. Gezeichnet wird nur, solange die Seite, von der die Anfrage kam,
  * noch die gezeigte ist (`owner`, vor der Anfrage genommen).
  */
-export async function applyGone(err, itemId, owner) {
+export async function applyGone(err: { data?: { reason?: string } } | null | undefined, itemId: number, owner: HTMLElement | null) {
   if (err?.data?.reason === 'inventory_item_not_found') {
     state.items = state.items.filter((i) => i.id !== itemId);
   } else if (err?.data?.reason === 'inventory_tracked_date_not_found') {
@@ -327,19 +408,19 @@ export async function applyGone(err, itemId, owner) {
 // ist kein Behaelter: was an ihm haengt (Fristen, Wartungsbuch, Verknuepfungen),
 // geht mit ihm, und bis die Frist des Toasts endet, ist am Server nichts davon
 // geschehen (`scheduleUndoableDelete`).
-export async function removeItem(item) {
+export async function removeItem(item: InventoryItem) {
   if (!mayChangeItem(item)) return;
   const id = item.id;
   pendingItemDeletes.add(id);
   state.items = state.items.filter((entry) => entry.id !== id);
   // Die Zeile klappt aus, die Nachbarn ruecken nach - erst dann steht die
   // Liste ohne sie neu (ohne Bewegung loest collapseRow sofort auf).
-  await collapseRow(inventoryState._container?.querySelector(`#inventory-list .list-row[data-id="${id}"]`) ?? null);
+  await collapseRow(inventoryState._container?.querySelector<HTMLElement>(`#inventory-list .list-row[data-id="${id}"]`) ?? null);
   await whenHistorySettled();
   renderList({ repaint: true, motion: true });
   updateAttentionBadge();
   scheduleUndoableDelete({
-    commit: async ({ keepalive } = {}) => {
+    commit: async ({ keepalive }: { keepalive?: boolean } = {}) => {
       try {
         await api.delete(`/inventory/items/${id}`, { keepalive });
       } catch (err) {
@@ -350,9 +431,9 @@ export async function removeItem(item) {
       }
       pendingItemDeletes.delete(id);
     },
-    restore: async (err) => {
+    restore: async (err?: unknown) => {
       pendingItemDeletes.delete(id);
-      if (err) window.yuvomi?.showToast(errorSentence(err), 'danger');
+      if (err) showToast(errorSentence(err), 'danger');
       try { await loadItems(); } catch { /* der Stand von eben bleibt */ }
       if (!inventoryState._container?.isConnected) return;
       renderList({ repaint: true, motion: true });

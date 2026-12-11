@@ -7,16 +7,16 @@ import { t } from '/i18n.js';
 import { hasUpcomingDeadline } from '/utils/inventory-warranty.js';
 import { state } from './state.ts';
 import { itemCategoryLabel } from './common.ts';
+import type { InventoryItem, InventoryLocation, ItemGroup } from './types.ts';
 
-
-function matchesQuery(item) {
+function matchesQuery(item: InventoryItem) {
   if (!state.query) return true;
   const q = state.query.toLowerCase();
   return [item.name, item.brand, item.model, item.serial_number]
     .some((v) => v && String(v).toLowerCase().includes(q));
 }
 
-function matchesAttentionFilter(item) {
+function matchesAttentionFilter(item: InventoryItem) {
   return !state.filterAttention || hasUpcomingDeadline(item);
 }
 
@@ -41,11 +41,11 @@ function matchesAttentionFilter(item) {
 export const INVENTORY_PATH = '/inventory';
 
 /** Die Kategorie, die die Adresse nennt (`null` = alle). */
-export function categoryFromAddress(loc = globalThis.location) {
+export function categoryFromAddress(loc: { search?: string } | undefined = globalThis.location) {
   return new URLSearchParams(loc?.search ?? '').get('category');
 }
 
-function inventoryHref({ category = null, open = null } = {}) {
+function inventoryHref({ category = null, open = null }: { category?: string | null; open?: string | number | null } = {}) {
   const params = new URLSearchParams();
   if (category) params.set('category', category);
   if (open != null && open !== '') params.set('open', String(open));
@@ -57,7 +57,7 @@ function inventoryHref({ category = null, open = null } = {}) {
  * Den Filterstand in die Adresse schreiben - ersetzt, nie gestapelt. `path` im
  * State, weil der Router ihn bei popstate liest.
  */
-export function writeFilterAddress({ category = state.activeCategory, open = null } = {}) {
+export function writeFilterAddress({ category = state.activeCategory, open = null }: { category?: string | null; open?: string | number | null } = {}) {
   const hist = globalThis.history;
   if (typeof hist?.replaceState !== 'function') return;
   const path = inventoryHref({ category, open });
@@ -66,12 +66,12 @@ export function writeFilterAddress({ category = state.activeCategory, open = nul
 
 /** Adresse der Auswahl fuer den Baustein: `?open=` neben dem Filter. */
 export const mdAddress = {
-  read: (loc) => (loc?.pathname === INVENTORY_PATH ? new URLSearchParams(loc.search ?? '').get('open') : undefined),
-  href: (id) => inventoryHref({ category: state.activeCategory, open: id }),
+  read: (loc: { pathname?: string; search?: string } | null | undefined): string | null | undefined => (loc?.pathname === INVENTORY_PATH ? new URLSearchParams(loc.search ?? '').get('open') : undefined),
+  href: (id: string | null) => inventoryHref({ category: state.activeCategory, open: id }),
 };
 
 /** Eine Kategorie ist waehlbar, solange ein Gegenstand in ihr steht. */
-export function isShownCategory(key) {
+export function isShownCategory(key: string | null | undefined) {
   return Boolean(key) && state.items.some((item) => item.category === key);
 }
 
@@ -116,18 +116,18 @@ export function categoryChips() {
  * Der Gruppentitel traegt kein Zeichen (R23, D10); das Kategorie-Icon steht
  * im Kategorie-Verwalter und in der Auswahl.
  */
-function groupItemsByCategory(items) {
-  const grouped = new Map();
+function groupItemsByCategory(items: InventoryItem[]): ItemGroup[] {
+  const grouped = new Map<string, ItemGroup>();
   for (const item of items) {
     if (!grouped.has(item.category)) {
       grouped.set(item.category, { key: item.category, name: itemCategoryLabel(item), items: [] });
     }
-    grouped.get(item.category).items.push(item);
+    grouped.get(item.category)!.items.push(item);
   }
   const orderedKeys = state.categories.map((c) => c.key);
   const known = orderedKeys.filter((k) => grouped.has(k));
   const unknown = [...grouped.keys()].filter((k) => !orderedKeys.includes(k));
-  return [...known, ...unknown].map((k) => grouped.get(k));
+  return [...known, ...unknown].map((k) => grouped.get(k)!);
 }
 
 /**
@@ -137,7 +137,7 @@ function groupItemsByCategory(items) {
  * "Keller", nicht "Keller · Regal 2").
  */
 function topLevelLocationLookup() {
-  const map = new Map();
+  const map = new Map<number, InventoryLocation>();
   for (const root of state.locations) {
     map.set(root.id, root);
     for (const child of root.subcategories || []) {
@@ -152,25 +152,25 @@ function topLevelLocationLookup() {
  * "Unlocated"-Gruppe am Ende - gleiche Form wie groupItemsByCategory, damit
  * renderGroupedItems beide Gruppierungen unverändert rendern kann.
  */
-function groupItemsByLocation(items) {
+function groupItemsByLocation(items: InventoryItem[]): ItemGroup[] {
   const lookup = topLevelLocationLookup();
   const UNLOCATED_KEY = '__unlocated__';
-  const grouped = new Map();
+  const grouped = new Map<string, ItemGroup>();
   for (const item of items) {
     const root = item.location_id != null ? lookup.get(item.location_id) : null;
     const key = root ? String(root.id) : UNLOCATED_KEY;
     if (!grouped.has(key)) {
       grouped.set(key, { key, name: root ? root.name : t('inventory.unlocated'), items: [] });
     }
-    grouped.get(key).items.push(item);
+    grouped.get(key)!.items.push(item);
   }
   // Kein "unbekannt"-Zweig wie bei groupItemsByCategory noetig: jeder Key in
   // `grouped` ist entweder eine echte Wurzel-ID (aus topLevelLocationLookup)
   // oder UNLOCATED_KEY - ein dritter Fall existiert strukturell nicht.
   const orderedKeys = state.locations.map((r) => String(r.id));
   const known = orderedKeys.filter((k) => grouped.has(k));
-  const result = known.map((k) => grouped.get(k));
-  if (grouped.has(UNLOCATED_KEY)) result.push(grouped.get(UNLOCATED_KEY));
+  const result = known.map((k) => grouped.get(k)!);
+  if (grouped.has(UNLOCATED_KEY)) result.push(grouped.get(UNLOCATED_KEY)!);
   return result;
 }
 
@@ -180,7 +180,7 @@ function groupItemsByLocation(items) {
  * Kategorie, unter einem Chip nur dessen Kategorie, nach Ort gruppiert. Suche
  * und Fristen-Filter greifen darin. Leer = nichts trifft.
  */
-export function visibleGroups() {
+export function visibleGroups(): ItemGroup[] {
   const inCategory = state.activeCategory != null;
   const scoped = inCategory ? state.items.filter((item) => item.category === state.activeCategory) : state.items;
   const filtered = scoped.filter((item) => matchesQuery(item) && matchesAttentionFilter(item));
