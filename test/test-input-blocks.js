@@ -93,8 +93,9 @@ test('Intervall-Satz: Abos und Haushaltshilfe benutzen ihn (Critique R24)', () =
   assert.match(subs, /intervalSentenceHtml\(\{\s*units: \{ id: 'subscription-cycle', options: state\.meta\.billing_cycles, selected: formCycle \}[\s\S]{0,200}count: subscription\?\.cycle_interval \|\| 1,/);
   assert.match(subs, /t\(sentence, \{ count: subscription\.cycle_interval \}\)/, 'die Abo-Zeile sagt denselben Satz wie der Dialog');
   assert.doesNotMatch(subs, /comboboxMarkup\(\{\s*id: 'subscription-cycle'/, 'der Zyklus ist kein Suchfeld mehr');
-  const hk = read('pages/housekeeping.js');
-  assert.equal((hk.match(/intervalSentenceHtml\(\{\s*key: 'common\.everyNDays'/g) ?? []).length, 2, 'Anlegen und Bearbeiten einer Arbeit');
+  const hk = pageSource('housekeeping');
+  // Die Haushaltshilfe zeichnet mit lit-html und nimmt den Zwilling intervalSentenceFrame (Paritaetstest in test-housekeeping-ui.js).
+  assert.equal((hk.match(/intervalSentenceFrame\(\{\s*key: 'common\.everyNDays'/g) ?? []).length, 2, 'Anlegen und Bearbeiten einer Arbeit');
   assert.equal((hk.match(/labelledBy: 'housekeeping-(?:create|edit)-frequency-label', count: /g) ?? []).length, 2, 'beide nennen ihre Zahl');
   // Neu gesetzt wird beim Tippen ueber EINEN Listener am Dokument - kein Aufrufer verdrahtet ihn.
   const util = read('utils/interval-sentence.js');

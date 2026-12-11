@@ -146,6 +146,13 @@ export function expandSwipeReveals(row) {
  */
 const wiredRows = new WeakSet();
 
+/**
+ * The options of wireSwipeRows (described above deferredRevealHtml): each side a reveal panel
+ * and what a swipe to it runs.
+ * @typedef {{ reveal: string, flyOut?: boolean, run: (row: HTMLElement) => unknown }} SwipeSide
+ * @param {*} listEl
+ * @param {{ card?: string, ignore?: string | null, leading?: SwipeSide | null, trailing?: SwipeSide | null, sidesSwapped?: boolean }} [opts]
+ */
 export function wireSwipeRows(listEl, {
   card, ignore = null, leading = null, trailing = null, sidesSwapped = false,
 } = {}) {

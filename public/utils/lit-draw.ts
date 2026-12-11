@@ -153,6 +153,34 @@ class LazyImage extends Directive {
  */
 export const lazyImage = directive(LazyImage);
 
+class NamedImage extends Directive {
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.CHILD) throw new Error('namedImage() belongs in child position');
+  }
+
+  render(_src: string, _alt: string): unknown {
+    return nothing;
+  }
+
+  override update(part: ChildPart, [src, alt]: [string, string]) {
+    const scope = part.options?.creationScope as Document | undefined;
+    const img = (typeof scope?.createElement === 'function' ? scope : document).createElement('img');
+    img.setAttribute('src', src);
+    img.setAttribute('alt', alt);
+    return img;
+  }
+}
+
+/**
+ * An uploaded picture that names someone (the avatar of a person in a row or
+ * a profile) as `<img src alt>`, the alt text being the name, without
+ * `loading`: what the markup strings of those places wrote. Same reason as
+ * `lazyImage()`: the picture is a `data:` URL, which `safeUrl()` refuses.
+ * Both arguments are strings, so `sameMarkup` compares them.
+ */
+export const namedImage = directive(NamedImage);
+
 /**
  * Attributes a directive sets on the element it is bound to (`<div ${dir()}>`):
  * what a markup string wrote as a run of attributes (` data-a="1" data-b="2"`).

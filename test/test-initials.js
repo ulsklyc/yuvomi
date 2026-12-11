@@ -551,12 +551,12 @@ test('Belohnungen: die Punktestandszeile', async () => {
 });
 
 test('Hauspersonal: die Zeile einer Kraft', async () => {
-  const { __test: hk } = await import('../public/pages/housekeeping.js');
+  const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
   const state = hk.state();
   const before = state.workers;
   state.workers = [{ id: 7, display_name: MINSU, current_session: null, today_session: null }];
   try {
-    assertShows(hk.renderWorkerSummary(), '민수', 'Kraft');
+    assertShows(markupOf(hk.renderWorkerSummary()), '민수', 'Kraft');
   } finally {
     state.workers = before;
   }
@@ -696,7 +696,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const { __test: contacts } = await import('../public/pages/contacts.js');
   const { __test: birthdays } = await import('../public/pages/birthdays.js');
   const { __test: rewards } = await import('../public/pages/rewards.js');
-  const { __test: hk } = await import('../public/pages/housekeeping.js');
+  const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
   const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 
   const withState = (state, patch, run) => {
@@ -734,7 +734,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     },
     Hauspersonal: (name) => withState(hk.state(), {
       workers: [{ id: 7, display_name: name, current_session: null, today_session: null }],
-    }, () => hk.renderWorkerSummary()),
+    }, () => markupOf(hk.renderWorkerSummary())),
     'Uebersicht Familie': (name) => markupOf(dashboard.renderFamilyWidget([person(name), { id: 2, display_name: 'Anna Schmidt' }], { upcomingEvents: [] })),
     'Uebersicht Geburtstage': (name) => markupOf(renderUpcomingBirthdays([{ id: 1, name, days_until: 3, next_birthday: '2026-10-06', next_age: 9 }], '1x2')),
     'Uebersicht Dienstplan': (name) => markupOf(dashboard.renderScheduleWidget({ hasTypes: true, entries: [{ user_id: 1, shift_type: shift }] }, [person(name)], '1x2')),

@@ -4407,7 +4407,7 @@ test('Gesundheit hat keine Display-Ausnahme - der Server gibt keine her', () => 
 // Die Modulregel nimmt hier also niemandem etwas weg, was der Server ihm gaebe.
 // =========================================================================
 
-const { __test: hk } = await import('../public/pages/housekeeping.js');
+const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
 
 const HK_CSS = readFileSync(new URL('../public/styles/housekeeping.css', import.meta.url), 'utf8');
 const LAYOUT_CSS = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
@@ -4430,7 +4430,10 @@ function hkContainer() {
     // wireVisitRows() haengt dafuer installPopoverMenus() an die Wurzel.
     dataset: {},
     addEventListener() {},
-    replaceChildren() { this.html = ''; },
+    // Die Seite zeichnet mit lit-html (utils/lit-draw.ts): frische Knoten aus
+    // dem Dokument von lit-html, an die Stelle der Kinder.
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
     insertAdjacentHTML(_position, markup) { this.html += markup; },
     querySelector(sel) { this.gefragt.push(sel); return null; },
     querySelectorAll(sel) { this.gefragt.push(sel); return []; },
@@ -4482,7 +4485,9 @@ async function mitHkApi(fn, antworten = {}) {
 function mitModal(fn) {
   const geoeffnet = [];
   const vorher = globalThis.__openModal;
-  globalThis.__openModal = (opts) => { geoeffnet.push(opts); };
+  // Die Dialoge der Haushaltshilfe zeichnen per `mount` (lit-html): `content`
+  // ist das Markup, das der Rumpf beim Oeffnen bekommt.
+  globalThis.__openModal = (opts) => { geoeffnet.push({ ...opts, content: mountedMarkup(opts) }); };
   try { fn(); } finally { globalThis.__openModal = vorher; }
   return geoeffnet;
 }
@@ -4522,7 +4527,7 @@ test('Check-Knopf mit `housekeeping: read`: eine offene Sitzung bleibt als Zeich
     ],
   });
 
-  const lesen = withAccess({ housekeeping: 'read' }, () => hk.renderWorkerSummary());
+  const lesen = withAccess({ housekeeping: 'read' }, () => markupOf(hk.renderWorkerSummary()));
   const [ana, bea, cem] = lesen.split('<section class="housekeeping-worker-strip">').slice(1);
   assert.equal((lesen.match(/data-worker-check=/g) ?? []).length, 0, 'kein Knopf, der ein- oder auscheckt');
   assert.doesNotMatch(lesen, /<button/, 'und auch sonst keiner');
@@ -4534,7 +4539,7 @@ test('Check-Knopf mit `housekeeping: read`: eine offene Sitzung bleibt als Zeich
   assert.doesNotMatch(cem, /housekeeping-check-small/, 'ohne Sitzung gibt es keinen Zustand zu zeigen');
   assert.match(cem, /Cem/, 'der Renderer lief - die Person steht da');
 
-  const schreiben = withAccess({ housekeeping: 'write' }, () => hk.renderWorkerSummary());
+  const schreiben = withAccess({ housekeeping: 'write' }, () => markupOf(hk.renderWorkerSummary()));
   assert.equal((schreiben.match(/data-worker-check=/g) ?? []).length, 3, 'mit Schreibrecht je Person ein Knopf');
   assert.match(schreiben, /housekeeping\.checkOut/);
   assert.match(schreiben, /housekeeping\.checkIn/);
@@ -4543,10 +4548,10 @@ test('Check-Knopf mit `housekeeping: read`: eine offene Sitzung bleibt als Zeich
 
 test('Leere Uebersicht mit `housekeeping: read`: kein „Profil anlegen"', () => {
   hkState({ workers: [] });
-  const lesen = withAccess({ housekeeping: 'read' }, () => hk.renderWorkerSummary());
+  const lesen = withAccess({ housekeeping: 'read' }, () => markupOf(hk.renderWorkerSummary()));
   assert.doesNotMatch(lesen, /housekeeping-create-profile/);
   assert.match(lesen, /housekeeping\.noWorkerTitle/, 'die Auskunft bleibt');
-  const schreiben = withAccess({ housekeeping: 'write' }, () => hk.renderWorkerSummary());
+  const schreiben = withAccess({ housekeeping: 'write' }, () => markupOf(hk.renderWorkerSummary()));
   assert.match(schreiben, /id="housekeeping-create-profile"/, 'mit Schreibrecht bleibt die Aktion - sonst maesse die Zeile oben nichts');
 });
 
@@ -4881,7 +4886,7 @@ test('Personal-Tab mit `housekeeping: read`: kein Bearbeiten, die Auswahl und da
 test('Bezahlen in der Besuchszeile: nur wo der Server es zugesteht, nie gesperrt', () => {
   const offen = hkBesuch();
   const bezahlt = hkBesuch({ paid_at: '2026-08-07T10:00:00Z', can_mark_paid: false });
-  const zeile = (v) => hk.visitRowHtml(v, { dateText: 'x' });
+  const zeile = (v) => markupOf(hk.visitRow(v, { dateText: 'x' }));
   withAccess({ housekeeping: 'read' }, () => {
     assert.equal(hk.visitMenuHtml(offen, 'x'), '');
     assert.doesNotMatch(zeile(offen), /data-pay-visit/);
@@ -4939,12 +4944,12 @@ test('jeder Dialog-Einstieg fragt selbst: bei `read` kein Editor, ein bestehende
 
 test('Profil ohne `can_manage`: Schreibrecht am Modul, aber kein Anlegen und kein Bearbeiten', () => {
   hkState({ workers: [], canManageWorkers: false });
-  const leer = withAccess({ housekeeping: 'write' }, () => hk.renderWorkerSummary());
+  const leer = withAccess({ housekeeping: 'write' }, () => markupOf(hk.renderWorkerSummary()));
   assert.doesNotMatch(leer, /housekeeping-create-profile/, 'kein „Profil anlegen", das am 403 endet');
   assert.match(leer, /housekeeping\.noWorkerHintAdminOnly/, 'die Auskunft sagt, wer es anlegt');
   assert.doesNotMatch(leer, /housekeeping\.noWorkerHint</, 'statt zu etwas aufzufordern');
   hkState({ workers: [], canManageWorkers: true });
-  const admin = withAccess({ housekeeping: 'write' }, () => hk.renderWorkerSummary());
+  const admin = withAccess({ housekeeping: 'write' }, () => markupOf(hk.renderWorkerSummary()));
   assert.match(admin, /id="housekeeping-create-profile"/, 'mit `can_manage` bleibt die Aktion - sonst maesse die Zeile oben nichts');
   assert.match(admin, /housekeeping\.noWorkerHint</);
 
@@ -5024,7 +5029,8 @@ test('Profil bei `housekeeping: read`: die Leseansicht zeigt jeden Wert des Bear
 
   const [lesen] = mitModal(() => withAccess({ housekeeping: 'read' }, () => hk.openStaffModal(ana, hkContainer())));
   for (const [, inLeseansicht] of werte) assert.ok(lesen.content.includes(inLeseansicht), `die Leseansicht zeigt ${inLeseansicht}`);
-  assert.match(lesen.content, /<span class="housekeeping-swatch" style="--swatch:#12AB34" aria-hidden="true"><\/span>#12AB34/,
+  // lit-html setzt das gebundene `style` nach den festen Attributen: die Reihenfolge ist offen.
+  assert.match(lesen.content, /<span class="housekeeping-swatch" (?=[^>]*style="--swatch:#12AB34")(?=[^>]*aria-hidden="true")[^>]*><\/span>#12AB34/,
     'die Farbe als Feld UND als Wert - nicht allein an der Farbe');
   assert.doesNotMatch(lesen.content, /housekeeping\.dailyRate/, 'wie im Editor nur der Satz der gewaehlten Abrechnungsart');
 
@@ -5137,19 +5143,19 @@ test('Beleg-Feld: die Ablage haengt am Schreibrecht auf die DOKUMENTE, nicht auf
   const mitBeleg = hkBesuch({ receipt_document_id: 44, receipt_document_name: 'Beleg - Ana - 06.08.' });
   const ohneBeleg = hkBesuch();
 
-  const schreiben = withAccess({ housekeeping: 'write', documents: 'write' }, () => hk.receiptFieldHtml(mitBeleg));
+  const schreiben = withAccess({ housekeeping: 'write', documents: 'write' }, () => markupOf(hk.receiptField(mitBeleg)));
   assert.match(schreiben, /id="housekeeping-receipt-file" type="file"/, 'mit Schreibrecht die Ablage');
   assert.match(schreiben, /Beleg - Ana - 06\.08\./);
 
   withAccess({ housekeeping: 'write', documents: 'read' }, () => {
-    const gesetzt = hk.receiptFieldHtml(mitBeleg);
+    const gesetzt = markupOf(hk.receiptField(mitBeleg));
     assert.doesNotMatch(gesetzt, /type="file"|document-dropzone/, 'keine Ablage, deren Hochladen am 403 endet');
     assert.match(gesetzt, /<dt>housekeeping\.receiptLabel<\/dt><dd>Beleg - Ana - 06\.08\.<\/dd>/,
       'ein verknuepfter Beleg bleibt als Angabe stehen - gesetzt heisst sichtbar');
-    assert.equal(hk.receiptFieldHtml(ohneBeleg), '', 'ohne Beleg faellt die Stelle weg');
+    assert.equal(markupOf(hk.receiptField(ohneBeleg)), '', 'ohne Beleg faellt die Stelle weg');
   });
   withAccess({ housekeeping: 'write', documents: 'none' }, () => {
-    assert.equal(hk.receiptFieldHtml(mitBeleg), '', 'ohne Zugriff auf Dokumente gar nichts - dort antwortet schon das Lesen mit 403');
+    assert.equal(markupOf(hk.receiptField(mitBeleg)), '', 'ohne Zugriff auf Dokumente gar nichts - dort antwortet schon das Lesen mit 403');
   });
 });
 
@@ -5160,7 +5166,7 @@ test('Beleg, den der Server nicht nennt: ein ruhiges Zeichen statt einer leeren 
   const zeichen = /<dt>housekeeping\.receiptLabel<\/dt><dd>documentAttach\.lockedPrivate<\/dd>/;
   for (const documents of ['write', 'read']) {
     withAccess({ housekeeping: 'write', documents }, () => {
-      const feld = hk.receiptFieldHtml(verdeckt);
+      const feld = markupOf(hk.receiptField(verdeckt));
       assert.doesNotMatch(feld, /type="file"|document-dropzone/, `documents: ${documents} - keine Ablage, die den Beleg ersetzen wuerde`);
       assert.match(feld, zeichen, `documents: ${documents} - der Dialog sagt, dass es einen Beleg gibt`);
       assert.doesNotMatch(feld, /undefined|null/);
@@ -5169,7 +5175,7 @@ test('Beleg, den der Server nicht nennt: ein ruhiges Zeichen statt einer leeren 
     assert.match(bericht.content, zeichen, `documents: ${documents} - der Bericht zeigt dasselbe wie der Dialog`);
   }
   withAccess({ housekeeping: 'write', documents: 'none' }, () => {
-    assert.equal(hk.receiptFieldHtml(verdeckt), '', 'bei `documents: none` bleibt die Stelle leer wie bisher');
+    assert.equal(markupOf(hk.receiptField(verdeckt)), '', 'bei `documents: none` bleibt die Stelle leer wie bisher');
   });
 
   // Verdeckt heisst: die ID ist maskiert - nicht "der Name fehlt". Ein Besuch
@@ -5180,7 +5186,7 @@ test('Beleg, den der Server nicht nennt: ein ruhiges Zeichen statt einer leeren 
     hkBesuch({ has_receipt: true, receipt_document_id: 44 }),
   ]) {
     withAccess({ housekeeping: 'write', documents: 'write' }, () => {
-      const feld = hk.receiptFieldHtml(ohneName);
+      const feld = markupOf(hk.receiptField(ohneName));
       assert.match(feld, /id="housekeeping-receipt-file" type="file"/, 'mit sichtbarer ID bleibt die Ablage');
       assert.doesNotMatch(feld, zeichen);
     });
@@ -5245,11 +5251,11 @@ test('Beleg beim Absenden: ohne Schreibrecht auf die Dokumente kein POST /docume
 // Der Riegel und die Positivliste
 // -------------------------------------------------------------------------
 
-const HK_CODE = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8')
+const HK_CODE = pageSource('housekeeping')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 test('READ_SAFE_CONTROLS ist eine Positivliste und enthaelt nur lesende Bedienelemente', () => {
-  const erlaubt = hk.READ_SAFE_CONTROLS.split(',').map((s) => s.trim()).sort();
+  const erlaubt = hk.READ_SAFE_CONTROLS.split(',').map((/** @type {string} */ s) => s.trim()).sort();
   assert.deepEqual(erlaubt, [
     '#housekeeping-report-current', '#housekeeping-report-next', '#housekeeping-report-prev',
     '#housekeeping-staff-month', '.housekeeping-staff-row__select', '.housekeeping-tab',
@@ -5311,6 +5317,7 @@ test('der Riegel haengt an jeder neu gebauten Seite, in der Erfassungsphase, fue
     addEventListener: (typ, fn, capture) => { haken.push({ typ, fn, capture }); },
   };
   const container = {
+    ownerDocument: litDocument,
     replaceChildren() {},
     insertAdjacentHTML() {},
     querySelector: (sel) => (sel === '.housekeeping-page' ? seite : null),
@@ -5597,7 +5604,7 @@ test('Kanon R5: Haushaltshilfe nennt Aufgabe und Person an ihren Zeilenaktionen'
     // nennt die Aufgabe, der Zeilenkoerper traegt ihren Namen als Inhalt, und
     // das Loeschen im Dialogfuss nennt sie wieder (openTaskEditModal()).
     assert.match(aufgaben.html, /data-complete-task="3"\s+aria-label="housekeeping\.completeTask\{&quot;name&quot;:&quot;Fenster putzen&quot;\}"/);
-    assert.match(HK_CODE, /data-delete-task="\$\{esc\(task\.id\)\}"\s+aria-label="\$\{esc\(t\('common\.deleteNamed', \{ name: task\.name \}\)\)\}"/);
+    assert.match(HK_CODE, /data-delete-task="\$\{task\.id\}"\s+aria-label="\$\{t\('common\.deleteNamed', \{ name: task\.name \}\)\}"/);
 
     hkState({ tab: 'staff', workers: [{ id: 7, display_name: 'Ana', phone: '0151 000' }] });
     const personal = hkContainer();

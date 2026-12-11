@@ -30,6 +30,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
+import { litDocument, mountedMarkup } from './lit-markup.js';
 
 globalThis.window = globalThis.window ?? {};
 const toastCalls = [];
@@ -59,7 +61,7 @@ globalThis.location = {
   href: 'https://yuvomi.test/housekeeping?tab=staff&editVisit=42#reports',
 };
 
-const { __test: hk } = await import('../public/pages/housekeeping.js');
+const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
 const { describeDeepLinkError, openVisitFromDeepLink } = hk;
 
 function apiError(status, message = `HTTP ${status}`) {
@@ -371,7 +373,9 @@ async function editFormDay(checkIn, zone) {
   } finally {
     tzModule.setDisplayTimeZone(null);
   }
-  const content = openModalCalls[0]?.[0]?.content ?? '';
+  // Der Dialog zeichnet per `mount` (lit-html): das Markup, das der Rumpf bekommt.
+  const opened = openModalCalls[0]?.[0];
+  const content = opened ? mountedMarkup(opened) : '';
   return (/<yuvomi-datepicker name="date"[^>]*value="([^"]*)"/.exec(content) || [])[1];
 }
 
@@ -443,6 +447,8 @@ function hkDialog(oeffne, formSel, felder) {
 }
 
 const HK_INHALT = {
+  // Die Seite zeichnet mit lit-html (utils/lit-draw.ts) in das Dokument ihres Ziels.
+  ownerDocument: litDocument,
   isConnected: false, querySelector: () => null, querySelectorAll: () => [],
   replaceChildren() {}, insertAdjacentHTML() {}, appendChild() {}, addEventListener() {},
 };
@@ -510,7 +516,7 @@ test('Erfolg nach Dialogwechsel - jeder Weg schliesst nur mit dem Kontext von VO
 // derselben Form wie das Auschecken; ein Wort fuer den Besuch.
 test('R23: Besuchsbericht mit Bearbeiten statt Abbrechen, Einchecken mit Namen, ein Wort "Besuch"', async () => {
   const { readFileSync: read } = await import('node:fs');
-  const src = read(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const src = pageSource('housekeeping');
   const fn = src.slice(src.indexOf('function openVisitReportModal('), src.indexOf('function renderStaff('));
   assert.doesNotMatch(fn, /data-action="close-modal">\$\{esc\(t\('common\.cancel'\)\)\}/, 'kein Abbrechen im Leseblatt');
   assert.match(fn, /id="visit-report-edit"/, 'Bearbeiten im Fuss');

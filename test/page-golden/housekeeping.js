@@ -10,7 +10,7 @@ export const order = 9;
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/housekeeping.js',
+  module: '/pages/housekeeping/index.js',
   style: '/styles/housekeeping.css',
   states: {
     // The visits tab: the helper checked in, the visits of March, the payment chart

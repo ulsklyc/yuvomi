@@ -29,7 +29,7 @@ const splitRenderEnd = splitIndex.indexOf('await loadInitial();', splitRenderSta
 assert.ok(splitRenderStart >= 0 && splitRenderEnd > splitRenderStart,
   'split-expenses/index.ts: render() und darin "await loadInitial();" muessen stehen - sonst misst der Ausschnitt still das Falsche');
 const splitRender = splitIndex.slice(splitRenderStart, splitRenderEnd);
-const housekeeping = read('../public/pages/housekeeping.js');
+const housekeeping = pageSource('housekeeping');
 const money = read('../public/utils/money.js');
 const layoutCss = read('../public/styles/layout.css');
 const tokensCss = read('../public/styles/tokens.css');
@@ -1306,7 +1306,9 @@ test('Betragsfelder zeigen den Bestand in den Stellen der Waehrung (200,00 statt
   assert.match(read('../public/utils/amount-field.js'), /id="\$\{esc\(id\)\}"[^>]*\$\{amountInputAttrs\(currency, value\)\}/);
   const raten = [...withoutComments(housekeeping).matchAll(/<input name="(daily_rate|hourly_rate|extras)"[^>]*>/g)];
   assert.ok(raten.length >= 4, `Raten der Haushaltshilfe nicht gefunden (${raten.length})`);
-  for (const [field, name] of raten) assert.match(field, /\$\{amountInputAttrs\(state\.currency, /, `housekeeping.js: ${name} ohne amountInputAttrs`);
+  // Die Haushaltshilfe zeichnet mit lit-html: `amountAttrs()` ist der Zwilling von
+  // amountInputAttrs (Paritaetstest in test-housekeeping-ui.js).
+  for (const [field, name] of raten) assert.match(field, /\$\{amountAttrs\(state\.currency, /, `housekeeping: ${name} ohne amountAttrs`);
 });
 
 // R21 S9b (Critique a4): am Ende der Metazeile stand das Wiederkehr-Zeichen
@@ -5304,7 +5306,7 @@ test('R16: der Zeitraum-Stepper ist ein Baustein - Reihenfolge, Namen, Reset-Reg
 test('R16: Kalender, Essensplan, Budget, Haushaltshilfe und Schichtplan bauen ihren Stepper nicht selbst', () => {
   const seiten = { calendar: 4, meals: 4, budget: 4, housekeeping: 4, schedule: 4 };
   for (const name of Object.keys(seiten)) {
-    const src = withoutHtmlComments(withoutComments(name === 'calendar' ? pageSource('calendar') : name === 'meals' ? pageSource('meals') : read(`../public/pages/${name}.js`)));
+    const src = withoutHtmlComments(withoutComments(name === 'calendar' || name === 'housekeeping' ? pageSource(name) : name === 'meals' ? pageSource('meals') : read(`../public/pages/${name}.js`)));
     assert.match(src, /import \{ periodStepperHtml(?:, syncPeriodReset)?(?:, swapPeriod)?(?:, periodArrowKeys)?(?:, wirePeriodArrowKeys)? \} from '\/utils\/period-stepper\.js';/, `${name}.js nimmt den Baustein`);
     assert.match(src, /periodStepperHtml\(\{\s*prev: \{[^}]*label:[\s\S]*?value: \{[\s\S]*?next: \{[^}]*label:[\s\S]*?reset: \{/, `${name}.js: prev, value, next, reset`);
     assert.doesNotMatch(src, /classList\.toggle\('is-current'/, `${name}.js fuehrt keine eigene Fassung der Reset-Regel`);

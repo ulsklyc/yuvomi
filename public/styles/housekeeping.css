@@ -1,4 +1,4 @@
-@layer legacy {
+@layer pages {
 .housekeeping-page {
   --module-accent: var(--module-housekeeping);
   /* Full-bleed-Root (Issue #577): Content-Spalte über --page-inline-pad auf den
@@ -452,6 +452,19 @@
   font-weight: var(--font-weight-semibold);
 }
 
+} /* @layer pages */
+
+/* THE FIELD RULES STAY IN `@layer legacy` (phase 4, housekeeping PR 2).
+ * They hit element types (input, select), so also shared controls from
+ * layout.css, which still stands in `legacy`: the colour picker
+ * (`.color-picker .color-picker__native`) and the state of a disabled
+ * select (`.form-input:disabled`). There specificity wins today; in `pages`
+ * the field rule would win over each of them (colour picker visible and
+ * wide, disabled select looking open). Measured with the computed-style
+ * golden master (admin-edit-worker). They move along once layout.css gets
+ * its layer.
+ * TODO(phase 4, D2): move this block into `pages` once layout.css leaves `legacy`. */
+@layer legacy {
 .housekeeping-field input,
 .housekeeping-field textarea,
 .housekeeping-field select {
@@ -496,6 +509,9 @@
   padding: 0;
   border: 0;
 }
+} /* @layer legacy */
+
+@layer pages {
 
 .housekeeping-field textarea {
   min-height: 120px;
@@ -1171,4 +1187,4 @@
 .housekeeping-dashboard-columns--single {
   grid-template-columns: minmax(0, 1fr);
 }
-} /* @layer legacy */
+} /* @layer pages */
