@@ -22,7 +22,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withHousekeeping, visitRow } from './housekeeping-harness.js';
 import { markupOf } from './lit-markup.js';
-import { sheet, token, px, at, elementOf, DESKTOP, PHONE } from './css-cascade.js';
+import { sheet, token, px, at, DESKTOP, PHONE } from './css-cascade.js';
 
 const css = sheet('housekeeping.css');
 
@@ -188,7 +188,7 @@ test('Auschecken quittiert mit Namen vor der Antwort, Rueckgaengig oeffnet die S
     const [quittung] = page.toasts;
     assert.equal(quittung?.[0], 'housekeeping.checkedOutNamed{"name":"Maria Silva"}', 'der Satz steht, waehrend die Anfrage laeuft');
     assert.equal(typeof quittung[3], 'function', 'mit Rueckgaengig');
-    const undo = quittung[3]();
+    const undo = /** @type {() => Promise<unknown>} */ (quittung[3])();
     answer.resolve({ data: { id: 9 } });
     await undo;
     assert.ok(page.asked.includes('POST /housekeeping/work-sessions/9/reopen'), 'Rueckgaengig oeffnet die Sitzung, die das Auschecken nennt');

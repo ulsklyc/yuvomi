@@ -42,7 +42,7 @@ export const workerRow = (over = {}) => ({
  */
 export const visitRow = (over = {}) => ({
   id: 31, worker_id: 7, worker_name: 'Maria Silva', check_in: '2026-09-02T08:00:00.000Z', check_out: '2026-09-02T11:00:00.000Z',
-  total_amount: 45, daily_rate: 45, extras: 0, paid_at: null, rate_type: 'daily',
+  total_amount: 45, daily_rate: 45, extras: 0, paid_at: null, rate_type: /** @type {const} */ ('daily'),
   can_edit: true, can_delete: true, can_mark_paid: true, can_mark_unpaid: false, ...over,
 });
 
