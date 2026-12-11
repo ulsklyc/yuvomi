@@ -204,8 +204,8 @@ test('Die Serienzeile traegt in der schmalen Spalte: Titel ungekappt, beide Zust
   const css = sheet('split-expenses.css');
   await buehne({}, () => {
     const baum = parseHtml(hauptteil());
-    const zeile = (id) => elementOf(baum, `.split-recurring-row[data-row-key="recurring-${id}"]`);
-    const titel = (id) => elementOf(zeile(id), '.split-expense__body strong');
+    const zeile = (/** @type {number} */ id) => elementOf(baum, `.split-recurring-row[data-row-key="recurring-${id}"]`);
+    const titel = (/** @type {number} */ id) => elementOf(zeile(id), '.split-expense__body strong');
     // Vorbedingung: dieselbe Zeile ausserhalb ihres Rahmens kappt den Titel wie die Ausgabenzeile.
     const knopf = select(zeile(11), 'button.split-expense')[0];
     assert.equal(css.value(elementOf(parseHtml(`<div>${knopf.outerHTML}</div>`), '.split-expense__body strong'), 'white-space'), 'nowrap',
@@ -225,7 +225,7 @@ test('Die Serienzeile traegt in der schmalen Spalte: Titel ungekappt, beide Zust
     assert.equal(css.value(termin, 'grid-row'), '3');
     assert.equal(css.value(marke, 'grid-row'), '3');
     const blockpolster = css.resolve('var(--space-0h)');
-    for (const [name, el] of [['Termin', termin], ['Marke', marke]]) {
+    for (const [name, el] of /** @type {[string, typeof termin][]} */ ([['Termin', termin], ['Marke', marke]])) {
       assert.equal(css.value(el, 'padding-top'), blockpolster, `${name}: Polster oben`);
       assert.equal(css.value(el, 'padding-bottom'), blockpolster, `${name}: Polster unten`);
     }

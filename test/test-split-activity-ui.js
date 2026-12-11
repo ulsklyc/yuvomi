@@ -755,7 +755,7 @@ test('die Gruppenzahl steht am Kopf der Liste, die Kennzahlen nennen ihre Gruppe
   }
   // Je Stufe (h2 auf der eigenen Seite, h3 eingebettet im Budget) traegt der
   // gezeichnete Titel den Zaehler, in den renderSummary oben die Zahl schreibt.
-  for (const [embedded, stufe] of [[false, 'h2'], [true, 'h3']]) {
+  for (const [embedded, stufe] of /** @type {[boolean, string][]} */ ([[false, 'h2'], [true, 'h3']])) {
     assert.match(markupOf(split.groupsPanelHead(embedded)),
       new RegExp(`<${stufe} class="split-panel-title u-section-title">splitExpenses\\.groups<span class="list-group__count split-panel-count" id="split-group-count"></span></${stufe}>`),
       `${stufe}: Titel mit Zaehler`);
@@ -807,17 +807,19 @@ test('Gruppensuche ohne Treffer: Such-Leerzustand einmal, Kennzahl aus allen Gru
 // immer laufen.
 test('Einstieg ohne Gruppe leert die Salden der zuletzt gesehenen Gruppe', async () => {
   const vorher = { ...split.state };
-  const fenster = globalThis.window;
-  globalThis.window = /** @type {any} */ ({ ...(fenster ?? {}), location: { search: '' } });
+  const g = /** @type {any} */ (globalThis);
+  const fenster = g.window;
+  g.window = { ...(fenster ?? {}), location: { search: '' } };
+  /** @type {string[]} */
   const gets = [];
-  const einstieg = async (gruppen) => {
+  const einstieg = async (/** @type {unknown[]} */ gruppen) => {
     Object.assign(split.state, {
       activeGroupId: 9, groupStatus: 'active',
       balances: { balances: [{ user_id: 7, net: '-24.14', net_minor: -2414, currency: 'EUR' }], simplified_debts: [{ from: 7, to: 3 }] },
       expenses: [{ id: 1 }], activity: [eintrag(1)], activityGroupId: 9, recurring: [{ id: 4 }],
     });
-    globalThis.__apiStub = {
-      get: async (pfad) => {
+    g.__apiStub = {
+      get: async (/** @type {string} */ pfad) => {
         gets.push(pfad);
         if (pfad === '/split-expenses/groups') return { data: gruppen };
         return { data: pfad.endsWith('/meta') || pfad.endsWith('/dashboard') ? {} : [] };
@@ -833,8 +835,8 @@ test('Einstieg ohne Gruppe leert die Salden der zuletzt gesehenen Gruppe', async
     assert.deepEqual(split.state.activity, [], 'und der alte Verlauf');
     assert.ok(!gets.some((pfad) => /\/groups\/\d/.test(pfad)), 'ohne Gruppe wird keine Gruppe geladen');
   } finally {
-    delete globalThis.__apiStub;
-    if (fenster === undefined) delete globalThis.window; else globalThis.window = fenster;
+    delete g.__apiStub;
+    if (fenster === undefined) delete g.window; else g.window = fenster;
     Object.assign(split.state, vorher);
   }
 });

@@ -379,6 +379,7 @@ test('Genau-Anteile: negativ, 0 und leer bleiben am Feld, auch wenn die Summe st
 // Genau-Anteil, dessen Summe sonst aufgeht, erst `required` des Speicherwegs.
 test('Jeder Speicherweg verlangt einen Betrag: leer oder nur Leerzeichen geht nicht an den Server', async () => {
   const serie = () => split.openRecurringModal(null);
+  /** @type {[string, () => unknown, string][]} */
   const wege = [
     ['Ausgabe', neueAusgabe, '#split-expense-form'],
     ['Serie', serie, '#split-recurring-form'],
@@ -404,7 +405,7 @@ test('Jeder Speicherweg verlangt einen Betrag: leer oder nur Leerzeichen geht ni
         const { panel, felder } = formular({ amount: '10', method: 'exact', teilnehmer: { 1: eingabe, 3: '10' }, formId });
         const { gesendet, gemeldet } = await speichern(oeffnen, panel);
         assert.deepEqual(gesendet, [], `${name}: Anteil "${eingabe}" geht nicht an den Server`);
-        assert.equal(gemeldet[0]?.input, felder['[name="split_value_1"]'], `${name}: Anteil "${eingabe}" am Feld`);
+        assert.equal(gemeldet[0]?.input, /** @type {Record<string, unknown>} */ (felder)['[name="split_value_1"]'], `${name}: Anteil "${eingabe}" am Feld`);
         assert.equal(gemeldet[0]?.text, 'common.amountNotPositive');
       }
     }
