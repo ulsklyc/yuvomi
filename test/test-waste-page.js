@@ -262,6 +262,11 @@ test('R24 S13: Hoch/Runter zaehlt nur die stehenden Karten und tauscht nie mit e
     assert.deepEqual(page.sent.map(([m, p, b]) => [m, p, /** @type {any} */ (b).sort_order]), [['PUT', '/waste/types/1', 3], ['PUT', '/waste/types/3', 1]],
       'Restmuell tauscht mit Glas, der Karte darunter - nicht mit Bio');
   });
+  // Steht die leere Art vorne, ist die erste Karte nicht die erste Art: gezaehlt wird trotzdem ab ihr.
+  await withWaste({ ...FULL, types: [{ ...BIO, sort_order: 0 }, REST, GLAS, PAPIER] }, (page) => {
+    assert.deepEqual(all(page.container, '#waste-type-menu-1 [data-action^="move-type-"]').map((item) => item.dataset.action), ['move-type-down'],
+      'Restmuell ist die erste Karte, auch hinter Bio');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -400,11 +405,14 @@ test('Abfallart-Dialog: der geteilte Farbwaehler statt <input type="color">, die
     assert.equal(free.length, 0, 'kein freier Farbwaehler neben dem geteilten');
     assert.equal(one(picker, '[role="radiogroup"]').getAttribute('aria-labelledby'), 'wtm-color-label', 'die Swatches tragen den Namen der Zeile');
     assert.ok(one(picker, '#wtm-color'), 'das Wertfeld des Waehlers ist das, was Speichern liest');
-    const preset = one(panel, '#wtm-preset');
-    preset.value = 'organic';
-    fire(preset, 'change');
     const { __test } = await import('../public/pages/waste/index.ts');
-    const organic = __test.TYPE_PRESETS.find((/** @type {{ key: string }} */ p) => p.key === 'organic');
+    const start = one(panel, '#wtm-color').value;
+    // Eine Vorlage, deren Farbe nicht schon die Startfarbe ist: sonst saehe der Fall keinen Wechsel.
+    const organic = __test.TYPE_PRESETS.find((/** @type {{ color: string }} */ p) => p.color.toUpperCase() !== String(start).toUpperCase());
+    assert.ok(organic, 'Reichweite: eine Vorlage mit anderer Farbe');
+    const preset = one(panel, '#wtm-preset');
+    preset.value = organic.key;
+    fire(preset, 'change');
     assert.equal(one(panel, '#wtm-color').value, organic.color, 'die Vorlage setzt den Wert des Waehlers');
     await page.tap('#wtm-save');
     assert.deepEqual(page.sent.at(-1)?.slice(0, 2), ['POST', '/waste/types']);
