@@ -590,7 +590,9 @@ test('Essensplan: die Zieh-Verdrahtung folgt einem Rechtewechsel in beide Richtu
 test('CSS: der leere Platz ohne Handlung bekommt unter dem Zeiger keine Kante', async () => {
   // Am gezeichneten Platz im Board gemessen: was gilt unter Zeiger und Fokus.
   const css = sheet('meals.css');
+  /** @param {Record<string, string>} modules */
   const platz = async (modules) => elementOf(`<div class="meals-page"><div class="week-grid">${await withAccess(modules, () => leererPlatz())}</div></div>`, '.meal-slot--empty');
+  /** @param {import('./fake-dom.js').FakeElement} el @param {string} [zustand] */
   const kante = (el, zustand) => css.value(el, 'border-top-color', {
     env: DESKTOP, state: zustand ? new Map([[el, new Set([zustand])]]) : undefined,
   });

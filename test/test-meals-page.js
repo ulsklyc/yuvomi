@@ -20,7 +20,9 @@ import { sheet, token, px, at, DESKTOP, PHONE } from './css-cascade.js';
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 
 const css = sheet('meals.css');
-const { t: pageT } = await import('/i18n.js');
+// Dasselbe t() wie die Seite (Pfad des Loaders, den tsc nicht aufloest).
+const I18N = '/i18n.js';
+const { t: pageT } = await import(I18N);
 
 // 2026-10-05 ist ein Montag; die Uhr steht auf Donnerstag, 2026-10-08.
 const MONDAY = '2026-10-05';

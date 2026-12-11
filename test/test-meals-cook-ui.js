@@ -810,8 +810,12 @@ test('Speichern mit Serien-Umfang: der Koch geht nur mit, wenn er in diesem Dial
 // hinzufuegen" als Erfolgsmeldung liest sich wie eine Aufforderung. Gemessen am
 // showToast-Stub des Loaders, mit dem t() der Seite.
 test('Speichern: die Quittung nennt das Ergebnis, nicht den Dialogtitel', async () => {
-  const { t: pageT } = await import('/i18n.js');
+  // Dasselbe t() wie die Seite (Pfad des Loaders, den tsc nicht aufloest).
+  const I18N = '/i18n.js';
+  const { t: pageT } = await import(I18N);
+  /** @param {Record<string, unknown>} modal */
   const quittung = async (modal) => {
+    /** @type {unknown[][]} */
     const toasts = [];
     const zuvor = globalThis.window.yuvomi.showToast;
     globalThis.window.yuvomi.showToast = (...args) => { toasts.push(args); };
