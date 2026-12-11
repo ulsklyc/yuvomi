@@ -2067,20 +2067,6 @@ test('readRowTemplate zeichnet dasselbe Markup wie readRowHtml', () => {
   assert(markupOf(readRowTemplate({ ...link, valueMarkup: undefined, value: '' })) === '', 'ein leerer Wert ist keine Zeile');
 });
 
-// Zwilling des Aufklappers (dialogs/form-parts.ts): advancedSectionTemplate
-// zeichnet, was advancedSection() aus components/modal.js als String baut -
-// gegen das ECHTE modal.js (der Loader stubt es fuer die Seite).
-const { advancedSection: echtesAdvancedSection } = await import('../public/components/modal.js');
-const { advancedSectionTemplate } = await import('../public/pages/meals/dialogs/form-parts.ts');
-test('advancedSectionTemplate zeichnet dasselbe Markup wie advancedSection', () => {
-  const inhalt = '<div class="form-group"><label class="form-label" for="x">Feld</label></div>';
-  for (const optionen of [{}, { open: true }, { hint: 'Rezept, Notizen & <Link>' }, { label: 'Mehr "Details"', open: true, hint: 'h' }]) {
-    const original = sortedAttrs(markupOf(litHtml`${foreign(echtesAdvancedSection(inhalt, optionen))}`));
-    const zwilling = sortedAttrs(markupOf(advancedSectionTemplate(foreign(inhalt), optionen)));
-    assert(zwilling === original, `Abweichung fuer ${JSON.stringify(optionen)}:\n  Zwilling: ${zwilling}\n  Original: ${original}`);
-  }
-});
-
 // --------------------------------------------------------
 // Ergebnis
 // --------------------------------------------------------

@@ -15,7 +15,7 @@ import { ingredientRowHTML } from '/utils/ingredient-row.js';
 import { state } from '../state.ts';
 import { MEAL_TYPES, mealCategories } from '../common.ts';
 import { cookPicker } from './meal-cook.ts';
-import { advancedSectionTemplate } from './form-parts.ts';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import type { Meal, MealIngredient, MealModalOptions, Recipe } from '../types.ts';
 
 /** Beschriftung des Zutaten-Aufklappers: "Zutaten · 6" (wie "Geplant · n" im Budget). */
@@ -297,7 +297,7 @@ export function mealFormMarkup({ mode, date, mealType, meal, recipeId = null }: 
 
     ${ingredients}
 
-    ${advancedSectionTemplate(advancedFields, { open: advancedOpen, hint: t('meals.moreDetailsHint') })}
+    ${advancedSectionMarkup(advancedFields, { open: advancedOpen, hint: t('meals.moreDetailsHint') })}
 
     ${canTransfer ? html`
     <div class="shopping-transfer">

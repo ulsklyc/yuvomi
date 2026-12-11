@@ -531,7 +531,7 @@ test('Dialog: ein gespeicherter Koch, der kein Mitglied (mehr) ist, steht in der
 // Die Zutaten sind beim Bearbeiten eingeklappt und nennen ihre Zahl.
 async function dialogMitAbschnitten(opts) {
   // Der Dialog zeichnet "Weitere Einstellungen" mit dem Zwilling
-  // advancedSectionTemplate (dialogs/form-parts.ts): jeder Aufklapper wird im
+  // advancedSectionMarkup (utils/fold-markup.ts): jeder Aufklapper wird im
   // gezeichneten Markup durch eine Marke ersetzt, sein Rumpf und `open` gehen
   // in die Liste - wie vorher ueber den Stub von advancedSection().
   const abschnitte = [];
