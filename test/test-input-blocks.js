@@ -86,16 +86,12 @@ test('Intervall-Satz: jede Sprache hat die vier Saetze mit genau einem {{count}}
   }
 });
 
-test('Intervall-Satz: Entsorgung, Abos und Haushaltshilfe benutzen ihn (Critique R24)', () => {
-  const waste = pageSource('waste');
-  // Die Entsorgung zeichnet mit lit-html und nimmt den Zwilling intervalSentenceTemplate (Paritaetstest in test-waste-ui.js).
-  assert.match(waste, /intervalSentenceTemplate\(\{\s*key: kind === 'weekly' \? 'common\.everyNWeeks' : 'common\.everyNMonths'/);
-  assert.match(waste, /setIntervalSentenceKey\(panel\.querySelector\('\.wsm-interval-sentence'\)/, 'der Satz folgt der Wiederholung');
-  assert.doesNotMatch(waste, /intervalLabelWeekly|intervalLabelMonthly/, 'kein Etikett "Alle N Wochen" mehr');
+test('Intervall-Satz: Abos und Haushaltshilfe benutzen ihn (Critique R24)', () => {
+  // Die Entsorgung misst ihren Satz am gezeichneten Dialog: Schluessel je Wiederholung und
+  // Wechsel in test-waste-ui.js ("Termin-Dialog"), die Zahl der Serie in test-waste-page.js.
   const subs = read('pages/subscriptions.js');
   assert.match(subs, /intervalSentenceHtml\(\{\s*units: \{ id: 'subscription-cycle', options: state\.meta\.billing_cycles, selected: formCycle \}[\s\S]{0,200}count: subscription\?\.cycle_interval \|\| 1,/);
   assert.match(subs, /t\(sentence, \{ count: subscription\.cycle_interval \}\)/, 'die Abo-Zeile sagt denselben Satz wie der Dialog');
-  assert.match(waste, /count: schedule\?\.interval \?\? 1,/, 'die Entsorgung nennt ihre Zahl - der Satz waehlt danach');
   assert.doesNotMatch(subs, /comboboxMarkup\(\{\s*id: 'subscription-cycle'/, 'der Zyklus ist kein Suchfeld mehr');
   const hk = read('pages/housekeeping.js');
   assert.equal((hk.match(/intervalSentenceHtml\(\{\s*key: 'common\.everyNDays'/g) ?? []).length, 2, 'Anlegen und Bearbeiten einer Arbeit');

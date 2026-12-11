@@ -2911,16 +2911,6 @@ test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie 
   assert.doesNotMatch(fn, /<button class="btn btn--ghost btn--sm" type="button" data-decide="reject"/);
 });
 
-test('R24 G2-Entsorgung-P3-1: eine Vorlage ist ein kleiner Sekundaerknopf, ihre Farbe eine Variable', () => {
-  const src = pageSource('waste');
-  const fn = src.slice(src.indexOf('function presetButtonHtml('), src.indexOf('function remainingPresetsHtml('));
-  assert.match(fn, /class="btn btn--secondary btn--sm waste-onboarding__preset"/);
-  assert.match(fn, /style="--waste-type-color:\$\{preset\.color\}"/);
-  assert.doesNotMatch(src, /filter-chip waste-onboarding__preset/, 'keine Filter-Optik fuer eine Anlegen-Handlung');
-  assert.doesNotMatch(fn, /style="color:/, 'keine Farbe als Inline-Stil am Zeichen');
-  assert.match(ruleOf(cssOf('waste.css'), '.waste-onboarding__preset svg')[0]?.body ?? '', /color:\s*var\(--waste-type-color/);
-});
-
 test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des Fusses, mit Wort', () => {
   const view = jsOf('public/components/detail-view.js');
   assert.match(view, /function footerMoreMenuEl\(actions, close\)/);

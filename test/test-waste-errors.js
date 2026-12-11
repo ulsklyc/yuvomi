@@ -24,7 +24,6 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSource } from './page-files.js';
 import { litDocument, mountedMarkup, nodesMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class HTMLElement extends EventTarget {};
@@ -947,10 +946,7 @@ test('Woechentlich ohne Tag: die Meldung steht an der Tagesgruppe, der Fokus auf
   assert.equal(gemeldet[0][1], 'waste.errorScheduleWeekdaysRequired');
   assert.deepEqual(chipFokus, ['chip'], 'der Fokus geht auf den ersten Tag');
   assert.equal(gescrollt, 1);
-  const src = pageSource('waste');
-  assert.match(src, /err\?\.data\?\.reason === 'waste_schedule_weekdays_required' && kindValue === 'weekly'\) \{\s*reportWeekdaysMissing\(panel\);/,
-    'dieselbe Absage vom Server geht ebenfalls ans Feld');
-  assert.match(src, /<div class="form-group form-field" id="wsm-weekly-fields"/, 'die Gruppe traegt den Feldfehler');
+  // Dieselbe Absage vom Server geht ebenfalls ans Feld: test-waste-page.js faehrt sie.
 });
 
 // -------------------------------------------------------------------------
