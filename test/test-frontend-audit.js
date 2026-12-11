@@ -13567,12 +13567,14 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
     assert.equal(source.includes('swipe-reveal--delete') && actions.length === 0, false,
       `${file} rendert ein Lösch-Reveal, aber keine Wischrichtung verweist darauf.`);
 
+    // A part of a folder page calls a function another part of the same page defines.
+    const page = file.includes('/') ? pageSource(file.split('/')[0]) : source;
     for (const body of actions) {
       seen.push(file);
       const hasWayBack = (text) => /scheduleUndoableDelete/.test(text) || guardsDestructively(text);
       const direct = hasWayBack(body);
       const viaCall = [...body.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)]
-        .some(([, name]) => hasWayBack(functionBody(source, name) ?? ''));
+        .some(([, name]) => hasWayBack(functionBody(page, name) ?? ''));
 
       assert.ok(direct || viaCall,
         `${file}: der Löschwisch braucht einen Rückweg - scheduleUndoableDelete, wenn die Tat `

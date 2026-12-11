@@ -4407,7 +4407,7 @@ test('Gesundheit hat keine Display-Ausnahme - der Server gibt keine her', () => 
 // Die Modulregel nimmt hier also niemandem etwas weg, was der Server ihm gaebe.
 // =========================================================================
 
-const { __test: hk } = await import('../public/pages/housekeeping.js');
+const { __test: hk } = await import('../public/pages/housekeeping/index.ts');
 
 const HK_CSS = readFileSync(new URL('../public/styles/housekeeping.css', import.meta.url), 'utf8');
 const LAYOUT_CSS = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
@@ -5245,7 +5245,7 @@ test('Beleg beim Absenden: ohne Schreibrecht auf die Dokumente kein POST /docume
 // Der Riegel und die Positivliste
 // -------------------------------------------------------------------------
 
-const HK_CODE = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8')
+const HK_CODE = pageSource('housekeeping')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 test('READ_SAFE_CONTROLS ist eine Positivliste und enthaelt nur lesende Bedienelemente', () => {

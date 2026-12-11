@@ -1,0 +1,65 @@
+/**
+ * The read-only staff profile dialog.
+ * Part of the housekeeping page; the entry and the order of the parts: housekeeping/index.ts.
+ */
+
+import { t } from '/i18n.js';
+import { birthDateText } from '/utils/birth-date.js';
+import { esc } from '/utils/html.js';
+import { initials } from '/utils/initials.js';
+import { openModal } from '/components/modal.js';
+import { amountsHidden, money, scheduleLabel } from '../common.ts';
+
+/**
+ * Das Profil einer Person bei `housekeeping: read`: Leseansicht, sonst nichts
+ * (#1265 P6, Muster: `openNoteReadModal()` in notes.js, #1265 P1).
+ *
+ * Warum ein eigener Dialog und nicht der Bearbeiten-Dialog mit gesperrten
+ * Feldern: jedes Stueck davon SCHREIBT - das Bild waehlt eine Datei, jedes Feld
+ * ist eine Eingabe, die Fusszeile speichert. Uebrig bleiben die Werte, und genau
+ * die zeigt dieser Dialog: alles, was der Bearbeiten-Dialog zeigt, und nichts,
+ * was er nicht zeigt. Der Tarif erscheint wie dort nur mit dem Satz, der zur
+ * Abrechnungsart gehoert.
+ *
+ * Die Antwort folgt dem DATENSATZ: ein leeres Feld (kein Benutzername, keine
+ * E-Mail, keine Notiz) bekommt keine Zeile - ein Strich waere ein Wert, den es
+ * nicht gibt. Die beiden Farben stehen als Farbfeld MIT ihrem Wert, damit die
+ * Auskunft nicht allein an der Farbe haengt.
+ */
+export function openStaffReadModal(worker) {
+  const hourly = worker.rate_type === 'hourly';
+  const row = (labelKey, valueHtml) => `
+          <div><dt>${esc(t(labelKey))}</dt><dd>${valueHtml}</dd></div>`;
+  const swatch = (color) => `<span class="housekeeping-swatch" style="--swatch:${esc(color)}" aria-hidden="true"></span>${esc(color)}`;
+  openModal({
+    title: t('housekeeping.profileTitle'),
+    size: 'md',
+    content: `
+      <div class="housekeeping-report-modal" data-view="read">
+        <div class="housekeeping-staff-row">
+          <div class="housekeeping-avatar" style="background:${esc(worker.avatar_color) || 'var(--module-housekeeping)'}">
+            ${worker.avatar_data ? `<img src="${esc(worker.avatar_data)}" alt="${esc(worker.display_name)}">` : esc(initials(worker.display_name))}
+          </div>
+          <div>
+            <strong>${esc(worker.display_name)}</strong>
+          </div>
+        </div>
+        <dl class="housekeeping-report-details">
+          ${worker.username ? row('housekeeping.workerUsername', esc(worker.username)) : ''}
+          ${worker.phone ? row('housekeeping.workerPhone', esc(worker.phone)) : ''}
+          ${worker.email ? row('housekeeping.workerEmail', esc(worker.email)) : ''}
+          ${worker.birth_date ? row('housekeeping.workerBirthDate', esc(birthDateText(worker.birth_date, worker.birth_year_unknown))) : ''}
+          ${amountsHidden(worker.daily_rate) ? '' : `${row('housekeeping.rateType', esc(t(hourly ? 'housekeeping.rateHourly' : 'housekeeping.rateDaily')))}
+          ${hourly
+    ? row('housekeeping.hourlyRate', esc(money(worker.hourly_rate)))
+    : row('housekeeping.dailyRate', esc(money(worker.daily_rate)))}
+          ${row('housekeeping.paymentSchedule', esc(scheduleLabel(worker.payment_schedule)))}`}
+          ${worker.calendar_color ? row('housekeeping.calendarColor', swatch(worker.calendar_color)) : ''}
+          ${worker.avatar_color ? row('housekeeping.profileColor', swatch(worker.avatar_color)) : ''}
+          ${worker.notes ? `
+          <div class="housekeeping-report-details__block"><dt>${esc(t('housekeeping.workerNotes'))}</dt><dd>${esc(worker.notes)}</dd></div>` : ''}
+        </dl>
+      </div>
+    `,
+  });
+}

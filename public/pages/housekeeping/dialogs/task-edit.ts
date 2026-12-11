@@ -1,0 +1,95 @@
+/**
+ * The edit task dialog.
+ * Part of the housekeeping page; the entry and the order of the parts: housekeeping/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { openModal, closeModal, captureModalContext, reportFieldErrors, constraintErrors } from '/components/modal.js';
+import { intervalSentenceHtml } from '/utils/interval-sentence.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { AREA_LIST_ID, areaDatalistHtml } from '../common.ts';
+import { readOnly } from '../access.ts';
+import { loadData, reportWriteError } from '../data.ts';
+import { deleteTask, focusTaskRowAfterDelete } from '../task-actions.ts';
+import { renderTasks } from '../views/tasks.ts';
+
+export function openTaskEditModal(task, content) {
+  if (readOnly()) return;
+  openModal({
+    title: t('housekeeping.editTask'),
+    size: 'md',
+    content: `
+      <form id="housekeeping-task-edit-form" class="housekeeping-worker-form" novalidate>
+        <label class="housekeeping-field">
+          <span>${esc(t('housekeeping.taskName'))}${REQUIRED_MARK}</span>
+          <input name="name" required maxlength="200" value="${esc(task.name)}">
+        </label>
+        <label class="housekeeping-field">
+          <span>${esc(t('housekeeping.taskArea'))}${REQUIRED_MARK}</span>
+          <input name="area" required maxlength="100" autocomplete="off" list="${AREA_LIST_ID}" value="${esc(task.area)}">
+          ${areaDatalistHtml()}
+        </label>
+        <div class="housekeeping-field">
+          <span id="housekeeping-edit-frequency-label">${esc(t('housekeeping.taskFrequency'))}${REQUIRED_MARK}</span>
+          ${intervalSentenceHtml({
+            key: 'common.everyNDays', labelledBy: 'housekeeping-edit-frequency-label', count: task.frequency_days,
+            countHtml: `<input name="frequency_days" required inputmode="numeric" type="number" min="1" step="1" value="${esc(task.frequency_days)}" aria-label="${esc(t('housekeeping.taskFrequency'))}">`,
+          })}
+        </div>
+        <div class="modal-panel__footer modal-panel__footer--plain">
+          <button class="btn btn--danger-outline" type="button" data-delete-task="${esc(task.id)}"
+                  aria-label="${esc(t('common.deleteNamed', { name: task.name }))}">
+            <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${esc(t('common.delete'))}
+          </button>
+          <button class="btn btn--secondary" type="button" data-action="close-modal">${esc(t('common.cancel'))}</button>
+          <button class="btn btn--primary" type="submit">${esc(t('common.save'))}</button>
+        </div>
+      </form>
+    `,
+    onSave: (panel) => {
+      // LOESCHEN STEHT HIER, nicht mehr in der Zeile (taskRowHtml()): der eine
+      // feste Ort am Desktop und der Tastaturweg. Der Dialog schliesst zuerst,
+      // dann laeuft das widerrufbare Loeschen - der Toast traegt den Rueckweg.
+      panel.querySelector('[data-delete-task]')?.addEventListener('click', () => {
+        if (readOnly()) return;
+        const edits = [...(content?.querySelectorAll?.('[data-edit-task]') ?? [])];
+        const index = Math.max(0, edits.findIndex((el) => el.dataset.editTask === String(task.id)));
+        closeModal({ force: true });
+        // Die Zeile, von der der Dialog kam, gibt es nicht mehr: der Fokus
+        // faellt auf den Nachbarn statt auf <body>. ERST NACH DEM NEUZEICHNEN:
+        // deleteTask() klappt die Zeile aus und zeichnet danach. Ein Aufruf
+        // gleich hier fand die alte Zeile noch vor, hielt den Fokus fuer heil
+        // und tat nichts - und das Neuzeichnen liess ihn dann fallen.
+        deleteTask(task, content, () => focusTaskRowAfterDelete(content, task.id, index));
+      });
+      panel.querySelector('#housekeeping-task-edit-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        // Der Dialog kann vor einem Rechtewechsel aufgegangen sein: dann
+        // unterbleibt der Schreibvorgang, statt am 403 zu enden.
+        if (readOnly()) return;
+        // KEINE BROWSER-BLASEN (Critique R21): `novalidate`, die Regeln des
+        // Markups melden sich am Feld (constraintErrors, components/modal.js).
+        if (reportFieldErrors(constraintErrors(event.currentTarget))) return;
+        const fields = event.currentTarget.elements;
+        const frequencyDays = Number(fields.frequency_days.value);
+        if (!fields.name.value.trim() || !fields.area.value.trim() || !Number.isInteger(frequencyDays) || frequencyDays < 1) return;
+        const modalContext = captureModalContext();
+        try {
+          await api.patch(`/housekeeping/decay-tasks/${task.id}`, {
+            name: fields.name.value.trim(),
+            area: fields.area.value.trim(),
+            frequency_days: frequencyDays,
+          });
+          window.yuvomi?.showToast(t('housekeeping.taskUpdatedToast'), 'success');
+          await reloadAfterSave(() => loadData());
+          closeModal({ force: true, context: modalContext });
+          renderTasks(content);
+        } catch (err) {
+          await reportWriteError(err);
+        }
+      });
+    },
+  });
+}

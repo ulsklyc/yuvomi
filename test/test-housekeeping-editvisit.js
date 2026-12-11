@@ -30,6 +30,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
 
 globalThis.window = globalThis.window ?? {};
 const toastCalls = [];
@@ -59,7 +60,7 @@ globalThis.location = {
   href: 'https://yuvomi.test/housekeeping?tab=staff&editVisit=42#reports',
 };
 
-const { __test: hk } = await import('../public/pages/housekeeping.js');
+const { __test: hk } = await import('../public/pages/housekeeping/index.ts');
 const { describeDeepLinkError, openVisitFromDeepLink } = hk;
 
 function apiError(status, message = `HTTP ${status}`) {
@@ -510,7 +511,7 @@ test('Erfolg nach Dialogwechsel - jeder Weg schliesst nur mit dem Kontext von VO
 // derselben Form wie das Auschecken; ein Wort fuer den Besuch.
 test('R23: Besuchsbericht mit Bearbeiten statt Abbrechen, Einchecken mit Namen, ein Wort "Besuch"', async () => {
   const { readFileSync: read } = await import('node:fs');
-  const src = read(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const src = pageSource('housekeeping');
   const fn = src.slice(src.indexOf('function openVisitReportModal('), src.indexOf('function renderStaff('));
   assert.doesNotMatch(fn, /data-action="close-modal">\$\{esc\(t\('common\.cancel'\)\)\}/, 'kein Abbrechen im Leseblatt');
   assert.match(fn, /id="visit-report-edit"/, 'Bearbeiten im Fuss');

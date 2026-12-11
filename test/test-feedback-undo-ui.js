@@ -56,7 +56,7 @@ test('Belohnungen: Freigeben/Ablehnen fragen nicht, Rueckgaengig schickt reopen'
 });
 
 test('Haushaltshilfe: Auschecken quittiert mit Name und oeffnet die Sitzung wieder', () => {
-  const src = read('public/pages/housekeeping.js');
+  const src = pageSource('housekeeping');
   const fn = body(src, 'async function toggleSession(');
   assert.match(fn, /housekeeping\.checkedOutNamed/);
   assert.match(fn, /\/housekeeping\/work-sessions\/\$\{sessionId\}\/reopen/);
@@ -70,7 +70,7 @@ test('Haushaltshilfe: Auschecken quittiert mit Name und oeffnet die Sitzung wied
 // Modulwechsel im naechsten Modul. Jetzt steht sie VOR dem ersten `await` und
 // nennt die Arbeit; der Besuch geht mit Rueckgaengig statt mit Rueckfrage.
 test('Haushaltshilfe: Erledigen und Ein-/Auschecken quittieren im Tipp, der Besuch geht mit Rueckgaengig', () => {
-  const src = read('public/pages/housekeeping.js');
+  const src = pageSource('housekeeping');
   const complete = body(src, 'async function completeTask(');
   assert.match(complete, /const pending = api\.post\(`\/housekeeping\/decay-tasks\/\$\{task\.id\}\/complete`, \{\}\);\s*offerUndo\(\{\s*message: t\('housekeeping\.taskDoneNamed', \{ name: task\.name \}\),\s*pending,/,
     'Erledigen: Quittung mit Namen, bevor die Anfrage antwortet');

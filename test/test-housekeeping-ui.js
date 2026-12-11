@@ -27,12 +27,13 @@
  */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
 
 globalThis.window = globalThis.window ?? {};
 const toasts = [];
 globalThis.window.yuvomi = { showToast: (...args) => toasts.push(args) };
 
-const { __test: hk } = await import('../public/pages/housekeeping.js');
+const { __test: hk } = await import('../public/pages/housekeeping/index.ts');
 
 function fakeNode() {
   return {
@@ -652,7 +653,7 @@ test('Uebersicht: die letzten Besuche fuehren zum Bericht, wenn es mehr gibt', (
   assert.match(neun, /<button type="button" class="housekeeping-visits-more" data-show-reports>\s*<span>housekeeping\.allVisitsInReport<\/span>/,
     'und eine Zeile zum Bericht');
   assert.doesNotMatch(html(5), /data-show-reports/, 'bei fuenf Besuchen gibt es nichts weiter zu zeigen');
-  const src = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const src = pageSource('housekeeping');
   assert.match(src, /querySelector\('\.housekeeping-tab\[data-tab-id="reports"\]'\)\?\.click\(\)/, 'die Zeile waehlt den Reiter Berichte');
 });
 
@@ -827,7 +828,7 @@ test('Uebersicht am Desktop: Besuche | Zahlungen nebeneinander, sobald die Spalt
   const grid = rules.find((r) => r.selector.trim() === '.housekeeping-dashboard-columns'
     && r.at.some((a) => /@container housekeeping-page \(min-width:\s*60rem\)/.test(a)));
   assert.match(grid?.body ?? '', /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  const HK_SRC = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const HK_SRC = pageSource('housekeeping');
   assert.equal((HK_SRC.match(/class="housekeeping-page app-page app-page--dashboard app-page--columns[ "]/g) || []).length, 3,
     'Seite, Ladezustand und Fehlerzustand fuehren dasselbe breite Mass');
   assert.doesNotMatch(HK_SRC, /app-page--reading/, 'kein Lesemass-Rest an einer der drei Wurzeln');
@@ -837,7 +838,7 @@ test('Uebersicht am Desktop: Besuche | Zahlungen nebeneinander, sobald die Spalt
 // neben 308/468px leerer Flaeche. Die Listen bleiben auf dem Lesemass, aber im
 // Spaltenraster der Shell - mit dem, was es als zweiten Inhalt schon gibt.
 test('Listenreiter am Desktop: Liste im Spaltenraster, Kennzahlen bzw. Protokoll in der Seitenspalte', () => {
-  const HK_SRC = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const HK_SRC = pageSource('housekeeping');
   const fn = (name) => {
     const start = HK_SRC.indexOf(`function ${name}(`);
     assert.ok(start >= 0, `${name} fehlt`);
@@ -873,7 +874,7 @@ test('Bearbeiten eines Besuchs zeichnet danach den Reiter neu, auf dem es lag', 
   // zurueck, und das zeichnet nach dem Speichern renderStaff - im Reiter
   // Berichte stand danach die Personal-Liste unter dem Reiter "Berichte".
   // Jeder Aufrufer ausser Personal selbst gibt seinen eigenen Neuzeichner mit.
-  const HK_SRC = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const HK_SRC = pageSource('housekeeping');
   const calls = [...HK_SRC.matchAll(/^function (render\w+)\(content\)[\s\S]*?^}/gm)]
     .filter(([body]) => /wireVisitRows\(/.test(body));
   assert.deepEqual(calls.map(([, name]) => name).sort(), ['renderDashboard', 'renderReports', 'renderStaff']);
@@ -885,7 +886,7 @@ test('Bearbeiten eines Besuchs zeichnet danach den Reiter neu, auf dem es lag', 
 });
 
 test('Haushaltshilfe spricht EINEN Namen: Reiter "Besuche"/"Arbeiten", Kennzahlen mit Zeitbezug, Geldschein statt Dollar', () => {
-  const HK_SRC = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const HK_SRC = pageSource('housekeeping');
   assert.doesNotMatch(HK_SRC, /badge-dollar-sign/, 'Dollar-Icon bei Euro-Betraegen');
   assert.match(HK_SRC, /icon: 'banknote'/, 'Bezahlen traegt den Geldschein - seit D6 als Eintrag im Mehr-Knopf');
   const localeDir = new URL('../public/locales/', import.meta.url);
@@ -995,8 +996,7 @@ test('R16: der Auswahlknopf der Personalzeile hat die Hoehe der Zeile, nicht die
 // test-module-readonly-ui.js (dort steht das Mini-DOM fuer die Aufgabenliste).
 
 test('der Bearbeiten-Dialog gibt den Fokus NACH dem Neuzeichnen weiter, nicht davor', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const src = pageSource('housekeeping');
   const from = src.indexOf("panel.querySelector('[data-delete-task]')?.addEventListener('click'");
   assert.ok(from > 0, 'der Loeschen-Knopf des Dialogs ist verdrahtet');
   const handler = src.slice(from, src.indexOf("#housekeeping-task-edit-form')?.addEventListener", from));
@@ -1202,7 +1202,7 @@ test('R17/E16: ab 1024px haengt der Zeitraum in der Titelzeile, darunter unter d
 
   assert.equal(hk.REPORT_PERIOD_HEAD_QUERY, '(min-width: 1024px)', 'die Schwelle der angedockten Kopf-Pille');
   const { readFileSync } = await import('node:fs');
-  const quelle = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const quelle = pageSource('housekeeping');
   const shell = quelle.slice(quelle.indexOf('function renderShell('), quelle.indexOf('\n}\n', quelle.indexOf('function renderShell(')));
   assert.match(shell, /watchReportPeriodPlace\(page\)/, 'renderShell() stellt den Platz ein und folgt der Breite');
   const { eachRule } = await import('./css-rules.js');
@@ -1287,7 +1287,7 @@ test('R24: der Bereich schlaegt die vorhandenen Bereiche vor, ohne Dubletten in 
   assert.deepEqual(hk.knownAreas(), ['Bad', 'Küche']);
   const html = hk.areaDatalistHtml();
   assert.match(html, /^<datalist id="housekeeping-area-options"><option value="Bad"><\/option><option value="Küche"><\/option><\/datalist>$/);
-  const src = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const src = pageSource('housekeeping');
   assert.equal((src.match(/<input name="area" required maxlength="100" autocomplete="off" list="\$\{AREA_LIST_ID\}"/g) ?? []).length, 2,
     'Anlegen und Bearbeiten nehmen beide die Liste');
   assert.match(src, /housekeeping-create__hint[^>]*>\$\{esc\(t\('housekeeping\.taskTemplatesHint'\)\)\}/, 'die Vorlagen sagen, dass ein Tipp anlegt');
@@ -1296,7 +1296,7 @@ test('R24: der Bereich schlaegt die vorhandenen Bereiche vor, ohne Dubletten in 
 // R24 (Critique G2-Haushaltshilfe-P2-1): fuenfzehn Felder offen, 829px. Name
 // und Abrechnung oben, der Rest hinter "Weitere Angaben" mit Hinweis.
 test('R24: der Haushaltshilfe-Dialog zeigt Name und Abrechnung, der Rest liegt hinter "Weitere Angaben"', () => {
-  const src = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const src = pageSource('housekeeping');
   const body = src.slice(src.indexOf('function openStaffModal('), src.indexOf('onSave: (panel) => {', src.indexOf('function openStaffModal(')));
   const advanced = body.indexOf('advancedSection(`');
   assert.ok(advanced > 0, 'es gibt den Aufklapper');

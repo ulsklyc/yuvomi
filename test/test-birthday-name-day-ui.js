@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { globalHiddenRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 const birthdays = await import('../public/pages/birthdays.js');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
@@ -322,7 +323,7 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   assert.match(control, /id="profile-birth-date-year-unknown" checked/);
   assert.match(control, /aria-describedby="profile-error"/);
   const { readFileSync } = await import('node:fs');
-  const hk = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
+  const hk = pageSource('housekeeping');
   assert.match(hk, /birthDateText\(worker\.birth_date, worker\.birth_year_unknown\)/, 'Hausprofil zeigt kein Platzhalterjahr');
   assert.match(hk, /yearUnknown: item\.birth_year_unknown/);
   assert.match(hk, /birth_year_unknown: workerBirth\.yearUnknown/);

@@ -60,7 +60,7 @@ export const OFFLINE_EXCLUDED: readonly string[] = [
   'pages/setup.js',
   'pages/waste/index.ts',
   'pages/schedule.js',
-  'pages/housekeeping.js',
+  'pages/housekeeping/index.ts',
   'styles/waste.css',
   'styles/housekeeping.css',
   'styles/subscriptions.css',

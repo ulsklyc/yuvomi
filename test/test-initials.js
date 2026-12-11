@@ -551,7 +551,7 @@ test('Belohnungen: die Punktestandszeile', async () => {
 });
 
 test('Hauspersonal: die Zeile einer Kraft', async () => {
-  const { __test: hk } = await import('../public/pages/housekeeping.js');
+  const { __test: hk } = await import('../public/pages/housekeeping/index.ts');
   const state = hk.state();
   const before = state.workers;
   state.workers = [{ id: 7, display_name: MINSU, current_session: null, today_session: null }];
@@ -696,7 +696,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const { __test: contacts } = await import('../public/pages/contacts.js');
   const { __test: birthdays } = await import('../public/pages/birthdays.js');
   const { __test: rewards } = await import('../public/pages/rewards.js');
-  const { __test: hk } = await import('../public/pages/housekeeping.js');
+  const { __test: hk } = await import('../public/pages/housekeeping/index.ts');
   const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 
   const withState = (state, patch, run) => {
