@@ -4618,8 +4618,11 @@ function filterSheetGroups() {
     // aendert sich nichts") und mehrere verschiedene Ersteller in der
     // geladenen Liste stehen.
     if (state.showCreator) {
+      /** @typedef {{ id: number, display_name: string, avatar_color?: string }} CreatorChip */
+      /** @type {Map<number, CreatorChip>} */
       const creatorMap = new Map();
-      for (const task of state.tasks) {
+      const loaded = /** @type {Array<{ created_by?: number, created_by_name?: string, created_by_color?: string }>} */ (state.tasks);
+      for (const task of loaded) {
         if (task.created_by && task.created_by_name && !creatorMap.has(task.created_by)) {
           creatorMap.set(task.created_by, { id: task.created_by, display_name: task.created_by_name, avatar_color: task.created_by_color });
         }
@@ -4636,7 +4639,8 @@ function filterSheetGroups() {
         // holt ihn die Mitgliederliste. Findet auch die ihn nicht (geloeschtes
         // Mitglied), bleibt die Gruppe trotzdem stehen - ihr "Alle"-Chip ist der
         // Weg zurueck, und dafuer braucht es keinen Namen.
-        const u = state.users?.find((x) => x.id === state.filters.creator);
+        const members = /** @type {CreatorChip[]} */ (state.users ?? []);
+        const u = members.find((x) => x.id === state.filters.creator);
         if (u) creatorMap.set(u.id, { id: u.id, display_name: u.display_name, avatar_color: u.avatar_color });
       }
       if (creatorMap.size >= 2 || state.filters.creator) {
@@ -5005,6 +5009,7 @@ async function toggleTagFilter(tag, container) {
  * die niemand mehr absichtlich gesetzt hat.
  */
 function normalizeFilterSet(f = {}) {
+  const { creator } = /** @type {{ creator?: number | string | null }} */ (f);
   const asList = (value) => (Array.isArray(value) ? value : (value ? [value] : [])).filter(Boolean).map(String);
   return {
     status:      asList(f.status),
@@ -5012,7 +5017,7 @@ function normalizeFilterSet(f = {}) {
     assigned_to: asList(f.assigned_to),
     category:    asList(f.category),
     tags:        asList(Array.isArray(f.tags) ? f.tags : (f.tag ? [f.tag] : [])),
-    creator:     f.creator ? Number(f.creator) : null,
+    creator:     creator ? Number(creator) : null,
   };
 }
 

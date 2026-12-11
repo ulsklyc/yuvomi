@@ -22,7 +22,9 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import test from 'node:test';
+// @ts-expect-error better-sqlite3-multiple-ciphers ships no type declarations (TS7016)
 import Database from 'better-sqlite3-multiple-ciphers';
+// @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
 
 register('./test-browser-loader.mjs', import.meta.url);
@@ -39,13 +41,19 @@ const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { default: tasksRouter } = await import('../server/routes/tasks/index.ts');
 const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
-const { __test: tasksPage } = await import('../public/pages/tasks.js');
+// `state` ist dort ein Objektliteral mit `[]`-Startwerten (Typ never[]): fuer
+// die Proben hier zaehlt das Verhalten, nicht dieser Typ.
+const tasksPage = /** @type {any} */ ((await import('../public/pages/tasks.js')).__test);
 
 const moduleDatabase = get();
 const db = buildMigratedDatabase(MIGRATIONS);
 _setTestDatabase(db);
 moduleDatabase.close();
 
+/**
+ * @param {any} database
+ * @param {{ version: number, description: string, up: string | ((db: any) => void), afterUp?: (db: any) => void }} migration
+ */
 function applyMigration(database, migration) {
   if (typeof migration.up === 'function') migration.up(database);
   else database.exec(migration.up);
@@ -54,6 +62,7 @@ function applyMigration(database, migration) {
     .run(migration.version, migration.description);
 }
 
+/** @param {Array<Parameters<typeof applyMigration>[1]>} migrations */
 function buildMigratedDatabase(migrations) {
   const database = new Database(':memory:');
   database.pragma('foreign_keys = ON');
@@ -68,6 +77,12 @@ function buildMigratedDatabase(migrations) {
   return database;
 }
 
+/**
+ * @param {string} prefix
+ * @param {string} [role]
+ * @param {string} [color]
+ * @returns {number}
+ */
 function seedUser(prefix, role = 'member', color = '#007AFF') {
   return db.prepare(`
     INSERT INTO users (username, display_name, password_hash, avatar_color, role)
@@ -81,7 +96,7 @@ const MEMBER = seedUser('member', 'member', '#34C759');
 let actor = { id: ADMIN, role: 'admin' };
 const app = express();
 app.use(express.json());
-app.use((req, _res, next) => {
+app.use((/** @type {any} */ req, /** @type {unknown} */ _res, /** @type {() => void} */ next) => {
   req.authUserId = actor.id;
   req.authRole = actor.role;
   req.session = { userId: actor.id, role: actor.role };
@@ -91,11 +106,19 @@ app.use((req, _res, next) => {
 app.use('/api/v1/tasks', tasksRouter);
 app.use('/api/v1/dashboard', dashboardRouter);
 const server = http.createServer(app);
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const origin = `http://127.0.0.1:${server.address().port}/api/v1`;
+await new Promise((r) => server.listen(0, '127.0.0.1', () => r(undefined)));
+const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/api/v1`;
 
 test.after(() => { server.close(); db.close(); });
 
+/** @typedef {{ id: number, role: string }} Actor */
+
+/**
+ * @param {string} method
+ * @param {string} path
+ * @param {{ as?: Actor, body?: unknown }} [options]
+ * @returns {Promise<{ status: number, body: any }>}
+ */
 async function call(method, path, { as, body } = {}) {
   if (as) actor = as;
   const res = await fetch(`${origin}${path}`, {
@@ -113,6 +136,10 @@ const asMember = { id: MEMBER, role: 'member' };
 /** Die drei Felder, die der JOIN beilegt - sie gehoeren zusammen. */
 const CREATOR_FIELDS = ['created_by_name', 'created_by_color', 'created_by_avatar'];
 
+/**
+ * @param {string} title
+ * @param {{ as?: Actor } & Record<string, unknown>} [options]
+ */
 const createTask = async (title, { as = asAdmin, ...rest } = {}) => {
   const r = await call('POST', '/tasks', { as, body: { title, ...rest } });
   assert.equal(r.status, 201, `POST /tasks ${title}: ${JSON.stringify(r.body)}`);
@@ -126,7 +153,7 @@ test('GET /tasks: jede Aufgabe traegt die drei Ersteller-Felder', async () => {
 
   const list = await call('GET', '/tasks', { as: asAdmin });
   assert.equal(list.status, 200);
-  const row = list.body.data.find((t) => t.id === created.id);
+  const row = list.body.data.find((/** @type {{ id: number }} */ t) => t.id === created.id);
   assert.ok(row, 'die angelegte Aufgabe steht in der Liste');
 
   for (const field of CREATOR_FIELDS) {
@@ -173,8 +200,8 @@ test('Unteraufgaben tragen ihren eigenen Ersteller', async () => {
   const detail = await call('GET', `/tasks/${parent.id}`, { as: asAdmin });
   assert.equal(detail.status, 200);
   const subtasks = detail.body.data.subtasks ?? [];
-  const sub = subtasks.find((t) => t.id === child.id);
-  assert.ok(sub, `die Unteraufgabe steht am Elternteil: ${JSON.stringify(subtasks.map((t) => t.id))}`);
+  const sub = subtasks.find((/** @type {{ id: number }} */ t) => t.id === child.id);
+  assert.ok(sub, `die Unteraufgabe steht am Elternteil: ${JSON.stringify(subtasks.map((/** @type {{ id: number }} */ t) => t.id))}`);
   for (const field of CREATOR_FIELDS) {
     assert.ok(field in sub, `${field} fehlt an der Unteraufgabe`);
   }
@@ -202,7 +229,7 @@ test('der Ersteller einer gelisteten Aufgabe kann nie fehlen: created_by ist NOT
   // CASCADE: mit dem Mitglied geht die Aufgabe, sie bleibt nicht namenlos stehen.
   db.prepare('DELETE FROM users WHERE id = ?').run(geloescht);
   const list = await call('GET', '/tasks', { as: asAdmin });
-  assert.equal(list.body.data.find((t) => t.id === created.id), undefined,
+  assert.equal(list.body.data.find((/** @type {{ id: number }} */ t) => t.id === created.id), undefined,
     'die Aufgabe geht mit ihrem Ersteller (ON DELETE CASCADE)');
 });
 
@@ -216,7 +243,7 @@ test('das Dashboard traegt die Ersteller-Felder NICHT an den dringenden Aufgaben
 
   const dashboard = await call('GET', '/dashboard', { as: asAdmin });
   assert.equal(dashboard.status, 200);
-  const row = dashboard.body.urgentTasks.find((t) => t.id === created.id);
+  const row = dashboard.body.urgentTasks.find((/** @type {{ id: number }} */ t) => t.id === created.id);
   assert.ok(row, 'die angelegte Aufgabe steht unter den dringenden - die Dashboard-Karte bliebe sonst leer');
 
   for (const field of CREATOR_FIELDS) {
@@ -238,7 +265,7 @@ test('der Client-Filter vergleicht created_by, nicht den Namen', async () => {
   tasksPage.state.filters = { ...tasksPage.state.filters, creator: 901 };
   try {
     const result = tasksPage.filteredTasks();
-    assert.deepEqual(result.map((t) => t.id), [901],
+    assert.deepEqual(result.map((/** @type {{ id: number }} */ t) => t.id), [901],
       'der Ersteller-Filter muss nach created_by trennen, nicht nach Namen - beide heissen Sam');
   } finally {
     tasksPage.state.filters = { ...tasksPage.state.filters, creator: null };
