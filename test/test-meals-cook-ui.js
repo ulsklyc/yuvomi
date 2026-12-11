@@ -19,8 +19,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { sheet, elementOf } from './css-cascade.js';
 import { litDocument, markupOf, nodesMarkup, mountedMarkup } from './lit-markup.js';
 
 /** The meal dialog body as markup (mealFormMarkup returns a template). */
@@ -807,28 +806,61 @@ test('Speichern mit Serien-Umfang: der Koch geht nur mit, wenn er in diesem Dial
   assert.equal(einzeln.body.cook_user_id, 2);
 });
 
+// Die Quittung nennt das Ergebnis, nicht den Dialogtitel (R16): „Mahlzeit
+// hinzufuegen" als Erfolgsmeldung liest sich wie eine Aufforderung. Gemessen am
+// showToast-Stub des Loaders, mit dem t() der Seite.
+test('Speichern: die Quittung nennt das Ergebnis, nicht den Dialogtitel', async () => {
+  // Dasselbe t() wie die Seite (Pfad des Loaders, den tsc nicht aufloest).
+  const I18N = '/i18n.js';
+  const { t: pageT } = await import(I18N);
+  /** @param {Record<string, unknown>} modal */
+  const quittung = async (modal) => {
+    /** @type {unknown[][]} */
+    const toasts = [];
+    const zuvor = globalThis.window.yuvomi.showToast;
+    globalThis.window.yuvomi.showToast = (...args) => { toasts.push(args); };
+    try {
+      await speichern({ modal, form: formular() });
+    } finally {
+      globalThis.window.yuvomi.showToast = zuvor;
+    }
+    assert.equal(toasts.length, 1, 'genau eine Meldung');
+    return toasts[0];
+  };
+  const neu = await quittung({ mode: 'create' });
+  assert.deepEqual(neu, [pageT('meals.mealSaved'), 'success']);
+  assert.notEqual(neu[0], pageT('meals.addMealTitle'));
+  const bearbeitet = await quittung({ mode: 'edit', meal: mahlzeit({ ingredients: [] }) });
+  assert.deepEqual(bearbeitet, [pageT('meals.mealUpdated'), 'success']);
+  assert.notEqual(bearbeitet[0], pageT('meals.editMeal'));
+});
+
 // -------------------------------------------------------------------------
 // Stylesheets: was das Markup nennt, hat eine Regel
 // -------------------------------------------------------------------------
 
-test('Stylesheets: die Koch-Zeichen schrumpfen nicht, und der Avatar der Kachel steht am Ende des Kopfs', () => {
-  const regel = (datei, selektor) => {
-    const css = readFileSync(new URL(`../public/styles/${datei}`, import.meta.url), 'utf8');
-    for (const { selector, body, at } of eachRule(css)) {
-      if (!at.length && selector.split(',').map((part) => part.trim()).includes(selektor)) return body;
-    }
-    return null;
-  };
-  const karte = regel('meals.css', '.meal-card__cook');
-  assert.ok(karte, '.meal-card__cook hat eine Regel in meals.css');
-  assert.match(karte, /flex:\s*none/, 'die Scheibe bleibt neben einer langen Zutatenzahl rund');
+test('Stylesheets: die Koch-Zeichen schrumpfen nicht, und der Avatar der Kachel steht am Ende des Kopfs', async () => {
+  // Gemessen am gezeichneten Markup der drei Stellen: was gilt dort, nicht wie es geschrieben ist.
+  const karte = elementOf(await withAccess(SCHREIBEN, () => kachel(mitBen())), '.meal-card__cook');
+  const css = sheet('meals.css');
+  assert.equal(css.value(karte, 'flex-shrink'), '0', 'die Scheibe bleibt neben einer langen Zutatenzahl rund');
+  assert.equal(css.value(karte, 'flex-grow'), '0');
+  assert.equal(css.value(karte, 'display'), 'inline-flex');
 
-  const slot = regel('dashboard.css', '.meal-slot__cook');
-  assert.ok(slot, '.meal-slot__cook hat eine Regel in dashboard.css');
-  assert.match(slot, /flex:\s*none/);
-  assert.match(slot, /margin-inline-start:\s*auto/, 'sonst setzte space-between den Avatar in die Mitte des Kopfs');
+  const uebersicht = markupOf(dashboard.renderTodayMeals(/** @type {import('../public/pages/dashboard/tiles/meals.ts').MealEntry[]} */ ([
+    { meal_type: 'lunch', title: 'Linsensuppe', cook_user_id: 2, cook_name: 'Ben', cook_color: '#34C759' },
+  ]), ['lunch']));
+  const slot = elementOf(uebersicht, '.meal-slot__cook');
+  const board = sheet('dashboard.css');
+  assert.equal(board.value(slot, 'flex-shrink'), '0');
+  assert.equal(board.value(slot, 'margin-inline-start'), 'auto', 'sonst setzte space-between den Avatar in die Mitte des Kopfs');
 
-  assert.ok(regel('meals.css', '.meal-read__cook'), '.meal-read__cook hat eine Regel in meals.css');
+  const [lesend] = await withAccess(LESEN, () => mitPlan({ meals: [mitBen()] }, () => modalMitschnitt(
+    () => meals.openMealModal({ mode: 'edit', meal: mitBen(), date: '2026-10-07', mealType: 'lunch' }),
+  )));
+  const lesezeile = elementOf(lesend.content, '.meal-read__cook');
+  assert.equal(css.value(lesezeile, 'display'), 'inline-flex', '.meal-read__cook hat eine Regel in meals.css');
+  assert.equal(css.value(lesezeile, 'align-items'), 'center');
 });
 
 // -------------------------------------------------------------------------

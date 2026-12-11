@@ -584,8 +584,10 @@ const STUBS = {
     export const DEFAULT_CATEGORY_NAME = 'Sonstiges';
     export const categoryLabel = (category) => category?.name ?? String(category ?? '');
   `,
+  // renderKitchenTabsBar: der Essensplan-Harness (test/meals-harness.js) haengt
+  // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.
   '/utils/kitchen-tabs.js': `
-    export const renderKitchenTabsBar = () => {};
+    export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = () => {};
     export const mountKitchenSearchTrailing = () => {};
