@@ -13,7 +13,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles, pageSource, splitExpensesSource, mealsSource } from './page-files.js';
+import { pageSourceFiles, pageSource, mealsSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
@@ -21,7 +21,14 @@ const budget = read('../public/pages/budget.js');
 const stats = read('../public/pages/budget-stats.js');
 const plans = read('../public/pages/budget-plans.js');
 const subscriptions = read('../public/pages/subscriptions.js');
-const splitExpenses = splitExpensesSource();
+const splitExpenses = pageSource('split-expenses');
+// Der Einstieg der Aufteilung allein: render() bis zum ersten Laden.
+const splitIndex = read('../public/pages/split-expenses/index.ts');
+const splitRenderStart = splitIndex.indexOf('export async function render(');
+const splitRenderEnd = splitIndex.indexOf('await loadInitial();', splitRenderStart);
+assert.ok(splitRenderStart >= 0 && splitRenderEnd > splitRenderStart,
+  'split-expenses/index.ts: render() und darin "await loadInitial();" muessen stehen - sonst misst der Ausschnitt still das Falsche');
+const splitRender = splitIndex.slice(splitRenderStart, splitRenderEnd);
 const housekeeping = read('../public/pages/housekeeping.js');
 const money = read('../public/utils/money.js');
 const layoutCss = read('../public/styles/layout.css');
@@ -2652,7 +2659,7 @@ test('Split-Ausgaben legt ueber den Budget-Kopf an, nicht ueber eigene Knoepfe',
   assert.match(budget, /const splitBlocked = caps === TAB_CAPS\['split-expenses'\] && !canAddSplitExpense\(\);/);
   assert.match(budget, /onAddableChange: syncAddAction/, 'ein Archiv-Wechsel muss den Kopf nachziehen');
   // Die Unterseite rendert eingebettet weder Knopf noch FAB.
-  const render = splitExpenses.slice(splitExpenses.indexOf('export async function render('), splitExpenses.indexOf('async function loadInitial('));
+  const render = splitRender;
   assert.match(render, /const fab = embedded \? nothing :/, 'eingebettet kein eigener #split-fab');
   assert.match(render, /const head = embedded\s*\? html`<h2 class="sr-only">\$\{t\('splitExpenses\.tabLabel'\)\}<\/h2>`/,
     'eingebettet kein eigener Kopf mit Knopf - nur die Gliederungs-Ueberschrift');
@@ -2665,7 +2672,7 @@ test('Split-Ausgaben legt ueber den Budget-Kopf an, nicht ueber eigene Knoepfe',
  * Abschnitt) bleibt eine sr-only-<h2>, wie an Konten und Darlehen.
  */
 test('eingebettete Split-Ausgaben tragen keinen zweiten sichtbaren Titel und kein <h1>', () => {
-  const render = withoutComments(splitExpenses.slice(splitExpenses.indexOf('export async function render('), splitExpenses.indexOf('async function loadInitial(')));
+  const render = withoutComments(splitRender);
   const embeddedHead = render.match(/const head = embedded\s*\?\s*html(`[^`]*`)/)?.[1] ?? '';
   assert.match(embeddedHead, /class="sr-only"/, 'die eingebettete Ueberschrift ist nur fuer die Gliederung da');
   assert.doesNotMatch(embeddedHead, /splitExpenses\.(title|subtitle)|<h1/, 'kein zweiter Seitentitel, keine Beschreibung');
@@ -2680,11 +2687,11 @@ test('eingebettete Split-Ausgaben tragen keinen zweiten sichtbaren Titel und kei
  */
 test('eingebettete Split-Ausgaben gliedern Gruppe und Karten eine Stufe tiefer', () => {
   const src = withoutHtmlComments(withoutComments(splitExpenses));
-  assert.match(src, /_embedded = embedded;/,
+  assert.match(src, /splitState\._embedded = embedded;/,
     'render() muss den Einbettungs-Schalter festhalten, renderMain() bekommt ihn nicht übergeben');
-  assert.match(src, /const groupTag = _embedded \? 'h3' : 'h2'/,
+  assert.match(src, /const groupTag = splitState\._embedded \? 'h3' : 'h2'/,
     'der Gruppenname steht eingebettet unter dem <h2>-Tab-Titel, also <h3>');
-  assert.match(src, /const sectionTag = _embedded \? 'h4' : 'h3'/,
+  assert.match(src, /const sectionTag = splitState\._embedded \? 'h4' : 'h3'/,
     'die Karten stehen eingebettet unter dem Gruppennamen, also <h4>');
   // lit bindet keinen Tag-Namen (Phase 4, 2c): je Stufe eine feste Vorlage, gewaehlt ueber die Variable.
   assert.match(src, /\$\{groupTag === 'h3'\s*\? html`<h3 class="split-group-name">\$\{group\.name\}<\/h3>`\s*: html`<h2 class="split-group-name">\$\{group\.name\}<\/h2>`\}/,
@@ -3075,7 +3082,7 @@ test('Betraege im Budget-Modul stehen in tabular-nums (benannt und aus dem Marku
   const wrapped = new RegExp(String.raw`<\w+\s+class="([^"]*)"[^>]*>\s*<\w+[^>]*>\s*` + amountFn, 'g');
   const derived = new Set();
   for (const page of pages) {
-    const src = page === 'split-expenses.js' ? splitExpensesSource() : read(`../public/pages/${page}`);
+    const src = page === 'split-expenses.js' ? pageSource('split-expenses') : read(`../public/pages/${page}`);
     for (const re of [direct, wrapped]) {
       for (const m of src.matchAll(re)) {
         const first = m[1].split(/\s+/).find((cls) => cls && !cls.includes('$'));
@@ -4249,10 +4256,10 @@ test('Abos- und Gruppensuche stehen im Listenkopf (.section-toolbar), ohne eigen
   for (const r of eachRule(subscriptionsCss)) {
     if (/\.subscriptions-search\b/.test(r.selector)) assert.doesNotMatch(r.body, breite, `${r.selector}: Modulbreite der Suche`);
   }
-  const split = withoutHtmlComments(splitExpenses);
-  const gruppen = split.match(/<div class="split-panel-head section-toolbar">([\s\S]*?)<\/aside>/);
+  const gruppen = read('../public/pages/split-expenses/views/groups.ts').match(/<div class="split-panel-head section-toolbar">([\s\S]*?)popoverMenuHtml\(/);
   assert.ok(gruppen, 'Aufteilung: der Gruppenkopf ist .section-toolbar');
-  assert.match(gruppen[1].split('class="segmented')[0], /renderPageSearch\(\{\s*id: 'split-group-search'/, 'Aufteilung: die Suche steht im Gruppenkopf, vor dem Statusfilter');
+  assert.match(gruppen[1], /renderPageSearch\(\{\s*id: 'split-group-search'/, 'Aufteilung: die Suche steht im Gruppenkopf');
+  assert.match(withoutHtmlComments(splitRender), /\$\{groupsPanelHead\(embedded\)\}\s*<div class="segmented split-status-filter"/, 'Aufteilung: der Gruppenkopf steht vor dem Statusfilter');
 });
 
 /* R14 P11 (A5 P3) / R16 (Bewegung): die Budget-Untertabs wechselten per
@@ -5182,13 +5189,13 @@ test('R16: formatMonthYear kennt die Kurzform des Monats', async () => {
  * erste Ausgabe y=975. Schmal ist die Gruppenwahl jetzt EINE Zeile, die die
  * Liste aufklappt, und der Gruppenkopf nur noch die Aktionszeile (y=499). */
 test('R16 Aufteilung: schmal ist die Gruppenwahl eine Zeile, die die Liste aufklappt', () => {
-  const src = splitExpensesSource();
+  const src = pageSource('split-expenses');
   const css = read('../public/styles/split-expenses.css');
   assert.match(src, /<button type="button" class="split-group-switch" id="split-group-switch"\s+aria-expanded="false" aria-controls="split-groups-body">/);
   assert.match(src, /<div class="split-groups-body" id="split-groups-body">[\s\S]*id="split-status-filter"[\s\S]*id="split-groups"/,
     'Suche, Aktiv/Archiviert und die Liste stehen IM aufklappbaren Teil');
   // Ohne aktive Gruppe steht die Liste offen - sonst laegen Leerzustand und „+" hinter einem namenlosen Knopf.
-  assert.match(src, /const open = _groupPickerOpen \|\| !group;/);
+  assert.match(src, /const open = splitState\._groupPickerOpen \|\| !group;/);
   assert.match(src, /btn\.setAttribute\('aria-expanded', String\(open\)\)/);
   const all = [...eachRule(css)].map((r) => ({ ...r, selector: r.selector.trim() }));
   const narrow = all.filter((r) => r.at.some((a) => /@container split-page \(max-width:\s*639px\)/.test(a)));
@@ -5239,7 +5246,7 @@ test('R16 Budget: "Darlehenstransaktionen" ist eine Ueberschrift auf der Buehne,
 });
 
 test('R16 Aufteilung: null ist weder Gewinn noch Schuld - der Ton haengt am Betrag', () => {
-  const src = splitExpensesSource();
+  const src = pageSource('split-expenses');
   // Seit R22 (D9) EINE Kartenform: der Ton haengt an der Richtung der Zahl,
   // "Du bekommst" mit Betrag gruen, Schuld und "Ausgeglichen" in Textfarbe.
   assert.match(src, /class="metric-card\$\{tone === 'positive' \? ' metric-card--positive' : ''\}"/);
@@ -7665,7 +7672,7 @@ test('R22 D4: Abos und Aufteilung tragen den Kennzahl-Slot ab dem ersten Bild in
   assert.match(subs, /<div class="subscriptions-summary" id="subscriptions-summary">\$\{[^}]*\}\$\{metricGlanceSkeletonHtml\(\{ lead: true, controls: false, flows: 2, everywhere: true \}\)\}\s*<\/div>/,
     'Abos: der Kennzahl-Slot steht leer, bis die Daten kommen - seit R24 E2 als statische Zeile in jeder Breite');
   assert.match(metricGlanceSkeletonHtml({ lead: true, controls: false, everywhere: true }), /budget-glance--everywhere/, 'das Skelett steht in derselben Breite wie die Zeile');
-  const split = withoutCommentsKeepingLines(splitExpensesSource());
+  const split = withoutCommentsKeepingLines(pageSource('split-expenses'));
   assert.match(split, /<div id="split-glance">\$\{[^}]*foreign\(metricGlanceSkeletonHtml\(\)\)\}<\/div>/, 'Aufteilung: die Kurzzeile steht leer, bis die Daten kommen');
   // EINE Karte seit R22 (D9: eine Saldo-Aussage).
   assert.match(split, /id="split-summary">\$\{foreign\(metricCardsSkeletonHtml\(1, \{ note: false, tag: 'div' \}\)\)\}<\/section>/, 'Aufteilung: die Kennzahlkarte steht leer, bis die Daten kommen');
@@ -7753,7 +7760,7 @@ test('R22 D9: Konto, Abo und Ausgabe der Aufteilung beginnen mit derselben Lead-
   }
   assert.match(read('../public/pages/budget.js'), /class="budget-account__icon budget-tile"/);
   assert.match(read('../public/pages/subscriptions.js'), /class="subscription-card__brand budget-tile"/);
-  const split = splitExpensesSource();
+  const split = pageSource('split-expenses');
   // Seit R24 (E12) tragen Ausgabe, Serie und Summe je Kategorie den PUNKT der
   // Budget-Kategorie wie das Journal, keine Icon-Mulde mehr.
   assert.doesNotMatch(split, /split-expense__icon/);

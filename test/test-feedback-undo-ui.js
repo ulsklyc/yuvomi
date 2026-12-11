@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { healthSource, splitExpensesSource } from './page-files.js';
+import { healthSource, pageSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -126,7 +126,7 @@ test('Inventar, Konto, geteilte Ausgabe, Notiz: Loeschen mit Rueckgaengig und Na
   // Fremde private Buchungen am Konto weiss die Seite nicht (kein Orakel), und der
   // Server antwortet darauf nicht anders (Huelle, test:budget-accounts).
   assert.doesNotMatch(budget, /has_hidden_entries|account_delete_refused/);
-  const split = splitExpensesSource();
+  const split = pageSource('split-expenses');
   const del = split.slice(split.indexOf("#split-delete-expense')?.addEventListener"), split.indexOf("#split-expense-form')?.addEventListener('submit'"));
   assert.doesNotMatch(del, /confirmOverModal\(/);
   assert.match(del, /scheduleUndoableDelete\(/);

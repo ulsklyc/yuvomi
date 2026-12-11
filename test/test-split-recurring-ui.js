@@ -198,38 +198,43 @@ test('Der Umschalter ist die geteilte Zeilenaktion, in beiden Zustaenden derselb
 });
 
 test('Die Serienzeile traegt in der schmalen Spalte: Titel ungekappt, beide Zustaende gleich hoch, Anlegen in der Spalte', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const regeln = [...eachRule(readFileSync(new URL('../public/styles/split-expenses.css', import.meta.url), 'utf8'))];
-  const wert = (selektor, eigenschaft) => {
-    let gefunden = null;
-    for (const { selector, body } of regeln) {
-      if (!String(selector).split(',').map((s) => s.trim()).includes(selektor)) continue;
-      const m = new RegExp(`(?:^|;)\\s*${eigenschaft}\\s*:\\s*([^;]+)`).exec(body);
-      if (m) gefunden = m[1].trim();
+  // Gemessen an der Kaskade (test/css-cascade.js) ueber den gezeichneten Zeilen
+  // von Miete (laeuft) und Strom (pausiert), nicht an der Schreibweise der Regeln.
+  const { sheet, parseHtml, elementOf, select, token } = await import('./css-cascade.js');
+  const css = sheet('split-expenses.css');
+  await buehne({}, () => {
+    const baum = parseHtml(hauptteil());
+    const zeile = (/** @type {number} */ id) => elementOf(baum, `.split-recurring-row[data-row-key="recurring-${id}"]`);
+    const titel = (/** @type {number} */ id) => elementOf(zeile(id), '.split-expense__body strong');
+    // Vorbedingung: dieselbe Zeile ausserhalb ihres Rahmens kappt den Titel wie die Ausgabenzeile.
+    const knopf = select(zeile(11), 'button.split-expense')[0];
+    assert.equal(css.value(elementOf(parseHtml(`<div>${knopf.outerHTML}</div>`), '.split-expense__body strong'), 'white-space'), 'nowrap',
+      'Vorbedingung: ohne Serienzeile wird der Titel gekappt');
+    for (const id of [11, 12]) {
+      assert.equal(css.value(titel(id), 'white-space'), 'normal', `${id}: der Serientitel bricht um`);
+      assert.equal(css.value(titel(id), 'overflow'), 'visible', `${id}: und wird nicht beschnitten`);
+      // Der Textblock loest sich auf; das Raster des Knopfes setzt seine Kinder.
+      assert.equal(css.value(elementOf(zeile(id), 'button.split-expense'), 'display'), 'grid');
+      assert.equal(css.value(elementOf(zeile(id), '.split-expense__body'), 'display'), 'contents');
     }
-    return gefunden;
-  };
-  // Der Titel: an der Ausgabenzeile einzeilig mit Ellipse, hier bricht er um.
-  assert.equal(wert('.split-expense__body strong', 'white-space'), 'nowrap', 'Vorbedingung: die Ausgabenzeile kappt ihren Titel');
-  assert.equal(wert('.split-recurring-row .split-expense__body strong', 'white-space'), 'normal', 'der Serientitel bricht um');
-  assert.equal(wert('.split-recurring-row .split-expense__body strong', 'overflow'), 'visible', 'und wird nicht beschnitten');
-  // Der Textblock loest sich auf; das Raster des Knopfes setzt seine Kinder.
-  assert.equal(wert('.split-recurring-row > button.split-expense', 'display'), 'grid');
-  assert.equal(wert('.split-recurring-row .split-expense__body', 'display'), 'contents');
-  // Termin (blanker span) und "Pausiert" (Marke) stehen in derselben Zeile mit
-  // demselben Blockpolster - sonst springt die Zeile beim Umschalten.
-  const zustand = '.split-recurring-row .split-expense__body strong + span + span';
-  assert.equal(wert(zustand, 'grid-row'), '3');
-  assert.equal(wert(zustand, 'padding-block'), 'var(--space-0h)');
-  let marke = null;
-  for (const { selector, body } of regeln) {
-    if (/\.split-recurring__state/.test(selector)) marke = /padding\s*:\s*([^;]+)/.exec(body)?.[1].trim() ?? marke;
-  }
-  assert.equal(marke, 'var(--space-0h) var(--space-2)', 'die Marke traegt dasselbe Blockpolster wie der Termin');
-  // Der Anlegen-Knopf endet an der Spaltenkante.
-  assert.equal(wert('.split-recurring-add', 'max-width'), '100%');
-  assert.equal(wert('.split-recurring-add', 'white-space'), 'normal');
+    // Termin (blanker span, Miete) und "Pausiert" (Marke, Strom) stehen in
+    // derselben Rasterzeile mit demselben Blockpolster - sonst springt die
+    // Zeile beim Umschalten.
+    const termin = elementOf(zeile(11), '.split-expense__body strong + span + span');
+    const marke = elementOf(zeile(12), '.split-recurring__state');
+    assert.equal(css.value(termin, 'grid-row'), '3');
+    assert.equal(css.value(marke, 'grid-row'), '3');
+    const blockpolster = css.resolve('var(--space-0h)');
+    for (const [name, el] of /** @type {[string, typeof termin][]} */ ([['Termin', termin], ['Marke', marke]])) {
+      assert.equal(css.value(el, 'padding-top'), blockpolster, `${name}: Polster oben`);
+      assert.equal(css.value(el, 'padding-bottom'), blockpolster, `${name}: Polster unten`);
+    }
+    assert.equal(css.value(marke, 'padding-left'), token('--space-2'), 'die Marke ist eine Kapsel');
+    // Der Anlegen-Knopf endet an der Spaltenkante.
+    const anlegen = elementOf(baum, '[data-recurring-add]');
+    assert.equal(css.value(anlegen, 'max-width'), '100%');
+    assert.equal(css.value(anlegen, 'white-space'), 'normal');
+  });
 });
 
 test('Zustand steht bei jedem Recht und im Archiv: Rhythmus, Termin, "Pausiert", der Grund, der Betrag', async () => {
