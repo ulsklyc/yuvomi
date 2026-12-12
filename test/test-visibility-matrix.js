@@ -35,7 +35,7 @@
  *          Annotations in the file (`divergent`, `note`) survive an update.
  * Run: npm run test:visibility-matrix
  */
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -50,6 +50,7 @@ import { overviewMedicationCount } from './visibility-matrix-overview-meds.js';
 
 const DATA_FILE = new URL('./visibility-matrix.expected.json', import.meta.url);
 const UPDATE = process.env.UPDATE_VISIBILITY_MATRIX === '1';
+mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-03-11T09:30:00.000Z') }); // Uhr fest vor todayKey(db)/GET /calendar/upcoming, sonst UTC-Mitternacht-Flake (#3205, wie golden-server.js).
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'visibility-matrix',
