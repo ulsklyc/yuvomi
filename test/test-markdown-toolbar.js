@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { renderMarkdownLight } from '../public/utils/html.js';
-import { tasksSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 
 const read = (rel) => readFile(new URL(`../${rel}`, import.meta.url), 'utf8');
 
@@ -147,7 +147,7 @@ test('die Platzhalter kommen aus der Uebersetzung, nicht aus dem Quelltext', asy
 
 test('Notizen und Aufgaben ziehen dieselbe Leiste aus derselben Datei', async () => {
   for (const page of ['public/pages/notes.js', 'public/pages/tasks.js']) {
-    const src = page === 'public/pages/tasks.js' ? tasksSource() : await read(page);
+    const src = page === 'public/pages/tasks.js' ? pageSource('tasks') : await read(page);
     assert.match(src, /from '\/utils\/markdown-toolbar\.js'/, `${page} muss die geteilte Leiste importieren`);
     assert.match(src, /renderMarkdownToolbar\(\)/, `${page} muss sie rendern`);
     assert.match(src, /wireMarkdownToolbar\(/, `${page} muss sie verdrahten`);
@@ -156,7 +156,7 @@ test('Notizen und Aufgaben ziehen dieselbe Leiste aus derselben Datei', async ()
 });
 
 test('die Aufgaben-Notiz traegt die Leiste ueber ihrem Textfeld', async () => {
-  const src = tasksSource();
+  const src = pageSource('tasks');
   // 2c: the task form is a lit template, the shared string helper sits in foreign().
   const i = src.indexOf('${foreign(renderMarkdownToolbar())}');
   assert.ok(i > 0, 'die Leiste muss im Markup stehen');

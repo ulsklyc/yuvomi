@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource, tasksSource } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -2683,7 +2683,7 @@ const rulesOf = (rel) => [...eachRule(readPub(rel))];
 const fnBody = (src, start, end) => src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start) + start.length));
 
 test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und Koerper tauschen zusammen', () => {
-  const tasks = tasksSource();
+  const tasks = pageSource('tasks');
   const set = fnBody(tasks, 'function setViewMode(', '\n}\n');
   assert.doesNotMatch(set, /style\.opacity\s*=\s*'0\.4'/, 'kein Dimmen der alten Ansicht (blasses Zwischenbild, Critique G2)');
   assert.doesNotMatch(set, /requestAnimationFrame/, 'kein Aufbau ein Bild spaeter');
@@ -2691,11 +2691,11 @@ test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und 
   assert.ok(syncBeforeSwap > set.indexOf('const swap = '), 'syncViewChrome laeuft nur im Tausch, nicht vor dem Laden');
   assert.match(set, /syncViewToggle\(container\)/, 'das Segment antwortet sofort');
   assert.match(set, /loadHistory\(container, \{ beforeRender: swap \}\)/, 'der Verlauf tauscht im selben Task, in dem er zeichnet');
-  assert.match(set, /if \(!swap\(\)\) return;\s*renderTaskList\(container\)/, 'Liste und Brett zeichnen direkt nach dem Tausch');
+  assert.match(set, /if \(!swap\(\)\) return;\s*(?:taskHooks\.)?renderTaskList!?\(container\)/, 'Liste und Brett zeichnen direkt nach dem Tausch');
 });
 
 test('R23 D13 / R24: der Kopf der Aufgaben behaelt seine Form - der Filter haelt im Verlauf nur seinen Platz, angedockter FAB unsichtbar statt weg', () => {
-  const chrome = fnBody(tasksSource(), 'function syncViewChrome(', '\n}\n');
+  const chrome = fnBody(pageSource('tasks'), 'function syncViewChrome(', '\n}\n');
   assert.doesNotMatch(chrome, /filterBtn\.hidden\s*=\s*isHistory/, 'der Filterknopf verschwand im Verlauf und schob Segment und Menue');
   // R24 (G2-Aufgaben-P3-3): nicht mehr ausgegraut (ein totes Werkzeug ohne
   // Grund), sondern unsichtbar mit gehaltenem Platz.
@@ -2745,10 +2745,10 @@ test('R23 D13: am Finger steht der Griff nur im Sortiermodus (Aufgaben, Einkauf)
   assert.match(r.body, /display:\s*none/);
   const item = rulesOf('styles/layout.css').find((x) => x.selector.includes('[data-action="sort-mode"]'));
   assert.ok(item && item.at.some((a) => /hover:\s*hover/.test(a)), 'am Zeiger hat der Menueeintrag keine Wirkung und fehlt');
-  assert.match(tasksSource(), /action: 'sort-mode'/);
+  assert.match(pageSource('tasks'), /action: 'sort-mode'/);
   assert.match(readPub('pages/shopping.js'), /action: 'sort-mode'/);
   assert.match(readPub('pages/shopping.js'), /action === 'sort-mode'/);
-  assert.match(tasksSource(), /case 'sort-mode':/);
+  assert.match(pageSource('tasks'), /case 'sort-mode':/);
 });
 
 test('R23 D13: Wochenplan - Rezepte als Leiste unter dem Plan, unter 72rem der Typ als Zeilenkopf und sieben Tage ab 128px', () => {
