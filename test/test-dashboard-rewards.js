@@ -1075,6 +1075,30 @@ test('R24 P3-1: der Bonus ist Gutschrift ODER Abzug mit positiver Zahl, der Knop
   assert.match(html, /id="rw-bonus-submit">rewards\.bonusCredit</, 'der Primaerknopf nennt die Handlung, nicht "Speichern"');
 });
 
+test('Einloesen aus der Praemienkarte: die Praemie des Knopfs steht im Dialog vorgewaehlt', async () => {
+  const s = rewardsPage.state;
+  const vorher = { user: s.user, overview: s.overview };
+  /** @type {any} */
+  let opts = null;
+  /** @type {any} */ (globalThis).__openModal = (/** @type {any} */ o) => { opts = o; };
+  try {
+    s.user = { id: 1, role: 'admin' };
+    s.overview = {
+      me: 1,
+      balances: [{ id: 2, display_name: 'Emma', balance: 300 }],
+      catalog: [{ id: 7, name: 'Kinoabend', cost: 100, is_active: 1 }, { id: 8, name: 'Eis', cost: 20, is_active: 1 }],
+    };
+    await rewardsPage.openRedeemModal(null, 8);
+  } finally {
+    delete /** @type {any} */ (globalThis).__openModal;
+    Object.assign(s, vorher);
+  }
+  assert.ok(opts, 'der Dialog oeffnet');
+  const html = mountedMarkup(opts);
+  assert.match(html, /<option[^>]*value="8"[^>]*\bselected\b[^>]*>/, 'die Praemie des Knopfs ist gewaehlt');
+  assert.doesNotMatch(html, /<option[^>]*value="7"[^>]*\bselected\b[^>]*>/, 'und nur sie');
+});
+
 test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder ohne Rolle bleiben waehlbar', () => {
   const s = rewardsPage.state;
   const vorher = s.money;

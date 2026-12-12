@@ -18,7 +18,7 @@ import { TABS, LEDGER, isHistoryPath, openLedgerRoute, closeLedgerRoute } from '
 import { readOnly, content } from './common.ts';
 import { fmtMoney, minorToAmountInput, moneyPlanLine, moneyCandidates, moneyAmountProblem, decimalToMinor, moneyRowKind, moneyLedgerRowHtml } from './money/format.ts';
 import { ledgerReason, renderLedger } from './views/ledger.ts';
-import { decideRedemption } from './dialogs/redeem.ts';
+import { decideRedemption, openRedeemModal } from './dialogs/redeem.ts';
 import { openBonusModal } from './dialogs/bonus.ts';
 import { openParticipantsModal } from './dialogs/participants.ts';
 import { openMemberDetail } from './dialogs/member-detail.ts';
@@ -52,6 +52,8 @@ export const __test = {
   openMoneyAccountModal, closeMoneyAccount,
   // #1997: Dialoge, die erst nach dem Laden aufgehen (test-late-modal-open.js).
   openParticipantsModal, openMemberDetail, openMoneyDetail,
+  // Die Praemie, deren Knopf den Dialog oeffnet, steht vorgewaehlt (catalog.ts).
+  openRedeemModal,
   // R24 (E8, G2-Belohnungen-P3-1/P3-3): Bonus als Gutschrift/Abzug, Taschengeld fuer Kinder, zwei Reiter.
   openBonusModal, moneyCandidates, TABS, tabButton,
   // R24 S8-F1: der Verlauf als Adresse.
