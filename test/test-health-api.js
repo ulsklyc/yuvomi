@@ -2453,6 +2453,58 @@ test('R23 Sicherheit: /undo schreibt nie mehr gut als die Dosis des Eintrags', a
   assert.equal(stockOf(id), 10, 'ohne Dosis keine Gutschrift');
 });
 
+// --------------------------------------------------------
+// PATCH /logs/:id bucht den Bestand mit (#3176)
+//
+// Die Korrektur eines Eintrags (das Formular der "Dosis-Eintrag"-Ansicht, um
+// eine vergessene Einnahme nachzutragen oder einen Fehlgriff zurueckzunehmen)
+// lief bis hierher am Bestand vorbei: nur POST, take, skip und undo buchten.
+// Wer eine vergessene Dosis per PATCH nachtrug, sah den Bestand unveraendert.
+// --------------------------------------------------------
+
+test('Logs: PATCH auf taken bucht ab, PATCH weg von taken schreibt gut (#3176)', async () => {
+  asA();
+  const med = await call('POST', '/medications', { name: 'Korrekturprobe', stock_qty: 10 });
+  const id = med.body.data.id;
+  const pending = await call('POST', `/medications/${id}/logs`, { status: 'pending', scheduled_at: '2026-06-08T08:00', dose_qty: 2 });
+  const lid = pending.body.data.id;
+
+  // Eine vergessene Dosis nachtragen: PATCH auf taken zieht ab, wie POST/take.
+  const taken = await call('PATCH', `/logs/${lid}`, { status: 'taken', taken_at: '2026-06-08T08:05', stock_deduct: 2 });
+  assert.equal(taken.status, 200);
+  assert.equal(taken.body.stock_deducted, 2, 'die Antwort nennt, was abging');
+  assert.equal(stockOf(id), 8);
+
+  // Eine Korrektur, die taken bleibt (nur die Uhrzeit aendert sich), bucht nicht noch einmal.
+  const retime = await call('PATCH', `/logs/${lid}`, { taken_at: '2026-06-08T07:50', stock_deduct: 2 });
+  assert.equal(retime.status, 200);
+  assert.equal(retime.body.stock_deducted, 0, 'taken bleibt taken, kein zweiter Abzug');
+  assert.equal(stockOf(id), 8);
+
+  // Zurueck zu pending schreibt den Bestand wieder gut, wie undo.
+  const back = await call('PATCH', `/logs/${lid}`, { status: 'pending', stock_credit: 2 });
+  assert.equal(back.status, 200);
+  assert.equal(back.body.stock_credited, 2, 'die Antwort nennt, was gutgeschrieben wurde');
+  assert.equal(back.body.data.taken_at, null);
+  assert.equal(stockOf(id), 10, 'der Bestand ist wieder voll');
+
+  // Ohne stock_credit schreibt die Korrektur nichts gut.
+  await call('PATCH', `/logs/${lid}`, { status: 'taken', stock_deduct: 2 });
+  assert.equal(stockOf(id), 8);
+  await call('PATCH', `/logs/${lid}`, { status: 'skipped' });
+  assert.equal(stockOf(id), 8, 'kein stock_credit mitgeschickt: kein Bestand geht zurueck');
+});
+
+test('Logs: PATCH schreibt nie mehr gut als die Dosis des Eintrags (#3176)', async () => {
+  asA();
+  const med = await call('POST', '/medications', { name: 'Korrekturdeckel', stock_qty: 10 });
+  const id = med.body.data.id;
+  const taken = await call('POST', `/medications/${id}/logs`, { status: 'taken', dose_qty: 1, stock_deduct: 1 });
+  assert.equal(stockOf(id), 9);
+  await call('PATCH', `/logs/${taken.body.data.id}`, { status: 'pending', stock_credit: 500 });
+  assert.equal(stockOf(id), 10, 'gedeckelt auf die Dosis des Eintrags');
+});
+
 test('R23 S11: GET /medications?include=schedules,logs bringt Plaene und Eintraege der gelisteten Medikamente mit', async () => {
   // N+1: der Einstieg in die Gesundheit schickte je Medikament zwei Anfragen.
   // Die Liste traegt sie jetzt selbst - und nur fuer die Medikamente, die der

@@ -531,7 +531,7 @@ function ownLogRow(id, viewer) {
 
 // --------------------------------------------------------
 // PATCH /logs/:id (#701)
-// Body: { status?, taken_at?, dose_qty?, note? }
+// Body: { status?, taken_at?, dose_qty?, note?, stock_deduct?, stock_credit? }
 //
 // Einen Fehlgriff korrigieren, statt mit ihm zu leben. Vorher gab es nur
 // take/skip, also zwei Einbahnstraßen: die falsche Uhrzeit blieb stehen, und
@@ -540,6 +540,14 @@ function ownLogRow(id, viewer) {
 //
 // `status: 'pending'` ist das Zurücknehmen: der Eintrag steht wieder aus, als
 // wäre nichts angehakt worden.
+//
+// BESTAND GEHÖRT ZUM STATUSWECHSEL (#3176): bis hierher buchten nur POST, take,
+// skip und undo den Bestand mit, diese Route nie - eine per PATCH nachgetragene
+// oder zurückgenommene Dosis ließ den Bestand unverändert stehen, und wer sie
+// benutzte, um vergessene Einnahmen nachzutragen, musste den Bestand von Hand
+// nachrechnen. Jetzt zieht ein Wechsel NACH `taken` ab (wie POST/take), und ein
+// Wechsel WEG von `taken` schreibt gut (wie undo, auf die Dosis des Eintrags
+// gedeckelt) - beides in derselben Transaktion wie der Statuswechsel.
 // --------------------------------------------------------
 router.patch('/logs/:id', validateRequest(), (req, res) => {
   const viewer = viewerId(req);
@@ -569,19 +577,43 @@ router.patch('/logs/:id', validateRequest(), (req, res) => {
     nextTakenAt = null;
   }
 
-  db.get().prepare(`
-    UPDATE medication_logs
-       SET status = ?, taken_at = ?,
-           dose_qty = COALESCE(?, dose_qty),
-           note     = CASE WHEN ? THEN ? ELSE note END
-     WHERE id = ?
-  `).run(
-    nextStatus, nextTakenAt, b.dose_qty ?? null,
-    b.note === undefined ? 0 : 1, note.value ?? null,
-    id,
-  );
+  const wasTaken = logRow.status === 'taken';
+  const willBeTaken = nextStatus === 'taken';
+  // Die Gutschrift ist gedeckelt auf die Dosis des Eintrags (oder seines
+  // Zeitfensters), dieselbe Sicherheitsprüfung wie bei undo (R23, D6).
+  const planned = logRow.schedule_id
+    ? db.get().prepare('SELECT dose_qty FROM medication_schedules WHERE id = ?').get(logRow.schedule_id)?.dose_qty
+    : null;
+  const cap = Number(logRow.dose_qty ?? planned ?? 0) || 0;
+  const credit = b.stock_credit ?? null;
 
-  res.json({ data: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id) });
+  const { deducted, credited } = withTx(db.get(), () => {
+    db.get().prepare(`
+      UPDATE medication_logs
+         SET status = ?, taken_at = ?,
+             dose_qty = COALESCE(?, dose_qty),
+             note     = CASE WHEN ? THEN ? ELSE note END
+       WHERE id = ?
+    `).run(
+      nextStatus, nextTakenAt, b.dose_qty ?? null,
+      b.note === undefined ? 0 : 1, note.value ?? null,
+      id,
+    );
+    if (willBeTaken && !wasTaken) {
+      return { deducted: deductStock(logRow.medication_id, b.stock_deduct), credited: 0 };
+    }
+    if (wasTaken && !willBeTaken) {
+      const creditedAmt = credit > 0 ? Math.min(credit, cap) : 0;
+      if (creditedAmt > 0) {
+        db.get().prepare('UPDATE medications SET stock_qty = stock_qty + ? WHERE id = ? AND stock_qty IS NOT NULL')
+          .run(creditedAmt, logRow.medication_id);
+      }
+      return { deducted: 0, credited: creditedAmt };
+    }
+    return { deducted: 0, credited: 0 };
+  });
+
+  res.json({ data: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id), stock_deducted: deducted, stock_credited: credited });
 });
 
 // --------------------------------------------------------
