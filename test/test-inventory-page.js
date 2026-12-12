@@ -77,7 +77,7 @@ test('unter der Schwelle: das Blatt geht nach dem Laden nur auf, solange das Sig
       if (widen) await page.resize(true);
       history.resolve({ data: { timeline: [] } });
       await settle(20);
-      const narrowSheets = page.sheets.filter((s) => s.pane === undefined);
+      const narrowSheets = /** @type {any[]} */ (page.sheets).filter((s) => s.pane === undefined);
       assert.equal(narrowSheets.length, widen ? 0 : 1, widen ? 'breiter gezogen: das ueberholte Blatt bleibt zu' : 'schmal geblieben: das Blatt geht auf');
     });
   }
@@ -155,7 +155,7 @@ test('R23: die Kategorie-Reihe haelt ihren Platz, bis die Daten da sind', async 
     const env = { ...DESKTOP, viewportHeight: 900 };
     assert.equal(px(css.value(host, 'min-block-size', { env })), px(token('--target-md')) + 2 * space3, 'eine Chiphoehe plus Polster');
   });
-  for (const [items, hidden] of /** @type {const} */ ([[ITEMS, false], [[], true]])) {
+  for (const [items, hidden] of /** @type {Array<[Record<string, unknown>[], boolean]>} */ ([[ITEMS, false], [[], true]])) {
     await withInventory({ items }, ({ container }) => {
       const host = one(container, '#inventory-filters');
       assert.equal(host.hasAttribute('data-pending'), false, `${items.length} Gegenstaende: entschieden`);
@@ -198,7 +198,7 @@ test('R22: mit Frist ein Filterchip, der genau diese Gegenstaende zeigt - und st
     await page.inventory.removeItem(page.state.items.find((/** @type {any} */ i) => i.id === 5));
     await settle(20);
     assert.ok(chip(), 'der gesetzte Filter behaelt seinen Knopf');
-    assert.equal(one(chip(), '.filter-chip__count').textContent, '0');
+    assert.equal(one(/** @type {any} */ (chip()), '.filter-chip__count').textContent, '0');
   });
 });
 
