@@ -446,7 +446,7 @@
 ["paths /api/v1/health/medications/{id}/schedules","023952572f11ec1d836916fa69482ae5eb0353ffd39dac25300e770e5c94daf2"],
 ["paths /api/v1/health/schedules/{id}","269cca0db60cd4856b6f7e21a0aa9bb7b6f02ec578696a78211a4ad36b1eaf59"],
 ["paths /api/v1/health/medications/{id}/logs","79fc69ed35ee48d3444c4d2d119ddb8b025efa1a3af14005f723b2aa561b8019"],
-["paths /api/v1/health/logs/{id}","32accea91cfdfbbdc3997f34eb388e375a893cf09e29df166eeac3d037085403"],
+["paths /api/v1/health/logs/{id}","ff4e565e7fbd877fc4618770e38761118228bf586c3e43c2586f91b04cfab047"],
 ["paths /api/v1/health/logs/{id}/take","be93837dcccab81d923cda3e6b966de3985cd0085b8581f094db3f9610245be6"],
 ["paths /api/v1/health/logs/{id}/skip","64108b0fc3bb4a210c6f8c859a66d42c549a8a257f0bddf238ecc4feba3a5ee2"],
 ["paths /api/v1/health/logs/{id}/undo","0ee43d732f7cd2092bfbf885d06af0f9dd284f9391f231527e04890abd54890d"],
