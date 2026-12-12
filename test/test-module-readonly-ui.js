@@ -60,8 +60,9 @@ import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
-import { pageSource, tasksSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 import { getLocale } from '../public/i18n.js';
+import { stylesheet, elementOf, token, DESKTOP } from './css-cascade.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -311,32 +312,9 @@ test('Leere Aufgabenliste mit `tasks: read`: kein Anlegen-CTA', () => {
 // Aufgaben: der Wachposten im delegierten Handler
 // -------------------------------------------------------------------------
 
-test('READ_SAFE_ACTIONS der Aufgabenliste enthält nur lesende Aktionen', () => {
-  const src = tasksSource();
-  const start = src.indexOf("const READ_SAFE_ACTIONS = new Set([");
-  assert.ok(start > -1, 'die Positivliste muss es geben - eine Denylist sagt zu unbekannten Aktionen ja');
-  const body = src.slice(start, src.indexOf(']);', start));
-  // Die zwei Zustandsknöpfe stehen bewusst NICHT darin: sie bleiben sichtbar,
-  // sind aber `disabled` - und ein per Devtools wiederbelebter Knopf findet
-  // dort denselben Riegel.
-  for (const schreibend of ['toggle-status', 'toggle-subtask', 'edit-task', 'archive-task', 'add-subtask', 'pick-doer']) {
-    assert.ok(!body.includes(`'${schreibend}'`), `${schreibend} schreibt und darf nicht freigestellt sein`);
-  }
-  assert.match(body, /'open-task'/);
-  assert.match(body, /'toggle-subtasks'/);
-});
-
-test('der Riegel in wireTaskList() steht VOR der ersten Aktion', () => {
-  const src = tasksSource();
-  const fn = src.slice(src.indexOf('function wireTaskList(container) {'));
-  const riegel = fn.indexOf('if (readOnly() && !erlaubt) return;');
-  const ersteAktion = fn.indexOf("if (action === 'toggle-status')");
-  assert.ok(riegel > -1, 'ohne Riegel ist die Markup-Unterdrückung die einzige Verteidigungslinie');
-  assert.ok(riegel < ersteAktion, 'ein Riegel hinter der ersten Aktion ist keiner');
-  // Die Display-Ausnahme hängt am Riegel, nicht an READ_SAFE_ACTIONS: dort
-  // stünde sie auch für einen Menschen mit `tasks: read` offen.
-  assert.match(fn.slice(0, riegel), /actingAsDisplay\(\) && DISPLAY_WRITE_ACTIONS\.has\(action\)/);
-});
+// Die Positivliste und der Riegel davor werden am Handler gemessen: eingeschobene
+// Knoepfe jeder schreibenden Aktion, angetippt mit Leserecht, samt Display-Ausnahme
+// (test:tasks-page, "Riegel: ...").
 
 // -------------------------------------------------------------------------
 // Das Zustandszeichen darf nicht animieren
@@ -411,7 +389,6 @@ function effektiverWert(css, klassen, eigenschaft, zustand = '') {
   return treffer;
 }
 
-const TASKS_CSS = readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
 
 test('der Kaskadenloeser selbst: spaetere Regel gewinnt bei gleicher Spezifitaet', () => {
   // Ohne diese Probe misst der Test unten vielleicht gar nichts. Genau dieser
@@ -442,33 +419,10 @@ test('der Kaskadenloeser selbst: Zustands-Suffix und :not() zaehlen mit', () => 
 
 // R18: die Quittung haengt gar nicht mehr am Stylesheet. `acknowledgeCheck`
 // (utils/ux.js) startet sie im Klick-Handler des Knopfs; das Zeichen ist ein
-// `span` ohne `data-action` und erreicht den Handler nie. Damit gilt die
-// Zusicherung staerker als vorher: KEINE Kombination der Zustandsklassen traegt
-// eine Animation - weder das Zeichen noch der bedienbare Knopf, der sie frueher
-// bei jedem Neuzeichnen mitspielte. (Blattuebergreifend: test:motion.)
-const ANIMIERT_NICHT = [null, 'none'];
-const TASKS_JS = tasksSource();
-
-test('eine erledigte Aufgabe im Zustandszeichen animiert nicht', () => {
-  assert.ok(ANIMIERT_NICHT.includes(
-    effektiverWert(TASKS_CSS, ['task-status-btn', 'task-status-btn--done', 'task-status-btn--static'], 'animation'),
-  ), 'die Quittung gehoert einer Beruehrung - hier hat niemand etwas beruehrt');
-  assert.ok(ANIMIERT_NICHT.includes(
-    effektiverWert(TASKS_CSS, ['task-status-btn', 'task-status-btn--done'], 'animation'),
-  ), 'auch der Knopf traegt sie nicht als Zustand: sie liefe bei jedem Neuzeichnen');
-  // Der bedienbare Knopf behaelt seine Quittung - im Handler.
-  assert.match(TASKS_JS, /const settled = acknowledgeCheck\(target, \{ checked: nextStatus === 'done' \}\);/);
-});
-
-test('dieselbe Zusicherung fuer die Teilaufgabe (#1209 und #467 teilen sich das Zeichen)', () => {
-  assert.ok(ANIMIERT_NICHT.includes(
-    effektiverWert(TASKS_CSS, ['subtask-item__checkbox', 'subtask-item__checkbox--done', 'subtask-item__checkbox--static'], 'animation'),
-  ));
-  assert.ok(ANIMIERT_NICHT.includes(
-    effektiverWert(TASKS_CSS, ['subtask-item__checkbox', 'subtask-item__checkbox--done'], 'animation'),
-  ));
-  assert.match(TASKS_JS, /const settled = acknowledgeCheck\(target, \{ checked: subtaskDone \}\);/);
-});
+// `span` ohne `data-action` und erreicht den Handler nie. KEINE Kombination der
+// Zustandsklassen traegt eine Animation - gemessen an jeder gezeichneten Form
+// (Knopf, Zeichen mit Leserecht und am Display, erledigt und offen) in
+// test:display-task-entry-points, der Start im Handler in test:tasks-page.
 
 // -------------------------------------------------------------------------
 // Und das Zeichen reagiert auf Ueberfahren gar nicht
@@ -481,25 +435,31 @@ test('dieselbe Zusicherung fuer die Teilaufgabe (#1209 und #467 teilen sich das 
 // statt gegen es anzuschreiben (Review zu PR #1252).
 // -------------------------------------------------------------------------
 
+/** Die Aufgabenkaskade in Ladereihenfolge (index.html: list-row.css vor dem Seitenblatt). */
+const AUFGABEN_KASKADE = stylesheet('../public/styles/tasks.css', ['list-row.css', 'tasks.css']
+  .map((f) => readFileSync(new URL(`../public/styles/${f}`, import.meta.url), 'utf8')).join('\n'));
+/** Was am gezeichneten Element gilt, ruhend oder unter dem Zeiger. */
+const ringFarbe = (/** @type {any} */ el, zeiger = false) => AUFGABEN_KASKADE.value(el, 'border-color',
+  { env: DESKTOP, pseudo: 'after', state: zeiger ? new Map([[el, new Set(['hover'])]]) : undefined });
+/** Die Karte, gezeichnet mit dem gegebenen Aufgabenrecht (je Aufruf frisch: die Kaskade merkt sich Werte je Element). */
+const karteMit = (/** @type {string} */ recht, /** @type {any} */ aufgabe) => withAccess({ tasks: recht }, () => markupOf(tasks.renderTaskCard(aufgabe)));
+
 test('das Zustandszeichen reagiert nicht auf Ueberfahren, und der Ring behaelt seine Farbe', () => {
   // Der Ring samt Einladung steht seit R16 geteilt in list-row.css
   // (`.check-ring`), der Zustand weiter in tasks.css - gemessen wird die
-  // Kaskade in Ladereihenfolge (index.html: list-row.css vor dem Seiten-CSS).
-  const KASKADE = `${readFileSync(new URL('../public/styles/list-row.css', import.meta.url), 'utf8')}\n${TASKS_CSS}`;
-  for (const [name, klassen, ruhend] of [
-    ['erledigt', ['task-status-btn', 'task-status-btn--done', 'task-status-btn--static', 'check-ring', 'check-ring--static'], 'var(--color-success)'],
-    ['in Arbeit', ['task-status-btn', 'task-status-btn--in_progress', 'task-status-btn--static', 'check-ring', 'check-ring--static'], 'var(--color-warning)'],
-  ]) {
-    assert.equal(effektiverWert(KASKADE, klassen, 'border-color', ':hover::after'), null,
-      `${name}: keine Hover-Regel darf das Zeichen treffen`);
-    assert.equal(effektiverWert(KASKADE, klassen, 'border-color', '::after'), ruhend,
-      `${name}: der Ring behaelt die Farbe, die den Zustand traegt`);
+  // Kaskade am gezeichneten Zeichen (Leserecht) und am Knopf (Schreibrecht).
+  for (const [name, status, ruhend] of [['erledigt', 'done', token('--color-success')], ['in Arbeit', 'in_progress', token('--color-warning')]]) {
+    const aufgabe = { id: 7, title: 'Tisch decken', status, visibility: 'all', subtasks: [] };
+    const zeichen = elementOf(karteMit('read', aufgabe), 'span.task-status-btn--static');
+    assert.equal(ringFarbe(zeichen), ruhend, `${name}: der Ring traegt die Farbe des Zustands`);
+    assert.equal(ringFarbe(elementOf(karteMit('read', aufgabe), 'span.task-status-btn--static'), true), ruhend,
+      `${name}: unter dem Zeiger behaelt das Zeichen sie - keine Hover-Regel trifft es`);
   }
   // Der bedienbare Knopf behaelt seine Hover-Reaktion.
-  assert.match(
-    effektiverWert(KASKADE, ['task-status-btn', 'task-status-btn--done', 'check-ring'], 'border-color', ':hover::after') ?? '',
-    /module-accent/,
-  );
+  const aufgabe = { id: 7, title: 'Tisch decken', status: 'done', visibility: 'all', subtasks: [] };
+  const knopf = elementOf(karteMit('write', aufgabe), 'button.task-status-btn');
+  assert.notEqual(ringFarbe(knopf, true), ringFarbe(elementOf(karteMit('write', aufgabe), 'button.task-status-btn')),
+    'der Knopf laedt unter dem Zeiger ein');
 });
 
 test('und an der Zeile der Leseansicht - dort war es nur noch nicht schaedlich', () => {
@@ -519,16 +479,13 @@ test('und an der Zeile der Leseansicht - dort war es nur noch nicht schaedlich',
 });
 
 test('dasselbe an der Teilaufgabe - dort seit #1209', () => {
-  // Seit R23 (D7) traegt die Teilaufgabe denselben Ring (`.check-ring--sm`):
-  // die Regeln stehen in list-row.css, also misst der Test die Kaskade.
-  const KASKADE = `${readFileSync(new URL('../public/styles/list-row.css', import.meta.url), 'utf8')}\n${TASKS_CSS}`;
-  const zeichen = ['subtask-item__checkbox', 'subtask-item__checkbox--static', 'check-ring', 'check-ring--sm', 'check-ring--done', 'check-ring--static'];
-  assert.equal(effektiverWert(KASKADE, zeichen, 'border-color', ':hover::after'), null);
-  assert.equal(effektiverWert(KASKADE, zeichen, 'border-color', '::after'), 'var(--color-success)');
-  assert.match(
-    effektiverWert(KASKADE, ['subtask-item__checkbox', 'check-ring', 'check-ring--sm', 'check-ring--done'], 'border-color', ':hover::after') ?? '',
-    /module-accent/,
-  );
+  // Seit R23 (D7) traegt die Teilaufgabe denselben Ring (`.check-ring--sm`).
+  const aufgabe = { id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', subtasks: [{ id: 71, title: 'Teller', status: 'done' }], subtask_total: 1, subtask_done: 1 };
+  const zeichen = () => elementOf(karteMit('read', aufgabe), '.subtask-item__checkbox--static');
+  assert.equal(ringFarbe(zeichen()), token('--color-success'));
+  assert.equal(ringFarbe(zeichen(), true), token('--color-success'), 'unter dem Zeiger bleibt der Zustand');
+  const knopf = () => elementOf(karteMit('write', aufgabe), 'button.subtask-item__checkbox');
+  assert.notEqual(ringFarbe(knopf(), true), ringFarbe(knopf()), 'der bedienbare Knopf laedt ein');
 });
 
 // -------------------------------------------------------------------------
@@ -5773,20 +5730,19 @@ test('Kanon R5: die Geburtstagsdialoge tragen den Modulton selbst - sie haengen 
   assert.ok(setzt('.bd-import'), '.bd-import setzt --module-accent');
 });
 
-test('Kanon R5: der Kanban-Statusknopf trifft auf --target-base, obwohl er 24px zeigt', async () => {
-  const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
-  const regeln = [...eachRule(css)];
-  const knopf = regeln.find((r) => r.selector === '.kanban-card__status-btn');
-  const flaeche = regeln.find((r) => r.selector === '.kanban-card__status-btn::before');
-  assert.ok(knopf && /position:\s*relative/.test(knopf.body), 'der Knopf ist Bezugsrahmen seines ::before');
-  assert.doesNotMatch(knopf.body, /overflow\s*:/, 'overflow am Knopf clippte das eigene ::before (die Falle am Budget-Titel)');
-  assert.ok(flaeche, 'ohne ::before ist die 24px-Box die ganze Trefferflaeche');
-  assert.match(flaeche.body, /content:\s*''/);
-  assert.match(flaeche.body, /position:\s*absolute/);
+test('Kanon R5: der Kanban-Statusknopf trifft auf --target-base, obwohl er 24px zeigt', () => {
+  const knopf = () => elementOf(withAccess({ tasks: 'write' }, () => markupOf(tasks.renderKanbanCard({ id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', subtasks: [] }))),
+    'button.kanban-card__status-btn');
+  const gilt = (/** @type {string} */ prop, /** @type {any} */ opts = {}) => AUFGABEN_KASKADE.value(knopf(), prop, { env: DESKTOP, ...opts });
+  assert.equal(gilt('position'), 'relative', 'der Knopf ist Bezugsrahmen seines ::before');
+  for (const prop of ['overflow', 'overflow-x', 'overflow-y']) {
+    assert.ok([null, 'visible'].includes(gilt(prop)), `${prop} am Knopf clippte das eigene ::before (die Falle am Budget-Titel)`);
+  }
+  assert.equal(gilt('content', { pseudo: 'before' }), "''", 'ohne ::before ist die 24px-Box die ganze Trefferflaeche');
+  assert.equal(gilt('position', { pseudo: 'before' }), 'absolute');
   // Senkrecht auf --target-base; waagerecht etwas ueber die Kapsel hinaus,
   // seit sie ihr Verb traegt (R24, G2-Aufgaben-P3-4) und breiter als hoch ist.
-  assert.match(flaeche.body, /inset-block:\s*calc\(\(100% - var\(--target-base\)\) \/ 2\)/);
+  assert.equal(gilt('inset-block', { pseudo: 'before' }), `calc((100% - ${token('--target-base')}) / 2)`);
 });
 
 // -------------------------------------------------------------------------

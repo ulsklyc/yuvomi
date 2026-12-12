@@ -443,7 +443,9 @@ const STUBS = {
     };
     // Im Test gibt es keine Animation, die ausspielen koennte - der Aufrufer
     // awaitet das Ergebnis, also loest der Stub sofort auf.
-    export const acknowledgeCheck = () => Promise.resolve();
+    // Suiten, die die Quittung eines Tipps messen, setzen
+    // globalThis.__acknowledgeCheckStub = (el, opts) => {}.
+    export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
     // Austritt und Aufziehen (Abhaken, Gruppen) - ohne Layout gibt es nichts
     // zu bewegen, der Aufrufer wartet nur auf das Ende.
     export const collapseOut = () => Promise.resolve();

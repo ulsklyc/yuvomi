@@ -65,7 +65,9 @@ export async function renderTasks({
 } = {}) {
   /** @type {unknown[][]} */
   const toasts = [];
-  const s = stage({ ...stageOptions, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => { toasts.push(args); }, ...stageOptions.yuvomi } });
+  // Der Sammler steht NACH den Angaben des Aufrufers: ein eigenes `yuvomi`
+  // ergaenzt die Shell, ersetzt aber nie den Toast-Sammler (`toasts` bliebe leer).
+  const s = stage({ ...stageOptions, yuvomi: { ...stageOptions.yuvomi, showToast: (/** @type {unknown[]} */ ...args) => { toasts.push(args); } } });
   for (const loc of [s.window.location, globalThis.location]) {
     loc.pathname = '/tasks';
     loc.search = search;
@@ -122,17 +124,33 @@ export async function renderTasks({
     Event: PlainEvent,
   });
   setPermissions({ admin: false, modules: { tasks: access }, widgets: {}, capabilities: {} });
-  // Die Seite laedt Komponenten, die sich beim Import als Element anmelden
-  // (category-manager.js): einmal fuer den Prozess, das Modul bleibt geladen.
-  const g = /** @type {any} */ (globalThis);
-  g.HTMLElement ??= class {};
-  g.customElements ??= { define() {}, get() {} };
-  const page = await import('../public/pages/tasks/index.ts');
-  pageState = page.__test.state;
-  pageStart ??= structuredClone(pageState);
-  Object.assign(pageState, structuredClone(pageStart));
-  await page.render(/** @type {any} */ (container), { user, signal });
-  await rowsDrawn(container);
+  const undo = () => {
+    if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
+    clearPermissions();
+    restoreHooks();
+    s.restore();
+  };
+  // Scheitert der Aufbau (Ladefehler, Zeitlimit beim Zeichnen), raeumt er
+  // selbst ab: sonst blieben die Hooks gesetzt und das naechste installGlobals
+  // saehe PlainEvent als "Original".
+  /** @type {any} */
+  let page;
+  try {
+    // Die Seite laedt Komponenten, die sich beim Import als Element anmelden
+    // (category-manager.js): einmal fuer den Prozess, das Modul bleibt geladen.
+    const g = /** @type {any} */ (globalThis);
+    g.HTMLElement ??= class {};
+    g.customElements ??= { define() {}, get() {} };
+    page = await import('../public/pages/tasks/index.ts');
+    pageState = page.__test.state;
+    pageStart ??= structuredClone(pageState);
+    Object.assign(pageState, structuredClone(pageStart));
+    await page.render(/** @type {any} */ (container), { user, signal });
+    await rowsDrawn(container);
+  } catch (err) {
+    undo();
+    throw err;
+  }
   return {
     container, doc: s.doc, asked, opened, toasts, stage: s, state: pageState, tasks: page.__test,
     /** Wartet, bis die Seite 150 ms lang nichts gefragt hat und kein Abruf mehr laeuft (hoechstens 3 s). */
@@ -145,12 +163,7 @@ export async function renderTasks({
       }
       throw new Error('die Seite kommt nicht zur Ruhe');
     },
-    restore() {
-      if (pageState && pageStart) Object.assign(pageState, structuredClone(pageStart));
-      clearPermissions();
-      restoreHooks();
-      s.restore();
-    },
+    restore: undo,
   };
 }
 
