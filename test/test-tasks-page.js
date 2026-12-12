@@ -13,7 +13,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withTasks, taskRow, settle } from './tasks-harness.js';
+import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
+import * as litMarkup from './lit-markup.js';
+import { sheet, DESKTOP } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 
@@ -35,6 +37,16 @@ function deferred() {
   let reject = () => {};
   const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
   return { promise, resolve, reject };
+}
+
+/**
+ * Wartet, bis `cond()` gilt (hoechstens 2 s) - statt fester Takte: die Seite
+ * wartet selbst auf Timer (whenHistorySettled, Haltezeiten).
+ * @param {() => boolean} cond
+ */
+async function until(cond) {
+  const end = Date.now() + 2000;
+  while (!cond() && Date.now() < end) await new Promise((resolve) => { setTimeout(resolve, 10); });
 }
 
 /** Ein Fehler, wie api.js ihn wirft. @param {number} status @param {string} [reason] */
@@ -212,5 +224,124 @@ test('Teilaufgabe aus der Liste: kein Dialog, die Leseansicht oeffnet mit offene
   await withTasks({ width: 500, answers: { '/tasks/7': { data: taskRow() } } }, async (page) => {
     const { host } = await openFromRow(page, 'open-task');
     assert.equal(one(host, 'form.detail-subtask-compose').hasAttribute('hidden'), true, 'ohne den Weg ueber die Zeile bleibt sie zu');
+  });
+});
+
+/**
+ * Zeichnet das Aufgabenformular (neu oder `task`) als Dialog ins Dokument und
+ * gibt das Formular zurueck, mit den Feldern unter ihrem Namen wie im Browser.
+ * @param {Awaited<ReturnType<typeof import('./tasks-harness.js').renderTasks>>} page
+ * @param {Record<string, string>} values
+ * @param {Record<string, unknown> | null} [task]
+ */
+function drawTaskForm(page, values, task = null) {
+  const { markupOf } = /** @type {typeof import('./lit-markup.js')} */ (litMarkup);
+  page.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay"><div class="modal-panel">${markupOf(page.tasks.renderModalContent(/** @type {any} */ ({ task, users: [], reminder: null })))}</div></div>`);
+  const form = one(page.doc, '#task-form');
+  for (const field of form.querySelectorAll('[name]')) {
+    const name = String(field.getAttribute('name'));
+    const value = name in values ? values[name] : (/** @type {any} */ (field).value ?? field.getAttribute('value') ?? '');
+    Object.assign(field, { value, focus() {} });
+    /** @type {any} */ (form)[name] = field;
+  }
+  return form;
+}
+
+/** Die Wiederholung eines Formulars ohne Serie, wie renderRRuleFields sie liest. */
+const RRULE_NONE = { is_recurring: 0, recurrence_rule: null, valid_until: true };
+
+test('Anlegen: die neue Zeile zieht erst ein, wenn der Dialog zu ist und die Liste neu steht (R17, R18)', async () => {
+  const created = taskRow({ id: 9, title: 'Fenster putzen' });
+  let list = [taskRow()];
+  await withTasks({
+    answers: { '/tasks': () => ({ data: structuredClone(list) }) },
+    write: (method, path) => (method === 'POST' && path === '/tasks' ? { data: created } : { data: {} }),
+  }, async (page) => {
+    /** @type {string[]} */
+    const order = [];
+    const closed = deferred();
+    const g = /** @type {any} */ (globalThis);
+    g.__whenModalClosed = () => closed.promise;
+    g.__rruleValues = RRULE_NONE;
+    g.__expandIn = (/** @type {FakeEl} */ el) => { order.push(`expand:${el.dataset.swipeId ?? el.getAttribute('data-swipe-id')}`); };
+    try {
+      const form = drawTaskForm(page, { title: 'Fenster putzen' });
+      await page.tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: form }), {
+        container: page.container,
+        onChanged: async () => {
+          order.push('changed');
+          list = [taskRow(), created];
+          page.state.tasks = structuredClone(list);
+          page.tasks.renderTaskList(/** @type {any} */ (page.container));
+          await rowsDrawn(page.container);
+        },
+      });
+      await settle(20);
+      assert.ok(page.asked.includes('POST /tasks'), 'angelegt - sonst maesse der Rest nichts');
+      assert.deepEqual(order, ['changed'], 'solange der Dialog offen ist, zieht nichts ein');
+      closed.resolve(undefined);
+      await until(() => order.length > 1);
+      assert.deepEqual(order, ['changed', 'expand:9'], 'nach dem Schliessen zieht die neue Zeile ein, nach dem Neuzeichnen');
+    } finally {
+      delete g.__whenModalClosed;
+      delete g.__expandIn;
+      delete g.__rruleValues;
+    }
+  });
+});
+
+test('Bearbeiten: keine Ankunft, auch nach dem Schliessen (R17)', async () => {
+  await withTasks({ write: () => ({ data: taskRow() }) }, async (page) => {
+    /** @type {string[]} */
+    const order = [];
+    const g = /** @type {any} */ (globalThis);
+    g.__expandIn = () => { order.push('expand'); };
+    g.__rruleValues = RRULE_NONE;
+    try {
+      const form = drawTaskForm(page, { title: 'Muell raus' }, taskRow({ tags: [], documents: [], assigned_users: [] }));
+      await page.tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: form }), {
+        container: page.container, onChanged: async () => { order.push('changed'); },
+      });
+      await settle(40);
+      assert.ok(page.asked.includes('PUT /tasks/7'), 'gespeichert - sonst maesse der Rest nichts');
+      assert.deepEqual(order, ['changed'], 'eine bearbeitete Aufgabe zieht nicht neu ein');
+    } finally {
+      delete g.__expandIn;
+      delete g.__rruleValues;
+    }
+  });
+});
+
+test('R20: die Liste ersetzt ihre Zeichen in Sicht-Reihenfolge, nicht alle auf einmal', async () => {
+  /** @type {Array<[FakeEl, any]>} */
+  const drawn = [];
+  /** @type {unknown[]} */
+  const created = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__iconStub = (/** @type {FakeEl} */ el, /** @type {any} */ opts) => { drawn.push([el, opts]); };
+  try {
+    await withTasks({ yuvomi: {}, globals: {} }, async (page) => {
+      g.window.lucide = { createIcons: (/** @type {any} */ o) => { created.push(o?.el); } };
+      drawn.length = 0;
+      page.tasks.renderTaskList(/** @type {any} */ (page.container));
+      await rowsDrawn(page.container);
+      const listEl = one(page.container, '#task-list');
+      assert.ok(drawn.some(([el, opts]) => el === listEl && opts?.rowSelector === '.swipe-row'), 'die Liste zeichnet ueber drawIconsInSightOrder, Zeile fuer Zeile');
+      assert.ok(!created.includes(listEl), 'kein lucide.createIcons ueber die ganze Liste');
+    });
+  } finally {
+    delete g.__iconStub;
+  }
+});
+
+test('R20: ab der zweiten Gruppe rechnet eine Gruppe erst in Sicht, mit gemerkter Hoehe', async () => {
+  const css = sheet('tasks.css');
+  await withTasks({ tasks: [taskRow(), taskRow({ id: 8, category: 'garden' })] }, async (page) => {
+    const [first, second] = page.container.querySelectorAll('.task-group');
+    assert.ok(first && second, 'zwei Gruppen gezeichnet');
+    assert.notEqual(css.value(first, 'content-visibility', { env: DESKTOP }), 'auto', 'die erste Gruppe rechnet sofort');
+    assert.equal(css.value(second, 'content-visibility', { env: DESKTOP }), 'auto', 'die zweite erst in Sicht');
+    assert.match(css.value(second, 'contain-intrinsic-size', { env: DESKTOP }) ?? '', /^auto none auto \d+px$/, 'mit gemerkter Hoehe');
+    assert.notEqual(css.value(second, 'content-visibility', { env: { ...DESKTOP, supports: false } }), 'auto', 'nur unter @supports');
   });
 });

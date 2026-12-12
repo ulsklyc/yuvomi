@@ -29,8 +29,6 @@ import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
 import { litDocument } from './lit-document.mjs';
 import { parseHtml, select } from './fake-dom.js';
-import { readFileSync } from 'node:fs';
-import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -1068,18 +1066,6 @@ test('R20: abgehakt faellt nur die Zeile heraus, die Zaehler ziehen nach - sonst
   }
 });
 
-test('R20: lange Listen - Gruppen unter der Falz rechnen erst in Sicht, Zeichen kommen in Sicht-Reihenfolge', () => {
-  const css = readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
-  const rule = css.match(/@supports \(content-visibility: auto\) \{\s*\.task-group \+ \.task-group \{([^}]*)\}/);
-  assert.ok(rule, 'ab der zweiten Gruppe fehlt content-visibility (unter @supports)');
-  assert.match(rule[1], /content-visibility:\s*auto/);
-  assert.match(rule[1], /contain-intrinsic-size:\s*auto none auto \d+px/, 'ohne gemerkte Hoehe springt der Bildlaufbalken');
-  const src = tasksSource();
-  const list = src.match(/function renderTaskList\(container[\s\S]*?\n\}/)[0];
-  assert.match(list, /drawTaskIcons\(listEl\);/, 'renderTaskList ersetzt alle Zeichen im Frame des Wechsels');
-  assert.doesNotMatch(list, /lucide\.createIcons\(\{ el: listEl \}\)/);
-});
-
 /**
  * R22 (Critique a2 P2 "lange Listen", D22): EINE ZEILE BAUT NUR, WAS MAN
  * SIEHT. 161 Aufgaben waren 13.700 Knoten (83 je Zeile): Mehr-Menue und
@@ -1113,8 +1099,8 @@ test('R22 D22: Menues und Aufdeck-Flaechen einer Aufgabenzeile entstehen erst be
 });
 
 function revealEnv({ rowFor = () => true } = {}) {
-  const env = { expanded: [], scrolled: [], selected: [] };
-  const row = { dataset: { swipeId: '9' }, scrollIntoView: (opts) => env.scrolled.push(opts) };
+  const env = { expanded: [], scrolled: [], selected: [], order: [] };
+  const row = { dataset: { swipeId: '9' }, scrollIntoView: (opts) => { env.scrolled.push(opts); env.order.push('scroll'); } };
   env.row = row;
   env.container = {
     querySelector: () => null,
@@ -1145,10 +1131,11 @@ async function withReveal(fn) {
 test('R17: die neue Aufgabe zieht ein, rollt ins Bild und ist in der Spaltenform ausgewaehlt', async () => {
   await withReveal(() => {
     const env = revealEnv();
-    globalThis.__expandIn = (el) => env.expanded.push(el);
+    globalThis.__expandIn = (el) => { env.expanded.push(el); env.order.push('expand'); };
     tasks.useTaskMd(env.md);
     assert.equal(tasks.revealCreatedTask(env.container, 9), true);
     assert.deepEqual(env.expanded, [env.row], 'die Zeile tritt mit der Listenbewegung ein (expandIn)');
+    assert.deepEqual(env.order, ['scroll', 'expand'], 'ins Bild VOR dem Einziehen: danach ist die Zeile 0px hoch');
     assert.deepEqual(env.scrolled, [{ block: 'nearest' }], 'und rollt ins Bild');
     assert.deepEqual(env.selected, [['9', { history: 'push' }]], 'die Detailspalte zeigt die neue Aufgabe');
   });
@@ -1195,25 +1182,6 @@ test('R17: erreicht die neue Aufgabe die Ansicht nicht (Filter, Brett, fremde Se
     assert.deepEqual(env.selected, []);
     assert.deepEqual(env.scrolled, []);
   });
-});
-
-test('R17: das Formular ruft die Ankunft nur nach dem ANLEGEN, nach dem Neuzeichnen', () => {
-  const src = tasksSource();
-  const start = src.indexOf('async function handleFormSubmit(');
-  const body = src.slice(start, src.indexOf('\n}\n', start));
-  const redraw = body.lastIndexOf('await onChanged();');
-  const tail = body.slice(redraw);
-  assert.ok(redraw > 0);
-  // Erst die Liste, dann - nur ohne taskId (Anlegen) - die neue Zeile; und die
-  // erst, wenn der Dialog zu ist und seinen History-Marker zurueckgegeben hat:
-  // sonst schriebe die Auswahl `?open=` auf den Marker-Eintrag.
-  // R18: der Dialog schliesst schon VOR dem Neuzeichnen - die Reihenfolge der
-  // Enthuellung bleibt, und nach ihr zieht der Fokus nach (sie kann die Gruppe
-  // aufklappen und die Liste noch einmal zeichnen).
-  assert.match(tail, /if \(!taskId && savedTaskId\) \{\s*whenModalClosed\(\)\s*\.then\(\(\) => whenHistorySettled\(\)\)\s*\.then\(\(\) => \{\s*(?:\/\/[^\n]*\n\s*)*revealCreatedTask\(container, savedTaskId\);\s*refocusAfterRender\(\);\s*\}\);/);
-  // Ins Bild VOR dem Einziehen: danach ist die Zeile 0px hoch.
-  const fn = src.slice(src.indexOf('function revealCreatedTask('), src.indexOf('\n}\n', src.indexOf('function revealCreatedTask(')));
-  assert.ok(fn.indexOf("row.scrollIntoView?.({ block: 'nearest' });") < fn.indexOf('expandIn(row);'));
 });
 
 // --------------------------------------------------------
