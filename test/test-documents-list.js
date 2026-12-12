@@ -18,7 +18,7 @@ import { sheet, stylesheet, token, parseHtml, hasState, px, DESKTOP, PHONE } fro
 import { renderAvatarStack } from '../public/components/user-multi-select.js';
 
 // renderAvatarStack ist im Loader ein Stub (#3190 braucht die echte Scheibe mit Farbe).
-globalThis.__renderAvatarStack = renderAvatarStack;
+/** @type {any} */ (globalThis).__renderAvatarStack = renderAvatarStack;
 
 const css = sheet('documents.css');
 /** `:empty` rechnet die Kaskade nicht selbst; hier wie im Browser. @type {(el: FakeEl, name: string) => boolean} */
