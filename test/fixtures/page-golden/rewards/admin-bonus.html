@@ -1,0 +1,463 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/rewards/ledger?limit=6 200
+# GET /api/v1/rewards/money 200
+# GET /api/v1/rewards/overview 200
+# GET /api/v1/rewards/redemptions?status=pending&kind=all 200
+<main id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard rewards-page" data-composition="dashboard">
+    <header class="page-toolbar page-toolbar--narrow page-toolbar--tabs-title rewards-toolbar">
+      <h1 class="page-toolbar__title" id="rewards-title">
+        Belohnungen
+      </h1>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Belohnungen" class="has-seg-indicator page-toolbar__bar rewards-tabs u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="rewards-content" aria-current="page" aria-selected="true" class="rw-tab sub-tab sub-tab--active" data-seg-active data-tab-id="overview" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Punkte
+          </span>
+        </button>
+        <button aria-controls="rewards-content" aria-selected="false" class="rw-tab sub-tab" data-tab-id="catalog" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Prämien
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="rewards-content" data-popover-menus="true" id="rewards-content">
+      <div class="rewards-content__inner">
+        <div class="page-columns">
+          <div class="page-columns__main">
+            <section aria-labelledby="rw-setup-title" class="rw-section rw-setup">
+              <h2 class="rw-section__title u-section-title" id="rw-setup-title">
+                So startest du
+              </h2>
+              <ol class="rw-setup-list">
+                <li class="rw-setup-step rw-setup-step--done">
+                  <i aria-hidden="true" class="rw-setup-step__mark" data-lucide="check-circle-2">
+                  </i>
+                  <span class="rw-setup-step__label">
+                    Familienmitglieder aktivieren
+                  </span>
+                </li>
+                <li class="rw-setup-step">
+                  <i aria-hidden="true" class="rw-setup-step__mark" data-lucide="circle">
+                  </i>
+                  <span class="rw-setup-step__label">
+                    Punkte an Aufgaben vergeben
+                  </span>
+                  <button class="rw-setup-step__go" data-setup="tasks" type="button">
+                    Los
+                  </button>
+                </li>
+                <li class="rw-setup-step rw-setup-step--done">
+                  <i aria-hidden="true" class="rw-setup-step__mark" data-lucide="check-circle-2">
+                  </i>
+                  <span class="rw-setup-step__label">
+                    Prämien anlegen
+                  </span>
+                </li>
+              </ol>
+            </section>
+            <section class="rw-section">
+              <h2 class="rw-section__title u-section-title">
+                Offene Anfragen
+                <span class="list-group__count">
+                  3
+                </span>
+              </h2>
+              <ul class="rw-pending-list rw-pending-panel">
+                <li class="rw-pending" data-redemption="1">
+                  <span aria-hidden="true" class="rw-avatar rw-avatar--initials" data-initials="CH" style="width: 32px; height: 32px; --rw-avatar-bg: #D97706; color: var(--color-ink-on-bright);">
+                  </span>
+                  <div class="rw-pending__text">
+                    <p class="rw-pending__title">
+                      ice-cream golden.reward.ice-cream
+                    </p>
+                    <p class="rw-pending__meta">
+                      child · 30 Punkte
+                    </p>
+                  </div>
+                  <div class="rw-pending__actions">
+                    <button class="btn btn--secondary btn--sm" data-decide="fulfill" data-id="1" type="button">
+                      Freigeben
+                    </button>
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.reward.ice-cream" class="popover-menu__trigger row-action row-action--more" popovertarget="rw-pending-menu-1" title="Weitere Aktionen für golden.reward.ice-cream" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="rw-pending-menu-1" popover role="menu">
+                      <button class="popover-menu__item" data-action="reject-redemption" data-decide="reject" data-id="1" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="x">
+                        </i>
+                        <span>
+                          Ablehnen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </li>
+                <li class="rw-pending" data-redemption="5">
+                  <span aria-hidden="true" class="rw-avatar rw-avatar--initials" data-initials="CH" style="width: 32px; height: 32px; --rw-avatar-bg: #D97706; color: var(--color-ink-on-bright);">
+                  </span>
+                  <div class="rw-pending__text">
+                    <p class="rw-pending__title">
+                      Einzahlung
+                    </p>
+                    <p class="rw-pending__meta">
+                      child · 2,00 €
+                    </p>
+                    <p class="rw-pending__meta">
+                      Taschengeld: 3,00 €
+                    </p>
+                  </div>
+                  <div class="rw-pending__actions">
+                    <button class="btn btn--secondary btn--sm" data-decide="fulfill" data-id="5" type="button">
+                      Freigeben
+                    </button>
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Einzahlung" class="popover-menu__trigger row-action row-action--more" popovertarget="rw-pending-menu-5" title="Weitere Aktionen für Einzahlung" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="rw-pending-menu-5" popover role="menu">
+                      <button class="popover-menu__item" data-action="reject-redemption" data-decide="reject" data-id="5" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="x">
+                        </i>
+                        <span>
+                          Ablehnen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </li>
+                <li class="rw-pending" data-redemption="4">
+                  <span aria-hidden="true" class="rw-avatar rw-avatar--initials" data-initials="CH" style="width: 32px; height: 32px; --rw-avatar-bg: #D97706; color: var(--color-ink-on-bright);">
+                  </span>
+                  <div class="rw-pending__text">
+                    <p class="rw-pending__title">
+                      Abhebung
+                    </p>
+                    <p class="rw-pending__meta">
+                      child · 3,00 €
+                    </p>
+                    <p class="rw-pending__meta">
+                      Taschengeld: 3,00 €
+                    </p>
+                  </div>
+                  <div class="rw-pending__actions">
+                    <button class="btn btn--secondary btn--sm" data-decide="fulfill" data-id="4" type="button">
+                      Freigeben
+                    </button>
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Abhebung" class="popover-menu__trigger row-action row-action--more" popovertarget="rw-pending-menu-4" title="Weitere Aktionen für Abhebung" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="rw-pending-menu-4" popover role="menu">
+                      <button class="popover-menu__item" data-action="reject-redemption" data-decide="reject" data-id="4" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="x">
+                        </i>
+                        <span>
+                          Ablehnen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              </ul>
+            </section>
+            <section class="rw-money-section rw-section">
+              <div class="rw-section__head">
+                <h2 class="rw-section__title u-section-title">
+                  Taschengeld
+                </h2>
+                <button class="btn btn--secondary btn--sm rw-money-setup" type="button">
+                  <i aria-hidden="true" data-lucide="piggy-bank">
+                  </i>
+                  Taschengeld einrichten
+                </button>
+              </div>
+              <ul class="row-carrier rw-standings">
+                <li class="list-row rw-money-empty">
+                  <p class="list-row__meta">
+                    Eröffne ein Konto für ein Kind, um sein Taschengeld hier zu führen, nach Plan gutgeschrieben.
+                  </p>
+                </li>
+              </ul>
+            </section>
+            <section class="rw-section">
+              <div class="rw-section__head">
+                <h2 class="rw-section__title u-section-title">
+                  Punktestände
+                </h2>
+                <button class="btn btn--secondary btn--sm" data-action="manage-participants" type="button">
+                  <i aria-hidden="true" data-lucide="users-round">
+                  </i>
+                  Teilnehmer verwalten
+                </button>
+              </div>
+              <ul class="row-carrier rw-standings">
+                <li class="list-row rw-standing">
+                  <button aria-label="child, 78 Punkte. Details öffnen" class="rw-standing__id" data-member="3" type="button">
+                    <span aria-hidden="true" class="rw-avatar rw-avatar--initials" data-initials="CH" style="width: 40px; height: 40px; --rw-avatar-bg: #D97706; color: var(--color-ink-on-bright);">
+                    </span>
+                    <span class="rw-standing__idtext">
+                      <span class="rw-standing__name">
+                        child
+                      </span>
+                      <span class="rw-standing__points">
+                        <strong data-countup="78" data-from="78">
+                          78
+                        </strong>
+                        Punkte
+                      </span>
+                    </span>
+                  </button>
+                  <div class="rw-standing__progress">
+                    <div aria-label="Fortschritt zur nächsten Belohnung" aria-valuemax="100" aria-valuemin="0" aria-valuenow="100" aria-valuetext="Bereit zum Einlösen" class="rw-progress__track" role="progressbar">
+                      <div class="rw-progress__fill" style="--rw-progress: 1;">
+                      </div>
+                    </div>
+                    <p aria-hidden="true" class="rw-progress__label">
+                      Bereit zum Einlösen
+                    </p>
+                  </div>
+                  <div class="rw-standing__actions">
+                    <button class="btn btn--secondary btn--sm rw-redeem-open" data-member="3" type="button">
+                      <i aria-hidden="true" data-lucide="gift">
+                      </i>
+                      Einlösen
+                    </button>
+                  </div>
+                </li>
+                <li class="list-row rw-standing">
+                  <button aria-label="member, 0 Punkte. Details öffnen" class="rw-standing__id" data-member="2" type="button">
+                    <span aria-hidden="true" class="rw-avatar rw-avatar--initials" data-initials="ME" style="width: 40px; height: 40px; --rw-avatar-bg: #059669; color: var(--color-ink-on-bright);">
+                    </span>
+                    <span class="rw-standing__idtext">
+                      <span class="rw-standing__name">
+                        member
+                      </span>
+                      <span class="rw-standing__points">
+                        <strong data-countup="0" data-from="0">
+                          0
+                        </strong>
+                        Punkte
+                      </span>
+                    </span>
+                  </button>
+                  <div class="rw-standing__progress">
+                    <div aria-label="Fortschritt zur nächsten Belohnung" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0" aria-valuetext="Noch 30 bis „golden.reward.ice-cream“" class="rw-progress__track" role="progressbar">
+                      <div class="rw-progress__fill" style="--rw-progress: 0;">
+                      </div>
+                    </div>
+                    <p aria-hidden="true" class="rw-progress__label">
+                      Noch 30 bis „golden.reward.ice-cream“
+                    </p>
+                  </div>
+                  <div class="rw-standing__actions">
+                    <button class="btn btn--secondary btn--sm rw-redeem-open" data-member="2" type="button">
+                      <i aria-hidden="true" data-lucide="gift">
+                      </i>
+                      Einlösen
+                    </button>
+                  </div>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <div class="page-columns__rail">
+            <section class="rw-recent rw-section">
+              <h2 class="rw-section__title u-section-title">
+                <button class="rw-section__more section-title-link" type="button">
+                  Verlauf
+                  <i aria-hidden="true" data-lucide="chevron-right">
+                  </i>
+                </button>
+              </h2>
+              <ul class="row-carrier rw-ledger">
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.tie-second
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +7
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.tie-first
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +6
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.zero
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--neg">
+                    −0
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--adjust">
+                    <i aria-hidden="true" data-lucide="sliders-horizontal">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.adjust
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +5
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--reversal">
+                    <i aria-hidden="true" data-lucide="undo-2">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      Aufgabe wieder geöffnet
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--neg">
+                    −4
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--earn">
+                    <i aria-hidden="true" data-lucide="check-circle">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      Aufgabe erledigt
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +4
+                  </span>
+                </li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Bonus vergeben" class="page-fab" data-dock-label="Bonus" id="rewards-fab" style type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Bonus vergeben
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <form id="rw-bonus-form" novalidate>
+        <div class="form-group">
+          <label class="label" for="rw-bonus-member">
+            Mitglied
+          </label>
+          <select class="input" id="rw-bonus-member">
+            <option :selected value="3">
+              child · 78 Punkte
+            </option>
+            <option value="2">
+              member · 0 Punkte
+            </option>
+          </select>
+        </div>
+        <div aria-label="Gutschrift oder Abzug" class="has-seg-indicator rw-bonus-kind segmented u-scroll-fade" role="radiogroup">
+          <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+          </span>
+          <button aria-checked="true" class="is-active segmented__item" data-seg-active data-tab-id="credit" role="radio" tabindex="0" type="button">
+            Gutschrift
+          </button>
+          <button aria-checked="false" class="segmented__item" data-tab-id="debit" role="radio" tabindex="-1" type="button">
+            Abzug
+          </button>
+        </div>
+        <div class="form-group">
+          <label class="label" for="rw-bonus-points">
+            Punkte
+            <span aria-hidden="true" class="required-marker">
+              *
+            </span>
+          </label>
+          <input :value class="input" id="rw-bonus-points" inputmode="numeric" min="1" placeholder="10" required step="1" type="number">
+        </div>
+        <div class="form-group">
+          <label class="label" for="rw-bonus-reason">
+            Grund (optional)
+          </label>
+          <input :value class="input" id="rw-bonus-reason" maxlength="200" placeholder="z. B. besonders geholfen">
+        </div>
+        <div class="form-error" hidden id="rw-bonus-error" role="alert">
+        </div>
+      </form>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button class="btn btn--secondary" data-action="close-modal" form="rw-bonus-form" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="rw-bonus-form" id="rw-bonus-submit" type="submit">
+        Gutschreiben
+      </button>
+    </div>
+  </div>
+</dialog>

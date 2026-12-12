@@ -1,0 +1,990 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--columns.app-page--dashboard.rewards-page
+    display: flex
+    box-sizing: border-box
+    min-height: 100%
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    header.page-toolbar.page-toolbar--narrow.page-toolbar--tabs-title.rewards-toolbar
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(max(32px, 50% - 640px), 100% - 1200px - max(32px, 50% - 640px))
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-wrap: wrap
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      ::after content: ""
+        box-sizing: border-box
+        min-height: auto
+        margin-left: -8px
+        flex-shrink: 0
+        flex-basis: max(0px, 100% - 1200px)
+        user-select: none
+      h1#rewards-title.page-toolbar__title
+        box-sizing: border-box
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+      div.page-toolbar__actions
+        display: flex
+        box-sizing: border-box
+        min-height: 44px
+        margin-left: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+      nav.has-seg-indicator.page-toolbar__bar.rewards-tabs.u-scroll-fade
+        display: flex
+        position: relative
+        box-sizing: border-box
+        isolation: isolate
+        max-width: 1200px
+        min-height: auto
+        overflow-x: auto
+        overflow-y: auto
+        flex-basis: 100%
+        order: 4
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        span.seg-indicator
+          display: block
+          position: absolute
+          box-sizing: border-box
+          z-index: -1
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+          pointer-events: none
+          user-select: none
+        button.rw-tab.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button.rw-tab.sub-tab.sub-tab--active
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: color(srgb 0.330588 0.19098 0.677647)
+          font-size: 14px
+          font-weight: 600
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+    div#rewards-content.rewards-content
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      div.rewards-content__inner
+        display: flex
+        box-sizing: border-box
+        padding-top: 24px
+        padding-right: max(32px, 50% - 640px)
+        padding-left: max(32px, 50% - 640px)
+        flex-direction: column
+        row-gap: 32px
+        column-gap: 32px
+        section.rw-section.rw-section--wide
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          max-width: 1200px
+          min-height: auto
+          flex-direction: column
+          row-gap: 16px
+          column-gap: 16px
+          h2.sr-only
+            position: absolute
+            box-sizing: border-box
+            margin-top: -1px
+            margin-right: -1px
+            margin-bottom: -1px
+            margin-left: -1px
+            overflow-x: hidden
+            overflow-y: hidden
+            font-size: 24px
+            font-weight: 600
+            line-height: 29.04px
+            white-space: nowrap
+          div.rw-reward-grid
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            row-gap: 16px
+            column-gap: 16px
+            article.rw-reward-card
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              padding-top: 20px
+              padding-right: 20px
+              padding-bottom: 20px
+              padding-left: 20px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgba(0, 0, 0, 0)
+              border-right-color: rgba(0, 0, 0, 0)
+              border-bottom-color: rgba(0, 0, 0, 0)
+              border-left-color: rgba(0, 0, 0, 0)
+              border-top-left-radius: 16px
+              border-top-right-radius: 16px
+              border-bottom-right-radius: 16px
+              border-bottom-left-radius: 16px
+              background-color: rgb(255, 255, 255)
+              box-shadow: rgba(0, 0, 0, 0.08) 0px 1px 2px 0px
+              flex-direction: column
+              row-gap: 12px
+              column-gap: 12px
+              div.rw-reward-card__icon
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                border-top-left-radius: 12px
+                border-top-right-radius: 12px
+                border-bottom-right-radius: 12px
+                border-bottom-left-radius: 12px
+                background-color: rgb(237, 234, 227)
+                justify-content: center
+                align-items: center
+                font-size: 22px
+                line-height: 32.34px
+              div.rw-reward-card__body
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-grow: 1
+                p.rw-reward-card__name
+                  box-sizing: border-box
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  font-weight: 600
+                p.rw-reward-card__desc
+                  box-sizing: border-box
+                  margin-top: 4px
+                  margin-bottom: 0px
+                  color: rgb(99, 97, 91)
+                  font-size: 14px
+                  line-height: 20.58px
+              div.rw-reward-card__foot
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-top: auto
+                padding-top: 8px
+                flex-wrap: wrap
+                justify-content: space-between
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                span.rw-cost
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  font-size: 14px
+                  font-weight: 600
+                  line-height: 20.58px
+                  i.icon-md
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    font-style: italic
+                div.rw-reward-card__actions
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-left: auto
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  button.row-action
+                    display: flex
+                    min-width: 48px
+                    min-height: 48px
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(107, 103, 95)
+                    text-align: center
+                    cursor: pointer
+                    i
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      pointer-events: none
+                      font-style: italic
+                  button.btn.btn--secondary.btn--sm
+                    display: flex
+                    min-width: auto
+                    min-height: 40px
+                    padding-top: 4px
+                    padding-right: 12px
+                    padding-bottom: 4px
+                    padding-left: 12px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgb(228, 224, 215)
+                    border-right-color: rgb(228, 224, 215)
+                    border-bottom-color: rgb(228, 224, 215)
+                    border-left-color: rgb(228, 224, 215)
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgba(0, 0, 0, 0)
+                    justify-content: center
+                    align-items: center
+                    row-gap: 4px
+                    column-gap: 4px
+                    color: rgb(108, 58, 237)
+                    font-size: 14px
+                    font-weight: 500
+                    line-height: 20.58px
+                    text-align: center
+                    white-space: nowrap
+                    cursor: pointer
+                    i.icon-md
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      flex-shrink: 0
+                      pointer-events: none
+                      font-style: italic
+    button#rewards-fab.page-fab
+      display: flex
+      position: fixed
+      z-index: 99
+      padding-top: 0px
+      padding-right: 0px
+      padding-bottom: 0px
+      padding-left: 0px
+      border-top-width: 0px
+      border-right-width: 0px
+      border-bottom-width: 0px
+      border-left-width: 0px
+      border-top-style: none
+      border-right-style: none
+      border-bottom-style: none
+      border-left-style: none
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
+      backdrop-filter: blur(20px) saturate(2)
+      justify-content: center
+      align-items: center
+      color: rgb(255, 255, 255)
+      text-align: center
+      cursor: pointer
+      ::before content: ""
+        display: block
+        position: absolute
+        padding-top: 0px
+        padding-right: 0px
+        padding-bottom: 0px
+        padding-left: 0px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
+        appearance: none
+      i
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        pointer-events: none
+        font-style: italic
+dialog#shared-modal-overlay.modal-overlay
+  display: flex
+  position: fixed
+  box-sizing: border-box
+  z-index: 200
+  margin-top: 0px
+  margin-right: 0px
+  margin-bottom: 0px
+  margin-left: 0px
+  padding-top: 24px
+  padding-right: 24px
+  padding-bottom: 24px
+  padding-left: 24px
+  border-top-width: 0px
+  border-right-width: 0px
+  border-bottom-width: 0px
+  border-left-width: 0px
+  border-top-style: none
+  border-right-style: none
+  border-bottom-style: none
+  border-left-style: none
+  background-color: rgba(0, 0, 0, 0)
+  overflow-x: clip
+  overflow-y: clip
+  justify-content: center
+  align-items: center
+  user-select: text
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  cursor: pointer
+  color-scheme: light
+  div.modal-overlay__scrim
+    position: absolute
+    box-sizing: border-box
+    background-color: rgba(0, 0, 0, 0.28)
+    backdrop-filter: blur(6px) saturate(1.2)
+    pointer-events: none
+    user-select: text
+  div.modal-panel
+    display: flex
+    position: relative
+    box-sizing: border-box
+    min-width: auto
+    max-width: 520px
+    min-height: auto
+    max-height: 852px
+    border-top-width: 1px
+    border-right-width: 1px
+    border-bottom-width: 1px
+    border-left-width: 1px
+    border-top-style: solid
+    border-right-style: solid
+    border-bottom-style: solid
+    border-left-style: solid
+    border-top-color: rgba(255, 255, 255, 0.65)
+    border-right-color: rgba(255, 255, 255, 0.65)
+    border-bottom-color: rgba(255, 255, 255, 0.65)
+    border-left-color: rgba(255, 255, 255, 0.65)
+    border-top-left-radius: 26px
+    border-top-right-radius: 26px
+    border-bottom-right-radius: 26px
+    border-bottom-left-radius: 26px
+    background-color: rgb(255, 255, 255)
+    box-shadow: rgba(0, 0, 0, 0.14) 0px 10px 44px 0px, rgba(255, 255, 255, 0.45) 0px 0px 0px 1px
+    overflow-x: clip
+    overflow-y: clip
+    flex-direction: column
+    user-select: text
+    cursor: default
+    ::after content: ""
+      position: absolute
+      box-sizing: border-box
+      z-index: 2
+      border-top-left-radius: 25px
+      border-top-right-radius: 25px
+      border-bottom-right-radius: 25px
+      border-bottom-left-radius: 25px
+      box-shadow: rgba(255, 255, 255, 0.28) 0px 1px 0px 0px inset
+      pointer-events: none
+      user-select: text
+    div.modal-panel__header
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-top: 16px
+      padding-right: 16px
+      padding-bottom: 16px
+      padding-left: 16px
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(237, 234, 227)
+      flex-shrink: 0
+      justify-content: space-between
+      align-items: flex-start
+      user-select: none
+      h2#shared-modal-title.modal-panel__title
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        margin-top: 9.9px
+        margin-bottom: 0px
+        user-select: none
+        font-size: 20px
+        font-weight: 600
+        line-height: 24.2px
+      div.modal-panel__header-actions
+        display: flex
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        button.modal-panel__close
+          display: flex
+          position: relative
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 0px
+          padding-bottom: 0px
+          padding-left: 0px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          justify-content: center
+          align-items: center
+          user-select: none
+          color: rgb(99, 97, 91)
+          text-align: center
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            user-select: none
+            font-style: italic
+    div.modal-panel__body
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      padding-top: 16px
+      padding-right: 16px
+      padding-bottom: 16px
+      padding-left: 16px
+      overflow-x: hidden
+      overflow-y: auto
+      flex-direction: column
+      flex-grow: 1
+      flex-basis: 0%
+      row-gap: 16px
+      column-gap: 16px
+      user-select: text
+      form#rw-reward-form
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        margin-bottom: 0px
+        user-select: text
+        div.modal-grid.modal-grid--2
+          display: grid
+          box-sizing: border-box
+          align-items: stretch
+          row-gap: 12px
+          column-gap: 12px
+          user-select: text
+          div.form-group
+            display: flex
+            box-sizing: border-box
+            min-height: auto
+            flex-direction: column
+            flex-shrink: 0
+            flex-basis: 88px
+            row-gap: 4px
+            column-gap: 4px
+            user-select: text
+            label.label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-bottom: 4px
+              user-select: text
+              color: rgb(99, 97, 91)
+              font-size: 13px
+              font-weight: 500
+              line-height: 19.11px
+            input#rw-reward-icon.input.rw-emoji-input
+              display: block
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(140, 136, 128)
+              border-right-color: rgb(140, 136, 128)
+              border-bottom-color: rgb(140, 136, 128)
+              border-left-color: rgb(140, 136, 128)
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              user-select: text
+              font-size: 20px
+              line-height: 26px
+              text-align: center
+              cursor: text
+          div.form-group
+            display: flex
+            box-sizing: border-box
+            min-height: auto
+            flex-direction: column
+            row-gap: 4px
+            column-gap: 4px
+            user-select: text
+            label.label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-bottom: 4px
+              user-select: text
+              color: rgb(99, 97, 91)
+              font-size: 13px
+              font-weight: 500
+              line-height: 19.11px
+              span.required-marker
+                box-sizing: border-box
+                margin-left: 2px
+                user-select: text
+                color: rgb(215, 0, 21)
+                font-size: 12px
+                font-weight: 700
+                line-height: 12px
+            input#rw-reward-name.input
+              display: block
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(108, 58, 237)
+              border-right-color: rgb(108, 58, 237)
+              border-bottom-color: rgb(108, 58, 237)
+              border-left-color: rgb(108, 58, 237)
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              outline-offset: 2px
+              box-shadow: color(srgb 0.423529 0.227451 0.929412 / 0.2) 0px 0px 0px 3px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
+              user-select: text
+              line-height: 20.8px
+              cursor: text
+        div.form-group
+          display: flex
+          box-sizing: border-box
+          margin-bottom: 16px
+          flex-direction: column
+          row-gap: 4px
+          column-gap: 4px
+          user-select: text
+          label.label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-bottom: 4px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            font-weight: 500
+            line-height: 19.11px
+            span.required-marker
+              box-sizing: border-box
+              margin-left: 2px
+              user-select: text
+              color: rgb(215, 0, 21)
+              font-size: 12px
+              font-weight: 700
+              line-height: 12px
+          input#rw-reward-cost.input
+            display: block
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(140, 136, 128)
+            border-right-color: rgb(140, 136, 128)
+            border-bottom-color: rgb(140, 136, 128)
+            border-left-color: rgb(140, 136, 128)
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            user-select: text
+            appearance: textfield
+            line-height: 20.8px
+            cursor: text
+        div.form-group
+          display: flex
+          box-sizing: border-box
+          margin-bottom: 16px
+          flex-direction: column
+          row-gap: 4px
+          column-gap: 4px
+          user-select: text
+          label.label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-bottom: 4px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            font-weight: 500
+            line-height: 19.11px
+          input#rw-reward-quantity.input
+            display: block
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(140, 136, 128)
+            border-right-color: rgb(140, 136, 128)
+            border-bottom-color: rgb(140, 136, 128)
+            border-left-color: rgb(140, 136, 128)
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            user-select: text
+            appearance: textfield
+            line-height: 20.8px
+            cursor: text
+          p.rw-hint
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 4px
+            margin-bottom: 0px
+            user-select: text
+            color: rgb(107, 103, 95)
+            font-size: 13px
+            line-height: 19.11px
+        div.form-group
+          display: flex
+          box-sizing: border-box
+          margin-bottom: 16px
+          flex-direction: column
+          row-gap: 4px
+          column-gap: 4px
+          user-select: text
+          label.label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-bottom: 4px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            font-weight: 500
+            line-height: 19.11px
+          textarea#rw-reward-desc.input
+            display: block
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-color: rgb(140, 136, 128)
+            border-right-color: rgb(140, 136, 128)
+            border-bottom-color: rgb(140, 136, 128)
+            border-left-color: rgb(140, 136, 128)
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            user-select: text
+            white-space: pre-wrap
+            overflow-wrap: break-word
+            cursor: text
+        div#rw-reward-error.form-error
+          display: none
+          box-sizing: border-box
+          margin-bottom: 16px
+          padding-top: 12px
+          padding-right: 16px
+          padding-bottom: 12px
+          padding-left: 16px
+          border-top-left-radius: 10px
+          border-top-right-radius: 10px
+          border-bottom-right-radius: 10px
+          border-bottom-left-radius: 10px
+          background-color: rgb(255, 227, 227)
+          user-select: text
+          color: rgb(184, 0, 18)
+          font-size: 14px
+          line-height: 20.58px
+    div.modal-panel__footer.modal-panel__footer--plain
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-top: 12px
+      padding-right: 16px
+      padding-bottom: 12px
+      padding-left: 16px
+      border-top-width: 1px
+      border-top-style: solid
+      border-top-color: rgb(237, 234, 227)
+      background-color: rgb(255, 255, 255)
+      flex-wrap: wrap
+      flex-shrink: 0
+      justify-content: flex-end
+      align-items: center
+      row-gap: 12px
+      column-gap: 12px
+      user-select: text
+      button.btn.btn--secondary
+        display: flex
+        min-width: auto
+        min-height: 40px
+        padding-top: 8px
+        padding-right: 16px
+        padding-bottom: 8px
+        padding-left: 16px
+        border-top-width: 1px
+        border-right-width: 1px
+        border-bottom-width: 1px
+        border-left-width: 1px
+        border-top-style: solid
+        border-right-style: solid
+        border-bottom-style: solid
+        border-left-style: solid
+        border-top-color: rgb(228, 224, 215)
+        border-right-color: rgb(228, 224, 215)
+        border-bottom-color: rgb(228, 224, 215)
+        border-left-color: rgb(228, 224, 215)
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        justify-content: center
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: text
+        color: rgb(108, 58, 237)
+        font-size: 14px
+        font-weight: 500
+        line-height: 20.58px
+        text-align: center
+        cursor: pointer
+      button#rw-reward-submit.btn.btn--primary
+        display: flex
+        min-width: auto
+        min-height: 40px
+        padding-top: 8px
+        padding-right: 16px
+        padding-bottom: 8px
+        padding-left: 16px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: color(srgb 0.379294 0.206275 0.823059)
+        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
+        justify-content: center
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: text
+        color: rgb(255, 255, 255)
+        font-size: 14px
+        font-weight: 500
+        line-height: 20.58px
+        text-align: center
+        cursor: pointer
