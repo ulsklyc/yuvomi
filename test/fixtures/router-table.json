@@ -376,6 +376,7 @@
  "DELETE /api/v1/contacts/:id [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/contacts/meta [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/contacts/:id [validateRequestMiddleware, <anonymous>]",
+ "GET /api/v1/contacts/:id/photo [validateRequestMiddleware, <anonymous>]",
  "GET /api/v1/contacts/:id/vcard [validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/birthdays router",
  "ROUTER /api/v1/birthdays/feed router",
