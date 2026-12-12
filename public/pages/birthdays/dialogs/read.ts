@@ -6,6 +6,7 @@ import { openModal as openSharedModal } from '/components/modal.js';
 import { t } from '/i18n.js';
 import { readRowHtml } from '/utils/read-row.js';
 import { birthDateText } from '/utils/birth-date.js';
+import type { Birthday } from '../types.ts';
 import { birthdayPreviewHtml } from './form-parts.ts';
 import { reminderReadText } from '../reminders.ts';
 import { nameDayReadText } from '../name-day.ts';
@@ -20,7 +21,7 @@ import { nameDayReadText } from '../name-day.ts';
  * der Titel des Zettels in notes.js. Die zwei Hinweissaetze des Editors
  * (Kalender, Namenstag) erklaeren das Ausfuellen und bleiben weg.
  */
-function birthdayReadHtml(birthday) {
+function birthdayReadHtml(birthday: Birthday) {
   return `
     <div class="birthday-modal birthday-modal--read" data-view="read" data-birthday-id="${birthday.id}">
       <div class="birthday-modal__identity">
@@ -31,7 +32,7 @@ function birthdayReadHtml(birthday) {
         </div>
         <div class="birthday-modal__fields detail-view">
           <div class="detail-view__rows">
-            ${readRowHtml({ icon: 'cake', label: t('birthdays.birthDateLabel'), value: birthDateText(birthday.birth_date, birthday.year_unknown) })}
+            ${readRowHtml({ icon: 'cake', label: t('birthdays.birthDateLabel'), value: birthDateText(birthday.birth_date, birthday.year_unknown ?? false) })}
             ${readRowHtml({ icon: 'calendar-heart', label: t('birthdays.nameDay'), value: nameDayReadText(birthday.name_day) })}
             ${readRowHtml({ icon: 'align-left', label: t('birthdays.notesLabel'), value: birthday.notes || '', multiline: true })}
             ${readRowHtml({ icon: 'bell', label: t('reminders.offsetLabel'), value: reminderReadText(birthday) })}
@@ -50,7 +51,7 @@ function birthdayReadHtml(birthday) {
  * die Fusszeile loescht. Ein `disabled`-Formular waere das Versprechen mit
  * Grauschleier. Kein Fusszeilen-Knopf: es gibt nichts zu tun, das X schliesst.
  */
-export function openBirthdayReadModal(birthday) {
+export function openBirthdayReadModal(birthday: Birthday) {
   openSharedModal({
     title: birthday.name,
     size: 'md',

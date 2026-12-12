@@ -93,7 +93,7 @@ function dayOptionsHtml(month, selected) {
  * Namenstag im selben Dialog. Ein Datumswaehler mit ausgeblendetem Jahr
  * verlangte trotzdem eines, und ein erfundenes Jahr ist genau der Fehler, um
  * den es geht.
- * @param {{ id: string, label: string, value?: string|null, yearUnknown?: boolean|number, max?: string, hint?: string }} opts
+ * @param {{ id: string, label: string, value?: string|null, yearUnknown?: boolean|number, max?: string, hint?: string, required?: boolean }} opts
  */
 export function birthDateFieldHtml({ id, label, value = '', yearUnknown = false, max = '', hint = '', required = false }) {
   return `
@@ -109,7 +109,7 @@ export function birthDateFieldHtml({ id, label, value = '', yearUnknown = false,
  * Beschriftung selbst setzen (`formRowHtml` in den Einstellungen, Profil und
  * Mitglied). Die Beschriftung muss die id `${id}-label` tragen - die Auswahl
  * ohne Jahr nennt sie als ihren Namen.
- * @param {{ id: string, value?: string|null, yearUnknown?: boolean|number, max?: string, describedBy?: string }} opts
+ * @param {{ id: string, value?: string|null, yearUnknown?: boolean|number, max?: string, describedBy?: string, required?: boolean }} opts
  */
 export function birthDateControlHtml({ id, value = '', yearUnknown = false, max = '', describedBy = '', required = false }) {
   const unknown = isYearUnknown(yearUnknown);

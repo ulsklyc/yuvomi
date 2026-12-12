@@ -17,7 +17,7 @@ import { initials } from '/utils/initials.js';
  * Aus denselben Beschriftungen wie die Felder (wie im Termin-Dialog,
  * eventAdvancedTopics), als Liste der Sprache.
  */
-export function birthdayAdvancedTopics(withContact) {
+export function birthdayAdvancedTopics(withContact: boolean) {
   const topics = [
     withContact ? t('newLabel.contacts') : null,
     t('birthdays.nameDayLabel'),
@@ -31,7 +31,7 @@ export function birthdayAdvancedTopics(withContact) {
   }
 }
 
-export function birthdayPreviewHtml(name, photoData) {
+export function birthdayPreviewHtml(name: string | null | undefined, photoData: string | null | undefined) {
   if (photoData) return `<img class="birthday-preview__image" src="${photoData}" alt="${esc(name || '')}">`;
   if (!String(name || '').trim()) return '<i data-lucide="camera" class="birthday-preview__glyph" aria-hidden="true"></i>';
   return `<span class="birthday-preview__fallback">${esc(initials(name, '?'))}</span>`;

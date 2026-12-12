@@ -21,7 +21,7 @@ import { renderList } from './views/list.ts';
 // Fensters zurück. Das frühere deleteWithUndo löschte sofort und stellte bei
 // Undo nur den lokalen State wieder her — der Eintrag war serverseitig weg und
 // verschwand beim nächsten Reload still.
-export function deleteBirthday(id) {
+export function deleteBirthday(id: number) {
   if (readOnly()) return;
   const index = state.birthdays.findIndex((b) => b.id === id);
   if (index === -1) return;

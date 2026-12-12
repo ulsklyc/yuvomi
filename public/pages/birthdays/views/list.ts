@@ -2,6 +2,7 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
+import type { Birthday } from '../types.ts';
 import { stagger } from '/utils/ux.js';
 import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
 import { t, formatMonthYear } from '/i18n.js';
@@ -16,7 +17,7 @@ import { state, birthdaysHooks } from '../state.ts';
 import { readOnly, CAKE_SVG, ageMeta, countdownLabel, countdownChip, photoAvatar } from '../common.ts';
 import { filteredBirthdays } from '../data.ts';
 
-export function birthdayItemHtml(birthday, { next = false } = {}) {
+export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
   const chip = countdownChip(birthday);
   const isToday = chip.mod === 'today';
   const hasNameDay = birthday.next_name_day && Number.isInteger(birthday.name_day_days_until);
@@ -114,7 +115,7 @@ ${/* EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.js): der
  * @param {Array} list nach Naehe sortiert (sortByProximity)
  * @returns {string}
  */
-export function birthdayListHtml(list) {
+export function birthdayListHtml(list: Birthday[]) {
   const months = new Set(list.map((b) => String(b.next_birthday ?? '').slice(0, 7)).filter(Boolean));
   const grouped = list.length >= 2 * months.size;
   let month = '';
@@ -162,7 +163,7 @@ const BIRTHDAY_ROW = '.swipe-row[data-swipe-id]';
  * was dadurch die Stelle wechselt, gleitet (utils/list-motion.js). Die Suche
  * zeichnet ohne Bewegung neu - dort wechselt die Frage, nicht die Liste. */
 export function renderList({ repaint = false, motion = false } = {}) {
-  const host = state._container.querySelector('#birthdays-list');
+  const host = state._container!.querySelector('#birthdays-list');
   if (!host) return;
   if (motion) redrawList(host, () => drawList(host, { repaint }), { selector: BIRTHDAY_ROW, keyAttr: 'data-swipe-id' });
   else {
@@ -171,7 +172,7 @@ export function renderList({ repaint = false, motion = false } = {}) {
   }
 }
 
-function drawList(host, { repaint = false } = {}) {
+function drawList(host: Element, { repaint = false } = {}) {
   if (state.loading) {
     host.setAttribute('aria-busy', 'true');
     host.replaceChildren();
@@ -219,7 +220,7 @@ function drawList(host, { repaint = false } = {}) {
  * Rückgängig-Weg (`scheduleUndoableDelete`) fünf Sekunden lang widerrufbar -
  * eine hinausgeflogene Karte hätte behauptet, die Sache sei erledigt.
  */
-export function wireBirthdaySwipe(host) {
+export function wireBirthdaySwipe(host: Element) {
   // BEI `calendar: read` BLEIBT DIE VERDRAHTUNG AUS. Die Geste hat kein
   // Markup, das man wegnehmen koennte, und ein Riegel erst im Ende-Handler
   // waere zu spaet - die Zeile ist dann schon weggewischt. Beide Seiten dieser
@@ -235,11 +236,11 @@ export function wireBirthdaySwipe(host) {
     card: '.birthday-item',
     trailing: ro ? null : {
       reveal: '.swipe-reveal--delete',
-      run: (row) => birthdaysHooks.deleteBirthday(Number(row.dataset.swipeId)),
+      run: (row: HTMLElement) => birthdaysHooks.deleteBirthday(Number(row.dataset.swipeId)),
     },
     leading: ro ? null : {
       reveal: '.swipe-reveal--edit',
-      run: (row) => {
+      run: (row: HTMLElement) => {
         const birthday = state.birthdays.find((item) => item.id === Number(row.dataset.swipeId));
         if (birthday) birthdaysHooks.openBirthdayModal({ mode: 'edit', birthday });
       },

@@ -2,6 +2,7 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
+import type { BirthdayAgeFields, BirthdayAvatarFields, BirthdayCountdownFields } from './types.ts';
 import { t } from '/i18n.js';
 import { dateText, daysFromTodayText } from '/utils/date-format.js';
 import { esc } from '/utils/html.js';
@@ -43,8 +44,8 @@ export const CAKE_SVG = `<svg class="birthday-cake" viewBox="0 0 24 24" fill="no
 // Wochentag an jedem Eintrag).
 const WEEKDAY_WITHIN_DAYS = 14;
 
-export function ageMeta(birthday) {
-  const near = Number.isFinite(birthday.days_until) && birthday.days_until < WEEKDAY_WITHIN_DAYS;
+export function ageMeta(birthday: BirthdayAgeFields) {
+  const near = Number.isFinite(birthday.days_until) && birthday.days_until! < WEEKDAY_WITHIN_DAYS;
   const date = dateText(birthday.next_birthday, { weekday: near });
   return birthday.next_age != null
     ? `${date} · ${t('birthdays.turnsAge', { age: birthday.next_age })}`
@@ -57,13 +58,13 @@ export function ageMeta(birthday) {
 // `days`, damit t() die Pluralform der Sprache waehlt.
 // Seit R23 (D11) aus utils/date-format.js: dieselbe Stufung wie die
 // Uebersicht ("in 4 Monaten" statt "in 120 Tagen" jenseits eines Monats).
-export function countdownLabel(days) {
+export function countdownLabel(days: number | null | undefined) {
   return daysFromTodayText(days);
 }
 
 // Countdown-Chip; `mod` steuert die visuelle Stufe.
-export function countdownChip(birthday) {
-  const days = birthday.days_until;
+export function countdownChip(birthday: BirthdayCountdownFields) {
+  const days = birthday.days_until as number;
   const mod = days === 0 ? 'today' : days <= 7 ? 'soon' : 'default';
   return { label: countdownLabel(days), mod };
 }
@@ -87,7 +88,7 @@ export function countdownChip(birthday) {
  * gewaehlt, ihre Helligkeit damit unbestimmt - dieselbe Rechnung wie in den
  * Kontakten.
  */
-export function photoAvatar(birthday, extraClass = '') {
+export function photoAvatar(birthday: BirthdayAvatarFields, extraClass = '') {
   if (birthday.photo_data) {
     return `<img class="birthday-avatar ${extraClass}" src="${birthday.photo_data}" alt="${esc(birthday.name)}">`;
   }

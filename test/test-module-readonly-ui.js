@@ -2082,7 +2082,6 @@ test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblat
   // Die Seite ruft es nach dem Einhaengen, als eigene Anweisung, und laesst
   // den Baustein unter der Schwelle NICHT selbst einloesen (sonst ginge das
   // Blatt zweimal auf und der Parameter bliebe stehen).
-  const { readFileSync } = await import('node:fs');
   const src = pageSource('birthdays');
   const mount = src.slice(src.indexOf('function mountBirthdaysDetail(signal) {'));
   const body = mount.slice(0, mount.indexOf('\n}\n'));

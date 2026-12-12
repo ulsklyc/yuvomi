@@ -3,6 +3,7 @@
  */
 
 import { openBirthdaySheet } from './views/detail.ts';
+import type { Birthday, MasterDetail } from './types.ts';
 
 /**
  * `?open=<id>` UNTER der Spaltenschwelle (#1821): die Geburtstagszeile der
@@ -18,7 +19,7 @@ import { openBirthdaySheet } from './views/detail.ts';
  *
  * @returns {boolean} true, wenn ein Blatt aufging
  */
-export function openBirthdayFromQueryNarrow(md, find, { loc = window.location, openSheet = openBirthdaySheet } = {}) {
+export function openBirthdayFromQueryNarrow(md: MasterDetail | null, find: (id: string) => Birthday | undefined, { loc = window.location, openSheet = openBirthdaySheet } = {}) {
   if (!md || md.isSplit()) return false;
   const id = new URLSearchParams(loc.search ?? '').get('open');
   if (id === null) return false;

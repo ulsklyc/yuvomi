@@ -2,6 +2,7 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
+import type { BirthdayReminderFields, ReminderFields } from './types.ts';
 import { t, formatUnit } from '/i18n.js';
 import { esc } from '/utils/html.js';
 
@@ -33,7 +34,7 @@ const REMINDER_OFFSETS = () => [
  * jemand sie angefasst hatte. Entschieden ist: der Editor folgt dem Server.
  * Editor und Leseansicht lesen den Wert beide hier, damit sie dasselbe sagen.
  */
-function storedReminderOffset(birthday) {
+function storedReminderOffset(birthday: BirthdayReminderFields) {
   if (birthday.reminder_offset == null) return '0';
   const stored = String(birthday.reminder_offset);
   if (REMINDER_OFFSETS().some((o) => o.value === stored)) return stored;
@@ -44,7 +45,7 @@ function storedReminderOffset(birthday) {
 }
 
 /** Die Minuten vor 12:00, so wie `getOffsetMinutes()` sie aus dem Text liest. */
-function storedReminderMinutes(value) {
+function storedReminderMinutes(value: string) {
   return Number.parseInt(value, 10) || 0;
 }
 
@@ -61,7 +62,7 @@ function storedReminderMinutes(value) {
  * schreibt nichts (#1363), und wer „Keine" waehlt, hat damit wirklich etwas
  * geaendert.
  */
-function birthdayReminderOptions(birthday) {
+function birthdayReminderOptions(birthday: BirthdayReminderFields | null) {
   const options = REMINDER_OFFSETS();
   const shown = birthday ? storedReminderOffset(birthday) : '1440';
   if (options.some((o) => o.value === shown)) return options;
@@ -76,7 +77,7 @@ function birthdayReminderOptions(birthday) {
  * und Pluralform aus `formatUnit()` (#1365). Ein negativer Wert erinnert NACH
  * 12:00 - so rechnet `birthdayReminderAt()`, und so steht er da.
  */
-function unlistedReminderLabel(value) {
+function unlistedReminderLabel(value: string) {
   const minutes = storedReminderMinutes(value);
   const abs = Math.abs(minutes);
   const [amount, unit] = abs % 10080 === 0 ? [abs / 10080, 'week']
@@ -96,7 +97,7 @@ function unlistedReminderLabel(value) {
  * selbst" und klappen gleich auf (#1363). „Keine" ('') klappt wie bisher
  * nicht auf.
  */
-export function reminderOpensAdvanced(birthday) {
+export function reminderOpensAdvanced(birthday: BirthdayReminderFields | null | undefined) {
   if (!birthday) return false;
   const shown = storedReminderOffset(birthday);
   return shown !== '' && shown !== '1440';
@@ -119,7 +120,7 @@ export const REMINDER_AMOUNT_MAX = 999;
  * @param {{ reminder_offset: string, reminder_custom_amount: string, reminder_custom_unit: string }} reminder
  * @returns {{ reminder: object, invalid: boolean }}
  */
-export function reminderToSave(reminder) {
+export function reminderToSave(reminder: ReminderFields): { reminder: ReminderFields; invalid: boolean } {
   const raw = String(reminder.reminder_custom_amount ?? '');
   const amount = /^\d{1,9}$/.test(raw) ? Number(raw) : NaN;
   const valid = amount >= 1 && amount <= REMINDER_AMOUNT_MAX;
@@ -129,7 +130,7 @@ export function reminderToSave(reminder) {
   return { reminder: rest, invalid: false };
 }
 
-export function renderBirthdayReminderSection(birthday = null) {
+export function renderBirthdayReminderSection(birthday: BirthdayReminderFields | null = null) {
   // Ein neuer Geburtstag beginnt bei „1 Tag vorher" und schreibt es beim Anlegen.
   const currentOffset = birthday ? storedReminderOffset(birthday) : '1440';
   const customAmount = birthday?.reminder_custom_amount || 1;
@@ -165,7 +166,7 @@ export function renderBirthdayReminderSection(birthday = null) {
 // Die Einheiten des Editors („Benutzerdefiniert") als Intl-Einheiten. Ein
 // unbekannter Wert zaehlt als Minuten - so rechnet `getOffsetMinutes()` in
 // server/services/birthdays.js, und so zeigt ihn der Editor (die erste Option).
-const REMINDER_UNIT_TO_INTL = {
+const REMINDER_UNIT_TO_INTL: Record<string, string> = {
   minutes: 'minute', hours: 'hour', days: 'day', weeks: 'week',
 };
 
@@ -186,10 +187,10 @@ const REMINDER_UNIT_TO_INTL = {
  * dieselbe Angabe. Ein Wert, den keine Vorgabe kennt, heisst wie seine Option
  * im Editor („2 Wochen vorher", `birthdayReminderOptions()`, #1367).
  */
-export function reminderReadText(birthday) {
+export function reminderReadText(birthday: BirthdayReminderFields) {
   const offset = storedReminderOffset(birthday);
   if (offset === 'custom') {
-    const amount = Number.parseInt(birthday.reminder_custom_amount, 10) || 1;
+    const amount = Number.parseInt(birthday.reminder_custom_amount as string, 10) || 1;
     const unit = REMINDER_UNIT_TO_INTL[birthday.reminder_custom_unit || 'days'] || 'minute';
     return formatUnit(amount, unit, { unitDisplay: 'long' });
   }

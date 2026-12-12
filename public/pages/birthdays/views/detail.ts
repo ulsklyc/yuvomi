@@ -14,13 +14,14 @@ import { nameDayReadText } from '../name-day.ts';
 import { deleteBirthday } from '../delete.ts';
 import { contactSuggestionRow } from '../dialogs/contact-link.ts';
 import { openBirthdayModal } from '../dialogs/birthday-form.ts';
+import type { Birthday } from '../types.ts';
 
 // --------------------------------------------------------
 // Liste + Detail (R10 L5)
 // --------------------------------------------------------
 
 /** Die Adresse eines Kontakts: dieselbe wie aus der Suche (`?open=`). */
-export function contactHref(id) {
+export function contactHref(id: number) {
   return `/contacts?open=${encodeURIComponent(String(id))}`;
 }
 
@@ -39,7 +40,7 @@ function mayOpenContacts() {
  * und wie alt. Gebaut aus den Zeilen der geteilten Leseansicht
  * (components/detail-view.js), damit die Spalte aussieht wie in Kontakten.
  */
-export function birthdayPaneSections(birthday, { onLinked = null } = {}) {
+export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { onLinked?: ((fresh: Birthday) => void) | null } = {}) {
   const nameDay = nameDayReadText(birthday.name_day);
   const nameDayNext = nameDay && Number.isInteger(birthday.name_day_days_until)
     ? `${nameDay} · ${countdownLabel(birthday.name_day_days_until)}` : nameDay;
@@ -56,12 +57,12 @@ export function birthdayPaneSections(birthday, { onLinked = null } = {}) {
     {
       icon: 'cake',
       label: t('birthdays.birthDateLabel'),
-      value: birthDateText(birthday.birth_date, birthday.year_unknown),
+      value: birthDateText(birthday.birth_date, birthday.year_unknown ?? false),
       action: birthday.contact_id && mayOpenContacts() ? {
         id: 'birthday-detail-contact',
         label: t('birthdays.showContact'),
         icon: 'book-user',
-        onClick: () => leaveDetailTo(contactHref(birthday.contact_id)),
+        onClick: () => leaveDetailTo(contactHref(birthday.contact_id!)),
       } : null,
     },
     contactSuggestionRow(birthday, onLinked),
@@ -78,7 +79,7 @@ export function birthdayPaneSections(birthday, { onLinked = null } = {}) {
  * Kachel der Uebersicht ("wird 41", "in 26 Tagen": `birthdays.turnsAge`,
  * `countdownLabel`), keine neuen Texte.
  */
-export function birthdayDetailHead(birthday) {
+export function birthdayDetailHead(birthday: Birthday) {
   const media = document.createElement('div');
   media.className = 'birthday-pane__photo';
   media.insertAdjacentHTML('beforeend', photoAvatar(birthday, 'birthday-avatar--pane'));
@@ -98,7 +99,7 @@ export function birthdayDetailHead(birthday) {
 }
 
 /** Zeichnet den Geburtstag in die Spalte; `false` = gibt es nicht (mehr). */
-export function renderBirthdayPane(id, body) {
+export function renderBirthdayPane(id: string, body: HTMLElement) {
   const birthday = state.birthdays.find((item) => String(item.id) === String(id));
   if (!birthday) return false;
   const ro = readOnly();
@@ -147,13 +148,13 @@ export function renderBirthdayPane(id, body) {
  * Nur mit Schreibrecht: bei `calendar: read` bleibt die Leseansicht
  * `openBirthdayReadModal` der Weg (openBirthdayModal entscheidet).
  */
-export function openBirthdaySheet(birthday) {
+export function openBirthdaySheet(birthday: Birthday) {
   if (readOnly()) { openBirthdayModal({ mode: 'edit', birthday }); return; }
   // Nach dem Verknuepfen (D7) steht das Blatt mit dem frischen Eintrag neu:
   // der Hinweis geht, "Kontakt anzeigen" kommt, und Bearbeiten oeffnet den
   // Editor mit der Verknuepfung statt mit dem Stand beim Oeffnen.
   let current = birthday;
-  const onLinked = (fresh) => {
+  const onLinked = (fresh: Birthday) => {
     current = fresh;
     view?.update(birthdayPaneSections(fresh, { onLinked }));
   };
@@ -169,7 +170,7 @@ export function openBirthdaySheet(birthday) {
       variant: 'danger-outline',
       icon: 'trash-2',
       align: 'start',
-      onClick: async ({ close }) => {
+      onClick: async ({ close }: { close: (options?: { force?: boolean }) => unknown }) => {
         await close({ force: true });
         deleteBirthday(birthday.id);
       },
@@ -178,11 +179,11 @@ export function openBirthdaySheet(birthday) {
       label: t('common.edit'),
       variant: 'primary',
       icon: 'pencil',
-      onClick: async ({ close }) => {
+      onClick: async ({ close }: { close: (options?: { force?: boolean }) => unknown }) => {
         await close({ force: true });
         // Der Editor merkt sich beim Oeffnen, wo der Fokus steht - das muss
         // die Zeile sein, nicht <body> zwischen zwei Dialogen.
-        state._container?.querySelector(`[data-open="${birthday.id}"]`)?.focus();
+        state._container?.querySelector<HTMLElement>(`[data-open="${birthday.id}"]`)?.focus();
         openBirthdayModal({ mode: 'edit', birthday: current });
       },
     }],

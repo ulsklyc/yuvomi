@@ -13,6 +13,7 @@ import { state } from '../state.ts';
 import { readOnly } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
+import type { Birthday } from '../types.ts';
 
 /**
  * DARF DER DIALOG MIT EINEM KONTAKT VERKNUEPFEN? (Critique R22, D7)
@@ -24,9 +25,9 @@ import { renderList } from '../views/list.ts';
  * haengen am Konto (`family_user_id`), nicht an einem Kontakt.
  */
 /** Absagen, nach denen die Kontaktauswahl des Dialogs neu geladen wird. */
-export const CONTACT_CHOICE_REFUSALS = new Set(['birthdays_contact_linked', 'birthdays_selected_contact_not_found']);
+export const CONTACT_CHOICE_REFUSALS = new Set<string | undefined>(['birthdays_contact_linked', 'birthdays_selected_contact_not_found']);
 
-export function mayLinkContacts(birthday) {
+export function mayLinkContacts(birthday: Partial<Birthday> | null) {
   if (birthday?.family_user_id) return false;
   return moduleAccess('contacts') !== 'none' && !window.yuvomi?.isModuleDisabled?.('contacts');
 }
@@ -38,7 +39,7 @@ export function mayLinkContacts(birthday) {
  * Der Hinweis sagt, was die Verknuepfung tut und was nicht: das Datum folgt
  * dem Kontakt NICHT (#2124 bleibt eigenstaendig).
  */
-export function contactLinkFieldHtml(birthday) {
+export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
   const current = birthday?.contact_id
     ? `<option value="${esc(String(birthday.contact_id))}" selected>${esc(birthday.contact_name || t('birthdays.contactSuggestLabel'))}</option>`
     : '';
@@ -62,7 +63,7 @@ export function contactLinkFieldHtml(birthday) {
  * die niemand gemacht hat. Gibt es nichts zu verknuepfen, faellt das Feld weg.
  * Ein Fehler beim Laden laesst die Auswahl stehen, wie sie ist.
  */
-export async function fillContactLinkOptions(panel, select, birthday) {
+export async function fillContactLinkOptions(panel: HTMLElement, select: HTMLSelectElement, birthday: Birthday | null) {
   let candidates;
   try {
     candidates = (await api.get('/birthdays/import/candidates')).data ?? {};
@@ -83,7 +84,7 @@ export async function fillContactLinkOptions(panel, select, birthday) {
     // Kontakt weg) faellt sie auf "Keiner".
     const keep = select.value;
     const stillThere = keep === '' || linkable.some((c) => String(c.id) === keep);
-    const option = (value, label) => {
+    const option = (value: string, label: string) => {
       const node = document.createElement('option');
       node.value = value;
       node.textContent = label;
@@ -104,7 +105,7 @@ export async function fillContactLinkOptions(panel, select, birthday) {
  * @param {number} contactId
  * @param {{ button?: HTMLButtonElement|null, onLinked?: ((fresh: object) => void)|null }} [opts]
  */
-export async function linkBirthdayToContact(birthday, contactId, { button = null, onLinked = null } = {}) {
+export async function linkBirthdayToContact(birthday: Birthday, contactId: number, { button = null, onLinked = null }: { button?: HTMLButtonElement | null; onLinked?: ((fresh: Birthday) => void) | null } = {}) {
   if (readOnly()) return;
   if (button) button.disabled = true;
   const owner = state._container;
@@ -133,7 +134,7 @@ export async function linkBirthdayToContact(birthday, contactId, { button = null
  * "Verknuepfen" als Folgeaktion - kein Banner, keine Farbe. Ohne Schreibrecht
  * gibt es nichts zu tun, also auch keine Zeile.
  */
-export function contactSuggestionRow(birthday, onLinked) {
+export function contactSuggestionRow(birthday: Birthday, onLinked: ((fresh: Birthday) => void) | null) {
   if (!birthday.suggested_contact_id || birthday.contact_id || readOnly()) return null;
   return {
     icon: 'book-user',
@@ -143,7 +144,7 @@ export function contactSuggestionRow(birthday, onLinked) {
       id: 'birthday-detail-link',
       label: t('birthdays.linkContact'),
       icon: 'link',
-      onClick: ({ button } = {}) => linkBirthdayToContact(birthday, birthday.suggested_contact_id, { button, onLinked }),
+      onClick: ({ button }: { button?: HTMLButtonElement | null } = {}) => linkBirthdayToContact(birthday, birthday.suggested_contact_id!, { button, onLinked }),
     },
   };
 }

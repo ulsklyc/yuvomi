@@ -5,7 +5,9 @@
  * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
  */
 
-export const state = {
+import type { BirthdaysHooks, BirthdaysState } from './types.ts';
+
+export const state: BirthdaysState = {
   birthdays: [],
   query: '',
   loading: true,
@@ -21,7 +23,7 @@ export const state = {
  * Functions of a higher part that a lower part calls; index.ts installs them when it loads,
  * before render() can run. Until then each one does nothing.
  */
-export const birthdaysHooks = {
-  openBirthdayModal: (_options) => {},
-  deleteBirthday: (_id) => {},
+export const birthdaysHooks: BirthdaysHooks = {
+  openBirthdayModal: () => {},
+  deleteBirthday: () => {},
 };

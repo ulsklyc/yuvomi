@@ -14,8 +14,9 @@ import { state } from '../state.ts';
 import { readOnly } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
+import type { ImportCandidate, ImportCandidates } from '../types.ts';
 
-export function importCandidateRowHtml(c) {
+export function importCandidateRowHtml(c: ImportCandidate) {
   if (c.already_imported) {
     return `
       <div class="bd-import-row bd-import-row--done">
@@ -52,7 +53,7 @@ export async function openImportModal() {
   // Kommen die Kandidaten erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht der Import nicht mehr auf (#1997).
   const context = captureOpenContext();
-  let candidates;
+  let candidates: ImportCandidates;
   try {
     const res = await api.get('/birthdays/import/candidates');
     candidates = res.data;
@@ -100,12 +101,12 @@ export async function openImportModal() {
         </div>
       </div>
     `,
-    onSave(panel) {
-      const submitBtn = panel.querySelector('#bd-import-submit');
-      const toggleBtn = panel.querySelector('#bd-import-toggle');
-      const status = panel.querySelector('#bd-import-status');
-      const reasonEl = panel.querySelector('[data-import-reason]');
-      const selectable = [...panel.querySelectorAll('.bd-import__list input:not(:disabled)')];
+    onSave(panel: HTMLElement) {
+      const submitBtn = panel.querySelector('#bd-import-submit') as HTMLButtonElement;
+      const toggleBtn = panel.querySelector<HTMLButtonElement>('#bd-import-toggle');
+      const status = panel.querySelector<HTMLElement>('#bd-import-status');
+      const reasonEl = panel.querySelector('[data-import-reason]') as HTMLElement;
+      const selectable = [...panel.querySelectorAll<HTMLInputElement>('.bd-import__list input:not(:disabled)')];
       let submitting = false;
       // A retry continues the same import, including batches already saved.
       let imported = 0;
@@ -140,11 +141,11 @@ export async function openImportModal() {
       });
       refresh();
 
-      panel.querySelector('#bd-import-cancel').addEventListener('click', closeModal);
+      (panel.querySelector('#bd-import-cancel') as HTMLButtonElement).addEventListener('click', () => closeModal());
 
       // "Verknuepfen" statt einer zweiten Zeile: der Dialog bleibt offen, die
       // Zeile wird zu "Bereits uebernommen", die Liste dahinter laedt neu.
-      panel.querySelectorAll('[data-import-link]').forEach((btn) => {
+      panel.querySelectorAll<HTMLButtonElement>('[data-import-link]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const owner = state._container;
           const candidate = withBirthday.find((c) => c.id === Number(btn.dataset.contactId));

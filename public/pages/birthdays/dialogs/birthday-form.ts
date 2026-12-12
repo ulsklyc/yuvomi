@@ -21,8 +21,15 @@ import { deleteBirthday } from '../delete.ts';
 import { birthdayAdvancedTopics, birthdayPreviewHtml } from './form-parts.ts';
 import { openBirthdayReadModal } from './read.ts';
 import { CONTACT_CHOICE_REFUSALS, mayLinkContacts, contactLinkFieldHtml, fillContactLinkOptions } from './contact-link.ts';
+import type { BirthdayModalOptions, ReminderFields } from '../types.ts';
 
-export function openBirthdayModal({ mode, birthday = null }) {
+/** Der Koerper, den der Editor an POST und PUT /birthdays schickt; die Erinnerung kommt mit Object.assign dazu. */
+interface BirthdayBody {
+  contact_id?: number | null;
+  [field: string]: unknown;
+}
+
+export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOptions) {
   // Der Riegel steht VOR jeder Vorbereitung: der Anlegeweg entfaellt ganz, ein
   // bestehender Geburtstag geht als Leseansicht auf (Muster aus notes.js).
   if (readOnly()) {
@@ -99,13 +106,13 @@ export function openBirthdayModal({ mode, birthday = null }) {
       </div>
     `,
     size: 'md',
-    onSave(panel) {
-      const nameInput = panel.querySelector('#bd-name');
-      const preview = panel.querySelector('#birthday-preview');
-      const fileInput = panel.querySelector('#bd-photo');
+    onSave(panel: HTMLElement) {
+      const nameInput = panel.querySelector('#bd-name') as HTMLInputElement;
+      const preview = panel.querySelector('#birthday-preview') as HTMLElement;
+      const fileInput = panel.querySelector<HTMLInputElement>('#bd-photo');
       // Den Entfernen-Knopf gibt es nur mit Bild: ein roter Muelleimer fuer
       // ein Bild, das es nicht gibt, war eine Handlung ohne Gegenstand.
-      const removePhoto = panel.querySelector('#bd-remove-photo');
+      const removePhoto = panel.querySelector('#bd-remove-photo') as HTMLButtonElement;
       const renderPreview = () => {
         preview.replaceChildren();
         preview.insertAdjacentHTML('beforeend', birthdayPreviewHtml(nameInput.value.trim(), photoData));
@@ -115,13 +122,13 @@ export function openBirthdayModal({ mode, birthday = null }) {
       nameInput.addEventListener('input', renderPreview);
       preview.addEventListener('click', () => fileInput?.click());
       fileInput?.addEventListener('change', async (e) => {
-        const file = e.target.files?.[0];
+        const file = (e.target as HTMLInputElement).files?.[0];
         if (!file) return;
         // Das Feld ist ein Transportmittel, kein Zustand - sofort leeren, wie
         // beim Kachelbild (`quick-links-manager.js`). Bleibt der Dateiname
         // stehen, feuert `change` beim nächsten Griff zu DERSELBEN Datei nicht
         // mehr, und „nochmal anders zuschneiden" täte gar nichts.
-        e.target.value = '';
+        (e.target as HTMLInputElement).value = '';
         let ImageProblemType = null;
         try {
           const { pickCroppedImage, ImageProblem } = await import('/utils/avatar-crop.js');
@@ -153,12 +160,12 @@ export function openBirthdayModal({ mode, birthday = null }) {
 
       // Die Auswahl steht mit dem, was der Geburtstag schon weiss (verknuepft:
       // sein Kontakt, sonst "Keiner"); die uebrigen Kontakte kommen nach.
-      const contactSelect = panel.querySelector('#bd-contact');
+      const contactSelect = panel.querySelector<HTMLSelectElement>('#bd-contact');
       const contactAsOpened = contactSelect?.value ?? '';
       if (contactSelect) fillContactLinkOptions(panel, contactSelect, birthday);
 
-      const reminderOffset = panel.querySelector('#bd-reminder-offset');
-      const reminderCustom = panel.querySelector('#bd-reminder-custom');
+      const reminderOffset = panel.querySelector<HTMLSelectElement>('#bd-reminder-offset');
+      const reminderCustom = panel.querySelector<HTMLElement>('#bd-reminder-custom');
       reminderOffset?.addEventListener('change', () => {
         if (reminderCustom) reminderCustom.hidden = reminderOffset.value !== 'custom';
       });
@@ -169,17 +176,17 @@ export function openBirthdayModal({ mode, birthday = null }) {
       // niemand gewaehlt hat - auch nicht Anzahl und Einheit der eigenen
       // Angabe, die bei jeder anderen Vorgabe verborgen mitstehen.
       const readReminder = () => ({
-        reminder_offset: panel.querySelector('#bd-reminder-offset').value,
-        reminder_custom_amount: panel.querySelector('#bd-reminder-custom-amount').value,
-        reminder_custom_unit: panel.querySelector('#bd-reminder-custom-unit').value,
+        reminder_offset: (panel.querySelector('#bd-reminder-offset') as HTMLSelectElement).value,
+        reminder_custom_amount: (panel.querySelector('#bd-reminder-custom-amount') as HTMLInputElement).value,
+        reminder_custom_unit: (panel.querySelector('#bd-reminder-custom-unit') as HTMLSelectElement).value,
       });
-      const reminderAsOpened = readReminder();
+      const reminderAsOpened: ReminderFields = readReminder();
 
-      const nameDayMonth = panel.querySelector('#bd-name-day-month');
-      const nameDayDay = panel.querySelector('#bd-name-day-day');
+      const nameDayMonth = panel.querySelector<HTMLSelectElement>('#bd-name-day-month');
+      const nameDayDay = panel.querySelector<HTMLSelectElement>('#bd-name-day-day');
       const refreshNameDayDays = (preferredDay = '') => {
         if (!nameDayDay) return;
-        const option = (value, label) => {
+        const option = (value: string, label: string) => {
           const node = document.createElement('option');
           node.value = value;
           node.textContent = label;
@@ -202,18 +209,18 @@ export function openBirthdayModal({ mode, birthday = null }) {
         nameDayMonth?.focus();
       });
 
-      panel.querySelector('#bd-cancel').addEventListener('click', closeModal);
+      (panel.querySelector('#bd-cancel') as HTMLButtonElement).addEventListener('click', () => closeModal());
       // Löschen verwirft die Eingaben ohnehin mit dem Datensatz: der Dirty-Guard
       // hätte hier erst nach dem Verwerfen von Feldern gefragt, die gleich mit
       // weggehen - zwei Rückfragen für eine Entscheidung (#625-Muster). Der
       // await hält das Löschen zurück, bis der Overlay-Slot wirklich frei ist;
       // das Shared-Modal kennt kein Stacking (siehe _suspendActiveModal).
-      panel.querySelector('#bd-delete')?.addEventListener('click', async () => {
+      panel.querySelector<HTMLButtonElement>('#bd-delete')?.addEventListener('click', async () => {
         await closeModal({ force: true });
-        deleteBirthday(birthday.id);
+        deleteBirthday(birthday!.id);
       });
-      panel.querySelector('#bd-save').addEventListener('click', async () => {
-        const saveBtn = panel.querySelector('#bd-save');
+      (panel.querySelector('#bd-save') as HTMLButtonElement).addEventListener('click', async () => {
+        const saveBtn = panel.querySelector('#bd-save') as HTMLButtonElement;
         // Mit Jahr wie bisher aus dem Datumswaehler; ohne Jahr aus Monat und
         // Tag, mit dem Platzhalterjahr, das der Server ohnehin setzt (#2095).
         const birth = birthDateField.read();
@@ -222,7 +229,7 @@ export function openBirthdayModal({ mode, birthday = null }) {
         // DER FEHLER STEHT AM FELD (R23, D8): Name und Datum sind Pflicht und
         // tragen den Stern; wer sie leer laesst, landet im Feld, statt einen
         // Sammel-Toast zu lesen, der nicht sagt, welches gemeint ist.
-        const nameInput = panel.querySelector('#bd-name');
+        const nameInput = panel.querySelector('#bd-name') as HTMLInputElement;
         const dateMissing = !birthDate || !isDateInputValid(birthDateRaw);
         if (reportFieldErrors([
           !nameInput.value.trim() && [nameInput, t('common.nameRequired')],
@@ -235,12 +242,12 @@ export function openBirthdayModal({ mode, birthday = null }) {
           window.yuvomi?.showToast(t('birthdays.nameDayIncomplete'), 'warning');
           return;
         }
-        const body = {
-          name: panel.querySelector('#bd-name').value.trim(),
+        const body: BirthdayBody = {
+          name: (panel.querySelector('#bd-name') as HTMLInputElement).value.trim(),
           birth_date: birthDate,
           year_unknown: birth.yearUnknown,
           name_day: nameDay.value,
-          notes: panel.querySelector('#bd-notes').value.trim(),
+          notes: panel.querySelector<HTMLTextAreaElement>('#bd-notes')!.value.trim(),
           photo_data: photoData,
         };
         // Ein neuer Geburtstag schreibt, was die Auswahl zeigt; ein bestehender
@@ -256,13 +263,13 @@ export function openBirthdayModal({ mode, birthday = null }) {
         }
         const { reminder, invalid } = reminderToSave(readReminder());
         const reminderChanged = !isEdit
-          || Object.keys(reminder).some((key) => reminder[key] !== reminderAsOpened[key]);
+          || (Object.keys(reminder) as (keyof ReminderFields)[]).some((key) => reminder[key] !== reminderAsOpened[key]);
         if (reminderChanged) Object.assign(body, reminder);
         const reminderInvalid = reminderChanged && invalid;
 
         if (reminderInvalid) {
           window.yuvomi?.showToast(t('birthdays.reminderAmountInvalid', { max: REMINDER_AMOUNT_MAX }), 'warning');
-          panel.querySelector('#bd-reminder-custom-amount')?.focus();
+          panel.querySelector<HTMLInputElement>('#bd-reminder-custom-amount')?.focus();
           return;
         }
 
@@ -271,7 +278,7 @@ export function openBirthdayModal({ mode, birthday = null }) {
         const dialog = captureModalContext();
         try {
           if (isEdit) {
-            await api.put(`/birthdays/${birthday.id}`, body);
+            await api.put(`/birthdays/${birthday!.id}`, body);
             window.yuvomi?.showToast(t('birthdays.updatedToast'), 'success');
           } else {
             await api.post('/birthdays', body);
@@ -287,14 +294,14 @@ export function openBirthdayModal({ mode, birthday = null }) {
           saveBtn.disabled = false;
           // Der gewaehlte Kontakt ist inzwischen vergeben oder weg (D7): der
           // Dialog bleibt offen und bietet die Kontakte an, die es jetzt gibt.
-          if (contactSelect && CONTACT_CHOICE_REFUSALS.has(err?.data?.reason)) {
+          if (contactSelect && CONTACT_CHOICE_REFUSALS.has((err as { data?: { reason?: string } } | null)?.data?.reason)) {
             fillContactLinkOptions(panel, contactSelect, birthday);
           }
           // Den Geburtstag gibt es nicht mehr (#1909): das Formular geht zu,
           // solange es das offene ist, und der Eintrag faellt aus der Liste.
           if (isEdit && isAlreadyDeleted(err, 'birthdays_birthday_not_found')) {
             closeModal({ force: true, context: dialog });
-            state.birthdays = state.birthdays.filter((b) => b.id !== birthday.id);
+            state.birthdays = state.birthdays.filter((b) => b.id !== birthday!.id);
             updateBirthdayBadge();
             if (state._container === owner) renderList({ repaint: true });
           }

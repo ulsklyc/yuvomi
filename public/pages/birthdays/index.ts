@@ -34,7 +34,7 @@ export { birthdayItemHtml } from './views/list.ts';
 birthdaysHooks.openBirthdayModal = openBirthdayModal;
 birthdaysHooks.deleteBirthday = deleteBirthday;
 
-export async function render(container, { signal } = {}) {
+export async function render(container: HTMLElement, { signal }: { signal?: AbortSignal } = {}) {
   state._container = container;
   state._md = null;
 
@@ -75,5 +75,5 @@ export const __test = {
   deleteBirthday, openImportModal,
   // R23 G5-P2: gleicher Name oder Tag - die Importzeile fragt statt anzulegen.
   importCandidateRowHtml,
-  setContainerForTest(container) { state._container = container; },
+  setContainerForTest(container: HTMLElement) { state._container = container; },
 };

@@ -14,10 +14,10 @@ import { openBirthdayFromQueryNarrow } from './deep-link.ts';
  * ihn dafuer (wie Inventar - Geburtstage haben keinen eigenen Scrollport, und
  * der Kopf bricht in langen Locales um).
  */
-function syncBirthdaysHeadBlock(page) {
-  const head = page?.querySelector('.birthdays-toolbar');
+function syncBirthdaysHeadBlock(page: HTMLElement | null) {
+  const head = page?.querySelector<HTMLElement>('.birthdays-toolbar');
   if (!head) return;
-  page.style.setProperty('--birthdays-head-block', `${head.offsetHeight}px`);
+  page!.style.setProperty('--birthdays-head-block', `${head.offsetHeight}px`);
   syncBirthdaysDetailTop(page);
 }
 
@@ -26,16 +26,16 @@ function syncBirthdaysHeadBlock(page) {
  * mehr - die Hoehe rechnet deshalb ab der GEMESSENEN Oberkante (wie Inventar,
  * syncDetailTop). Eine ausgeblendete Spalte (unter der Schwelle) misst nichts.
  */
-function syncBirthdaysDetailTop(page) {
-  const detail = page?.querySelector('.split-view__detail');
+function syncBirthdaysDetailTop(page: HTMLElement | null) {
+  const detail = page?.querySelector<HTMLElement>('.split-view__detail');
   if (!detail || !detail.getClientRects().length) return;
-  page.style.setProperty('--birthdays-detail-top', `${Math.round(detail.getBoundingClientRect().top)}px`);
+  page!.style.setProperty('--birthdays-detail-top', `${Math.round(detail.getBoundingClientRect().top)}px`);
 }
 
-export function mountBirthdaysDetail(signal) {
-  const root = state._container?.querySelector('.birthdays-split');
+export function mountBirthdaysDetail(signal?: AbortSignal) {
+  const root = state._container?.querySelector<HTMLElement>('.birthdays-split');
   if (!root) return;
-  const find = (id) => state.birthdays.find((item) => String(item.id) === String(id));
+  const find = (id: string) => state.birthdays.find((item) => String(item.id) === String(id));
   state._md = mountMasterDetail({
     root,
     signal,
@@ -56,7 +56,7 @@ export function mountBirthdaysDetail(signal) {
   const handle = state._md;
   signal?.addEventListener('abort', () => { if (state._md === handle) state._md = null; }, { once: true });
   openBirthdayFromQueryNarrow(state._md, find);
-  const page = state._container.querySelector('.birthdays-page');
+  const page = state._container!.querySelector<HTMLElement>('.birthdays-page');
   syncBirthdaysHeadBlock(page);
   let frame = 0;
   document.getElementById('main-content')?.addEventListener('scroll', () => {

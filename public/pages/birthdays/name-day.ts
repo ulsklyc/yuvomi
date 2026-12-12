@@ -4,14 +4,15 @@
 
 import { t, getLocale } from '/i18n.js';
 import { esc } from '/utils/html.js';
+import type { Birthday } from './types.ts';
 
-export function daysInNameDayMonth(month) {
+export function daysInNameDayMonth(month: string | number | null | undefined) {
   const numeric = Number(month);
   if (!Number.isInteger(numeric) || numeric < 1 || numeric > 12) return 0;
   return new Date(Date.UTC(2000, numeric, 0)).getUTCDate();
 }
 
-export function normalizeNameDaySelection(month, day) {
+export function normalizeNameDaySelection(month: string | null | undefined, day: string | null | undefined) {
   const rawMonth = String(month ?? '').trim();
   const rawDay = String(day ?? '').trim();
   if (!rawMonth && !rawDay) return { value: null, complete: true };
@@ -28,7 +29,7 @@ export function normalizeNameDaySelection(month, day) {
   };
 }
 
-function nameDayDayOptions(month, selectedDay = '') {
+function nameDayDayOptions(month: string, selectedDay = '') {
   const count = daysInNameDayMonth(month);
   const options = [`<option value="">${esc(t('birthdays.nameDayDayPlaceholder'))}</option>`];
   for (let day = 1; day <= count; day++) {
@@ -38,7 +39,7 @@ function nameDayDayOptions(month, selectedDay = '') {
   return options.join('');
 }
 
-export function renderNameDayField(birthday = null) {
+export function renderNameDayField(birthday: Pick<Birthday, 'name_day'> | null = null) {
   const [selectedMonth = '', selectedDay = ''] = String(birthday?.name_day || '').split('-');
   const monthFormatter = new Intl.DateTimeFormat(getLocale(), { month: 'long', timeZone: 'UTC' });
   const months = Array.from({ length: 12 }, (_, index) => {
@@ -70,7 +71,7 @@ export function renderNameDayField(birthday = null) {
  * Monat und Tag, ohne Jahr. Das Jahr 2000 ist ein Schaltjahr, der 29.02.
  * bleibt also ein gueltiger Tag.
  */
-export function nameDayReadText(nameDay) {
+export function nameDayReadText(nameDay: string | null | undefined) {
   const [month, day] = String(nameDay || '').split('-').map(Number);
   if (!month || !day) return '';
   return new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'long', timeZone: 'UTC' })

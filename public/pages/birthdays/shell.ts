@@ -58,9 +58,9 @@ export function importActionHtml() {
 export function renderPage() {
   // Reference page for PAGE-COMPOSITION.md: geometry only via page-layout helpers.
   // Header and body sections share --layout-reading (PAGE-002).
-  state._container.replaceChildren();
+  state._container!.replaceChildren();
   const tools = importActionHtml();
-  state._container.insertAdjacentHTML('beforeend', renderAppPage({
+  state._container!.insertAdjacentHTML('beforeend', renderAppPage({
     mode: 'reading',
     // Liste + Detail (R10 L5, A2): am Desktop liessen die Geburtstage rechts
     // 436px leer. Die Seitenwurzel ist der Container der Schwelle.
@@ -121,11 +121,11 @@ export function renderPage() {
 export function bindEvents() {
   // Den FAB blendet CSS aus (html[data-module-readonly]); der Handler bleibt
   // trotzdem gesperrt - ausgeblendet ist nicht unerreichbar.
-  findPageFab('fab-new-birthday').addEventListener('click', () => openBirthdayModal({ mode: 'create' }));
+  findPageFab('fab-new-birthday')!.addEventListener('click', () => openBirthdayModal({ mode: 'create' }));
   // Werkzeugmenue: der Eintrag laeuft ueber data-action (popover-menu.js
   // schliesst das Panel in der Capture-Phase, bevor der Dialog aufgeht).
-  installPopoverMenus(state._container);
-  state._container.querySelector('.birthdays-toolbar')?.addEventListener('click', (e) => {
+  installPopoverMenus(state._container!);
+  state._container!.querySelector('.birthdays-toolbar')?.addEventListener('click', (e) => {
     const item = pageToolsActionEl(e.target, 'import-contacts');
     if (item && !readOnly()) openImportModal();
   });
@@ -141,16 +141,16 @@ export function bindEvents() {
     }
   } catch { /* sessionStorage evtl. nicht verfügbar */ }
 
-  state._search = wirePageSearch(state._container, {
+  state._search = wirePageSearch(state._container!, {
     id: 'birthdays-search',
     delay: 0,
-    onQuery: (value) => {
+    onQuery: (value: string) => {
       state.query = value;
       renderList();
     },
   });
 
-  state._container.querySelector('#birthdays-list').addEventListener('click', onListClick);
+  (state._container!.querySelector('#birthdays-list') as HTMLElement).addEventListener('click', onListClick);
 }
 
 /**
@@ -163,8 +163,8 @@ export function bindEvents() {
  * traegt ihn fuer beide (birthdayItemHtml, H8); Wisch und Stift bleiben
  * zusaetzliche Wege.
  */
-export async function onListClick(e) {
-  const open = e.target.closest('[data-open]');
+export async function onListClick(e: MouseEvent) {
+  const open = (e.target as Element).closest<HTMLElement>('[data-open]');
   if (open) {
     // Ab der Schwelle waehlt der Tipp aus (Detailspalte), darunter oeffnet er
     // das Leseblatt (R17, E7; bei Nur-lesen die Leseansicht) - das entscheidet
@@ -174,7 +174,7 @@ export async function onListClick(e) {
     if (birthday) openBirthdaySheet(birthday);
     return;
   }
-  const action = e.target.closest('[data-action]');
+  const action = (e.target as Element).closest<HTMLElement>('[data-action]');
   if (!action) return;
   // Beide `data-action` dieser Liste schreiben; eine Positivliste haette
   // nichts aufzunehmen. Das Markup nimmt die Affordanz, das hier die Wirkung.
