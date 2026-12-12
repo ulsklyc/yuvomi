@@ -14,8 +14,9 @@ import { openMoneyBookModal } from './book.ts';
 import { openMoneyPlanModal } from './plan.ts';
 import { openMoneyAccountModal, closeMoneyAccount } from './account.ts';
 import { openMoneyDetail } from './detail.ts';
+import type { MoneyAccount } from '../types.ts';
 
-export function renderMoneyRow(account) {
+export function renderMoneyRow(account: MoneyAccount) {
   const mine = account.id === state.overview?.me;
   const manage = isAdmin() && !readOnly();
   // Eltern buchen direkt und pflegen den Plan; das Kind stellt Anfragen. Wer
@@ -107,21 +108,21 @@ export function renderMoneySection() {
       </section>`;
 }
 
-export function wireMoney(el) {
+export function wireMoney(el: HTMLElement) {
   el.querySelector('.rw-money-setup')?.addEventListener('click', () => openMoneyAccountModal());
-  el.querySelectorAll('[data-money-close]').forEach((btn) => {
+  el.querySelectorAll<HTMLElement>('[data-money-close]').forEach((btn) => {
     btn.addEventListener('click', () => closeMoneyAccount(moneyAccount(Number(btn.dataset.moneyClose))));
   });
-  el.querySelectorAll('[data-money-member]').forEach((btn) => {
+  el.querySelectorAll<HTMLElement>('[data-money-member]').forEach((btn) => {
     btn.addEventListener('click', () => openMoneyDetail(Number(btn.dataset.moneyMember)));
   });
-  el.querySelectorAll('[data-money-request]').forEach((btn) => {
-    btn.addEventListener('click', () => openMoneyRequestModal(btn.dataset.moneyRequest, Number(btn.dataset.member)));
+  el.querySelectorAll<HTMLElement>('[data-money-request]').forEach((btn) => {
+    btn.addEventListener('click', () => openMoneyRequestModal(btn.dataset.moneyRequest as 'withdrawal' | 'deposit', Number(btn.dataset.member)));
   });
-  el.querySelectorAll('[data-money-book]').forEach((btn) => {
+  el.querySelectorAll<HTMLElement>('[data-money-book]').forEach((btn) => {
     btn.addEventListener('click', () => openMoneyBookModal(Number(btn.dataset.moneyBook)));
   });
-  el.querySelectorAll('[data-money-plan]').forEach((btn) => {
+  el.querySelectorAll<HTMLElement>('[data-money-plan]').forEach((btn) => {
     btn.addEventListener('click', () => openMoneyPlanModal(Number(btn.dataset.moneyPlan)));
   });
 }

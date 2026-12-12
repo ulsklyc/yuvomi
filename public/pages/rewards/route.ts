@@ -26,7 +26,7 @@ export const REWARDS_HISTORY_PATH = '/rewards/history';
 
 export const REWARDS_PATH = '/rewards';
 
-export function isHistoryPath(path) {
+export function isHistoryPath(path: string | undefined) {
   return path === REWARDS_HISTORY_PATH;
 }
 

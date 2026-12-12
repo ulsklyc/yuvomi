@@ -10,8 +10,9 @@ import { state } from '../state.ts';
 import { isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, emptyState, icons, balances, redeemVerb } from '../common.ts';
 import { openRedeemModal } from '../dialogs/redeem.ts';
 import { openRewardModal } from '../dialogs/reward.ts';
+import type { RewardItem } from '../types.ts';
 
-function affordabilityFor(cost) {
+function affordabilityFor(cost: number): { canRedeem: boolean; short: number | null } {
   // Für Nicht-Admin (eigener Saldo): kann ich einlösen?
   const me = state.overview?.me;
   const enrolledMe = balances().find((b) => b.id === me);
@@ -20,7 +21,7 @@ function affordabilityFor(cost) {
   return { canRedeem: enrolledMe.balance >= cost, short: Math.max(0, cost - enrolledMe.balance) };
 }
 
-export function renderRewardCard(item) {
+export function renderRewardCard(item: RewardItem) {
   const inactive = item.is_active === 0;
   const aff = affordabilityFor(item.cost);
   // AM TABLETT TRAEGT DER KATALOG KEINEN EINLOESE-KNOPF. Er ruft die Auswahl
@@ -39,7 +40,7 @@ export function renderRewardCard(item) {
     && !inactive && !soldOut && (isAdmin() || aff.canRedeem !== false) && (isAdmin() || balances().some((b) => b.id === state.overview?.me));
   const shortHint = !isAdmin() && aff.short != null && aff.short > 0
     ? `<span class="rw-reward-card__short">${esc(t('rewards.pointsShort', { points: fmtPoints(aff.short) }))}</span>` : '';
-  const unitsLine = item.remaining > 0
+  const unitsLine = item.remaining! > 0
     ? `<p class="rw-reward-card__units">${esc(t('rewards.unitsLeft', { n: fmtPoints(item.remaining) }))}</p>` : '';
   return `
     <article class="rw-reward-card${inactive ? ' rw-reward-card--inactive' : ''}">
@@ -59,7 +60,7 @@ export function renderRewardCard(item) {
     </article>`;
 }
 
-export function renderCatalog(el) {
+export function renderCatalog(el: HTMLElement) {
   el.replaceChildren();
   const items = state.catalog || [];
   // „Praemien" unter dem Reiter „Praemien" nennt die Ebene ein zweites Mal:
@@ -85,10 +86,10 @@ export function renderCatalog(el) {
       </div>`);
   }
   el.querySelector('.rw-add-reward')?.addEventListener('click', () => openRewardModal(null));
-  el.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => {
+  el.querySelectorAll<HTMLElement>('[data-edit]').forEach((b) => b.addEventListener('click', () => {
     openRewardModal(items.find((x) => x.id === Number(b.dataset.edit)));
   }));
-  el.querySelectorAll('[data-redeem-item]').forEach((b) => b.addEventListener('click', () => {
+  el.querySelectorAll<HTMLElement>('[data-redeem-item]').forEach((b) => b.addEventListener('click', () => {
     openRedeemModal(null, Number(b.dataset.redeemItem));
   }));
   icons(el);

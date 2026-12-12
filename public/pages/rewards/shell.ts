@@ -25,7 +25,7 @@ import { renderOverview } from './views/overview.ts';
 // TEXT-REITER OHNE ICON (Critique 2026-10-16, D3): bis zu sieben Bereiche
 // sind Text-Reiter wie im Budget. Die Belohnungen trugen als einziges Modul
 // Pokal, Geschenk und Uhr davor - dieselbe Leiste in zweiter Form.
-export function tabButton(tab, label) {
+export function tabButton(tab: string, label: string) {
   const on = state.tab === tab || (tab === 'overview' && state.tab === LEDGER);
   return `
     <button class="rw-tab sub-tab${on ? ' sub-tab--active' : ''}" type="button" role="tab"
@@ -36,14 +36,14 @@ export function tabButton(tab, label) {
 }
 
 // Kontext-FAB: eine Primäraktion unten rechts, die dem aktiven Tab folgt.
-let fab = null;
+let fab: HTMLElement | null = null;
 
 // FAB-Aktion je Tab setzen (nur Admins erstellen; sonst ausgeblendet).
 function updateRewardsFab() {
   if (!fab) return;
   // Ausgeblendet behaelt der Knopf sein Nomen: der Router dockt ihn am Desktop
   // nur beim Seitenaufbau und nur mit `data-dock-label` an (siehe health.js).
-  const keepNoun = () => fab.dataset?.dockLabel || t('newLabel.rewards');
+  const keepNoun = () => fab!.dataset?.dockLabel || t('newLabel.rewards');
   if (readOnly()) { setPageFabAction(fab, { hidden: true, dockLabel: keepNoun() }); return; }
   if (state.tab === 'catalog' && isAdmin()) {
     setPageFabAction(fab, { label: t('rewards.addReward'), dockLabel: t('newLabel.rewards'), onClick: () => openRewardModal(null) });
@@ -60,7 +60,7 @@ function updateRewardsFab() {
   }
 }
 
-export function renderShell(container) {
+export function renderShell(container: HTMLElement) {
   container.replaceChildren();
   container.insertAdjacentHTML('beforeend', `
     <div class="rewards-page app-page app-page--dashboard app-page--columns" data-composition="dashboard">
@@ -93,11 +93,11 @@ export function renderShell(container) {
   container.querySelector('.rewards-tabs [data-tab-id="overview"]')?.addEventListener('click', closeLedgerRoute);
   // Geteilte gleitende Kapsel (Re-Critique 2026-09-27, D8); `key`, weil die
   // Seite den Kopf bei jedem Aufruf neu baut.
-  attachSegmentIndicator(container.querySelector('.rewards-tabs'), { key: 'rewards-tabs' });
+  attachSegmentIndicator(container.querySelector('.rewards-tabs')!, { key: 'rewards-tabs' });
   // Scroll-Affordanz der Bar-Zeile (geteilter Peek-Fade, .page-toolbar__bar).
   wireScrollFade(container.querySelector('.rewards-tabs'));
-  fab = createPageFab({ id: 'rewards-fab', dockLabel: t('newLabel.rewards') });
-  container.querySelector('.rewards-page').appendChild(fab);
+  fab = createPageFab({ id: 'rewards-fab', dockLabel: t('newLabel.rewards') }) as HTMLElement;
+  container.querySelector('.rewards-page')!.appendChild(fab);
   updateRewardsFab();
   icons(container);
 }
@@ -114,31 +114,31 @@ export function renderShell(container) {
  *     dort die betroffene Zeile selbst (`collapseRow` in decideRedemption).
  * `renderSeq` verwirft eine Antwort, die ein spaeterer Wechsel ueberholt hat. */
 /** In den Verlauf (E8): vorwaerts, der Reiter "Punkte" bleibt aktiv. */
-export function enterLedger(container) {
+export function enterLedger(container: HTMLElement) {
   if (state.tab === LEDGER) return Promise.resolve();
   state.tab = LEDGER;
   // "Punkte" bleibt im Verlauf der aktive Reiter - auch wenn der Verlauf
   // ueber seine Adresse aus den Praemien kommt (Link, Zurueck/Vor).
-  _tabs?.sync('overview');
+  _tabs?.sync!('overview');
   return renderCurrentTab(container, { direction: 1, drill: true });
 }
 
 /** Zurueck auf "Punkte"; der Fokus geht an den Weg, der hineingefuehrt hat. */
-export async function leaveLedger(container) {
+export async function leaveLedger(container: HTMLElement) {
   if (state.tab !== LEDGER) return;
   state.tab = 'overview';
   await renderCurrentTab(container, { direction: -1, drill: true });
-  content()?.querySelector('.rw-section__more')?.focus({ preventScroll: true });
+  content()?.querySelector<HTMLElement>('.rw-section__more')?.focus({ preventScroll: true });
 }
 
-let _tabs = null;
+let _tabs: ReturnType<typeof wireTablist> | null = null;
 
 let renderSeq = 0;
 
 /** Traeger, die schon einmal Inhalt gezeigt haben (ueberlebt keinen Seitenneubau). */
-const filledHosts = new WeakSet();
+const filledHosts = new WeakSet<HTMLElement>();
 
-export async function renderCurrentTab(container, { direction = null, drill = false } = {}) {
+export async function renderCurrentTab(container: HTMLElement, { direction = null, drill = false }: { direction?: number | null; drill?: boolean } = {}) {
   const el = content();
   if (!el) return;
   const seq = ++renderSeq;

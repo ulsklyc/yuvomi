@@ -9,13 +9,14 @@ import { esc } from '/utils/html.js';
 import { openModal, closeModal, captureOpenContext, isModalContextCurrent, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, readOnly, avatar, content } from '../common.ts';
+import type { RewardParticipant } from '../types.ts';
 
 export async function openParticipantsModal() {
   if (readOnly()) return;
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
   const context = captureOpenContext();
-  let members = [];
+  let members: RewardParticipant[] = [];
   try {
     const res = await api.get('/rewards/participants');
     members = res.data || [];
@@ -49,22 +50,22 @@ export async function openParticipantsModal() {
       <div class="modal-panel__footer modal-panel__footer--plain">
         <button type="button" class="btn btn--primary" id="rw-participants-done">${esc(t('rewards.done'))}</button>
       </div>`,
-    onSave: (panel) => {
-      panel.querySelectorAll('[data-participant]').forEach((cb) => {
+    onSave: (panel: HTMLElement) => {
+      panel.querySelectorAll<HTMLInputElement>('[data-participant]').forEach((cb) => {
         cb.addEventListener('change', async () => {
           cb.disabled = true;
           try {
             await api.put(`/rewards/participants/${cb.dataset.participant}`, { enabled: cb.checked });
           } catch (err) {
             cb.checked = !cb.checked;
-            const errEl = panel.querySelector('#rw-participants-error');
+            const errEl = panel.querySelector('#rw-participants-error') as HTMLElement;
             errEl.textContent = rewardsErrorSentence(err); errEl.hidden = false;
           } finally {
             cb.disabled = false;
           }
         });
       });
-      panel.querySelector('#rw-participants-done').addEventListener('click', async () => {
+      (panel.querySelector('#rw-participants-done') as HTMLButtonElement).addEventListener('click', async () => {
         await closeModal({ force: true });
         await rewardsHooks.refreshActiveTab();
         refocusAfterRender();

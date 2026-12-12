@@ -12,14 +12,15 @@ import { state } from '../state.ts';
 import { isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, avatar, icons, balances, content, nextRewardHint, redeemVerb } from '../common.ts';
 import { LEDGER_ICON, ledgerReason, decayBaseHtml, decayNoteHtml } from '../views/ledger.ts';
 import { openRedeemModal } from './redeem.ts';
+import type { LedgerRow } from '../types.ts';
 
-export async function openMemberDetail(memberId) {
+export async function openMemberDetail(memberId: number) {
   const member = balances().find((b) => b.id === memberId);
   if (!member) return;
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
   const context = captureOpenContext();
-  let ledger = [];
+  let ledger: LedgerRow[] = [];
   try {
     const res = await api.get(`/rewards/ledger?user_id=${memberId}&limit=12`);
     ledger = res.data || [];
@@ -52,9 +53,9 @@ export async function openMemberDetail(memberId) {
         <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.close'))}</button>
         <button type="button" class="btn btn--primary" id="rw-detail-redeem"><i data-lucide="gift" aria-hidden="true"></i>${esc(redeemVerb())}</button>
       </div>` : ''}`,
-    onSave: (panel) => {
+    onSave: (panel: HTMLElement) => {
       icons(panel);
-      panel.querySelector('#rw-detail-redeem')?.addEventListener('click', async () => {
+      (panel.querySelector('#rw-detail-redeem') as HTMLButtonElement | null)?.addEventListener('click', async () => {
         await closeModal({ force: true });
         openRedeemModal(memberId);
       });

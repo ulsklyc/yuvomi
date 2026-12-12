@@ -16,7 +16,7 @@ import { fmtMoney, moneyAccount, readMoneyAmount, moneyAmountField, decimalToMin
  * denselben Weg wie das Einloesen einer Praemie (`POST /rewards/redemptions`)
  * und wartet immer auf die Eltern. Der Dialog sagt das, bevor das Kind tippt -
  * sonst sieht ein unveraendertes Guthaben nach dem Absenden wie ein Fehler aus. */
-export function openMoneyRequestModal(kind, memberId) {
+export function openMoneyRequestModal(kind: 'withdrawal' | 'deposit', memberId: number) {
   if (readOnly()) return;
   const account = moneyAccount(memberId);
   if (!account) return;
@@ -40,11 +40,11 @@ export function openMoneyRequestModal(kind, memberId) {
           <button type="submit" class="btn btn--primary" id="rw-money-submit">${esc(t('rewards.requestAction'))}</button>
         </div>
       </form>`,
-    onSave: (panel) => {
-      const errEl = panel.querySelector('#rw-money-error');
-      const submit = panel.querySelector('#rw-money-submit');
-      const input = panel.querySelector('#rw-money-amount');
-      panel.querySelector('#rw-money-request-form').addEventListener('submit', async (e) => {
+    onSave: (panel: HTMLElement) => {
+      const errEl = panel.querySelector('#rw-money-error') as HTMLElement;
+      const submit = panel.querySelector('#rw-money-submit') as HTMLButtonElement;
+      const input = panel.querySelector('#rw-money-amount') as HTMLInputElement;
+      (panel.querySelector('#rw-money-request-form') as HTMLFormElement).addEventListener('submit', async (e) => {
         e.preventDefault();
         errEl.hidden = true;
         const amount = readMoneyAmount(input, errEl, account);
@@ -57,7 +57,7 @@ export function openMoneyRequestModal(kind, memberId) {
         submit.disabled = true;
         try {
           await api.post('/rewards/redemptions', {
-            kind, amount, note: panel.querySelector('#rw-money-note').value.trim() || undefined,
+            kind, amount, note: (panel.querySelector('#rw-money-note') as HTMLInputElement).value.trim() || undefined,
           });
           closeModal({ force: true, context: modalContext });
           toast(t('rewards.toastRequested'));

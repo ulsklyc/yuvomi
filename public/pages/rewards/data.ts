@@ -6,10 +6,11 @@
 import { api } from '/api.js';
 import { state } from './state.ts';
 import { isAdmin, actingAsDisplay } from './common.ts';
+import type { Redemption } from './types.ts';
 
 export async function loadOverview() {
   // Alte Salden für den Count-up merken, bevor sie überschrieben werden.
-  state.prevBalances = new Map((state.overview?.balances || []).map((b) => [b.id, b.balance]));
+  state.prevBalances = new Map((state.overview?.balances || []).map((b): [number, number] => [b.id, b.balance]));
   const res = await api.get('/rewards/overview');
   state.overview = res.data;
   state.catalog = res.data.catalog || [];
@@ -28,7 +29,7 @@ export async function loadOverview() {
     state.redemptions = r.data || [];
   } else {
     const r = await api.get('/rewards/redemptions?kind=all');
-    state.redemptions = (r.data || []).filter((x) => x.user_id === state.overview.me && x.status === 'pending');
+    state.redemptions = (r.data || []).filter((x: Redemption) => x.user_id === state.overview!.me && x.status === 'pending');
   }
 }
 

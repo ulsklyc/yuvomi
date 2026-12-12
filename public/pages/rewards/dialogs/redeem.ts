@@ -15,8 +15,9 @@ import { isGone } from '/utils/friendly-error.js';
 import { state, rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, toast, isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, balanceOf, content, redeemVerb, enrolledMembers } from '../common.ts';
 import { isMoneyRequest } from '../money/format.ts';
+import type { ApiErrorLike, Redemption } from '../types.ts';
 
-export async function openRedeemModal(memberId, presetItemId = null) {
+export async function openRedeemModal(memberId: number | null, presetItemId: number | null = null) {
   // AM TABLETT NICHT: dort ist dies der eine erlaubte Schreibweg, und ob er
   // fuer DIESE Person offen steht, hat `displayMayRedeemFor()` am Knopf schon
   // beantwortet - mit der Antwort des Servers, nicht mit einer zweiten Regel.
@@ -68,12 +69,12 @@ export async function openRedeemModal(memberId, presetItemId = null) {
           <button type="submit" class="btn btn--primary" id="rw-redeem-submit">${esc(isAdmin() ? t('rewards.confirmRedeem') : t('rewards.requestAction'))}</button>
         </div>
       </form>`,
-    onSave: (panel) => {
-      const memberEl = panel.querySelector('#rw-redeem-member');
-      const itemEl = panel.querySelector('#rw-redeem-item');
-      const summary = panel.querySelector('#rw-redeem-summary');
-      const errEl = panel.querySelector('#rw-redeem-error');
-      const submit = panel.querySelector('#rw-redeem-submit');
+    onSave: (panel: HTMLElement) => {
+      const memberEl = panel.querySelector('#rw-redeem-member') as HTMLInputElement | HTMLSelectElement;
+      const itemEl = panel.querySelector('#rw-redeem-item') as HTMLSelectElement;
+      const summary = panel.querySelector('#rw-redeem-summary') as HTMLElement;
+      const errEl = panel.querySelector('#rw-redeem-error') as HTMLElement;
+      const submit = panel.querySelector('#rw-redeem-submit') as HTMLButtonElement;
 
       const refresh = () => {
         const cost = Number(itemEl.selectedOptions[0]?.dataset.cost || 0);
@@ -97,7 +98,7 @@ export async function openRedeemModal(memberId, presetItemId = null) {
       itemEl.addEventListener('change', refresh);
       refresh();
 
-      panel.querySelector('#rw-redeem-form').addEventListener('submit', async (e) => {
+      (panel.querySelector('#rw-redeem-form') as HTMLFormElement).addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!affordableNow) {
           errEl.textContent = t('rewards.notEnoughPoints');
@@ -111,7 +112,7 @@ export async function openRedeemModal(memberId, presetItemId = null) {
           await api.post('/rewards/redemptions', {
             catalog_id: Number(itemEl.value),
             user_id: Number(memberEl.value),
-            note: panel.querySelector('#rw-redeem-note').value.trim() || undefined,
+            note: (panel.querySelector('#rw-redeem-note') as HTMLInputElement).value.trim() || undefined,
           });
           closeModal({ force: true, context: modalContext });
           toast(isAdmin() ? t('rewards.toastRedeemed') : t('rewards.toastRequested'));
@@ -130,7 +131,7 @@ export async function openRedeemModal(memberId, presetItemId = null) {
   });
 }
 
-export async function decideRedemption(id, action, btn) {
+export async function decideRedemption(id: number, action: string | undefined, btn: HTMLElement | null) {
   if (readOnly()) return;
   // KEINE RUECKFRAGE MEHR, AN KEINER DER DREI ENTSCHEIDUNGEN (Critique R23, D6).
   // Bis dahin fragte das harmlosere Ablehnen nach (die Punkte gehen ja zurueck),
@@ -139,7 +140,7 @@ export async function decideRedemption(id, action, btn) {
   // Entscheidung am Server zurueck (`reopen`, routes/rewards.js): die Anfrage
   // steht wieder offen, das Guthaben wie vorher.
   const row = state.redemptions.find((r) => r.id === id) ?? null;
-  if (btn) btn.disabled = true;
+  if (btn) (btn as HTMLButtonElement).disabled = true;
   const context = captureModalContext();
   try {
     await api.patch(`/rewards/redemptions/${id}`, { action });
@@ -149,27 +150,28 @@ export async function decideRedemption(id, action, btn) {
         await api.patch(`/rewards/redemptions/${id}`, { action: 'reopen' });
         await reloadAfterSave(() => rewardsHooks.refreshActiveTab());
       },
-      onError: async (err) => {
+      onError: async (err: unknown) => {
         toast(rewardsErrorSentence(err), 'danger');
         await rewardsHooks.refreshActiveTab();
       },
     });
     // Die entschiedene Anfrage klappt aus, bevor die Liste ohne sie neu steht;
     // mit der letzten geht der ganze Abschnitt (Titel + Traeger).
-    const rowEl = btn?.closest?.('.rw-pending');
+    const rowEl = btn?.closest?.('.rw-pending') as Element | null;
     await collapseRow(rowEl, { group: rowEl?.closest?.('.rw-section'), selector: '.rw-pending' });
     await reloadAfterSave(() => rewardsHooks.refreshActiveTab());
   } catch (err) {
-    if (btn) btn.disabled = false;
+    if (btn) (btn as HTMLButtonElement).disabled = false;
     // VERGRIFFEN IST KEIN FEHLSCHLAG, SONDERN EINE ENTSCHIEDENE ANFRAGE (#1310).
     // Der Server hat sie abgelehnt und die Punkte zurueckgebucht; die Antwort
     // traegt den Grund als Code, weil sie die Sprache dieses Browsers nicht
     // kennt. Die Liste muss danach neu geladen werden - sonst stuende die
     // Anfrage hier weiter als offen, obwohl sie es nicht mehr ist.
-    const vergriffen = err?.data?.reason === 'out_of_stock';
+    const apiErr = err as ApiErrorLike | null;
+    const vergriffen = apiErr?.data?.reason === 'out_of_stock';
     // Reicht das Guthaben bei der Freigabe nicht mehr, bleibt die Anfrage
     // offen (#1734) - gebucht ist nichts, neu zu laden gibt es nichts.
-    const ohneDeckung = err?.data?.reason === 'insufficient_funds';
+    const ohneDeckung = apiErr?.data?.reason === 'insufficient_funds';
     const meldung = vergriffen ? t('rewards.outOfStock')
       : ohneDeckung ? t('rewards.money.insufficientOnApprove') : rewardsErrorSentence(err);
     // Als Dialog nur im Kontext von VOR der Anfrage (#2134): confirmModal geht
@@ -184,7 +186,7 @@ export async function decideRedemption(id, action, btn) {
     // deaktivierten Konto zurueckgezogen ist (#1909): sie stuende sonst weiter
     // als offen da.
     const veraltet = isGone(err)
-      || ['rewards_redemption_decided', 'account_deactivated', 'balance_too_large'].includes(err?.data?.reason);
+      || ['rewards_redemption_decided', 'account_deactivated', 'balance_too_large'].includes(apiErr?.data?.reason as string);
     if (vergriffen || ohneDeckung || veraltet) {
       await rewardsHooks.refreshActiveTab();
       refocusAfterRender();
@@ -196,7 +198,7 @@ export async function decideRedemption(id, action, btn) {
  * "<Objekt> <Verb>" fuer eine Entscheidung (R23, D6): welche Praemie, fuer
  * wen. Das Kind, das seine eigene Anfrage zurueckzieht, braucht keinen Namen.
  */
-function decisionSentence(row, action) {
+function decisionSentence(row: Redemption | null, action: string | undefined) {
   const reward = !row ? '' : isMoneyRequest(row)
     ? t(row.kind === 'deposit' ? 'rewards.money.ledgerDeposit' : 'rewards.money.ledgerWithdrawal')
     : row.reward_name;
@@ -205,7 +207,7 @@ function decisionSentence(row, action) {
       : action === 'reject' ? t('rewards.toastRejected') : t('rewards.toastCancelled');
   }
   if (action === 'cancel') return t('rewards.toastCancelledNamed', { reward });
-  const name = row.user_name || '';
+  const name = row!.user_name || '';
   if (!name) return t(action === 'fulfill' ? 'rewards.toastApproved' : 'rewards.toastRejected');
   return t(action === 'fulfill' ? 'rewards.toastApprovedNamed' : 'rewards.toastRejectedNamed', { reward, name });
 }

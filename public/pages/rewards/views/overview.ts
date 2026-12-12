@@ -18,6 +18,7 @@ import { openRedeemModal, decideRedemption } from '../dialogs/redeem.ts';
 import { openParticipantsModal } from '../dialogs/participants.ts';
 import { openMemberDetail } from '../dialogs/member-detail.ts';
 import { renderMoneySection, wireMoney } from '../money/section.ts';
+import type { Redemption, RewardItem, RewardMember } from '../types.ts';
 
 // Punktestände als gleichwertige Zeilenliste (bewusst flach, keine Rangliste-
 // Hierarchie) — klar unterscheidbar vom Prämien-Kartengitter. Der Öffner ist ein
@@ -25,15 +26,15 @@ import { renderMoneySection, wireMoney } from '../money/section.ts';
 // Reicht der Saldo fuer IRGENDEINE aktive Praemie? Die Frage, die der
 // Einloese-Knopf in der Punktestandzeile beantworten muss - `affordabilityFor`
 // beantwortet sie fuer eine EINZELNE Praemie im Katalog.
-function canAffordAny(balance) {
+function canAffordAny(balance: number) {
   return (state.catalog || []).some((c) => isRedeemable(c) && c.cost <= balance);
 }
 
-export function renderStandingRow(member) {
+export function renderStandingRow(member: RewardMember) {
   const hint = nextRewardHint(member.balance);
   const canRedeem = actingAsDisplay()
     ? displayMayRedeemFor(member.id)
-    : (!readOnly() && (isAdmin() || member.id === state.overview.me));
+    : (!readOnly() && (isAdmin() || member.id === state.overview!.me));
   /* DIE DECKUNG WAR NIE GEPRUEFT. `canRedeem` oben ist ein IDENTITAETS-Gate
    * (bin ich das, oder bin ich Elternteil), kein Kontostand. Emma sah mit 30
    * Punkten einen aktiven "Einloesen"-Knopf, waehrend die billigste Praemie 40
@@ -90,10 +91,10 @@ export function renderStandingRow(member) {
  * Sterne, der Modulton nur im Zeichen des Ziels - der Fuellstand traegt wie
  * ueberall die Stimme. Dieselbe Zielwahl wie Zeile und Kachel
  * (`nextRewardHint`, utils/reward-goal.js). */
-export function renderOwnCard(member) {
+export function renderOwnCard(member: RewardMember) {
   const hint = nextRewardHint(member.balance);
   const goal = Number(member.balance) >= 0 ? nextRewardGoal(member.balance, state.catalog) : null;
-  const target = goal && !goal.reached ? goal.target : null;
+  const target = goal && !goal.reached ? (goal.target as RewardItem) : null;
   const canRedeem = !readOnly() && canAffordAny(member.balance);
   const prev = state.prevBalances?.get(member.id);
   const startVal = typeof prev === 'number' ? prev : member.balance;
@@ -174,7 +175,7 @@ export function renderPendingPanel() {
    * heraus, `balanceOf()` sagte 0 und der Hinweis fehlte genau dann. Der
    * Rueckgriff bleibt fuer eine Antwort ohne das Feld (aelterer Server hinter
    * einer frischen Oberflaeche). */
-  const belowZero = (r) => {
+  const belowZero = (r: Redemption) => {
     const bal = r.user_balance != null && Number.isFinite(Number(r.user_balance))
       ? Number(r.user_balance) : balanceOf(r.user_id);
     return isAdmin() && bal < 0
@@ -185,11 +186,11 @@ export function renderPendingPanel() {
    * Einzahlung, mit Betrag statt Punkten. Wer entscheidet, liest daneben das
    * Guthaben - die Freigabe ist der Moment, in dem das Bargeld den Besitzer
    * wechselt. */
-  const title = (r) => (isMoneyRequest(r)
+  const title = (r: Redemption) => (isMoneyRequest(r)
     ? esc(t(r.kind === 'deposit' ? 'rewards.money.ledgerDeposit' : 'rewards.money.ledgerWithdrawal'))
     : `${esc(r.reward_icon ? `${r.reward_icon} ` : '')}${esc(r.reward_name)}`);
-  const amount = (r) => (isMoneyRequest(r) ? fmtMoney(r.cost, r) : pointsLabel(r.cost));
-  const moneyBalance = (r) => (isMoneyRequest(r) && isAdmin() && r.user_balance != null
+  const amount = (r: Redemption) => (isMoneyRequest(r) ? fmtMoney(r.cost, r) : pointsLabel(r.cost));
+  const moneyBalance = (r: Redemption) => (isMoneyRequest(r) && isAdmin() && r.user_balance != null
     ? `<p class="rw-pending__meta">${esc(t('rewards.money.title'))}: ${esc(fmtMoney(r.user_balance, r))}</p>`
     : '');
   const rows = state.redemptions.map((r) => `
@@ -238,7 +239,7 @@ export function renderPendingPanel() {
     </section>`;
 }
 
-export function renderOverview(el) {
+export function renderOverview(el: HTMLElement) {
   el.replaceChildren();
   const list = balances();
   if (!list.length) {
@@ -308,31 +309,31 @@ export function renderOverview(el) {
   runCountUps(el);
 }
 
-function wireOverview(el) {
+function wireOverview(el: HTMLElement) {
   installPopoverMenus(el);
   el.querySelector('.rw-section__more')?.addEventListener('click', openLedgerRoute);
   el.querySelector('[data-action="manage-participants"]')?.addEventListener('click', openParticipantsModal);
-  el.querySelectorAll('.rw-redeem-open').forEach((btn) => {
+  el.querySelectorAll<HTMLElement>('.rw-redeem-open').forEach((btn) => {
     btn.addEventListener('click', () => openRedeemModal(Number(btn.dataset.member)));
   });
-  el.querySelectorAll('[data-decide]').forEach((btn) => {
+  el.querySelectorAll<HTMLElement>('[data-decide]').forEach((btn) => {
     btn.addEventListener('click', () => decideRedemption(Number(btn.dataset.id), btn.dataset.decide, btn));
   });
-  el.querySelectorAll('.rw-standing__id, .rw-own__history').forEach((btn) => {
+  el.querySelectorAll<HTMLElement>('.rw-standing__id, .rw-own__history').forEach((btn) => {
     btn.addEventListener('click', () => openMemberDetail(Number(btn.dataset.member)));
   });
-  el.querySelectorAll('[data-setup]').forEach((btn) => {
+  el.querySelectorAll<HTMLElement>('[data-setup]').forEach((btn) => {
     btn.addEventListener('click', () => handleSetupStep(btn.dataset.setup));
   });
   wireMoney(el);
 }
 
-export function handleSetupStep(action) {
+export function handleSetupStep(action: string | undefined) {
   if (action === 'participants') openParticipantsModal();
   else if (action === 'tasks') location.href = '/tasks';
   // `data-tab-id` ist das Attribut der Reiter (tabButton); hier stand
   // `data-rw-tab`, das es nie gab - der Schritt „Praemien anlegen" tat nichts.
-  else if (action === 'catalog') document.querySelector('.rewards-tabs [data-tab-id="catalog"]')?.click();
+  else if (action === 'catalog') document.querySelector<HTMLElement>('.rewards-tabs [data-tab-id="catalog"]')?.click();
 }
 
 // --------------------------------------------------------

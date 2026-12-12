@@ -30,6 +30,7 @@ import { renderMoneyRow, renderMoneySection } from './money/section.ts';
 import { renderRewardCard, renderCatalog } from './views/catalog.ts';
 import { renderStandingRow, renderOwnCard, renderSetupHints, renderPendingPanel, renderOverview, handleSetupStep } from './views/overview.ts';
 import { tabButton, renderShell, enterLedger, leaveLedger, renderCurrentTab, refreshActiveTab } from './shell.ts';
+import type { RewardsUser } from './types.ts';
 
 rewardsHooks.refreshActiveTab = refreshActiveTab;
 
@@ -57,7 +58,7 @@ export const __test = {
   openLedgerRoute, closeLedgerRoute, isHistoryPath,
 };
 
-export async function render(container, { user } = {}) {
+export async function render(container: HTMLElement, { user }: { user?: RewardsUser | null } = {}) {
   state.user = user || null;
   // Die Adresse entscheidet: `/rewards/history` (Neuladen, Link, Zurueck in
   // einen Verlaufseintrag) oeffnet den Verlauf, `/rewards` einen Reiter.
@@ -75,7 +76,7 @@ export async function render(container, { user } = {}) {
  * (swapRegion); ein Neuaufbau entfaellt.
  * @returns {Promise<boolean>} false, wenn die Seite nicht steht - dann rendert der Router neu
  */
-export async function update({ path, user } = {}) {
+export async function update({ path, user }: { path?: string; user?: RewardsUser | null } = {}) {
   if (!rewardsState._container?.isConnected || !content()) return false;
   if (user) state.user = user;
   if (isHistoryPath(path)) {

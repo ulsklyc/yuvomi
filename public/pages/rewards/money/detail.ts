@@ -9,14 +9,15 @@ import { esc } from '/utils/html.js';
 import { openModal, captureOpenContext, isModalContextCurrent } from '/components/modal.js';
 import { avatar, icons, content } from '../common.ts';
 import { fmtMoney, moneyAccount, moneyPlanLine, moneyLedgerRowHtml } from './format.ts';
+import type { MoneyLedgerRow } from '../types.ts';
 
-export async function openMoneyDetail(memberId) {
+export async function openMoneyDetail(memberId: number) {
   const account = moneyAccount(memberId);
   if (!account) return;
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
   const context = captureOpenContext();
-  let ledger = [];
+  let ledger: MoneyLedgerRow[] = [];
   try {
     ledger = (await api.get(`/rewards/money/ledger?user_id=${memberId}&limit=20`)).data || [];
   } catch { /* Historie optional */ }
@@ -35,7 +36,7 @@ export async function openMoneyDetail(memberId) {
         </div>
       </div>
       <ul class="rw-ledger rw-ledger--compact row-divided">${rows}</ul>`,
-    onSave: (panel) => icons(panel),
+    onSave: (panel: HTMLElement) => icons(panel),
   });
 }
 

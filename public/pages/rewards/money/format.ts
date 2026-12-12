@@ -9,8 +9,9 @@ import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { formatMoney, amountPlaceholder, amountInputProblem, amountToInput, currencyFractionDigits, toAmountDecimalString } from '/utils/money.js';
 import { amountProblemText } from '/utils/amount-field.js';
 import { state } from '../state.ts';
+import type { MoneyAccount, MoneyCandidate, MoneyLedgerRow, MoneyPlan, MoneyUnit, Redemption } from '../types.ts';
 
-export function isMoneyRequest(row) {
+export function isMoneyRequest(row: Pick<Redemption, 'kind'> | null | undefined) {
   return !!row && row.kind != null && row.kind !== 'reward';
 }
 
@@ -22,11 +23,11 @@ export function isMoneyRequest(row) {
  * `ctx`. Ohne `ctx` (ein Konto, das es noch nicht gibt) gilt die Waehrung des
  * Haushalts aus `state.money` - darin wird ein neues eroeffnet.
  */
-function moneyCtx(ctx) {
+function moneyCtx(ctx: MoneyUnit | null | undefined) {
   return ctx?.currency ? ctx : state.money;
 }
 
-function moneyCurrencyCode(ctx) {
+function moneyCurrencyCode(ctx: MoneyUnit | null | undefined) {
   return moneyCtx(ctx)?.currency || 'EUR';
 }
 
@@ -43,13 +44,13 @@ function moneyCurrencyCode(ctx) {
  * Jede Rechnung zwischen kleinsten Einheiten und einem Feld geht deshalb durch
  * `moneyDigits()`; `Intl` waehlt nur noch Trenner und Ziffern.
  */
-function moneyDigits(ctx) {
+function moneyDigits(ctx: MoneyUnit | null | undefined) {
   const unit = moneyCtx(ctx)?.minor_unit;
-  return Number.isInteger(unit) ? unit : currencyFractionDigits(moneyCurrencyCode(ctx));
+  return Number.isInteger(unit) ? unit! : currencyFractionDigits(moneyCurrencyCode(ctx));
 }
 
 /** Kleinste Einheiten als Betrag in der Waehrung des Geldobjekts `ctx` ("77,31 EUR"). */
-export function fmtMoney(minor, ctx) {
+export function fmtMoney(minor: number | null | undefined, ctx: MoneyUnit | null | undefined) {
   return formatMoney(Number(minor || 0) / 10 ** moneyDigits(ctx), moneyCurrencyCode(ctx));
 }
 
@@ -57,7 +58,7 @@ export function fmtMoney(minor, ctx) {
  * Kleinste Einheiten als Punkt-Dezimaltext ("500000" bei zwei Stellen ->
  * "5000.00"), ueber den Text gerechnet und nicht ueber eine Division.
  */
-function minorToDecimal(minor, ctx) {
+function minorToDecimal(minor: number, ctx: MoneyUnit | null | undefined) {
   const digits = moneyDigits(ctx);
   const text = String(Math.abs(Math.trunc(Number(minor) || 0))).padStart(digits + 1, '0');
   return digits ? `${text.slice(0, -digits)}.${text.slice(-digits)}` : text;
@@ -69,23 +70,23 @@ function minorToDecimal(minor, ctx) {
  * schreibt, stehen ohne da ("5000" Ft, nicht "5000,00"); alles andere behaelt
  * seine Stellen, damit kein Betrag beim Oeffnen ein anderer wird.
  */
-export function minorToAmountInput(minor, ctx) {
+export function minorToAmountInput(minor: number, ctx: MoneyUnit | null | undefined) {
   const currency = moneyCurrencyCode(ctx);
   let decimal = minorToDecimal(minor, ctx);
   if (currencyFractionDigits(currency) === 0 && /\.0+$/.test(decimal)) decimal = decimal.replace(/\.0+$/, '');
   return amountToInput(decimal, currency);
 }
 
-export function moneyAccounts() {
+export function moneyAccounts(): MoneyAccount[] {
   return state.money?.accounts || [];
 }
 
-export function moneyAccount(userId) {
+export function moneyAccount(userId: number): MoneyAccount | null {
   return moneyAccounts().find((a) => a.id === userId) || null;
 }
 
 /** Der Plan in einem Satz - oder dass es keinen gibt. */
-export function moneyPlanLine(plan) {
+export function moneyPlanLine(plan: MoneyPlan | null | undefined) {
   if (!plan) return t('rewards.money.noPlan');
   const amount = fmtMoney(plan.amount_minor, plan);
   const rhythm = t(plan.frequency === 'weekly' ? 'rewards.money.planWeekly' : 'rewards.money.planMonthly', { amount });
@@ -100,7 +101,7 @@ export function moneyPlanLine(plan) {
  * man waehlbar - sonst sperrte ein Haushalt ohne Rollen sich selbst aus. */
 const PARENT_ROLES = new Set(['dad', 'mom', 'parent', 'grandparent']);
 
-export function moneyCandidates() {
+export function moneyCandidates(): MoneyCandidate[] {
   return (state.money?.candidates || []).filter((m) => !PARENT_ROLES.has(m.family_role));
 }
 
@@ -110,7 +111,7 @@ export function moneyCandidates() {
  * Gruppierung, Schreibweise und Vorzeichen prueft `amountInputProblem()`; wie
  * viele Nachkommastellen erlaubt sind, sagt der Server (`moneyDigits()`).
  */
-export function moneyAmountProblem(text, ctx) {
+export function moneyAmountProblem(text: string, ctx: MoneyUnit | null | undefined): string | null {
   const problem = amountInputProblem(text, moneyCurrencyCode(ctx), { required: true, decimalComma: true });
   if (problem && problem !== 'precision') return problem;
   const fraction = toAmountDecimalString(text).split('.')[1] || '';
@@ -121,7 +122,7 @@ export function moneyAmountProblem(text, ctx) {
  * Liest das Betragsfeld. Gibt den Dezimaltext zurueck, den der Server
  * erwartet ("12.50"), oder `null` - dann steht der Grund schon im Fehlerfeld.
  */
-export function readMoneyAmount(input, errEl, ctx) {
+export function readMoneyAmount(input: HTMLInputElement, errEl: HTMLElement, ctx: MoneyUnit | null | undefined) {
   const problem = moneyAmountProblem(input.value, ctx);
   if (problem) {
     // Der EINE Satzbaustein (utils/amount-field.js, D1); die Stellen des
@@ -135,7 +136,7 @@ export function readMoneyAmount(input, errEl, ctx) {
   return toAmountDecimalString(input.value);
 }
 
-export function moneyAmountField(id, value = '', ctx = undefined) {
+export function moneyAmountField(id: string, value = '', ctx: MoneyUnit | undefined = undefined) {
   return `
         <div class="form-group">
           <label class="label" for="${id}">${esc(t('rewards.money.amount'))} (${esc(moneyCurrencyCode(ctx))})${REQUIRED_MARK}</label>
@@ -145,31 +146,33 @@ export function moneyAmountField(id, value = '', ctx = undefined) {
 }
 
 /** Der Betrag eines Dezimaltexts in kleinsten Einheiten - nur fuer den Vergleich mit dem Guthaben. */
-export function decimalToMinor(decimal, ctx) {
+export function decimalToMinor(decimal: string, ctx: MoneyUnit | null | undefined) {
   return Math.round(Number(decimal) * 10 ** moneyDigits(ctx));
 }
 
-const MONEY_LEDGER_ICON = {
+const MONEY_LEDGER_ICON: Record<MoneyRowKind, string> = {
   allowance: 'calendar-clock', deposit: 'arrow-down-to-line', withdrawal: 'arrow-up-from-line',
   credit: 'banknote', debit: 'sliders-horizontal',
 };
 
+type MoneyRowKind = 'allowance' | 'deposit' | 'withdrawal' | 'credit' | 'debit';
+
 /** Was eine Geldbuchung war - aus ihren Feldern gelesen, nicht aus einem Freitext. */
-export function moneyRowKind(row) {
+export function moneyRowKind(row: MoneyLedgerRow): MoneyRowKind {
   if (row.allowance_date) return 'allowance';
   if (row.request_kind === 'deposit') return 'deposit';
   if (row.request_kind === 'withdrawal' || row.type === 'redeem') return 'withdrawal';
   return row.delta >= 0 ? 'credit' : 'debit';
 }
 
-function moneyRowLabel(kind) {
+function moneyRowLabel(kind: MoneyRowKind) {
   if (kind === 'allowance') return t('rewards.money.title');
   if (kind === 'deposit') return t('rewards.money.ledgerDeposit');
   if (kind === 'withdrawal') return t('rewards.money.ledgerWithdrawal');
   return t(kind === 'credit' ? 'rewards.money.ledgerCredit' : 'rewards.money.ledgerDebit');
 }
 
-export function moneyLedgerRowHtml(row) {
+export function moneyLedgerRowHtml(row: MoneyLedgerRow) {
   const kind = moneyRowKind(row);
   const positive = row.delta > 0;
   // Eine Gutschrift nach Plan nennt den Termin, fuer den sie gilt - nachgebucht

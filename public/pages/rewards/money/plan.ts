@@ -12,9 +12,10 @@ import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, deleteUnlessGone, toast, isAdmin, readOnly, content } from '../common.ts';
 import { minorToAmountInput, moneyAccount, readMoneyAmount, moneyAmountField } from './format.ts';
+import type { MoneyAccount } from '../types.ts';
 
 /** Wochentagsnamen in der Sprache der Oberflaeche, 1 = Montag bis 7 = Sonntag. */
-function weekdayOptions(selected) {
+function weekdayOptions(selected: number) {
   const names = new Intl.DateTimeFormat(getLocale(), { weekday: 'long', timeZone: 'UTC' });
   // Der 1. Januar 2024 war ein Montag.
   return [1, 2, 3, 4, 5, 6, 7].map((day) => {
@@ -26,7 +27,7 @@ function weekdayOptions(selected) {
 /* DER PLAN: Betrag, Rhythmus und der Tag, den die Eltern waehlen. Ohne
  * `memberId` eroeffnet der Dialog ein Konto - dann steht die Person zur Wahl,
  * aus den Mitgliedern, die noch keins haben. */
-export function openMoneyPlanModal(memberId) {
+export function openMoneyPlanModal(memberId: number) {
   if (readOnly() || !isAdmin()) return;
   // Ein Plan gehoert zu einem Konto, das es gibt: eroeffnet wird es ueber
   // "Konto eroeffnen" (`openMoneyAccountModal`), nicht mehr ueber diesen Dialog.
@@ -71,14 +72,14 @@ export function openMoneyPlanModal(memberId) {
           <button type="submit" class="btn btn--primary" id="rw-money-submit">${esc(t('common.save'))}</button>
         </div>
       </form>`,
-    onSave: (panel) => {
-      const errEl = panel.querySelector('#rw-money-error');
-      const submit = panel.querySelector('#rw-money-submit');
-      const freqEl = panel.querySelector('#rw-plan-frequency');
+    onSave: (panel: HTMLElement) => {
+      const errEl = panel.querySelector('#rw-money-error') as HTMLElement;
+      const submit = panel.querySelector('#rw-money-submit') as HTMLButtonElement;
+      const freqEl = panel.querySelector('#rw-plan-frequency') as HTMLSelectElement;
       const syncAnchor = () => {
         const weekly = freqEl.value === 'weekly';
-        panel.querySelector('#rw-plan-weekday-group').hidden = !weekly;
-        panel.querySelector('#rw-plan-monthday-group').hidden = weekly;
+        (panel.querySelector('#rw-plan-weekday-group') as HTMLElement).hidden = !weekly;
+        (panel.querySelector('#rw-plan-monthday-group') as HTMLElement).hidden = weekly;
       };
       freqEl.addEventListener('change', syncAnchor);
       syncAnchor();
@@ -92,10 +93,10 @@ export function openMoneyPlanModal(memberId) {
         await removeMoneyPlan(account);
       });
 
-      panel.querySelector('#rw-plan-form').addEventListener('submit', async (e) => {
+      (panel.querySelector('#rw-plan-form') as HTMLFormElement).addEventListener('submit', async (e) => {
         e.preventDefault();
         errEl.hidden = true;
-        const amount = readMoneyAmount(panel.querySelector('#rw-money-amount'), errEl, planCtx);
+        const amount = readMoneyAmount(panel.querySelector('#rw-money-amount') as HTMLInputElement, errEl, planCtx);
         if (amount == null) return;
         const weekly = freqEl.value === 'weekly';
         const modalContext = captureModalContext();
@@ -104,8 +105,8 @@ export function openMoneyPlanModal(memberId) {
           await api.put(`/rewards/money/plans/${account.id}`, {
             amount,
             frequency: freqEl.value,
-            anchor_day: Number(panel.querySelector(weekly ? '#rw-plan-weekday' : '#rw-plan-monthday').value),
-            paused: panel.querySelector('#rw-plan-paused').checked,
+            anchor_day: Number((panel.querySelector(weekly ? '#rw-plan-weekday' : '#rw-plan-monthday') as HTMLSelectElement).value),
+            paused: (panel.querySelector('#rw-plan-paused') as HTMLInputElement).checked,
           });
           closeModal({ force: true, context: modalContext });
           toast(t('rewards.toastSaved'));
@@ -125,7 +126,7 @@ export function openMoneyPlanModal(memberId) {
  * Plan stand weiter da, und niemand erfuhr, warum (Review zu #1745). Die
  * Meldung kommt als Dialog wie bei den Nachbarn, und die Liste wird in beiden
  * Faellen neu geladen: sie zeigt, was jetzt gilt. */
-export async function removeMoneyPlan(account) {
+export async function removeMoneyPlan(account: MoneyAccount) {
   const context = captureModalContext();
   try {
     await deleteUnlessGone(`/rewards/money/plans/${account.id}`, 'rewards_money_plan_not_found');

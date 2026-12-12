@@ -11,6 +11,7 @@ import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, deleteUnlessGone, toast, isAdmin, readOnly, content } from '../common.ts';
 import { moneyCandidates } from './format.ts';
+import type { MoneyAccount } from '../types.ts';
 
 /* KONTO EROEFFNEN - ohne Plan und ohne Buchung. Bis hierher entstand ein Konto
  * in der Oberflaeche nur ueber einen Plan (notfalls einen pausierten). Jetzt
@@ -37,16 +38,16 @@ export function openMoneyAccountModal() {
           <button type="submit" class="btn btn--primary" id="rw-money-submit">${esc(t('rewards.money.openAccount'))}</button>
         </div>
       </form>`,
-    onSave: (panel) => {
-      const errEl = panel.querySelector('#rw-money-error');
-      const submit = panel.querySelector('#rw-money-submit');
-      panel.querySelector('#rw-account-form').addEventListener('submit', async (e) => {
+    onSave: (panel: HTMLElement) => {
+      const errEl = panel.querySelector('#rw-money-error') as HTMLElement;
+      const submit = panel.querySelector('#rw-money-submit') as HTMLButtonElement;
+      (panel.querySelector('#rw-account-form') as HTMLFormElement).addEventListener('submit', async (e) => {
         e.preventDefault();
         errEl.hidden = true;
         const modalContext = captureModalContext();
         submit.disabled = true;
         try {
-          await api.post('/rewards/money/accounts', { user_id: Number(panel.querySelector('#rw-account-member').value) });
+          await api.post('/rewards/money/accounts', { user_id: Number((panel.querySelector('#rw-account-member') as HTMLSelectElement).value) });
           closeModal({ force: true, context: modalContext });
           toast(t('rewards.toastSaved'));
           await reloadAfterSave(() => rewardsHooks.refreshActiveTab());
@@ -63,7 +64,7 @@ export function openMoneyAccountModal() {
  * der Server gesagt (`closable`) und prueft er beim Schliessen noch einmal -
  * dazwischen kann eine Anfrage eingegangen sein. Kein `danger`: der Verlauf
  * bleibt, und das Konto laesst sich neu eroeffnen. */
-export async function closeMoneyAccount(account) {
+export async function closeMoneyAccount(account: MoneyAccount | null) {
   if (readOnly() || !isAdmin() || !account) return;
   const ok = await confirmModal(t('rewards.money.confirmCloseAccount', { name: account.display_name }),
     { confirmLabel: t('rewards.money.closeAccount'), detail: t('rewards.money.closeAccountDetail') });

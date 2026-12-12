@@ -12,8 +12,9 @@ import { state } from '../state.ts';
 import { closeLedgerRoute } from '../route.ts';
 import { fmtPoints, emptyState, icons, balances } from '../common.ts';
 import { loadLedger } from '../data.ts';
+import type { LedgerRow } from '../types.ts';
 
-export const LEDGER_ICON = {
+export const LEDGER_ICON: Record<string, string> = {
   earn: 'check-circle', bonus: 'sparkles', redeem: 'gift', adjust: 'sliders-horizontal', reversal: 'undo-2',
 };
 
@@ -24,11 +25,11 @@ export const LEDGER_ICON = {
  * abgelehnten Einloesung ist derselbe Typ, gibt aber Punkte ZURUECK. Das
  * Vorzeichen ist die Unterscheidung, die auch dann haelt, wenn die Aufgabe
  * laengst geloescht ist und `task_id` leer zurueckkommt. */
-function isTaskReopened(row) {
+function isTaskReopened(row: LedgerRow) {
   return row.type === 'reversal' && row.delta < 0;
 }
 
-export function ledgerReason(row) {
+export function ledgerReason(row: LedgerRow) {
   if (isTaskReopened(row)) {
     return row.reason
       ? t('rewards.ledgerTaskReopenedNamed', { task: row.reason })
@@ -43,12 +44,12 @@ export function ledgerReason(row) {
  * durchgestrichen neben dem ausgezahlten, die Meta-Zeile nennt den Grund in
  * zurueckhaltender Sekundaerfarbe. Ohne `decay_days` (der Regelfall) bleibt die
  * Zeile unveraendert. */
-function decayDaysOf(row) {
+function decayDaysOf(row: LedgerRow) {
   const days = Number(row?.decay_days) || 0;
   return days > 0 ? days : 0;
 }
 
-export function decayBaseHtml(row) {
+export function decayBaseHtml(row: LedgerRow) {
   if (!decayDaysOf(row)) return '';
   // Fuer Sehende durchgestrichen; Screen-Reader kennen kein <s> - der Grundwert
   // bekommt deshalb eine eigene Ansage ("statt 5") als blendenter Text.
@@ -57,7 +58,7 @@ export function decayBaseHtml(row) {
        + `<span class="sr-only"> ${esc(t('rewards.ledgerLateDecayInsteadOf', { count: base }))}</span> `;
 }
 
-export function decayNoteHtml(row) {
+export function decayNoteHtml(row: LedgerRow) {
   const days = decayDaysOf(row);
   if (!days) return '';
   return ` · <span class="rw-ledger-row__decay">${esc(t('rewards.ledgerLateDecayNote', { count: days }))}</span>`;
@@ -67,7 +68,7 @@ export function decayNoteHtml(row) {
  * Sie ist eine `.list-row` im `.row-carrier` (list-row.css): Zeichen | Grund +
  * Meta | Punkte. Bis R16 baute rewards.css Traeger, Zeile, Trennlinie und
  * Schnitt als `.rw-ledger*` ein zweites Mal nach. */
-function ledgerRowHtml(row) {
+function ledgerRowHtml(row: LedgerRow) {
   const positive = row.delta > 0;
   return `
       <li class="list-row rw-ledger-row">
@@ -96,7 +97,7 @@ export function renderRecentLedger() {
       </section>`;
 }
 
-export function renderLedger(el) {
+export function renderLedger(el: HTMLElement) {
   el.replaceChildren();
   // EINE PERSONENZEILE (personChipsHtml, utils/filter-sheet.js; Critique R24
   // G2-Quer-P2-1): Scheibe + Vorname wie im Aufgaben-Verlauf und im Kalender.
@@ -133,7 +134,7 @@ export function renderLedger(el) {
     </div>`);
   el.querySelector('[data-rw-back]')?.addEventListener('click', closeLedgerRoute);
 
-  el.querySelectorAll('[data-filter="ledger-member"]').forEach((chip) => chip.addEventListener('click', async () => {
+  el.querySelectorAll<HTMLElement>('[data-filter="ledger-member"]').forEach((chip) => chip.addEventListener('click', async () => {
     const val = chip.dataset.value;
     state.ledgerFilter = val === '' ? null : Number(val);
     await loadLedger();

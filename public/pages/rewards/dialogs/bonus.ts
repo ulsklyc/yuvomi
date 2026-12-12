@@ -56,34 +56,34 @@ export function openBonusModal() {
           <button type="submit" class="btn btn--primary" id="rw-bonus-submit">${esc(t('rewards.bonusCredit'))}</button>
         </div>
       </form>`,
-    onSave: (panel) => {
-      const form = panel.querySelector('#rw-bonus-form');
-      const submit = panel.querySelector('#rw-bonus-submit');
+    onSave: (panel: HTMLElement) => {
+      const form = panel.querySelector('#rw-bonus-form') as HTMLFormElement;
+      const submit = panel.querySelector('#rw-bonus-submit') as HTMLButtonElement;
       let kind = 'credit';
       wireTablist(panel.querySelector('.rw-bonus-kind'), {
         activeId: kind,
         activeClass: 'is-active',
         mode: 'select',
-        onChange: (id) => {
+        onChange: (id: string) => {
           kind = id;
           submit.textContent = t(id === 'debit' ? 'rewards.bonusDebit' : 'rewards.bonusCredit');
         },
       });
-      attachSegmentIndicator(panel.querySelector('.rw-bonus-kind'));
+      attachSegmentIndicator(panel.querySelector('.rw-bonus-kind') as HTMLElement);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const errEl = panel.querySelector('#rw-bonus-error');
+        const errEl = panel.querySelector('#rw-bonus-error') as HTMLElement;
         const problems = constraintErrors(form);
         if (problems.length) { reportFieldErrors(problems); return; }
-        const amount = Math.trunc(Number(panel.querySelector('#rw-bonus-points').value));
+        const amount = Math.trunc(Number((panel.querySelector('#rw-bonus-points') as HTMLInputElement).value));
         const delta = kind === 'debit' ? -amount : amount;
         const modalContext = captureModalContext();
         submit.disabled = true; errEl.hidden = true;
         try {
           await api.post('/rewards/bonus', {
-            user_id: Number(panel.querySelector('#rw-bonus-member').value),
+            user_id: Number((panel.querySelector('#rw-bonus-member') as HTMLSelectElement).value),
             delta,
-            reason: panel.querySelector('#rw-bonus-reason').value.trim() || undefined,
+            reason: (panel.querySelector('#rw-bonus-reason') as HTMLInputElement).value.trim() || undefined,
           });
           closeModal({ force: true, context: modalContext });
           toast(t('rewards.toastBonus'));

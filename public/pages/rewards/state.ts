@@ -5,7 +5,9 @@
  * Part of the rewards page; the entry and the order of the parts: rewards/index.ts.
  */
 
-export const state = {
+import type { RewardsHooks, RewardsModuleState, RewardsPageState } from './types.ts';
+
+export const state: RewardsPageState = {
   tab: 'overview',
   user: null,
   overview: null,      // { balances, catalog, pendingCount, isAdmin, me }
@@ -22,7 +24,7 @@ export const state = {
   money: null,
 };
 
-export const rewardsState = {
+export const rewardsState: RewardsModuleState = {
   /** Kam der Verlauf aus "Punkte" (dann ist Zurueck der Weg hinaus, wie in der Gesundheit)? */
   _pushedFromPoints: false,
   /** Der Container des letzten render(); update() zeichnet nur in eine stehende Seite. */
@@ -33,6 +35,6 @@ export const rewardsState = {
  * Functions of a higher part that a lower part calls; index.ts installs them when it loads,
  * before render() can run. Until then each one does nothing.
  */
-export const rewardsHooks = {
+export const rewardsHooks: RewardsHooks = {
   refreshActiveTab: async () => {},
 };

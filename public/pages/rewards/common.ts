@@ -13,6 +13,7 @@ import { isNavModuleReadOnly } from '/permissions.js';
 import { nextRewardGoal } from '/utils/reward-goal.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { state } from './state.ts';
+import type { ApiErrorLike, AvatarFields, RewardItem, RewardMember } from './types.ts';
 
 function prefersReducedMotion() {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -28,7 +29,7 @@ function prefersReducedMotion() {
  * und nicht in utils/friendly-error.js (`account_deactivated` schickt auch die
  * Kontoverwaltung, mit anderem Sinn). Alles mit Praefix (`rewards_...`) und
  * jede Absage (403) laufen ueber errorSentence. */
-const MONEY_REASON_KEYS = new Map([
+const MONEY_REASON_KEYS = new Map<string | undefined, string>([
   ['out_of_stock', 'rewards.soldOutHint'],
   ['insufficient_funds', 'rewards.money.insufficient'],
   ['money_account_not_empty', 'rewards.money.accountNotEmpty'],
@@ -39,14 +40,15 @@ const MONEY_REASON_KEYS = new Map([
   ['currency_mismatch', 'rewards.money.errorCurrencyChanged'],
 ]);
 
-export function rewardsErrorSentence(err, fallbackKey = 'common.errorGeneric') {
+export function rewardsErrorSentence(error: unknown, fallbackKey = 'common.errorGeneric') {
+  const err = error as ApiErrorLike | null | undefined;
   const status = err?.status ?? err?.response?.status;
   const key = status !== 403 && status !== 0 ? MONEY_REASON_KEYS.get(err?.data?.reason) : undefined;
   return key ? t(key) : errorSentence(err, fallbackKey);
 }
 
 /** Loeschen, das schon erledigt ist, ist kein Fehler: `reason` nennt, was hier geloescht werden sollte. */
-export async function deleteUnlessGone(path, reason) {
+export async function deleteUnlessGone(path: string, reason: string) {
   try {
     await api.delete(path);
   } catch (err) {
@@ -55,18 +57,18 @@ export async function deleteUnlessGone(path, reason) {
 }
 
 /** Kurzer Status-Toast (nutzt das globale, per role="alert" angekündigte System). */
-export function toast(message, type = 'success') {
+export function toast(message: string, type = 'success') {
   window.yuvomi?.showToast?.(message, type);
 }
 
 /** Zahl von→zu hochzählen; bei reduced-motion sofort setzen. */
-function animateCount(el, from, to) {
+function animateCount(el: HTMLElement, from: number, to: number) {
   if (from === to) { el.textContent = fmtPoints(to); return; }
   if (prefersReducedMotion()) { el.textContent = fmtPoints(to); return; }
   const start = performance.now();
   const dur = Math.min(900, 250 + Math.abs(to - from) * 6);
   el.classList.add('rw-countup--active');
-  function frame(now) {
+  function frame(now: number) {
     const p = Math.min(1, (now - start) / dur);
     const eased = 1 - (1 - p) ** 3; // ease-out-cubic
     el.textContent = fmtPoints(Math.round(from + (to - from) * eased));
@@ -76,8 +78,8 @@ function animateCount(el, from, to) {
   requestAnimationFrame(frame);
 }
 
-export function runCountUps(scope) {
-  scope.querySelectorAll('[data-countup]').forEach((el) => {
+export function runCountUps(scope: ParentNode) {
+  scope.querySelectorAll<HTMLElement>('[data-countup]').forEach((el) => {
     const to = Number(el.dataset.countup);
     const from = Number(el.dataset.from);
     if (Number.isFinite(from) && Number.isFinite(to)) animateCount(el, from, to);
@@ -114,7 +116,7 @@ export function actingAsDisplay() {
  * waere die zweite Wahrheit, und sie liefe genau dann auseinander, wenn jemand
  * die Rechte aendert.
  */
-export function displayMayRedeemFor(memberId) {
+export function displayMayRedeemFor(memberId: number) {
   return (state.displayPeople ?? []).some((p) => p.id === memberId && p.can_redeem);
 }
 
@@ -148,15 +150,15 @@ export function readOnly() {
   return isNavModuleReadOnly('rewards');
 }
 
-export function fmtPoints(n) {
+export function fmtPoints(n: number | null | undefined) {
   return getNumberFormat().format(Number(n || 0));
 }
 
-export function pointsLabel(n) {
+export function pointsLabel(n: number | null | undefined) {
   return `${fmtPoints(n)} ${t('rewards.pointsUnit')}`;
 }
 
-export function avatar(member, size = 40) {
+export function avatar(member: AvatarFields | null | undefined, size = 40) {
   const dim = `width:${size}px;height:${size}px`;
   if (member?.avatar_data || member?.user_avatar) {
     const src = member.avatar_data || member.user_avatar;
@@ -182,11 +184,11 @@ export function avatar(member, size = 40) {
  * frei mitgegebenes HTML war die Luecke, durch die der CTA an der Reihenfolge
  * und am Tonwert des Renderers vorbeikam.
  */
-export function emptyState(icon, title, body, action = null) {
+export function emptyState(icon: string, title: string, body: string, action: { label: string; icon: string; tone?: string; className?: string; attrs?: Record<string, string> } | null = null) {
   return emptyStateHTML({ icon, title, description: body, action: action ?? undefined });
 }
 
-export function icons(scope) {
+export function icons(scope: ParentNode) {
   if (window.lucide) window.lucide.createIcons({ el: scope });
 }
 
@@ -194,11 +196,11 @@ export function icons(scope) {
 // Datenladen
 // --------------------------------------------------------
 
-export function balances() {
+export function balances(): RewardMember[] {
   return state.overview?.balances || [];
 }
 
-export function balanceOf(userId) {
+export function balanceOf(userId: number) {
   return balances().find((b) => b.id === userId)?.balance ?? 0;
 }
 
@@ -220,7 +222,7 @@ export function content() {
 
 // Vergriffen-Regel und Zielwahl stehen in /utils/reward-goal.js - das
 // Dashboard-Widget zeichnet denselben Balken und darf kein anderes Ziel nennen.
-export function nextRewardHint(balance) {
+export function nextRewardHint(balance: number): { pct: number; label: string } | null {
   // EIN MINUS STEHT NIE OHNE SATZ DA (#1607). Der Saldo kann unter null
   // fallen, wenn eine Aufgabe wieder geoeffnet wird, deren Punkte schon in
   // einer Praemie stecken. "Noch 110 bis Kinoabend" waere dann zwar richtig
@@ -233,7 +235,7 @@ export function nextRewardHint(balance) {
   if (goal.reached) return { pct: 100, label: t('rewards.canRedeemNow') };
   return {
     pct: goal.pct,
-    label: t('rewards.remainingToReward', { points: fmtPoints(goal.missing), reward: goal.target.name }),
+    label: t('rewards.remainingToReward', { points: fmtPoints(goal.missing), reward: (goal.target as RewardItem).name }),
   };
 }
 

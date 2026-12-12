@@ -11,8 +11,9 @@ import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAf
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { rewardsHooks } from '../state.ts';
 import { rewardsErrorSentence, deleteUnlessGone, toast, readOnly, content } from '../common.ts';
+import type { RewardInput, RewardItem } from '../types.ts';
 
-export function openRewardModal(item) {
+export function openRewardModal(item?: RewardItem | null) {
   if (readOnly()) return;
   const isEdit = !!item;
   openModal({
@@ -53,19 +54,19 @@ export function openRewardModal(item) {
           <button type="submit" class="btn btn--primary" id="rw-reward-submit">${isEdit ? esc(t('common.save')) : esc(t('common.add'))}</button>
         </div>
       </form>`,
-    onSave: (panel) => {
+    onSave: (panel: HTMLElement) => {
       panel.querySelector('#rw-reward-delete')?.addEventListener('click', async () => {
         // confirmOverModal statt confirmModal: „Abbrechen" gibt das Belohnungs-
         // Formular unverändert zurück; bestätigt schliesst es die Frage selbst.
-        const ok = await confirmOverModal(t('rewards.confirmDeleteReward', { reward: item.name }),
+        const ok = await confirmOverModal(t('rewards.confirmDeleteReward', { reward: item!.name }),
           { confirmLabel: t('common.delete'), danger: true, detail: t('rewards.confirmDeleteRewardDetail') });
         if (!ok) return;
         // Bis #1909 ohne `catch`: ein Scheitern wurde zur unbehandelten
         // Rejection und zeigte den Text des Servers. Schon geloescht ist erledigt.
         try {
-          await deleteUnlessGone(`/rewards/catalog/${item.id}`, 'rewards_reward_not_found');
+          await deleteUnlessGone(`/rewards/catalog/${item!.id}`, 'rewards_reward_not_found');
         } catch (err) {
-          const errEl = panel.querySelector('#rw-reward-error');
+          const errEl = panel.querySelector('#rw-reward-error') as HTMLElement;
           errEl.textContent = rewardsErrorSentence(err); errEl.hidden = false;
           return;
         }
@@ -73,30 +74,30 @@ export function openRewardModal(item) {
         await rewardsHooks.refreshActiveTab();
         refocusAfterRender();
       });
-      panel.querySelector('#rw-reward-form').addEventListener('submit', async (e) => {
+      (panel.querySelector('#rw-reward-form') as HTMLFormElement).addEventListener('submit', async (e) => {
         e.preventDefault();
-        const errEl = panel.querySelector('#rw-reward-error');
-        const submit = panel.querySelector('#rw-reward-submit');
-        const name = panel.querySelector('#rw-reward-name').value.trim();
-        const cost = Math.trunc(Number(panel.querySelector('#rw-reward-cost').value));
+        const errEl = panel.querySelector('#rw-reward-error') as HTMLElement;
+        const submit = panel.querySelector('#rw-reward-submit') as HTMLButtonElement;
+        const name = (panel.querySelector('#rw-reward-name') as HTMLInputElement).value.trim();
+        const cost = Math.trunc(Number((panel.querySelector('#rw-reward-cost') as HTMLInputElement).value));
         if (!name) { errEl.textContent = t('rewards.nameRequired'); errEl.hidden = false; return; }
         if (!Number.isFinite(cost) || cost < 1) { errEl.textContent = t('rewards.costRequired'); errEl.hidden = false; return; }
         // Leeres Feld heisst „unbegrenzt" und geht als `null` hinaus - dieselbe
         // Lesart, die der Server fuer Icon und Beschreibung fuehrt: das
         // Formular schickt immer alle Felder, und `null` ist dort das Leeren.
-        const quantityRaw = panel.querySelector('#rw-reward-quantity').value.trim();
+        const quantityRaw = (panel.querySelector('#rw-reward-quantity') as HTMLInputElement).value.trim();
         const quantity = quantityRaw === '' ? null : Math.trunc(Number(quantityRaw));
         if (quantity !== null && (!Number.isFinite(quantity) || quantity < 1)) {
           errEl.textContent = t('rewards.quantityInvalid'); errEl.hidden = false; return;
         }
-        const body = {
+        const body: RewardInput = {
           name,
           cost,
           quantity,
-          icon: panel.querySelector('#rw-reward-icon').value.trim() || null,
-          description: panel.querySelector('#rw-reward-desc').value.trim() || null,
+          icon: (panel.querySelector('#rw-reward-icon') as HTMLInputElement).value.trim() || null,
+          description: (panel.querySelector('#rw-reward-desc') as HTMLTextAreaElement).value.trim() || null,
         };
-        if (isEdit) body.is_active = panel.querySelector('#rw-reward-active').checked;
+        if (isEdit) body.is_active = (panel.querySelector('#rw-reward-active') as HTMLInputElement).checked;
         const modalContext = captureModalContext();
         submit.disabled = true; errEl.hidden = true;
         try {

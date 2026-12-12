@@ -13,7 +13,7 @@ import { rewardsErrorSentence, toast, isAdmin, readOnly, content } from '../comm
 import { fmtMoney, moneyAccount, readMoneyAmount, moneyAmountField } from './format.ts';
 
 /* ELTERN BUCHEN DIREKT, in beide Richtungen - ohne Anfrage. */
-export function openMoneyBookModal(memberId) {
+export function openMoneyBookModal(memberId: number) {
   if (readOnly() || !isAdmin()) return;
   const account = moneyAccount(memberId);
   if (!account) return;
@@ -45,11 +45,11 @@ export function openMoneyBookModal(memberId) {
           <button type="submit" class="btn btn--primary" id="rw-money-submit">${esc(t('common.save'))}</button>
         </div>
       </form>`,
-    onSave: (panel) => {
-      const errEl = panel.querySelector('#rw-money-error');
-      const submit = panel.querySelector('#rw-money-submit');
-      const input = panel.querySelector('#rw-money-amount');
-      panel.querySelector('#rw-money-book-form').addEventListener('submit', async (e) => {
+    onSave: (panel: HTMLElement) => {
+      const errEl = panel.querySelector('#rw-money-error') as HTMLElement;
+      const submit = panel.querySelector('#rw-money-submit') as HTMLButtonElement;
+      const input = panel.querySelector('#rw-money-amount') as HTMLInputElement;
+      (panel.querySelector('#rw-money-book-form') as HTMLFormElement).addEventListener('submit', async (e) => {
         e.preventDefault();
         errEl.hidden = true;
         const amount = readMoneyAmount(input, errEl, account);
@@ -59,8 +59,8 @@ export function openMoneyBookModal(memberId) {
         try {
           await api.post('/rewards/money/entries', {
             user_id: account.id, amount,
-            direction: panel.querySelector('#rw-money-direction').value,
-            reason: panel.querySelector('#rw-money-reason').value.trim() || undefined,
+            direction: (panel.querySelector('#rw-money-direction') as HTMLInputElement | HTMLSelectElement).value,
+            reason: (panel.querySelector('#rw-money-reason') as HTMLInputElement).value.trim() || undefined,
           });
           closeModal({ force: true, context: modalContext });
           toast(t('rewards.toastSaved'));
