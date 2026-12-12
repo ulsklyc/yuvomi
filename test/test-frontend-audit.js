@@ -32,6 +32,18 @@ const read = (path) => {
   const page = folderPage(path);
   return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
 };
+/**
+ * One top-level function of a page folder read as a whole: from its signature to the next
+ * top-level function. The parts of a cut page stand in file order, not in the order the old
+ * single file had, so a slice between two named functions can run backwards.
+ * @param {string} src @param {string} signature
+ */
+const topFunction = (src, signature) => {
+  const start = src.indexOf(signature);
+  assert.ok(start > -1, `${signature} not found`);
+  const next = src.slice(start + signature.length).search(/\n(?:export )?(?:async )?function /);
+  return src.slice(start, next < 0 ? undefined : start + signature.length + next);
+};
 /** @param {string} name */
 const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
 
@@ -6009,9 +6021,9 @@ test('die Rückfrage der Pille bricht um, statt zu kappen', () => {
 test('ein Etikett verschwindet, wenn es heisst wie die eigene Prioritaet', () => {
   const src = read('../public/pages/tasks.js');
 
-  const fn = src.match(/function renderTagBadges\([^)]*\)\s*\{[\s\S]*?\n\}/);
+  const fn = src.match(/function renderTagBadges\([^)]*\)(?::\s*\w+)?\s*\{[\s\S]*?\n\}/);
   assert.ok(fn, 'renderTagBadges nicht gefunden');
-  assert.match(fn[0], /priority\s*=\s*null/,
+  assert.match(fn[0], /priority(?::[^=,)]*)?\s*=\s*null/,
     'die Etiketten-Funktion muss die Prioritaet kennen, sonst kann sie sie nicht vergleichen');
   // DER RUMPF, NICHT DIE SIGNATUR. Eine erste Fassung prueft nur, dass die
   // Bestandteile irgendwo im Rumpf vorkommen - und blieb gruen, als die
@@ -6032,7 +6044,7 @@ test('ein Etikett verschwindet, wenn es heisst wie die eigene Prioritaet', () =>
 
   // BEIDE Aufrufstellen, sonst greift der Fix nur in einer Ansicht.
   const aufrufe = [...src.matchAll(/renderTagBadges\(([^)]*)\)/g)]
-    .map((m) => m[1]).filter((args) => !args.includes('limit ='));
+    .map((m) => m[1]).filter((args) => !/\blimit\b[^,]*=/.test(args));
   assert.ok(aufrufe.length >= 2, `erwartet mindestens zwei Aufrufstellen, gefunden ${aufrufe.length}`);
   for (const args of aufrufe) {
     assert.match(args, /task\.priority/,
@@ -7326,8 +7338,8 @@ test('phase 3 Tasks bulk actions appear only in select mode, in the shell pill (
   // R19: die Sammelaktionen gehen ueber den Baustein Liste + Detail - in der
   // Spalte „N ausgewaehlt", im Brett und unter der Schwelle weiter die Pille
   // (setSelectionBulk, test:master-detail).
-  assert.match(tasksPage, /if \(!state\.bulkSelectMode \|\| readOnly\(\)\) \{ setSelectionBulk\(taskMd, null\); return; \}/);
-  assert.match(tasksPage, /setSelectionBulk\(taskMd, \{ label: t\('tasks\.bulkSelectedCount'/);
+  assert.match(tasksPage, /if \(!state\.bulkSelectMode \|\| readOnly\(\)\) \{ setSelectionBulk\((?:taskState\.)?taskMd, null\); return; \}/);
+  assert.match(tasksPage, /setSelectionBulk\((?:taskState\.)?taskMd, \{ label: t\('tasks\.bulkSelectedCount'/);
   assert.doesNotMatch(tasksPage, /bulk-actions-bar/, 'keine eigene Leiste ueber der Liste mehr');
   // Der Schalter steht im Werkzeugmenue und meldet seinen Zustand als Haken
   // (menuitemcheckbox), nicht mehr als aria-pressed eines Kopfknopfs.
@@ -17641,7 +17653,7 @@ test('ein Teilschritt lässt sich korrigieren und entfernen, nicht nur abhaken (
 
   // Seit R23 (D6, S11) loescht sie mit Rueckweg statt Rueckfrage: keine
   // Kaskade, also keine Frage - wie die Aufgabe selbst.
-  const del = tasksPage.slice(tasksPage.indexOf('function handleDeleteSubtask('), tasksPage.indexOf('// Kanban-Ansicht'));
+  const del = topFunction(tasksPage, 'function handleDeleteSubtask(');
   assert.doesNotMatch(del, /confirmModal/, 'keine Rueckfrage mehr');
   assert.match(del, /scheduleUndoableDelete\(\{[\s\S]*common\.deletedNamed/, 'Toast "„Titel“ geloescht." mit Rueckgaengig');
   assert.match(del, /\[data-subtask-id=/, 'jede Darstellung der Zeile tritt sofort ab');
@@ -18266,11 +18278,7 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
     + 'der Guard misst sonst die falsche Datei-Haelfte');
   // Das Bearbeiten-Formular gehoert dem Modul und wird der Ansicht gereicht
   // (#918); der Mount-Block ist deshalb Teil desselben Wegs.
-  const mountStart = page.indexOf('function openTaskView(');
-  const mountEnd   = page.indexOf('export async function openTaskById(');
-  assert.ok(mountStart > -1 && mountEnd > mountStart,
-    'der Mount-Block des Bearbeiten-Formulars ist nicht mehr auffindbar');
-  const detailPath = detail.slice(detailStart, detailEnd) + page.slice(mountStart, mountEnd);
+  const detailPath = detail.slice(detailStart, detailEnd) + topFunction(page, 'function openTaskView(');
 
   for (const action of actions) {
     const call = TOUCH_PATH[action];
@@ -23835,7 +23843,7 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
  */
 test('R22-F F2.1: Aufgaben und Einkauf bauen ihre Zeilen ueber row-fill, Platzhalter = Content-Box', () => {
   const tasks = read('../public/pages/tasks.js');
-  const list = tasks.slice(tasks.indexOf('function renderTaskList('), tasks.indexOf('function activeFilterCount('));
+  const list = topFunction(tasks, 'function renderTaskList(');
   assert.match(list, /const fill = beginRowFill\(listEl, \{ group: '\.task-group' \}\);/, 'Aufgaben: der Aufbau der Liste beginnt keine Fuellung');
   // Seit Phase 4 (2c) reicht filledRows() die Zeilen als lit-Vorlagen weiter
   // und nur den ersten Aufbau (fill.lazy) ueber fill.rows.
