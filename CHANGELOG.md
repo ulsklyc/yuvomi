@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are unaffected when the setting is off, and a one-person household never shows it.
 
 ### Fixed
+- **The server no longer crashes when a calendar or address book server closes a large
+  response early.** The image runs on Node.js 24.24.0, whose bundled HTTP client fixes a check
+  that stopped the whole process when a server closed the connection while a large response
+  was still being read (GHSA-h5rf-4xrf-76mc). Reported on Home Assistant with a Radicale
+  server: opening Calendar or Tasks crashed Yuvomi (#3244).
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
   you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
   an answer that the document or folder no longer exists left the dialog open after Cancel, still
