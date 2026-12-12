@@ -1373,7 +1373,7 @@ test('Belege ohne Dokumentenrecht: keine Zeile, kein Hinweis, kein Link ins Leer
   // Leseansicht sagt dann nichts - auch kein "Vorhanden". Eine Zeile ohne ID
   // (aeltere Antwortform) wird nie zum Link auf /documents/null.
   const verdeckt = { id: 9, document_id: null, name: null, original_name: null, mime_type: null, file_size: null };
-  const { __test: inventory } = await import('../public/pages/inventory.js');
+  const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const vorher = { ...split.state };
   Object.assign(split.state, {
     activeGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
@@ -1409,9 +1409,9 @@ test('Inventar-Formular: verknuepfte Buchungen und ihre Knoepfe nur mit Leserech
   // jedes Nachschlagen einer Buchung antwortet 404. "Keine verknuepften
   // Buchungen" waere dann falsch, und "Buchung hinzufuegen" endete im Fehler -
   // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.js).
-  const { __test: inventory } = await import('../public/pages/inventory.js');
+  const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [] };
-  const markup = (modules, mode) => withAccess(modules, () => inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).content);
+  const markup = (modules, mode) => withAccess(modules, () => markupOf(inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).view));
   for (const budget of ['read', 'write']) {
     const edit = markup({ inventory: 'write', budget }, 'edit');
     assert.match(edit, /data-linked-entries/, `budget: ${budget}: der Abschnitt steht da`);
@@ -1461,7 +1461,7 @@ test('Inventar-Formular: die Verdrahtung greift ohne Budgetrecht nicht nach den 
   // Das Markup allein reicht nicht: die Verdrahtung fragt `querySelector()`
   // und haengt an das Ergebnis einen Listener. Faellt ihr Riegel, waehrend das
   // Markup die Knoepfe weglaesst, bricht das Oeffnen im echten DOM an `null`.
-  const { __test: inventory } = await import('../public/pages/inventory.js');
+  const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [], tracked_dates: [] };
   const BUCHUNG = ['[data-action="add-booking"]', '[data-linked-entries]', '[data-action="link-booking"]'];
   const verdrahtet = (modules, mode) => {

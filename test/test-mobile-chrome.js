@@ -414,7 +414,7 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
 // Messarbeit (Handoff/Messmatrix), nicht dieser Guard.
 const TITLE_TOOLS = 'page-toolbar--title-tools';
 const TITLE_TOOLS_MODULES = [
-  'pages/birthdays.js', 'pages/contacts.js', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory.js', 'pages/notes.js', 'pages/tasks/index.ts', 'pages/waste/shell.ts', 'settings/shell.js',
+  'pages/birthdays.js', 'pages/contacts.js', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory/shell.ts', 'pages/notes.js', 'pages/tasks/index.ts', 'pages/waste/shell.ts', 'settings/shell.js',
 ];
 
 test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben einer Bar-Zeile', () => {
@@ -621,7 +621,7 @@ test('R16: die Kennzahl-Kurzzeile ist ein geteilter Baustein, und Inventar und H
   // statische Kurzzeile in jeder Breite (test:inventory-list-detail,
   // test:housekeeping-ui) - nichts klappt dort mehr auf.
   for (const file of ['../public/pages/housekeeping.js', '../public/pages/inventory.js']) {
-    const src = file.includes('housekeeping') ? pageSource('housekeeping') : read(file);
+    const src = file.includes('housekeeping') ? pageSource('housekeeping') : pageSource('inventory');
     assert.match(src, /import \{ metricGlanceHtml \} from '\/utils\/metric-glance\.js';/, file);
     assert.match(src, /everywhere: true/, `${file}: die Zeile steht in jeder Breite`);
     assert.doesNotMatch(src, /wireMetricGlance|budget-glance-details/, `${file}: kein Aufklapper, keine Karten dahinter`);

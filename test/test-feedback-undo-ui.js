@@ -90,7 +90,7 @@ test('Abos: Bezahlen fragt nicht und nimmt per Marke zurueck; Loeschen geht mit 
 });
 
 test('Inventar, Konto, geteilte Ausgabe, Notiz: Loeschen mit Rueckgaengig und Namen; ein Konto mit Buchungen fragt', () => {
-  const inv = body(read('public/pages/inventory.js'), 'async function removeItem(');
+  const inv = body(pageSource('inventory'), 'async function removeItem(');
   assert.doesNotMatch(inv, /confirmModal\(/);
   assert.match(inv, /scheduleUndoableDelete\(/);
   const budget = read('public/pages/budget.js');

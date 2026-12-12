@@ -63,6 +63,8 @@ export function pageSource(module, dir = PAGES_DIR) {
   // TRANSITIONAL (tasks and subscriptions PR 3 remove them): the pages as the text readers knew them.
   if (module === 'tasks' && dir === PAGES_DIR) return tasksSource();
   if (module === 'subscriptions' && dir === PAGES_DIR) return subscriptionsSource();
+  // TRANSITIONAL (inventory PR 3 removes it): the page as the text readers knew it.
+  if (module === 'inventory' && dir === PAGES_DIR) return inventorySource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -262,7 +264,38 @@ export function subscriptionsSource() {
 }
 
 /**
- * TRANSITIONAL (goes with healthSource, tasksSource and subscriptionsSource): the code as Node runs it, with the room the types
+ * The parts of the inventory page in the order their code first stood in inventory.js before the
+ * cut (phase 4 C, inventory PR 2). A part missing here throws in inventorySource().
+ */
+export const INVENTORY_PART_ORDER = [
+  'state.ts', 'common.ts', 'data.ts', 'dialogs/managers.ts', 'filters.ts', 'views/list.ts',
+  'views/detail-rows.ts', 'views/history.ts', 'views/detail.ts', 'dialogs/completion.ts', 'dialogs/item-form.ts', 'dialogs/item-photo.ts',
+  'dialogs/booking-picker.ts', 'dialogs/tracked-dates.ts', 'dialogs/item-save.ts', 'shell.ts', 'index.ts',
+  'deep-link.ts', 'types.ts',
+];
+
+/**
+ * TRANSITIONAL: the inventory page as the suites that read inventory.js as text knew it, before
+ * it was cut into public/pages/inventory/ (phase 4 C, inventory PR 2). The parts in
+ * INVENTORY_PART_ORDER, typed code as Node runs it with the room of the types closed up
+ * (typesClosedUp, as healthSource), the module lets read through `inventoryState.` and the calls
+ * up through `inventoryHooks.` written bare again, and the `export ` the cut put before a shared
+ * name dropped. Goes with the inventory text readers (inventory PR 3).
+ * @returns {string}
+ */
+export function inventorySource() {
+  const dir = join(PAGES_DIR, 'inventory');
+  const missing = pageSourceFiles(dir).filter((file) => !INVENTORY_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`inventorySource: parts without a place in INVENTORY_PART_ORDER: ${missing.join(', ')}`);
+  return INVENTORY_PART_ORDER.filter((file) => existsSync(join(dir, file)))
+    .map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
+    .join('\n')
+    .replace(/\binventory(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function render\b|const __test\b)/gm, '');
+}
+
+/**
+ * TRANSITIONAL (goes with healthSource, tasksSource, subscriptionsSource and inventorySource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and

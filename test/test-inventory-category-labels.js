@@ -16,8 +16,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { withoutBlockComments } from './source-text.js';
 import { pageEntries, pageSource } from './page-files.js';
+import { markupOf } from './lit-markup.js';
 
-const { __test: inventory } = await import('../public/pages/inventory.js');
+const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 
 // Wie die API sie liefert (siehe test:inventory-categories-routes): Seed-Zeilen
 // mit label_key und name = NULL, Custom-Zeilen mit name und label_key = NULL.
@@ -37,7 +38,7 @@ function optionLabels(html) {
 }
 
 test('die Kategorie-Auswahl beschriftet Seed-Kategorien (name = NULL) nicht leer', () => {
-  const options = optionLabels(inventory.categoryOptionsHtml(SEED));
+  const options = optionLabels(markupOf(inventory.categoryOptions(SEED)));
   assert.equal(options.length, SEED.length, 'jede Kategorie ergibt genau eine Option');
   for (const { value, label } of options) {
     assert.notEqual(label, '', `Kategorie "${value}" steht ohne Beschriftung in der Auswahl`);
@@ -48,12 +49,12 @@ test('die Kategorie-Auswahl beschriftet Seed-Kategorien (name = NULL) nicht leer
 });
 
 test('die Kategorie-Auswahl beschriftet Custom-Kategorien mit ihrem Namen', () => {
-  const options = optionLabels(inventory.categoryOptionsHtml([CUSTOM]));
+  const options = optionLabels(markupOf(inventory.categoryOptions([CUSTOM])));
   assert.deepEqual(options, [{ value: 'werkzeug', label: 'Werkzeug' }]);
 });
 
 test('die Auswahl behaelt Reihenfolge und Key als Wert (die Vorauswahl haengt am Key)', () => {
-  const options = optionLabels(inventory.categoryOptionsHtml([...SEED, CUSTOM]));
+  const options = optionLabels(markupOf(inventory.categoryOptions([...SEED, CUSTOM])));
   assert.deepEqual(options.map((o) => o.value), [...SEED.map((c) => c.key), CUSTOM.key]);
 });
 
@@ -91,7 +92,7 @@ const localizedPages = pageEntries()
 
 test('mindestens die drei bekannten Seiten mit lokalisierten Kategorien werden erfasst', () => {
   const files = localizedPages.map((p) => p.file).sort();
-  for (const expected of ['contacts.js', 'inventory.js', 'tasks/']) {
+  for (const expected of ['contacts.js', 'inventory/', 'tasks/']) {
     assert.ok(files.includes(expected), `${expected} fuehrt label_key-Kategorien, wird aber nicht geprueft - `
       + 'der Ableitungs-Filter greift nicht mehr');
   }
@@ -116,9 +117,11 @@ test('mindestens die drei bekannten Seiten mit lokalisierten Kategorien werden e
  * EIN TEMPLATE SCHREIBT DEN WERT NICHT ALS `value="..."` (Uebersicht 2c). In
  * einer lit-html-Vorlage ist `value=` auf einem input gesperrt (LIT-BINDING);
  * die Uebersicht setzt den Vorgabewert ueber `${fieldDefault(<var>.key)}`. Das
- * ist derselbe Traeger des Schluessels in anderer Schreibweise.
- * Gruppe 1-3 = Variable, 4 = Beschriftung. */
-const CATEGORY_CONTROL_RE = /(?:value="\$\{(?:esc\((\w+)\.key\)|(\w+)\.id)\}"|\$\{fieldDefault\((?:String\()?(\w+)\.(?:key|id)\b[^}]*\})([\s\S]*?)<\/(?:option|label)>/g;
+ * ist derselbe Traeger des Schluessels in anderer Schreibweise. Eine
+ * `<option>` einer Vorlage bindet den Schluessel ohne Anfuehrung
+ * (`value=${c.key}`) - ebenfalls derselbe Traeger.
+ * Gruppe 1-4 = Variable, 5 = Beschriftung. */
+const CATEGORY_CONTROL_RE = /(?:value="\$\{(?:esc\((\w+)\.key\)|(\w+)\.id)\}"|\$\{fieldDefault\((?:String\()?(\w+)\.(?:key|id)\b[^}]*\}|value=\$\{(\w+)\.(?:key|id)\})([\s\S]*?)<\/(?:option|label)>/g;
 
 /* DIE AUSWAHL STEHT NICHT IMMER ALS MARKUP IM MAP (Budget-Critique 2026-09-25).
  * Das Abo-Filterblatt baut seine Selects ueber einen Helfer, der Paare
@@ -179,11 +182,13 @@ for (const { file, src } of localizedPages) {
       // Kategorie. Gesucht wird die naechstgelegene Bindung dieser Variablen -
       // `<quelle>.map((<var>` oder `for (const <var> of <quelle>)`.
       .filter((m) => {
-        const variable = m[1] ?? m[2] ?? m[3];
+        const variable = m[1] ?? m[2] ?? m[3] ?? m[4];
         const vorlauf = src.slice(0, m.index);
         const bindungen = [
           ...vorlauf.matchAll(new RegExp(`([\\w.]+)\\s*\\.\\s*map\\(\\(${variable}\\b`, 'g')),
           ...vorlauf.matchAll(new RegExp(`for \\(const ${variable} of ([\\w.]+)`, 'g')),
+          // lit-html: `repeat(<quelle>, (<var>) => <schluessel>, (<var>) => html...)`.
+          ...vorlauf.matchAll(new RegExp(`repeat\\(([\\w.]+),\\s*\\(\\w+\\)\\s*=>[^,]*,\\s*\\(${variable}\\b`, 'g')),
         ];
         if (bindungen.length === 0) return false;
         const naechste = bindungen.reduce((a, b) => (a.index > b.index ? a : b));
@@ -193,7 +198,7 @@ for (const { file, src } of localizedPages) {
       .filter((m) => LABEL_KEY_COLLECTIONS.some((c) => new RegExp(`\\b${c}$`).test(m[1])))
       .map((m) => ({ variable: m[2], label: m[3] ?? m[4] }));
     const alle = [
-      ...controls.map((m) => ({ variable: m[1] ?? m[2] ?? m[3], label: m[4] })),
+      ...controls.map((m) => ({ variable: m[1] ?? m[2] ?? m[3] ?? m[4], label: m[5] })),
       ...pairs,
     ];
     assert.ok(alle.length > 0, `keine Kategorie-Auswahl in ${file} gefunden - das Muster greift nicht mehr`);

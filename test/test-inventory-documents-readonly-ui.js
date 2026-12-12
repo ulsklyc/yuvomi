@@ -51,7 +51,7 @@ if (!globalThis.navigator?.pdfViewerEnabled) {
 }
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: inventory } = await import('../public/pages/inventory.js');
+const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 const { __test: documents, render: renderDocuments } = await import('../public/pages/documents/index.ts');
 /** @typedef {Parameters<typeof documents.saveDocument>[2]} FolderUploadPanel */
 
@@ -308,13 +308,13 @@ test('Inventar bei `read`: eine faellige Frist traegt kein „Erledigt", zeigt a
 });
 
 test('Inventar bei `read`: kein Werkzeugmenue, und der Leerzustand laedt zu nichts ein', async () => {
-  const lesen = await withAccess(LESEN, () => ({ menue: inventory.inventoryToolsHtml(), leer: inventory.emptyInventoryState() }));
+  const lesen = await withAccess(LESEN, () => ({ menue: markupOf(inventory.inventoryTools()), leer: inventory.emptyInventoryState() }));
   assert.equal(lesen.menue, '', 'Orte und Kategorien verwalten sind beide Schreibwege (Regel 7)');
   assert.equal(lesen.leer.title, 'inventory.emptyTitle');
   assert.equal(lesen.leer.action, undefined, 'kein Anlegen-Knopf');
   assert.equal(lesen.leer.description, undefined, 'und kein Text, der zu ihm einlaedt (Regel 9)');
 
-  const voll = await withAccess(SCHREIBEN, () => ({ menue: inventory.inventoryToolsHtml(), leer: inventory.emptyInventoryState() }));
+  const voll = await withAccess(SCHREIBEN, () => ({ menue: markupOf(inventory.inventoryTools()), leer: inventory.emptyInventoryState() }));
   assert.match(voll.menue, /data-action="manage-locations"/, 'Gegenfall');
   assert.match(voll.menue, /data-action="manage-categories"/);
   assert.equal(typeof voll.leer.action?.onClick, 'function', 'Gegenfall: der Knopf');
