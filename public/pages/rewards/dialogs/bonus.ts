@@ -5,13 +5,15 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { foreign } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext, confirmModal, refocusAfterRender, constraintErrors, reportFieldErrors } from '/components/modal.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { rewardsHooks } from '../state.ts';
-import { rewardsErrorSentence, toast, readOnly, pointsLabel, content, enrolledMembers } from '../common.ts';
+import { rewardsErrorSentence, toast, readOnly, pointsLabel, enrolledMembers, dialogBody } from '../common.ts';
 
 /**
  * BONUS: GUTSCHRIFT ODER ABZUG, IMMER EINE POSITIVE ZAHL (Critique R24,
@@ -27,35 +29,36 @@ export function openBonusModal() {
   const members = enrolledMembers();
   if (!members.length) { confirmModal(t('rewards.emptyOverviewAdmin'), { confirmLabel: t('rewards.gotIt') }); return; }
   const kinds = [['credit', 'rewards.bonusKindCredit'], ['debit', 'rewards.bonusKindDebit']];
-  openModal({
-    staged: true, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
-    title: t('rewards.grantBonus'),
-    content: `
+  const body = html`
       <form id="rw-bonus-form" novalidate>
         <div class="form-group">
-          <label class="label" for="rw-bonus-member">${esc(t('rewards.member'))}</label>
+          <label class="label" for="rw-bonus-member">${t('rewards.member')}</label>
           <select class="input" id="rw-bonus-member">
-            ${members.map((m) => `<option value="${m.id}">${esc(m.display_name)} · ${esc(pointsLabel(m.balance))}</option>`).join('')}
+            ${members.map((m) => html`<option value=${m.id}>${m.display_name} · ${pointsLabel(m.balance)}</option>`)}
           </select>
         </div>
-        <div class="segmented rw-bonus-kind" role="radiogroup" aria-label="${esc(t('rewards.bonusKindLabel'))}">
-          ${kinds.map(([id, key], i) => `<button class="segmented__item${i === 0 ? ' is-active' : ''}" type="button" role="radio"
-                  data-tab-id="${id}" aria-checked="${i === 0}" tabindex="${i === 0 ? '0' : '-1'}">${esc(t(key))}</button>`).join('')}
+        <div class="segmented rw-bonus-kind" role="radiogroup" aria-label="${t('rewards.bonusKindLabel')}">
+          ${kinds.map(([id, key], i) => html`<button class="segmented__item${i === 0 ? ' is-active' : ''}" type="button" role="radio"
+                  data-tab-id=${id} aria-checked="${i === 0}" tabindex="${i === 0 ? '0' : '-1'}">${t(key)}</button>`)}
         </div>
         <div class="form-group">
-          <label class="label" for="rw-bonus-points">${esc(t('rewards.bonusPoints'))}${REQUIRED_MARK}</label>
+          <label class="label" for="rw-bonus-points">${t('rewards.bonusPoints')}${foreign(REQUIRED_MARK)}</label>
           <input class="input" id="rw-bonus-points" type="number" inputmode="numeric" min="1" step="1" placeholder="10" required>
         </div>
         <div class="form-group">
-          <label class="label" for="rw-bonus-reason">${esc(t('rewards.reasonOptional'))}</label>
-          <input class="input" id="rw-bonus-reason" maxlength="200" placeholder="${esc(t('rewards.reasonPlaceholder'))}">
+          <label class="label" for="rw-bonus-reason">${t('rewards.reasonOptional')}</label>
+          <input class="input" id="rw-bonus-reason" maxlength="200" placeholder="${t('rewards.reasonPlaceholder')}">
         </div>
         <div id="rw-bonus-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary" id="rw-bonus-submit">${esc(t('rewards.bonusCredit'))}</button>
+          <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary" id="rw-bonus-submit">${t('rewards.bonusCredit')}</button>
         </div>
-      </form>`,
+      </form>`;
+  openModal({
+    staged: true, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
+    title: t('rewards.grantBonus'),
+    mount: dialogBody(body),
     onSave: (panel: HTMLElement) => {
       const form = panel.querySelector('#rw-bonus-form') as HTMLFormElement;
       const submit = panel.querySelector('#rw-bonus-submit') as HTMLButtonElement;

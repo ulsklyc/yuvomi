@@ -5,15 +5,16 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { openModal, closeModal, captureModalContext, isModalContextCurrent, confirmModal, refocusAfterRender } from '/components/modal.js';
+import { html } from 'lit-html';
+import { draw, fieldDefault } from '/utils/lit-draw.ts';
+import { openModal, closeModal, captureModalContext, beginModalOpen, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { offerUndo } from '/utils/ux.js';
 import { collapseRow } from '/utils/list-motion.js';
 import { isRedeemable } from '/utils/reward-goal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { isGone } from '/utils/friendly-error.js';
 import { state, rewardsHooks } from '../state.ts';
-import { rewardsErrorSentence, toast, isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, balanceOf, content, redeemVerb, enrolledMembers } from '../common.ts';
+import { rewardsErrorSentence, toast, isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, balanceOf, redeemVerb, enrolledMembers, dialogBody } from '../common.ts';
 import { isMoneyRequest } from '../money/format.ts';
 import type { ApiErrorLike, Redemption } from '../types.ts';
 
@@ -29,18 +30,18 @@ export async function openRedeemModal(memberId: number | null, presetItemId: num
   if (!affordable.length) { await confirmModal(t('rewards.emptyCatalogMember'), { confirmLabel: t('rewards.gotIt') }); return; }
 
   const memberSelect = (isAdmin() && members.length > 1)
-    ? `<div class="form-group">
-         <label class="label" for="rw-redeem-member">${esc(t('rewards.member'))}</label>
+    ? html`<div class="form-group">
+         <label class="label" for="rw-redeem-member">${t('rewards.member')}</label>
          <select class="input" id="rw-redeem-member">
-           ${members.map((m) => `<option value="${m.id}" ${m.id === defaultMember ? 'selected' : ''}>${esc(m.display_name)} · ${esc(pointsLabel(m.balance))}</option>`).join('')}
+           ${members.map((m) => html`<option value=${m.id} ?selected=${m.id === defaultMember}>${m.display_name} · ${pointsLabel(m.balance)}</option>`)}
          </select>
-       </div>` : `<input type="hidden" id="rw-redeem-member" value="${defaultMember ?? ''}">`;
+       </div>` : html`<input type="hidden" id="rw-redeem-member" ${fieldDefault(String(defaultMember ?? ''))}>`;
 
-  const rewardSelect = `
+  const rewardSelect = html`
     <div class="form-group">
-      <label class="label" for="rw-redeem-item">${esc(t('rewards.reward'))}</label>
+      <label class="label" for="rw-redeem-item">${t('rewards.reward')}</label>
       <select class="input" id="rw-redeem-item">
-        ${affordable.map((c) => `<option value="${c.id}" data-cost="${c.cost}" ${c.id === presetItemId ? 'selected' : ''}>${esc(c.icon ? `${c.icon} ` : '')}${esc(c.name)} - ${esc(pointsLabel(c.cost))}</option>`).join('')}
+        ${affordable.map((c) => html`<option value=${c.id} data-cost=${c.cost} ?selected=${c.id === presetItemId}>${c.icon ? `${c.icon} ` : ''}${c.name} - ${pointsLabel(c.cost)}</option>`)}
       </select>
     </div>`;
 
@@ -54,21 +55,21 @@ export async function openRedeemModal(memberId: number | null, presetItemId: num
     : null;
   openModal({
     title: titelPerson ? `${redeemVerb()} · ${titelPerson}` : redeemVerb(),
-    content: `
+    mount: dialogBody(html`
       <form id="rw-redeem-form" novalidate>
         ${memberSelect}
         ${rewardSelect}
         <div class="rw-redeem-summary" id="rw-redeem-summary"></div>
         <div class="form-group">
-          <label class="label" for="rw-redeem-note">${esc(t('rewards.noteOptional'))}</label>
-          <input class="input" id="rw-redeem-note" maxlength="500" placeholder="${esc(t('rewards.notePlaceholder'))}">
+          <label class="label" for="rw-redeem-note">${t('rewards.noteOptional')}</label>
+          <input class="input" id="rw-redeem-note" maxlength="500" placeholder="${t('rewards.notePlaceholder')}">
         </div>
         <div id="rw-redeem-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary" id="rw-redeem-submit">${esc(isAdmin() ? t('rewards.confirmRedeem') : t('rewards.requestAction'))}</button>
+          <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary" id="rw-redeem-submit">${isAdmin() ? t('rewards.confirmRedeem') : t('rewards.requestAction')}</button>
         </div>
-      </form>`,
+      </form>`),
     onSave: (panel: HTMLElement) => {
       const memberEl = panel.querySelector('#rw-redeem-member') as HTMLInputElement | HTMLSelectElement;
       const itemEl = panel.querySelector('#rw-redeem-item') as HTMLSelectElement;
@@ -82,11 +83,10 @@ export async function openRedeemModal(memberId: number | null, presetItemId: num
         const bal = balanceOf(mid);
         const after = bal - cost;
         const ok = after >= 0;
-        summary.replaceChildren();
-        summary.insertAdjacentHTML('beforeend', `
-          <div class="rw-redeem-summary__row"><span>${esc(t('rewards.balance'))}</span><strong>${fmtPoints(bal)}</strong></div>
-          <div class="rw-redeem-summary__row"><span>${esc(t('rewards.cost'))}</span><strong>−${fmtPoints(cost)}</strong></div>
-          <div class="rw-redeem-summary__row rw-redeem-summary__row--total ${ok ? '' : 'rw-redeem-summary__row--neg'}"><span>${esc(t('rewards.remaining'))}</span><strong>${fmtPoints(after)}</strong></div>`);
+        draw(summary, html`
+          <div class="rw-redeem-summary__row"><span>${t('rewards.balance')}</span><strong>${fmtPoints(bal)}</strong></div>
+          <div class="rw-redeem-summary__row"><span>${t('rewards.cost')}</span><strong>−${fmtPoints(cost)}</strong></div>
+          <div class="rw-redeem-summary__row rw-redeem-summary__row--total ${ok ? '' : 'rw-redeem-summary__row--neg'}"><span>${t('rewards.remaining')}</span><strong>${fmtPoints(after)}</strong></div>`);
         // DER KNOPF BLEIBT BEDIENBAR (DESIGN.md D4, Critique R24 S3
         // "primary-disabled"): ein gesperrter Primaerknopf sagt nicht, WAS
         // fehlt. Die rote Restzeile zeigt es schon, das Absenden sagt es.
@@ -141,7 +141,7 @@ export async function decideRedemption(id: number, action: string | undefined, b
   // steht wieder offen, das Guthaben wie vorher.
   const row = state.redemptions.find((r) => r.id === id) ?? null;
   if (btn) (btn as HTMLButtonElement).disabled = true;
-  const context = captureModalContext();
+  const wish = beginModalOpen();
   try {
     await api.patch(`/rewards/redemptions/${id}`, { action });
     offerUndo({
@@ -178,7 +178,7 @@ export async function decideRedemption(id: number, action: string | undefined, b
     // durch openModal und verdraengte sonst den Dialog, den der Nutzer
     // inzwischen geoeffnet hat, oder ginge auf der naechsten Seite auf. Dann
     // geht derselbe Satz als Toast hinaus.
-    if (isModalContextCurrent(context)) await confirmModal(meldung, { confirmLabel: t('rewards.gotIt') });
+    if (!wish.aborted) await confirmModal(meldung, { confirmLabel: t('rewards.gotIt') });
     else toast(meldung, 'danger');
     // Auch ohne Deckung neu laden: das Guthaben neben der Anfrage ist der
     // Stand von vor der Absage - also genau der, der sie nicht mehr erklaert.

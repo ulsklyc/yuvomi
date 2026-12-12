@@ -5,12 +5,14 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { rewardsHooks } from '../state.ts';
-import { rewardsErrorSentence, deleteUnlessGone, toast, readOnly, content } from '../common.ts';
+import { rewardsErrorSentence, deleteUnlessGone, toast, readOnly, dialogBody } from '../common.ts';
 import type { RewardInput, RewardItem } from '../types.ts';
 
 export function openRewardModal(item?: RewardItem | null) {
@@ -20,40 +22,40 @@ export function openRewardModal(item?: RewardItem | null) {
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('rewards.editReward') : t('rewards.addReward'),
     initialFocus: dialogInitialFocus(isEdit),
-    content: `
+    mount: dialogBody(html`
       <form id="rw-reward-form" novalidate>
         <div class="modal-grid modal-grid--2">
           <div class="form-group" style="flex:0 0 88px">
-            <label class="label" for="rw-reward-icon">${esc(t('rewards.iconLabel'))}</label>
-            <input class="input rw-emoji-input" id="rw-reward-icon" maxlength="4" value="${esc(item?.icon ?? '')}" placeholder="🎁">
+            <label class="label" for="rw-reward-icon">${t('rewards.iconLabel')}</label>
+            <input class="input rw-emoji-input" id="rw-reward-icon" maxlength="4" ${fieldDefault(item?.icon ?? '')} placeholder="🎁">
           </div>
           <div class="form-group">
-            <label class="label" for="rw-reward-name">${esc(t('rewards.nameLabel'))}${REQUIRED_MARK}</label>
-            <input class="input" id="rw-reward-name" required maxlength="120" value="${esc(item?.name ?? '')}" placeholder="${esc(t('rewards.namePlaceholder'))}">
+            <label class="label" for="rw-reward-name">${t('rewards.nameLabel')}${foreign(REQUIRED_MARK)}</label>
+            <input class="input" id="rw-reward-name" required maxlength="120" ${fieldDefault(item?.name ?? '')} placeholder="${t('rewards.namePlaceholder')}">
           </div>
         </div>
         <div class="form-group">
-          <label class="label" for="rw-reward-cost">${esc(t('rewards.costLabel'))}${REQUIRED_MARK}</label>
-          <input class="input" id="rw-reward-cost" type="number" inputmode="numeric" min="1" step="1" required value="${esc(item?.cost ?? '')}" placeholder="100">
+          <label class="label" for="rw-reward-cost">${t('rewards.costLabel')}${foreign(REQUIRED_MARK)}</label>
+          <input class="input" id="rw-reward-cost" type="number" inputmode="numeric" min="1" step="1" required ${fieldDefault(String(item?.cost ?? ''))} placeholder="100">
         </div>
         <div class="form-group">
-          <label class="label" for="rw-reward-quantity">${esc(t('rewards.quantityLabel'))}</label>
-          <input class="input" id="rw-reward-quantity" type="number" inputmode="numeric" min="1" step="1" value="${esc(item?.quantity ?? '')}">
-          <p class="rw-hint">${esc(t('rewards.quantityHint'))}</p>
+          <label class="label" for="rw-reward-quantity">${t('rewards.quantityLabel')}</label>
+          <input class="input" id="rw-reward-quantity" type="number" inputmode="numeric" min="1" step="1" ${fieldDefault(String(item?.quantity ?? ''))}>
+          <p class="rw-hint">${t('rewards.quantityHint')}</p>
         </div>
         <div class="form-group">
-          <label class="label" for="rw-reward-desc">${esc(t('rewards.descLabel'))}</label>
-          <textarea class="input" id="rw-reward-desc" rows="2" maxlength="500" placeholder="${esc(t('rewards.descPlaceholder'))}">${esc(item?.description ?? '')}</textarea>
+          <label class="label" for="rw-reward-desc">${t('rewards.descLabel')}</label>
+          <textarea class="input" id="rw-reward-desc" rows="2" maxlength="500" placeholder="${t('rewards.descPlaceholder')}" .defaultValue=${item?.description ?? ''}></textarea>
         </div>
-        ${isEdit ? `
-          ${formSwitchRowHtml({ label: t('rewards.activeLabel'), checked: item.is_active !== 0, attrs: { id: 'rw-reward-active' } })}` : ''}
+        ${isEdit ? html`
+          ${foreign(formSwitchRowHtml({ label: t('rewards.activeLabel'), checked: item.is_active !== 0, attrs: { id: 'rw-reward-active' } }))}` : nothing}
         <div id="rw-reward-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="rw-reward-delete">${esc(t('common.delete'))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary" id="rw-reward-submit">${isEdit ? esc(t('common.save')) : esc(t('common.add'))}</button>
+          ${isEdit ? html`<button type="button" class="btn btn--danger-outline" id="rw-reward-delete">${t('common.delete')}</button>` : nothing}
+          <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary" id="rw-reward-submit">${isEdit ? t('common.save') : t('common.add')}</button>
         </div>
-      </form>`,
+      </form>`),
     onSave: (panel: HTMLElement) => {
       panel.querySelector('#rw-reward-delete')?.addEventListener('click', async () => {
         // confirmOverModal statt confirmModal: „Abbrechen" gibt das Belohnungs-

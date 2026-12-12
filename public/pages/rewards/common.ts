@@ -3,17 +3,20 @@
  * Part of the rewards page; the entry and the order of the parts: rewards/index.ts.
  */
 
+import { showToast } from '/utils/toast-show.js';
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t, getNumberFormat } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { initials } from '/utils/initials.js';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
 import { emptyStateHTML } from '/utils/empty-state.js';
+import { draw, foreign, lazyImage } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { nextRewardGoal } from '/utils/reward-goal.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { state } from './state.ts';
-import type { ApiErrorLike, AvatarFields, RewardItem, RewardMember } from './types.ts';
+import type { ApiErrorLike, AvatarFields, EmptyStateAction, RewardItem, RewardMember } from './types.ts';
 
 function prefersReducedMotion() {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -57,8 +60,8 @@ export async function deleteUnlessGone(path: string, reason: string) {
 }
 
 /** Kurzer Status-Toast (nutzt das globale, per role="alert" angekündigte System). */
-export function toast(message: string, type = 'success') {
-  window.yuvomi?.showToast?.(message, type);
+export function toast(message: string, type: 'success' | 'danger' | 'default' | 'info' | 'warning' = 'success') {
+  showToast(message, type);
 }
 
 /** Zahl von→zu hochzählen; bei reduced-motion sofort setzen. */
@@ -158,11 +161,11 @@ export function pointsLabel(n: number | null | undefined) {
   return `${fmtPoints(n)} ${t('rewards.pointsUnit')}`;
 }
 
-export function avatar(member: AvatarFields | null | undefined, size = 40) {
+export function avatar(member: AvatarFields | null | undefined, size = 40): Markup {
   const dim = `width:${size}px;height:${size}px`;
   if (member?.avatar_data || member?.user_avatar) {
     const src = member.avatar_data || member.user_avatar;
-    return `<span class="rw-avatar" style="${dim}"><img src="${esc(src)}" alt="" loading="lazy"></span>`;
+    return html`<span class="rw-avatar" style="${dim}">${lazyImage(src!)}</span>`;
   }
   // Nutzerfarben kommen aus der DB und können beliebig hell sein: fest weißer
   // Text erreichte auf hellen Tönen nur 2.8:1 (gemessen: Orange #F97316).
@@ -175,7 +178,7 @@ export function avatar(member: AvatarFields | null | undefined, size = 40) {
   // Johnson, 25,00 €" lautet - ein Textknoten „EJ" waere Teil ihres sichtbaren
   // Etiketts, das der Name nicht enthaelt (WCAG 2.5.3). Wie das Bild daneben
   // (alt="") ist er fuer Hilfstechnik Dekor.
-  return `<span class="rw-avatar rw-avatar--initials" aria-hidden="true" data-initials="${esc(initials(name, '?'))}" style="${dim};--rw-avatar-bg:${esc(color)};color:${getReadableTextColor(color)}"></span>`;
+  return html`<span class="rw-avatar rw-avatar--initials" aria-hidden="true" data-initials="${initials(name, '?')}" style="${dim};--rw-avatar-bg:${color};color:${getReadableTextColor(color)}"></span>`;
 }
 
 /**
@@ -184,8 +187,13 @@ export function avatar(member: AvatarFields | null | undefined, size = 40) {
  * frei mitgegebenes HTML war die Luecke, durch die der CTA an der Reihenfolge
  * und am Tonwert des Renderers vorbeikam.
  */
-export function emptyState(icon: string, title: string, body: string, action: { label: string; icon: string; tone?: string; className?: string; attrs?: Record<string, string> } | null = null) {
-  return emptyStateHTML({ icon, title, description: body, action: action ?? undefined });
+export function emptyState(icon: string, title: string, body: string, action: EmptyStateAction | null = null) {
+  return foreign(emptyStateHTML({ icon, title, description: body, action: action ?? undefined }));
+}
+
+/** The body of a dialog drawn by lit (openModal `mount`): the markup is built before the dialog opens. */
+export function dialogBody(markup: Markup) {
+  return (body: HTMLElement) => draw(body, markup);
 }
 
 export function icons(scope: ParentNode) {

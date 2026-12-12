@@ -3,6 +3,7 @@
  * Part of the rewards page; the entry and the order of the parts: rewards/index.ts.
  */
 
+import { navigate } from '/shell/navigation.ts';
 import { state, rewardsState } from './state.ts';
 
 /* ZWEI REITER, DER VERLAUF IST EIN DRILL-DOWN (Critique R24, E8). "Punkte"
@@ -22,7 +23,7 @@ export const LEDGER = 'ledger';
  * der Wechsel zwischen beiden Adressen ist eine Soft-Navigation ueber
  * `update()`. Die Route steht in router.js (ROUTES), der Abschnitt der
  * Navigation bleibt `/rewards` (topLevelSection). */
-export const REWARDS_HISTORY_PATH = '/rewards/history';
+const REWARDS_HISTORY_PATH = '/rewards/history';
 
 export const REWARDS_PATH = '/rewards';
 
@@ -34,7 +35,7 @@ export function isHistoryPath(path: string | undefined) {
 export function openLedgerRoute() {
   if (state.tab === LEDGER) return;
   rewardsState._pushedFromPoints = true;
-  window.yuvomi?.navigate(REWARDS_HISTORY_PATH);
+  navigate(REWARDS_HISTORY_PATH);
 }
 
 /** Zurueck auf "Punkte": der Verlaufseintrag davor, sonst die Adresse der Seite. */
@@ -44,6 +45,6 @@ export function closeLedgerRoute() {
     rewardsState._pushedFromPoints = false;
     history.back();
   } else {
-    window.yuvomi?.navigate(REWARDS_PATH);
+    navigate(REWARDS_PATH);
   }
 }

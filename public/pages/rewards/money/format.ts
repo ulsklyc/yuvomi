@@ -5,7 +5,9 @@
 
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { html } from 'lit-html';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { fieldDefault, foreign, type Markup } from '/utils/lit-draw.ts';
 import { formatMoney, amountPlaceholder, amountInputProblem, amountToInput, currencyFractionDigits, toAmountDecimalString } from '/utils/money.js';
 import { amountProblemText } from '/utils/amount-field.js';
 import { state } from '../state.ts';
@@ -136,12 +138,12 @@ export function readMoneyAmount(input: HTMLInputElement, errEl: HTMLElement, ctx
   return toAmountDecimalString(input.value);
 }
 
-export function moneyAmountField(id: string, value = '', ctx: MoneyUnit | undefined = undefined) {
-  return `
+export function moneyAmountField(id: string, value = '', ctx: MoneyUnit | undefined = undefined): Markup {
+  return html`
         <div class="form-group">
-          <label class="label" for="${id}">${esc(t('rewards.money.amount'))} (${esc(moneyCurrencyCode(ctx))})${REQUIRED_MARK}</label>
+          <label class="label" for="${id}">${t('rewards.money.amount')} (${moneyCurrencyCode(ctx)})${foreign(REQUIRED_MARK)}</label>
           <input class="input" id="${id}" inputmode="decimal" autocomplete="off" required
-                 value="${esc(value)}" placeholder="${esc(amountPlaceholder(moneyCurrencyCode(ctx)))}">
+                 ${fieldDefault(value)} placeholder="${amountPlaceholder(moneyCurrencyCode(ctx))}">
         </div>`;
 }
 
@@ -172,18 +174,18 @@ function moneyRowLabel(kind: MoneyRowKind) {
   return t(kind === 'credit' ? 'rewards.money.ledgerCredit' : 'rewards.money.ledgerDebit');
 }
 
-export function moneyLedgerRowHtml(row: MoneyLedgerRow) {
+export function moneyLedgerRowHtml(row: MoneyLedgerRow): Markup {
   const kind = moneyRowKind(row);
   const positive = row.delta > 0;
   // Eine Gutschrift nach Plan nennt den Termin, fuer den sie gilt - nachgebucht
   // traegt sie sonst nur den Tag, an dem der Server wieder lief.
   const when = dateText(kind === 'allowance' ? row.allowance_date : row.created_at);
-  return `<li class="list-row rw-ledger-row rw-ledger-row--compact">
+  return html`<li class="list-row rw-ledger-row rw-ledger-row--compact">
       <span class="rw-ledger-row__icon rw-ledger-row__icon--${positive ? 'bonus' : 'redeem'}"><i data-lucide="${MONEY_LEDGER_ICON[kind]}" aria-hidden="true"></i></span>
       <div class="list-row__main">
-        <p class="list-row__name rw-ledger-row__reason">${esc(moneyRowLabel(kind))}</p>
-        <p class="list-row__meta rw-ledger-row__meta">${esc(when)}${row.reason ? ` · ${esc(row.reason)}` : ''}</p>
+        <p class="list-row__name rw-ledger-row__reason">${moneyRowLabel(kind)}</p>
+        <p class="list-row__meta rw-ledger-row__meta">${when}${row.reason ? ` · ${row.reason}` : ''}</p>
       </div>
-      <span class="rw-delta ${positive ? 'rw-delta--pos' : 'rw-delta--neg'}">${positive ? '+' : '−'}${esc(fmtMoney(Math.abs(row.delta), row))}</span>
+      <span class="rw-delta ${positive ? 'rw-delta--pos' : 'rw-delta--neg'}">${positive ? '+' : '−'}${fmtMoney(Math.abs(row.delta), row)}</span>
     </li>`;
 }

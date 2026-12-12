@@ -5,23 +5,24 @@
 
 import { api } from '/api.js';
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { formSwitchRowHtml } from '/settings/components.js';
-import { openModal, closeModal, captureModalContext, isModalContextCurrent, confirmModal, confirmOverModal, refocusAfterRender } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen, confirmModal, confirmOverModal, refocusAfterRender } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { rewardsHooks } from '../state.ts';
-import { rewardsErrorSentence, deleteUnlessGone, toast, isAdmin, readOnly, content } from '../common.ts';
+import { rewardsErrorSentence, deleteUnlessGone, toast, isAdmin, readOnly, dialogBody } from '../common.ts';
 import { minorToAmountInput, moneyAccount, readMoneyAmount, moneyAmountField } from './format.ts';
 import type { MoneyAccount } from '../types.ts';
 
 /** Wochentagsnamen in der Sprache der Oberflaeche, 1 = Montag bis 7 = Sonntag. */
-function weekdayOptions(selected: number) {
+function weekdayOptions(selected: number): Markup[] {
   const names = new Intl.DateTimeFormat(getLocale(), { weekday: 'long', timeZone: 'UTC' });
   // Der 1. Januar 2024 war ein Montag.
   return [1, 2, 3, 4, 5, 6, 7].map((day) => {
     const label = names.format(new Date(Date.UTC(2024, 0, day)));
-    return `<option value="${day}" ${day === selected ? 'selected' : ''}>${esc(label)}</option>`;
-  }).join('');
+    return html`<option value=${day} ?selected=${day === selected}>${label}</option>`;
+  });
 }
 
 /* DER PLAN: Betrag, Rhythmus und der Tag, den die Eltern waehlen. Ohne
@@ -42,36 +43,36 @@ export function openMoneyPlanModal(memberId: number) {
   const weekday = plan?.frequency === 'weekly' ? plan.anchor_day : 1;
   const monthDay = plan?.frequency === 'monthly' ? plan.anchor_day : 1;
   const days = Array.from({ length: 31 }, (_, i) => i + 1)
-    .map((day) => `<option value="${day}" ${day === monthDay ? 'selected' : ''}>${day}</option>`).join('');
+    .map((day) => html`<option value=${day} ?selected=${day === monthDay}>${day}</option>`);
   openModal({
     title: `${t('rewards.money.planTitle')} · ${account.display_name}`,
-    content: `
+    mount: dialogBody(html`
       <form id="rw-plan-form" novalidate>
         ${moneyAmountField('rw-money-amount', plan ? minorToAmountInput(plan.amount_minor, plan) : '', planCtx)}
         <div class="form-group">
-          <label class="label" for="rw-plan-frequency">${esc(t('rewards.money.frequency'))}</label>
+          <label class="label" for="rw-plan-frequency">${t('rewards.money.frequency')}</label>
           <select class="input" id="rw-plan-frequency">
-            <option value="weekly" ${frequency === 'weekly' ? 'selected' : ''}>${esc(t('rewards.money.weekly'))}</option>
-            <option value="monthly" ${frequency === 'monthly' ? 'selected' : ''}>${esc(t('rewards.money.monthly'))}</option>
+            <option value="weekly" ?selected=${frequency === 'weekly'}>${t('rewards.money.weekly')}</option>
+            <option value="monthly" ?selected=${frequency === 'monthly'}>${t('rewards.money.monthly')}</option>
           </select>
         </div>
         <div class="form-group" id="rw-plan-weekday-group">
-          <label class="label" for="rw-plan-weekday">${esc(t('rewards.money.weekday'))}</label>
+          <label class="label" for="rw-plan-weekday">${t('rewards.money.weekday')}</label>
           <select class="input" id="rw-plan-weekday">${weekdayOptions(weekday)}</select>
         </div>
         <div class="form-group" id="rw-plan-monthday-group">
-          <label class="label" for="rw-plan-monthday">${esc(t('rewards.money.dayOfMonth'))}</label>
+          <label class="label" for="rw-plan-monthday">${t('rewards.money.dayOfMonth')}</label>
           <select class="input" id="rw-plan-monthday">${days}</select>
-          <p class="rw-hint">${esc(t('rewards.money.dayOfMonthHint'))}</p>
+          <p class="rw-hint">${t('rewards.money.dayOfMonthHint')}</p>
         </div>
-        ${formSwitchRowHtml({ label: t('rewards.money.pausePlan'), checked: Boolean(plan?.paused), attrs: { id: 'rw-plan-paused' } })}
+        ${foreign(formSwitchRowHtml({ label: t('rewards.money.pausePlan'), checked: Boolean(plan?.paused), attrs: { id: 'rw-plan-paused' } }))}
         <div id="rw-money-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          ${plan ? `<button type="button" class="btn btn--danger-outline" id="rw-plan-remove">${esc(t('rewards.money.removePlan'))}</button>` : ''}
-          <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary" id="rw-money-submit">${esc(t('common.save'))}</button>
+          ${plan ? html`<button type="button" class="btn btn--danger-outline" id="rw-plan-remove">${t('rewards.money.removePlan')}</button>` : nothing}
+          <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary" id="rw-money-submit">${t('common.save')}</button>
         </div>
-      </form>`,
+      </form>`),
     onSave: (panel: HTMLElement) => {
       const errEl = panel.querySelector('#rw-money-error') as HTMLElement;
       const submit = panel.querySelector('#rw-money-submit') as HTMLButtonElement;
@@ -127,13 +128,13 @@ export function openMoneyPlanModal(memberId: number) {
  * Meldung kommt als Dialog wie bei den Nachbarn, und die Liste wird in beiden
  * Faellen neu geladen: sie zeigt, was jetzt gilt. */
 export async function removeMoneyPlan(account: MoneyAccount) {
-  const context = captureModalContext();
+  const wish = beginModalOpen();
   try {
     await deleteUnlessGone(`/rewards/money/plans/${account.id}`, 'rewards_money_plan_not_found');
     toast(t('rewards.toastSaved'), 'default');
   } catch (err) {
     // Als Dialog nur im Kontext von vor der Anfrage, sonst als Toast (#2134).
-    if (isModalContextCurrent(context)) await confirmModal(rewardsErrorSentence(err), { confirmLabel: t('rewards.gotIt') });
+    if (!wish.aborted) await confirmModal(rewardsErrorSentence(err), { confirmLabel: t('rewards.gotIt') });
     else toast(rewardsErrorSentence(err), 'danger');
   }
   await rewardsHooks.refreshActiveTab();

@@ -5,11 +5,11 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { openModal, closeModal, captureModalContext, isModalContextCurrent, confirmModal, refocusAfterRender } from '/components/modal.js';
+import { html } from 'lit-html';
+import { openModal, closeModal, captureModalContext, beginModalOpen, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { rewardsHooks } from '../state.ts';
-import { rewardsErrorSentence, deleteUnlessGone, toast, isAdmin, readOnly, content } from '../common.ts';
+import { rewardsErrorSentence, deleteUnlessGone, toast, isAdmin, readOnly, dialogBody } from '../common.ts';
 import { moneyCandidates } from './format.ts';
 import type { MoneyAccount } from '../types.ts';
 
@@ -24,20 +24,20 @@ export function openMoneyAccountModal() {
   if (!candidates.length) return;
   openModal({
     title: t('rewards.money.setUp'),
-    content: `
+    mount: dialogBody(html`
       <form id="rw-account-form" novalidate>
         <div class="form-group">
-          <label class="label" for="rw-account-member">${esc(t('rewards.member'))}</label>
+          <label class="label" for="rw-account-member">${t('rewards.member')}</label>
           <select class="input" id="rw-account-member">
-            ${candidates.map((m) => `<option value="${m.id}">${esc(m.display_name)}</option>`).join('')}
+            ${candidates.map((m) => html`<option value=${m.id}>${m.display_name}</option>`)}
           </select>
         </div>
         <div id="rw-money-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary" id="rw-money-submit">${esc(t('rewards.money.openAccount'))}</button>
+          <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary" id="rw-money-submit">${t('rewards.money.openAccount')}</button>
         </div>
-      </form>`,
+      </form>`),
     onSave: (panel: HTMLElement) => {
       const errEl = panel.querySelector('#rw-money-error') as HTMLElement;
       const submit = panel.querySelector('#rw-money-submit') as HTMLButtonElement;
@@ -69,13 +69,13 @@ export async function closeMoneyAccount(account: MoneyAccount | null) {
   const ok = await confirmModal(t('rewards.money.confirmCloseAccount', { name: account.display_name }),
     { confirmLabel: t('rewards.money.closeAccount'), detail: t('rewards.money.closeAccountDetail') });
   if (!ok) return;
-  const context = captureModalContext();
+  const wish = beginModalOpen();
   try {
     await deleteUnlessGone(`/rewards/money/accounts/${account.id}`, 'rewards_money_account_not_found');
     toast(t('rewards.toastSaved'), 'default');
   } catch (err) {
     // Als Dialog nur im Kontext von vor der Anfrage, sonst als Toast (#2134).
-    if (isModalContextCurrent(context)) await confirmModal(rewardsErrorSentence(err), { confirmLabel: t('rewards.gotIt') });
+    if (!wish.aborted) await confirmModal(rewardsErrorSentence(err), { confirmLabel: t('rewards.gotIt') });
     else toast(rewardsErrorSentence(err), 'danger');
   }
   await rewardsHooks.refreshActiveTab();

@@ -4,7 +4,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign, type Markup } from '/utils/lit-draw.ts';
 import { createPageFab, setPageFabAction } from '/utils/fab.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
@@ -25,13 +26,13 @@ import { renderOverview } from './views/overview.ts';
 // TEXT-REITER OHNE ICON (Critique 2026-10-16, D3): bis zu sieben Bereiche
 // sind Text-Reiter wie im Budget. Die Belohnungen trugen als einziges Modul
 // Pokal, Geschenk und Uhr davor - dieselbe Leiste in zweiter Form.
-export function tabButton(tab: string, label: string) {
+export function tabButton(tab: string, label: string): Markup {
   const on = state.tab === tab || (tab === 'overview' && state.tab === LEDGER);
-  return `
+  return html`
     <button class="rw-tab sub-tab${on ? ' sub-tab--active' : ''}" type="button" role="tab"
-            data-tab-id="${esc(tab)}" aria-controls="rewards-content"
-            aria-selected="${on ? 'true' : 'false'}"${on ? ' aria-current="page"' : ''} tabindex="${on ? '0' : '-1'}">
-      <span class="sub-tab__label">${esc(label)}</span>
+            data-tab-id=${tab} aria-controls="rewards-content"
+            aria-selected="${on ? 'true' : 'false'}" aria-current=${on ? 'page' : nothing} tabindex="${on ? '0' : '-1'}">
+      <span class="sub-tab__label">${label}</span>
     </button>`;
 }
 
@@ -61,13 +62,12 @@ function updateRewardsFab() {
 }
 
 export function renderShell(container: HTMLElement) {
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', `
+  draw(container, html`
     <div class="rewards-page app-page app-page--dashboard app-page--columns" data-composition="dashboard">
       <header class="page-toolbar page-toolbar--narrow page-toolbar--tabs-title rewards-toolbar">
-        <h1 class="page-toolbar__title" id="rewards-title">${esc(t('rewards.title'))}</h1>
+        <h1 class="page-toolbar__title" id="rewards-title">${t('rewards.title')}</h1>
         <div class="page-toolbar__actions"></div>
-        <nav class="rewards-tabs page-toolbar__bar" role="tablist" aria-label="${esc(t('rewards.title'))}">
+        <nav class="rewards-tabs page-toolbar__bar" role="tablist" aria-label="${t('rewards.title')}">
           ${tabButton('overview', t('rewards.tabPoints'))}
           ${tabButton('catalog', t('rewards.tabCatalog'))}
         </nav>
@@ -144,8 +144,7 @@ export async function renderCurrentTab(container: HTMLElement, { direction = nul
   const seq = ++renderSeq;
   const first = !filledHosts.has(el);
   if (first) {
-    el.replaceChildren();
-    el.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 3 }));
+    draw(el, html`${foreign(renderSkeletonList({ rows: 3 }))}`);
   }
   const tab = state.tab;
   try {

@@ -5,11 +5,11 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
 import { openModal, closeModal, captureModalContext, refocusAfterRender } from '/components/modal.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { rewardsHooks } from '../state.ts';
-import { rewardsErrorSentence, toast, readOnly, content } from '../common.ts';
+import { rewardsErrorSentence, toast, readOnly, dialogBody } from '../common.ts';
 import { fmtMoney, moneyAccount, readMoneyAmount, moneyAmountField, decimalToMinor } from './format.ts';
 
 /* ABHEBEN ODER EINZAHLEN: EINE ANFRAGE, KEINE BUCHUNG. Sie geht ueber
@@ -23,23 +23,23 @@ export function openMoneyRequestModal(kind: 'withdrawal' | 'deposit', memberId: 
   const withdrawal = kind === 'withdrawal';
   openModal({
     title: t(withdrawal ? 'rewards.money.withdraw' : 'rewards.money.deposit'),
-    content: `
+    mount: dialogBody(html`
       <form id="rw-money-request-form" novalidate>
         <div class="rw-redeem-summary">
-          <div class="rw-redeem-summary__row"><span>${esc(t('rewards.money.title'))}</span><strong>${esc(fmtMoney(account.balance_minor, account))}</strong></div>
+          <div class="rw-redeem-summary__row"><span>${t('rewards.money.title')}</span><strong>${fmtMoney(account.balance_minor, account)}</strong></div>
         </div>
         ${moneyAmountField('rw-money-amount', '', account)}
         <div class="form-group">
-          <label class="label" for="rw-money-note">${esc(t('rewards.noteOptional'))}</label>
+          <label class="label" for="rw-money-note">${t('rewards.noteOptional')}</label>
           <input class="input" id="rw-money-note" maxlength="500">
         </div>
-        <p class="rw-hint">${esc(t('rewards.money.requestHint'))}</p>
+        <p class="rw-hint">${t('rewards.money.requestHint')}</p>
         <div id="rw-money-error" class="form-error" role="alert" hidden></div>
         <div class="modal-panel__footer modal-panel__footer--plain">
-          <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-          <button type="submit" class="btn btn--primary" id="rw-money-submit">${esc(t('rewards.requestAction'))}</button>
+          <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+          <button type="submit" class="btn btn--primary" id="rw-money-submit">${t('rewards.requestAction')}</button>
         </div>
-      </form>`,
+      </form>`),
     onSave: (panel: HTMLElement) => {
       const errEl = panel.querySelector('#rw-money-error') as HTMLElement;
       const submit = panel.querySelector('#rw-money-submit') as HTMLButtonElement;

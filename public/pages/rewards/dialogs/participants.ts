@@ -5,17 +5,17 @@
 
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
-import { openModal, closeModal, captureOpenContext, isModalContextCurrent, confirmModal, refocusAfterRender } from '/components/modal.js';
+import { html } from 'lit-html';
+import { openModal, closeModal, beginModalOpen, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { rewardsHooks } from '../state.ts';
-import { rewardsErrorSentence, readOnly, avatar, content } from '../common.ts';
+import { rewardsErrorSentence, readOnly, avatar, dialogBody } from '../common.ts';
 import type { RewardParticipant } from '../types.ts';
 
 export async function openParticipantsModal() {
   if (readOnly()) return;
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   let members: RewardParticipant[] = [];
   try {
     const res = await api.get('/rewards/participants');
@@ -23,33 +23,33 @@ export async function openParticipantsModal() {
   } catch (err) {
     // Der Ladefehler gehoert zu einem Dialog, der dann ohnehin nicht mehr
     // aufginge: ist der Nutzer weiter, entfaellt er (#2134).
-    if (isModalContextCurrent(context)) await confirmModal(rewardsErrorSentence(err, 'rewards.loadError'), { confirmLabel: t('rewards.gotIt') });
+    if (!wish.aborted) await confirmModal(rewardsErrorSentence(err, 'rewards.loadError'), { confirmLabel: t('rewards.gotIt') });
     return;
   }
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   openModal({
     title: t('rewards.manageParticipants'),
     // Ein ANSICHTSBLATT: jeder Haken speichert sofort (PUT je Person), es gibt
     // nichts zu verwerfen. Seit der Verwerfen-Schutz Haken mitliest (#1775),
     // fragte das Schliessen sonst nach einem Verlust, den es nicht gibt.
     dirtyGuard: false,
-    content: `
-      <p class="rw-modal-intro">${esc(t('rewards.participantsIntro'))}</p>
+    mount: dialogBody(html`
+      <p class="rw-modal-intro">${t('rewards.participantsIntro')}</p>
       <ul class="rw-participant-list">
-        ${members.map((m) => `
+        ${members.map((m) => html`
           <li class="rw-participant">
             ${avatar(m, 36)}
-            <span class="rw-participant__name">${esc(m.display_name)}</span>
+            <span class="rw-participant__name">${m.display_name}</span>
             <label class="toggle rw-participant__switch">
-              <input type="checkbox" role="switch" data-participant="${m.id}" aria-label="${esc(m.display_name)}" ${m.enabled ? 'checked' : ''}>
+              <input type="checkbox" role="switch" data-participant=${m.id} aria-label="${m.display_name}" ?checked=${!!m.enabled}>
               <span class="toggle__track" aria-hidden="true"></span>
             </label>
-          </li>`).join('')}
+          </li>`)}
       </ul>
       <div id="rw-participants-error" class="form-error" role="alert" hidden></div>
       <div class="modal-panel__footer modal-panel__footer--plain">
-        <button type="button" class="btn btn--primary" id="rw-participants-done">${esc(t('rewards.done'))}</button>
-      </div>`,
+        <button type="button" class="btn btn--primary" id="rw-participants-done">${t('rewards.done')}</button>
+      </div>`),
     onSave: (panel: HTMLElement) => {
       panel.querySelectorAll<HTMLInputElement>('[data-participant]').forEach((cb) => {
         cb.addEventListener('change', async () => {

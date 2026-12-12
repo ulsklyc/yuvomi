@@ -6,10 +6,10 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
-import { openModal, closeModal, captureOpenContext, isModalContextCurrent } from '/components/modal.js';
+import { html, nothing } from 'lit-html';
+import { openModal, closeModal, beginModalOpen } from '/components/modal.js';
 import { state } from '../state.ts';
-import { isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, avatar, icons, balances, content, nextRewardHint, redeemVerb } from '../common.ts';
+import { isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, avatar, icons, balances, nextRewardHint, redeemVerb, dialogBody } from '../common.ts';
 import { LEDGER_ICON, ledgerReason, decayBaseHtml, decayNoteHtml } from '../views/ledger.ts';
 import { openRedeemModal } from './redeem.ts';
 import type { LedgerRow } from '../types.ts';
@@ -19,40 +19,40 @@ export async function openMemberDetail(memberId: number) {
   if (!member) return;
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   let ledger: LedgerRow[] = [];
   try {
     const res = await api.get(`/rewards/ledger?user_id=${memberId}&limit=12`);
     ledger = res.data || [];
   } catch { /* Historie optional */ }
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
   const hint = nextRewardHint(member.balance);
   const rows = ledger.length ? ledger.map((row) => {
     const positive = row.delta > 0;
-    return `<li class="list-row rw-ledger-row rw-ledger-row--compact">
-      <span class="rw-ledger-row__icon rw-ledger-row__icon--${esc(row.type)}"><i data-lucide="${LEDGER_ICON[row.type] || 'circle'}" aria-hidden="true"></i></span>
-      <div class="list-row__main"><p class="list-row__name rw-ledger-row__reason">${esc(ledgerReason(row))}</p><p class="list-row__meta rw-ledger-row__meta">${esc(dateText(row.created_at))}${decayNoteHtml(row)}</p></div>
+    return html`<li class="list-row rw-ledger-row rw-ledger-row--compact">
+      <span class="rw-ledger-row__icon rw-ledger-row__icon--${row.type}"><i data-lucide="${LEDGER_ICON[row.type] || 'circle'}" aria-hidden="true"></i></span>
+      <div class="list-row__main"><p class="list-row__name rw-ledger-row__reason">${ledgerReason(row)}</p><p class="list-row__meta rw-ledger-row__meta">${dateText(row.created_at)}${decayNoteHtml(row)}</p></div>
       <span class="rw-delta ${positive ? 'rw-delta--pos' : 'rw-delta--neg'}">${decayBaseHtml(row)}${positive ? '+' : '−'}${fmtPoints(Math.abs(row.delta))}</span>
     </li>`;
-  }).join('') : `<li class="list-row rw-ledger-row rw-ledger-row--compact"><p class="list-row__meta rw-ledger-row__meta">${esc(t('rewards.emptyLedgerBody'))}</p></li>`;
+  }) : html`<li class="list-row rw-ledger-row rw-ledger-row--compact"><p class="list-row__meta rw-ledger-row__meta">${t('rewards.emptyLedgerBody')}</p></li>`;
   const canRedeem = actingAsDisplay()
     ? displayMayRedeemFor(member.id)
     : (!readOnly() && (isAdmin() || member.id === state.overview?.me));
   openModal({
     title: member.display_name,
-    content: `
+    mount: dialogBody(html`
       <div class="rw-detail-head">
         ${avatar(member, 52)}
         <div>
-          <p class="rw-detail-points"><strong>${fmtPoints(member.balance)}</strong> ${esc(t('rewards.pointsUnit'))}</p>
-          ${hint ? `<p class="rw-detail-hint">${esc(hint.label)}</p>` : ''}
+          <p class="rw-detail-points"><strong>${fmtPoints(member.balance)}</strong> ${t('rewards.pointsUnit')}</p>
+          ${hint ? html`<p class="rw-detail-hint">${hint.label}</p>` : nothing}
         </div>
       </div>
       <ul class="rw-ledger rw-ledger--compact row-divided">${rows}</ul>
-      ${canRedeem ? `<div class="modal-panel__footer modal-panel__footer--plain">
-        <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.close'))}</button>
-        <button type="button" class="btn btn--primary" id="rw-detail-redeem"><i data-lucide="gift" aria-hidden="true"></i>${esc(redeemVerb())}</button>
-      </div>` : ''}`,
+      ${canRedeem ? html`<div class="modal-panel__footer modal-panel__footer--plain">
+        <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.close')}</button>
+        <button type="button" class="btn btn--primary" id="rw-detail-redeem"><i data-lucide="gift" aria-hidden="true"></i>${redeemVerb()}</button>
+      </div>` : nothing}`),
     onSave: (panel: HTMLElement) => {
       icons(panel);
       (panel.querySelector('#rw-detail-redeem') as HTMLButtonElement | null)?.addEventListener('click', async () => {

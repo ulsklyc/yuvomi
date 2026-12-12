@@ -56,6 +56,25 @@ export interface RewardItem {
   remaining: number | null;
 }
 
+/** The call to action of an empty state (utils/empty-state.js): the hook is `className`, `attrs` or the caller's own wiring. */
+export interface EmptyStateAction {
+  label: string;
+  icon: string;
+  tone?: string;
+  className?: string;
+  attrs?: Record<string, string>;
+}
+
+/** The body the reward dialog sends to POST/PATCH /rewards/catalog; `is_active` only when editing. */
+export interface RewardInput {
+  name: string;
+  cost: number;
+  quantity: number | null;
+  icon: string | null;
+  description: string | null;
+  is_active?: boolean;
+}
+
 /** A points entry of GET /rewards/ledger. `reason` and `task_id` are null where the caller may not see them. */
 export interface LedgerRow extends AvatarFields {
   id: number;
@@ -149,7 +168,7 @@ export interface MoneyCandidate {
 }
 
 /** GET /rewards/money: the accounts the caller may see, the household currency and the candidates. */
-export interface MoneyState extends MoneyUnit {
+interface MoneyState extends MoneyUnit {
   currency: string;
   minor_unit: number;
   accounts: MoneyAccount[];
@@ -157,7 +176,7 @@ export interface MoneyState extends MoneyUnit {
 }
 
 /** GET /rewards/overview: the standings, the catalogue, the open requests and the setup counts. */
-export interface RewardsOverview {
+interface RewardsOverview {
   balances: RewardMember[];
   catalog: RewardItem[];
   pendingCount: number;
@@ -168,7 +187,7 @@ export interface RewardsOverview {
 }
 
 /** A person a paired display may redeem for (GET /displays/people). */
-export interface DisplayPerson extends AvatarFields {
+interface DisplayPerson extends AvatarFields {
   id: number;
   display_name: string;
   can_redeem: boolean;

@@ -3,8 +3,10 @@
  * Part of the rewards page; the entry and the order of the parts: rewards/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.js';
 import { state } from '../state.ts';
 import { isAdmin, actingAsDisplay, readOnly, fmtPoints, pointsLabel, emptyState, icons, balances, redeemVerb } from '../common.ts';
@@ -21,7 +23,7 @@ function affordabilityFor(cost: number): { canRedeem: boolean; short: number | n
   return { canRedeem: enrolledMe.balance >= cost, short: Math.max(0, cost - enrolledMe.balance) };
 }
 
-export function renderRewardCard(item: RewardItem) {
+export function renderRewardCard(item: RewardItem): Markup {
   const inactive = item.is_active === 0;
   const aff = affordabilityFor(item.cost);
   // AM TABLETT TRAEGT DER KATALOG KEINEN EINLOESE-KNOPF. Er ruft die Auswahl
@@ -39,22 +41,22 @@ export function renderRewardCard(item: RewardItem) {
   const canRedeemBtn = !actingAsDisplay() && !readOnly()
     && !inactive && !soldOut && (isAdmin() || aff.canRedeem !== false) && (isAdmin() || balances().some((b) => b.id === state.overview?.me));
   const shortHint = !isAdmin() && aff.short != null && aff.short > 0
-    ? `<span class="rw-reward-card__short">${esc(t('rewards.pointsShort', { points: fmtPoints(aff.short) }))}</span>` : '';
+    ? html`<span class="rw-reward-card__short">${t('rewards.pointsShort', { points: fmtPoints(aff.short) })}</span>` : nothing;
   const unitsLine = item.remaining! > 0
-    ? `<p class="rw-reward-card__units">${esc(t('rewards.unitsLeft', { n: fmtPoints(item.remaining) }))}</p>` : '';
-  return `
+    ? html`<p class="rw-reward-card__units">${t('rewards.unitsLeft', { n: fmtPoints(item.remaining) })}</p>` : nothing;
+  return html`
     <article class="rw-reward-card${inactive ? ' rw-reward-card--inactive' : ''}">
-      <div class="rw-reward-card__icon" aria-hidden="true">${item.icon ? esc(item.icon) : '<i data-lucide=\"gift\"></i>'}</div>
+      <div class="rw-reward-card__icon" aria-hidden="true">${item.icon ? item.icon : html`<i data-lucide="gift"></i>`}</div>
       <div class="rw-reward-card__body">
-        <p class="rw-reward-card__name">${esc(item.name)}${inactive ? ` <span class="rw-tag">${esc(t('rewards.inactive'))}</span>` : ''}${soldOut ? ` <span class="rw-tag">${esc(t('rewards.soldOut'))}</span>` : ''}</p>
-        ${item.description ? `<p class="rw-reward-card__desc">${esc(item.description)}</p>` : ''}
+        <p class="rw-reward-card__name">${item.name}${inactive ? html` <span class="rw-tag">${t('rewards.inactive')}</span>` : nothing}${soldOut ? html` <span class="rw-tag">${t('rewards.soldOut')}</span>` : nothing}</p>
+        ${item.description ? html`<p class="rw-reward-card__desc">${item.description}</p>` : nothing}
         ${unitsLine}
       </div>
       <div class="rw-reward-card__foot">
-        <span class="rw-cost"><i data-lucide="coins" class="icon-md" aria-hidden="true"></i>${esc(pointsLabel(item.cost))}</span>
+        <span class="rw-cost"><i data-lucide="coins" class="icon-md" aria-hidden="true"></i>${pointsLabel(item.cost)}</span>
         <div class="rw-reward-card__actions">
-          ${isAdmin() && !readOnly() ? rowActionHtml({ icon: 'pencil', label: t('common.editNamed', { name: item.name }), attrs: { 'data-edit': item.id } }) : ''}
-          ${canRedeemBtn ? `<button class="btn btn--secondary btn--sm" type="button" data-redeem-item="${item.id}"><i data-lucide="gift" class="icon-md" aria-hidden="true"></i>${esc(redeemVerb())}</button>` : shortHint}
+          ${isAdmin() && !readOnly() ? foreign(rowActionHtml({ icon: 'pencil', label: t('common.editNamed', { name: item.name }), attrs: { 'data-edit': item.id } })) : nothing}
+          ${canRedeemBtn ? html`<button class="btn btn--secondary btn--sm" type="button" data-redeem-item=${item.id}><i data-lucide="gift" class="icon-md" aria-hidden="true"></i>${redeemVerb()}</button>` : shortHint}
         </div>
       </div>
     </article>`;
@@ -67,23 +69,23 @@ export function renderCatalog(el: HTMLElement) {
   // die Ueberschrift haelt die Gliederung, sie steht nicht da (`.sr-only`,
   // test-typography.js). Bis R16 trug sie ein Icon vor dem Wort - genau das
   // machte den Guard blind, und am Desktop stand der Titel sichtbar da.
-  const header = isAdmin() ? `
-      <h2 class="sr-only">${esc(t('rewards.tabCatalog'))}</h2>` : '';
+  const header = isAdmin() ? html`
+      <h2 class="sr-only">${t('rewards.tabCatalog')}</h2>` : nothing;
   if (!items.length) {
     const action = isAdmin() && !readOnly()
       // Sekundaer: der FAB "Praemie" steht daneben (Kanon D5, R23 D14).
       ? { label: t('rewards.addReward'), icon: 'plus', tone: 'secondary', className: 'rw-add-reward' }
       : null;
-    el.insertAdjacentHTML('beforeend',
-      `<div class="rewards-content__inner">${emptyState('gift', t('rewards.emptyCatalogTitle'), isAdmin() ? t('rewards.emptyCatalogAdmin') : t('rewards.emptyCatalogMember'), action)}</div>`);
+    draw(el,
+      html`<div class="rewards-content__inner">${emptyState('gift', t('rewards.emptyCatalogTitle'), isAdmin() ? t('rewards.emptyCatalogAdmin') : t('rewards.emptyCatalogMember'), action)}</div>`, 'beforeend');
   } else {
-    el.insertAdjacentHTML('beforeend', `
+    draw(el, html`
       <div class="rewards-content__inner">
         <section class="rw-section rw-section--wide">
           ${header}
-          <div class="rw-reward-grid">${items.map(renderRewardCard).join('')}</div>
+          <div class="rw-reward-grid">${items.map(renderRewardCard)}</div>
         </section>
-      </div>`);
+      </div>`, 'beforeend');
   }
   el.querySelector('.rw-add-reward')?.addEventListener('click', () => openRewardModal(null));
   el.querySelectorAll<HTMLElement>('[data-edit]').forEach((b) => b.addEventListener('click', () => {
@@ -95,6 +97,3 @@ export function renderCatalog(el: HTMLElement) {
   icons(el);
 }
 
-// --------------------------------------------------------
-// Tab: Verlauf
-// --------------------------------------------------------

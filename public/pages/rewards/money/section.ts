@@ -4,7 +4,8 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { foreign, type Markup } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { state } from '../state.ts';
 import { isAdmin, readOnly, avatar } from '../common.ts';
@@ -16,23 +17,23 @@ import { openMoneyAccountModal, closeMoneyAccount } from './account.ts';
 import { openMoneyDetail } from './detail.ts';
 import type { MoneyAccount } from '../types.ts';
 
-export function renderMoneyRow(account: MoneyAccount) {
+export function renderMoneyRow(account: MoneyAccount): Markup {
   const mine = account.id === state.overview?.me;
   const manage = isAdmin() && !readOnly();
   // Eltern buchen direkt und pflegen den Plan; das Kind stellt Anfragen. Wer
   // beides waere (ein Elternteil mit eigenem Konto), bucht.
   // EIN EHEMALIGES KONTO (deaktiviert, mit Restguthaben) wird nur noch
   // ausgezahlt: eine Handlung, kein Plan. Der Server schickt es nur Eltern.
-  const actions = manage && account.former ? `
+  const actions = manage && account.former ? html`
         <div class="rw-standing__actions">
-          <button class="btn btn--secondary btn--sm" type="button" data-money-book="${account.id}">
-            <i data-lucide="banknote" aria-hidden="true"></i>${esc(t('rewards.money.debit'))}
+          <button class="btn btn--secondary btn--sm" type="button" data-money-book=${account.id}>
+            <i data-lucide="banknote" aria-hidden="true"></i>${t('rewards.money.debit')}
           </button>
         </div>`
-    : manage ? `
+    : manage ? html`
         <div class="rw-standing__actions">
-          <button class="btn btn--secondary btn--sm" type="button" data-money-book="${account.id}">
-            <i data-lucide="banknote" aria-hidden="true"></i>${esc(t('rewards.money.book'))}
+          <button class="btn btn--secondary btn--sm" type="button" data-money-book=${account.id}>
+            <i data-lucide="banknote" aria-hidden="true"></i>${t('rewards.money.book')}
           </button>
           ${/* PLAN UND SCHLIESSEN IM MEHR-KNOPF (R21, D10 Zeilen-Endzone:
                 EINE sichtbare Handlung, dahinter der Mehr-Knopf). Hier standen
@@ -40,8 +41,8 @@ export function renderMoneyRow(account: MoneyAccount) {
                 drei Knoepfe, zwei davon ohne Wort. Die Eintraege tragen dieselben
                 Haken wie die Knoepfe vorher (wireMoney). Schliessen nur, wo der
                 Server sagt, dass nichts mehr daran haengt (kein Plan, Saldo
-                null, nichts offen) - sonst wiese er es ab. */ ''}
-          ${rowMenuHtml({
+                null, nichts offen) - sonst wiese er es ab. */ nothing}
+          ${foreign(rowMenuHtml({
             id: `rw-money-menu-${account.id}`,
             label: t('common.moreActionsNamed', { name: account.display_name }),
             items: [
@@ -50,61 +51,61 @@ export function renderMoneyRow(account: MoneyAccount) {
                 ? { action: 'money-close', icon: 'x', label: t('rewards.money.closeAccount'), danger: true, attrs: { 'data-money-close': account.id } }
                 : null,
             ],
-          })}
+          }))}
         </div>`
-    : (mine && !account.former && !readOnly()) ? `
+    : (mine && !account.former && !readOnly()) ? html`
         <div class="rw-standing__actions">
-          <button class="btn btn--secondary btn--sm" type="button" data-money-request="withdrawal" data-member="${account.id}"
-                  ${account.balance_minor > 0 ? '' : 'disabled'}>
-            <i data-lucide="arrow-up-from-line" aria-hidden="true"></i>${esc(t('rewards.money.withdraw'))}
+          <button class="btn btn--secondary btn--sm" type="button" data-money-request="withdrawal" data-member=${account.id}
+                  ?disabled=${!(account.balance_minor > 0)}>
+            <i data-lucide="arrow-up-from-line" aria-hidden="true"></i>${t('rewards.money.withdraw')}
           </button>
           ${/* Einzahlen ist die seltenere Anfrage: Eintrag im Mehr-Knopf
-                (R21, D10), Abheben bleibt die eine sichtbare Handlung. */ ''}
-          ${rowMenuHtml({
+                (R21, D10), Abheben bleibt die eine sichtbare Handlung. */ nothing}
+          ${foreign(rowMenuHtml({
             id: `rw-money-menu-${account.id}`,
             label: t('common.moreActionsNamed', { name: account.display_name }),
             items: [
               { action: 'money-deposit', icon: 'arrow-down-to-line', label: t('rewards.money.deposit'), attrs: { 'data-money-request': 'deposit', 'data-member': account.id } },
             ],
-          })}
-        </div>` : '';
-  return `
+          }))}
+        </div>` : nothing;
+  return html`
     <li class="list-row rw-standing rw-money">
-      <button class="rw-standing__id" type="button" data-money-member="${account.id}"
-              aria-label="${esc(`${account.display_name}, ${fmtMoney(account.balance_minor, account)}. ${t('rewards.openDetails')}`)}">
+      <button class="rw-standing__id" type="button" data-money-member=${account.id}
+              aria-label="${`${account.display_name}, ${fmtMoney(account.balance_minor, account)}. ${t('rewards.openDetails')}`}">
         ${avatar(account, 40)}
         <span class="rw-standing__idtext">
-          <span class="rw-standing__name">${esc(account.display_name)}${account.former ? ` <span class="rw-tag">${esc(t('settings.memberFormerBadge'))}</span>` : ''}</span>
-          <span class="rw-standing__points"><strong>${esc(fmtMoney(account.balance_minor, account))}</strong></span>
+          <span class="rw-standing__name">${account.display_name}${account.former ? html` <span class="rw-tag">${t('settings.memberFormerBadge')}</span>` : nothing}</span>
+          <span class="rw-standing__points"><strong>${fmtMoney(account.balance_minor, account)}</strong></span>
         </span>
       </button>
       <div class="rw-standing__progress">
-        <p class="rw-progress__label${account.plan && !account.plan.paused ? '' : ' rw-progress__label--muted'}">${esc(moneyPlanLine(account.plan))}</p>
+        <p class="rw-progress__label${account.plan && !account.plan.paused ? '' : ' rw-progress__label--muted'}">${moneyPlanLine(account.plan)}</p>
       </div>
       ${actions}
     </li>`;
 }
 
-export function renderMoneySection() {
-  if (!state.money) return '';
+export function renderMoneySection(): Markup {
+  if (!state.money) return nothing;
   const accounts = moneyAccounts();
   const manage = isAdmin() && !readOnly();
   const canOpen = manage && moneyCandidates().length > 0;
   // Ohne Konto und ohne die Moeglichkeit, eines zu eroeffnen, gibt es nichts
   // zu zeigen - auch keine Ueberschrift ueber einer leeren Liste. Wer eines
   // eroeffnen kann, sieht ohne Konto einen Satz im selben Traeger.
-  if (!accounts.length && !canOpen) return '';
-  const setUp = canOpen ? `
-          <button class="btn btn--secondary btn--sm rw-money-setup" type="button"><i data-lucide="piggy-bank" aria-hidden="true"></i>${esc(t('rewards.money.setUp'))}</button>` : '';
-  return `
+  if (!accounts.length && !canOpen) return nothing;
+  const setUp = canOpen ? html`
+          <button class="btn btn--secondary btn--sm rw-money-setup" type="button"><i data-lucide="piggy-bank" aria-hidden="true"></i>${t('rewards.money.setUp')}</button>` : nothing;
+  return html`
       <section class="rw-section rw-money-section">
         <div class="rw-section__head">
-          <h2 class="rw-section__title u-section-title">${esc(t('rewards.money.title'))}</h2>
+          <h2 class="rw-section__title u-section-title">${t('rewards.money.title')}</h2>
           ${setUp}
         </div>
         <ul class="row-carrier rw-standings">${accounts.length
-    ? accounts.map(renderMoneyRow).join('')
-    : `<li class="list-row rw-money-empty"><p class="list-row__meta">${esc(t('rewards.money.empty'))}</p></li>`}</ul>
+    ? accounts.map(renderMoneyRow)
+    : html`<li class="list-row rw-money-empty"><p class="list-row__meta">${t('rewards.money.empty')}</p></li>`}</ul>
       </section>`;
 }
 
