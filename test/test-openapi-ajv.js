@@ -238,23 +238,82 @@ function constrains(schema) {
 }
 
 /**
- * The values a documented schema names (enum, const, default; of its items
- * for an array), each as a query string carries it: text, a list of texts
- * for an array.
+ * The values a documented schema names (enum, const, default, and the bounds
+ * minimum/maximum, minLength/maxLength, minItems/maxItems; of its items for
+ * an array), each as a query string carries it: text, a list of texts for an
+ * array.
  * @param {Record<string, any>} schema
  * @returns {unknown[]}
  */
 function documentedValues(schema) {
   /** @param {Record<string, any> | undefined} node */
   const named = (node) => [...(node?.enum ?? []), ...(node && Object.hasOwn(node, 'const') ? [node.const] : [])];
-  if (schema.type === 'array') return named(schema.items).map((v) => [String(v)]);
-  return [...named(schema), ...(Object.hasOwn(schema, 'default') ? [schema.default] : [])].map((v) => String(v));
+  if (schema.type === 'array') {
+    const items = schema.items ?? {};
+    const item = () => String(named(items)[0] ?? (Object.hasOwn(items, 'const') ? items.const : 'a'));
+    const counts = [
+      ...(Object.hasOwn(schema, 'minItems') ? [schema.minItems] : []),
+      ...(Object.hasOwn(schema, 'maxItems') ? [schema.maxItems] : []),
+    ];
+    return [...named(items).map((v) => [String(v)]), ...counts.map((n) => Array.from({ length: n }, item))];
+  }
+  const bounds = [
+    ...(Object.hasOwn(schema, 'minimum') ? [schema.minimum] : []),
+    ...(Object.hasOwn(schema, 'maximum') ? [schema.maximum] : []),
+    ...(Object.hasOwn(schema, 'minLength') ? ['a'.repeat(schema.minLength)] : []),
+    ...(Object.hasOwn(schema, 'maxLength') ? ['a'.repeat(schema.maxLength)] : []),
+  ];
+  return [...named(schema), ...(Object.hasOwn(schema, 'default') ? [schema.default] : []), ...bounds].map((v) => String(v));
+}
+
+/**
+ * The local `$ref` target of a schema inside `root` ('#/...' paths only,
+ * the only ones #3035's x-accepts uses) - or `schema` itself, unresolved,
+ * for anything else (no `$ref`, an external one, or a target not found).
+ * @param {any} root
+ * @param {unknown} schema
+ * @returns {unknown}
+ */
+function resolveRef(root, schema) {
+  if (!schema || typeof schema !== 'object') return schema;
+  const node = /** @type {Record<string, unknown>} */ (schema);
+  if (typeof node.$ref !== 'string' || !node.$ref.startsWith('#/')) return schema;
+  const target = node.$ref.slice(2).split('/').reduce((acc, key) => (acc && typeof acc === 'object' ? acc[key] : undefined), root);
+  return target === undefined ? schema : resolveRef(root, target);
+}
+
+/**
+ * Whether a schema can validate an array: `type: array`, an array type
+ * inside an `anyOf`/`oneOf` branch - the same two shapes `constrains()`
+ * descends into - a local `$ref` to either, or a schema with no `type`
+ * keyword at all (unconstrained, so it admits an array like anything else;
+ * #3039 - a bare inline type is not proof that the effective schema, once
+ * resolved, refuses one).
+ * @param {any} root
+ * @param {unknown} schema
+ * @returns {boolean}
+ */
+function isArraySchema(root, schema) {
+  const node = /** @type {Record<string, unknown> | unknown} */ (resolveRef(root, schema));
+  if (!node || typeof node !== 'object') return false;
+  const rec = /** @type {Record<string, unknown>} */ (node);
+  if (rec.type === 'array' || (Array.isArray(rec.type) && rec.type.includes('array'))) return true;
+  if (Array.isArray(rec.anyOf) || Array.isArray(rec.oneOf)) {
+    return [...(Array.isArray(rec.anyOf) ? rec.anyOf : []), ...(Array.isArray(rec.oneOf) ? rec.oneOf : [])]
+      .some((branch) => isArraySchema(root, branch));
+  }
+  return !Object.hasOwn(rec, 'type');
 }
 
 /**
  * Every `x-accepts` of a document that breaks its contract: only on a query
  * parameter, a schema object that compiles as the runtime compiles it, beside
- * a `schema` that documents more than it, and taking each documented value.
+ * a `schema` that documents more than it, admitting an array whenever
+ * `schema` is one (`commaListsOf()` splits by `schema`, the check runs
+ * against `x-accepts` - an `x-accepts` narrower here would fail its own
+ * documented array values), and taking each documented value - its bounds
+ * included. The reverse - `x-accepts` admitting an array `schema` does not -
+ * is the lenient-query-parameter pattern (#3038) and is not flagged.
  * @param {any} root
  * @returns {{ seen: number, wrong: string[] }}
  */
@@ -290,7 +349,19 @@ function xAcceptsFindings(root) {
           wrong.push(`${at}: x-accepts does not compile: ${err instanceof Error ? err.message : String(err)}`);
           continue;
         }
+        if (isArraySchema(root, param.schema) && !isArraySchema(root, accepts)) {
+          wrong.push(`${at}: schema is an array, x-accepts is not - the comma split commaListsOf() reads from schema would fail it`);
+          continue;
+        }
+        // A boundary probe built from one relaxed keyword (the minLength/
+        // maxLength filler, the array-items filler) only proves a real
+        // contract break when the probe itself still satisfies every other
+        // keyword `schema` carries - e.g. a `pattern` beside `minLength`
+        // the filler ignores (#3039). schemaCheck rules those probes out
+        // before `check` gets a chance to reject them for the wrong reason.
+        const schemaCheck = ajv.compile(rebase(param.schema));
         for (const value of documentedValues(param.schema)) {
+          if (!schemaCheck(structuredClone(value))) continue;
           if (!check(structuredClone(value))) wrong.push(`${at}: x-accepts refuses the documented ${JSON.stringify(value)}`);
         }
       }
@@ -302,6 +373,7 @@ function xAcceptsFindings(root) {
 test('every x-accepts sits on a query parameter, documents less than its schema and takes every documented value', () => {
   // The check on a synthetic document first: one case per broken contract.
   const synthetic = {
+    components: { schemas: { Texts: { type: 'array', items: { type: 'string' } } } },
     paths: {
       '/s/{id}': {
         parameters: [{ in: 'path', name: 'id', schema: { type: 'integer', minimum: 1 }, 'x-accepts': { type: 'string' } }],
@@ -315,13 +387,28 @@ test('every x-accepts sits on a query parameter, documents less than its schema 
             { in: 'query', name: 'broken', schema: { type: 'string', enum: ['a'] }, 'x-accepts': { type: 'strnig' } },
             { in: 'query', name: 'narrow', schema: { type: 'string', enum: ['all', 'household'] }, 'x-accepts': { type: 'string', maxLength: 3 } },
             { in: 'query', name: 'items', schema: { type: 'array', items: { type: 'string', enum: ['open', 'x'] } }, 'x-accepts': { type: 'array', items: { type: 'string', minLength: 2 } } },
+            { in: 'query', name: 'bound', schema: { type: 'integer', minimum: 1, maximum: 100 }, 'x-accepts': { type: 'integer', minimum: 10 } },
+            { in: 'query', name: 'arrayMismatch', schema: { type: 'array', items: { type: 'string', enum: ['a'] } }, 'x-accepts': { type: 'string' } },
+            { in: 'query', name: 'lenient', schema: { type: 'string', enum: ['a'] }, 'x-accepts': { anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] } },
+            // #3039: a relaxation that drops only minLength still leaves the
+            // pattern in place - the length filler ('aa') never satisfies
+            // it, so it is not a real documented value and must not be probed
+            // (schemaCheck below rules it out before check() ever runs; see #3039).
+            { in: 'query', name: 'patterned', schema: { type: 'string', minLength: 2, pattern: '^[A-Z]+$' }, 'x-accepts': { type: 'string' } },
+            // #3039: x-accepts naming the array via a local $ref (resolved
+            // to an array schema) must count as accepting arrays, same as
+            // naming `type: array` inline.
+            { in: 'query', name: 'refArray', schema: { type: 'array', items: { type: 'string', enum: ['a'] } }, 'x-accepts': { $ref: '#/components/schemas/Texts' } },
+            // #3039: an unconstrained x-accepts ({} - no type keyword at
+            // all) admits anything, arrays included, same as above.
+            { in: 'query', name: 'openAccepts', schema: { type: 'array', items: { type: 'string', enum: ['a'] } }, 'x-accepts': {} },
           ],
         },
       },
     },
   };
   const probe = xAcceptsFindings(synthetic);
-  assert.equal(probe.seen, 9);
+  assert.equal(probe.seen, 15);
   assert.deepEqual(probe.wrong.map((line) => line.replace(/does not compile: .*/, 'does not compile')), [
     'PARAMETERS /s/{id} path:id: x-accepts outside a query parameter',
     'GET /s/{id} query:bare: the schema beside x-accepts documents nothing more than it',
@@ -330,6 +417,8 @@ test('every x-accepts sits on a query parameter, documents less than its schema 
     'GET /s/{id} query:broken: x-accepts does not compile',
     'GET /s/{id} query:narrow: x-accepts refuses the documented "household"',
     'GET /s/{id} query:items: x-accepts refuses the documented ["x"]',
+    'GET /s/{id} query:bound: x-accepts refuses the documented "1"',
+    "GET /s/{id} query:arrayMismatch: schema is an array, x-accepts is not - the comma split commaListsOf() reads from schema would fail it",
   ]);
 
   const real = xAcceptsFindings(spec);
