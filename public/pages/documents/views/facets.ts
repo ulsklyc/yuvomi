@@ -21,7 +21,7 @@ import {
   isExpiringOrOverdue,
 } from '../filters.ts';
 import { documentSubject } from './card.ts';
-import type { DocumentMember, FamilyDocument } from '../types.ts';
+import type { FamilyDocument } from '../types.ts';
 
 /** A row of the folder browser: the two fixed rows and the folders of the tree. */
 interface FolderBrowserItem {
@@ -35,7 +35,7 @@ interface FolderBrowserItem {
 }
 
 /** A person of the person filter: a subject of a document or a household member. */
-type SubjectPerson = NonNullable<ReturnType<typeof documentSubject>> | DocumentMember;
+type SubjectPerson = NonNullable<ReturnType<typeof documentSubject>>;
 
 // Facetten-Zähler: jede Achse zählt unter Berücksichtigung der jeweils ANDEREN
 // Achse, aber nicht ihrer selbst. Dadurch führt kein sichtbarer Zähler ins Leere
@@ -233,7 +233,9 @@ export function renderPersonChip(): void {
   if (!people.length && !state.personId) return;
   if (state.personId && !people.some((person) => person.id === state.personId)) {
     const member = state.members.find((person) => person.id === state.personId);
-    if (member) people.push(member);
+    if (member) {
+      people.push({ id: member.id, display_name: member.display_name, color: member.avatar_color ?? null, avatar_data: member.avatar_data ?? null });
+    }
   }
   const chosen = people.find((person) => person.id === state.personId) ?? null;
   const label = t('documents.personFilterLabel');

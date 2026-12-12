@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are unaffected when the setting is off, and a one-person household never shows it.
 
 ### Fixed
+- **The documents person filter chip shows the member's own colour (#3190).** Choosing a person
+  without an avatar picture drew the chip's disc in the fallback grey instead of their colour,
+  because the chip read the member record's `color` field, which it never had - the colour lives
+  under `avatar_color`. The chip now carries the member's colour, whether they appear in the
+  loaded documents or only in the household list.
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
   you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
   an answer that the document or folder no longer exists left the dialog open after Cancel, still
