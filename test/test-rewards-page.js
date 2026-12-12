@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 import { withRewards } from './rewards-harness.js';
 import { readFileSync } from 'node:fs';
 import { sheet, stylesheet, hasState, token, PHONE, DESKTOP } from './css-cascade.js';
+import { answerConfirms, hooks } from './overview-harness/stage.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
 
@@ -238,3 +239,51 @@ test('Kaskade: die eigene Punktekarte ist ihr eigener Container, unter 48rem rue
     assert.notEqual(value(actions, 'grid-column-end', wide), '-1', 'breit stehen sie daneben');
   });
 });
+
+// --------------------------------------------------------------------------
+// Verlauf und Entscheidungen
+// --------------------------------------------------------------------------
+
+/* EINE Personenzeile (Critique R24 G2-Quer-P2-1): der Verlauf filtert mit dem
+ * Kanon-Chip aus personChipsHtml() - "Alle" als Text vorn, je Person Scheibe. */
+test('Verlauf: die Personen filtern mit den Kanon-Chips aus personChipsHtml, "Alle" vorn als Text', async () => {
+  await withRewards({ ...WITH_KIDS, path: '/rewards/history' }, async (page) => {
+    const row = one(page.container, '[data-person-chips="ledger-member"]');
+    assert.equal(row.getAttribute('role'), 'group');
+    assert.equal(row.getAttribute('aria-label'), 'rewards.ledgerFilterLabel');
+    assert.ok(row.classList.contains('page-chip-row') && row.classList.contains('rw-chips'), row.className);
+    const chips = /** @type {FakeEl[]} */ ([...row.querySelectorAll('button')]);
+    assert.deepEqual(chips.map((c) => c.getAttribute('data-value')), ['', '2', '3'], '"Alle" vorn, dann die Personen');
+    assert.deepEqual(chips.map((c) => c.getAttribute('aria-pressed')), ['true', 'false', 'false'], 'ohne Filter steht "Alle"');
+    assert.ok(chips.every((c) => c.classList.contains('filter-chip--sm')), 'jeder Chip ist der Kanon-Chip');
+    assert.equal(chips[0].querySelector('.filter-chip__swatch'), null, '"Alle" ist Text, keine Scheibe');
+    assert.ok(chips.slice(1).every((c) => c.querySelector('.filter-chip__swatch')), 'jede Person mit Scheibe');
+  });
+});
+
+/* EINE Rueckmeldung mit Rueckweg (Critique R23, D6): Freigeben und Ablehnen
+ * fragen nicht nach; die Quittung nennt Praemie und Person, ihr Rueckgaengig
+ * schickt `reopen` an dieselbe Anfrage. */
+for (const [action, sentence] of [['fulfill', 'rewards.toastApprovedNamed'], ['reject', 'rewards.toastRejectedNamed']]) {
+  test(`Entscheidung ${action}: keine Rueckfrage, Quittung mit Namen, Rueckgaengig schickt reopen`, async () => {
+    const redemptions = [{ id: 9, user_id: 2, user_name: 'Emma', reward_name: 'Eis', cost: 20, user_balance: 30, status: 'pending' }];
+    /** @type {unknown[][]} */
+    const toasts = [];
+    const confirms = answerConfirms(true);
+    try {
+      await withRewards({ ...WITH_KIDS, redemptions, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => { toasts.push(args); return true; } } }, async (page) => {
+        await page.tap(`[data-decide="${action}"][data-id="9"]`);
+        assert.deepEqual(confirms.asked, [], 'keine Rueckfrage vor einer Entscheidung');
+        assert.deepEqual(page.sent[0], { path: '/rewards/redemptions/9', body: { action } });
+        const toast = toasts.find((args) => String(args[0]).startsWith(sentence));
+        assert.ok(toast, `Quittung ${sentence}: ${JSON.stringify(toasts.map((args) => args[0]))}`);
+        assert.equal(toast[0], `${sentence}{"reward":"Eis","name":"Emma"}`);
+        assert.equal(typeof toast[3], 'function', 'die Quittung traegt Rueckgaengig');
+        await /** @type {() => Promise<void>} */ (toast[3])();
+        assert.deepEqual(page.sent.at(-1), { path: '/rewards/redemptions/9', body: { action: 'reopen' } });
+      });
+    } finally {
+      delete hooks.__confirmModal;
+    }
+  });
+}

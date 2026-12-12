@@ -36,18 +36,20 @@ import { apiStub, installGlobals, settle, stage } from './overview-harness/stage
  *   ledger?: Record<string, unknown>[],
  *   money?: Record<string, unknown> | null,
  *   redemptions?: Record<string, unknown>[],
+ *   patch?: (path: string, body?: unknown) => unknown,
  * } & StageOptions} RewardsRenderOptions
  */
 
 /**
  * Zeichnet die Belohnungen fuer `user` mit Modulrecht `access` unter der Adresse
- * `path`. `asked` schreibt jeden Abruf mit. `restore()` raeumt alles ab.
+ * `path`. `asked` schreibt jeden Abruf mit, `sent` jeden PATCH samt Koerper;
+ * `patch` antwortet darauf (Vorgabe `{ data: null }`). `restore()` raeumt alles ab.
  * @param {RewardsRenderOptions} [options]
  */
 export async function renderRewards({
   user = { id: 1, role: 'admin' }, access = 'write', path = '/rewards',
   overview = { me: 1, balances: [], catalog: [] }, catalog = [], ledger = [], money = null, redemptions = [],
-  ...stageOptions
+  patch = () => ({ data: null }), ...stageOptions
 } = {}) {
   const s = stage(stageOptions);
   for (const loc of [s.window.location, globalThis.location]) {
@@ -70,7 +72,9 @@ export async function renderRewards({
     const hit = all[p.split('?')[0]];
     return hit === undefined ? { data: [] } : structuredClone(hit);
   };
-  const api = apiStub({ get: async (p) => answer(p) });
+  /** @type {{ path: string, body: unknown }[]} */
+  const sent = [];
+  const api = apiStub({ get: async (p) => answer(p), patch: async (p, body) => { sent.push({ path: p, body }); return patch(p, body); } });
   const restoreHooks = installGlobals({
     __apiStub: { ...api.stub, delete: async () => ({ data: {} }) },
     __openModal: () => {},
@@ -84,7 +88,7 @@ export async function renderRewards({
   await render(/** @type {any} */ (container), { user });
   await settle(40);
   return {
-    container, doc: s.doc, asked: api.asked, stage: s, state: __test.state, update,
+    container, doc: s.doc, asked: api.asked, sent, stage: s, state: __test.state, update,
     /** Der Kontext-FAB der Seite (Pflicht). */
     fab() {
       const fab = /** @type {FakeElement | null} */ (container.querySelector('#rewards-fab'));
