@@ -12,7 +12,7 @@
  *
  * WIE GEMESSEN WIRD. Der Schalter wird an der Quelle gemessen (Payload-Feld,
  * Schalter-ID, Label-Schluessel), die Zeile wird GEBAUT: ledgerRowHtml wird aus
- * rewards.js extrahiert und mit dem echten t() (aus den echten Locales)
+ * der Praemien-Seite (pageSource) extrahiert und mit dem echten t() (aus den echten Locales)
  * ausgefuehrt - wie test-rewards-ui.js die Kaskade für die Klassenliste
  * rechnet, die rewards.js wirklich schreibt.
  *
@@ -96,12 +96,20 @@ function buildLedgerRowHtml() {
   const src = pageSource('rewards');
   const fn = src.match(/function decayDaysOf\(row\) \{[\s\S]*?\n\}\n\n\/\*\*[\s\S]*?\nfunction ledgerRowHtml\(row\) \{[\s\S]*?\n\}/);
   assert.ok(fn, 'ledgerRowHtml (mit den decay-Helfern) nicht in rewards.js gefunden');
+  // Seit Praemien PR 2 eine lit-Vorlage: ein Tag, der Text und Werte zusammensetzt, steht fuer
+  // `html`; `nothing` ist leer. Die Werte der Faelle tragen kein Markup.
+  const NOTHING = Symbol('nothing');
+  /** @param {unknown} v @returns {string} */
+  const text = (v) => (v === NOTHING || v == null ? '' : Array.isArray(v) ? v.map(text).join('') : String(v));
+  /** @param {TemplateStringsArray} strings @param {unknown[]} values */
+  const html = (strings, ...values) => strings.reduce((out, part, i) => out + part + (i < values.length ? text(values[i]) : ''), '');
   const factory = new Function(
-    'esc', 't', 'fmtPoints', 'dateText', 'LEDGER_ICON', 'ledgerReason',
+    'html', 'nothing', 't', 'fmtPoints', 'dateText', 'LEDGER_ICON', 'ledgerReason',
     `${fn[0]}; return ledgerRowHtml;`,
   );
   return factory(
-    (s) => String(s),
+    html,
+    NOTHING,
     t,
     (n) => String(n),
     () => '30.10.2026',

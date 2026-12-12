@@ -235,7 +235,7 @@ export function rewardsSource() {
     .map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
     .join('\n')
     .replace(/\brewards(State|Hooks)\.(?=[A-Za-z_$])/g, '')
-    .replace(/^export (?!async function (render|update)\b|const (__test|REWARDS_HISTORY_PATH)\b)/gm, '')
+    .replace(/^export (?!async function (render|update)\b|const __test\b)/gm, '')
     .replace(/^const state = \{/m, 'let state = {')
     // The fields of rewardsState were the module lets of rewards.js.
     .replace(/^const rewardsState = \{\n([\s\S]*?)^\};$/m, (block, body) => body.replace(/^ {2}([A-Za-z_$][\w$]*): (.*),$/gm, 'let $1 = $2;'));

@@ -76,7 +76,7 @@ test('R16: Praemien mobil - kompakte Karte, kein doppelter Titel, drei letzte Bu
   // Seit R16 Schritt 2 auf JEDER Breite: die Ueberschrift ist `.sr-only` im
   // Markup (sie wiederholt den Reiter), keine Mobil-Regel im Stylesheet mehr.
   assert.match(pageSource('rewards'),
-    /<h2 class="sr-only">\$\{esc\(t\('rewards\.tabCatalog'\)\)\}<\/h2>/, 'die Ueberschrift bleibt in der Gliederung');
+    /<h2 class="sr-only">\$\{t\('rewards\.tabCatalog'\)\}<\/h2>/, 'die Ueberschrift bleibt in der Gliederung');
   assert.match(body('.rw-recent .rw-ledger > :nth-child(n + 4)'), /display:\s*none/);
 });
 

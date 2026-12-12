@@ -587,7 +587,6 @@ test('Admin löst stellvertretend ein; ein Mitglied nur für sich selbst (#655)'
 });
 
 test('Seite: der Kontext-FAB dockt am Desktop an (Aktions-Slot, Nomen je Tab, Nomen bleibt beim Ausblenden), Zeilenaktion nennt die Praemie', async () => {
-  const { readFileSync } = await import('node:fs');
   const page = pageSource('rewards');
   // Ohne Slot im Kopf dockt der Router (dockFabIntoToolbar) stumm nicht an.
   assert.match(page, /<h1 class="page-toolbar__title" id="rewards-title">[^\n]*\n\s*<div class="page-toolbar__actions"><\/div>/,

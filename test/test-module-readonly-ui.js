@@ -80,7 +80,8 @@ const { canEditTaskDefinition } = await import('../public/utils/task-fields.js')
 const { __test: detail } = await import('../public/components/task-detail.js');
 const { renderMarkdownLight } = await import('../public/utils/html.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { __test: rewards } = await import('../public/pages/rewards/index.ts');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 /** @typedef {import('../public/pages/calendar/series-scope.ts').ApiErrorLike} ApiErrorLike */
@@ -678,12 +679,12 @@ test('am Tablett bleibt der Einloese-Knopf, wo der Server ihn erlaubt', () => {
   try {
     withAccess({ rewards: 'read' }, () => {
       rewards.state.displayPeople = [{ id: 3, can_redeem: 1 }];
-      assert.match(rewards.renderStandingRow(mitglied()), /rw-redeem-open/,
+      assert.match(markupOf(rewards.renderStandingRow(mitglied())), /rw-redeem-open/,
         'die Antwort kommt von /displays/people (can_redeem), nicht aus einer zweiten Regel hier');
 
       // Und sie folgt dem Server auch in die andere Richtung.
       rewards.state.displayPeople = [{ id: 3, can_redeem: 0 }];
-      assert.doesNotMatch(rewards.renderStandingRow(mitglied()), /rw-redeem-open/,
+      assert.doesNotMatch(markupOf(rewards.renderStandingRow(mitglied())), /rw-redeem-open/,
         'wem der Server das Einloesen verwehrt, dem bietet das Tablett es nicht an');
     });
   } finally {
@@ -711,10 +712,10 @@ function mitBelohnungsstand(fn) {
 test('Punktestandzeile mit `rewards: read`: Saldo bleibt, Einlösen verschwindet', () => {
   mitBelohnungsstand(() => {
     withAccess({ rewards: 'write' }, () => {
-      assert.match(rewards.renderStandingRow(mitglied()), /rw-redeem-open/);
+      assert.match(markupOf(rewards.renderStandingRow(mitglied())), /rw-redeem-open/);
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderStandingRow(mitglied());
+      const html = markupOf(rewards.renderStandingRow(mitglied()));
       assert.doesNotMatch(html, /rw-redeem-open/,
         'der Server hat für /rewards/redemptions keine Ausnahme wie /schedule/preferences - der POST endet im 403');
       // Die Auskunft selbst bleibt vollständig.
@@ -730,12 +731,12 @@ test('Prämienkarte mit `rewards: read`: weder bearbeiten noch einlösen', () =>
   mitBelohnungsstand(() => {
     const praemie = { id: 11, name: 'Kinoabend', cost: 100, is_active: 1 };
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderRewardCard(praemie);
+      const html = markupOf(rewards.renderRewardCard(praemie));
       assert.match(html, /data-edit="11"/);
       assert.match(html, /data-redeem-item="11"/);
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderRewardCard(praemie);
+      const html = markupOf(rewards.renderRewardCard(praemie));
       assert.doesNotMatch(html, /data-edit="11"/);
       assert.doesNotMatch(html, /data-redeem-item="11"/);
       assert.match(html, /Kinoabend/, 'was es gibt und was es kostet, bleibt lesbar');
@@ -747,12 +748,12 @@ test('Prämienkarte mit `rewards: read`: weder bearbeiten noch einlösen', () =>
 test('Offene Anfragen mit `rewards: read`: die Liste bleibt, die Entscheidung fällt weg', () => {
   mitBelohnungsstand(() => {
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderPendingPanel();
+      const html = markupOf(rewards.renderPendingPanel());
       assert.match(html, /data-decide="fulfill"/);
       assert.match(html, /data-decide="reject"/);
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderPendingPanel();
+      const html = markupOf(rewards.renderPendingPanel());
       assert.doesNotMatch(html, /data-decide=/,
         'genehmigen, ablehnen und abbrechen sind reine Handlungen');
       assert.doesNotMatch(html, /rw-pending__actions/,
@@ -766,10 +767,10 @@ test('Offene Anfragen mit `rewards: read`: die Liste bleibt, die Entscheidung f�
 test('Ersteinrichtung mit `rewards: read`: keine Aufforderung, die ins 403 führt', () => {
   mitBelohnungsstand(() => {
     withAccess({ rewards: 'write' }, () => {
-      assert.match(rewards.renderSetupHints(), /data-setup="participants"/);
+      assert.match(markupOf(rewards.renderSetupHints()), /data-setup="participants"/);
     });
     withAccess({ rewards: 'read' }, () => {
-      assert.equal(rewards.renderSetupHints(), '',
+      assert.equal(markupOf(rewards.renderSetupHints()), '',
         'alle drei Schritte legen etwas an');
     });
   });
@@ -810,13 +811,13 @@ function mitTaschengeld(fn, { role = 'member', me = 3, former = false } = {}) {
 test('Taschengeld mit `rewards: read`: der Stand bleibt, Abheben und Einzahlen verschwinden', () => {
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderMoneySection();
+      const html = markupOf(rewards.renderMoneySection());
       assert.match(html, /data-money-request="withdrawal"/);
       assert.match(html, /data-money-request="deposit"/);
       assert.doesNotMatch(html, /data-money-book|data-money-plan|rw-money-setup/, 'ein Kind bucht nicht und plant nicht');
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderMoneySection();
+      const html = markupOf(rewards.renderMoneySection());
       assert.doesNotMatch(html, /data-money-request=/, 'der POST endete im 403 - wie beim Einloesen');
       assert.doesNotMatch(html, /rw-standing__actions/, 'der leere Behaelter geht mit');
       assert.match(html, /Emma/);
@@ -832,7 +833,7 @@ test('Taschengeld: das eigene Konto traegt die Anfrage-Knoepfe, ein fremdes nie'
   // haengt an ihm trotzdem kein Knopf: die Anfrage gilt immer der eigenen Person.
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
-      assert.doesNotMatch(rewards.renderMoneySection(), /data-money-request=|data-money-book=/);
+      assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /data-money-request=|data-money-book=/);
     });
   }, { me: 9 });
 });
@@ -840,14 +841,14 @@ test('Taschengeld: das eigene Konto traegt die Anfrage-Knoepfe, ein fremdes nie'
 test('Taschengeld fuer Eltern: buchen, planen, einrichten - und mit `rewards: read` nichts davon', () => {
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderMoneySection();
+      const html = markupOf(rewards.renderMoneySection());
       assert.match(html, /data-money-book="3"/);
       assert.match(html, /data-money-plan="3"/);
       assert.match(html, /rw-money-setup/, 'Leo hat noch kein Konto');
       assert.doesNotMatch(html, /data-money-request=/, 'Eltern buchen direkt, sie stellen keine Anfrage');
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderMoneySection();
+      const html = markupOf(rewards.renderMoneySection());
       assert.doesNotMatch(html, /data-money-book|data-money-plan|rw-money-setup/);
       assert.match(html, /77[.,]31/);
     });
@@ -861,7 +862,7 @@ test('Taschengeld: ein ehemaliges Konto traegt das Zeichen und genau eine Handlu
   try {
     mitTaschengeld(() => {
       withAccess({ rewards: 'write' }, () => {
-        const html = rewards.renderMoneySection();
+        const html = markupOf(rewards.renderMoneySection());
         assert.match(html, /settings\.memberFormerBadge/, 'als ehemalig gekennzeichnet');
         assert.match(html, /data-money-book="3"/, 'abbuchen geht');
         assert.match(html, /rewards\.money\.debit/);
@@ -873,11 +874,11 @@ test('Taschengeld: ein ehemaliges Konto traegt das Zeichen und genau eine Handlu
         assert.equal(dialoge.length, 0, 'der Plan-Dialog oeffnet fuer ein ehemaliges Konto nicht');
         rewards.openMoneyBookModal(3);
         assert.equal(dialoge.length, 1);
-        assert.match(dialoge[0].content, /type="hidden" id="rw-money-direction" value="debit"/, 'der Dialog bucht nur ab');
-        assert.doesNotMatch(dialoge[0].content, /value="credit"/);
+        assert.match(mountedMarkup(dialoge[0]), /type="hidden" id="rw-money-direction" value="debit"/, 'der Dialog bucht nur ab');
+        assert.doesNotMatch(mountedMarkup(dialoge[0]), /value="credit"/);
       });
       withAccess({ rewards: 'read' }, () => {
-        const html = rewards.renderMoneySection();
+        const html = markupOf(rewards.renderMoneySection());
         assert.doesNotMatch(html, /data-money-book/, 'nur-lesen: auch das Auszahlen ist eine Handlung');
         assert.match(html, /settings\.memberFormerBadge/);
       });
@@ -886,8 +887,8 @@ test('Taschengeld: ein ehemaliges Konto traegt das Zeichen und genau eine Handlu
     mitTaschengeld(() => withAccess({ rewards: 'write' }, () => {
       dialoge.length = 0;
       rewards.openMoneyBookModal(3);
-      assert.match(dialoge[0].content, /value="credit"/);
-      assert.doesNotMatch(rewards.renderMoneySection(), /settings\.memberFormerBadge/);
+      assert.match(mountedMarkup(dialoge[0]), /value="credit"/);
+      assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /settings\.memberFormerBadge/);
     }), { role: 'admin', me: 1 });
   } finally {
     globalThis.__openModal = vorher;
@@ -904,18 +905,18 @@ test('Taschengeld: Konto eroeffnen ist ein eigener Dialog, und schliessen laesst
         // Eroeffnen: die Mitglieder ohne Konto, kein Betrag, kein Plan.
         rewards.openMoneyAccountModal();
         assert.equal(dialoge.length, 1);
-        assert.match(dialoge[0].content, /id="rw-account-member"/);
-        assert.match(dialoge[0].content, /<option value="4">Leo<\/option>/);
-        assert.match(dialoge[0].content, /rewards\.money\.openAccount/);
-        assert.doesNotMatch(dialoge[0].content, /rw-money-amount|rw-plan-frequency/, 'ein Konto braucht weder Betrag noch Plan');
+        assert.match(mountedMarkup(dialoge[0]), /id="rw-account-member"/);
+        assert.match(mountedMarkup(dialoge[0]), /<option value="4">Leo<\/option>/);
+        assert.match(mountedMarkup(dialoge[0]), /rewards\.money\.openAccount/);
+        assert.doesNotMatch(mountedMarkup(dialoge[0]), /rw-money-amount|rw-plan-frequency/, 'ein Konto braucht weder Betrag noch Plan');
 
         // Schliessen: nur am leeren Konto.
-        assert.doesNotMatch(rewards.renderMoneySection(), /data-money-close/, 'mit Guthaben und Plan: kein Schliessen');
+        assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /data-money-close/, 'mit Guthaben und Plan: kein Schliessen');
         rewards.state.money.accounts[0] = { ...rewards.state.money.accounts[0], balance_minor: 0, plan: null, closable: true };
-        assert.match(rewards.renderMoneySection(), /data-money-close="3"/);
+        assert.match(markupOf(rewards.renderMoneySection()), /data-money-close="3"/);
       });
       withAccess({ rewards: 'read' }, () => {
-        assert.doesNotMatch(rewards.renderMoneySection(), /data-money-close|rw-money-setup/, 'nur-lesen: weder eroeffnen noch schliessen');
+        assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /data-money-close|rw-money-setup/, 'nur-lesen: weder eroeffnen noch schliessen');
         dialoge.length = 0;
         rewards.openMoneyAccountModal();
         assert.equal(dialoge.length, 0);
@@ -939,7 +940,7 @@ test('Taschengeld: Konto eroeffnen ist ein eigener Dialog, und schliessen laesst
     // Das Kind selbst schliesst nichts und eroeffnet nichts.
     mitTaschengeld(() => withAccess({ rewards: 'write' }, () => {
       rewards.state.money.accounts[0] = { ...rewards.state.money.accounts[0], balance_minor: 0, plan: null, closable: true };
-      assert.doesNotMatch(rewards.renderMoneySection(), /data-money-close|rw-money-setup/);
+      assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /data-money-close|rw-money-setup/);
       dialoge.length = 0;
       rewards.openMoneyAccountModal();
       assert.equal(dialoge.length, 0);
@@ -953,9 +954,9 @@ test('Taschengeld: ohne Antwort oder ohne Konto steht kein leerer Abschnitt da',
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
       rewards.state.money = null;
-      assert.equal(rewards.renderMoneySection(), '', 'ohne Antwort: kein Abschnitt (auch am Wandtablett)');
+      assert.equal(markupOf(rewards.renderMoneySection()), '', 'ohne Antwort: kein Abschnitt (auch am Wandtablett)');
       rewards.state.money = { currency: 'EUR', minor_unit: 2, accounts: [], candidates: [] };
-      assert.equal(rewards.renderMoneySection(), '', 'ein Kind ohne Konto sieht keine Ueberschrift ueber nichts');
+      assert.equal(markupOf(rewards.renderMoneySection()), '', 'ein Kind ohne Konto sieht keine Ueberschrift ueber nichts');
     });
   });
 });
@@ -965,21 +966,21 @@ test('Taschengeld ohne Konto: wer eines eroeffnen kann, liest im selben Traeger,
     withAccess({ rewards: 'write' }, () => {
       const kandidaten = [{ id: 4, display_name: 'Leo' }];
       rewards.state.money = { currency: 'EUR', minor_unit: 2, accounts: [], candidates: kandidaten };
-      const leer = rewards.renderMoneySection();
+      const leer = markupOf(rewards.renderMoneySection());
       assert.match(leer, /<ul class="row-carrier rw-standings"><li class="list-row rw-money-empty"><p class="list-row__meta">rewards\.money\.empty<\/p><\/li><\/ul>/,
         'ein Satz im Zeilentraeger, kein nacktes Ende unter der Ueberschrift');
       assert.match(leer, /rw-money-setup/, 'die Handlung steht weiter im Kopf');
       // Mit einem Konto sieht der Abschnitt aus wie bisher: keine Erklaerung mehr.
       rewards.state.money = { currency: 'EUR', minor_unit: 2, candidates: kandidaten,
         accounts: [{ id: 3, display_name: 'Emma', balance_minor: 100, former: false, currency: 'EUR', minor_unit: 2, plan: null }] };
-      const voll = rewards.renderMoneySection();
+      const voll = markupOf(rewards.renderMoneySection());
       assert.doesNotMatch(voll, /rw-money-empty|rewards\.money\.empty/);
       assert.match(voll, /rw-standing/);
     });
     // nur-lesen: weder Handlung noch Satz - der Abschnitt entfaellt ganz
     withAccess({ rewards: 'read' }, () => {
       rewards.state.money = { currency: 'EUR', minor_unit: 2, accounts: [], candidates: [{ id: 4, display_name: 'Leo' }] };
-      assert.equal(rewards.renderMoneySection(), '');
+      assert.equal(markupOf(rewards.renderMoneySection()), '');
     });
   }, { role: 'admin' });
 });
@@ -987,7 +988,7 @@ test('Taschengeld ohne Konto: wer eines eroeffnen kann, liest im selben Traeger,
 test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur-lesen ohne Entscheidung', () => {
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderPendingPanel();
+      const html = markupOf(rewards.renderPendingPanel());
       assert.match(html, /rewards\.money\.ledgerWithdrawal/, 'der Titel ist die Art der Anfrage, nicht der Marker aus der Datenbank');
       assert.match(html, /4[.,]21/);
       assert.doesNotMatch(html, /rewards\.pointsUnit/, '421 Cent sind keine 421 Punkte');
@@ -995,7 +996,7 @@ test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur
       assert.match(html, /data-decide="fulfill"/);
     });
     withAccess({ rewards: 'read' }, () => {
-      assert.doesNotMatch(rewards.renderPendingPanel(), /data-decide=/);
+      assert.doesNotMatch(markupOf(rewards.renderPendingPanel()), /data-decide=/);
     });
   }, { role: 'admin', me: 1 });
 });
@@ -1121,9 +1122,9 @@ test('Taschengeld: der Plan-Dialog selbst belegt das Feld mit dem Betrag, den de
         dialoge.length = 0;
         rewards.openMoneyPlanModal(3);
         assert.equal(dialoge.length, 1, `${currency}: der Dialog oeffnet`);
-        const value = dialoge[0].content.match(/id="rw-money-amount"[^>]*value="([^"]*)"/)?.[1];
+        const value = mountedMarkup(dialoge[0]).match(/id="rw-money-amount"[^>]*value="([^"]*)"/)?.[1];
         assert.equal(value, shown, `${currency}: ${stored} kleinste Einheiten stehen als "${shown}" im Feld`);
-        assert.match(dialoge[0].content, new RegExp(`\\(${currency}\\)`), `${currency}: das Feld nennt die Waehrung des Kontos, nicht die des Haushalts`);
+        assert.match(mountedMarkup(dialoge[0]), new RegExp(`\\(${currency}\\)`), `${currency}: das Feld nennt die Waehrung des Kontos, nicht die des Haushalts`);
       }
     });
   } finally {
@@ -1202,9 +1203,9 @@ test('Geldbuchungen im Verlauf: was sie waren, steht in ihren Feldern', () => {
     assert.equal(rewards.moneyRowKind({ delta: -1234, type: 'redeem', request_kind: 'withdrawal' }), 'withdrawal');
     assert.equal(rewards.moneyRowKind({ delta: 300, type: 'bonus' }), 'credit');
     assert.equal(rewards.moneyRowKind({ delta: -300, type: 'adjust' }), 'debit');
-    const html = rewards.moneyLedgerRowHtml({ delta: -1234, currency: 'EUR', minor_unit: 2, type: 'redeem', request_kind: 'withdrawal', reason: '<b>Kino</b>', created_at: '2026-10-06T10:00:00Z' });
+    const html = markupOf(rewards.moneyLedgerRowHtml({ delta: -1234, currency: 'EUR', minor_unit: 2, type: 'redeem', request_kind: 'withdrawal', reason: '<b>Kino</b>', created_at: '2026-10-06T10:00:00Z' }));
     // Eine Zeile aus der Zeit vor einem Neuanfang traegt ihre eigene Waehrung.
-    assert.match(rewards.moneyLedgerRowHtml({ delta: 500, currency: 'KWD', minor_unit: 3, type: 'bonus', created_at: '2026-10-06T10:00:00Z' }), /0[.,]500/);
+    assert.match(markupOf(rewards.moneyLedgerRowHtml({ delta: 500, currency: 'KWD', minor_unit: 3, type: 'bonus', created_at: '2026-10-06T10:00:00Z' })), /0[.,]500/);
     assert.match(html, /12[.,]34/);
     assert.match(html, /rw-delta--neg/);
     assert.doesNotMatch(html, /<b>Kino<\/b>/, 'die Notiz des Kindes laeuft durch esc()');
