@@ -442,12 +442,12 @@ test('Phase 4 (2c): der Schlagwort-Dialog zeichnet seine Vorschlaege als Daten',
   const { parseHtml, select } = await import('./fake-dom.js');
   const tag = '"><img src=x onerror=alert(1)>';
   const before = tasks.state.allTags;
-  tasks.state.allTags = [{ tag }, { tag: 'garten' }];
+  tasks.state.allTags = [{ tag, count: 1 }, { tag: 'garten', count: 1 }];
   /** @type {any} */
   let opts = null;
-  globalThis.__openModal = (/** @type {any} */ o) => { opts = o; };
+  /** @type {any} */ (globalThis).__openModal = (/** @type {any} */ o) => { opts = o; };
   try { tasks.openBulkTagDialog([7, 8], 'add', /** @type {any} */ (container())); } finally {
-    delete globalThis.__openModal;
+    delete (/** @type {any} */ (globalThis)).__openModal;
     tasks.state.allTags = before;
   }
   const root = parseHtml(mountedMarkup(opts));

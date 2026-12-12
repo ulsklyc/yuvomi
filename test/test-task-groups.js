@@ -519,7 +519,7 @@ test('Teilaufgabe: Knopf und Feld verstecken sich wirklich - display: flex stich
 test('Phase 4 (2c): das Aufgabenformular traegt Titel, Notiz, Punkte und Schlagworte als Daten', () => {
   const tag = '"><img src=x onerror=alert(1)>';
   const before = tasks.state.allTags;
-  tasks.state.allTags = [{ tag }];
+  tasks.state.allTags = [{ tag, count: 1 }];
   try {
     const task = /** @type {any} */ ({
       id: 7, title: tag, description: `</textarea>${tag}`, category: 'household', priority: 'high', status: 'in_progress',

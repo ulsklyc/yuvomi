@@ -157,7 +157,8 @@ test('Notizen und Aufgaben ziehen dieselbe Leiste aus derselben Datei', async ()
 
 test('die Aufgaben-Notiz traegt die Leiste ueber ihrem Textfeld', async () => {
   const src = tasksSource();
-  const i = src.indexOf('${renderMarkdownToolbar()}');
+  // 2c: the task form is a lit template, the shared string helper sits in foreign().
+  const i = src.indexOf('${foreign(renderMarkdownToolbar())}');
   assert.ok(i > 0, 'die Leiste muss im Markup stehen');
   const after = src.slice(i, i + 400);
   assert.match(after, /id="task-description"/, 'sie gehoert direkt ueber das Notizfeld');

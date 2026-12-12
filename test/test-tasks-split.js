@@ -808,7 +808,7 @@ test('Phase 4 (2c): dauert das Laden, weicht der alte Inhalt der Spalte einem Sk
   /** @type {(v: unknown) => void} */
   let release = () => {};
   const gate = new Promise((resolve) => { release = resolve; });
-  globalThis.__apiStub = { get: () => gate.then(() => Promise.reject(Object.assign(new Error('x'), { status: 404 }))) };
+  /** @type {any} */ (globalThis).__apiStub = { get: () => gate.then(() => Promise.reject(Object.assign(new Error('x'), { status: 404 }))) };
   const body = /** @type {any} */ (litDocument.createElement('div'));
   body.append(litDocument.createElement('p'));
   const controller = new AbortController();
@@ -822,6 +822,6 @@ test('Phase 4 (2c): dauert das Laden, weicht der alte Inhalt der Spalte einem Sk
     release(undefined);
     assert.equal(await pending, false);
   } finally {
-    delete globalThis.__apiStub;
+    delete (/** @type {any} */ (globalThis)).__apiStub;
   }
 });
