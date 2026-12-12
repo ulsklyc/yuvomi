@@ -2,9 +2,10 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { vibrate } from '/utils/ux.js';
+import { fieldDefault, lazyImage } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { initials } from '/utils/initials.js';
 import { getReadableTextColor, safeHexColor } from '/utils/color.js';
 import type { Task, TaskUser } from '../types.ts';
@@ -50,7 +51,7 @@ export const ROTATION_MODES = [
  * jeden Save durch (mergeRotationPool), ihr Loeschen gibt es hier bewusst nicht.
  */
 export function renderRotationSection(users: TaskUser[] = [], task: Task | null = null) {
-  if (users.length < 2) return '';
+  if (users.length < 2) return nothing;
   // Ein Bestandswert ausserhalb der Liste faellt auf „ohne" zurueck - wie das
   // Statusfeld oben: der Browser wuerde sonst die erste Option zeigen, waehrend
   // die Zusammenfassung den alten Wert nennt.
@@ -61,16 +62,16 @@ export function renderRotationSection(users: TaskUser[] = [], task: Task | null 
     { value: '', label: t('tasks.rotationModeNone') },
     ...ROTATION_MODES.map((m) => ({ value: m.value, label: t(m.labelKey) })),
   ].map((o) =>
-    `<option value="${o.value}" ${mode === o.value ? 'selected' : ''}>${o.label}</option>`
-  ).join('');
-  return `
-      <div class="form-group" id="task-rotation-section"${shown ? '' : ' hidden'}>
+    html`<option value="${o.value}" ?selected=${mode === o.value}>${o.label}</option>`
+  );
+  return html`
+      <div class="form-group" id="task-rotation-section" ?hidden=${!shown}>
         <label class="label" for="task-rotation-mode">${t('tasks.rotationLabel')}</label>
         <select class="input" id="task-rotation-mode" name="rotation_mode">${modeOptions}</select>
-        <!-- Der Pool steht unter seinem Modus, nicht daneben: ohne Modus ist er
+        ${/* Der Pool steht unter seinem Modus, nicht daneben: ohne Modus ist er
              unbedienbar (welche Reihenfolge sollte man ohne Rotation schon
-             pflegen?), und ein Feld, das man nicht braucht, ist ein Feld zu viel. -->
-        <div id="task-rotation-pool"${mode ? '' : ' hidden'}>
+             pflegen?), und ein Feld, das man nicht braucht, ist ein Feld zu viel. */ nothing}
+        <div id="task-rotation-pool" ?hidden=${!mode}>
           ${renderRotationPool(users, pool)}
           <p class="task-field-hint">${t('tasks.rotationPoolHint')}</p>
           <p class="task-field-hint">${t('tasks.rotationAdvancesHint')}</p>
@@ -100,22 +101,22 @@ export function renderRotationPool(users: TaskUser[] = [], pool: number[] = []) 
     const checked = poolSet.has(u.id);
     const ordinal = checked ? checkedSeen++ : -1;
     const inner = u.avatar_data
-      ? `<img src="${esc(u.avatar_data)}" alt="${esc(u.display_name ?? '')}" loading="lazy">`
-      : esc(initials(u.display_name));
-    const move = (dir: string, labelKey: string, disabled: boolean) => `
+      ? lazyImage(u.avatar_data, u.display_name ?? '')
+      : initials(u.display_name);
+    const move = (dir: string, labelKey: string, disabled: boolean) => html`
         <button type="button" class="row-action rotation-pool__move" data-rotation-move="${dir}" data-user-id="${u.id}"
-                aria-label="${esc(t(labelKey, { name: u.display_name ?? '' }))}"${disabled ? ' disabled' : ''}>
+                aria-label="${t(labelKey, { name: u.display_name ?? '' })}" ?disabled=${disabled}>
           <i data-lucide="chevron-${dir}" class="icon-md" aria-hidden="true"></i>
         </button>`;
-    return `
+    return html`
       <li class="rotation-pool__item" data-rotation-row data-user-id="${u.id}">
         <label class="user-ms__option rotation-pool__pick">
-          <input type="checkbox" class="user-ms__checkbox" value="${u.id}"${checked ? ' checked' : ''}
-                 data-ms-input="task_rotation">
+          <input type="checkbox" class="user-ms__checkbox" data-ms-input="task_rotation"
+                 ${fieldDefault(String(u.id))} ?checked=${checked}>
           <span class="user-ms__avatar" style="background-color:${safeHexColor(u.avatar_color)};color:${getReadableTextColor(safeHexColor(u.avatar_color))}">
             ${inner}
           </span>
-          <span class="user-ms__name">${esc(u.display_name ?? '')}</span>
+          <span class="user-ms__name">${u.display_name ?? ''}</span>
         </label>
         <span class="rotation-pool__moves">
           ${move('up', 'tasks.rotationMoveUp', !checked || ordinal === 0)}
@@ -123,10 +124,10 @@ export function renderRotationPool(users: TaskUser[] = [], pool: number[] = []) 
         </span>
       </li>`;
   });
-  return `
+  return html`
     <div class="user-ms" data-ms-name="task_rotation">
       <label class="label">${t('tasks.rotationPoolLabel')}</label>
-      <ol class="rotation-pool__list">${items.join('')}</ol>
+      <ol class="rotation-pool__list">${items}</ol>
     </div>`;
 }
 

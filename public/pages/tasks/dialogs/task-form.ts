@@ -3,10 +3,12 @@
  */
 
 import { renderRRuleFields } from '/rrule-ui.js';
-import { advancedSection } from '/components/modal.js';
+import { html, nothing } from 'lit-html';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { t, getLocale, formatDateInput, formatTimeInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
 import { renderMarkdownToolbar } from '/utils/markdown-toolbar.js';
 import { renderUserMultiSelect } from '/components/user-multi-select.js';
 import { withChosenPeople } from '/utils/people-picker.js';
@@ -63,12 +65,12 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
 
   const selectedCat = task?.category ?? FALLBACK_CATEGORY;
   const categoryOptions = state.categories.map((c) =>
-    `<option value="${esc(c.key)}" ${selectedCat === c.key ? 'selected' : ''}>${esc(catLabel(c.key))}</option>`
-  ).join('');
+    html`<option value="${c.key}" ?selected=${selectedCat === c.key}>${catLabel(c.key)}</option>`
+  );
 
   const priorityOptions = PRIORITIES().map((p) =>
-    `<option value="${p.value}" ${(task?.priority ?? 'none') === p.value ? 'selected' : ''}>${p.label}</option>`
-  ).join('');
+    html`<option value="${p.value}" ?selected=${(task?.priority ?? 'none') === p.value}>${p.label}</option>`
+  );
 
   // Punkte neuer Aufgaben mit dem Haushalt-Standard vorbelegen (#578).
   const prefillPoints = !isEdit && state.defaultPoints > 0 ? state.defaultPoints : 0;
@@ -153,7 +155,7 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
   // Ausklappen (renderRotationSection erklaert die Regel).
   const rotationHtml = renderRotationSection(users, task);
   const recurrenceTucked = !task?.recurrence_rule;
-  const reminderTucked = !reminder && reminderHtml !== '';
+  const reminderTucked = !reminder && reminderHtml !== nothing;
   const advancedHint = taskAdvancedTopics({
     countdown: !task?.countdown,
     privacy: !hidesPrivacyControls('tasks'),
@@ -161,7 +163,7 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
     // Nur wenn der Abschnitt wirklich existiert (R16): der Hinweis nennt, was
     // dahinter IST - im Ein-Personen-Haushalt baut renderRotationSection kein
     // Feld, also darf die Zeile auch keines versprechen.
-    rotation: recurrenceTucked && rotationHtml !== '',
+    rotation: recurrenceTucked && rotationHtml !== nothing,
     reminder: reminderTucked,
   });
 
@@ -172,7 +174,7 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
   // Gesetztes versteckt. #647 stellte ihn in den Hauptteil, damit man ihn
   // findet - das leistet jetzt die Zeile des Aufklappers, die ihn nennt.
   const countdownTucked = !task?.countdown;
-  const countdownHtml = `
+  const countdownHtml = html`
       <!-- #647: die Haelfte, die @jamespurnama1 beschrieben hat. Fuehrerschein
            und Luftfilter sind keine Termine, und ihre Ruecksetzung haengt an
            einer DAUER, nicht an einem Datum - das ist genau eine wiederkehrende
@@ -181,10 +183,10 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
            Ausgeschaltet steht er seit R19 hinter dem Aufklapper, dessen Zeile
            ihn nennt (countdownTucked oben). -->
       <div class="form-group">
-        ${formSwitchRowHtml({
+        ${foreign(formSwitchRowHtml({
           label: t('tasks.countdownToggle'), checked: Boolean(task?.countdown),
           hint: t('tasks.countdownHint'), hintId: 'task-countdown-hint', attrs: { id: 'task-countdown', name: 'countdown' },
-        })}
+        }))}
         <!-- DER SCHALTER SPERRT SICH SELBST, statt sich auf die Zeile darueber
              zu verlassen. Ein Hinweis ist keine Fehlervermeidung: ohne
              Faelligkeit war der Schalter voll bedienbar, speicherte, meldete
@@ -198,16 +200,15 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
     countdownTucked, countdownHtml, recurrenceTucked, recurrenceHtml, rotationHtml, reminderTucked, reminderHtml,
   });
 
-  return `
+  return html`
     <form id="task-form" class="form-stack" novalidate>
-      <input type="hidden" id="task-id" value="${task?.id ?? ''}">
+      <input type="hidden" id="task-id" ${fieldDefault(String(task?.id ?? ''))}>
 
       <div class="form-group">
         <div class="form-field">
-          <label class="label" for="task-title">${t('tasks.titleLabel')}${REQUIRED_MARK}</label>
+          <label class="label" for="task-title">${t('tasks.titleLabel')}${foreign(REQUIRED_MARK)}</label>
           <input class="input" type="text" id="task-title" name="title"
-                 value="${esc(task?.title)}" placeholder="${t('tasks.titlePlaceholder')}"
-                 required autocomplete="off">
+                 required autocomplete="off" placeholder="${t('tasks.titlePlaceholder')}" ${fieldDefault(task?.title ?? '')}>
           <div class="form-field__error">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/>
@@ -225,17 +226,17 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
           * ins 364px-Sheet) und faellt erst einspaltig, wenn das nicht mehr
           * geht. `modal-grid` bleibt fuer seinen Rhythmus (die Gruppen darin
           * ohne eigenen Rand, layout.css); die Spalten setzt `.form-pair`, das
-          * im Blatt danach steht. */ ''}
+          * im Blatt danach steht. */ nothing}
       <div class="modal-grid form-pair">
         <div class="form-group">
           <label class="label" for="task-due-date">${t('tasks.dueDateLabel')}</label>
           <yuvomi-datepicker type="date" id="task-due-date" name="due_date"
-                 value="${esc(formatDateInput(task?.due_date))}"></yuvomi-datepicker>
+                 value="${formatDateInput(task?.due_date)}"></yuvomi-datepicker>
         </div>
         <div class="form-group">
           <label class="label" for="task-due-time">${t('tasks.dueTimeLabel')}</label>
           <yuvomi-datepicker type="time" id="task-due-time" name="due_time"
-                 value="${esc(formatTimeInput(task?.due_time ?? ''))}"></yuvomi-datepicker>
+                 value="${formatTimeInput(task?.due_time ?? '')}"></yuvomi-datepicker>
         </div>
       </div>
 
@@ -243,16 +244,16 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
            und „- Niemand -" (Critique 2026-08-10). Das Feld bleibt im DOM und
            behaelt seinen Wert, es wird nur verborgen - der Absende-Pfad liest
            es unveraendert (utils/household.js). -->
-      <div class="form-group"${isSoloHousehold() && assigneePeople.length <= 1 ? ' hidden' : ''}>
-        ${renderUserMultiSelect(assigneePeople, selectedIds, 'task_assigned', 'tasks.assignedLabel')}
+      <div class="form-group" ?hidden=${isSoloHousehold() && assigneePeople.length <= 1}>
+        ${foreign(renderUserMultiSelect(assigneePeople, selectedIds, 'task_assigned', 'tasks.assignedLabel'))}
       </div>
 
-      ${countdownTucked ? '' : countdownHtml}
+      ${countdownTucked ? nothing : countdownHtml}
 
       ${/* PRIORITAET UND KATEGORIE IM HAUPTTEIL, als kompakte Zeile (A3 P1-2).
           * Die Liste ist standardmaessig nach Kategorie gruppiert; wer sie
           * hinter „Weitere Einstellungen" nicht fand, landete unter
-          * „Sonstiges", und „Wichtig" suchte man dort gar nicht erst. */ ''}
+          * „Sonstiges", und „Wichtig" suchte man dort gar nicht erst. */ nothing}
       <div class="modal-grid modal-grid--2 task-form__prio-cat">
         <div class="form-group">
           <label class="label" for="task-priority">${t('tasks.priorityLabel')}</label>
@@ -277,27 +278,26 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
            erscheint erst mit dem Fokus im Feld (utils/markdown-toolbar.js). -->
       <div class="form-group">
         <label class="label" for="task-description">${t('tasks.descriptionLabel')}</label>
-        ${renderMarkdownToolbar()}
+        ${foreign(renderMarkdownToolbar())}
         <textarea class="input" id="task-description" name="description"
-                  rows="6" placeholder="${t('tasks.descriptionPlaceholder')}"
-                 >${esc(task?.description)}</textarea>
+                  rows="6" placeholder="${t('tasks.descriptionPlaceholder')}" .value=${task?.description ?? ''}></textarea>
         <small class="form-hint">${t('tasks.descriptionMarkdownHint')}</small>
       </div>
 
-      ${advancedSection(advancedFieldsHtml, { label: advancedLabel, hint: advancedHint })}
+      ${advancedSectionMarkup(advancedFieldsHtml, { label: advancedLabel, hint: advancedHint })}
 
-      ${recurrenceTucked ? '' : `${recurrenceHtml}${rotationHtml}`}
+      ${recurrenceTucked ? nothing : html`${foreign(recurrenceHtml)}${rotationHtml}`}
 
-      ${reminderTucked ? '' : reminderHtml}
+      ${reminderTucked ? nothing : reminderHtml}
 
       <div id="task-form-error" class="form-error" role="alert" hidden></div>
 
       <div class="modal-panel__footer modal-panel__footer--plain">
-        ${isEdit ? `
+        ${isEdit ? html`
           <button type="button" class="btn btn--danger-outline" data-action="delete-task"
                   data-id="${task!.id}">
             <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
-          </button>` : ''}
+          </button>` : nothing}
         <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
         <button type="submit" class="btn btn--primary" id="task-submit-btn">
           ${isEdit ? t('common.save') : t('common.add')}
@@ -312,21 +312,20 @@ function advancedFieldsSectionHtml({
   countdownTucked, countdownHtml, recurrenceTucked, recurrenceHtml, rotationHtml, reminderTucked, reminderHtml,
 }: {
   task: Task | null; pointsValue: number | string; prefillPoints: number; statusValue: string; visibility: string; locked: boolean;
-  countdownTucked: boolean; countdownHtml: string; recurrenceTucked: boolean; recurrenceHtml: string; rotationHtml: string;
-  reminderTucked: boolean; reminderHtml: string;
+  countdownTucked: boolean; countdownHtml: unknown; recurrenceTucked: boolean; recurrenceHtml: string; rotationHtml: unknown;
+  reminderTucked: boolean; reminderHtml: unknown;
 }) {
-  return `
+  return html`
       <div class="modal-grid modal-grid--2">
         <div class="form-group">
           <label class="label" for="task-start-date">${t('tasks.startDateLabel')}</label>
           <yuvomi-datepicker type="date" id="task-start-date" name="start_date"
-                 value="${esc(formatDateInput(task?.start_date))}"></yuvomi-datepicker>
+                 value="${formatDateInput(task?.start_date)}"></yuvomi-datepicker>
         </div>
         <div class="form-group">
           <label class="label" for="task-points">${t('tasks.pointsLabel')}</label>
           <input class="input" type="number" id="task-points" name="points" inputmode="numeric"
-                 min="0" step="1" value="${pointsValue}"
-                 placeholder="0">
+                 min="0" step="1" placeholder="0" ${fieldDefault(String(pointsValue))}>
           <p class="task-field-hint">${prefillPoints
             ? t('tasks.pointsDefaultHint', { count: prefillPoints })
             : t('tasks.pointsHint')}</p>
@@ -341,7 +340,7 @@ function advancedFieldsSectionHtml({
                  list="task-tag-suggestions" autocomplete="off"
                  placeholder="${t('tasks.tagsPlaceholder')}">
           <datalist id="task-tag-suggestions">
-            ${state.allTags.map((entry) => `<option value="${esc(entry.tag)}"></option>`).join('')}
+            ${state.allTags.map((entry) => html`<option value="${entry.tag}"></option>`)}
           </datalist>
         </div>
         <p class="task-field-hint">${t('tasks.tagsHint')}</p>
@@ -357,8 +356,8 @@ function advancedFieldsSectionHtml({
         <label class="label" for="task-status">${t('tasks.statusLabel')}</label>
         <select class="input" id="task-status" name="status">
           ${STATUSES().map((s) =>
-            `<option value="${s.value}" ${statusValue === s.value ? 'selected' : ''}>${s.label}</option>`
-          ).join('')}
+            html`<option value="${s.value}" ?selected=${statusValue === s.value}>${s.label}</option>`
+          )}
         </select>
       </div>
 ${syncTargetFieldHtml(task)}
@@ -378,12 +377,12 @@ ${syncTargetFieldHtml(task)}
            users.length-Bedingung; die Solo-Regel sagt ausdruecklich, dass sie
            keine Daten aendert (utils/household.js), also muss der Knoten
            stehenbleiben. Dokumente machen es an ihrer Stelle genauso. -->
-      <div class="form-group"${hidesPrivacyControls('tasks') ? ' hidden' : ''}>
+      <div class="form-group" ?hidden=${hidesPrivacyControls('tasks')}>
         <label class="label" for="task-visibility">${t('common.visibility.label')}</label>
         <select class="input" id="task-visibility" name="visibility">
-          <option value="all"       ${visibility === 'all'       ? 'selected' : ''}>${t('common.visibility.all')}</option>
-          <option value="assignees" ${visibility === 'assignees' ? 'selected' : ''}>${t('common.visibility.assignees')}</option>
-          <option value="private"   ${visibility === 'private'   ? 'selected' : ''}>${t('common.visibility.private')}</option>
+          <option value="all"       ?selected=${visibility === 'all'}>${t('common.visibility.all')}</option>
+          <option value="assignees" ?selected=${visibility === 'assignees'}>${t('common.visibility.assignees')}</option>
+          <option value="private"   ?selected=${visibility === 'private'}>${t('common.visibility.private')}</option>
         </select>
         <p class="task-field-hint">${t('common.visibility.hint')}</p>
         <p class="task-field-hint field-hint--warn" id="task-visibility-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('common.visibility.assigneesNobodyHint')}</span></p>
@@ -394,18 +393,18 @@ ${syncTargetFieldHtml(task)}
            Frage beantworten - wer darf hier was. Sichtbarkeit regelt das Sehen,
            die Sperre das Aendern. In einem Ein-Personen-Haushalt sagen beide
            nichts, also verschwinden sie zusammen (isSoloHousehold). -->
-      <div class="form-group"${hidesPrivacyControls('tasks') ? ' hidden' : ''}>
-        ${formSwitchRowHtml({
+      <div class="form-group" ?hidden=${hidesPrivacyControls('tasks')}>
+        ${foreign(formSwitchRowHtml({
           label: t('tasks.lockedToggle'), checked: locked,
           hint: t('tasks.lockedHint'), hintId: 'task-locked-hint', attrs: { id: 'task-locked', name: 'locked' },
-        })}
+        }))}
       </div>
 
-      ${renderDocumentAttachField({
+      ${foreign(renderDocumentAttachField({
         attachments: (task?.documents ?? []).map((doc: any) => ({ document_id: doc.id, name: doc.name, mime_type: doc.mime_type })),
         label: t('tasks.documentsLabel'),
-      })}
-${countdownTucked ? `<div class="task-form__tucked">${countdownHtml}</div>` : ''}
-${recurrenceTucked ? `<div class="task-form__tucked">${recurrenceHtml}${rotationHtml}</div>` : ''}
-${reminderTucked ? `<div class="task-form__tucked">${reminderHtml}</div>` : ''}`;
+      }))}
+${countdownTucked ? html`<div class="task-form__tucked">${countdownHtml}</div>` : nothing}
+${recurrenceTucked ? html`<div class="task-form__tucked">${foreign(recurrenceHtml)}${rotationHtml}</div>` : nothing}
+${reminderTucked ? html`<div class="task-form__tucked">${reminderHtml}</div>` : nothing}`;
 }
