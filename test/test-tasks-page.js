@@ -617,7 +617,7 @@ test('Riegel: mit Leserecht erreicht keine schreibende Aktion den Handler - mit 
   g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
   g.__promptModal = () => null;
   try {
-    for (const access of ['write', 'read']) {
+    for (const access of /** @type {const} */ (['write', 'read'])) {
       // Je Aktion eine frische Seite: ein offener Dialog oder ein offenes Blatt
       // der vorigen Aktion soll die naechste nicht schlucken.
       for (const action of SCHREIBEND) {
@@ -664,7 +664,7 @@ test('Riegel: die Display-Ausnahme haengt am Geraet, nicht an der Liste der Lese
     await withTasks({ access: 'read', user, users: LEUTE, tasks: [taskRow({ id: 7 })] }, async (page) => {
       page.state.displayPeople = LEUTE;
       const { writes } = await antippen(page, 'pick-doer');
-      if (wer === 'Display') assert.ok(writes.some((w) => w.includes('/tasks/7')), `am Display hakt die Personenauswahl ab: ${JSON.stringify(writes)}`);
+      if (wer === 'Display') assert.ok(writes.some((/** @type {string} */ w) => w.includes('/tasks/7')), `am Display hakt die Personenauswahl ab: ${JSON.stringify(writes)}`);
       else assert.deepEqual(writes, [], 'der Mensch mit Leserecht erreicht sie nicht');
     });
   }

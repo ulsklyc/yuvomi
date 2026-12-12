@@ -187,7 +187,7 @@ test('kein Abhak-Zeichen animiert aus dem Stylesheet heraus', () => {
   const erledigt = { ...AUFGABE, status: 'done', subtasks: [{ id: 71, title: 'Teller', status: 'done' }], subtask_done: 1 };
   /** @type {Set<string>} */
   const lagen = new Set();
-  for (const [wer, zeichne] of /** @type {const} */ ([['Mensch', (a) => karte(null, a)], ['Display', (a) => karte('display', a)], ['Leserecht', leseKarte]])) {
+  for (const [wer, zeichne] of /** @type {const} */ ([['Mensch', (/** @type {any} */ a) => karte(null, a)], ['Display', (/** @type {any} */ a) => karte('display', a)], ['Leserecht', leseKarte]])) {
     for (const aufgabe of [AUFGABE, erledigt]) {
       for (const el of select(parseHtml(zeichne(aufgabe)), '.task-status-btn, .subtask-item__checkbox')) {
         for (const state of [undefined, zeiger(el)]) {

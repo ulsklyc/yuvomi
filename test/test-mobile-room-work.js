@@ -53,7 +53,7 @@ function zeile() {
   tasks.state.users = LEUTE;
   // Der Loader stellt den Stapel stumm (user-multi-select hat eigene Suiten);
   // hier zaehlt nur, wo die Zeile ihn hinstellt.
-  globalThis.__renderAvatarStack = () => '<div class="avatar-stack"></div>';
+  /** @type {any} */ (globalThis).__renderAvatarStack = () => '<div class="avatar-stack"></div>';
   try {
     return markupOf(tasks.renderTaskCard({
       id: 3, title: 'Zahnarzt', status: 'open', priority: 'high', visibility: 'all', due_date: '2026-09-01',
@@ -61,13 +61,13 @@ function zeile() {
     }));
   } finally {
     tasks.state.users = vorher;
-    delete globalThis.__renderAvatarStack;
+    delete /** @type {any} */ (globalThis).__renderAvatarStack;
   }
 }
 /** Das Brett mit je einer Karte in der ersten Spalte, samt Reitern. */
 function brettMitReitern() {
   const cols = tasks.KANBAN_COLS();
-  const grouped = Object.fromEntries(cols.map((c) => [c.status, []]));
+  const grouped = /** @type {Record<string, any[]>} */ (Object.fromEntries(cols.map((c) => [c.status, []])));
   grouped.open.push({ id: 1, title: 'Waesche', status: 'open', visibility: 'all', subtasks: [], assigned_users: LEUTE });
   return `<div>${markupOf(tasks.kanbanPagerHtml(cols, grouped))}${markupOf(tasks.kanbanBoardHtml(cols, grouped))}</div>`;
 }

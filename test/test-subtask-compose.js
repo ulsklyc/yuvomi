@@ -323,8 +323,8 @@ test('R24: "Teilaufgabe hinzufuegen" ist eine ruhige Zeile, keine gestrichelte K
     id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', created_by: 2,
     subtask_total: 1, subtask_done: 0, assigned_users: [], subtasks: [{ id: 8, title: 'Teller', status: 'open' }],
   })), '.subtask-item__add');
-  const sec = leseansicht({ subtasks: [{ id: 8, title: 'Teller', status: 'open' }] }).find((x) => knoten(x?.node, (n) => /detail-subtask--add/.test(klassen(n))));
-  const imDetail = elementOf(`<button class="${klassen(knoten(sec?.node, (n) => /detail-subtask--add/.test(klassen(n))))}"></button>`, '.detail-subtask--add');
+  const sec = leseansicht({ subtasks: [{ id: 8, title: 'Teller', status: 'open' }] }).find((/** @type {any} */ x) => knoten(x?.node, (/** @type {any} */ n) => /detail-subtask--add/.test(klassen(n))));
+  const imDetail = elementOf(`<button class="${klassen(knoten(sec?.node, (/** @type {any} */ n) => /detail-subtask--add/.test(klassen(n))))}"></button>`, '.detail-subtask--add');
   const rund = token('--radius-full');
   for (const [blatt, el, name] of /** @type {const} */ ([['tasks.css', inListe, 'Liste'], ['detail-view.css', imDetail, 'Detail']])) {
     assert.ok(gilt(blatt, el, 'color'), `${name}: die Regel der Zeile trifft`);

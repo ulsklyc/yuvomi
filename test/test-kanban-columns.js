@@ -328,7 +328,7 @@ test('R23: der Weiterschalt-Knopf der Karte traegt kein Abspielzeichen', async (
 // sie am Desktop nur so breit wie ihr Kopf - und bleibt Ablageziel.
 test('R24: die leere Ablage ist nur ihr Kopf breit, die gefuellte eine volle Spalte', () => {
   const cols = tasks.KANBAN_COLS();
-  const grouped = {};
+  const grouped = /** @type {Record<string, any[]>} */ ({});
   for (const col of cols) grouped[col.status] = [];
   grouped.open.push(AUFGABE(1, 'open'));
   const leer = markupOf(tasks.kanbanBoardHtml(cols, grouped));
