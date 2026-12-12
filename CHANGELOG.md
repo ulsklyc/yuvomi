@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are unaffected when the setting is off, and a one-person household never shows it.
 
 ### Fixed
+- **The documents page's person filter chip shows the chosen member's own colour.** Once that
+  member had no document left in the current view (for example after switching to the archive),
+  the chip's avatar fell back to the neutral placeholder colour instead of the member's own
+  (#3190).
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
   you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
   an answer that the document or folder no longer exists left the dialog open after Cancel, still

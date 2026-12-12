@@ -204,6 +204,22 @@ export function renderExpiringChip(): void {
   if (window.lucide) lucide.createIcons({ el: host });
 }
 
+/**
+ * `renderAvatarStack` liest `color` (user-multi-select.js); ein Haushaltsmitglied
+ * trägt seine Farbe aber als `avatar_color` (DocumentMember, types.ts), anders als
+ * ein dokument-stammender `SubjectPerson` (documentSubject), der schon `color`
+ * heißt. Ohne diese Abbildung griff `safeHexColor(undefined)` und der Chip zeigte
+ * die Fallback-Farbe statt der des Mitglieds (#3190).
+ */
+function personAvatarInput(person: SubjectPerson) {
+  return {
+    id: person.id,
+    display_name: person.display_name,
+    color: 'color' in person ? person.color : person.avatar_color ?? null,
+    avatar_data: person.avatar_data ?? null,
+  };
+}
+
 /** Die Personen, die im geladenen Bestand vorkommen, in der Haushaltsreihenfolge. */
 function subjectPeople(): SubjectPerson[] {
   const people = new Map<number, SubjectPerson>();
@@ -247,7 +263,7 @@ export function renderPersonChip(): void {
             popovertarget="documents-person-menu" aria-haspopup="menu" aria-expanded="false"
             aria-label="${chosen ? `${label}: ${chosen.display_name}` : label}">
       ${chosen
-        ? html`<span aria-hidden="true">${foreign(renderAvatarStack([chosen], { size: 20, maxVisible: 1 }))}</span>`
+        ? html`<span aria-hidden="true">${foreign(renderAvatarStack([personAvatarInput(chosen)], { size: 20, maxVisible: 1 }))}</span>`
         : html`<i data-lucide="user-round" class="icon-md" aria-hidden="true"></i>`}
       <span>${chosen?.display_name ?? label}</span>
       <i data-lucide="chevron-down" class="icon-sm" aria-hidden="true"></i>
