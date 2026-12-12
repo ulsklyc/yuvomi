@@ -1743,7 +1743,8 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     // Die erwartete Abo-Zeile (#1844) hat keine Buchung und damit keine id;
     // jede Zeile MIT Buchung traegt sie weiter.
     ['budget', /const rowInteraction = masked \? ''\s*: fromSubscription \? `data-open-subscription="[^`]+`\s*: `data-id="\$\{e\.id\}"`;/],
-    ['inventory', /<div class="list-row" data-id="\$\{item\.id\}" data-md-id=/],
+    // Seit Inventar PR 2 eine lit-Vorlage: das Attribut ist gebunden, ohne Anfuehrungszeichen.
+    ['inventory', /<div class="list-row" data-id=\$\{item\.id\} data-md-id=/],
     ['subscriptions', /data-swipe-id="\$\{subscription\.id\}"/],
     ['split-expenses', /data-expense-id="\$\{expense\.id\}" data-row-key="expense-\$\{expense\.id\}"/],
     ['split-expenses', /data-expense-view="\$\{expense\.id\}" data-row-key="expense-\$\{expense\.id\}"/],
