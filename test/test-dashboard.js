@@ -6616,6 +6616,21 @@ test('2c: fieldDefault() setzt das value-ATTRIBUT eines Feldes wie vorher der Ma
   nodeAssert.throws(() => markupOf(html`<p>${fieldDefault('5')}</p>`), /belongs on an element/, 'nur an einem Element');
 });
 
+test('2c: lazyImage() setzt src nur fuer eine data:image/...-URL, sonst gar keins (#3164)', async () => {
+  // avatar_data/photo_data/icon_data sollen immer data:image/... sein - aber
+  // das ist eine Annahme ueber den Server, keine Garantie im Browser. Ohne
+  // dieses Gatter liefe eine externe URL (Tracking-Pixel) oder `javascript:`
+  // unverpackt in src, so wie frueher der Markup-String es tat.
+  const { lazyImage } = await import('../public/utils/lit-draw.ts');
+  const { html } = await import('lit-html');
+  nodeAssert.equal(markupOf(html`${lazyImage('data:image/png;base64,AAAA')}`), '<img src="data:image/png;base64,AAAA" alt loading="lazy">');
+  nodeAssert.equal(markupOf(html`${lazyImage('DATA:IMAGE/PNG;base64,AAAA')}`), '<img src="DATA:IMAGE/PNG;base64,AAAA" alt loading="lazy">',
+    'das Schema ist case-insensitiv, wie der Browser es liest');
+  for (const url of ['https://evil.example/pixel.png', 'javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', '']) {
+    nodeAssert.equal(markupOf(html`${lazyImage(url)}`), '<img alt loading="lazy">', JSON.stringify(url));
+  }
+});
+
 /* 2c: EINE UNVERAENDERTE KACHEL WIRD NICHT NEU GEZEICHNET. Die Seite vergleicht
  * zwei Renderings mit `sameMarkup` (markup.ts) - wie vorher zwei Strings. Das
  * haelt nur, solange jede Vorlage nur Primitive, Vorlagen, Listen, `nothing`
