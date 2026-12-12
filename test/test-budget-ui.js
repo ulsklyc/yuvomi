@@ -4229,9 +4229,13 @@ test('R24 E2: die Abo-Kennzahl ist EINE Zeile - Monatskosten, Budgetstand (nur m
     abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 50, remaining_budget: 37.01, base_currency: 'EUR' };
     assert.equal(markupOf(abosGlance.renderOverBudgetNote()), '', 'unter dem Budget keine Fussnote');
   } finally { abosGlance.state.summary = vorher; }
-  const src = withoutCommentsKeepingLines(pageSource('subscriptions'));
-  const draw = src.slice(src.indexOf('function drawContent('), src.indexOf('function renderSummary('));
-  assert.match(draw, /setHtml\(content, html`\s*\$\{renderOverBudgetNote\(\)\}\s*<div class="subscriptions-list row-carrier"/,
+  // drawContent() stands in shell.ts since the cut (PR 2); read it there, to the end of its body.
+  const src = withoutCommentsKeepingLines(read('../public/pages/subscriptions/shell.ts'));
+  const drawStart = src.indexOf('function drawContent(');
+  const drawEnd = src.indexOf('\n}\n', drawStart);
+  assert.ok(drawStart >= 0 && drawEnd > drawStart, 'drawContent() steht in subscriptions/shell.ts');
+  const draw = src.slice(drawStart, drawEnd);
+  assert.match(draw, /setHtml\(content!?, html`\s*\$\{renderOverBudgetNote\(\)\}\s*<div class="subscriptions-list row-carrier"/,
     'die Fussnote steht im Inhalt der Liste vor den Zeilen und kommt mit ihnen im selben Bild');
 });
 
@@ -6416,10 +6420,10 @@ test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLea
     globalThis.ResizeObserver = vorher;
   }
   // Die echten Aufrufer: jedes Zeichnen im Budget und in den Abos misst.
-  for (const file of ['budget.js', 'subscriptions.js']) {
-    const src = file === 'subscriptions.js' ? pageSource('subscriptions') : read(`../public/pages/${file}`);
-    // Die Abos zeichnen seit PR 2 Vorlagen (`markup`), das Budget noch Strings (`html`).
-    assert.match(src, /function setHtml\(element, (?:html|markup)\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
+  for (const file of ['budget.js', 'subscriptions/common.ts']) {
+    const src = read(`../public/pages/${file}`);
+    // Die Abos zeichnen seit PR 2 Vorlagen (`markup`, typisiert), das Budget noch Strings (`html`).
+    assert.match(src, /function setHtml\(element(?:: \w+)?, (?:html|markup)(?:: \w+)?\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
   }
 });
 
