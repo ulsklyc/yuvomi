@@ -2885,6 +2885,25 @@ async function geburtstagSpeichern(eintrag, { mode = 'edit', bedienen = async ()
 
 const ERINNERUNGSFELDER = ['reminder_offset', 'reminder_custom_amount', 'reminder_custom_unit'];
 
+// Folge auf #2364: "Bild entfernen" verschwindet unter dem Fokus. Der Fokus
+// gehoert danach an "Bild waehlen" (#birthday-preview) daneben - der Handler
+// rief einen nie deklarierten Namen und warf, der Fokus fiel auf BODY.
+test('Bild entfernen: der Fokus geht an "Bild waehlen", nicht an BODY', async () => {
+  /** @type {string | null} */
+  let fokus = null;
+  const { body } = await geburtstagSpeichern(geburtstag({ photo_data: 'data:image/png;base64,AAAA' }), {
+    // Der Helfer leitet `bedienen` aus seinem Vorgabewert ab (ohne Parameter).
+    bedienen: /** @type {any} */ (/** @param {Record<string, any>} el */ async (el) => {
+      el['#birthday-preview'].focus = () => { fokus = '#birthday-preview'; };
+      el['#bd-remove-photo'].focus = () => { fokus = '#bd-remove-photo'; };
+      await el['#bd-remove-photo'].feuern('click');
+      assert.equal(el['#bd-remove-photo'].hidden, true, 'ohne Bild verschwindet der Knopf');
+    }),
+  });
+  assert.equal(fokus, '#birthday-preview', 'der Fokus landet auf dem Bildwaehler daneben');
+  assert.equal(body.photo_data, null, 'das Bild ist wirklich weg');
+});
+
 // #2095: "Jahr unbekannt" im Editor. Angehakt gehen Monat und Tag mit dem
 // Platzhalterjahr und der Marke an den Server, nie ein erfundenes Jahr; ohne
 // Haken bleibt das Datum, wie der Datumswaehler es zeigt.
