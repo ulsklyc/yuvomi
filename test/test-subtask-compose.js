@@ -225,11 +225,11 @@ test('die Eingabezeile fuehrt neben dem Feld einen beschrifteten Absende-Knopf',
 // R24 (Critique G2-Aufgaben-P2-2 / P3-2): Werte, Kommentar, Teilaufgaben
 // --------------------------------------------------------
 
-const { readFile } = await import('node:fs/promises');
-const { eachRule } = await import('./css-rules.js');
-const tasksCss = await readFile(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
-const detailCss = await readFile(new URL('../public/styles/detail-view.css', import.meta.url), 'utf8');
-const regel = (css, selector) => [...eachRule(css)].find((r) => r.selector.trim() === selector && !r.at.length);
+const { sheet, elementOf, token, DESKTOP } = await import('./css-cascade.js');
+/** Was am Element in der Desktop-Umgebung gilt. */
+const gilt = (/** @type {string} */ blatt, /** @type {any} */ el, /** @type {string} */ prop, opts = {}) => sheet(blatt).value(el, prop, { env: DESKTOP, ...opts });
+/** Ein Knoten der Leseansicht (mini-dom) als Markup mit seinen echten Klassen, fuer die Kaskade. */
+const klassen = (/** @type {any} */ n) => String(n?.className ?? '');
 
 /** Die Abschnitte der echten Leseansicht. */
 function leseansicht(task) {
@@ -258,9 +258,12 @@ test('R24: die Prioritaet ist in der Leseansicht ein Wert wie Status und Kategor
   assert.ok(prio?.node, 'die Zeile Prioritaet fehlt');
   assert.equal(prio.node.className, 'detail-priority', 'das 13px-Etikett `.priority-badge` stand zwischen Werten in Body 17');
   assert.ok(knoten(prio.node, (n) => /priority-dot--high/.test(n.className ?? '')), 'die Rangmarke bleibt');
-  const r = regel(tasksCss, '.detail-priority');
-  assert.ok(r, '.detail-priority hat keine Regel');
-  assert.doesNotMatch(r.body, /font-size|color:/, 'Groesse und Farbe erbt der Wert (`.detail-row__value`)');
+  // Groesse und Farbe erbt der Wert (`.detail-row__value`): am Etikett selbst gewinnt keine Deklaration.
+  const el = elementOf(`<div class="detail-row__value"><span class="${klassen(prio.node)}"></span></div>`, '.detail-priority');
+  assert.equal(gilt('tasks.css', el, 'display'), 'inline-flex', 'die Regel des Werts trifft');
+  for (const prop of ['font-size', 'color', 'font', 'background-color']) {
+    assert.equal(gilt('tasks.css', el, prop), null, `${prop} kommt vom Wert, nicht vom Etikett`);
+  }
 });
 
 test('R24: der Kommentar ist EINE Zeile mit dem Senden-Pfeil im Feld, ohne Ziehgriff', () => {
@@ -275,12 +278,14 @@ test('R24: der Kommentar ist EINE Zeile mit dem Senden-Pfeil im Feld, ohne Ziehg
   assert.equal(senden.type, 'submit');
   assert.equal(senden.getAttribute('aria-label'), 'tasks.commentSubmit', 'der Pfeil traegt seinen Namen');
   assert.deepEqual(form.childNodes.filter((n) => n.tagName === 'button'), [], 'kein zweiter Knopf neben dem Feld');
-  const input = regel(tasksCss, 'textarea.task-comment__input');
-  assert.match(input?.body ?? '', /resize:\s*none/, 'kein nativer Ziehgriff (er schlug `textarea.input` in layout.css)');
-  assert.match(input.body, /field-sizing:\s*content/);
-  const pfeil = regel(tasksCss, '.task-comments__send');
-  assert.match(pfeil?.body ?? '', /position:\s*absolute/);
-  assert.match(pfeil.body, /inset-inline-end:\s*0/);
+  // Das Feld, wie die Leseansicht es zeichnet (Tag und Klassen aus dem echten Knoten).
+  const baum = `<form><div class="${klassen(box)}"><textarea class="${klassen(feld)}"></textarea><button class="${klassen(senden)}"></button></div></form>`;
+  const textfeld = elementOf(baum, 'textarea');
+  assert.equal(gilt('tasks.css', textfeld, 'resize'), 'none', 'kein nativer Ziehgriff (er schlug `textarea.input` in layout.css)');
+  assert.equal(gilt('tasks.css', textfeld, 'field-sizing'), 'content');
+  const pfeil = elementOf(baum, 'button');
+  assert.equal(gilt('tasks.css', pfeil, 'position'), 'absolute');
+  assert.match(gilt('tasks.css', pfeil, 'inset-inline-end') ?? '', /^0(px)?$/);
 });
 
 test('R24: der Stand der Teilaufgaben steht als Knopf in der Metazeile, die Liste rueckt unter den Titel', async () => {
@@ -297,21 +302,38 @@ test('R24: der Stand der Teilaufgaben steht als Knopf in der Metazeile, die List
     'der Aufklapper steht IN der Metazeile');
   assert.match(meta, /<span>1\/2<\/span>/, 'mit dem Stand als Text');
   assert.doesNotMatch(html, /subtask-progress/, 'kein 26px-Balken mehr unter der Zeile');
-  const flaeche = regel(tasksCss, '.subtask-toggle::before');
-  assert.match(flaeche?.body ?? '', /inset-block:\s*calc\(50% - var\(--target-base\) \/ 2\)/, 'Trefferflaeche 44 hoch');
-  const metaRegel = regel(tasksCss, '.task-card__meta');
-  assert.match(metaRegel.body, /overflow-x:\s*clip/);
-  assert.doesNotMatch(metaRegel.body, /overflow:\s*hidden/, '`hidden` schnitt die Trefferflaeche auf die Textzeile');
-  const liste = regel(tasksCss, '.subtask-list');
-  assert.match(liste.body, /padding-inline:\s*var\(--task-title-inset\)/, 'die Ringe fluchten mit dem Titel');
+  const karte = parseHtml(html);
+  const toggle = elementOf(karte, '.task-card__meta .subtask-toggle');
+  assert.equal(gilt('tasks.css', toggle, 'inset-block', { pseudo: 'before' }),
+    `calc(50% - ${token('--target-base')} / 2)`, 'Trefferflaeche 44 hoch, mittig um die Textzeile');
+  const metaEl = elementOf(karte, '.task-card__meta');
+  assert.equal(gilt('tasks.css', metaEl, 'overflow-x'), 'clip');
+  for (const prop of ['overflow', 'overflow-y']) {
+    assert.notEqual(gilt('tasks.css', metaEl, prop), 'hidden', '`hidden` schnitt die Trefferflaeche auf die Textzeile');
+  }
+  const liste = elementOf(karte, '.subtask-list');
+  const einzug = gilt('tasks.css', liste, '--task-title-inset');
+  assert.ok(einzug, 'die Liste kennt den Titeleinzug');
+  assert.equal(gilt('tasks.css', liste, 'padding-inline-start'), einzug, 'die Ringe fluchten mit dem Titel');
 });
 
-test('R24: "Teilaufgabe hinzufuegen" ist eine ruhige Zeile, keine gestrichelte Kapsel - in der Liste wie im Detail', () => {
-  for (const [css, sel] of [[tasksCss, '.subtask-item__add'], [detailCss, '.detail-subtask--add']]) {
-    const r = regel(css, sel);
-    assert.ok(r, `${sel} hat keine Regel`);
-    assert.doesNotMatch(r.body, /dashed/, `${sel}: die einzige gestrichelte Kapsel der App`);
-    assert.doesNotMatch(r.body, /radius-full/, `${sel}: keine Kapsel`);
+test('R24: "Teilaufgabe hinzufuegen" ist eine ruhige Zeile, keine gestrichelte Kapsel - in der Liste wie im Detail', async () => {
+  const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+  const inListe = elementOf(markupOf(tasks.renderTaskCard({
+    id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', created_by: 2,
+    subtask_total: 1, subtask_done: 0, assigned_users: [], subtasks: [{ id: 8, title: 'Teller', status: 'open' }],
+  })), '.subtask-item__add');
+  const sec = leseansicht({ subtasks: [{ id: 8, title: 'Teller', status: 'open' }] }).find((x) => knoten(x?.node, (n) => /detail-subtask--add/.test(klassen(n))));
+  const imDetail = elementOf(`<button class="${klassen(knoten(sec?.node, (n) => /detail-subtask--add/.test(klassen(n))))}"></button>`, '.detail-subtask--add');
+  const rund = token('--radius-full');
+  for (const [blatt, el, name] of /** @type {const} */ ([['tasks.css', inListe, 'Liste'], ['detail-view.css', imDetail, 'Detail']])) {
+    assert.ok(gilt(blatt, el, 'color'), `${name}: die Regel der Zeile trifft`);
+    for (const seite of ['top', 'right', 'bottom', 'left']) {
+      assert.notEqual(gilt(blatt, el, `border-${seite}-style`), 'dashed', `${name}: die einzige gestrichelte Kapsel der App`);
+    }
+    for (const ecke of ['border-radius', 'border-top-left-radius']) {
+      assert.notEqual(gilt(blatt, el, ecke), rund, `${name}: keine Kapsel`);
+    }
   }
 });
 
