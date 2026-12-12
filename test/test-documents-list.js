@@ -15,10 +15,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withDocuments, documentRow, settle } from './documents-harness.js';
 import { sheet, stylesheet, token, parseHtml, hasState, px, DESKTOP, PHONE } from './css-cascade.js';
+import { renderAvatarStack } from '../public/components/user-multi-select.js';
 
 // renderAvatarStack ist im Loader ein Stub (#3190 braucht die echte Scheibe mit Farbe).
-const picker = await import('../public/components/user-multi-select.js');
-globalThis.__renderAvatarStack = picker.renderAvatarStack;
+globalThis.__renderAvatarStack = renderAvatarStack;
 
 const css = sheet('documents.css');
 /** `:empty` rechnet die Kaskade nicht selbst; hier wie im Browser. @type {(el: FakeEl, name: string) => boolean} */
@@ -976,6 +976,7 @@ test('der Personenfilter ist EIN Chip mit Menue nach Bestand, gilt fuer Liste un
 
 test('die Scheibe des Personen-Chips traegt die Farbe des Mitglieds, nicht die Ausweichfarbe (#3190)', async () => {
   const members = [{ id: 1, display_name: 'Ada', role: 'admin' }, { id: 2, display_name: 'Bo', role: 'member', avatar_color: '#2a6f4b' }];
+  /** @type {(host: FakeEl) => string | null | undefined} */
   const docColor = (host) => host.querySelector('.avatar-stack__item')?.getAttribute('style');
   await withDocuments({ documents: [documentRow({ id: 42, name: 'Pass Bo', original_name: 'pb.pdf', subject_user_id: 2, subject_name: 'Bo' })], members, now: '2026-09-25T10:00:00' }, async (page) => {
     await page.tap('#documents-person-menu [data-person-choice="2"]');
