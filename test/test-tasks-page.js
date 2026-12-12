@@ -268,7 +268,7 @@ test('Anlegen: die neue Zeile zieht erst ein, wenn der Dialog zu ist und die Lis
     try {
       const form = drawTaskForm(page, { title: 'Fenster putzen' });
       await page.tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: form }), {
-        container: page.container,
+        container: /** @type {any} */ (page.container),
         onChanged: async () => {
           order.push('changed');
           list = [taskRow(), created];
@@ -304,7 +304,7 @@ test('Bearbeiten: keine Ankunft, auch nach dem Schliessen (R17)', async () => {
     try {
       const form = drawTaskForm(page, { title: 'Muell raus' }, taskRow({ tags: [], documents: [], assigned_users: [] }));
       await page.tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: form }), {
-        container: page.container, onChanged: async () => { order.push('changed'); },
+        container: /** @type {any} */ (page.container), onChanged: async () => { order.push('changed'); },
       });
       await settle(40);
       assert.ok(page.asked.includes('PUT /tasks/7'), 'gespeichert - sonst maesse der Rest nichts');
@@ -358,7 +358,7 @@ test('R24: Verlauf und Filterblatt fuehren die EINE Personenzeile (personChipsHt
     assert.equal(page.state.viewMode, 'history', 'der Verlauf steht - sonst maesse der Rest nichts');
     const row = one(page.container, '[data-person-chips="history-user"]');
     assert.ok(row.classList.contains('page-chip-row') && row.classList.contains('history-people'), 'die Personenzeile des Verlaufs');
-    assert.deepEqual(row.querySelectorAll('button[data-value]').map((b) => b.getAttribute('data-value')), ['', '1', '2'], '"Alle" vorn, dann die Personen');
+    assert.deepEqual(row.querySelectorAll('button[data-value]').map((/** @type {any} */ b) => b.getAttribute('data-value')), ['', '1', '2'], '"Alle" vorn, dann die Personen');
     assert.equal(page.container.querySelectorAll('.group-toggle.history-people, .history-people__mark, [data-history-user]').length, 0, 'kein Umschalter-Dialekt');
     const person = page.tasks.filterSheetGroups().find((/** @type {any} */ g) => g.heading === 'tasks.filterGroupPerson');
     assert.ok(person, 'das Filterblatt hat die Gruppe Person');

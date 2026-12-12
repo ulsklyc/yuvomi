@@ -1099,7 +1099,7 @@ test('R22 D22: Menues und Aufdeck-Flaechen einer Aufgabenzeile entstehen erst be
 });
 
 function revealEnv({ rowFor = () => true } = {}) {
-  const env = { expanded: [], scrolled: [], selected: [], order: [] };
+  const env = { expanded: [], scrolled: [], selected: [], order: /** @type {string[]} */ ([]) };
   const row = { dataset: { swipeId: '9' }, scrollIntoView: (opts) => { env.scrolled.push(opts); env.order.push('scroll'); } };
   env.row = row;
   env.container = {

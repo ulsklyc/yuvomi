@@ -147,7 +147,8 @@ test('die Faelligkeits-Rechnung vergleicht Kalendertage, keine Zeitpunkte', asyn
   // derselben und einer anderen Anzeigezone: `new Date(due_date)` (UTC-
   // Mitternacht) gegen `setHours(0, 0, 0, 0)` (Wanduhr des Geraets) verschoebe
   // dort eine Aufgabe um eine Gruppe, `todayKey()` + `parseLocalDateKey()` nie.
-  const { setDisplayTimeZone, nowFields } = await import('/shared/timezone.js');
+  // tzModule: geladen weiter unten, beim Lauf der Tests steht es.
+  const { setDisplayTimeZone, nowFields } = tzModule;
   const deviceZone = process.env.TZ;
   const p2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
   try {
@@ -156,7 +157,10 @@ test('die Faelligkeits-Rechnung vergleicht Kalendertage, keine Zeitpunkte', asyn
         process.env.TZ = device;
         setDisplayTimeZone(display);
         const now = nowFields();
-        const shift = (/** @type {number} */ days) => new Date(Date.UTC(now.year, now.month - 1, now.day) + days * 86400000).toISOString().slice(0, 10);
+        const shift = (/** @type {number} */ days) => {
+          const d = new Date(Date.UTC(now.year, now.month - 1, now.day) + days * 86400000);
+          return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
+        };
         assert.equal(shift(0), `${now.year}-${p2(now.month)}-${p2(now.day)}`);
         const groupOf = (/** @type {number} */ days) => tasks.groupBy([/** @type {any} */ (task({ id: 1, due_date: shift(days) }))], 'due')[0].id;
         const at = `Geraet ${device}, Anzeige ${display}`;
