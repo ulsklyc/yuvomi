@@ -20,7 +20,7 @@
  * Spalten NICHT gegen eine Zahl im Stylesheet, sondern gegen `KANBAN_COLS()` -
  * sonst haelt sie nur die Schreibweise fest und geht beim naechsten Zuwachs
  * genauso still daneben wie beim letzten. Das Markup wird am Ergebnis von
- * `kanbanBoardHtml()` gemessen, nicht am Quelltext.
+ * `kanbanBoard()` gemessen, nicht am Quelltext.
  *
  * Ausfuehren: npm run test:kanban-columns
  */
@@ -57,7 +57,7 @@ function brett() {
   const cols = tasks.KANBAN_COLS();
   const grouped = {};
   cols.forEach((col, i) => { grouped[col.status] = [AUFGABE(i + 1, col.status)]; });
-  return markupOf(tasks.kanbanBoardHtml(cols, grouped));
+  return markupOf(tasks.kanbanBoard(cols, grouped));
 }
 
 /** Eine Spalte zuklappen und danach sauber zuruecklassen. */
@@ -298,7 +298,7 @@ test('R22: eine Spalte zeigt hoechstens KANBAN_COL_CAP Karten, darunter "N weite
   for (const col of cols) grouped[col.status] = [];
   for (let i = 1; i <= cap + 12; i++) grouped.open.push(AUFGABE(i, 'open'));
   grouped.done.push(AUFGABE(900, 'done'));
-  const html = markupOf(tasks.kanbanBoardHtml(cols, grouped));
+  const html = markupOf(tasks.kanbanBoard(cols, grouped));
   const offen = html.match(/data-status="open"[\s\S]*?(?=<div class="kanban-col[ "])/)[0];
   assert.equal((offen.match(/class="kanban-card /g) ?? []).length, cap, 'mehr Karten als der Deckel');
   assert.match(offen, /<span class="kanban-col__count">62<\/span>/, 'der Spaltenkopf zaehlt alle Karten');
@@ -307,7 +307,7 @@ test('R22: eine Spalte zeigt hoechstens KANBAN_COL_CAP Karten, darunter "N weite
   assert.match(offen, /<button type="button" class="kanban-col__more" data-kanban-more="open">/, 'ohne Knopf bleibt der Rest unerreichbar');
   assert.doesNotMatch(html.replace(offen, ''), /kanban-col__more/, 'eine Spalte unter dem Deckel traegt keinen Knopf');
   tasks.showWholeKanbanCol('open');
-  const ganz = markupOf(tasks.kanbanBoardHtml(cols, grouped));
+  const ganz = markupOf(tasks.kanbanBoard(cols, grouped));
   assert.equal((ganz.match(/class="kanban-card /g) ?? []).length, cap + 13, 'nach dem Tipp steht die ganze Spalte');
   assert.doesNotMatch(ganz, /kanban-col__more/);
 });
@@ -331,12 +331,12 @@ test('R24: die leere Ablage ist nur ihr Kopf breit, die gefuellte eine volle Spa
   const grouped = /** @type {Record<string, any[]>} */ ({});
   for (const col of cols) grouped[col.status] = [];
   grouped.open.push(AUFGABE(1, 'open'));
-  const leer = markupOf(tasks.kanbanBoardHtml(cols, grouped));
+  const leer = markupOf(tasks.kanbanBoard(cols, grouped));
   assert.match(leer, /class="kanban-col kanban-col--vacant" data-status="archived"/, 'die leere Ablage traegt ihre Marke');
   assert.match(leer, /data-drop-zone="archived"/, 'und bleibt Ablageziel');
   assert.equal((leer.match(/kanban-col--vacant/g) ?? []).length, 1, 'nur die Ablage, keine leere Arbeitsspalte');
   grouped.archived.push({ ...AUFGABE(2, 'done'), archived_at: '2026-10-01T10:00:00Z' });
-  assert.doesNotMatch(markupOf(tasks.kanbanBoardHtml(cols, grouped)), /kanban-col--vacant/, 'mit Karte ist sie eine volle Spalte');
+  assert.doesNotMatch(markupOf(tasks.kanbanBoard(cols, grouped)), /kanban-col--vacant/, 'mit Karte ist sie eine volle Spalte');
   const raster = (/** @type {number} */ breite) => gilt(elementOf(leer, '.kanban-board'), 'grid-template-columns', { env: at(DESKTOP, { width: breite }) });
   assert.equal(raster(1280), `repeat(${cols.length - 1}, minmax(0, 1fr)) max-content`,
     'die arbeitenden Spalten teilen sich den Rest, die Ablage nimmt ihre Inhaltsbreite');

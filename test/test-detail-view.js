@@ -1240,8 +1240,8 @@ test('R19: im Formular einer Leseansicht fuehrt Abbrechen zurueck, der Kopf trae
   const tasks = pageSource('tasks');
   assert.match(tasks, /const countdownTucked = !task\?\.countdown;/);
   // 2c: the form is a lit template, its empty branch `nothing` instead of ''.
-  assert.match(tasks, /\$\{countdownTucked \? nothing : countdownHtml\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
-  assert.match(tasks, /\$\{countdownTucked \? html`<div class="task-form__tucked">\$\{countdownHtml\}<\/div>` : nothing\}/, 'ausgeschaltet hinter dem Aufklapper');
+  assert.match(tasks, /\$\{countdownTucked \? nothing : countdownField\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
+  assert.match(tasks, /\$\{countdownTucked \? html`<div class="task-form__tucked">\$\{countdownField\}<\/div>` : nothing\}/, 'ausgeschaltet hinter dem Aufklapper');
   assert.match(tasks, /countdown \? t\('dashboard\.countdownTitle'\) : null,/, 'und die Zeile des Aufklappers nennt ihn');
 });
 

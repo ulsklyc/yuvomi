@@ -26,7 +26,7 @@ import type { Task } from '../types.ts';
  *   steht dort ein Satz, der sagt, dass sie abgeglichen wird - sonst sieht die
  *   Maske aus, als haette man die Wahl vergessen.
  */
-export function syncTargetFieldHtml(task: Task | null) {
+export function syncTargetField(task: Task | null) {
   if (task?.parent_task_id) return nothing;
 
   if (task?.external_source === 'caldav') {

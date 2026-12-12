@@ -14,7 +14,7 @@ import { readOnly } from '../access.ts';
 import { activeFilterCount, toolsMenuItems } from './filters.ts';
 
 /** Das Skelett der Seite vor dem ersten Laden (render): Kopf, Liste mit Platzhaltern, Detailspalte, FAB. */
-export function pageSkeletonHtml({ isKanban, isHistory }: { isKanban: boolean; isHistory: boolean }) {
+export function pageSkeleton({ isKanban, isHistory }: { isKanban: boolean; isHistory: boolean }) {
   return html`
     <div class="tasks-page app-page app-page--full${state.viewMode !== 'kanban' ? ' app-page--list-detail' : ''}" data-composition="full">
       <div class="page-toolbar page-toolbar--wrap page-toolbar--title-tools tasks-toolbar">

@@ -69,7 +69,7 @@ function brettMitReitern() {
   const cols = tasks.KANBAN_COLS();
   const grouped = /** @type {Record<string, any[]>} */ (Object.fromEntries(cols.map((c) => [c.status, []])));
   grouped.open.push({ id: 1, title: 'Waesche', status: 'open', visibility: 'all', subtasks: [], assigned_users: LEUTE });
-  return `<div>${markupOf(tasks.kanbanPagerHtml(cols, grouped))}${markupOf(tasks.kanbanBoardHtml(cols, grouped))}</div>`;
+  return `<div>${markupOf(tasks.kanbanPager(cols, grouped))}${markupOf(tasks.kanbanBoard(cols, grouped))}</div>`;
 }
 
 /** Alle Deklarationen eines Selektors, getrennt nach Kontext. */
@@ -191,7 +191,7 @@ test('M2: die Karte ist mobil so flach wie eine Zeile - Avatar und Status in der
 test('M2: je Spalte ein Reiter mit sichtbarem Namen und Zahl, der erste ist aktuell', () => {
   const cols = tasks.KANBAN_COLS();
   const grouped = { open: [1, 2, 3], in_progress: [4], done: [], archived: [] };
-  const html = markupOf(tasks.kanbanPagerHtml(cols, grouped));
+  const html = markupOf(tasks.kanbanPager(cols, grouped));
   const tabs = [...html.matchAll(/<button[^>]*class="kanban-pager__tab"[^>]*data-kanban-page="([\w_]+)"([^>]*)>\s*<span>([^<]*)<\/span><span class="kanban-pager__count">(\d+)<\/span>/g)];
   assert.deepEqual(tabs.map((m) => m[1]), cols.map((c) => c.status), 'ein Reiter je Spalte, in Brettreihenfolge');
   assert.deepEqual(tabs.map((m) => m[3]), cols.map((c) => c.label), 'jeder Reiter nennt seine Spalte sichtbar');
