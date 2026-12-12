@@ -15,6 +15,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { parseHtml, select as selectIn } from './fake-dom.js';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -196,13 +198,13 @@ test('Erledigt-Spalte: abgebrochene Rueckfrage schickt nichts', async () => {
 test('Erledigt-Spalte: der Knopf steht nur am Kopf einer nicht leeren Erledigt-Spalte', () => {
   const cols = tasks.KANBAN_COLS();
   const grouped = Object.fromEntries(cols.map((c) => [c.status, [{ id: c.status.length, title: c.status, status: c.status, subtasks: [] }]]));
-  const html = tasks.kanbanBoardHtml(cols, grouped);
+  const html = markupOf(tasks.kanbanBoardHtml(cols, grouped));
   assert.equal(html.match(/data-kanban-archive-done/g)?.length, 1);
   const doneCol = html.slice(html.indexOf('data-status="done"'), html.indexOf('data-status="archived"'));
   assert.match(doneCol, /data-kanban-archive-done/);
 
   // Gegenfall: leere Erledigt-Spalte, kein Knopf ohne Gegenstand.
-  const empty = tasks.kanbanBoardHtml(cols, { ...grouped, done: [] });
+  const empty = markupOf(tasks.kanbanBoardHtml(cols, { ...grouped, done: [] }));
   assert.doesNotMatch(empty, /data-kanban-archive-done/);
 });
 
@@ -290,20 +292,23 @@ test('Sammel-Loeschen: der Knopfname ist in jeder Sprache eine Aussage, die Ruec
 
 test('Auswahlkreis: ersetzt Statuskreis und Personenwahl, traegt den Titel im Namen, keine native Checkbox', () => {
   const task = { id: 7, title: 'Muell <raus>', status: 'open', priority: 'none', subtasks: [] };
-  const normal = tasks.renderTaskCard(task);
+  const normal = markupOf(tasks.renderTaskCard(task));
   assert.match(normal, /task-status-btn/, 'Gegenprobe: ohne Auswahlmodus steht der Statuskreis');
 
-  const selecting = tasks.renderTaskCard(task, { selecting: true, selected: false });
+  const selecting = markupOf(tasks.renderTaskCard(task, { selecting: true, selected: false }));
   assert.doesNotMatch(selecting, /type="checkbox"/, 'keine native Checkbox in der Zeile');
   assert.doesNotMatch(selecting, /task-status-btn|task-doer-btn/, 'der Auswahlkreis steht AN der Stelle, nicht daneben');
   assert.doesNotMatch(selecting, /data-action="(?:edit-task|archive-task|add-subtask)"/, 'Zeilenaktionen treten ab');
-  const circle = selecting.match(/<button[^>]*class="select-circle[^"]*"[^>]*>/)?.[0] ?? '';
+  // Am gezeichneten Baum: lit-html bindet den Titel als Wert des Attributs,
+  // ein `>` darin beendet kein Element.
+  const circle = selectIn(parseHtml(selecting), 'button.select-circle')[0];
   assert.ok(circle, 'der Auswahlkreis ist ein Knopf');
-  assert.match(circle, /aria-pressed="false"/);
-  assert.match(circle, /aria-label="tasks\.selectTaskNamed\{&quot;title&quot;:&quot;Muell &lt;raus&gt;&quot;\}"/,
-    'der Name nennt die Aufgabe - und maskiert sie');
+  assert.equal(circle.getAttribute('aria-pressed'), 'false');
+  assert.equal(circle.getAttribute('aria-label'), 'tasks.selectTaskNamed{"title":"Muell <raus>"}',
+    'der Name nennt die Aufgabe - als Wert, nicht als Markup');
+  assert.doesNotMatch(selecting.replace(/="[^"]*"/g, '=""'), /<raus>/, 'der Titel wird nirgends zu Markup');
 
-  const on = tasks.renderTaskCard(task, { selecting: true, selected: true });
+  const on = markupOf(tasks.renderTaskCard(task, { selecting: true, selected: true }));
   assert.match(on, /class="select-circle task-select-btn select-circle--on"[^>]*aria-pressed="true"/);
 });
 
@@ -357,12 +362,12 @@ test('Auswahlmodus: Teilaufgaben zeigen ihren Zustand, bieten aber nichts an - d
   tasks.state.user = { id: 2 };
   try {
     const aktionen = (html) => new Set([...html.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1]));
-    const normal = aktionen(tasks.renderTaskCard(task));
+    const normal = aktionen(markupOf(tasks.renderTaskCard(task)));
     for (const a of ['toggle-subtask', 'rename-subtask', 'delete-subtask', 'add-subtask']) {
       assert.ok(normal.has(a), `Gegenprobe: ohne Auswahl bietet die Karte ${a} an`);
     }
 
-    const html = tasks.renderTaskCard(task, { selecting: true });
+    const html = markupOf(tasks.renderTaskCard(task, { selecting: true }));
     const ERLAUBT = new Set(['toggle-select', 'open-task', 'toggle-subtasks']);
     assert.deepEqual([...aktionen(html)].filter((a) => !ERLAUBT.has(a)), [],
       'in der Auswahl nur auswaehlen, oeffnen (waehlt dort aus) und auf-/zuklappen');

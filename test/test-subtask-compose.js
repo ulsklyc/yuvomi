@@ -21,6 +21,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { parseHtml, select } from './fake-dom.js';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -283,12 +285,14 @@ test('R24: der Kommentar ist EINE Zeile mit dem Senden-Pfeil im Feld, ohne Ziehg
 
 test('R24: der Stand der Teilaufgaben steht als Knopf in der Metazeile, die Liste rueckt unter den Titel', async () => {
   const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-  const html = tasks.renderTaskCard({
+  const html = markupOf(tasks.renderTaskCard({
     id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', created_by: 2,
     subtask_total: 2, subtask_done: 1, assigned_users: [],
     subtasks: [{ id: 8, title: 'Teller', status: 'done' }, { id: 9, title: 'Besteck', status: 'open' }],
-  });
-  const meta = /<div class="task-card__meta">([\s\S]*?)\n          <\/div>/.exec(html)?.[1] ?? '';
+  }));
+  // Die Metazeile aus dem gezeichneten Baum (markupOf laesst den Leerraum
+  // zwischen Tags weg, ein Muster auf ihre Einrueckung traefe nichts mehr).
+  const meta = select(parseHtml(html), '.task-card__meta')[0]?.innerHTML ?? '';
   assert.match(meta, /<button type="button" class="subtask-toggle" data-action="toggle-subtasks"[^>]*aria-expanded="false"/,
     'der Aufklapper steht IN der Metazeile');
   assert.match(meta, /<span>1\/2<\/span>/, 'mit dem Stand als Text');

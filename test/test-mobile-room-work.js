@@ -20,6 +20,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 
@@ -113,10 +114,10 @@ test('M1: mobil reicht die Trefferflaeche des Titels ins Zeilenpolster, trotz El
 });
 
 test('M1: die Metazeile endet mit Ellipse statt mit einem Schnitt', () => {
-  const card = tasks.renderTaskCard({
+  const card = markupOf(tasks.renderTaskCard({
     id: 3, title: 'Zahnarzt', status: 'open', priority: 'high', visibility: 'all',
     due_date: '2026-09-01', subtasks: [], assigned_users: [],
-  });
+  }));
   assert.match(card, /<span class="due-date__label">/, 'das Faelligkeitslabel hat einen eigenen Traeger');
   const label = declarations(tasksCss, '.due-date__label');
   assert.equal(label['text-overflow'], 'ellipsis');
@@ -159,7 +160,7 @@ test('M2: die Karte ist mobil so flach wie eine Zeile - Avatar und Status in der
 test('M2: je Spalte ein Reiter mit sichtbarem Namen und Zahl, der erste ist aktuell', () => {
   const cols = tasks.KANBAN_COLS();
   const grouped = { open: [1, 2, 3], in_progress: [4], done: [], archived: [] };
-  const html = tasks.kanbanPagerHtml(cols, grouped);
+  const html = markupOf(tasks.kanbanPagerHtml(cols, grouped));
   const tabs = [...html.matchAll(/<button[^>]*class="kanban-pager__tab"[^>]*data-kanban-page="([\w_]+)"([^>]*)>\s*<span>([^<]*)<\/span><span class="kanban-pager__count">(\d+)<\/span>/g)];
   assert.deepEqual(tabs.map((m) => m[1]), cols.map((c) => c.status), 'ein Reiter je Spalte, in Brettreihenfolge');
   assert.deepEqual(tabs.map((m) => m[3]), cols.map((c) => c.label), 'jeder Reiter nennt seine Spalte sichtbar');

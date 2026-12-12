@@ -18,6 +18,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf, litDocument, nodesMarkup } from './lit-markup.js';
 import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
@@ -94,8 +95,8 @@ test('canReorderTasks: nicht im Auswahlmodus und nicht am Wandtablett', () => {
 });
 
 test('renderTaskCard: Griff nur mit reorderable, ohne data-action', () => {
-  const mit = mitZustand({}, () => tasks.renderTaskCard(task(), { reorderable: true }));
-  const ohne = mitZustand({}, () => tasks.renderTaskCard(task(), {}));
+  const mit = mitZustand({}, () => markupOf(tasks.renderTaskCard(task(), { reorderable: true })));
+  const ohne = mitZustand({}, () => markupOf(tasks.renderTaskCard(task(), {})));
   assert.match(mit, /class="row-action list-row__drag"/, 'Gegenfall: der Griff wird gezeichnet');
   assert.ok(!ohne.includes('list-row__drag'), 'ohne reorderable kein Griff');
   const griff = mit.match(/<button[^>]*list-row__drag[^>]*>/)[0];
@@ -110,7 +111,7 @@ test('tasks: read - keine Griffe, auch wenn alles andere stimmt', () => {
   try {
     mitZustand({}, () => {
       assert.equal(tasks.canReorderTasks('category'), false);
-      const html = tasks.renderTaskCard(task(), { reorderable: tasks.canReorderTasks('category') });
+      const html = markupOf(tasks.renderTaskCard(task(), { reorderable: tasks.canReorderTasks('category') }));
       assert.ok(!html.includes('list-row__drag'), 'die Zeile traegt keinen Griff');
     });
   } finally {
@@ -159,7 +160,10 @@ function fakeGroup(titles, groupId = 'household') {
   const title = {
     html: '',
     querySelector(sel) { return sel === '[data-group-reset]' && this.html ? {} : null; },
-    insertAdjacentHTML(_pos, html) { this.html += html; },
+    // Der Kopf bekommt den Knopf ueber draw() (lit-draw.ts): ein Fragment aus
+    // dem Dokument von lit-html, angehaengt mit append().
+    ownerDocument: litDocument,
+    append(...nodes) { this.html += nodesMarkup(nodes); },
   };
   const group = {
     dataset: { groupId },
@@ -347,7 +351,7 @@ test('Zuruecksetzen: sendet die IDs der Gruppe an POST /tasks/reorder/reset und 
 
 test('der Knopf "Automatisch sortieren" steht nur in einer Gruppe mit Handordnung', () => {
   const render = (tasksList, groupMode = 'category', patch = {}) => mitZustand({ groupMode, ...patch }, () =>
-    tasks.renderTaskGroups(tasksList, groupMode));
+    markupOf(tasks.renderTaskGroups(tasksList, groupMode)));
   const ohne = render([task({ id: 1 }), task({ id: 2 })]);
   const mit = render([task({ id: 1, sort_order: 1 }), task({ id: 2 })]);
   assert.ok(!ohne.includes('data-group-reset'), 'ohne Rang kein Knopf');

@@ -22,6 +22,7 @@
  * Ausführen: npm run test:tasks-creator
  */
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
@@ -400,16 +401,16 @@ const BENS_TASK = {
 test('Karte: der Ersteller steht nur mit der Einstellung und nur im Mehr-Personen-Haushalt', () => {
   householdOf(2);
   creatorPage({ showCreator: true });
-  assert.match(tasksPage.renderTaskCard(BENS_TASK), /task-card__creator[^]*Ben/,
+  assert.match(markupOf(tasksPage.renderTaskCard(BENS_TASK)), /task-card__creator[^]*Ben/,
     'Gegenprobe: mit der Einstellung an traegt die Karte den Ersteller');
 
   tasksPage.state.showCreator = false;
-  assert.doesNotMatch(tasksPage.renderTaskCard(BENS_TASK), /task-card__creator/,
+  assert.doesNotMatch(markupOf(tasksPage.renderTaskCard(BENS_TASK)), /task-card__creator/,
     'Einstellung aus: die Karte nennt keinen Ersteller');
 
   tasksPage.state.showCreator = true;
   householdOf(1);
-  assert.doesNotMatch(tasksPage.renderTaskCard(BENS_TASK), /task-card__creator/,
+  assert.doesNotMatch(markupOf(tasksPage.renderTaskCard(BENS_TASK)), /task-card__creator/,
     'allein im Haushalt gibt es nur einen Ersteller - kein Name');
   householdOf(2);
 });

@@ -26,6 +26,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf, litDocument, nodesMarkup } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
 import { tasksSource } from './page-files.js';
@@ -664,10 +665,10 @@ test('ein Ansichtswechsel raeumt die Auswahl der alten Ansicht ab und stellt die
 });
 
 test('eine Verlaufszeile ist eine Zeile des Bausteins: ihre ID ist die Aufgabe', () => {
-  const html = tasks.renderHistoryEntry({
+  const html = markupOf(tasks.renderHistoryEntry({
     id: 31, task_id: 7, title: 'Tisch decken', completed_at: '2026-09-30T08:00:00Z',
     user_id: 2, person_name: 'Linda', is_recurring: 0,
-  });
+  }));
   assert.match(html, /<button type="button" class="list-row history-row"/, 'die Zeile ist selbst der Knopf');
   assert.match(html, /data-md-id="7"/, 'ohne data-md-id findet der Baustein die Zeile nicht - keine Auswahl, keine Pfeiltasten');
   assert.doesNotMatch(html, /data-md-id="31"/, '?open= nennt eine Aufgabe, nie einen Vorgang');
@@ -678,10 +679,10 @@ test('eine Verlaufszeile ohne Person: aus dem Sync "Per Synchronisierung", sonst
   const { t } = await import('../public/i18n.js');
   const entry = { id: 32, task_id: 8, title: 'Muell rausbringen', completed_at: '2026-09-30T08:00:00Z',
     user_id: null, person_name: null, is_recurring: 0 };
-  const synced = tasks.renderHistoryEntry({ ...entry, source: 'caldav' });
+  const synced = markupOf(tasks.renderHistoryEntry({ ...entry, source: 'caldav' }));
   assert.ok(synced.includes(t('tasks.historyViaSync')), 'der Sync weiss nicht, wer abgehakt hat - er sagt es');
   assert.ok(!synced.includes(t('tasks.historyUnknownMember')), 'niemand hat den Haushalt verlassen');
-  const gone = tasks.renderHistoryEntry({ ...entry, source: null });
+  const gone = markupOf(tasks.renderHistoryEntry({ ...entry, source: null }));
   assert.ok(gone.includes(t('tasks.historyUnknownMember')));
   assert.notEqual(t('tasks.historyViaSync'), t('tasks.historyUnknownMember'));
 });
@@ -771,8 +772,10 @@ test('der Verlauf zeichnet seine Zeilen, BEVOR Liste + Detail eingehaengt wird (
   const listEl = {
     querySelectorAll: () => [],
     querySelector: () => null,
-    replaceChildren() {},
-    insertAdjacentHTML: (_pos, html) => { if (/data-md-id="7"/.test(html)) rendered = true; },
+    // Der Verlauf zeichnet ueber draw() (lit-draw.ts): ein Fragment aus dem
+    // Dokument von lit-html ersetzt die Kinder.
+    ownerDocument: litDocument,
+    replaceChildren: (...nodes) => { if (/data-md-id="7"/.test(nodesMarkup(nodes))) rendered = true; },
   };
   const container = { querySelector: (sel) => (sel === '#task-list' ? listEl : null) };
   globalThis.__apiStub = {

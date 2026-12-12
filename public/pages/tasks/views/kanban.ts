@@ -5,7 +5,9 @@
 import { api } from '/api.js';
 import { confirmModal, refocusAfterRender } from '/components/modal.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { rowActionHtml } from '/utils/row-action.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { searchEmptyHTML } from '/utils/empty-state.js';
@@ -105,7 +107,7 @@ export async function runColumnMove(task: Task, column: string, container: HTMLE
   if (seriesText) showToast(seriesText, 'default', 5000, null, { scope });
 }
 
-export function renderKanbanCard(task: Task) {
+export function renderKanbanCard(task: Task): Markup {
   const archived = isArchived(task);
   const due  = formatDueDate(task.due_date, task.due_time, task.status === 'done' || archived);
   // Aus der Ablage führt nur ein Schritt: zurück. Wohin, sagt der Status, den
@@ -143,7 +145,9 @@ export function renderKanbanCard(task: Task) {
       : next === 'in_progress'
         ? t('tasks.kanbanMoveToInProgressNamed', { title: task.title })
         : t('tasks.kanbanMoveToOpenNamed', { title: task.title });
-  return `
+  // Ohne Zuweisung haelt ein leeres <span> den Platz links im Fuss.
+  const avatars = renderAvatarStack(task.assigned_users ?? [], { size: 22 });
+  return html`
     <!-- KEIN draggable-Attribut, obwohl die Karte ziehbar ist: SortableJS zieht
          ueber seine draggable-OPTION (einen Selektor), und ein echtes
          DOM-draggable aktiviert natives HTML5-DnD, das der Pointer-Geste den Zug
@@ -155,23 +159,23 @@ export function renderKanbanCard(task: Task) {
       <!-- Button statt div: einziger Tastaturweg in die Kartendetails; der
            Board-Klick-Handler fängt ihn über die umschließende
            .kanban-card[data-task-id]. -->
-      <button type="button" class="kanban-card__title u-row-title">${esc(task.title)}</button>
+      <button type="button" class="kanban-card__title u-row-title">${task.title}</button>
       <div class="kanban-card__meta">
         ${renderPriorityBadge(task.priority)}
-        ${due ? `<span class="due-date ${due.cls}"><i data-lucide="clock" class="icon-sm" aria-hidden="true"></i> ${due.label}</span>` : ''}
+        ${due ? html`<span class="due-date ${due.cls}"><i data-lucide="clock" class="icon-sm" aria-hidden="true"></i> ${due.label}</span>` : nothing}
         ${renderReminderBadge(task)}
         ${renderLockedBadge(task)}
         ${renderTagBadges(task.tags, TAG_BADGES_VISIBLE, task.priority)}
       </div>
       <div class="kanban-card__footer">
-        ${renderAvatarStack(task.assigned_users ?? [], { size: 22 }) || '<span></span>'}
+        ${avatars ? foreign(avatars) : html`<span></span>`}
         ${/* Der Weiterschalt-Knopf ist reine Handlung: WO die Aufgabe steht,
               sagt ihre Spalte, nicht dieser Knopf. Bei `tasks: read` faellt er
-              weg - zusammen mit dem Ziehen, das dieselbe Bewegung macht. */ ''}
-        ${readOnly() ? '' : `
+              weg - zusammen mit dem Ziehen, das dieselbe Bewegung macht. */ nothing}
+        ${readOnly() ? nothing : html`
         <button class="kanban-card__status-btn" type="button"
-                data-next-status="${next}" title="${esc(nextLabel)}" aria-label="${esc(nextName)}">
-          <i data-lucide="${icon}" aria-hidden="true"></i><span class="kanban-card__status-verb">${esc(nextVerb)}</span>
+                data-next-status="${next}" title="${nextLabel}" aria-label="${nextName}">
+          <i data-lucide="${icon}" aria-hidden="true"></i><span class="kanban-card__status-verb">${nextVerb}</span>
         </button>`}
       </div>
     </div>`;
@@ -202,16 +206,13 @@ export function renderKanban(container: HTMLElement) {
   const isFiltered   = state.searchQuery.trim().length > 0;
   const totalVisible = cols.reduce((n, c) => n + grouped[c.status].length, 0);
   if (isFiltered && totalVisible === 0) {
-    listEl.replaceChildren();
-    listEl.insertAdjacentHTML('beforeend', searchEmptyHTML({ query: state.searchQuery, resetAttrs: { 'data-tasks-reset-search': '' } }));
+    draw(listEl, html`${foreign(searchEmptyHTML({ query: state.searchQuery, resetAttrs: { 'data-tasks-reset-search': '' } }))}`);
     if (window.lucide) window.lucide.createIcons({ el: listEl });
     wireTaskSearchReset(container, listEl);
     return;
   }
 
-  const kanbanHtml = kanbanPagerHtml(cols, grouped) + kanbanBoardHtml(cols, grouped);
-  listEl.replaceChildren();
-  listEl.insertAdjacentHTML('beforeend', kanbanHtml);
+  draw(listEl, html`${kanbanPagerHtml(cols, grouped)}${kanbanBoardHtml(cols, grouped)}`);
 
   if (window.lucide) window.lucide.createIcons({ el: listEl });
   wireKanbanSortable(container);
@@ -225,14 +226,14 @@ export function renderKanban(container: HTMLElement) {
  * Reiter seine Spalte und ihre Zahl - "Offen 11", "In Bearbeitung 1" - wie
  * die Kapseln eines Segments; die Zeile scrollt, wenn eine Sprache sie
  * sprengt. `grouped` fehlt nur im Test, dann ohne Zahl. */
-export function kanbanPagerHtml(cols: KanbanCol[], grouped: Record<string, Task[]> | null = null) {
+export function kanbanPagerHtml(cols: KanbanCol[], grouped: Record<string, Task[]> | null = null): Markup {
   const current = cols.some((col) => col.status === taskState.kanbanPage) ? taskState.kanbanPage : cols[0]?.status;
-  return `
-    <div class="kanban-pager" role="group" aria-label="${esc(t('tasks.kanbanView'))}">
-      ${cols.map((col) => `
-      <button type="button" class="kanban-pager__tab" data-kanban-page="${col.status}"${col.status === current ? ' aria-current="true"' : ''}>
-        <span>${esc(col.label)}</span>${grouped ? `<span class="kanban-pager__count">${grouped[col.status]?.length ?? 0}</span>` : ''}
-      </button>`).join('')}
+  return html`
+    <div class="kanban-pager" role="group" aria-label="${t('tasks.kanbanView')}">
+      ${cols.map((col) => html`
+      <button type="button" class="kanban-pager__tab" data-kanban-page="${col.status}" aria-current="${col.status === current ? 'true' : nothing}">
+        <span>${col.label}</span>${grouped ? html`<span class="kanban-pager__count">${grouped[col.status]?.length ?? 0}</span>` : nothing}
+      </button>`)}
     </div>`;
 }
 
@@ -342,19 +343,19 @@ export function showWholeKanbanCol(status: string) {
   kanbanColsShown.add(status);
 }
 
-function kanbanColCards(status: string, tasks: Task[]) {
+function kanbanColCards(status: string, tasks: Task[]): Markup {
   if (kanbanColsShown.has(status) || tasks.length <= KANBAN_COL_CAP) {
-    return tasks.map((task) => renderKanbanCard(task)).join('');
+    return html`${tasks.map((task) => renderKanbanCard(task))}`;
   }
   const rest = tasks.length - KANBAN_COL_CAP;
-  return tasks.slice(0, KANBAN_COL_CAP).map((task) => renderKanbanCard(task)).join('') + `
+  return html`${tasks.slice(0, KANBAN_COL_CAP).map((task) => renderKanbanCard(task))}
             <button type="button" class="kanban-col__more" data-kanban-more="${status}">
-              ${esc(t('tasks.kanbanShowMore', { count: rest }))}
+              ${t('tasks.kanbanShowMore', { count: rest })}
             </button>`;
 }
 
-export function kanbanBoardHtml(cols: KanbanCol[], grouped: Record<string, Task[]>) {
-  return `
+export function kanbanBoardHtml(cols: KanbanCol[], grouped: Record<string, Task[]>): Markup {
+  return html`
     <div class="kanban-board">
       ${cols.map((col) => {
         const collapsed = isKanbanColCollapsed(col.status);
@@ -364,7 +365,7 @@ export function kanbanBoardHtml(cols: KanbanCol[], grouped: Record<string, Task[
         // ihr Kopf (`.kanban-col--vacant`, tasks.css) - und bleibt Ablageziel.
         const vacant = col.status === 'archived' && !grouped[col.status].length;
         const bodyId = `kanban-col-${col.status}`;
-        return `
+        return html`
         <div class="kanban-col${collapsed ? ' kanban-col--collapsed' : ''}${vacant ? ' kanban-col--vacant' : ''}" data-status="${col.status}">
           <div class="kanban-col__header">
             <button type="button" class="kanban-col__toggle" data-kanban-toggle="${col.status}"
@@ -378,27 +379,27 @@ export function kanbanBoardHtml(cols: KanbanCol[], grouped: Record<string, Task[
             </button>
             <span class="kanban-col__count">${grouped[col.status].length}</span>
             ${/* Die Archiv-Aktion ist eine Zeilenaktion (Kanon), kein 44px-Knopf:
-                * der hob den Erledigt-Kopf 20px ueber seine Nachbarn (A3 P2-1). */ ''}
+                * der hob den Erledigt-Kopf 20px ueber seine Nachbarn (A3 P2-1). */ nothing}
             ${col.status === 'done' && grouped.done.length && !readOnly()
-              ? rowActionHtml({
+              ? foreign(rowActionHtml({
                 icon: 'archive',
                 label: t('tasks.kanbanArchiveDone'),
                 className: 'kanban-col__action',
                 attrs: { 'data-kanban-archive-done': true, title: t('tasks.kanbanArchiveDone') },
-              })
-              : ''}
+              }))
+              : nothing}
           </div>
-          <div class="kanban-col__body" id="${bodyId}" data-drop-zone="${col.status}"${collapsed ? ' hidden' : ''}>
+          <div class="kanban-col__body" id="${bodyId}" data-drop-zone="${col.status}" ?hidden=${collapsed}>
             ${grouped[col.status].length
               ? kanbanColCards(col.status, grouped[col.status])
-              : `<div class="kanban-col__empty">
+              : html`<div class="kanban-col__empty">
                    <span class="kanban-col__empty-idle">${t('tasks.kanbanColEmpty')}</span>
                    <span class="kanban-col__empty-drop">${t('tasks.kanbanDropHint')}</span>
                  </div>`}
           </div>
         </div>
       `;
-      }).join('')}
+      })}
     </div>`;
 }
 

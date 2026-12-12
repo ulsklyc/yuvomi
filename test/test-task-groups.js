@@ -15,6 +15,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { tasksSource } from './page-files.js';
 
@@ -278,7 +279,7 @@ test('sortTasks ordnet nach der Wanduhr des Haushalts, nicht nach der Zone des G
 test('die Liste ruft die Sortierung mit der Uhr des Haushalts auf', () => {
   // Der Aufrufer, nicht nur die Regel: `renderTaskGroups` bildet "jetzt" selbst.
   withZones('America/New_York', 'Europe/Berlin', () => {
-    const html = tasks.renderTaskGroups([LUECKE_SPAET, LUECKE_FRUEH], 'category');
+    const html = markupOf(tasks.renderTaskGroups([LUECKE_SPAET, LUECKE_FRUEH], 'category'));
     const frueh = html.indexOf('data-swipe-id="801"');
     const spaet = html.indexOf('data-swipe-id="802"');
     assert.ok(frueh >= 0 && spaet >= 0, 'beide Aufgaben muessen in der Liste stehen');
@@ -322,10 +323,10 @@ test('der Start-Badge verschwindet, sobald im Haushalt der Starttag da ist', (t)
   // noch der 1. um 18:30.
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-01T22:30:00Z') });
   withZones('America/New_York', 'Europe/Berlin', () => {
-    const heute = tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-02' });
+    const heute = markupOf(tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-02' }));
     assert.ok(!heute.includes('tasks.startsOn'),
       'im Haushalt ist der 2. schon heute - kein "Beginnt am"');
-    const morgen = tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-03' });
+    const morgen = markupOf(tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-03' }));
     assert.ok(morgen.includes('tasks.startsOn'), 'der Folgetag des Haushalts bekommt den Badge');
   });
 });
@@ -336,7 +337,7 @@ test('der Start-Badge reicht formatDate den Datums-Key, nicht ein Date', (t) => 
   // zurueck, was er bekommt - der Key muss also unveraendert ankommen.
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-01T12:00:00Z') });
   withZones('Europe/Berlin', 'Pacific/Honolulu', () => {
-    const html = tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-20' });
+    const html = markupOf(tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-20' }));
     assert.ok(html.includes('tasks.startsOn{"date":"2026-10-20"}'),
       `formatDate bekommt den Key, erhalten: ${/tasks\.startsOn[^<]*/.exec(html)?.[0]}`);
   });

@@ -13088,8 +13088,10 @@ test('Tag-Chips auf Karten sind Filter-Buttons, keine Beschriftungen', () => {
 
   assert.match(fn, /<button type="button" class="tag task-tag task-tag--filter"/,
     'Ein Tag anzuklicken und danach zu filtern ist die erwartete Geste - als <span> gibt es sie nicht');
-  assert.match(fn, /data-tag-filter="\$\{esc\(tag\)\}"/, 'Der Wert muss escaped am Chip haengen');
-  assert.match(fn, /aria-label="\$\{esc\(t\('tasks\.tagFilterBy'/,
+  // Seit Phase 4 (2c) zeichnet lit-html die Chips: der Wert ist gebunden,
+  // nicht maskiert (LIT-ESC hielte ein esc() darin rot).
+  assert.match(fn, /data-tag-filter="\$\{tag\}"/, 'Der Wert muss gebunden am Chip haengen');
+  assert.match(fn, /aria-label="\$\{t\('tasks\.tagFilterBy'/,
     'Der Button braucht eine Beschriftung, die seine Wirkung nennt');
 
   // Die Zusammenfassung ab dem vierten Tag darf kein Button sein: sie benennt
@@ -18223,7 +18225,11 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
   //    den Eintraegen von `rowMenuHtml`. Gelesen wird der ganze Aufruf.
   const menuStart = page.indexOf('rowMenuHtml({\n          id: `task-menu-${task.id}`');
   assert.ok(menuStart > -1, 'der Mehr-Knopf der Aufgabenzeile (rowMenuHtml, task-menu-) ist nicht mehr auffindbar');
-  const menu = page.slice(menuStart, page.indexOf('}) : \'\'}', menuStart));
+  // Das Ende des Aufrufs: seit Phase 4 (2c) steht der String-Helfer in
+  // foreign(), und der leere Zweig ist `nothing` (lit-html).
+  const menuEnd = page.indexOf('})) : nothing}', menuStart);
+  assert.ok(menuEnd > menuStart, 'das Ende des Mehr-Knopf-Aufrufs ist nicht mehr auffindbar');
+  const menu = page.slice(menuStart, menuEnd);
   assert.match(menu, /className: 'task-card__inline-action'/,
     'der Mehr-Knopf traegt die Klasse, an der Schritt 1 das Ausblenden sucht - sonst prueft er nichts');
   const actions = new Set(
@@ -23821,7 +23827,10 @@ test('R22-F F2.1: Aufgaben und Einkauf bauen ihre Zeilen ueber row-fill, Platzha
   const tasks = read('../public/pages/tasks.js');
   const list = tasks.slice(tasks.indexOf('function renderTaskList('), tasks.indexOf('function activeFilterCount('));
   assert.match(list, /const fill = beginRowFill\(listEl, \{ group: '\.task-group' \}\);/, 'Aufgaben: der Aufbau der Liste beginnt keine Fuellung');
-  assert.match(list, /renderTaskGroups\(filteredTasks\(\), state\.groupMode, fill\.rows\)/, 'Aufgaben: die Zeilen kommen nicht ueber fill.rows');
+  // Seit Phase 4 (2c) reicht filledRows() die Zeilen als lit-Vorlagen weiter
+  // und nur den ersten Aufbau (fill.lazy) ueber fill.rows.
+  assert.match(list, /renderTaskGroups\(filteredTasks\(\), state\.groupMode, filledRows\(fill, listEl\.ownerDocument\)\)/, 'Aufgaben: die Zeilen kommen nicht ueber fill.rows');
+  assert.match(tasks, /fill\.lazy\s*\?\s*html`\$\{foreign\(fill\.rows\(items, /, 'Aufgaben: der erste Aufbau setzt die Platzhalter von fill.rows');
   assert.match(list, /fill\.start\(\{ onRows: \(rows\) => \{ drawRowIcons\(rows\); wireSwipeGestures\(container\); \} \}\)/,
     'Aufgaben: nachgekommene Zeilen brauchen Zeichen und Wischgeste');
   assert.match(tasks, /if \(initial\) flushRowFill\(container\.querySelector\('#task-list'\)\);/, 'Aufgaben: ein Deep-Link findet seine Zeile nicht');

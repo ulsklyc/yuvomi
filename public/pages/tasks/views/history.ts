@@ -6,7 +6,9 @@ import { api } from '/api.js';
 import { btnLoading } from '/components/modal.js';
 import { stagger, wireScrollFade } from '/utils/ux.js';
 import { t, formatTime } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { emptyStateHTML, mountLoadError } from '/utils/empty-state.js';
 import { isSoloHousehold } from '/utils/household.js';
@@ -73,7 +75,7 @@ function historyPersonLabel(entry: any): string {
  * aufgeraeumt" liest sich sonst wie Leas eigener Eintrag, obwohl Mama ihn
  * gesetzt hat.
  */
-export function renderHistoryEntry(entry: any) {
+export function renderHistoryEntry(entry: any): Markup {
   const name = historyPersonLabel(entry);
   const tickedBy = entry.done_by_user_id && entry.done_by_user_id !== entry.user_id
     ? (entry.user_name || t('tasks.historyUnknownMember'))
@@ -94,17 +96,17 @@ export function renderHistoryEntry(entry: any) {
   // Spalte die Zeile sofort ausblenden (taskRowsIn in task-detail.js), wie in
   // der Liste. Die Zeile ist selbst der Knopf, also braucht sie kein
   // `data-md-focus`: Pfeile, Enter und Esc landen auf ihr.
-  return `
+  return html`
     <button type="button" class="list-row history-row" data-history-task="${entry.task_id}" data-md-id="${entry.task_id}" data-task-id="${entry.task_id}">
-      <span class="history-row__avatar" aria-hidden="true">${avatar}</span>
+      <span class="history-row__avatar" aria-hidden="true">${foreign(avatar)}</span>
       <span class="list-row__main history-row__main">
-        <span class="list-row__name">${esc(entry.title)}</span>
+        <span class="list-row__name">${entry.title}</span>
         <span class="list-row__meta">
-          ${esc(name)}${tickedBy ? ` <span class="history-row__by">${esc(t('tasks.historyTickedBy', { name: tickedBy }))}</span>` : ''}${entry.is_recurring
-            ? ` <i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i>` : ''}
+          ${name}${tickedBy ? html` <span class="history-row__by">${t('tasks.historyTickedBy', { name: tickedBy })}</span>` : nothing}${entry.is_recurring
+            ? html` <i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i>` : nothing}
         </span>
       </span>
-      <time class="history-row__time" datetime="${esc(entry.completed_at)}">${esc(formatTime(entry.completed_at))}</time>
+      <time class="history-row__time" datetime="${entry.completed_at}">${formatTime(entry.completed_at)}</time>
     </button>`;
 }
 
@@ -121,16 +123,16 @@ export function renderHistoryEntry(entry: any) {
  * ZWEI FELDNAMEN FUER DIESELBE FARBE: `state.users` kommt aus
  * `/tasks/meta/options` und heisst dort `avatar_color` - das liest der
  * Baustein selbst. Ein Haushalt aus einer Person braucht die Auswahl nicht. */
-function renderHistoryPeople() {
-  if (isSoloHousehold()) return '';
-  return personChipsHtml({
+function renderHistoryPeople(): Markup {
+  if (isSoloHousehold()) return nothing;
+  return html`${foreign(personChipsHtml({
     filter: 'history-user',
     label: t('tasks.historyPersonFilter'),
     people: state.users,
     isActive: (u) => state.history.userId === u.id,
     all: { label: t('common.all'), active: state.history.userId === null },
     className: 'page-chip-row history-people',
-  });
+  }))}`;
 }
 
 /** Die Personen-Chips verdrahten - beide Zweige von renderHistory zeigen sie. */
@@ -161,8 +163,7 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
     // aktiven Personenfilter eine Sackgasse: „Erneut versuchen" schickte
     // dieselbe scheiternde Abfrage los, und es gab kein „Alle", auf das man
     // haette ausweichen koennen.
-    listEl.replaceChildren();
-    listEl.insertAdjacentHTML('beforeend', renderHistoryPeople());
+    draw(listEl, renderHistoryPeople());
     const errorBox = document.createElement('div');
     listEl.appendChild(errorBox);
     mountLoadError(errorBox, {
@@ -180,18 +181,18 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
 
   const { entries, hasMore } = state.history;
   const body = entries.length
-    ? groupHistoryByDay(entries).map(({ day, entries: dayEntries }) => `
+    ? groupHistoryByDay(entries).map(({ day, entries: dayEntries }) => html`
         <div class="task-group list-group">
           <h2 class="list-group__title">
-            <span>${esc(historyDayLabel(day))}</span>
+            <span>${historyDayLabel(day)}</span>
             <span class="list-group__count">${dayEntries.length}</span>
           </h2>
-          <div class="row-carrier">${dayEntries.map(renderHistoryEntry).join('')}</div>
-        </div>`).join('')
+          <div class="row-carrier">${dayEntries.map(renderHistoryEntry)}</div>
+        </div>`)
     // Ein Leerzustand ohne Anlegen-Knopf: „erledige etwas" ist keine Handlung,
     // die dieser Bildschirm anbieten kann, und der Hinweis erklärt stattdessen,
     // warum hier auch in einem gut geführten Haushalt nichts stehen kann.
-    : emptyStateHTML({
+    : foreign(emptyStateHTML({
       icon: 'history',
       title: state.history.userId === null ? t('tasks.historyEmptyTitle') : t('tasks.historyEmptyPersonTitle'),
       description: t('tasks.historyEmptyDescription'),
@@ -200,15 +201,14 @@ function renderHistory(container: HTMLElement, { afterWrite = false, quiet = fal
       // er die falsche Sache: dort ist die Antwort schlicht, dass diese Person
       // nichts abgehakt hat.
       hint: state.history.userId === null ? t('tasks.historyEmptyHint') : undefined,
-    });
+    }));
 
-  listEl.replaceChildren();
-  listEl.insertAdjacentHTML('beforeend', `
+  draw(listEl, html`
     ${renderHistoryPeople()}
     ${body}
-    ${hasMore ? `<div class="history-more">
+    ${hasMore ? html`<div class="history-more">
       <button type="button" class="btn btn--secondary" id="history-more">${t('tasks.historyLoadMore')}</button>
-    </div>` : ''}
+    </div>` : nothing}
   `);
   if (window.lucide) window.lucide.createIcons({ el: listEl });
   stagger(listEl.querySelectorAll('.history-row'), { host: listEl });
