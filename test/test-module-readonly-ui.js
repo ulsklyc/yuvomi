@@ -1402,9 +1402,9 @@ function reminderControls(section) {
 
 test('calendar: write laesst den Erinnerungsabschnitt unangetastet', () => {
   withAccess({ tasks: 'write', calendar: 'write' }, () => {
-    const section = reminderSection(tasks.renderModalContent({
+    const section = reminderSection(markupOf(tasks.renderModalContent({
       task: faelligeAufgabe(), users: [], reminder: erinnerung(),
-    }));
+    })));
     assert.ok(section, 'der Abschnitt steht im Dialog');
     assert.ok(reminderControls(section).length >= 4, 'Schalter, Vorlauf und die zwei eigenen Felder');
     for (const tag of reminderControls(section)) {
@@ -1417,7 +1417,7 @@ test('calendar: write laesst den Erinnerungsabschnitt unangetastet', () => {
 test('calendar: write zeigt den Abschnitt auch OHNE bestehende Erinnerung - dort wird ja angelegt', () => {
   withAccess({ tasks: 'write', calendar: 'write' }, () => {
     for (const task of [null, faelligeAufgabe()]) {
-      const section = reminderSection(tasks.renderModalContent({ task, users: [], reminder: null }));
+      const section = reminderSection(markupOf(tasks.renderModalContent({ task, users: [], reminder: null })));
       assert.ok(section, 'mit Schreibrecht ist der leere Schalter das Angebot, eine anzulegen');
       assert.equal(reminderControls(section).filter((tag) => /\sdisabled/.test(tag)).length, 0);
     }
@@ -1426,9 +1426,9 @@ test('calendar: write zeigt den Abschnitt auch OHNE bestehende Erinnerung - dort
 
 test('calendar: read sperrt JEDES Feld des Abschnitts und laesst die Erinnerung stehen', () => {
   withAccess({ tasks: 'write', calendar: 'read' }, () => {
-    const section = reminderSection(tasks.renderModalContent({
+    const section = reminderSection(markupOf(tasks.renderModalContent({
       task: faelligeAufgabe(), users: [], reminder: erinnerung(),
-    }));
+    })));
     assert.ok(section, 'eine bestehende Erinnerung IST Zustand und bleibt sichtbar');
     assert.match(section, /id="reminder-toggle"[^>]*\schecked/, 'der gespeicherte Stand steht weiter da');
     const tags = reminderControls(section);
@@ -1450,7 +1450,7 @@ test('calendar: read sperrt JEDES Feld des Abschnitts und laesst die Erinnerung 
 // nicht, an einer bestehenden Aufgabe hing nie eine Erinnerung.
 test('calendar: read zeigt im ANLEGE-Dialog keinen Abschnitt - eine neue Aufgabe hat keinen Zustand', () => {
   withAccess({ tasks: 'write', calendar: 'read' }, () => {
-    const html = tasks.renderModalContent({ task: null, users: [], reminder: null });
+    const html = markupOf(tasks.renderModalContent({ task: null, users: [], reminder: null }));
     assert.equal(reminderSection(html), '', 'kein gesperrter leerer Schalter');
     assert.doesNotMatch(html, /id="reminder-toggle"/);
     assert.doesNotMatch(html, /reminders\.readOnlyNotice/, 'auch kein Hinweis auf ein Feld, das es nicht gibt');
@@ -1459,7 +1459,7 @@ test('calendar: read zeigt im ANLEGE-Dialog keinen Abschnitt - eine neue Aufgabe
 
 test('calendar: read zeigt an einer Aufgabe OHNE Erinnerung keinen Abschnitt', () => {
   withAccess({ tasks: 'write', calendar: 'read' }, () => {
-    const html = tasks.renderModalContent({ task: faelligeAufgabe(), users: [], reminder: null });
+    const html = markupOf(tasks.renderModalContent({ task: faelligeAufgabe(), users: [], reminder: null }));
     assert.equal(reminderSection(html), '', 'nichts gespeichert heisst nichts zu zeigen');
     assert.doesNotMatch(html, /id="reminder-toggle"/);
   });
@@ -1474,7 +1474,7 @@ test('calendar: none entfernt den Abschnitt ganz - es gibt keinen Zustand zu zei
     // dass `loadReminderForTask()` fuer `none` vorher abbiegt; das ist eine
     // Kopplung zwischen zwei Funktionen, keine Eigenschaft dieser hier.
     for (const reminder of [null, erinnerung()]) {
-      const html = tasks.renderModalContent({ task: faelligeAufgabe(), users: [], reminder });
+      const html = markupOf(tasks.renderModalContent({ task: faelligeAufgabe(), users: [], reminder }));
       assert.equal(reminderSection(html), '', 'kein Schalter, der nur einen 403 verspricht');
       assert.doesNotMatch(html, /id="reminder-toggle"/);
     }
@@ -1484,27 +1484,29 @@ test('calendar: none entfernt den Abschnitt ganz - es gibt keinen Zustand zu zei
 test('ohne geladene Rechte bleibt die Erinnerung bei Vollzugriff (fail-open wie permissions.js)', () => {
   clearPermissions();
   assert.equal(tasks.reminderAccess(), 'write');
-  const section = reminderSection(tasks.renderModalContent({
+  const section = reminderSection(markupOf(tasks.renderModalContent({
     task: faelligeAufgabe(), users: [], reminder: erinnerung(),
-  }));
+  })));
   for (const tag of reminderControls(section)) assert.doesNotMatch(tag, /\sdisabled/);
 });
 
 test('calendar: write haengt gar kein data-locked-due an - dort gibt es nichts zu bewachen', () => {
   withAccess({ tasks: 'write', calendar: 'write' }, () => {
-    const section = reminderSection(tasks.renderModalContent({
+    const section = reminderSection(markupOf(tasks.renderModalContent({
       task: faelligeAufgabe(), users: [], reminder: erinnerung(),
-    }));
+    })));
     assert.doesNotMatch(section, /data-locked-due/);
   });
 });
 
 test('das Markup nennt eine leere Faelligkeit auch leer - sonst sperrte der Riegel den Unschuldigen aus', () => {
   withAccess({ tasks: 'write', calendar: 'read' }, () => {
-    const section = reminderSection(tasks.renderModalContent({
+    const section = reminderSection(markupOf(tasks.renderModalContent({
       task: faelligeAufgabe({ due_date: null }), users: [], reminder: erinnerung(),
-    }));
-    assert.match(section, /data-locked-due=""/, 'kein "null" und kein "undefined" im Attribut');
+    })));
+    // Read from the tree: lit's markup writes an empty value as a bare attribute.
+    const [host] = select(parseHtml(section), '.reminder-section');
+    assert.equal(host?.getAttribute('data-locked-due'), '', 'kein "null" und kein "undefined" im Attribut');
   });
 });
 
@@ -1793,9 +1795,9 @@ test('calendar: none fragt gar nicht erst - der 403 waere die einzige Antwort', 
 test('das Markup traegt die Faelligkeit, die der Riegel im Speichern liest', async () => {
   const task = faelligeAufgabe();
   const ausDemMarkup = withAccess({ tasks: 'write', calendar: 'read' }, () => {
-    const section = reminderSection(tasks.renderModalContent({
+    const section = reminderSection(markupOf(tasks.renderModalContent({
       task, users: [], reminder: erinnerung(),
-    }));
+    })));
     return section.match(/data-locked-due="([^"]*)"/)?.[1] ?? null;
   });
   assert.equal(ausDemMarkup, task.due_date, 'der gesperrte Abschnitt nennt die Faelligkeit der Aufgabe');
