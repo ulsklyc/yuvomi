@@ -1,4 +1,4 @@
-@layer legacy {
+@layer pages {
 .birthdays-page {
   --module-accent: var(--module-birthdays);
   /* Kohärenter Modul-Ton für Fokus-Ringe (Router setzt --active-module-accent). */
@@ -90,6 +90,17 @@
  * in einem Träger ist die Fläche das einzige Mittel, das keine Kante braucht. */
 .birthday-item--today {
   background: color-mix(in srgb, var(--module-accent) var(--tint-surface), var(--color-surface));
+}
+
+/* Die Auswahl der Spaltenform (layout.css, `.split-view [data-md-id].is-selected`)
+ * steht in `@layer legacy` und schlug diese Regel dort ueber die Spezifitaet. Aus
+ * `@layer pages` gewaenne die Heute-Flaeche gegen sie - `revert-layer` gibt der
+ * ausgewaehlten Zeile die Flaeche der aelteren Schicht zurueck, also die Auswahl.
+ * Nur ab der Schwelle: darunter faerbt layout.css keine Auswahl. */
+@container module-surface (min-width: 65rem) {
+  .split-view .birthday-item--today.is-selected {
+    background: revert-layer;
+  }
 }
 
 /* `unicode-bidi: plaintext`: ein arabischer Name in einer sonst lateinischen
@@ -679,4 +690,4 @@
   block-size: var(--space-16);
   font-size: var(--text-xl);
 }
-} /* @layer legacy */
+} /* @layer pages */
