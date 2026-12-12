@@ -15,7 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
-import { pushOverlay, dropOverlay } from '../public/utils/overlay-history.js';
+import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.js';
 import { sheet, DESKTOP } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -277,6 +277,9 @@ test('Anlegen: die neue Zeile zieht erst ein, wenn der Dialog zu ist und die Lis
           await rowsDrawn(page.container);
         },
       });
+      // So lange warten, wie der Einzug ohne den Dialog braeuchte: bis die
+      // History steht (overlay-history, bis zu 1s nach einem eigenen Schritt).
+      await whenHistorySettled();
       await settle(20);
       assert.ok(page.asked.includes('POST /tasks'), 'angelegt - sonst maesse der Rest nichts');
       assert.deepEqual(order, ['changed'], 'solange der Dialog offen ist, zieht nichts ein');
