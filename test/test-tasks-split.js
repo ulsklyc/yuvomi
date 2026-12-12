@@ -803,3 +803,25 @@ test('der Verlauf zeichnet seine Zeilen, BEVOR Liste + Detail eingehaengt wird (
   const mountAt = render.indexOf('mountTaskSplit(container, signal);');
   assert.ok(awaitAt > 0 && mountAt > awaitAt, 'render() wartet im Verlauf auf die Zeilen, bevor es den Baustein einhaengt');
 });
+
+test('Phase 4 (2c): dauert das Laden, weicht der alte Inhalt der Spalte einem Skelett', async () => {
+  /** @type {(v: unknown) => void} */
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = resolve; });
+  /** @type {any} */ (globalThis).__apiStub = { get: () => gate.then(() => Promise.reject(Object.assign(new Error('x'), { status: 404 }))) };
+  const body = /** @type {any} */ (litDocument.createElement('div'));
+  body.append(litDocument.createElement('p'));
+  const controller = new AbortController();
+  try {
+    const pending = tasks.renderTaskPane('7', body, controller.signal, /** @type {any} */ ({}));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const html = nodesMarkup([...body.childNodes]);
+    assert.doesNotMatch(html, /<p>/, 'der alte Inhalt ist weg');
+    assert.match(html, /^<div class="tasks-pane-skeleton" aria-hidden="true">/, 'das Skelett steht allein');
+    assert.equal((html.match(/class="skeleton skeleton-line skeleton-line--(medium|full|short)"/g) ?? []).length, 3, 'drei Zeilen');
+    release(undefined);
+    assert.equal(await pending, false);
+  } finally {
+    delete (/** @type {any} */ (globalThis)).__apiStub;
+  }
+});

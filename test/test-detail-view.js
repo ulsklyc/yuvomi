@@ -1239,8 +1239,9 @@ test('R19: im Formular einer Leseansicht fuehrt Abbrechen zurueck, der Kopf trae
     'mit Abbrechen im Fuss kein Kopf-Zurueck');
   const tasks = tasksSource();
   assert.match(tasks, /const countdownTucked = !task\?\.countdown;/);
-  assert.match(tasks, /\$\{countdownTucked \? '' : countdownHtml\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
-  assert.match(tasks, /\$\{countdownTucked \? `<div class="task-form__tucked">\$\{countdownHtml\}<\/div>` : ''\}/, 'ausgeschaltet hinter dem Aufklapper');
+  // 2c: the form is a lit template, its empty branch `nothing` instead of ''.
+  assert.match(tasks, /\$\{countdownTucked \? nothing : countdownHtml\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
+  assert.match(tasks, /\$\{countdownTucked \? html`<div class="task-form__tucked">\$\{countdownHtml\}<\/div>` : nothing\}/, 'ausgeschaltet hinter dem Aufklapper');
   assert.match(tasks, /countdown \? t\('dashboard\.countdownTitle'\) : null,/, 'und die Zeile des Aufklappers nennt ihn');
 });
 

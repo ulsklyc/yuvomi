@@ -153,8 +153,8 @@ test('the remove-photo button exists only while there is a photo', () => {
   assert.match(modal, /id="bd-remove-photo"[^>]*\$\{photoData \? '' : ' hidden'\}/, 'rendered hidden without photo');
   const renderPreview = modal.slice(modal.indexOf('const renderPreview = () => {'), modal.indexOf('nameInput.addEventListener'));
   assert.match(renderPreview, /removePhoto\.hidden = !photoData/, 'follows the photo state after crop and removal');
-  const onRemove = modal.slice(modal.indexOf("removePhoto.addEventListener('click'"));
-  assert.match(onRemove.slice(0, 400), /photoEdit\?*\.focus\(\)/, 'removing hides the focused button - focus moves to the edit button');
+  // Where focus goes after removing is behaviour, not text: test-module-readonly-ui.js,
+  // 'Bild entfernen: der Fokus geht an "Bild waehlen", nicht an BODY'.
   // display: inline-flex would beat the UA [hidden] - since R21 S9a the one
   // global rule in reset.css (D13) holds it, not one rule per class.
   assert.ok(globalHiddenRule(), 'display: inline-flex would beat the UA [hidden]');

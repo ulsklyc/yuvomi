@@ -16,6 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
+import { parseHtml, select } from './fake-dom.js';
 import { readFileSync } from 'node:fs';
 import { tasksSource } from './page-files.js';
 
@@ -485,26 +486,23 @@ test('Teilaufgabe: kein modaler Prompt mehr, weder in der Leseansicht noch aus d
 });
 
 test('Aufgabendialog: Prioritaet und Kategorie offen im Hauptteil, der Aufklapper nennt, was dahinter liegt (A3 P1-2)', () => {
-  const vorher = globalThis.__advancedSection;
-  const optionen = [];
-  globalThis.__advancedSection = (inner, options) => { optionen.push(options); return `<ADV>${inner}</ADV>`; };
-  try {
-    const html = tasks.renderModalContent({ task: null, users: [], reminder: null });
-    const adv = html.indexOf('<ADV>');
-    assert.ok(adv > 0, 'der Aufklapper steht im Dialog');
-    for (const id of ['task-priority', 'task-category']) {
-      const at = html.indexOf(`id="${id}"`);
-      assert.ok(at > 0 && at < adv, `${id} steht vor dem Aufklapper, nicht dahinter`);
-    }
-    const hint = optionen.at(-1)?.hint ?? '';
-    assert.ok(hint.length > 0, 'ohne hint sagt "Weitere Einstellungen" nicht, was dahinter liegt');
-    for (const key of ['tasks.startDateLabel', 'tasks.pointsLabel', 'tasks.tagsLabel']) {
-      assert.ok(hint.includes(key), `der Hinweis nennt ${key}: ${hint}`);
-    }
-    assert.ok(!hint.includes('tasks.priorityLabel'), 'was offen steht, nennt der Hinweis nicht');
-  } finally {
-    if (vorher === undefined) delete globalThis.__advancedSection; else globalThis.__advancedSection = vorher;
+  // Since 2c the dialog draws the fold itself (advancedSectionMarkup), so the
+  // fold and its hint are read from the drawn markup, not from a hook.
+  const html = markupOf(tasks.renderModalContent({ task: null, users: [], reminder: null }));
+  const adv = html.indexOf('<details class="form-advanced"');
+  assert.ok(adv > 0, 'der Aufklapper steht im Dialog');
+  for (const id of ['task-priority', 'task-category']) {
+    const at = html.indexOf(`id="${id}"`);
+    assert.ok(at > 0 && at < adv, `${id} steht vor dem Aufklapper, nicht dahinter`);
   }
+  const hints = select(parseHtml(html), 'details.form-advanced > summary .form-advanced__hint');
+  assert.equal(hints.length, 1, 'ohne hint sagt "Weitere Einstellungen" nicht, was dahinter liegt');
+  const hint = hints[0].textContent;
+  assert.ok(hint.length > 0, 'ohne hint sagt "Weitere Einstellungen" nicht, was dahinter liegt');
+  for (const key of ['tasks.startDateLabel', 'tasks.pointsLabel', 'tasks.tagsLabel']) {
+    assert.ok(hint.includes(key), `der Hinweis nennt ${key}: ${hint}`);
+  }
+  assert.ok(!hint.includes('tasks.priorityLabel'), 'was offen steht, nennt der Hinweis nicht');
 });
 
 test('Teilaufgabe: Knopf und Feld verstecken sich wirklich - display: flex sticht sonst hidden', async () => {
@@ -516,4 +514,55 @@ test('Teilaufgabe: Knopf und Feld verstecken sich wirklich - display: flex stich
   const { globalHiddenRule } = await import('./css-rules.js');
   assert.ok(globalHiddenRule() || hides('.detail-subtask--add[hidden]'), 'der Knopf verschwindet, solange das Feld offen ist');
   assert.ok(globalHiddenRule() || hides('.detail-subtask-compose[hidden]'), 'das Feld verschwindet, solange es zu ist');
+});
+
+test('Phase 4 (2c): das Aufgabenformular traegt Titel, Notiz, Punkte und Schlagworte als Daten', () => {
+  const tag = '"><img src=x onerror=alert(1)>';
+  const before = tasks.state.allTags;
+  tasks.state.allTags = [{ tag, count: 1 }];
+  try {
+    const task = /** @type {any} */ ({
+      id: 7, title: tag, description: `</textarea>${tag}`, category: 'household', priority: 'high', status: 'in_progress',
+      points: 3, tags: [], documents: [], assigned_users: [],
+    });
+    const root = parseHtml(markupOf(tasks.renderModalContent({ task, users: [], reminder: null })));
+    assert.equal(select(root, 'img').length, 0, 'kein Nutzertext wird ein Element');
+    const field = (/** @type {string} */ sel) => select(root, sel)[0];
+    assert.equal(field('#task-id')?.getAttribute('value'), '7', 'die Aufgabe, die das Speichern meint');
+    assert.equal(field('#task-title')?.getAttribute('value'), tag);
+    assert.equal(field('#task-points')?.getAttribute('value'), '3');
+    const note = /** @type {any} */ (field('#task-description'));
+    assert.equal(note?.value ?? note?.getAttribute('value'), `</textarea>${tag}`, 'die Notiz steht im Feld');
+    assert.deepEqual(select(root, '#task-tag-suggestions option').map((o) => o.getAttribute('value')), [tag]);
+    const chosen = (/** @type {string} */ id) => select(root, `#${id} option`).filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value'));
+    assert.deepEqual(chosen('task-priority'), ['high']);
+    assert.deepEqual(chosen('task-status'), ['in_progress']);
+    assert.equal(select(root, '[data-action="delete-task"]')[0]?.getAttribute('data-id'), '7', 'Bearbeiten bietet Loeschen an');
+  } finally {
+    tasks.state.allTags = before;
+  }
+});
+
+test('Phase 4 (2c): Kategorie vorausgewaehlt, Rotation im Hinweis nur mit Abschnitt, Teilaufgabe ohne Sync-Ziel', () => {
+  const before = { categories: tasks.state.categories, allTags: tasks.state.allTags };
+  tasks.state.categories = /** @type {any} */ ([{ key: 'household' }, { key: 'garden' }]);
+  tasks.state.allTags = [];
+  try {
+    const base = { id: 9, title: 'x', category: 'garden', tags: [], documents: [], assigned_users: [] };
+    const root = parseHtml(markupOf(tasks.renderModalContent({ task: /** @type {any} */ (base), users: [], reminder: null })));
+    assert.deepEqual(select(root, '#task-category option').filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value')),
+      ['garden'], 'die Kategorie der Aufgabe steht vorausgewaehlt');
+    assert.equal(select(root, '#task-sync-target').length, 1, 'eine eigene Aufgabe waehlt ihr Ziel');
+
+    const sub = parseHtml(markupOf(tasks.renderModalContent({ task: /** @type {any} */ ({ ...base, parent_task_id: 3 }), users: [], reminder: null })));
+    assert.equal(select(sub, '#task-sync-target').length, 0, 'eine Teilaufgabe traegt kein eigenes Ziel');
+    assert.doesNotMatch(sub.textContent, /tasks\.syncTarget/, 'auch keinen Satz dazu');
+
+    const hintOf = (/** @type {any[]} */ users) => select(parseHtml(markupOf(tasks.renderModalContent({ task: null, users, reminder: null }))),
+      '.form-advanced__hint')[0]?.textContent ?? '';
+    assert.doesNotMatch(hintOf([{ id: 1, display_name: 'Anna' }]), /tasks\.rotationLabel/, 'allein gibt es keine Rotation, also nennt der Hinweis keine');
+    assert.match(hintOf([{ id: 1, display_name: 'Anna' }, { id: 2, display_name: 'Ben' }]), /tasks\.rotationLabel/, 'zu zweit liegt sie dahinter');
+  } finally {
+    Object.assign(tasks.state, before);
+  }
 });

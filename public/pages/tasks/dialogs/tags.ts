@@ -2,10 +2,11 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, refocusAfterRender, captureModalContext } from '/components/modal.js';
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 import { showToast } from '/utils/toast-show.js';
@@ -64,10 +65,7 @@ export function openBulkTagDialog(taskIds: number[], mode: string, container: HT
           a.localeCompare(b, getLocale(), { sensitivity: 'base' }))
     : state.allTags.map((entry) => entry.tag);
 
-  openSharedModal({
-    title: mode === 'add' ? t('tasks.bulkTagAdd') : t('tasks.bulkTagRemove'),
-    size: 'sm',
-    content: `
+  const view = html`
       <form id="bulk-tag-form">
         <div class="form-group">
           <label class="label" for="bulk-tag-input">${t('tasks.tagsLabel')}</label>
@@ -75,7 +73,7 @@ export function openBulkTagDialog(taskIds: number[], mode: string, container: HT
                  list="bulk-tag-suggestions" maxlength="64"
                  placeholder="${t('tasks.tagsPlaceholder')}">
           <datalist id="bulk-tag-suggestions">
-            ${pool.map((tag) => `<option value="${esc(tag)}"></option>`).join('')}
+            ${pool.map((tag) => html`<option value="${tag}"></option>`)}
           </datalist>
           <p class="task-field-hint">${t('tasks.bulkTagHint', { count: taskIds.length })}</p>
         </div>
@@ -83,7 +81,13 @@ export function openBulkTagDialog(taskIds: number[], mode: string, container: HT
           <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
           <button type="submit" class="btn btn--primary">${t('common.apply')}</button>
         </div>
-      </form>`,
+      </form>`;
+
+  openSharedModal({
+    title: mode === 'add' ? t('tasks.bulkTagAdd') : t('tasks.bulkTagRemove'),
+    size: 'sm',
+    // Built before the dialog opens: `mount` runs later, when it draws.
+    mount(body: HTMLElement) { draw(body, view); },
     onSave: (panel) => {
       const form = panel.querySelector('#bulk-tag-form') as any;
       panel.querySelector('#bulk-tag-input')?.focus();

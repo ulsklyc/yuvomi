@@ -227,7 +227,7 @@ export async function openTaskById(taskId: number | string, { user = null, conta
     edit: !canOfferEdit ? null : {
       mount: (panel, pane) => {
         taskState.modalTags = normalizeTagList(task.tags);
-        pane.insertAdjacentHTML('beforeend', renderModalContent({ task, users: state.users, reminder }));
+        draw(pane, renderModalContent({ task, users: state.users, reminder }), 'beforeend');
         // `container` reist MIT, obwohl es hier die Uebersicht ist und keine
         // Aufgabenliste haelt: sein zweiter Zweck ist das Ausblenden der Zeile
         // beim Loeschen. Ohne ihn haette derselbe Loeschbefehl zwei Verhalten -

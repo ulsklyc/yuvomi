@@ -436,3 +436,23 @@ test('Abhaken scheitert: der Satz nennt die Aufgabe und ihren Stand - ein bekann
   assert.equal([...src.matchAll(/showToast\(toggleFailedSentence\(err, (?:taskId|id), nextStatus\), 'danger'\)/g)].length, 2,
     'Haken und Wisch sagen denselben Satz');
 });
+
+test('Phase 4 (2c): der Schlagwort-Dialog zeichnet seine Vorschlaege als Daten', async () => {
+  const { mountedMarkup } = await import('./lit-markup.js');
+  const { parseHtml, select } = await import('./fake-dom.js');
+  const tag = '"><img src=x onerror=alert(1)>';
+  const before = tasks.state.allTags;
+  tasks.state.allTags = [{ tag, count: 1 }, { tag: 'garten', count: 1 }];
+  /** @type {any} */
+  let opts = null;
+  /** @type {any} */ (globalThis).__openModal = (/** @type {any} */ o) => { opts = o; };
+  try { tasks.openBulkTagDialog([7, 8], 'add', /** @type {any} */ (container())); } finally {
+    delete (/** @type {any} */ (globalThis)).__openModal;
+    tasks.state.allTags = before;
+  }
+  const root = parseHtml(mountedMarkup(opts));
+  assert.equal(select(root, 'img').length, 0, 'ein Schlagwort wird kein Element');
+  assert.deepEqual(select(root, '#bulk-tag-suggestions option').map((o) => o.getAttribute('value')), [tag, 'garten']);
+  assert.equal(select(root, 'form#bulk-tag-form input#bulk-tag-input[name="tag"]').length, 1, 'das Feld, das das Absenden liest');
+  assert.match(select(root, '.task-field-hint')[0]?.textContent ?? '', /tasks\.bulkTagHint/);
+});

@@ -85,10 +85,10 @@ function assigneeGroup(html) {
 
 test('tasks: a solo household still shows the assignee picker when a stored staff assignee is on the task', () => {
   setHouseholdSize(1);
-  const html = tasks.renderModalContent({
+  const html = markupOf(tasks.renderModalContent({
     task: { id: 9, title: 'Fenster', status: 'open', priority: 'none', visibility: 'all', assigned_to: CLARA.id, assigned_users: [CLARA] },
     users: [ANNA],
-  });
+  }));
   const group = assigneeGroup(html);
   assert.equal(group.hidden, false, 'the stored assignee can be seen and removed');
   assert.deepEqual(group.ids.slice(0, 2), [ANNA.id, CLARA.id]);
@@ -96,7 +96,7 @@ test('tasks: a solo household still shows the assignee picker when a stored staf
 
 test('tasks: a solo household keeps hiding the assignee picker when only one person is in question', () => {
   setHouseholdSize(1);
-  assert.equal(assigneeGroup(tasks.renderModalContent({ task: null, users: [ANNA] })).hidden, true);
+  assert.equal(assigneeGroup(markupOf(tasks.renderModalContent({ task: null, users: [ANNA] }))).hidden, true);
 });
 
 // Feldfolge des Aufgaben-Dialogs (Critique 2026-10-05, R16). Unter dem Titel
@@ -116,7 +116,7 @@ function withFormLandmarks(run) {
     delete globalThis.__renderRRuleFields;
   }
 }
-const taskDialog = (opts) => withFormLandmarks(() => tasks.renderModalContent(opts));
+const taskDialog = (opts) => withFormLandmarks(() => markupOf(tasks.renderModalContent(opts)));
 
 function advancedRange(html) {
   const start = html.indexOf('<details class="form-advanced"');
@@ -514,7 +514,7 @@ test('privacy: with one member, the protective fields stay while another account
   setHouseholdSize(1);
   const event = /** @type {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} */ (/** @type {unknown} */ ({ id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] }));
   const render = () => ({
-    task: tasks.renderModalContent({ task: null, users: [ANNA] }),
+    task: markupOf(tasks.renderModalContent({ task: null, users: [ANNA] })),
     document: markupOf(documents.documentVisibilityFieldMarkup(null)),
     event: calendar.buildEventModalContent({ mode: 'edit', event }),
   });
@@ -582,7 +582,7 @@ test('settings: the default-assignee menu keeps the order of the choice and name
 // --------------------------------------------------------------------------
 
 function taskVisibilityForm({ visibility = 'all', assigned = [], task = null } = {}) {
-  const html = tasks.renderModalContent({ task, users: [ANNA, BEN] });
+  const html = markupOf(tasks.renderModalContent({ task, users: [ANNA, BEN] }));
   const group = /<select class="input" id="task-visibility"[\s\S]*?<\/div>/.exec(html)?.[0];
   assert.ok(group, 'the task dialog has a visibility select');
   const el = (extra = {}) => ({

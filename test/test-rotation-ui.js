@@ -26,6 +26,8 @@
  *
  * Ausfuehren: npm run test:rotation-ui
  */
+import { markupOf } from './lit-markup.js';
+import { parseHtml, select } from './fake-dom.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -76,14 +78,14 @@ function rotationsSection(html) {
 // --------------------------------------------------------
 
 test('ohne wiederkehrende Aufgabe bleibt der Rotationsabschnitt verborgen', () => {
-  const section = rotationsSection(tasks.renderModalContent({ task: null, users: MITGLIEDER }));
+  const section = rotationsSection(markupOf(tasks.renderModalContent({ task: null, users: MITGLIEDER })));
   assert.ok(section, 'der Abschnitt steht im Formular (versteckt, nicht weg - der Absende-Pfad liest das Feld)');
   assert.match(section, /^<div class="form-group" id="task-rotation-section" hidden/,
     'eine Aufgabe ohne Regel verteilt nichts - die Frage gibt es hier nicht');
 });
 
 test('bei wiederkehrender Aufgabe ist der Abschnitt sichtbar, der Pool aber noch nicht', () => {
-  const section = rotationsSection(tasks.renderModalContent({ task: wiederkehrend(), users: MITGLIEDER }));
+  const section = rotationsSection(markupOf(tasks.renderModalContent({ task: wiederkehrend(), users: MITGLIEDER })));
   assert.ok(section);
   assert.doesNotMatch(section, /^<div class="form-group" id="task-rotation-section"[^>]*hidden/);
   assert.match(section, /id="task-rotation-pool" hidden/,
@@ -93,10 +95,10 @@ test('bei wiederkehrender Aufgabe ist der Abschnitt sichtbar, der Pool aber noch
 test('ein gesetzter Modus holt den Abschnitt zurueck und zeigt den Pool samt Auswahl', () => {
   // Der R16-Fall: eine Aufgabe dreht schon, auch wenn ihre Regel gerade nicht
   // sichtbar ist - Gesetztes darf nicht versteckt sein.
-  const section = rotationsSection(tasks.renderModalContent({
+  const section = rotationsSection(markupOf(tasks.renderModalContent({
     task: wiederkehrend({ recurrence_rule: null, rotation_mode: 'round_robin', rotation_pool: [3, 1] }),
     users: MITGLIEDER,
-  }));
+  })));
   assert.doesNotMatch(section, /^<div class="form-group" id="task-rotation-section"[^>]*hidden/);
   assert.doesNotMatch(section, /id="task-rotation-pool"[^>]*hidden/);
   assert.match(section, /<option value="round_robin" selected>/, 'der gespeicherte Modus steht vorausgewaehlt da');
@@ -110,7 +112,7 @@ test('im Ein-Personen-Haushalt gibt es den Abschnitt nicht', () => {
   // (server/services/task-rotation.js). Kein Knoten heisst auch: kein Feld im
   // Absenden - ein etwaiger Bestand bleibt, statt ueber einen nicht bedienbaren
   // Weg geloescht zu werden.
-  const html = tasks.renderModalContent({ task: wiederkehrend(), users: [MITGLIEDER[0]] });
+  const html = markupOf(tasks.renderModalContent({ task: wiederkehrend(), users: [MITGLIEDER[0]] }));
   assert.doesNotMatch(html, /id="task-rotation-section"/);
   assert.doesNotMatch(html, /data-ms-input="task_rotation"/);
 });
@@ -118,12 +120,13 @@ test('im Ein-Personen-Haushalt gibt es den Abschnitt nicht', () => {
 test('ein Bestandswert ausserhalb der Liste faellt auf „ohne Rotation" zurueck', () => {
   // Dasselbe Muster wie das Statusfeld: der Browser wuerde sonst die erste
   // Option zeigen, waehrend der Bestand einen anderen Wert traegt.
-  const section = rotationsSection(tasks.renderModalContent({
+  const section = rotationsSection(markupOf(tasks.renderModalContent({
     task: wiederkehrend({ rotation_mode: 'zufaellig' }), users: MITGLIEDER,
-  }));
-  assert.match(section, /<option value="" selected>/);
-  assert.doesNotMatch(section, /<option value="[^"]+" selected>/,
-    'genau eine Option traegt selected - die erste');
+  })));
+  // Read from the tree: lit's markup writes an empty value as a bare attribute.
+  const chosen = select(parseHtml(section), '#task-rotation-mode option')
+    .filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value'));
+  assert.deepEqual(chosen, [''], 'genau eine Option traegt selected - die erste');
 });
 
 // --------------------------------------------------------
@@ -135,19 +138,19 @@ test('die Zeilen stehen in gespeicherter Ablieferungsreihenfolge, nicht in Mitgl
   // Haushaltsliste - die gespeicherte Reihenfolge war im Dialog unsichtbar,
   // und ein Speichern ohne Anfuhrung konnte sie still umdeuten. Jetzt steht
   // die Reihung im Markup, und die Mitgliederliste ordnet sie nicht mehr um.
-  const section = rotationsSection(tasks.renderModalContent({
+  const section = rotationsSection(markupOf(tasks.renderModalContent({
     task: wiederkehrend({ rotation_mode: 'round_robin', rotation_pool: [3, 1] }),
     users: MITGLIEDER,
-  }));
+  })));
   const rows = [...section.matchAll(/data-rotation-row data-user-id="(\d+)"/g)].map((m) => Number(m[1]));
   assert.deepEqual(rows, [3, 1, 2], 'die beiden Gesetzten vorn, in gespeicherter Ordnung - dann der Rest');
 });
 
 test('jede Zeile hat die Schritte hoch und runter, die Raender sind zu', () => {
-  const section = rotationsSection(tasks.renderModalContent({
+  const section = rotationsSection(markupOf(tasks.renderModalContent({
     task: wiederkehrend({ rotation_mode: 'round_robin', rotation_pool: [3, 1] }),
     users: MITGLIEDER,
-  }));
+  })));
   // Oben gibt es kein hoch, unten kein runter - wie in der Kategorieverwaltung.
   const anNa = /data-user-id="3"[\s\S]*?<\/li>/.exec(section)?.[0] || '';
   assert.match(anNa, /data-rotation-move="up"[^>]*disabled|disabled[^>]*data-rotation-move="up"/,
@@ -164,10 +167,10 @@ test('jede Zeile hat die Schritte hoch und runter, die Raender sind zu', () => {
 test('der Hinweis nennt die Regel vom Abhaken durch eine andere Person', () => {
   // Zweite Review, Punkt 6: die Regel steht im Code und im SPEC, aber das
   // Formular, in dem man die Rotation setzt, sagte nichts davon.
-  const section = rotationsSection(tasks.renderModalContent({
+  const section = rotationsSection(markupOf(tasks.renderModalContent({
     task: wiederkehrend({ rotation_mode: 'round_robin', rotation_pool: [1, 3] }),
     users: MITGLIEDER,
-  }));
+  })));
   assert.match(section, /tasks\.rotationAdvancesHint/,
     'der Hinweis haengt direkt am Pool, nicht nur im Handbuch');
 });
@@ -585,4 +588,29 @@ test('eine private Aufgabe, die an ein anderes Mitglied rotiert, warnt', () => {
   tasks.wireVisibilityWarning(/** @type {any} */ (panel), '#vis', 'task_assigned', '#warn', '#priv', 1, 'task_rotation');
   assert.equal(privateWarn.hidden, false,
     'privat plus Pool mit einer anderen Person = Warnung, nicht Schweigen');
+});
+
+// --------------------------------------------------------
+// Phase 4 (2c): the pool row as a lit template
+// --------------------------------------------------------
+
+test('Phase 4 (2c): eine Pool-Zeile zeigt Bild, Namen und Schritte - der Name bleibt Text', () => {
+  const name = '<b>Anna</b>';
+  const pic = 'data:image/png;base64,AAAA';
+  const root = parseHtml(markupOf(tasks.renderRotationPool([
+    { id: 1, display_name: name, avatar_color: '#FF3B30', avatar_data: pic },
+    { id: 2, display_name: 'Ben', avatar_color: '#007AFF' },
+  ], [1, 2])));
+  assert.equal(select(root, 'b').length, 0, 'der Name wird kein Element');
+  const [img] = select(root, '.user-ms__avatar img');
+  assert.equal(img?.getAttribute('src'), pic, 'das Bild steht als Quelle');
+  assert.equal(img?.getAttribute('alt'), name, 'und nennt die Person');
+  assert.equal(img?.getAttribute('loading'), 'lazy');
+  assert.equal(select(root, '.user-ms__avatar')[1].textContent.trim(), 'B', 'ohne Bild die Initialen');
+  assert.deepEqual(select(root, '.user-ms__name').map((n) => n.textContent), [name, 'Ben']);
+  assert.deepEqual(select(root, 'input.user-ms__checkbox').map((c) => [c.getAttribute('value'), c.hasAttribute('checked')]),
+    [['1', true], ['2', true]], 'je Zeile ihr Kaestchen mit der Person als Wert');
+  assert.deepEqual(select(root, '[data-rotation-move]').map((b) => [b.getAttribute('data-rotation-move'), b.hasAttribute('disabled')]),
+    [['up', true], ['down', false], ['up', false], ['down', true]], 'am Rand der Reihung ist der Schritt gesperrt');
+  assert.match(select(root, '[data-rotation-move="up"]')[1].getAttribute('aria-label') ?? '', /Ben/);
 });

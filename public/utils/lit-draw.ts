@@ -128,15 +128,15 @@ class LazyImage extends Directive {
     if (part.type !== PartType.CHILD) throw new Error('lazyImage() belongs in child position');
   }
 
-  render(_src: string): unknown {
+  render(_src: string, _alt?: string): unknown {
     return nothing;
   }
 
-  override update(part: ChildPart, [src]: [string]) {
+  override update(part: ChildPart, [src, alt = '']: [string, string?]) {
     const scope = part.options?.creationScope as Document | undefined;
     const img = (typeof scope?.createElement === 'function' ? scope : document).createElement('img');
     img.setAttribute('src', src);
-    img.setAttribute('alt', '');
+    img.setAttribute('alt', alt);
     img.setAttribute('loading', 'lazy');
     return img;
   }
@@ -149,7 +149,9 @@ class LazyImage extends Directive {
  * template (LIT-URL); for an image it is no script. The node is built the way
  * the quick-links manager builds its face (`faceInner`), with the same
  * attributes the markup strings wrote. The argument is the URL itself, a
- * string, so `sameMarkup` compares it like any other value.
+ * string, so `sameMarkup` compares it like any other value. An optional second
+ * argument is the alt text, for a picture that names someone and still loads
+ * lazily (the rotation pool of the tasks dialog); without it the alt is empty.
  */
 export const lazyImage = directive(LazyImage);
 
