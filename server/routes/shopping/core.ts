@@ -15,6 +15,24 @@ export const log = createLogger('Shopping');
 // Hilfsfunktionen
 // --------------------------------------------------------
 
+/** Haushaltweite Einstellung aus `sync_config` - wie in routes/preferences.js. */
+export function cfgGet(key: string): string | null {
+  const row = db.get().prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
+  return row ? row.value : null;
+}
+
+/**
+ * Wie cfgGet, nur schreibend - dasselbe INSERT/UPDATE wie storeValue() im Register.
+ */
+export function cfgSet(key: string, value: string): void {
+  db.get().prepare(`
+    INSERT INTO sync_config (key, value)
+    VALUES (?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+                                   updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+  `).run(key, value);
+}
+
 /**
  * A path id as the number the schema checked: plain decimal digits with an
  * optional minus, at most MAX_PATH_ID (validateRequest(), #2810). The routes
