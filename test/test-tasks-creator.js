@@ -23,6 +23,7 @@
  */
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
+import { litDocument } from './lit-document.mjs';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
@@ -54,6 +55,9 @@ const { resolvePermissions, buildSessionModuleAccess } = await import('../server
 // `state` ist dort ein Objektliteral mit `[]`-Startwerten (Typ never[]): fuer
 // die Proben hier zaehlt das Verhalten, nicht dieser Typ.
 const tasksPage = /** @type {any} */ ((await import('../public/pages/tasks/index.ts')).__test);
+// Das Filterblatt baut seine Gruppen mit lit-html (views/filters.ts, sheetMarkup):
+// im Browser in `document`, hier im Dokument von lit-html.
+globalThis.document ??= /** @type {any} */ (litDocument);
 
 const moduleDatabase = get();
 const db = buildMigratedDatabase(MIGRATIONS);

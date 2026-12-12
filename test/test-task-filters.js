@@ -27,6 +27,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
+import { litDocument } from './lit-document.mjs';
+import { parseHtml, select } from './fake-dom.js';
 import { readFileSync } from 'node:fs';
 import { tasksSource } from './page-files.js';
 
@@ -43,6 +45,10 @@ globalThis.localStorage = {
 };
 
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+// Das Filterblatt baut seine Gruppen seit Phase 4 (2c) mit lit-html und gibt
+// sie als Markup weiter (views/filters.ts, sheetMarkup): dafuer braucht es ein
+// Dokument, im Browser `document`, hier das von lit-html.
+globalThis.document ??= /** @type {any} */ (litDocument);
 
 const KEY = 'yuvomi:recentTaskFilters';
 const emptySet = { status: [], priority: [], assigned_to: [], category: [], tags: [] };
@@ -384,6 +390,45 @@ test('gemerkte Sets stehen zuerst im Blatt, als Aktion ohne Ein/Aus-Zustand', ()
   assert.match(first.html, /data-recent-filter="/);
   assert.doesNotMatch(first.html, /aria-pressed/, 'ein Set anwenden ist eine Aktion, kein Schalter');
   assert.match(first.html, /garten/, 'die Tags gehoeren in die Beschriftung, weil der Chip sie mitsetzt (#586)');
+});
+
+test('Phase 4 (2c): der Chip eines gemerkten Sets traegt genau sein Set, der Name bleibt Text', () => {
+  // Die Gruppe entsteht mit lit-html und geht als Markup an openFilterSheet
+  // (views/filters.ts, sheetMarkup): was der Klick liest, muss das Set sein,
+  // und ein Tag mit spitzen Klammern bleibt Beschriftung statt Markup.
+  baseState();
+  const tag = '<img src=x onerror=alert(1)>';
+  withKnown({ users: [1, 2], categories: ['haushalt'], tags: [tag] });
+  put({ priority: ['high'], tags: [tag] });
+  const [first] = tasks.filterSheetGroups();
+  const [chip] = select(parseHtml(first.html), 'button.filter-chip--recent');
+  assert.ok(chip, 'der Chip des gemerkten Sets steht im Blatt');
+  const set = JSON.parse(chip.getAttribute('data-recent-filter'));
+  assert.deepEqual(set.priority, ['high']);
+  assert.deepEqual(set.tags, [tag], 'das Set kommt unversehrt zurueck, auch mit spitzen Klammern');
+  assert.equal(select(parseHtml(first.html), 'img').length, 0, 'der Tag zeichnet kein Bild');
+  assert.ok(chip.textContent.includes(tag), 'der Tag steht als Text in der Beschriftung');
+});
+
+test('Phase 4 (2c): der Seitenrahmen vor dem ersten Laden zeigt die gewaehlte Ansicht', () => {
+  // Der Rahmen gilt nur bis zum ersten Laden (danach zieht views/chrome.ts
+  // Ansicht und Spaltenform nach), deshalb sieht ihn kein Golden-Zustand.
+  baseState();
+  const frame = (/** @type {string} */ mode) => {
+    tasks.state.viewMode = mode;
+    return parseHtml(markupOf(tasks.pageSkeletonHtml({ isKanban: mode === 'kanban', isHistory: mode === 'history' })));
+  };
+  const pressed = (/** @type {any} */ root) => Object.fromEntries(select(root, '#view-toggle [data-view]')
+    .map((b) => [b.getAttribute('data-view'), b.getAttribute('aria-pressed')]));
+  const list = frame('list');
+  assert.deepEqual(pressed(list), { list: 'true', kanban: 'false', history: 'false' });
+  assert.ok(select(list, '.tasks-page')[0].className.includes('app-page--list-detail'), 'die Liste steht in der Spaltenform');
+  assert.equal(select(list, '#task-list .widget-skeleton').length, 3, 'drei Platzhalter, bis die Aufgaben da sind');
+  const board = frame('kanban');
+  assert.deepEqual(pressed(board), { list: 'false', kanban: 'true', history: 'false' });
+  assert.ok(!select(board, '.tasks-page')[0].className.includes('app-page--list-detail'), 'das Brett hat keine Detailspalte');
+  assert.deepEqual(pressed(frame('history')), { list: 'false', kanban: 'false', history: 'true' });
+  tasks.state.viewMode = 'list';
 });
 
 /** Ein Knoten mit genau dem, was das Blatt anfasst. */
@@ -769,6 +814,9 @@ async function withFilterEnv({ wide, popoverApi = true }, fn) {
     activeElement: /** @type {any} */ ({}),
     getElementById: () => null,
     createElement: () => pop,
+    // Die Gruppen des Blatts entstehen mit lit-html (sheetMarkup) - in dessen Dokument.
+    createDocumentFragment: () => /** @type {any} */ (litDocument.createDocumentFragment()),
+    importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
     body: { appendChild: (el) => env.appended.push(el) },
     querySelector: (sel) => (sel === '#shared-modal-overlay .modal-panel' ? env.modalPanel : null),
   };
