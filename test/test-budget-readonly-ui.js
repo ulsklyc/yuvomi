@@ -55,7 +55,17 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { pathAccess } = await import('../public/utils/module-access.js');
 const { __test: budget } = await import('../public/pages/budget.js');
 const { __test: plans } = await import('../public/pages/budget-plans.js');
-const { __test: abos } = await import('../public/pages/subscriptions.js');
+// The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: abosPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
+// The renderers of the subscriptions page return lit-html templates since PR 2 (Phase 4, 2c): the
+// cases read what they draw.
+const rendered = (/** @type {(...args: any[]) => unknown} */ fn) => (/** @type {any[]} */ ...args) => markupOf(fn(...args));
+const abos = {
+  ...abosPage,
+  renderCard: rendered(abosPage.renderCard), renderEmpty: rendered(abosPage.renderEmpty),
+  renderSummary: rendered(abosPage.renderSummary), renderOverBudgetNote: rendered(abosPage.renderOverBudgetNote),
+  toolsMenuHtml: rendered(abosPage.toolsMenuHtml),
+};
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 /** Rechte setzen, messen, aufraeumen (synchron, wie withAccess in P1/P2). */
@@ -67,7 +77,7 @@ function withAccess(modules, fn) {
 const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const BUDGET_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
 const PLANS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget-plans.js', import.meta.url), 'utf8'));
-const ABOS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/subscriptions.js', import.meta.url), 'utf8'));
+const ABOS_CODE = ohneKommentare(pageSource('subscriptions'));
 const SPLIT_CODE = ohneKommentare(pageSource('split-expenses'));
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
 
@@ -1275,8 +1285,9 @@ test('Abo: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs - ohne Handlu
     'subscriptions.detailNextPaymentLabel': [[/id="subscription-next-date"[^>]*value="2026-10-01"/], /^[^,\s]+, 2026-10-01 · subscriptions\./],
     'subscriptions.reminderDaysLabel': [[/id="subscription-reminder"[^>]*value="3"/], /^subscriptions\.reminderMeta\{"count":3\}$/],
     'subscriptions.endLabel': [[/id="subscription-end-date"[^>]*value="2026-12-31"/], /^subscriptions\.endsOn\{"date":"2026-12-31"\}$/],
-    'subscriptions.categoryLabel': [[/id="subscription-category" type="hidden" value="2"/], /^Streaming$/],
-    'subscriptions.paymentMethodLabel': [[/id="subscription-method" type="hidden" value="1"/], /^Kreditkarte$/],
+    // Order-free: lit sets the bound id and the directive's value after the static type.
+    'subscriptions.categoryLabel': [[/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bid="subscription-category")(?=[^>]*\bvalue="2")/], /^Streaming$/],
+    'subscriptions.paymentMethodLabel': [[/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bid="subscription-method")(?=[^>]*\bvalue="1")/], /^Kreditkarte$/],
     'subscriptions.accountUsernameLabel': [[/id="subscription-account"[^>]*value="familie@example\.org"/], /^familie@example\.org$/],
     'subscriptions.notesLabel': [[/Familienabo<\/textarea>/], /^Familienabo$/],
   };
@@ -1763,7 +1774,7 @@ test('Abo: the payment reminder switch defaults on and displays a saved off choi
     const reminderIcon = reminderEnabled === false ? 'bell-off' : 'bell';
     if (reminderEnabled === false) assert.ok(card.includes(`data-lucide="${reminderIcon}"`));
     const reminderRow = abos.subscriptionReadSections(subscription)
-      .find(row => row.label === 'subscriptions.reminderDaysLabel');
+      .find((/** @type {any} */ row) => row.label === 'subscriptions.reminderDaysLabel');
     assert.equal(reminderRow.icon, reminderIcon);
   }
 });

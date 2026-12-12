@@ -79,7 +79,7 @@ test('Gesundheit: eine Dosis quittiert mit Namen und schreibt beim Rueckgaengig 
 });
 
 test('Abos: Bezahlen fragt nicht und nimmt per Marke zurueck; Loeschen geht mit Rueckgaengig', () => {
-  const src = read('public/pages/subscriptions.js');
+  const src = pageSource('subscriptions');
   const renew = body(src, 'async function renewSubscription(');
   assert.doesNotMatch(renew, /confirmModal\(/);
   assert.match(renew, /renew\/undo`, response\.undo\)/, 'zurueck geht nur die Marke des Servers');

@@ -10185,7 +10185,7 @@ test('budget chart exposes a screen-reader summary (audit 1.7)', () => {
 
 test('Budget places Subscriptions between Budget and Loans with secure rendering', () => {
   const budget = read('../public/pages/budget.js');
-  const subscriptions = read('../public/pages/subscriptions.js');
+  const subscriptions = pageSource('subscriptions');
   // Tab-Reihenfolge liegt in der Definitionsliste (data-tab-id wird daraus
   // generiert): Abonnements müssen zwischen Budget und Darlehen stehen.
   const budgetTab = budget.indexOf("['budget',");
@@ -10194,9 +10194,10 @@ test('Budget places Subscriptions between Budget and Loans with secure rendering
 
   assert.ok(budgetTab >= 0 && subscriptionsTab > budgetTab && loansTab > subscriptionsTab);
   assert.match(budget, /renderSubscriptions/);
-  assert.doesNotMatch(subscriptions, /\.innerHTML\s*=/);
-  assert.match(subscriptions, /replaceChildren\(\)/);
-  assert.match(subscriptions, /insertAdjacentHTML\(/);
+  assert.doesNotMatch(subscriptions, /\.innerHTML\s*=|insertAdjacentHTML\(|\besc\(/);
+  // Since PR 2 the page draws with lit-html: fresh nodes through draw() (utils/lit-draw.ts).
+  assert.match(subscriptions, /import \{ ElementAttributes, draw \} from '\/utils\/lit-draw\.ts';/);
+  assert.match(subscriptions, /\bdraw\(element, markup\);/);
 });
 
 test('search fields keep visible labels after users enter a query', () => {
@@ -13554,7 +13555,9 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
   // Bestätigungstaste ist das, was den Rückweg für den Nutzer erkennbar macht.
   const guardsDestructively = (body) => /confirmModal\s*\(/.test(body) && /danger:\s*true/.test(body);
 
-  for (const file of pageSourceFiles()) {
+  // Folder pages whole (read() joins the parts): the reveal and the function it calls can stand
+  // in two parts of the page.
+  for (const file of flatJsWithFolderPages('../public/pages/', new URL('../public/pages/', import.meta.url))) {
     const source = read(`../public/pages/${file}`);
 
     const actions = [];
@@ -21318,14 +21321,14 @@ test('R16/R24 E2: Konten, Darlehen und Abos fuehren EINE Kurzzeile in jeder Brei
   const loans = budget.slice(budget.indexOf('function renderLoansDashboard('), budget.indexOf('function filteredLoans('));
   assert.match(loans, /metricGlanceHtml\(\{[\s\S]*?everywhere: true,/);
   assert.doesNotMatch(loans, /controls:|class="metric-grid/, 'Darlehen ohne Kennzahlturm');
-  const subs = read('../public/pages/subscriptions.js');
+  const subs = pageSource('subscriptions');
   const summary = subs.slice(subs.indexOf('function renderSummary('), subs.indexOf('function showMostExpensive('));
   assert.match(summary, /metricGlanceHtml\(\{[\s\S]*?everywhere: true,/);
   assert.doesNotMatch(summary, /controls:|class="metric-grid|metric-card/, 'Abos ohne Kennzahlturm');
 });
 
 test('R16: im Budget steht jeder Abschnittstitel auf der Buehne, die Zeilen liegen im Traeger', () => {
-  const subs = read('../public/pages/subscriptions.js');
+  const subs = pageSource('subscriptions');
   const split = read('../public/pages/split-expenses.js');
   // Abos: Listenkopf und die drei Diagrammtitel.
   assert.match(subs, /<h2 class="u-section-title" id="subscriptions-list-title"/);
@@ -21440,8 +21443,9 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   }
   assert.equal((read('../public/pages/budget.js').match(/t\('budget\.dateLabel'\)\}\$\{REQUIRED_MARK\}/g) ?? []).length, 2);
   mit('budget.js', /<span id="lm-borrower-label">[\s\S]{0,120}<\/span>\$\{REQUIRED_MARK\}<\/label>/);
+  // Die Abos zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   for (const key of ['nameLabel', 'amountLabel', 'nextPaymentLabel']) {
-    mit('subscriptions.js', new RegExp(`t\\('subscriptions\\.${key}'\\)\\}\\$\\{REQUIRED_MARK\\}`));
+    mit('subscriptions.js', new RegExp(`t\\('subscriptions\\.${key}'\\)\\}\\$\\{foreign\\(REQUIRED_MARK\\)\\}`));
   }
   // Seit R24 ist die Waehrung die Wahl im Suffix des Betrags (amountFieldHtml)
   // - eine Wahl ohne leere Option, also ohne eigenen Stern.
@@ -21527,7 +21531,7 @@ test('R16: das Textfeld der Notiz ist die Flaeche des Editors, nicht eine Zeile 
 // daneben nicht mehr. Schmal steht er deshalb unter dem Betrag, zu dem er
 // gehoert ("12,99 EUR / Monatlich"), und weicht aus der Metazeile.
 test('R16: in der schmalen Abo-Liste steht der Turnus unter dem Betrag, nicht in der Metazeile', () => {
-  const page = read('../public/pages/subscriptions.js');
+  const page = pageSource('subscriptions');
   assert.match(page, /<span class="subscription-card__meta-cycle">\$\{cycleLabel\(subscription\)\}<\/span>/);
   assert.match(page, /<span class="subscription-card__cost-cycle">\$\{cycleLabel\(subscription\)\}<\/span>/);
 
@@ -23309,7 +23313,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
  * ein unveraendertes sofort.
  */
 test('Esc in Combobox und Logo-Picker des Abo-Formulars schliesst nur das Widget', () => {
-  const lines = read('../public/pages/subscriptions.js').split('\n');
+  const lines = pageSource('subscriptions').split('\n');
   const offenders = [];
   lines.forEach((line, i) => {
     if (!/event\.key === 'Escape'/.test(line)) return;
@@ -23414,7 +23418,7 @@ test('Dashboard: der Kachelname steht im Markup nur als Bindung einer lit-Vorlag
  * wenn er im Picker stand - auf jedem Weg (Esc, X, Auswahl, Zurueck-Geste).
  */
 test('der Logo-Picker gibt den Fokus beim Schliessen an seinen Oeffner zurueck', () => {
-  const src = read('../public/pages/subscriptions.js');
+  const src = pageSource('subscriptions');
   const start = src.indexOf('function openLogoPickerModal(');
   assert.ok(start > 0, 'openLogoPickerModal gefunden');
   const body = src.slice(start, src.indexOf('\n}\n', start));

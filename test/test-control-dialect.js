@@ -90,13 +90,16 @@ const JS = ALL_FILES
  */
 const JS_PAGES = (() => {
   const folder = (/** @type {string} */ file) => /^public\/pages\/[^/]+\//.exec(file)?.[0] ?? null;
+  /** @type {Map<string, { file: string, src: string }>} */
   const pages = new Map();
+  /** @type {{ file: string, src: string }[]} */
   const out = [];
   for (const entry of JS) {
     const dir = folder(entry.file);
     if (!dir) { out.push(entry); continue; }
-    if (!pages.has(dir)) { pages.set(dir, { file: dir, src: '' }); out.push(pages.get(dir)); }
-    pages.get(dir).src += `${entry.src}\n`;
+    let page = pages.get(dir);
+    if (!page) { page = { file: dir, src: '' }; pages.set(dir, page); out.push(page); }
+    page.src += `${entry.src}\n`;
   }
   return out;
 })();
@@ -2227,7 +2230,8 @@ const RULES = {
   'primary-disabled': { files: JS, scan: (s) => scanPrimaryDisabled(s), canon: 'Primaerknopf immer aktiv, Pruefung beim Absenden (`reportFieldErrors(constraintErrors(form))`)' },
   'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.js) statt nativer Kaestchen je Person' },
   'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.js), keine eigene Swatch-Klasse je Modul' },
-  'cta-hook': { files: JS, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
+  // JS_PAGES: the action and its binding can stand in two parts of a folder page.
+  'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
 };
 
 function census(rule) {
@@ -2356,9 +2360,9 @@ test('R22 D9: die Dialog-Fuesse von Budget, Plan und Abos tragen keinen Inline-S
   // (layout.css), die Gruppe Abbrechen/Speichern `.modal-panel__footer-group`.
   // Ein `<span>` um das Wort am Loeschen-Knopf blieb mobil sichtbar, weil
   // decorateFooterDelete nur loses Wort und `.btn__label` zur Wortspanne macht.
-  const PAGES = /pages\/(budget|budget-plans|subscriptions)\.js$/;
+  const PAGES = /pages\/(budget|budget-plans)\.js$|pages\/subscriptions\/$/;
   const offenders = [];
-  for (const { file, src } of JS) {
+  for (const { file, src } of JS_PAGES) {
     if (!PAGES.test(file)) continue;
     src.split('\n').forEach((line, i) => {
       if (/btn--danger-outline"[^>]*style="/.test(line)
@@ -2369,7 +2373,7 @@ test('R22 D9: die Dialog-Fuesse von Budget, Plan und Abos tragen keinen Inline-S
       offenders.push(`${file}: <span> am Loeschen-Wort (${m.index})`);
     }
   }
-  assert.equal(JS.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
+  assert.equal(JS_PAGES.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
   assert.deepEqual(offenders, []);
 });
 
@@ -2653,7 +2657,7 @@ test('D10: kein Gruppentitel einer Liste traegt ein Zeichen (nur der Auf/Zu-Wink
 // Modulton, Name abgeschnitten). Jetzt teilt sie Bahn und Fuellung mit der
 // Kategoriezeile von Uebersicht und Statistik.
 test('Kategoriebalken: die Abo-Aufteilung nimmt Bahn und Fuellung der Kategoriezeile (R23)', () => {
-  const subsJs = readFileSync(join(PUBLIC, 'pages/subscriptions.js'), 'utf8');
+  const subsJs = pageSource('subscriptions');
   assert.match(subsJs, /class="subscriptions-chart-row__track" aria-hidden="true"><span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale:/);
   assert.doesNotMatch(subsJs, /<i style="width:/, 'kein eigener Balken per width');
   const budget = [...eachRule(readFileSync(join(PUBLIC, 'styles/budget.css'), 'utf8'))];

@@ -342,11 +342,15 @@ const STUBS = {
     };
     // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
     export const bindModalsToPage = () => {};
-    // Ob der festgehaltene Dialog noch offen ist (#1997). Ohne Sonde: ja - wer
-    // die spaete Antwort messen will, setzt globalThis.__isOwnModalOpen.
-    export const isOwnModalOpen = (context) => (
-      typeof globalThis.__isOwnModalOpen === 'function' ? globalThis.__isOwnModalOpen(context) : true
-    );
+    // Ob der festgehaltene Dialog noch offen ist (#1997). Wer die spaete
+    // Antwort messen will, setzt globalThis.__isOwnModalOpen. Sonst wie das
+    // Original: hat __modalContextId inzwischen gewechselt (ein anderer Dialog
+    // hat den Slot), ist der eigene nicht mehr offen; ohne Sonde: ja.
+    export const isOwnModalOpen = (context) => {
+      if (typeof globalThis.__isOwnModalOpen === 'function') return globalThis.__isOwnModalOpen(context);
+      const current = globalThis.__modalContextId?.();
+      return current === undefined || typeof context !== 'string' || current === context;
+    };
     export const focusFirstField = () => null;
     export const updateHeaderAction = () => null;
     export const validateAll = () => true;
