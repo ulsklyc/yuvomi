@@ -1,0 +1,1100 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/birthdays 200
+# GET /api/v1/birthdays/import/candidates 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--fold-head app-page--list-detail app-page--reading birthdays-page" data-composition="reading" style="--birthdays-head-block: measured; --birthdays-detail-top: measured;">
+    <div class="birthdays-toolbar page-toolbar page-toolbar--fold-search page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Geburtstage
+      </h1>
+      <label class="birthdays-toolbar__search page-search page-toolbar__center" for="birthdays-search">
+        <span class="page-search__label sr-only">
+          Geburtstage durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="birthdays-search" placeholder="Geburtstage durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button aria-label="Aus Kontakten importieren" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--direct page-tools-btn--wide-only" data-action="import-contacts" title="Aus Kontakten importieren" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="book-user">
+          </i>
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--fold-only popover-menu__trigger" popovertarget="birthdays-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="birthdays-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="fold-search" data-fold-search="birthdays-search" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="search">
+            </i>
+            <span>
+              Geburtstage durchsuchen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="import-contacts" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="book-user">
+            </i>
+            <span>
+              Aus Kontakten importieren
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="app-page__body">
+      <section class="birthdays-list-section page-measure page-section page-section--list">
+        <div class="birthdays-split split-view">
+          <div class="birthdays-split__list split-view__list">
+            <div class="birthdays-list row-carrier" id="birthdays-list">
+              <h2 class="birthdays-month list-group__title">
+                März 2026
+              </h2>
+              <div class="swipe-row" data-swipe-id="1">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item birthday-item--today is-selected list-row" data-id="1" data-md-id="1">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      GA
+                    </span>
+                  </div>
+                  <button aria-current="true" class="list-row__main list-row__main--interactive" data-md-focus data-open="1" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      goldkiwi birthday a
+                      <svg aria-hidden="true" class="birthday-cake" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8">
+                        </path>
+                        <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1">
+                        </path>
+                        <path d="M2 21h20">
+                        </path>
+                        <path d="M7 8v3M12 8v3M17 8v3">
+                        </path>
+                        <path d="M7 4h.01M12 4h.01M17 4h.01">
+                        </path>
+                      </svg>
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--today">
+                        Heute
+                      </span>
+                      <span class="birthday-item__when">
+                        Mi, 11.03. · wird 76
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi birthday a" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-1" title="Weitere Aktionen für goldkiwi birthday a" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-1" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="1" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="1" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="swipe-row" data-swipe-id="14">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="14" data-md-id="14">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      G
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="14" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      golden.birthday.rené
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--soon">
+                        Morgen
+                      </span>
+                      <span class="birthday-item__when">
+                        Do, 12.03. · wird 56
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.birthday.rené" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-14" title="Weitere Aktionen für golden.birthday.rené" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-14" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="14" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="14" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="swipe-row" data-swipe-id="13">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="13" data-md-id="13">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      G
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="13" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      golden.birthday.rené
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--soon">
+                        Morgen
+                      </span>
+                      <span class="birthday-item__when">
+                        Do, 12.03. · wird 56
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.birthday.rené" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-13" title="Weitere Aktionen für golden.birthday.rené" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-13" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="13" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="13" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="swipe-row" data-swipe-id="2">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="2" data-md-id="2">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      GB
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="2" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      goldkiwi birthday b
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 9 Tagen
+                      </span>
+                      <span class="birthday-item__when">
+                        Fr, 20.03. · wird 76
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi birthday b" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-2" title="Weitere Aktionen für goldkiwi birthday b" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-2" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="2" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="2" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="swipe-row" data-swipe-id="3">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="3" data-md-id="3">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      GC
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="3" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      goldkiwi birthday c
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 18 Tagen
+                      </span>
+                      <span class="birthday-item__when">
+                        29.03. · wird 76
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi birthday c" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-3" title="Weitere Aktionen für goldkiwi birthday c" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-3" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="3" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="3" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <h2 class="birthdays-month list-group__title">
+                April 2026
+              </h2>
+              <div class="swipe-row" data-swipe-id="4">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="4" data-md-id="4">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      GD
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="4" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      goldkiwi birthday d
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 27 Tagen
+                      </span>
+                      <span class="birthday-item__when">
+                        07.04. · wird 76
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi birthday d" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-4" title="Weitere Aktionen für goldkiwi birthday d" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-4" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="4" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="4" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="swipe-row" data-swipe-id="5">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="5" data-md-id="5">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      GE
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="5" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      goldkiwi birthday e
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 5 Wochen
+                      </span>
+                      <span class="birthday-item__when">
+                        16.04. · wird 76
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi birthday e" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-5" title="Weitere Aktionen für goldkiwi birthday e" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-5" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="5" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="5" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="swipe-row" data-swipe-id="6">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="6" data-md-id="6">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      GF
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="6" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      goldkiwi birthday f
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 6 Wochen
+                      </span>
+                      <span class="birthday-item__when">
+                        25.04. · wird 76
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi birthday f" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-6" title="Weitere Aktionen für goldkiwi birthday f" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-6" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="6" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="6" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <h2 class="birthdays-month list-group__title">
+                Mai 2026
+              </h2>
+              <div class="swipe-row" data-swipe-id="7">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="7" data-md-id="7">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      GG
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="7" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      goldkiwi birthday g
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 8 Wochen
+                      </span>
+                      <span class="birthday-item__when">
+                        04.05. · wird 76
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi birthday g" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-7" title="Weitere Aktionen für goldkiwi birthday g" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-7" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="7" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="7" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <h2 class="birthdays-month list-group__title">
+                Juli 2026
+              </h2>
+              <div class="swipe-row" data-swipe-id="10">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="10" data-md-id="10">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      G
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="10" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      golden.birthday.summer
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 4 Monaten
+                      </span>
+                      <span class="birthday-item__when">
+                        14.07. · wird 34
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.birthday.summer" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-10" title="Weitere Aktionen für golden.birthday.summer" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-10" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="10" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="10" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <h2 class="birthdays-month list-group__title">
+                Oktober 2026
+              </h2>
+              <div class="swipe-row" data-swipe-id="9">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="9" data-md-id="9">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      G
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="9" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      golden.birthday.autumn
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 7 Monaten
+                      </span>
+                      <span class="birthday-item__when">
+                        03.10. · wird 36
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.birthday.autumn" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-9" title="Weitere Aktionen für golden.birthday.autumn" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-9" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="9" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="9" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <h2 class="birthdays-month list-group__title">
+                Dezember 2026
+              </h2>
+              <div class="swipe-row" data-swipe-id="8">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="8" data-md-id="8">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      G
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="8" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      golden.birthday.later
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 9 Monaten
+                      </span>
+                      <span class="birthday-item__when">
+                        24.12. · wird 41
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.birthday.later" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-8" title="Weitere Aktionen für golden.birthday.later" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-8" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="8" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="8" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <h2 class="birthdays-month list-group__title">
+                Februar 2027
+              </h2>
+              <div class="swipe-row" data-swipe-id="11">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="11" data-md-id="11">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      G0
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="11" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      goldkiwi birthday 0
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 11 Monaten
+                      </span>
+                      <span class="birthday-item__when">
+                        01.02.2027 · wird 47
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi birthday 0" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-11" title="Weitere Aktionen für goldkiwi birthday 0" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-11" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="11" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="11" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="swipe-row" data-swipe-id="12">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="12" data-md-id="12">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      G0
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="12" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      goldkiwi birthday 0
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 11 Monaten
+                      </span>
+                      <span class="birthday-item__when">
+                        01.02.2027 · wird 47
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi birthday 0" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-12" title="Weitere Aktionen für goldkiwi birthday 0" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-12" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="12" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="12" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+          <section aria-label="Geburtstagsdetails" class="split-view__detail" id="birthdays-detail" tabindex="-1">
+            <div class="split-view__empty" data-md-empty hidden>
+              <div class="empty-state split-view__empty-state">
+                <i aria-hidden="true" class="empty-state__icon" data-lucide="cake">
+                </i>
+                <h2 class="empty-state__title">
+                  Wähle einen Geburtstag
+                </h2>
+                <p class="empty-state__description">
+                  Datum, Namenstag und Notizen erscheinen hier.
+                </p>
+              </div>
+            </div>
+            <div class="split-view__detail-body" data-md-body>
+              <div class="detail-view--in-pane detail-view__pane">
+                <header class="split-view__detail-head">
+                  <h2 class="split-view__detail-title">
+                    goldkiwi birthday a
+                  </h2>
+                </header>
+                <div class="detail-view">
+                  <div class="detail-head detail-head--media">
+                    <div class="detail-head__media">
+                      <div class="birthday-pane__photo">
+                        <span class="birthday-avatar birthday-avatar--fallback birthday-avatar--pane">
+                          GA
+                        </span>
+                      </div>
+                    </div>
+                    <p class="detail-head__subtitle">
+                      <span>
+                        Nächster Geburtstag am Mi, 11.03.
+                      </span>
+                    </p>
+                    <p class="detail-head__facts">
+                      <span class="detail-head__fact">
+                        wird 76
+                      </span>
+                      <span class="detail-head__fact">
+                        Heute
+                      </span>
+                    </p>
+                  </div>
+                  <div class="detail-view__rows">
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="cake">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Geburtsdatum
+                        </span>
+                        <span class="detail-row__value">
+                          11.03.1950
+                        </span>
+                      </div>
+                    </div>
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="bell">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Erinnern
+                        </span>
+                        <span class="detail-row__value">
+                          Am Tag selbst
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="detail-view__footer split-view__detail-footer">
+                  <button class="btn btn--danger-outline detail-view__action--start" id="birthday-detail-delete" title="Löschen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span class="btn__label">
+                      Löschen
+                    </span>
+                  </button>
+                  <button class="btn btn--primary" id="detail-pane-edit" title="Bearbeiten" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                    </i>
+                    <span class="btn__label">
+                      Bearbeiten
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Geburtstag hinzufügen" class="page-fab" data-dock-label="Geburtstag" id="fab-new-birthday">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Geburtstage aus Kontakten importieren
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="bd-import">
+        <p class="bd-import__intro">
+          Wähle Kontakte mit hinterlegtem Geburtstag aus, um sie zu übernehmen.
+        </p>
+        <span aria-live="polite" class="sr-only" id="bd-import-status" role="status">
+        </span>
+        <div class="bd-import__bar">
+          <button class="btn btn--ghost btn--sm" id="bd-import-toggle" type="button">
+            Alle auswählen
+          </button>
+        </div>
+        <div class="bd-import__list">
+          <label class="bd-import-row">
+            <input type="checkbox" value="11">
+            <span class="bd-import-row__name">
+              golden.contact.new
+            </span>
+            <span class="bd-import-row__date">
+              30.08.1979
+            </span>
+          </label>
+          <div class="bd-import-row bd-import-row--done">
+            <span aria-hidden="true" class="bd-import-row__check">
+              <i data-lucide="check">
+              </i>
+            </span>
+            <span class="bd-import-row__name">
+              golden.contact.done
+            </span>
+            <span class="bd-import-row__date">
+              02.11.1965
+            </span>
+            <span class="bd-import-row__badge">
+              Bereits übernommen
+            </span>
+          </div>
+          <div class="bd-import-row bd-import-row--suggest">
+            <span class="bd-import-row__text">
+              <span class="bd-import-row__name">
+                golden.contact.twin
+              </span>
+              <span class="bd-import-row__hint">
+                Mit golden.bd.member verknüpfen?
+              </span>
+            </span>
+            <span class="bd-import-row__date">
+              11.03.
+            </span>
+            <button class="btn btn--secondary btn--sm" data-contact-id="13" data-import-link="901" type="button">
+              Verknüpfen
+            </button>
+          </div>
+        </div>
+        <details class="bd-import__without">
+          <summary>
+            Kontakte ohne Geburtstag (2)
+          </summary>
+          <p class="bd-import__without-hint">
+            Für diese Kontakte ist kein Geburtstag hinterlegt - bitte manuell ergänzen.
+          </p>
+          <div class="bd-import__without-list">
+            <span class="bd-import__without-name">
+              golden.contact.nodate.a
+            </span>
+            <span class="bd-import__without-name">
+              golden.contact.nodate.b
+            </span>
+          </div>
+        </details>
+        <p class="bd-import__reason form-hint form-hint--danger" data-import-reason hidden role="status">
+        </p>
+      </div>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button class="btn btn--secondary" id="bd-import-cancel" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" id="bd-import-submit" type="button">
+        0 übernehmen
+      </button>
+    </div>
+  </div>
+</dialog>
