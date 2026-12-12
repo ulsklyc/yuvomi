@@ -570,9 +570,16 @@ function expandRRULE(vevent, windowStart, windowEnd) {
           const d = new Date(current + 'T00:00:00Z');
           d.setUTCMilliseconds(d.getUTCMilliseconds() + durationMs);
           occEnd = d.toISOString().slice(0, 10);
-        } else {
+        } else if (hasExplicitZone(occStart)) {
           occEnd = new Date(new Date(occStart).getTime() + durationMs)
             .toISOString().replace('.000Z', 'Z');
+        } else {
+          // Kein Zoneninstant (#3083): `new Date(occStart)` las die Wanduhr-Ziffern
+          // in der Prozesszone statt sie einfach fortzuschreiben, und `toISOString()`
+          // haengt dann immer ein UTC-`Z` an - occEnd driftete je nach TZ des
+          // Containers und bekam eine Zone, die occStart nie hatte. Stattdessen auf
+          // den Ziffern selbst rechnen: `+ 'Z'` nur zum Parsen, dann wieder abstreifen.
+          occEnd = new Date(Date.parse(`${occStart}Z`) + durationMs).toISOString().slice(0, 19);
         }
       }
       results.push({
