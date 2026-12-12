@@ -324,7 +324,7 @@ test('Mitglied ohne Geburtsjahr: Liste ohne 2000, Editoren mit "Jahr unbekannt"'
   assert.match(control, /aria-describedby="profile-error"/);
   const { readFileSync } = await import('node:fs');
   const hk = pageSource('housekeeping');
-  assert.match(hk, /birthDateText\(worker\.birth_date, worker\.birth_year_unknown\)/, 'Hausprofil zeigt kein Platzhalterjahr');
+  assert.match(hk, /birthDateText\(worker\.birth_date, worker\.birth_year_unknown(?: as [\w |]+)?\)/, 'Hausprofil zeigt kein Platzhalterjahr');
   assert.match(hk, /yearUnknown: item\.birth_year_unknown/);
   assert.match(hk, /birth_year_unknown: workerBirth\.yearUnknown/);
   for (const page of ['personal-account', 'admin-family']) {

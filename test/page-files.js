@@ -60,8 +60,7 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  * @returns {string}
  */
 export function pageSource(module, dir = PAGES_DIR) {
-  // TRANSITIONAL (housekeeping PR 3 and tasks PR 3 remove them): the pages as the text readers knew them.
-  if (module === 'housekeeping' && dir === PAGES_DIR) return housekeepingSource();
+  // TRANSITIONAL (tasks PR 3 removes it): the page as the text readers knew it.
   if (module === 'tasks' && dir === PAGES_DIR) return tasksSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
@@ -168,37 +167,6 @@ export function healthSource() {
 }
 
 /**
- * The parts of the housekeeping page in the order their code first stood in housekeeping.js
- * before the cut (phase 4 C, housekeeping PR 2). A part missing here throws in housekeepingSource().
- */
-export const HOUSEKEEPING_PART_ORDER = [
-  'common.ts', 'state.ts', 'access.ts', 'data.ts', 'shell.ts', 'session-actions.ts', 'views/dashboard.ts',
-  'task-actions.ts', 'views/tasks.ts', 'dialogs/task-create.ts', 'visit-actions.ts', 'views/visit-row.ts',
-  'views/reports.ts', 'dialogs/visit-report.ts', 'views/staff.ts', 'dialogs/task-edit.ts', 'dialogs/visit-edit.ts',
-  'dialogs/staff-read.ts', 'dialogs/staff.ts', 'deep-link.ts', 'index.ts', 'test-hooks.ts', 'types.ts', 'frames.ts',
-];
-
-/**
- * TRANSITIONAL: the housekeeping page as the suites that read housekeeping.js as text knew it,
- * before it was cut into public/pages/housekeeping/ (phase 4 C, housekeeping PR 2). The parts in
- * HOUSEKEEPING_PART_ORDER, typed code as Node runs it with the room of the types closed up
- * (typesClosedUp, as healthSource), the module lets read through `housekeepingState.` and the
- * calls up through `housekeepingHooks.` written bare again, and the `export ` the cut put before
- * a shared name dropped. Goes with the housekeeping text readers (housekeeping PR 3).
- * @returns {string}
- */
-export function housekeepingSource() {
-  const dir = join(PAGES_DIR, 'housekeeping');
-  const missing = pageSourceFiles(dir).filter((file) => !HOUSEKEEPING_PART_ORDER.includes(file));
-  if (missing.length) throw new Error(`housekeepingSource: parts without a place in HOUSEKEEPING_PART_ORDER: ${missing.join(', ')}`);
-  return HOUSEKEEPING_PART_ORDER.filter((file) => existsSync(join(dir, file)))
-    .map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
-    .join('\n')
-    .replace(/\bhousekeeping(State|Hooks)\.(?=[A-Za-z_$])/g, '')
-    .replace(/^export (?!async function render\b|const __test\b)/gm, '');
-}
-
-/**
  * The parts of the tasks page in the order their code first stood in tasks.js before the cut
  * (phase 4 C, tasks PR 2). Most parts hold several stretches of the old file; a reader that
  * slices between two neighbouring functions reads one part. A part missing here throws in
@@ -261,7 +229,7 @@ function partHeadAndBody(src) {
 }
 
 /**
- * TRANSITIONAL (goes with healthSource, housekeepingSource and tasksSource): the code as Node runs it, with the room the types
+ * TRANSITIONAL (goes with healthSource and tasksSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and

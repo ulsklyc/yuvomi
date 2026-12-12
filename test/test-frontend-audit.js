@@ -21229,7 +21229,7 @@ test('R16: die Aufgabenzeile der Haushaltshilfe fuehrt keine Zeilenaktion - Loes
   assert.match(del, /scheduleUndoableDelete\(/, 'in einem Satz zuruecknehmbar - Undo-Toast statt Rueckfrage');
   assert.doesNotMatch(del, /confirmModal/);
   assert.match(del, /pendingTaskDeletes\.add/, 'ein Neuladen im Rueckgaengig-Fenster bringt die Zeile nicht zurueck');
-  assert.match(page, /filter\(\(it\) => !pendingTaskDeletes\.has\(String\(it\.id\)\)\)/);
+  assert.match(page, /filter\(\(it(?:: \w+)?\) => !housekeepingState\.pendingTaskDeletes\.has\(String\(it\.id\)\)\)/);
 });
 
 test('R16: der Abschnittstitel als Weg ist ein Baustein, kein Nachbau je Modul', () => {
