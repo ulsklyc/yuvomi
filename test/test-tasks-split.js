@@ -775,6 +775,7 @@ test('der Verlauf zeichnet seine Zeilen, BEVOR Liste + Detail eingehaengt wird (
     // Der Verlauf zeichnet ueber draw() (lit-draw.ts): ein Fragment aus dem
     // Dokument von lit-html ersetzt die Kinder.
     ownerDocument: litDocument,
+    /** @param {...unknown} nodes */
     replaceChildren: (...nodes) => { if (/data-md-id="7"/.test(nodesMarkup(nodes))) rendered = true; },
   };
   const container = { querySelector: (sel) => (sel === '#task-list' ? listEl : null) };

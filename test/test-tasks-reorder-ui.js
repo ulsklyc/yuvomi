@@ -163,6 +163,7 @@ function fakeGroup(titles, groupId = 'household') {
     // Der Kopf bekommt den Knopf ueber draw() (lit-draw.ts): ein Fragment aus
     // dem Dokument von lit-html, angehaengt mit append().
     ownerDocument: litDocument,
+    /** @param {...unknown} nodes */
     append(...nodes) { this.html += nodesMarkup(nodes); },
   };
   const group = {
