@@ -65,6 +65,38 @@ test('badge counts nearby birthdays and name days as separate occurrences', () =
   ]), 3);
 });
 
+test('loading the page sets the nav badge from the loaded birthdays', async () => {
+  // updateBirthdayBadge (data.ts) feeds the sidebar count; a minimal nav records what it paints.
+  /** @type {string[]} */
+  const painted = [];
+  const wrap = { appendChild: (/** @type {{ textContent: string }} */ badge) => painted.push(badge.textContent) };
+  const navItem = {
+    querySelector: (/** @type {string} */ sel) => (sel === '.nav-item__icon-wrap' ? wrap : null),
+    querySelectorAll: () => [],
+    setAttribute() {},
+  };
+  const scope = { querySelectorAll: (/** @type {string} */ sel) => (sel === '[data-route="/birthdays"]' ? [navItem] : []) };
+  const ownDocument = globalThis.document;
+  const g = /** @type {any} */ (globalThis);
+  const ownApi = g.__apiStub;
+  globalThis.document = /** @type {any} */ ({
+    querySelectorAll: () => [scope],
+    createElement: () => ({ setAttribute() {}, className: '', textContent: '' }),
+  });
+  g.__apiStub = { get: async () => ({ data: [
+    { id: 1, name: 'A', days_until: 0, name_day_days_until: 2 },
+    { id: 2, name: 'B', days_until: 30, name_day_days_until: null },
+  ] }) };
+  try {
+    const { loadData } = await import('../public/pages/birthdays/data.ts');
+    await loadData();
+  } finally {
+    globalThis.document = ownDocument;
+    g.__apiStub = ownApi;
+  }
+  assert.deepEqual(painted, ['2'], 'birthday today and name day in two days: two occurrences');
+});
+
 test('badge cutoff: a birthday exactly BIRTHDAY_BADGE_DAYS away still counts, one day later not', () => {
   // The nav badge (data.ts, updateBirthdayBadge) and the /dashboard start count share this rule.
   assert.equal(birthdays.countBirthdaysSoon([{ days_until: BIRTHDAY_BADGE_DAYS, name_day_days_until: null }]), 1);
