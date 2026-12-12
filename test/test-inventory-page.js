@@ -364,4 +364,8 @@ test('E3: das Detail setzt kurze Angaben zweispaltig, wenn die SPALTE es traegt'
   assert.ok(multiline, 'eine mehrzeilige Angabe steht in einer Gruppe');
   assert.equal(css.value(multiline, 'grid-column-start', { env: wide }), '1', 'sie nimmt beide Spalten');
   assert.equal(css.value(multiline, 'grid-column-end', { env: wide }), '-1');
+  // Die eigene Regel fuer einen Knoten statt eines kurzen Werts (F4.2) fragt
+  // `:has(> .detail-row__text > .detail-row__value:not(span))` - mehrstufig,
+  // das rechnet test/css-cascade.js nicht. Sie haelt der Stil-Master des
+  // Golden Master (grid-column-start/-end je Element der Detailspalte).
 });
