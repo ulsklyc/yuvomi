@@ -1,0 +1,115 @@
+/**
+ * The reward dialog: a new reward or an edit of one.
+ * Part of the rewards page; the entry and the order of the parts: rewards/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { formSwitchRowHtml } from '/settings/components.js';
+import { openModal, closeModal, captureModalContext, confirmOverModal, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { rewardsHooks } from '../state.ts';
+import { rewardsErrorSentence, deleteUnlessGone, toast, readOnly, content } from '../common.ts';
+
+export function openRewardModal(item) {
+  if (readOnly()) return;
+  const isEdit = !!item;
+  openModal({
+    staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
+    title: isEdit ? t('rewards.editReward') : t('rewards.addReward'),
+    initialFocus: dialogInitialFocus(isEdit),
+    content: `
+      <form id="rw-reward-form" novalidate>
+        <div class="modal-grid modal-grid--2">
+          <div class="form-group" style="flex:0 0 88px">
+            <label class="label" for="rw-reward-icon">${esc(t('rewards.iconLabel'))}</label>
+            <input class="input rw-emoji-input" id="rw-reward-icon" maxlength="4" value="${esc(item?.icon ?? '')}" placeholder="🎁">
+          </div>
+          <div class="form-group">
+            <label class="label" for="rw-reward-name">${esc(t('rewards.nameLabel'))}${REQUIRED_MARK}</label>
+            <input class="input" id="rw-reward-name" required maxlength="120" value="${esc(item?.name ?? '')}" placeholder="${esc(t('rewards.namePlaceholder'))}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="label" for="rw-reward-cost">${esc(t('rewards.costLabel'))}${REQUIRED_MARK}</label>
+          <input class="input" id="rw-reward-cost" type="number" inputmode="numeric" min="1" step="1" required value="${esc(item?.cost ?? '')}" placeholder="100">
+        </div>
+        <div class="form-group">
+          <label class="label" for="rw-reward-quantity">${esc(t('rewards.quantityLabel'))}</label>
+          <input class="input" id="rw-reward-quantity" type="number" inputmode="numeric" min="1" step="1" value="${esc(item?.quantity ?? '')}">
+          <p class="rw-hint">${esc(t('rewards.quantityHint'))}</p>
+        </div>
+        <div class="form-group">
+          <label class="label" for="rw-reward-desc">${esc(t('rewards.descLabel'))}</label>
+          <textarea class="input" id="rw-reward-desc" rows="2" maxlength="500" placeholder="${esc(t('rewards.descPlaceholder'))}">${esc(item?.description ?? '')}</textarea>
+        </div>
+        ${isEdit ? `
+          ${formSwitchRowHtml({ label: t('rewards.activeLabel'), checked: item.is_active !== 0, attrs: { id: 'rw-reward-active' } })}` : ''}
+        <div id="rw-reward-error" class="form-error" role="alert" hidden></div>
+        <div class="modal-panel__footer modal-panel__footer--plain">
+          ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="rw-reward-delete">${esc(t('common.delete'))}</button>` : ''}
+          <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
+          <button type="submit" class="btn btn--primary" id="rw-reward-submit">${isEdit ? esc(t('common.save')) : esc(t('common.add'))}</button>
+        </div>
+      </form>`,
+    onSave: (panel) => {
+      panel.querySelector('#rw-reward-delete')?.addEventListener('click', async () => {
+        // confirmOverModal statt confirmModal: „Abbrechen" gibt das Belohnungs-
+        // Formular unverändert zurück; bestätigt schliesst es die Frage selbst.
+        const ok = await confirmOverModal(t('rewards.confirmDeleteReward', { reward: item.name }),
+          { confirmLabel: t('common.delete'), danger: true, detail: t('rewards.confirmDeleteRewardDetail') });
+        if (!ok) return;
+        // Bis #1909 ohne `catch`: ein Scheitern wurde zur unbehandelten
+        // Rejection und zeigte den Text des Servers. Schon geloescht ist erledigt.
+        try {
+          await deleteUnlessGone(`/rewards/catalog/${item.id}`, 'rewards_reward_not_found');
+        } catch (err) {
+          const errEl = panel.querySelector('#rw-reward-error');
+          errEl.textContent = rewardsErrorSentence(err); errEl.hidden = false;
+          return;
+        }
+        toast(t('rewards.toastRewardDeleted'), 'default');
+        await rewardsHooks.refreshActiveTab();
+        refocusAfterRender();
+      });
+      panel.querySelector('#rw-reward-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = panel.querySelector('#rw-reward-error');
+        const submit = panel.querySelector('#rw-reward-submit');
+        const name = panel.querySelector('#rw-reward-name').value.trim();
+        const cost = Math.trunc(Number(panel.querySelector('#rw-reward-cost').value));
+        if (!name) { errEl.textContent = t('rewards.nameRequired'); errEl.hidden = false; return; }
+        if (!Number.isFinite(cost) || cost < 1) { errEl.textContent = t('rewards.costRequired'); errEl.hidden = false; return; }
+        // Leeres Feld heisst „unbegrenzt" und geht als `null` hinaus - dieselbe
+        // Lesart, die der Server fuer Icon und Beschreibung fuehrt: das
+        // Formular schickt immer alle Felder, und `null` ist dort das Leeren.
+        const quantityRaw = panel.querySelector('#rw-reward-quantity').value.trim();
+        const quantity = quantityRaw === '' ? null : Math.trunc(Number(quantityRaw));
+        if (quantity !== null && (!Number.isFinite(quantity) || quantity < 1)) {
+          errEl.textContent = t('rewards.quantityInvalid'); errEl.hidden = false; return;
+        }
+        const body = {
+          name,
+          cost,
+          quantity,
+          icon: panel.querySelector('#rw-reward-icon').value.trim() || null,
+          description: panel.querySelector('#rw-reward-desc').value.trim() || null,
+        };
+        if (isEdit) body.is_active = panel.querySelector('#rw-reward-active').checked;
+        const modalContext = captureModalContext();
+        submit.disabled = true; errEl.hidden = true;
+        try {
+          if (isEdit) await api.patch(`/rewards/catalog/${item.id}`, body);
+          else await api.post('/rewards/catalog', body);
+          closeModal({ force: true, context: modalContext });
+          toast(t('rewards.toastSaved'));
+          await reloadAfterSave(() => rewardsHooks.refreshActiveTab());
+          refocusAfterRender();
+        } catch (err) {
+          errEl.textContent = rewardsErrorSentence(err); errEl.hidden = false; submit.disabled = false;
+        }
+      });
+    },
+  });
+}

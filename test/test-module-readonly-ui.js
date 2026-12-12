@@ -80,7 +80,7 @@ const { canEditTaskDefinition } = await import('../public/utils/task-fields.js')
 const { __test: detail } = await import('../public/components/task-detail.js');
 const { renderMarkdownLight } = await import('../public/utils/html.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { __test: rewards } = await import('../public/pages/rewards.js');
+const { __test: rewards } = await import('../public/pages/rewards/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 /** @typedef {import('../public/pages/calendar/series-scope.ts').ApiErrorLike} ApiErrorLike */

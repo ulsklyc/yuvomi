@@ -749,7 +749,7 @@ test('R24: Aufgaben-Verlauf, Filterblatt, Belohnungen und Kalender bauen ihre Pe
   assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'history-user'[\s\S]{0,300}className: 'page-chip-row history-people'/, 'Verlauf');
   assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'assigned_to'/, 'Filterblatt');
   assert.doesNotMatch(tasksSrc, /group-toggle history-people|history-people__mark|data-history-user/, 'kein Umschalter-Dialekt mehr im Verlauf');
-  assert.match(read('pages/rewards.js'), /personChipsHtml\(\{\s*filter: 'ledger-member'/, 'Belohnungen');
+  assert.match(pageSource('rewards'), /personChipsHtml\(\{\s*filter: 'ledger-member'/, 'Belohnungen');
   assert.match(pageSource('calendar'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
   // S10 (G4-Notizen-P3-2): der Verfasserfilter der Notizen war die vierte
   // Form - Namen-Chips ohne Scheibe, von Hand gebaut.

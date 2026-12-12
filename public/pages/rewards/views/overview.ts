@@ -1,0 +1,340 @@
+/**
+ * The overview tab: standings, the own card, setup hints, pending requests.
+ * Part of the rewards page; the entry and the order of the parts: rewards/index.ts.
+ */
+
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { rowMenuHtml } from '/utils/row-action.js';
+import { installPopoverMenus } from '/utils/popover-menu.js';
+import { renderPageColumns } from '/utils/page-layout.js';
+import { isRedeemable, nextRewardGoal } from '/utils/reward-goal.js';
+import { state } from '../state.ts';
+import { openLedgerRoute } from '../route.ts';
+import { runCountUps, isAdmin, actingAsDisplay, displayMayRedeemFor, readOnly, fmtPoints, pointsLabel, avatar, emptyState, icons, balances, balanceOf, nextRewardHint, redeemVerb } from '../common.ts';
+import { isMoneyRequest, fmtMoney } from '../money/format.ts';
+import { renderRecentLedger } from './ledger.ts';
+import { openRedeemModal, decideRedemption } from '../dialogs/redeem.ts';
+import { openParticipantsModal } from '../dialogs/participants.ts';
+import { openMemberDetail } from '../dialogs/member-detail.ts';
+import { renderMoneySection, wireMoney } from '../money/section.ts';
+
+// Punktestände als gleichwertige Zeilenliste (bewusst flach, keine Rangliste-
+// Hierarchie) — klar unterscheidbar vom Prämien-Kartengitter. Der Öffner ist ein
+// echter Button (Tastatur/Screenreader), die Einlöse-Aktion separat daneben.
+// Reicht der Saldo fuer IRGENDEINE aktive Praemie? Die Frage, die der
+// Einloese-Knopf in der Punktestandzeile beantworten muss - `affordabilityFor`
+// beantwortet sie fuer eine EINZELNE Praemie im Katalog.
+function canAffordAny(balance) {
+  return (state.catalog || []).some((c) => isRedeemable(c) && c.cost <= balance);
+}
+
+export function renderStandingRow(member) {
+  const hint = nextRewardHint(member.balance);
+  const canRedeem = actingAsDisplay()
+    ? displayMayRedeemFor(member.id)
+    : (!readOnly() && (isAdmin() || member.id === state.overview.me));
+  /* DIE DECKUNG WAR NIE GEPRUEFT. `canRedeem` oben ist ein IDENTITAETS-Gate
+   * (bin ich das, oder bin ich Elternteil), kein Kontostand. Emma sah mit 30
+   * Punkten einen aktiven "Einloesen"-Knopf, waehrend die billigste Praemie 40
+   * kostet - sie tippt und findet einen Katalog, in dem nichts geht, ohne einen
+   * Satz, der das erklaert (Critique 2026-08-13). Die Pruefung gab es 150
+   * Zeilen weiter im Katalog laengst; sie war hier nur nie angewandt.
+   * Den Grund sagt die Zeile selbst schon: "Noch 10 bis 'Eine Stunde zocken'"
+   * steht daneben und wandert in das aria-label des gesperrten Knopfes. */
+  const affordable = isAdmin() || canAffordAny(member.balance);
+  const prev = state.prevBalances?.get(member.id);
+  const startVal = typeof prev === 'number' ? prev : member.balance;
+  return `
+    <li class="list-row rw-standing">
+      <button class="rw-standing__id" type="button" data-member="${member.id}"
+              aria-label="${esc(`${member.display_name}, ${pointsLabel(member.balance)}. ${t('rewards.openDetails')}`)}">
+        ${avatar(member, 40)}
+        <span class="rw-standing__idtext">
+          <span class="rw-standing__name">${esc(member.display_name)}</span>
+          <span class="rw-standing__points"><strong data-countup="${member.balance}" data-from="${startVal}">${fmtPoints(startVal)}</strong> ${esc(t('rewards.pointsUnit'))}</span>
+        </span>
+      </button>
+      <div class="rw-standing__progress">
+        ${hint ? `
+          <!-- DER BALKEN IST EIN PROGRESSBAR (Critique 2026-08-10). Er hatte
+               weder Rolle noch Wert: die Textzeile darunter rettete die
+               Information, der Balken selbst existierte fuer Screenreader
+               nicht. aria-valuetext traegt dieselbe Zeile, damit die Ansage
+               "37 von 60 Punkten" lautet und nicht "62 Prozent" - der Prozent-
+               wert ist hier die Ableitung, nicht die Aussage. -->
+          <div class="rw-progress__track" role="progressbar"
+               aria-label="${esc(t('rewards.progressLabel'))}"
+               aria-valuenow="${Math.round(Math.max(0, Math.min(100, hint.pct)))}"
+               aria-valuemin="0" aria-valuemax="100"
+               aria-valuetext="${esc(hint.label)}"><div class="rw-progress__fill" style="--rw-progress:${Math.max(0, Math.min(1, hint.pct / 100))}"></div></div>
+          <p class="rw-progress__label" aria-hidden="true">${esc(hint.label)}</p>`
+        : `<p class="rw-progress__label rw-progress__label--muted">${esc(t('rewards.noRewardsYet'))}</p>`}
+      </div>
+      ${canRedeem ? `
+        <div class="rw-standing__actions">
+          <button class="btn btn--secondary btn--sm rw-redeem-open" type="button" data-member="${member.id}"
+                  ${affordable ? '' : `disabled aria-label="${esc(`${redeemVerb()}. ${hint?.label ?? ''}`)}"`}>
+            <i data-lucide="gift" aria-hidden="true"></i>${esc(redeemVerb())}
+          </button>
+        </div>` : ''}
+    </li>`;
+}
+
+/* DIE EIGENE KARTE (R20, Kinder-Standards). R19 hatte die eigene Zeile nach
+ * oben geholt - aber es blieb dieselbe Zeile wie die der anderen, und damit
+ * eine Rangliste mit einem Eintrag. Wer selbst sammelt, sieht hier seinen WEG:
+ * der Stand als Zahl im Large-Title-Grad, daneben das naechste Ziel mit
+ * Namen und Preis, dazwischen der Balken, und die eine Handlung, wenn der
+ * Stand reicht. Kein Spiel-Look (rewards.css Kopf): keine Konfetti, keine
+ * Sterne, der Modulton nur im Zeichen des Ziels - der Fuellstand traegt wie
+ * ueberall die Stimme. Dieselbe Zielwahl wie Zeile und Kachel
+ * (`nextRewardHint`, utils/reward-goal.js). */
+export function renderOwnCard(member) {
+  const hint = nextRewardHint(member.balance);
+  const goal = Number(member.balance) >= 0 ? nextRewardGoal(member.balance, state.catalog) : null;
+  const target = goal && !goal.reached ? goal.target : null;
+  const canRedeem = !readOnly() && canAffordAny(member.balance);
+  const prev = state.prevBalances?.get(member.id);
+  const startVal = typeof prev === 'number' ? prev : member.balance;
+  const targetHtml = target ? `
+        <p class="rw-own__target">
+          <span class="rw-own__target-icon" aria-hidden="true">${target.icon ? esc(target.icon) : '<i data-lucide="gift" class="icon-md"></i>'}</span>
+          <span class="rw-own__target-name">${esc(target.name)}</span>
+          <span class="rw-own__target-cost">${esc(pointsLabel(target.cost))}</span>
+        </p>` : '';
+  const progress = hint ? `
+        <div class="rw-progress__track rw-own__track" role="progressbar"
+             aria-label="${esc(t('rewards.progressLabel'))}"
+             aria-valuenow="${Math.round(Math.max(0, Math.min(100, hint.pct)))}"
+             aria-valuemin="0" aria-valuemax="100"
+             aria-valuetext="${esc(hint.label)}"><div class="rw-progress__fill" style="--rw-progress:${Math.max(0, Math.min(1, hint.pct / 100))}"></div></div>
+        <p class="rw-own__hint" aria-hidden="true">${esc(hint.label)}</p>`
+    : `<p class="rw-own__hint rw-own__hint--muted">${esc(t('rewards.noRewardsYet'))}</p>`;
+  return `
+      <section class="rw-section rw-section--own" aria-labelledby="rw-own-title">
+        <h2 class="rw-section__title u-section-title" id="rw-own-title">${esc(t('rewards.yourPoints'))}</h2>
+        <div class="rw-own" data-member="${member.id}">
+          <p class="rw-own__balance">
+            <strong class="rw-own__value" data-countup="${member.balance}" data-from="${startVal}">${fmtPoints(startVal)}</strong>
+            <span class="rw-own__unit">${esc(t('rewards.pointsUnit'))}</span>
+          </p>
+          <div class="rw-own__goal">${targetHtml}${progress}</div>
+          <div class="rw-own__actions">
+            ${/* „DEINE BUCHUNGEN", NICHT EIN DRITTES „VERLAUF" (R22 S9, Critique a2,
+                 Persona Emma): Reiter, Seitenspalte und dieser Knopf hiessen
+                 gleich, fuehrten aber an zwei Orte - der Knopf oeffnet nur die
+                 eigenen Buchungen. */ ''}
+            <button class="btn btn--ghost rw-own__history" type="button" data-member="${member.id}">${esc(t('rewards.ownLedger'))}</button>
+            ${canRedeem ? `<button class="btn btn--primary rw-redeem-open" type="button" data-member="${member.id}">
+              <i data-lucide="gift" aria-hidden="true"></i>${esc(redeemVerb())}
+            </button>` : ''}
+          </div>
+        </div>
+      </section>`;
+}
+
+// Eltern-Ersteinrichtung: drei Schritte an einem Ort, bis alle erledigt sind.
+export function renderSetupHints() {
+  // Drei Schritte, die alle etwas ANLEGEN. Eine Aufforderung einzurichten,
+  // ohne einrichten zu duerfen, ist die leere Zusage aus #700.
+  if (!isAdmin() || readOnly()) return '';
+  const s = state.overview?.setup;
+  if (!s) return '';
+  const steps = [
+    { done: s.participantCount > 0, label: t('rewards.setupStep1'), action: 'participants' },
+    { done: s.pointedTaskCount > 0, label: t('rewards.setupStep2'), action: 'tasks' },
+    { done: s.catalogCount > 0, label: t('rewards.setupStep3'), action: 'catalog' },
+  ];
+  if (steps.every((step) => step.done)) return '';
+  const items = steps.map((step) => `
+    <li class="rw-setup-step${step.done ? ' rw-setup-step--done' : ''}">
+      <i class="rw-setup-step__mark" data-lucide="${step.done ? 'check-circle-2' : 'circle'}" aria-hidden="true"></i>
+      <span class="rw-setup-step__label">${esc(step.label)}</span>
+      ${step.done ? '' : `<button class="rw-setup-step__go" type="button" data-setup="${step.action}">${esc(t('rewards.setupGo'))}</button>`}
+    </li>`).join('');
+  return `
+    <section class="rw-section rw-setup" aria-labelledby="rw-setup-title">
+      <h2 class="rw-section__title u-section-title" id="rw-setup-title">${esc(t('rewards.setupTitle'))}</h2>
+      <ol class="rw-setup-list">${items}</ol>
+    </section>`;
+}
+
+export function renderPendingPanel() {
+  if (!state.redemptions.length) return '';
+  const heading = isAdmin() ? t('rewards.pendingApprovals') : t('rewards.yourPending');
+  /* EIN HINWEIS, KEINE SPERRE (#1607). Faellt der Saldo nach dem Stellen der
+   * Anfrage unter null (die Aufgabe dahinter wurde wieder geoeffnet), bleibt
+   * die Anfrage offen und die Entscheidung bei den Eltern - aber sie sollen
+   * sie nicht blind treffen. Der Satz steht nur bei wem er zutrifft und nur
+   * fuer die, die entscheiden; das Kind liest denselben Stand in seiner
+   * eigenen Zeile darunter. */
+  /* DER SALDO KOMMT MIT DER ANFRAGE (#1623). `overview.balances` fuehrt nur,
+   * wer gerade teilnimmt; wer mit offener Anfrage ausgetragen wurde, fiel dort
+   * heraus, `balanceOf()` sagte 0 und der Hinweis fehlte genau dann. Der
+   * Rueckgriff bleibt fuer eine Antwort ohne das Feld (aelterer Server hinter
+   * einer frischen Oberflaeche). */
+  const belowZero = (r) => {
+    const bal = r.user_balance != null && Number.isFinite(Number(r.user_balance))
+      ? Number(r.user_balance) : balanceOf(r.user_id);
+    return isAdmin() && bal < 0
+      ? `<p class="rw-pending__meta">${esc(t('rewards.pendingBalanceBelowZero', { points: fmtPoints(bal) }))}</p>`
+      : '';
+  };
+  /* EINE GELD-ANFRAGE STEHT IN DERSELBEN LISTE (#1734): Abhebung oder
+   * Einzahlung, mit Betrag statt Punkten. Wer entscheidet, liest daneben das
+   * Guthaben - die Freigabe ist der Moment, in dem das Bargeld den Besitzer
+   * wechselt. */
+  const title = (r) => (isMoneyRequest(r)
+    ? esc(t(r.kind === 'deposit' ? 'rewards.money.ledgerDeposit' : 'rewards.money.ledgerWithdrawal'))
+    : `${esc(r.reward_icon ? `${r.reward_icon} ` : '')}${esc(r.reward_name)}`);
+  const amount = (r) => (isMoneyRequest(r) ? fmtMoney(r.cost, r) : pointsLabel(r.cost));
+  const moneyBalance = (r) => (isMoneyRequest(r) && isAdmin() && r.user_balance != null
+    ? `<p class="rw-pending__meta">${esc(t('rewards.money.title'))}: ${esc(fmtMoney(r.user_balance, r))}</p>`
+    : '');
+  const rows = state.redemptions.map((r) => `
+    <li class="rw-pending" data-redemption="${r.id}">
+      ${avatar(r, 32)}
+      <div class="rw-pending__text">
+        <p class="rw-pending__title">${title(r)}</p>
+        <p class="rw-pending__meta">${esc(isAdmin() ? r.user_name : '')}${isAdmin() ? ' · ' : ''}${esc(amount(r))}${r.note ? ` · „${esc(r.note)}“` : ''}</p>
+        ${isMoneyRequest(r) ? moneyBalance(r) : belowZero(r)}
+      </div>
+      ${/* DIE LISTE BLEIBT, DIE KNOEPFE GEHEN. Dass eine Anfrage offen ist, ist
+            eine Auskunft und gehoert auch dem, der sie nicht entscheiden darf -
+            "Genehmigen"/"Ablehnen"/"Abbrechen" sind reine Handlungen. Der
+            Behaelter geht MIT: `.rw-pending__actions` ist eine Flex-Box mit
+            `gap`, und eine leere waere eine Spalte fuer nichts. */ ''}
+      ${readOnly() ? '' : `
+      <div class="rw-pending__actions">
+        ${isAdmin() ? `
+          ${/* EINE SICHTBARE HANDLUNG, NIE GEFUELLT (R24, G2-Belohnungen-P2-1, D10
+                Zeilen-Endzone): zwei Anfragen trugen zwei gefuellte "Freigeben" -
+                zwei Primaere in einer Ansicht, deren Primaer der FAB ist -, und
+                "Ablehnen" stand als Ghost daneben. Freigeben ist die Zeilenhandlung
+                (sekundaer), Ablehnen steht im Mehr-Knopf der Zeile; der Eintrag
+                traegt `data-decide`, wireOverview() findet ihn wie den Knopf. */ ''}
+          <button class="btn btn--secondary btn--sm" type="button" data-decide="fulfill" data-id="${r.id}">${esc(t('rewards.approve'))}</button>
+          ${rowMenuHtml({
+            id: `rw-pending-menu-${r.id}`,
+            label: t('common.moreActionsNamed', { name: isMoneyRequest(r) ? t(r.kind === 'deposit' ? 'rewards.money.ledgerDeposit' : 'rewards.money.ledgerWithdrawal') : r.reward_name }),
+            items: [{ action: 'reject-redemption', icon: 'x', label: t('rewards.reject'), attrs: { 'data-decide': 'reject', 'data-id': r.id } }],
+          })}
+        ` : `
+          <button class="btn btn--secondary btn--sm" type="button" data-decide="cancel" data-id="${r.id}">${esc(t('common.cancel'))}</button>
+        `}
+      </div>`}
+    </li>`).join('');
+  /* DER KOPF STEHT AUF DEM GRUND, NICHT IM TRAEGER (Zeilenlisten-Regel), und
+   * die Dringlichkeit steht als ZAHL daneben statt als Farbfeld darunter.
+   * `.rw-pending-panel` war die vollflaechig getoente Karte der Seite: der
+   * lauteste Kanal der App fuer die Aussage "eine Anfrage wartet", und sie
+   * zwang den violetten Primaerknopf auf einen gruenen Grund. Der Zaehler ist
+   * dasselbe Vokabular, das die Zeilengruppen schon fuehren. */
+  return `
+    <section class="rw-section">
+      <h2 class="rw-section__title u-section-title">${esc(heading)}<span class="list-group__count">${state.redemptions.length}</span></h2>
+      <ul class="rw-pending-list rw-pending-panel">${rows}</ul>
+    </section>`;
+}
+
+export function renderOverview(el) {
+  el.replaceChildren();
+  const list = balances();
+  if (!list.length) {
+    /* EIN HAKEN FUER BEIDE KNOEPFE (#2210): der Menueeintrag im Kopf der
+     * Punktestaende traegt `data-action="manage-participants"`, und genau das
+     * bindet `wireOverview`. Hier stand nur eine eigene Klasse - der Knopf im
+     * Leerzustand, der einzige Weg zur ersten Teilnehmenden, tat nichts. */
+    const action = isAdmin() && !readOnly()
+      ? { label: t('rewards.manageParticipants'), icon: 'user-plus', attrs: { 'data-action': 'manage-participants' } }
+      : null;
+    /* DAS ANFRAGEN-PANEL HAENGT NICHT AN DEN PUNKTESTAENDEN (#1623). Wird die
+     * letzte Teilnehmende mit offener Anfrage ausgetragen, ist `balances` leer -
+     * und die Anfrage trotzdem da. Ohne das Panel hier konnte niemand sie
+     * sehen oder entscheiden. Es steht VOR dem Leerzustand: das Dringende
+     * zuerst, wie in der gefuellten Uebersicht. Nur-lesen regelt das Panel
+     * selbst (Liste bleibt, Knoepfe gehen). */
+    el.insertAdjacentHTML('beforeend',
+      `<div class="rewards-content__inner">${renderPageColumns({
+        main: `${renderPendingPanel()}${renderMoneySection()}${emptyState('trophy', t('rewards.emptyOverviewTitle'), isAdmin() ? t('rewards.emptyOverviewAdmin') : t('rewards.emptyOverviewMember'), action)}`,
+        rail: renderRecentLedger(),
+      })}</div>`);
+    wireOverview(el);
+    icons(el);
+    return;
+  }
+  // Der Bonus steht seit R23 als FAB auf diesem Reiter (updateRewardsFab,
+  // vorher Abschnittsknopf hier, #1787). Im Kopf der Punktestaende bleibt das
+  // "..." mit "Teilnehmende verwalten".
+  // EINE HANDLUNG, EIN KNOPF (Critique R24, G2-Belohnungen-P3-3; DESIGN.md
+  // D5, S5-F1): der Kopf trug ein "..." mit genau einem Eintrag, der Kopf
+  // "Taschengeld" daneben seine Handlung als Kapsel mit Wort - zwei Formen
+  // fuer dieselbe Frage auf einer Seite. Beide sind jetzt die Kapsel.
+  const adminBar = isAdmin() && !readOnly() ? `
+          <button class="btn btn--secondary btn--sm" type="button" data-action="manage-participants"><i data-lucide="users-round" aria-hidden="true"></i>${esc(t('rewards.manageParticipants'))}</button>` : '';
+  // Anfragen und Punktestaende links, die letzten Buchungen ab der
+  // Split-Schwelle rechts daneben (mobil darunter) - `.page-columns`.
+  /* DEINE PUNKTE ZUERST (R19, Critique 2026-10-16, Persona Emma, 8): ihre 30
+   * Punkte standen als zweite Zeile unter Leos 60, an der Faltkante, unter
+   * Anfrage und Taschengeld. Wer selbst sammelt und kein Elternteil ist (und
+   * nicht am Wandtablett handelt), sieht oben die eigene Karte: Stand, Weg
+   * zur naechsten Praemie, Anfragen. Die Punktestaende darunter nennen nur
+   * noch die anderen. */
+  const me = state.overview?.me;
+  const own = !isAdmin() && !actingAsDisplay() ? list.find((m) => m.id === me) : null;
+  const others = own ? list.filter((m) => m.id !== me) : list;
+  const ownSection = own ? renderOwnCard(own) : '';
+  el.insertAdjacentHTML('beforeend', `
+    <div class="rewards-content__inner">
+      ${renderPageColumns({
+        main: `
+      ${ownSection}
+      ${renderSetupHints()}
+      ${renderPendingPanel()}
+      ${renderMoneySection()}
+      ${others.length ? `<section class="rw-section">
+        <div class="rw-section__head">
+          <h2 class="rw-section__title u-section-title">${esc(t('rewards.standings'))}</h2>
+          ${adminBar}
+        </div>
+        <ul class="row-carrier rw-standings">${others.map(renderStandingRow).join('')}</ul>
+      </section>` : ''}`,
+        rail: renderRecentLedger(),
+      })}
+    </div>`);
+  wireOverview(el);
+  icons(el);
+  runCountUps(el);
+}
+
+function wireOverview(el) {
+  installPopoverMenus(el);
+  el.querySelector('.rw-section__more')?.addEventListener('click', openLedgerRoute);
+  el.querySelector('[data-action="manage-participants"]')?.addEventListener('click', openParticipantsModal);
+  el.querySelectorAll('.rw-redeem-open').forEach((btn) => {
+    btn.addEventListener('click', () => openRedeemModal(Number(btn.dataset.member)));
+  });
+  el.querySelectorAll('[data-decide]').forEach((btn) => {
+    btn.addEventListener('click', () => decideRedemption(Number(btn.dataset.id), btn.dataset.decide, btn));
+  });
+  el.querySelectorAll('.rw-standing__id, .rw-own__history').forEach((btn) => {
+    btn.addEventListener('click', () => openMemberDetail(Number(btn.dataset.member)));
+  });
+  el.querySelectorAll('[data-setup]').forEach((btn) => {
+    btn.addEventListener('click', () => handleSetupStep(btn.dataset.setup));
+  });
+  wireMoney(el);
+}
+
+export function handleSetupStep(action) {
+  if (action === 'participants') openParticipantsModal();
+  else if (action === 'tasks') location.href = '/tasks';
+  // `data-tab-id` ist das Attribut der Reiter (tabButton); hier stand
+  // `data-rw-tab`, das es nie gab - der Schritt „Praemien anlegen" tat nichts.
+  else if (action === 'catalog') document.querySelector('.rewards-tabs [data-tab-id="catalog"]')?.click();
+}
+
+// --------------------------------------------------------
+// Tab: Prämien
+// --------------------------------------------------------

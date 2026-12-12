@@ -1,0 +1,248 @@
+/**
+ * Small shared pieces of the page: who may do what, points and avatars, toasts, the error sentence, the count-up.
+ * Part of the rewards page; the entry and the order of the parts: rewards/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t, getNumberFormat } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { initials } from '/utils/initials.js';
+import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+import { emptyStateHTML } from '/utils/empty-state.js';
+import { isNavModuleReadOnly } from '/permissions.js';
+import { nextRewardGoal } from '/utils/reward-goal.js';
+import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { state } from './state.ts';
+
+function prefersReducedMotion() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+}
+
+/* DER SATZ DER APP, NIE DER DES SERVERS (#1909). Bis dahin zeigte fast jeder
+ * Fehler hier `err.message` - den englischen Text des Servers ("Insufficient
+ * points.") oder den des Browsers. Jetzt nennt der Server den Fall
+ * (`reason`), und der Satz kommt aus der App.
+ *
+ * Die Gruende des Taschengelds sind aelter als die Regel mit dem Modulpraefix
+ * und Teil der API; nur diese Seite liest sie, deshalb stehen ihre Saetze hier
+ * und nicht in utils/friendly-error.js (`account_deactivated` schickt auch die
+ * Kontoverwaltung, mit anderem Sinn). Alles mit Praefix (`rewards_...`) und
+ * jede Absage (403) laufen ueber errorSentence. */
+const MONEY_REASON_KEYS = new Map([
+  ['out_of_stock', 'rewards.soldOutHint'],
+  ['insufficient_funds', 'rewards.money.insufficient'],
+  ['money_account_not_empty', 'rewards.money.accountNotEmpty'],
+  ['account_deactivated', 'rewards.money.errorAccountDeactivated'],
+  ['balance_too_large', 'rewards.money.errorBalanceTooLarge'],
+  ['money_account_exists', 'rewards.money.errorAccountExists'],
+  ['no_money_account', 'rewards.money.errorNoAccount'],
+  ['currency_mismatch', 'rewards.money.errorCurrencyChanged'],
+]);
+
+export function rewardsErrorSentence(err, fallbackKey = 'common.errorGeneric') {
+  const status = err?.status ?? err?.response?.status;
+  const key = status !== 403 && status !== 0 ? MONEY_REASON_KEYS.get(err?.data?.reason) : undefined;
+  return key ? t(key) : errorSentence(err, fallbackKey);
+}
+
+/** Loeschen, das schon erledigt ist, ist kein Fehler: `reason` nennt, was hier geloescht werden sollte. */
+export async function deleteUnlessGone(path, reason) {
+  try {
+    await api.delete(path);
+  } catch (err) {
+    if (!isAlreadyDeleted(err, reason)) throw err;
+  }
+}
+
+/** Kurzer Status-Toast (nutzt das globale, per role="alert" angekündigte System). */
+export function toast(message, type = 'success') {
+  window.yuvomi?.showToast?.(message, type);
+}
+
+/** Zahl von→zu hochzählen; bei reduced-motion sofort setzen. */
+function animateCount(el, from, to) {
+  if (from === to) { el.textContent = fmtPoints(to); return; }
+  if (prefersReducedMotion()) { el.textContent = fmtPoints(to); return; }
+  const start = performance.now();
+  const dur = Math.min(900, 250 + Math.abs(to - from) * 6);
+  el.classList.add('rw-countup--active');
+  function frame(now) {
+    const p = Math.min(1, (now - start) / dur);
+    const eased = 1 - (1 - p) ** 3; // ease-out-cubic
+    el.textContent = fmtPoints(Math.round(from + (to - from) * eased));
+    if (p < 1) requestAnimationFrame(frame);
+    else el.classList.remove('rw-countup--active');
+  }
+  requestAnimationFrame(frame);
+}
+
+export function runCountUps(scope) {
+  scope.querySelectorAll('[data-countup]').forEach((el) => {
+    const to = Number(el.dataset.countup);
+    const from = Number(el.dataset.from);
+    if (Number.isFinite(from) && Number.isFinite(to)) animateCount(el, from, to);
+  });
+}
+
+// --------------------------------------------------------
+// Formatierung & kleine Bausteine
+// --------------------------------------------------------
+
+export function isAdmin() {
+  return state.user?.role === 'admin';
+}
+
+/**
+ * Handelt gerade ein Wandtablett (#1209)?
+ *
+ * Die Einloese-Knoepfe dieser Seite haengen an einem IDENTITAETS-Gate: „bin ich
+ * das, oder bin ich Elternteil". Am Display trifft weder das eine noch das
+ * andere zu - das Konto ist kein Mitglied, nimmt an Belohnungen nicht teil und
+ * steht in keiner Liste. Ohne eine eigene Antwort verschwaende die Seite dort
+ * jeden Knopf, obwohl der Server die Handlung erlaubt.
+ */
+export function actingAsDisplay() {
+  return state.user?.access_scope === 'display';
+}
+
+/**
+ * Darf an diesem Tablett fuer diese Person eingeloest werden?
+ *
+ * DIE ANTWORT KOMMT VOM SERVER, nicht aus einer zweiten Regel hier.
+ * `/displays/people` liefert `can_redeem` aus derselben Rechteaufloesung, die
+ * auch die Absage der Route stellt - eine eigene Bedingung an dieser Stelle
+ * waere die zweite Wahrheit, und sie liefe genau dann auseinander, wenn jemand
+ * die Rechte aendert.
+ */
+export function displayMayRedeemFor(memberId) {
+  return (state.displayPeople ?? []).some((p) => p.id === memberId && p.can_redeem);
+}
+
+/**
+ * Darf dieser Nutzer in Belohnungen schreiben? (#467)
+ *
+ * Nicht dasselbe wie `isAdmin()`: das trennt Eltern von Kindern (wer darf
+ * freigeben, wer darf nur anfragen), dies trennt Schreiben von Lesen. Beide
+ * gelten nebeneinander - ein Elternteil mit `rewards: read` sieht die offenen
+ * Anfragen, entscheidet sie aber nicht.
+ *
+ * EIN DISPLAY FAELLT HIER EBENFALLS AUF `true`, und das ist richtig: seine
+ * Scope-Liste ist `rewards:read` (server/display-scopes.js), und alles auf
+ * dieser Seite ausser dem Einloesen ist ihm verwehrt. Die EINE Ausnahme traegt
+ * der Server als benannte Schreibroute (`DISPLAY_WRITE_ROUTES`), und in der
+ * Oberflaeche traegt sie `displayMayRedeemFor()` - deshalb fragt jede
+ * Einloese-Stelle ZUERST `actingAsDisplay()` und erst im anderen Zweig hier.
+ * Eine Ausnahme ohne diese Reihenfolge haette dem Tablett genau die zwei
+ * Handlungen genommen, fuer die es aufgehaengt wurde.
+ *
+ * DAS EINLOESEN DER EIGENEN PUNKTE FAELLT FUER EINEN MENSCHEN MIT. Es liegt
+ * nahe, es wie die eigene Erinnerungsvorlaufzeit im Schichtplan zu behandeln
+ * (S-12) und stehen zu lassen - aber dort senkt der Server das noetige Niveau
+ * ausdruecklich (sessionModuleAccessRequirement), und fuer
+ * `/rewards/redemptions` tut er das nur fuer ein gekoppeltes Geraet. Ein
+ * Knopf, der das nicht weiss, ist die teurere Auskunft.
+ *
+ * Selbes Muster wie readOnly() in public/pages/waste.js und schedule.js.
+ */
+export function readOnly() {
+  return isNavModuleReadOnly('rewards');
+}
+
+export function fmtPoints(n) {
+  return getNumberFormat().format(Number(n || 0));
+}
+
+export function pointsLabel(n) {
+  return `${fmtPoints(n)} ${t('rewards.pointsUnit')}`;
+}
+
+export function avatar(member, size = 40) {
+  const dim = `width:${size}px;height:${size}px`;
+  if (member?.avatar_data || member?.user_avatar) {
+    const src = member.avatar_data || member.user_avatar;
+    return `<span class="rw-avatar" style="${dim}"><img src="${esc(src)}" alt="" loading="lazy"></span>`;
+  }
+  // Nutzerfarben kommen aus der DB und können beliebig hell sein: fest weißer
+  // Text erreichte auf hellen Tönen nur 2.8:1 (gemessen: Orange #F97316).
+  // getReadableTextColor wählt den kontraststärkeren Ton — dasselbe Muster wie
+  // in dashboard.js, calendar.js, notes.js und user-multi-select.js.
+  const color = member?.avatar_color || member?.user_color || AVATAR_FALLBACK_COLOR;
+  const name = member?.display_name || member?.user_name || '';
+  // Die Initialen als Zeichnung (`data-initials` + `::before`, rewards.css),
+  // nicht als Text (R20): der Avatar steht in Knoepfen, deren Name „Emma
+  // Johnson, 25,00 €" lautet - ein Textknoten „EJ" waere Teil ihres sichtbaren
+  // Etiketts, das der Name nicht enthaelt (WCAG 2.5.3). Wie das Bild daneben
+  // (alt="") ist er fuer Hilfstechnik Dekor.
+  return `<span class="rw-avatar rw-avatar--initials" aria-hidden="true" data-initials="${esc(initials(name, '?'))}" style="${dim};--rw-avatar-bg:${esc(color)};color:${getReadableTextColor(color)}"></span>`;
+}
+
+/**
+ * Leerzustand der Belohnungen. `action` ist hier ein Objekt der geteilten
+ * Grammatik ({ label, icon, className }), kein fertiges Button-Markup mehr:
+ * frei mitgegebenes HTML war die Luecke, durch die der CTA an der Reihenfolge
+ * und am Tonwert des Renderers vorbeikam.
+ */
+export function emptyState(icon, title, body, action = null) {
+  return emptyStateHTML({ icon, title, description: body, action: action ?? undefined });
+}
+
+export function icons(scope) {
+  if (window.lucide) window.lucide.createIcons({ el: scope });
+}
+
+// --------------------------------------------------------
+// Datenladen
+// --------------------------------------------------------
+
+export function balances() {
+  return state.overview?.balances || [];
+}
+
+export function balanceOf(userId) {
+  return balances().find((b) => b.id === userId)?.balance ?? 0;
+}
+
+// --------------------------------------------------------
+// Shell + Tabs
+// --------------------------------------------------------
+
+export function content() {
+  return document.getElementById('rewards-content');
+}
+
+/* EINE KANTE FUER ALLE DREI REITER (Critique R16, 2026-10-05). Der Kopf
+ * folgte hier dem Reiter (`--wide` nur im Katalog): die angedockte Pille stand
+ * im Katalog bei 1408 und im Verlauf bei 972 (1440er Fenster), sie sprang beim
+ * Reiterwechsel um 431px. Die Seite fuehrt jetzt das breite Mass (`dashboard`),
+ * der Kopf endet in jedem Reiter an der Modulkante, und Uebersicht und Verlauf
+ * fuellen die Flaeche mit einer Seitenspalte (`.page-columns`, layout.css)
+ * statt den Kopf zu sich zu ziehen. */
+
+// Vergriffen-Regel und Zielwahl stehen in /utils/reward-goal.js - das
+// Dashboard-Widget zeichnet denselben Balken und darf kein anderes Ziel nennen.
+export function nextRewardHint(balance) {
+  // EIN MINUS STEHT NIE OHNE SATZ DA (#1607). Der Saldo kann unter null
+  // fallen, wenn eine Aufgabe wieder geoeffnet wird, deren Punkte schon in
+  // einer Praemie stecken. "Noch 110 bis Kinoabend" waere dann zwar richtig
+  // gerechnet, erklaerte aber die Zahl daneben nicht. Der Satz sagt, was sie
+  // bedeutet und dass sie von selbst wieder verschwindet - auch ohne Katalog,
+  // deshalb steht er vor der Zielsuche. Der Balken bleibt bei 0.
+  if (Number(balance) < 0) return { pct: 0, label: t('rewards.balanceBelowZero') };
+  const goal = nextRewardGoal(balance, state.catalog);
+  if (!goal) return null;
+  if (goal.reached) return { pct: 100, label: t('rewards.canRedeemNow') };
+  return {
+    pct: goal.pct,
+    label: t('rewards.remainingToReward', { points: fmtPoints(goal.missing), reward: goal.target.name }),
+  };
+}
+
+// Label für die einlöse-auslösende Aktion: Nicht-Admins stellen eine Anfrage
+// (Eltern-Freigabe nötig), Admins lösen direkt ein.
+export function redeemVerb() {
+  return isAdmin() ? t('rewards.redeem') : t('rewards.request');
+}
+
+export function enrolledMembers() {
+  return balances();
+}

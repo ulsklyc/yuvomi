@@ -351,7 +351,7 @@ test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINE
   const dash = pageSource('dashboard');
   assert.ok(/rewards:\s*\(size\)\s*=>\s*renderRewardsWidget\(data\.rewards \?\? \{\}, size\)/.test(dash),
     'widgetById reicht die Kachelgroesse nicht an das Belohnungen-Widget durch');
-  const page = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const page = pageSource('rewards');
   for (const [name, text] of [['dashboard.js', dash], ['rewards.js', page]]) {
     assert.ok(/from '\/utils\/reward-goal\.js'/.test(text), `${name} rechnet das naechste Ziel selbst statt ueber utils/reward-goal.js`);
   }
@@ -367,7 +367,7 @@ test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINE
 // Lesemass, das Raster breit, und die Kopfpille an der Kante ihres Inhalts.
 // --------------------------------------------------------
 
-const { __test: rewardsPage } = await import('../public/pages/rewards.js');
+const { __test: rewardsPage } = await import('../public/pages/rewards/index.ts');
 
 /** Ein Inhaltsknoten, der das Markup einsammelt - mehr fassen die Renderer nicht an. */
 function markupEl() {
@@ -411,7 +411,7 @@ test('Belohnungen: nur der Katalog ist ein breiter Abschnitt, Uebersicht und Ver
 // (972) um 431px. Jetzt fuehrt die SEITE das breite Mass, und Uebersicht und
 // Verlauf fuellen es mit einer Seitenspalte.
 test('Belohnungen: eine Kante fuer alle Reiter - die Seite fuehrt das breite Mass, der Kopf schaltet nicht um', () => {
-  const page = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const page = pageSource('rewards');
   const css = readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(page, /class="rewards-page app-page app-page--dashboard app-page--columns" data-composition="dashboard"/,
@@ -805,7 +805,7 @@ test('Uebersicht: der Bonus ist der FAB auf "Punkte", im Kopf der Punktestaende 
   } finally {
     Object.assign(s, vorher);
   }
-  const src = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const src = pageSource('rewards');
   const fab = src.slice(src.indexOf('function updateRewardsFab()'), src.indexOf('function renderShell('));
   assert.match(fab, /\(state\.tab === LEDGER \|\| \(state\.tab === 'overview' && balances\(\)\.length\)\) && isAdmin\(\)/,
     'der FAB "Bonus" steht auf Punkte (mit Teilnehmenden) und im Verlauf');
@@ -1041,8 +1041,8 @@ test('R24 E8: zwei Reiter Punkte | Praemien, der Verlauf ist eine Ebene unter "P
   } finally {
     s.tab = vorher;
   }
-  const src = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
-  const shell = src.slice(src.indexOf('function renderShell('), src.indexOf('function content('));
+  const src = pageSource('rewards');
+  const shell = src.slice(src.indexOf('function renderShell('), src.indexOf('function enterLedger('));
   assert.equal((shell.match(/\$\{tabButton\(/g) ?? []).length, 2, 'die Leiste baut genau zwei Reiter');
   assert.doesNotMatch(shell, /tabButton\('ledger'/);
 });
@@ -1095,11 +1095,11 @@ test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder oh
 // Seite und wechselt per Soft-Navigation (update()).
 test('R24 S8-F1: der Verlauf hat die Adresse /rewards/history, der Router fuehrt sie als Teil der Belohnungen', () => {
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  assert.match(router, /\{ path: '\/rewards\/history',\s*page: '\/pages\/rewards\.js',\s*requiresAuth: true,\s*module: 'rewards'/,
+  assert.match(router, /\{ path: '\/rewards\/history',\s*page: '\/pages\/rewards\/index\.ts',\s*requiresAuth: true,\s*module: 'rewards'/,
     'eigene Route, dieselbe Seite, dasselbe Modul (Rechte- und Modul-Gates gelten wie fuer /rewards)');
   assert.match(router, /function topLevelSection\(path\) \{[\s\S]*?path === '\/rewards\/history'[\s\S]*?return '\/rewards'/,
     'ein aktives Nav-Ziel: der Verlauf markiert "Belohnungen"');
-  const rewards = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const rewards = pageSource('rewards');
   assert.match(rewards, /export async function update\(/, 'die Seite tauscht per Soft-Navigation');
   assert.match(rewards, /if \(isHistoryPath\(location\.pathname\)\) state\.tab = LEDGER;/,
     'Neuladen und Direktaufruf beginnen im Verlauf');

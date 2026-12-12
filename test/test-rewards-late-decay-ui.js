@@ -21,6 +21,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const LOCALE_DIR = new URL('../public/locales/', import.meta.url);
@@ -92,7 +93,7 @@ await initI18n();
 
 /** ledgerRowHtml aus rewards.js herausloesen und mit Mocks der Hilfsfunktionen bauen. */
 function buildLedgerRowHtml() {
-  const src = read('public/pages/rewards.js');
+  const src = pageSource('rewards');
   const fn = src.match(/function decayDaysOf\(row\) \{[\s\S]*?\n\}\n\n\/\*\*[\s\S]*?\nfunction ledgerRowHtml\(row\) \{[\s\S]*?\n\}/);
   assert.ok(fn, 'ledgerRowHtml (mit den decay-Helfern) nicht in rewards.js gefunden');
   const factory = new Function(
