@@ -398,12 +398,12 @@ test('Phase 4 (2c): der Chip eines gemerkten Sets traegt genau sein Set, der Nam
   // und ein Tag mit spitzen Klammern bleibt Beschriftung statt Markup.
   baseState();
   const tag = '<img src=x onerror=alert(1)>';
-  withKnown({ users: [1, 2], categories: ['haushalt'], tags: [tag] });
+  withKnown(/** @type {any} */ ({ users: [1, 2], categories: ['haushalt'], tags: [tag] }));
   put({ priority: ['high'], tags: [tag] });
   const [first] = tasks.filterSheetGroups();
   const [chip] = select(parseHtml(first.html), 'button.filter-chip--recent');
   assert.ok(chip, 'der Chip des gemerkten Sets steht im Blatt');
-  const set = JSON.parse(chip.getAttribute('data-recent-filter'));
+  const set = JSON.parse(chip.getAttribute('data-recent-filter') ?? '');
   assert.deepEqual(set.priority, ['high']);
   assert.deepEqual(set.tags, [tag], 'das Set kommt unversehrt zurueck, auch mit spitzen Klammern');
   assert.equal(select(parseHtml(first.html), 'img').length, 0, 'der Tag zeichnet kein Bild');
