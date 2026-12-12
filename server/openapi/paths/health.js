@@ -518,9 +518,11 @@ function healthRecordPaths() {
             taken_at: OPTIONAL_WALL_CLOCK,
             dose_qty: number('The dose; `null` keeps the stored one.'),
             note: NOTE,
+            stock_deduct: number('What comes off the recorded stock when this correction turns the entry `taken`, not negative (#3176).', { minimum: 0 }),
+            stock_credit: number('What goes back onto the recorded stock when this correction turns a `taken` entry into something else, not negative (#3176).', { minimum: 0 }),
           },
         }),
-        description: 'Body: { status?, taken_at?, dose_qty?, note? } (#701). `status: "pending"` undoes a take or a skip. The timestamp travels with the status rather than beside it: anything other than `taken` clears `taken_at`, because a dose that was not taken cannot carry a time it was taken at - and that entry would end up in the CSV export too. Restricted to the owner of the medication. Switching to `taken` without `taken_at` keeps a time already stored, otherwise the current minute is used.' + TAKEN_NOW + WALL_CLOCK_INPUT,
+        description: 'Body: { status?, taken_at?, dose_qty?, note?, stock_deduct?, stock_credit? } (#701, #3176). `status: "pending"` undoes a take or a skip. The timestamp travels with the status rather than beside it: anything other than `taken` clears `taken_at`, because a dose that was not taken cannot carry a time it was taken at - and that entry would end up in the CSV export too. Restricted to the owner of the medication. Switching to `taken` without `taken_at` keeps a time already stored, otherwise the current minute is used. Stock moves with the status change, in the same transaction: a switch into `taken` deducts `stock_deduct` (like `POST .../logs` and `/take`), a switch away from a `taken` entry credits `stock_credit` back, capped at the entry\'s own dose or its schedule\'s (like `/undo`); a correction that leaves `taken` as `taken` books nothing twice. The answer carries `stock_deducted` and `stock_credited`: what actually moved.' + TAKEN_NOW + WALL_CLOCK_INPUT,
       }),
       delete: withValidationRefusal(op({
         summary: 'Delete a dose-log entry',

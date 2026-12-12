@@ -97,11 +97,18 @@ export function openMedLogModal(logId: number) {
         // melden sich am Feld - in der Stimme der App (constraintErrors).
         if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
         const status = statusField.value;
-        const body: { status: string; taken_at?: string } = { status };
+        const body: { status: string; taken_at?: string; stock_deduct?: number; stock_credit?: number } = { status };
         if (status === 'taken') {
           const date = panel.querySelector('#medlog-date')?.value || dateValue;
           const time = panel.querySelector('#medlog-time')?.value || '00:00';
           if (date) body.taken_at = `${date}T${time.length === 5 ? time : '00:00'}:00`;
+        }
+        // Bestand wandert mit dem Statuswechsel (#3176), wie beim Abhaken
+        // selbst: nur der tatsaechliche Wechsel bucht, in derselben Anfrage.
+        const dose = entry.dose_qty != null && Number.isFinite(entry.dose_qty) ? entry.dose_qty : null;
+        if (dose != null) {
+          if (status === 'taken' && entry.status !== 'taken') body.stock_deduct = dose;
+          else if (status !== 'taken' && entry.status === 'taken') body.stock_credit = dose;
         }
         submitBtn.disabled = true;
         try {
