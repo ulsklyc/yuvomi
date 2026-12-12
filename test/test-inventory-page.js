@@ -359,7 +359,7 @@ test('E3: das Detail setzt kurze Angaben zweispaltig, wenn die SPALTE es traegt'
   const wide = { ...DESKTOP, containers: { 'detail-pane': 800 } };
   const narrow = { ...DESKTOP, containers: { 'detail-pane': 300 } };
   assert.equal(css.value(rows, 'grid-template-columns', { env: wide }), 'repeat(2, minmax(0, 1fr))', 'die breite Spalte traegt zwei');
-  assert.notEqual(css.value(rows.cloneNode(false), 'grid-template-columns', { env: narrow }), 'repeat(2, minmax(0, 1fr))', 'die schmale nicht (gefragt wird die Spalte, nicht das Fenster)');
+  assert.notEqual(css.value(rows, 'grid-template-columns', { env: narrow, state: new Map() }), 'repeat(2, minmax(0, 1fr))', 'die schmale nicht (gefragt wird die Spalte, nicht das Fenster)');
   const multiline = select(tree, '.detail-group__rows > .detail-row--multiline')[0];
   assert.ok(multiline, 'eine mehrzeilige Angabe steht in einer Gruppe');
   assert.equal(css.value(multiline, 'grid-column-start', { env: wide }), '1', 'sie nimmt beide Spalten');
