@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   deleted task back or overwrite a local edit with the server's copy. That account's sync now
   stops before it writes anything for the list, logs the error, and tries again on the next
   run (#3154).
+- **Leaving the title blank in a budget entry dialog no longer blocks saving.** The title field is
+  now optional. When you leave it empty, the dialog fills in the label of the subcategory (or
+  category if there is no subcategory) you selected, so the entry is never saved untitled. Editing
+  an entry and clearing the title leaves the stored title in place. API callers that omit the title
+  get the same localized label from the household language. (Refs #2403)
 
 ### Security
 - **The household's own meal names show as text in the week plan.** Any member can rename the
