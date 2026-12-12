@@ -4,7 +4,7 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
-@layer legacy {
+@layer pages {
 
 /* --------------------------------------------------------
  * Modul-Akzent
@@ -2168,10 +2168,18 @@
   margin-top: calc((var(--target-base) - var(--space-5)) / -2);
 }
 
-/* Hinweistext unter Formularfeldern im Aufgaben-Modal (z. B. Punkte). */
+/* Hinweistext unter Formularfeldern im Aufgaben-Modal (z. B. Punkte).
+ * Seit Aufgaben PR 2b steht das Blatt in `@layer pages` und schlaegt jede Regel
+ * aus `legacy` unabhaengig von der Spezifitaet. Darum nur `margin-top` (den Rest
+ * nullt der Reset, und reminders.css gibt `.reminder-section .task-field-hint`
+ * den Abstand nach unten) und die Farbe nicht fuer die Warn-Variante, die ihre
+ * aus layout.css (`p.field-hint--warn`) behaelt. */
 .task-field-hint {
-  margin: var(--space-1) 0 0;
+  margin-top: var(--space-1);
   font-size: var(--type-caption);
+}
+
+.task-field-hint:not(.field-hint--warn) {
   color: var(--color-text-tertiary);
 }
 
@@ -2510,7 +2518,10 @@ textarea.task-comment__input::placeholder {
  * Entscheidung wie beim Gruppenkopf (#812). */
 .history-row {
   width: 100%;
-  background: none;
+  /* KEIN `background` hier (Aufgaben PR 2b, `@layer pages`): den Knopf-Grund
+   * nimmt schon der Reset (`button`), und in `pages` schluege ein eigener Wert
+   * die Auswahl der Spaltenform und den Druckzustand aus `legacy`
+   * (layout.css `.split-view [data-md-id].is-selected`, list-row.css `:active`). */
   border: 0;
   font: inherit;
   color: inherit;
@@ -2630,4 +2641,4 @@ textarea.task-comment__input::placeholder {
   color: var(--color-text-tertiary);
   font-size: var(--text-sm);
 }
-} /* @layer legacy */
+} /* @layer pages */

@@ -7,6 +7,7 @@ import { offerUndo } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { seriesDoneText, repeatsElsewhere } from '/utils/task-fields.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { feedbackScope, showToast } from '/utils/toast-show.js';
 import { state } from './state.ts';
 import { actingAsDisplay } from './access.ts';
 import { reloadIfTaskGone } from './common.ts';
@@ -86,10 +87,10 @@ export function acknowledgeStatusToggle(container: HTMLElement | null, taskId: n
       undo: async () => {
         for (const id of ids) await api.patch(`/tasks/${id}/status`, { status: 'done' });
         await reloadWithRowMotion(container, taskId);
-        window.yuvomi.showToast(t('tasks.subtasksAllDone', { title: snap.title }), 'success');
+        showToast(t('tasks.subtasksAllDone', { title: snap.title }), 'success');
       },
       onError: async (err) => {
-        window.yuvomi.showToast(errorSentence(err), 'danger');
+        showToast(errorSentence(err), 'danger');
         await reloadIfTaskGone(err, container);
       },
     });
@@ -103,7 +104,7 @@ export function acknowledgeStatusToggle(container: HTMLElement | null, taskId: n
       await reloadWithRowMotion(container, taskId);
     },
     onError: async (err) => {
-      window.yuvomi.showToast(errorSentence(err), 'danger');
+      showToast(errorSentence(err), 'danger');
       await reloadIfTaskGone(err, container);
     },
   });
@@ -188,7 +189,7 @@ export async function completeTaskFor(container: HTMLElement | null, taskId: num
   const person = quelle.find((u) => u.id === userId);
   // Die Quittung braucht die Antwort (Serie, #1603) - sie kommt nach dem
   // Roundtrip, aber nie im naechsten Modul (Modul-Marke, R24).
-  const scope = window.yuvomi?.feedbackScope?.() ?? null;
+  const scope = feedbackScope();
   try {
     const response = await toggleTaskStatus(taskId, 'open', userId);
     await reloadWithRowMotion(container, taskId);
@@ -196,7 +197,7 @@ export async function completeTaskFor(container: HTMLElement | null, taskId: num
     // wann es weitergeht (#1603) - auch am Wandtablett, wo die neue Zeile sonst
     // wie ein Haken aussieht, der nicht gehalten hat.
     const name = person?.display_name ?? '';
-    window.yuvomi.showToast(
+    showToast(
       seriesDoneText(response, { name }) ?? t('tasks.doneByToast', { name }),
       'default',
       5000,
@@ -205,14 +206,14 @@ export async function completeTaskFor(container: HTMLElement | null, taskId: num
           await toggleTaskStatus(taskId, 'done');
           await reloadWithRowMotion(container, taskId);
         } catch (err) {
-          window.yuvomi.showToast(errorSentence(err), 'danger');
+          showToast(errorSentence(err), 'danger');
           await reloadIfTaskGone(err, container);
         }
       },
       { scope },
     );
   } catch (err) {
-    window.yuvomi.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
     await loadTasks(container);
   }
 }

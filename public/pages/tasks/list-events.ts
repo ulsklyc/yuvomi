@@ -8,6 +8,7 @@ import { t } from '/i18n.js';
 import { installPopoverMenus, showPopoverMenuAt } from '/utils/popover-menu.js';
 import { setTaskArchived, toggleSubtaskStatus } from '/components/task-detail.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { feedbackScope, showToast } from '/utils/toast-show.js';
 import { taskState, state } from './state.ts';
 import { readOnly, READ_SAFE_ACTIONS, DISPLAY_WRITE_ACTIONS, actingAsDisplay } from './access.ts';
 import { reloadIfTaskGone } from './common.ts';
@@ -97,7 +98,7 @@ export function wireSwipeGestures(container: HTMLElement) {
           await pending;
           await reloadWithRowMotion(container, taskId);
         } catch (err) {
-          window.yuvomi.showToast(toggleFailedSentence(err, taskId, nextStatus), 'danger');
+          showToast(toggleFailedSentence(err, taskId, nextStatus), 'danger');
           await loadTasks(container);
         }
       },
@@ -117,8 +118,8 @@ export function wireSwipeGestures(container: HTMLElement) {
             loadReminderForTask(taskId),
           ]);
           openTaskView(task, reminder, container);
-        } catch (err) {
-          window.yuvomi.showToast(t('tasks.loadError'), 'danger');
+        } catch {
+          showToast(t('tasks.loadError'), 'danger');
         }
       },
     },
@@ -319,7 +320,7 @@ export function wireTaskList(container: HTMLElement) {
       // Eine fremde Serie hakt die andere App ab (#2506): kein Haken, der beim
       // Neuladen zurueckspringt, sondern gleich der Satz, wo es geht.
       if (nextStatus === 'done' && taskSnapshot(id)?.foreignSeries) {
-        window.yuvomi.showToast(t('tasks.errorForeignSeries'), 'default');
+        showToast(t('tasks.errorForeignSeries'), 'default');
         return;
       }
       vibrate(15);
@@ -348,7 +349,7 @@ export function wireTaskList(container: HTMLElement) {
         await settled;
         await reloadWithRowMotion(container, id, { holdUntil });
       } catch (err) {
-        window.yuvomi.showToast(toggleFailedSentence(err, id, nextStatus), 'danger');
+        showToast(toggleFailedSentence(err, id, nextStatus), 'danger');
         await loadTasks(container);
       }
     }
@@ -392,7 +393,7 @@ export function wireTaskList(container: HTMLElement) {
       } catch (err) {
         // Der vorgezogene Haken geht zurueck - der Server kennt ihn nicht.
         target.classList.toggle('check-ring--done', !subtaskDone);
-        window.yuvomi.showToast(errorSentence(err), 'danger');
+        showToast(errorSentence(err), 'danger');
         await reloadIfTaskGone(err, container);
       }
     }
@@ -410,13 +411,13 @@ export function wireTaskList(container: HTMLElement) {
 
     if (action === 'archive-task' || action === 'unarchive-task') {
       const archive = action === 'archive-task';
-      const scope = window.yuvomi?.feedbackScope?.() ?? null;
+      const scope = feedbackScope();
       try {
         await setTaskArchived(id, archive);
-        window.yuvomi.showToast(archive ? t('tasks.archivedToast') : t('tasks.unarchivedToast'), 'success', 3000, null, { scope });
+        showToast(archive ? t('tasks.archivedToast') : t('tasks.unarchivedToast'), 'success', 3000, null, { scope });
         await loadTasks(container);
       } catch (err) {
-        window.yuvomi.showToast(errorSentence(err), 'danger');
+        showToast(errorSentence(err), 'danger');
         await reloadIfTaskGone(err, container);
       }
     }

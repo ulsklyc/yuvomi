@@ -8,6 +8,7 @@ import { t, getLocale } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { taskHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
 import { loadTasks } from '../data.ts';
@@ -101,7 +102,7 @@ export function openBulkTagDialog(taskIds: number[], mode: string, container: HT
           // abzuweisen (#830). Eine stille Teilausfuehrung waere schlimmer als
           // ein Fehler, also sagt der Toast, was liegen blieb.
           const skipped = res.data?.skipped ?? 0;
-          window.yuvomi.showToast(
+          showToast(
             skipped
               ? `${t('tasks.tagsUpdated', { count: res.data?.updated ?? 0 })} ${t('tasks.tagsSkippedLocked', { count: skipped })}`
               : t('tasks.tagsUpdated', { count: res.data?.updated ?? 0 }),
@@ -113,7 +114,7 @@ export function openBulkTagDialog(taskIds: number[], mode: string, container: HT
           await reloadAfterSave(() => loadTasks(container));
           refocusAfterRender();
         } catch (err) {
-          window.yuvomi.showToast(errorSentence(err), 'danger');
+          showToast(errorSentence(err), 'danger');
         }
       });
     },
@@ -160,7 +161,7 @@ export function openTaskCategoryManager(container: HTMLElement) {
       // einziger, warum die Seite den alten Stand behaelt.
       console.error('[Tasks] Auffrischen nach Kategorie-Aenderung fehlgeschlagen:', err);
       // Ein Ladefehler: sein Satz, nie der Text des Servers (#1909).
-      window.yuvomi?.showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
+      showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
     }
   };
   openSharedModal({

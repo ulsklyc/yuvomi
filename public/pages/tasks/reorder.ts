@@ -8,6 +8,7 @@ import { t } from '/i18n.js';
 import { makeSortable } from '/utils/sortable.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { errorSentence } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { taskState, state } from './state.ts';
 import { reloadIfTaskGone, canReorderTasks } from './common.ts';
 import { loadTasks } from './data.ts';
@@ -90,7 +91,7 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Prom
     }
     return true;
   } catch (err) {
-    window.yuvomi.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
     // Das DOM zeigt eine Reihenfolge, die der Server nicht kennt.
     await loadTasks(container);
     return false;
@@ -168,7 +169,7 @@ export async function resetTaskOrder(groupEl: HTMLElement | null, container: HTM
     const toggles = [...container.querySelectorAll<HTMLElement>('[data-group-toggle]')];
     toggles.find((b) => b.dataset.groupToggle === key)?.focus();
   } catch (err) {
-    window.yuvomi.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
     await reloadIfTaskGone(err, container);
   }
 }
