@@ -15,6 +15,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
 import * as litMarkup from './lit-markup.js';
+import { pushOverlay, dropOverlay } from '../public/utils/overlay-history.js';
 import { sheet, DESKTOP } from './css-cascade.js';
 
 /** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
@@ -390,3 +391,189 @@ for (const [way, act] of Object.entries(WAYS)) {
     });
   });
 }
+
+// ── Liste + Detail am Seiten-Signal ─────────────────────────────────────────
+
+test('Ladefehler: Wiederholen baut mit dem Seiten-Signal neu auf - nach dem Verlassen nichts mehr', async (t) => {
+  // Die Seite meldet den Ladefehler in der Konsole - hier gewollt, also leise.
+  t.mock.method(console, 'error', () => {});
+  for (const leave of [false, true]) {
+    const page = new AbortController();
+    let fail = true;
+    await withTasks({
+      signal: page.signal,
+      answers: { '/tasks': () => { if (fail) throw Object.assign(new Error('x'), { status: 500 }); return { data: [taskRow()] }; } },
+    }, async (p) => {
+      const retry = one(p.container, '#task-list button');
+      fail = false;
+      if (leave) page.abort();
+      const before = p.asked.length;
+      retry.click();
+      await p.quiet();
+      const again = p.asked.slice(before).filter((x) => x.startsWith('/tasks?'));
+      if (leave) {
+        assert.deepEqual(again, [], 'die Seite ist verlassen: kein Neuaufbau, keine Anfrage');
+        assert.ok(p.container.querySelector('#task-list button'), 'und der Fehlerzustand bleibt, wie er war');
+      } else {
+        assert.equal(again.length, 1, 'Wiederholen laedt neu');
+        one(p.container, '[data-swipe-id="7"]');
+      }
+    });
+  }
+});
+
+test('?open= ausserhalb der Liste: das Blatt laedt erst und geht nach dem Verlassen nicht mehr auf', async () => {
+  for (const leave of [false, true]) {
+    const page = new AbortController();
+    const held = deferred();
+    /** @type {any[]} */
+    const views = [];
+    const g = /** @type {any} */ (globalThis);
+    g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+    try {
+      await withTasks({
+        // Unter der Schwelle steht keine Spalte (tasks.css). Die Stage liest
+        // `65rem` als 65px - die Spalte faellt deshalb hier wie im Browser weg.
+        width: 500, search: '?open=99', signal: page.signal,
+        computed: (/** @type {any} */ el) => (el.classList?.contains('split-view__detail') ? { display: 'none' } : {}),
+        answers: { '/tasks/99': () => held.promise },
+      }, async (p) => {
+        assert.ok(p.asked.includes('/tasks/99'), 'der Rueckfall laedt die Aufgabe ausserhalb der Liste');
+        if (leave) page.abort();
+        held.resolve({ data: taskRow({ id: 99, title: 'Archiviert' }) });
+        await p.quiet();
+        assert.equal(views.length, leave ? 0 : 1, leave ? 'verlassen: kein Blatt ueber der Zielseite' : 'auf der Seite: das Blatt geht auf');
+        assert.equal(globalThis.location.search, '?open=99', 'solange das Blatt offen ist, behaelt die Adresse den Link');
+        // Das Blatt schliesst (das letzte Overlay geht): `?open=` geht mit ihm,
+        // aber nur, solange die Seite steht (R22, D2).
+        dropOverlay(pushOverlay(() => {}));
+        await settle();
+        assert.equal(globalThis.location.search, leave ? '?open=99' : '',
+          leave ? 'verlassen: die Adresse der Zielseite bleibt unberuehrt' : 'zu: der Link geht mit dem Blatt');
+      });
+    } finally {
+      delete g.__openDetailView;
+    }
+  }
+});
+
+test('unter der Schwelle: ein zweiter Klick ueberholt das Blatt, das noch laedt', async () => {
+  // Der Baustein bricht das Signal des ersten Oeffnens ab, sobald ein zweites
+  // kommt; die Seite reicht es an das Laden des Blatts weiter.
+  const held = { '7': deferred(), '8': deferred() };
+  /** @type {any[]} */
+  const views = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o.title); };
+  try {
+    await withTasks({
+      width: 500,
+      computed: (/** @type {any} */ el) => (el.classList?.contains('split-view__detail') ? { display: 'none' } : {}),
+      tasks: [taskRow(), taskRow({ id: 8, title: 'Tisch decken' })],
+      answers: { '/tasks/7': () => held['7'].promise, '/tasks/8': () => held['8'].promise },
+    }, async (p) => {
+      for (const id of ['7', '8']) {
+        const card = one(p.container, `[data-swipe-id="${id}"] .task-card`);
+        card.insertAdjacentHTML('beforeend', `<button type="button" data-action="open-task" data-id="${id}"></button>`);
+        one(card, '[data-action="open-task"]').click();
+        await settle();
+      }
+      held['7'].resolve({ data: taskRow() });
+      held['8'].resolve({ data: taskRow({ id: 8, title: 'Tisch decken' }) });
+      await p.quiet();
+      assert.deepEqual(views, ['Tisch decken'], 'nur das zuletzt gewollte Blatt geht auf');
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+test('Spalte: scheitert nach dem Erledigen das Nachladen, zeichnet die Seite das Detail neu', async () => {
+  // Der Weg zurueck (task-detail ruft onStale): frisch vom Server oder der
+  // Fehlerzustand mit Erneut versuchen - nie die alten Knoepfe.
+  /** @type {any[]} */
+  const views = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  let listFails = false;
+  try {
+    await withTasks({
+      search: '?open=7',
+      answers: {
+        '/tasks': () => { if (listFails) throw Object.assign(new Error('offline'), { status: 0 }); return { data: [taskRow()] }; },
+        '/tasks/7': { data: taskRow() },
+      },
+    }, async (p) => {
+      await until(() => views.some((v) => v.pane));
+      const pane = views.filter((v) => v.pane).at(-1);
+      const before = p.asked.filter((x) => x === '/tasks/7').length;
+      listFails = true;
+      await pane.actions.find((/** @type {any} */ a) => a.id === 'task-detail-finish')
+        .onClick({ button: { id: 'task-detail-finish' }, close: async () => {} });
+      await p.quiet();
+      assert.ok(p.asked.includes('PATCH /tasks/7/status'), 'erledigt wurde');
+      assert.equal(p.asked.filter((x) => x === '/tasks/7').length, before + 1,
+        'die Spalte laedt die Aufgabe neu, statt den alten Stand stehen zu lassen');
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+test('Verlauf mit ?open=: die Zeile steht, bevor der Baustein einhaengt - kein Blatt ueber der Spalte', async () => {
+  // Im Verlauf kommen die Zeilen aus einer eigenen Anfrage. Haengte render()
+  // den Baustein vorher ein, fehlte die Zeile zu `?open=`, und der Rueckfall
+  // fuer „Aufgabe ohne Zeile" oeffnete ein Blatt.
+  /** @type {any[]} */
+  const views = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    await withTasks({
+      search: '?open=7',
+      local: [['yuvomi-tasks-view', 'history']],
+      answers: {
+        '/tasks/completions': () => new Promise((resolve) => {
+          setTimeout(() => resolve({
+            data: [{ id: 1, task_id: 7, title: 'Tisch decken', completed_at: '2026-09-30T08:00:00Z', user_id: 2, person_name: 'Linda' }],
+            has_more: false, next_cursor: null,
+          }), 20);
+        }),
+        '/tasks/7': { data: taskRow({ title: 'Tisch decken', status: 'done' }) },
+      },
+    }, async (p) => {
+      await p.quiet();
+      assert.equal(p.state.viewMode, 'history', 'der Verlauf steht - sonst maesse der Rest nichts');
+      one(p.container, '[data-md-id="7"]');
+      assert.deepEqual(views.filter((v) => !v.pane).map((v) => v.title), [], 'kein Blatt: die Zeile war da');
+      assert.equal(views.filter((v) => v.pane).length, 1, 'die Zeile ist in der Spalte gewaehlt');
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+test('R24 S13: im Brett auf der Spaltenflaeche scrollt die Liste selbst', async () => {
+  // Das Brett behaelt die Hoehenkette der Spaltenform (Liste -> Kanban ohne
+  // Shift). Ohne die Regel waechst die Liste ueber die Kette hinaus. Zwei
+  // Aufbauten: css-cascade merkt sich den Wert je Element.
+  const css = sheet('tasks.css');
+  for (const split of [false, true]) {
+    await withTasks({ local: [['yuvomi-tasks-view', 'kanban']] }, async (p) => {
+      assert.equal(p.state.viewMode, 'kanban', 'das Brett steht - sonst maesse der Rest nichts');
+      const page = one(p.container, '.tasks-page');
+      const list = one(p.container, '.split-view__list');
+      assert.ok(!page.classList.contains('app-page--list-detail'), 'das Brett ist Flaeche, nicht Liste + Detail');
+      // Die Stage hat kein Layout: syncSplitHeight sieht keine Breite. Die
+      // Klasse steht deshalb hier von Hand - gemessen wird das Blatt.
+      page.classList.toggle('tasks-page--split', split);
+      if (!split) {
+        assert.notEqual(css.value(list, 'overflow-y', { env: DESKTOP }), 'auto', 'ohne Kette scrollt die Seite');
+        return;
+      }
+      for (const [prop, want] of [['flex', '1 1 auto'], ['min-height', '0'], ['overflow-y', 'auto']]) {
+        assert.equal(css.value(list, prop, { env: DESKTOP }), want, `${prop} in der Kette`);
+      }
+    });
+  }
+});

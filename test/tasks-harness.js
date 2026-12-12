@@ -43,6 +43,8 @@ export const taskRow = (over = {}) => ({
  *   answers?: Record<string, unknown | ((path: string) => unknown)>,
  *   write?: (method: string, path: string, body?: unknown) => unknown,
  *   user?: Record<string, unknown>,
+ *   search?: string,
+ *   signal?: AbortSignal,
  * } & StageOptions} TasksRenderOptions
  */
 
@@ -59,15 +61,15 @@ let pageStart = null;
  */
 export async function renderTasks({
   access = 'write', tasks = [taskRow()], users = [], answers = {}, write = () => ({ data: {} }),
-  user = { id: 1, role: 'member' }, ...stageOptions
+  user = { id: 1, role: 'member' }, search = '', signal, ...stageOptions
 } = {}) {
   /** @type {unknown[][]} */
   const toasts = [];
   const s = stage({ ...stageOptions, yuvomi: { showToast: (/** @type {unknown[]} */ ...args) => { toasts.push(args); }, ...stageOptions.yuvomi } });
   for (const loc of [s.window.location, globalThis.location]) {
     loc.pathname = '/tasks';
-    loc.search = '';
-    loc.href = 'http://localhost/tasks';
+    loc.search = search;
+    loc.href = `http://localhost/tasks${search}`;
   }
   s.doc.body.insertAdjacentHTML('beforeend', '<main class="app-content" id="main-content"><div class="page-transition"></div></main>');
   const container = /** @type {FakeElement} */ (s.doc.querySelector('#main-content > div'));
@@ -129,7 +131,7 @@ export async function renderTasks({
   pageState = page.__test.state;
   pageStart ??= structuredClone(pageState);
   Object.assign(pageState, structuredClone(pageStart));
-  await page.render(/** @type {any} */ (container), { user });
+  await page.render(/** @type {any} */ (container), { user, signal });
   await rowsDrawn(container);
   return {
     container, doc: s.doc, asked, opened, toasts, stage: s, state: pageState, tasks: page.__test,
