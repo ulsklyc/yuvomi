@@ -535,7 +535,7 @@ test('Geburtstage: Zeile und Vorschau', async () => {
 });
 
 test('Belohnungen: die Punktestandszeile', async () => {
-  const { __test: rewards } = await import('../public/pages/rewards.js');
+  const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
   const s = rewards.state;
   const before = { user: s.user, overview: s.overview, catalog: s.catalog, redemptions: s.redemptions, prevBalances: s.prevBalances };
   const member = { id: 3, display_name: MINSU, avatar_color: '#34C759', balance: 20 };
@@ -545,7 +545,7 @@ test('Belohnungen: die Punktestandszeile', async () => {
     s.catalog = [];
     s.redemptions = [];
     s.prevBalances = new Map();
-    assertShows(rewards.renderStandingRow(member), '민수', 'Punktestand');
+    assertShows(markupOf(rewards.renderStandingRow(member)), '민수', 'Punktestand');
   } finally {
     Object.assign(s, before);
   }
@@ -696,7 +696,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const { __test: schedule } = await import('../public/pages/schedule.js');
   const { __test: contacts } = await import('../public/pages/contacts.js');
   const { __test: birthdays } = await import('../public/pages/birthdays.js');
-  const { __test: rewards } = await import('../public/pages/rewards.js');
+  const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
   const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
   const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 
@@ -731,7 +731,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
       const member = { id: 3, display_name: name, avatar_color: '#34C759', balance: 20 };
       return withState(rewards.state, {
         user: { role: 'admin' }, overview: { me: 1, balances: [member] }, catalog: [], redemptions: [], prevBalances: new Map(),
-      }, () => rewards.renderStandingRow(member));
+      }, () => markupOf(rewards.renderStandingRow(member)));
     },
     Hauspersonal: (name) => withState(hk.state(), {
       workers: [{ id: 7, display_name: name, current_session: null, today_session: null }],

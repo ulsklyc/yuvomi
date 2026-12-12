@@ -2908,7 +2908,7 @@ test('R24 G2-Aufgaben-P2-3 / G3-Einkauf-P3-2: die Kapseln der Sammel-Pille messe
 });
 
 test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie gefuellt; Ablehnen steht im Mehr', () => {
-  const src = jsOf('public/pages/rewards.js');
+  const src = pageSource('rewards');
   const fn = src.slice(src.indexOf('const rows = state.redemptions.map('), src.indexOf('DER KOPF STEHT AUF DEM GRUND'));
   assert.match(fn, /<button class="btn btn--secondary btn--sm" type="button" data-decide="fulfill"/);
   assert.doesNotMatch(fn, /btn--primary/, 'kein Primaerknopf in der Zeile - der Primaer ist der FAB');

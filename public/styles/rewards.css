@@ -5,7 +5,7 @@
  * (die außerhalb von .rewards-page im Body rendern) greifen.
  */
 
-@layer legacy {
+@layer pages {
 
 .rewards-page {
   --module-accent: var(--module-rewards);
@@ -839,4 +839,4 @@
 @media (prefers-reduced-motion: reduce) {
   .rw-progress__fill, .rw-standing__name { transition: none; }
 }
-} /* @layer legacy */
+} /* @layer pages */

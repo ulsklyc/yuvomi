@@ -7911,7 +7911,7 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
   const precision = (digits) => amountProblemText('precision', 'EUR', { digits });
   assert.notEqual(precision(3), precision(2), 'die Stellen des Servers bestimmen den Schritt');
   assert.equal(amountProblemText('precision', 'EUR'), amountProblemText('precision', 'EUR', {}), 'ohne Stellen die der Waehrung');
-  const rewards = withoutComments(read('../public/pages/rewards.js'));
+  const rewards = withoutComments(pageSource('rewards'));
   assert.doesNotMatch(rewards, /function moneyAmountProblemText/, 'kein zweiter Baustein in den Belohnungen');
   assert.match(rewards, /amountProblemText\(problem, moneyCurrencyCode\(ctx\), \{ digits: moneyDigits\(ctx\) \}\)/);
 });

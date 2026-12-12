@@ -19,7 +19,7 @@
  * Ausfuehren: node --test test/test-dashboard-rewards.js
  */
 import { test } from 'node:test';
-import { markupOf } from './lit-markup.js';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
@@ -351,7 +351,7 @@ test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINE
   const dash = pageSource('dashboard');
   assert.ok(/rewards:\s*\(size\)\s*=>\s*renderRewardsWidget\(data\.rewards \?\? \{\}, size\)/.test(dash),
     'widgetById reicht die Kachelgroesse nicht an das Belohnungen-Widget durch');
-  const page = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const page = pageSource('rewards');
   for (const [name, text] of [['dashboard.js', dash], ['rewards.js', page]]) {
     assert.ok(/from '\/utils\/reward-goal\.js'/.test(text), `${name} rechnet das naechste Ziel selbst statt ueber utils/reward-goal.js`);
   }
@@ -367,14 +367,19 @@ test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINE
 // Lesemass, das Raster breit, und die Kopfpille an der Kante ihres Inhalts.
 // --------------------------------------------------------
 
-const { __test: rewardsPage } = await import('../public/pages/rewards.js');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: rewardsPage } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
 
 /** Ein Inhaltsknoten, der das Markup einsammelt - mehr fassen die Renderer nicht an. */
 function markupEl() {
   return {
     html: '',
     dataset: {},
-    replaceChildren() { this.html = ''; },
+    // draw() (lit-html) zeichnet in das Dokument des Ziels und setzt den Baum ein.
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
+    append(/** @type {any[]} */ ...nodes) { this.html += nodesMarkup(nodes); },
+    prepend(/** @type {any[]} */ ...nodes) { this.html = nodesMarkup(nodes) + this.html; },
     insertAdjacentHTML(_pos, html) { this.html += html; },
     addEventListener() {},
     querySelector() { return null; },
@@ -411,7 +416,7 @@ test('Belohnungen: nur der Katalog ist ein breiter Abschnitt, Uebersicht und Ver
 // (972) um 431px. Jetzt fuehrt die SEITE das breite Mass, und Uebersicht und
 // Verlauf fuellen es mit einer Seitenspalte.
 test('Belohnungen: eine Kante fuer alle Reiter - die Seite fuehrt das breite Mass, der Kopf schaltet nicht um', () => {
-  const page = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const page = pageSource('rewards');
   const css = readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(page, /class="rewards-page app-page app-page--dashboard app-page--columns" data-composition="dashboard"/,
@@ -538,7 +543,8 @@ test('Belohnungen: Verlaufs-Chips sind Kanon-Filterchips mit aria-pressed (Re-Cr
     const el = markupEl();
     rewardsPage.renderLedger(el);
     // Seit R24 die EINE Personenzeile: Achse `ledger-member`, Person im Wert.
-    const chips = [...el.html.matchAll(/<button[^>]*data-filter="ledger-member" data-value="([^"]*)"[^>]*>/g)];
+    // Ein leeres Attribut schreibt das Test-DOM ohne `=""` (der Browser mit).
+    const chips = [...el.html.matchAll(/<button[^>]*data-filter="ledger-member" data-value(?:="([^"]*)")?[^>]*>/g)];
     assert.equal(chips.length, 3, 'Alle + zwei Personen');
     for (const [tag, id] of chips) {
       assert.match(tag, /class="[^"]*\bfilter-chip\b/, `Chip ${id}: .filter-chip`);
@@ -584,7 +590,7 @@ test('Belohnungen mobil: Punktestand als Zeile mit Trailing-Kapsel, Anfrage mit 
 // einen Satz, der es erklaert.
 // --------------------------------------------------------
 
-const lesbar = (html) => html.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const lesbar = (html) => markupOf(html).replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 test('Server: eine zurueckgenommene Gutschrift steht nicht mehr unter "zuletzt verdient" (#1607)', async () => {
   // Gebucht wird ueber den Dienst: die Gegenbuchung zeigt auf ihre Gutschrift
@@ -805,7 +811,7 @@ test('Uebersicht: der Bonus ist der FAB auf "Punkte", im Kopf der Punktestaende 
   } finally {
     Object.assign(s, vorher);
   }
-  const src = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const src = pageSource('rewards');
   const fab = src.slice(src.indexOf('function updateRewardsFab()'), src.indexOf('function renderShell('));
   assert.match(fab, /\(state\.tab === LEDGER \|\| \(state\.tab === 'overview' && balances\(\)\.length\)\) && isAdmin\(\)/,
     'der FAB "Bonus" steht auf Punkte (mit Teilnehmenden) und im Verlauf');
@@ -1036,13 +1042,13 @@ test('R24 E8: zwei Reiter Punkte | Praemien, der Verlauf ist eine Ebene unter "P
   const vorher = s.tab;
   try {
     s.tab = 'ledger';
-    assert.match(rewardsPage.tabButton('overview', 'Punkte'), /aria-selected="true"/, 'im Verlauf bleibt "Punkte" der aktive Reiter');
-    assert.match(rewardsPage.tabButton('catalog', 'Praemien'), /aria-selected="false"/);
+    assert.match(markupOf(rewardsPage.tabButton('overview', 'Punkte')), /aria-selected="true"/, 'im Verlauf bleibt "Punkte" der aktive Reiter');
+    assert.match(markupOf(rewardsPage.tabButton('catalog', 'Praemien')), /aria-selected="false"/);
   } finally {
     s.tab = vorher;
   }
-  const src = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
-  const shell = src.slice(src.indexOf('function renderShell('), src.indexOf('function content('));
+  const src = pageSource('rewards');
+  const shell = src.slice(src.indexOf('function renderShell('), src.indexOf('function enterLedger('));
   assert.equal((shell.match(/\$\{tabButton\(/g) ?? []).length, 2, 'die Leiste baut genau zwei Reiter');
   assert.doesNotMatch(shell, /tabButton\('ledger'/);
 });
@@ -1061,12 +1067,36 @@ test('R24 P3-1: der Bonus ist Gutschrift ODER Abzug mit positiver Zahl, der Knop
     Object.assign(s, vorher);
   }
   assert.ok(opts, 'der Dialog oeffnet');
-  const html = String(opts.content);
+  const html = mountedMarkup(opts);
   assert.match(html, /class="segmented rw-bonus-kind" role="radiogroup"/, 'ein Segment sagt, was passiert');
   assert.match(html, /data-tab-id="credit" aria-checked="true"[\s\S]*data-tab-id="debit" aria-checked="false"/, 'Gutschrift vorgewaehlt');
   assert.match(html, /id="rw-bonus-points" type="number"[^>]*min="1"/, 'die Zahl ist ein Betrag, kein Vorzeichen');
   assert.doesNotMatch(html, /pointsSigned/, 'kein "Punkte (+/-)" mit Erklaersatz mehr');
   assert.match(html, /id="rw-bonus-submit">rewards\.bonusCredit</, 'der Primaerknopf nennt die Handlung, nicht "Speichern"');
+});
+
+test('Einloesen aus der Praemienkarte: die Praemie des Knopfs steht im Dialog vorgewaehlt', async () => {
+  const s = rewardsPage.state;
+  const vorher = { user: s.user, overview: s.overview };
+  /** @type {any} */
+  let opts = null;
+  /** @type {any} */ (globalThis).__openModal = (/** @type {any} */ o) => { opts = o; };
+  try {
+    s.user = { id: 1, role: 'admin' };
+    s.overview = {
+      me: 1,
+      balances: [{ id: 2, display_name: 'Emma', balance: 300 }],
+      catalog: [{ id: 7, name: 'Kinoabend', cost: 100, is_active: 1 }, { id: 8, name: 'Eis', cost: 20, is_active: 1 }],
+    };
+    await rewardsPage.openRedeemModal(null, 8);
+  } finally {
+    delete /** @type {any} */ (globalThis).__openModal;
+    Object.assign(s, vorher);
+  }
+  assert.ok(opts, 'der Dialog oeffnet');
+  const html = mountedMarkup(opts);
+  assert.match(html, /<option[^>]*value="8"[^>]*\bselected\b[^>]*>/, 'die Praemie des Knopfs ist gewaehlt');
+  assert.doesNotMatch(html, /<option[^>]*value="7"[^>]*\bselected\b[^>]*>/, 'und nur sie');
 });
 
 test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder ohne Rolle bleiben waehlbar', () => {
@@ -1083,7 +1113,7 @@ test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder oh
     assert.deepEqual(rewardsPage.moneyCandidates().map((m) => m.display_name), ['Leo', 'Sam']);
     s.money.candidates = s.money.candidates.slice(0, 3);
     s.user = { id: 1, role: 'admin' };
-    assert.doesNotMatch(rewardsPage.renderMoneySection(), /rw-money-setup/, 'nur Eltern uebrig: kein "Taschengeld einrichten"');
+    assert.doesNotMatch(markupOf(rewardsPage.renderMoneySection()), /rw-money-setup/, 'nur Eltern uebrig: kein "Taschengeld einrichten"');
   } finally {
     s.money = vorher;
   }
@@ -1095,11 +1125,11 @@ test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder oh
 // Seite und wechselt per Soft-Navigation (update()).
 test('R24 S8-F1: der Verlauf hat die Adresse /rewards/history, der Router fuehrt sie als Teil der Belohnungen', () => {
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  assert.match(router, /\{ path: '\/rewards\/history',\s*page: '\/pages\/rewards\.js',\s*requiresAuth: true,\s*module: 'rewards'/,
+  assert.match(router, /\{ path: '\/rewards\/history',\s*page: '\/pages\/rewards\/index\.ts',\s*requiresAuth: true,\s*module: 'rewards'/,
     'eigene Route, dieselbe Seite, dasselbe Modul (Rechte- und Modul-Gates gelten wie fuer /rewards)');
   assert.match(router, /function topLevelSection\(path\) \{[\s\S]*?path === '\/rewards\/history'[\s\S]*?return '\/rewards'/,
     'ein aktives Nav-Ziel: der Verlauf markiert "Belohnungen"');
-  const rewards = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const rewards = pageSource('rewards');
   assert.match(rewards, /export async function update\(/, 'die Seite tauscht per Soft-Navigation');
   assert.match(rewards, /if \(isHistoryPath\(location\.pathname\)\) state\.tab = LEDGER;/,
     'Neuladen und Direktaufruf beginnen im Verlauf');

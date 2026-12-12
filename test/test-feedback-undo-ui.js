@@ -48,7 +48,7 @@ test('Aufgaben: die Quittung liest den Titel VOR dem Neuladen und nennt offene T
 });
 
 test('Belohnungen: Freigeben/Ablehnen fragen nicht, Rueckgaengig schickt reopen', () => {
-  const fn = body(read('public/pages/rewards.js'), 'async function decideRedemption(');
+  const fn = body(pageSource('rewards'), 'async function decideRedemption(');
   // Vor der Anfrage: keine Rueckfrage. Der Dialog im Fehlerweg (vergriffen) bleibt.
   assert.doesNotMatch(fn.slice(0, fn.indexOf('try {')), /confirmModal\(/, 'keine Rueckfrage vor einer Entscheidung');
   assert.match(fn, /action: 'reopen'/);
