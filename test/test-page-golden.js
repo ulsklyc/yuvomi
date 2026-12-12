@@ -55,8 +55,8 @@
  * not touched any more, so two pages can get their masters in parallel PRs
  * (test/page-golden-pages.js says how the files are collected).
  *
- * Run: npm run test:page-golden (builds the test layout first). Runs in CI in
- * the browser job next to test:fasting-browser and in test:document-guards.
+ * Run: npm run test:page-golden (builds the test layout first). Runs in CI as
+ * its own job "Page golden master" and in test:document-guards.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
