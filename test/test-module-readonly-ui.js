@@ -90,7 +90,7 @@ const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
 const { __test: notes } = await import('../public/pages/notes.js');
 const { __test: contacts } = await import('../public/pages/contacts.js');
-const { __test: birthdays } = await import('../public/pages/birthdays.js');
+const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 // #1265 P2: Gesundheit (acht Tabs).
 const { __test: health } = await import('../public/pages/health/index.ts');
 const { prnListMarkup } = await import('../public/pages/health/views/meds-doses.ts');
@@ -2083,7 +2083,7 @@ test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblat
   // den Baustein unter der Schwelle NICHT selbst einloesen (sonst ginge das
   // Blatt zweimal auf und der Parameter bliebe stehen).
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
+  const src = pageSource('birthdays');
   const mount = src.slice(src.indexOf('function mountBirthdaysDetail(signal) {'));
   const body = mount.slice(0, mount.indexOf('\n}\n'));
   const mounted = body.indexOf('_md = mountMasterDetail({');
@@ -5913,7 +5913,7 @@ test('D7/a3 Klein: das Datum im Detailkopf traegt sein Etikett', () => {
 // R23 S10 (Critique G1 P3): "Weitere Angaben" im Geburtstag nennt seinen
 // Inhalt, und der Import aus den Kontakten traegt das Zeichen der Kontakte.
 test('R23: Geburtstag - der Aufklapper sagt, was drin ist; der Import zeigt das Kontakte-Zeichen', () => {
-  const src = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
+  const src = pageSource('birthdays');
   assert.match(src, /hint: birthdayAdvancedTopics\(mayLinkContacts\(birthday\)\)/);
   const fn = src.slice(src.indexOf('function birthdayAdvancedTopics('), src.indexOf('function birthdayPreviewHtml('));
   for (const key of ['newLabel.contacts', 'birthdays.nameDayLabel', 'birthdays.notesLabel', 'reminders.sectionTitle']) assert.ok(fn.includes(`t('${key}')`), key);

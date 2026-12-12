@@ -41,7 +41,7 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 
 const { openTransferDialog } = await import('../public/components/budget-transfer-dialog.js');
-const { __test: birthdays } = await import('../public/pages/birthdays.js');
+const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { __test: contacts } = await import('../public/pages/contacts.js');
 const { __test: inventory } = await import('../public/pages/inventory/index.ts');

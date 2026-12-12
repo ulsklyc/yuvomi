@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { globalHiddenRule } from './css-rules.js';
 import { pageSource } from './page-files.js';
 
-const birthdays = await import('../public/pages/birthdays.js');
+const birthdays = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.js');
 
@@ -148,7 +148,7 @@ test('photo preview without a name shows the camera glyph, not a question mark',
 });
 
 test('the remove-photo button exists only while there is a photo', () => {
-  const src = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
+  const src = pageSource('birthdays');
   const modal = src.slice(src.indexOf('function openBirthdayModal('), src.indexOf("const reminderOffset = panel.querySelector('#bd-reminder-offset')"));
   assert.match(modal, /id="bd-remove-photo"[^>]*\$\{photoData \? '' : ' hidden'\}/, 'rendered hidden without photo');
   const renderPreview = modal.slice(modal.indexOf('const renderPreview = () => {'), modal.indexOf('nameInput.addEventListener'));
@@ -196,7 +196,7 @@ test('Liste + Detail: die Spalte nennt wann und wie alt, Datum, Notiz - und fueh
       'ohne Geburtsjahr kein Alter; heute heisst heute');
     assert.ok(byLabel['birthdays.birthDateLabel'].value, 'Geburtsdatum');
     assert.equal(byLabel['birthdays.notesLabel'].value, 'Bruder in Hamburg');
-    const src = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
+    const src = pageSource('birthdays');
     assert.equal(src.match(/head: birthdayDetailHead\(birthday\),/g)?.length, 2, 'Spalte und Blatt fuehren denselben Kopf');
     assert.doesNotMatch(src, /accentColor: 'var\(--module-birthdays\)'/, 'kein frei stehender Farbstreifen mehr');
   } finally { restore(); }
@@ -204,7 +204,7 @@ test('Liste + Detail: die Spalte nennt wann und wie alt, Datum, Notiz - und fueh
 });
 
 test('Liste + Detail: Seite, Markup, Klickweg und die klebende Spalte', () => {
-  const src = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
+  const src = pageSource('birthdays');
   assert.match(src, /className: 'birthdays-page app-page--list-detail(?: app-page--fold-head)?'/, 'die Seitenwurzel ist der Container der Schwelle');
   assert.match(src, /<div class="split-view birthdays-split">/);
   assert.match(src, /splitViewDetailHtml\(\{\s*id: 'birthdays'/);

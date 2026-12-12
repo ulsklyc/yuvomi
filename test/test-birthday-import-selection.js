@@ -5,7 +5,7 @@ import { installMiniDom } from './mini-dom.js';
 installMiniDom();
 globalThis.window.yuvomi = { showToast() {} };
 const { setPermissions } = await import('../public/permissions.js');
-const { __test: birthdays } = await import('../public/pages/birthdays.js');
+const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
 birthdays.setContainerForTest({ querySelector: () => null });
 

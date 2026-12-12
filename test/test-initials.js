@@ -525,7 +525,7 @@ test('R19: Kontakte ohne Konto - die Scheibe zeigt die Person, nicht die Kategor
 });
 
 test('Geburtstage: Zeile und Vorschau', async () => {
-  const { __test: birthdays } = await import('../public/pages/birthdays.js');
+  const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
   const row = {
     id: 9, name: MINSU, birth_date: '1990-10-06', next_birthday: '2026-10-06', next_age: 36, days_until: 10,
   };
@@ -695,7 +695,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const { __test: calendar } = await import('../public/pages/calendar/index.ts');
   const { __test: schedule } = await import('../public/pages/schedule.js');
   const { __test: contacts } = await import('../public/pages/contacts.js');
-  const { __test: birthdays } = await import('../public/pages/birthdays.js');
+  const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
   const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
   const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
   const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');

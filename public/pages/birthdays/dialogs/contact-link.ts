@@ -1,0 +1,149 @@
+/**
+ * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
+ */
+
+import { api } from '/api.js';
+import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
+import { errorSentence } from '/utils/friendly-error.js';
+import { t, getLocale } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { moduleAccess } from '/permissions.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { state } from '../state.ts';
+import { readOnly } from '../common.ts';
+import { loadData } from '../data.ts';
+import { renderList } from '../views/list.ts';
+
+/**
+ * DARF DER DIALOG MIT EINEM KONTAKT VERKNUEPFEN? (Critique R22, D7)
+ *
+ * Die Auswahl listet das Adressbuch, und der Server verlangt dafuer das
+ * Leserecht auf `contacts` (routes/birthdays.js `checkContactLink`) - ohne es
+ * gaebe es nur "Keiner" und ein 403. Ein haushaltweit abgeschaltetes Modul
+ * hat keine Kontakte, die man verknuepfen wollte. Mitglieder-Geburtstage
+ * haengen am Konto (`family_user_id`), nicht an einem Kontakt.
+ */
+/** Absagen, nach denen die Kontaktauswahl des Dialogs neu geladen wird. */
+export const CONTACT_CHOICE_REFUSALS = new Set(['birthdays_contact_linked', 'birthdays_selected_contact_not_found']);
+
+export function mayLinkContacts(birthday) {
+  if (birthday?.family_user_id) return false;
+  return moduleAccess('contacts') !== 'none' && !window.yuvomi?.isModuleDisabled?.('contacts');
+}
+
+/**
+ * "Mit Kontakt verknuepfen": eine Auswahl wie die Erinnerung darunter. Sie
+ * steht sofort mit dem verknuepften Kontakt (`contact_name` liefert der
+ * Server mit), die freien Kontakte reicht `fillContactLinkOptions` nach.
+ * Der Hinweis sagt, was die Verknuepfung tut und was nicht: das Datum folgt
+ * dem Kontakt NICHT (#2124 bleibt eigenstaendig).
+ */
+export function contactLinkFieldHtml(birthday) {
+  const current = birthday?.contact_id
+    ? `<option value="${esc(String(birthday.contact_id))}" selected>${esc(birthday.contact_name || t('birthdays.contactSuggestLabel'))}</option>`
+    : '';
+  return `
+    <div class="form-group" id="bd-contact-group">
+      <label class="form-label" for="bd-contact">${t('birthdays.contactLinkLabel')}</label>
+      <select class="form-input birthday-modal__select" id="bd-contact" aria-describedby="bd-contact-hint">
+        <option value="">${t('birthdays.contactLinkNone')}</option>
+        ${current}
+      </select>
+      <p class="form-hint" id="bd-contact-hint">${t('birthdays.contactLinkHint')}</p>
+    </div>`;
+}
+
+/**
+ * Reicht die verknuepfbaren Kontakte nach: jeder, der noch keinen Geburtstag
+ * traegt, dazu der eigene. Die Kandidatenliste des Imports kennt beides
+ * (`already_imported`, auch fuer Kontakte ohne Datum). Nachgereichte
+ * Optionen sind keine Eingabe - der Tausch laeuft deshalb ueber
+ * `swapFieldsKeepingDirtyBase`, sonst fragte das Schliessen nach Aenderungen,
+ * die niemand gemacht hat. Gibt es nichts zu verknuepfen, faellt das Feld weg.
+ * Ein Fehler beim Laden laesst die Auswahl stehen, wie sie ist.
+ */
+export async function fillContactLinkOptions(panel, select, birthday) {
+  let candidates;
+  try {
+    candidates = (await api.get('/birthdays/import/candidates')).data ?? {};
+  } catch {
+    return;
+  }
+  if (!select.isConnected) return;
+  const current = birthday?.contact_id ?? null;
+  const linkable = [...(candidates.withBirthday ?? []), ...(candidates.withoutBirthday ?? [])]
+    .filter((c) => !c.already_imported || c.id === current)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), getLocale(), { sensitivity: 'base' }));
+  swapFieldsKeepingDirtyBase(panel, () => {
+    if (!linkable.length && !current) {
+      select.closest('#bd-contact-group')?.remove();
+      return;
+    }
+    // Die Wahl bleibt, solange es sie noch gibt - nach einer Absage (409,
+    // Kontakt weg) faellt sie auf "Keiner".
+    const keep = select.value;
+    const stillThere = keep === '' || linkable.some((c) => String(c.id) === keep);
+    const option = (value, label) => {
+      const node = document.createElement('option');
+      node.value = value;
+      node.textContent = label;
+      return node;
+    };
+    select.replaceChildren(option('', t('birthdays.contactLinkNone')), ...linkable.map((c) => option(String(c.id), c.name)));
+    select.value = stillThere ? keep : '';
+  });
+}
+
+/**
+ * Verknuepft einen Geburtstag mit einem Kontakt (D7) - die Folgeaktion des
+ * ruhigen Hinweises "Ein Kontakt heisst genauso". Danach steht an der
+ * Datumszeile "Kontakt anzeigen", und der Fokus geht dorthin: der Knopf, auf
+ * dem er stand, ist mit dem Hinweis weg.
+ *
+ * @param {object} birthday
+ * @param {number} contactId
+ * @param {{ button?: HTMLButtonElement|null, onLinked?: ((fresh: object) => void)|null }} [opts]
+ */
+export async function linkBirthdayToContact(birthday, contactId, { button = null, onLinked = null } = {}) {
+  if (readOnly()) return;
+  if (button) button.disabled = true;
+  const owner = state._container;
+  try {
+    await api.put(`/birthdays/${birthday.id}`, { contact_id: contactId });
+    window.yuvomi?.showToast(t('birthdays.linkedToast'), 'success');
+    await reloadAfterSave(() => loadData());
+    if (state._container !== owner) return;
+    renderList({ repaint: true });
+    const fresh = state.birthdays.find((b) => b.id === birthday.id);
+    if (fresh) onLinked?.(fresh);
+    // Die Spalte zeichnet ihr Detail einen Mikrotakt spaeter (master-detail.js
+    // `paint` wartet auf den Renderer) - der Fokus folgt im naechsten Bild.
+    const nextFrame = globalThis.requestAnimationFrame ?? ((fn) => setTimeout(fn, 0));
+    nextFrame(() => document.getElementById('birthday-detail-contact')?.focus());
+  } catch (err) {
+    if (button?.isConnected) button.disabled = false;
+    window.yuvomi?.showToast(errorSentence(err), 'danger');
+  }
+}
+
+/**
+ * Der ruhige Hinweis (D7): ein unverknuepfter Geburtstag, dessen Name genau
+ * einem unverknuepften Kontakt gleicht (`suggested_contact_id`, vom Server
+ * nur mit Kontakte-Leserecht). Eine Zeile wie jede andere der Ansicht, mit
+ * "Verknuepfen" als Folgeaktion - kein Banner, keine Farbe. Ohne Schreibrecht
+ * gibt es nichts zu tun, also auch keine Zeile.
+ */
+export function contactSuggestionRow(birthday, onLinked) {
+  if (!birthday.suggested_contact_id || birthday.contact_id || readOnly()) return null;
+  return {
+    icon: 'book-user',
+    label: t('birthdays.contactSuggestLabel'),
+    value: t('birthdays.contactSuggestValue'),
+    action: {
+      id: 'birthday-detail-link',
+      label: t('birthdays.linkContact'),
+      icon: 'link',
+      onClick: ({ button } = {}) => linkBirthdayToContact(birthday, birthday.suggested_contact_id, { button, onLinked }),
+    },
+  };
+}

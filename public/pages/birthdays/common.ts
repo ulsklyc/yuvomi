@@ -1,0 +1,104 @@
+/**
+ * Part of the birthdays page; the entry and the order of the parts: birthdays/index.ts.
+ */
+
+import { t } from '/i18n.js';
+import { dateText, daysFromTodayText } from '/utils/date-format.js';
+import { esc } from '/utils/html.js';
+import { initials } from '/utils/initials.js';
+import { isNavModuleReadOnly } from '/permissions.js';
+import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
+
+/**
+ * Darf dieser Nutzer Geburtstage schreiben?
+ *
+ * DAS MODUL HEISST `calendar`, NICHT `birthdays` - `server/scopes.js` fuehrt
+ * `calendar`, `reminders` und `birthdays` unter einem Schluessel, und
+ * `NAV_TO_MODULE` in permissions.js bildet das ab. Wer vom Seitennamen auf das
+ * Recht schliesst, fragt ein Modul, das es nicht gibt (fail-open: die Antwort
+ * waere immer `write`). `isNavModuleReadOnly('birthdays')` und
+ * `!mayWritePath('/birthdays')` sind hier dasselbe Urteil.
+ *
+ * DIESE SEITE WAR HALB ERFASST: `moduleAccess('contacts')` stand schon am
+ * Import-Knopf (#1241) - eine Frage nach dem FREMDEN Modul, aus dem er liest.
+ * Nach dem EIGENEN fragte sie nirgends, also blieben vier Schreibwege offen
+ * (anlegen, aendern, loeschen, importieren) und dazu die Wischgeste, die kein
+ * Markup hat, an dem man es gesehen haette.
+ */
+export function readOnly() {
+  return isNavModuleReadOnly('birthdays');
+}
+
+// Inline-SVG (Lucide-Stil) – das self-hostete Icon-Subset lässt sich nicht
+// grep-verifizieren, darum die Torte als eingebettetes SVG für den „Heute"-Höhepunkt.
+export const CAKE_SVG = `<svg class="birthday-cake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/><path d="M7 4h.01M12 4h.01M17 4h.01"/></svg>`;
+
+
+// Datum + Alter in einer Zeile: „12.08.2026 · wird 30". Der Countdown lebt
+// getrennt im Chip, damit keine Zahl doppelt erscheint. Ohne Jahr gibt es kein
+// Alter (#2095): der Server liefert `next_age: null`, die Zeile nennt nur den Tag.
+// Der Wochentag nur, solange er beim Planen hilft (die naechsten zwei Wochen):
+// "in 3 Monaten · Mo, 08.02.2027 · wird 42" war bei 390 px breiter als die
+// Zeile und kappte das Alter (R23 S12, Sichtpruefung; seit D11 stand der
+// Wochentag an jedem Eintrag).
+const WEEKDAY_WITHIN_DAYS = 14;
+
+export function ageMeta(birthday) {
+  const near = Number.isFinite(birthday.days_until) && birthday.days_until < WEEKDAY_WITHIN_DAYS;
+  const date = dateText(birthday.next_birthday, { weekday: near });
+  return birthday.next_age != null
+    ? `${date} · ${t('birthdays.turnsAge', { age: birthday.next_age })}`
+    : date;
+}
+
+// Countdown im einheitlichen Wort-Register (kein „5d"-Kürzel): Heute / Morgen
+// / in N Tagen. EINE Weiche fuer Geburtstag UND Namenstag - der Namenstag
+// hatte sie nicht und las „in 0 Tagen" (Critique 2026-09-26). `count` statt
+// `days`, damit t() die Pluralform der Sprache waehlt.
+// Seit R23 (D11) aus utils/date-format.js: dieselbe Stufung wie die
+// Uebersicht ("in 4 Monaten" statt "in 120 Tagen" jenseits eines Monats).
+export function countdownLabel(days) {
+  return daysFromTodayText(days);
+}
+
+// Countdown-Chip; `mod` steuert die visuelle Stufe.
+export function countdownChip(birthday) {
+  const days = birthday.days_until;
+  const mod = days === 0 ? 'today' : days <= 7 ? 'soon' : 'default';
+  return { label: countdownLabel(days), mod };
+}
+
+/**
+ * DIE PERSON SCHLAEGT DIE LISTE, IN DER SIE STEHT.
+ *
+ * `.birthday-avatar--fallback` verspricht seit 2026-08-18 „wer verknuepft ist,
+ * traegt seine Mitgliedsfarbe" - eingeloest war das nur auf der Uebersichts-
+ * kachel. Auf der Modulseite sass jedes Haushaltsmitglied auf derselben
+ * neutralen Scheibe wie eine Tante ohne Zugang (Identitaetsfarben-Regel,
+ * DESIGN.md).
+ *
+ * Reihenfolge: ein Bild, das FUER DIESEN EINTRAG hinterlegt wurde, ist die
+ * genaueste Auskunft und gewinnt; danach kommt das Profilbild des Mitglieds,
+ * danach seine Farbe mit den Initialen. Wer zu niemandem im Haushalt gehoert,
+ * bleibt neutral - er hat keine Identitaetsfarbe, und genau das soll die
+ * Scheibe sagen.
+ *
+ * Die Tinte kommt aus `getReadableTextColor`: eine Avatarfarbe ist frei
+ * gewaehlt, ihre Helligkeit damit unbestimmt - dieselbe Rechnung wie in den
+ * Kontakten.
+ */
+export function photoAvatar(birthday, extraClass = '') {
+  if (birthday.photo_data) {
+    return `<img class="birthday-avatar ${extraClass}" src="${birthday.photo_data}" alt="${esc(birthday.name)}">`;
+  }
+  if (birthday.family_user_id && birthday.family_avatar_data) {
+    return `<img class="birthday-avatar ${extraClass}" src="${esc(birthday.family_avatar_data)}" alt="${esc(birthday.name)}">`;
+  }
+  if (birthday.family_user_id) {
+    const color = birthday.family_avatar_color || AVATAR_FALLBACK_COLOR;
+    const name = birthday.family_display_name || birthday.name;
+    return `<span class="birthday-avatar birthday-avatar--fallback ${extraClass}"
+      style="background-color:${esc(color)};color:${getReadableTextColor(color)}">${esc(initials(name, '?'))}</span>`;
+  }
+  return `<span class="birthday-avatar birthday-avatar--fallback ${extraClass}">${esc(initials(birthday.name, '?'))}</span>`;
+}
