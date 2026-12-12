@@ -345,3 +345,48 @@ test('R20: ab der zweiten Gruppe rechnet eine Gruppe erst in Sicht, mit gemerkte
     assert.notEqual(css.value(second, 'content-visibility', { env: { ...DESKTOP, supports: false } }), 'auto', 'nur unter @supports');
   });
 });
+
+test('R24: Verlauf und Filterblatt fuehren die EINE Personenzeile (personChipsHtml), keinen Umschalter-Dialekt', async () => {
+  const { parseHtml, select } = await import('./fake-dom.js');
+  const users = [{ id: 1, display_name: 'Linda Johnson' }, { id: 2, display_name: 'Tom Johnson' }];
+  await withTasks({ users, local: [['yuvomi-tasks-view', 'history']], answers: { '/tasks/completions': { data: [], has_more: false, next_cursor: null } } }, async (page) => {
+    await page.quiet();
+    assert.equal(page.state.viewMode, 'history', 'der Verlauf steht - sonst maesse der Rest nichts');
+    const row = one(page.container, '[data-person-chips="history-user"]');
+    assert.ok(row.classList.contains('page-chip-row') && row.classList.contains('history-people'), 'die Personenzeile des Verlaufs');
+    assert.deepEqual(row.querySelectorAll('button[data-value]').map((b) => b.getAttribute('data-value')), ['', '1', '2'], '"Alle" vorn, dann die Personen');
+    assert.equal(page.container.querySelectorAll('.group-toggle.history-people, .history-people__mark, [data-history-user]').length, 0, 'kein Umschalter-Dialekt');
+    const person = page.tasks.filterSheetGroups().find((/** @type {any} */ g) => g.heading === 'tasks.filterGroupPerson');
+    assert.ok(person, 'das Filterblatt hat die Gruppe Person');
+    assert.equal(select(parseHtml(String(person.html)), '[data-person-chips="assigned_to"] button[data-value="2"]').length, 1, 'mit derselben Personenzeile');
+  });
+});
+
+for (const [way, act] of Object.entries(WAYS)) {
+  test(`${way}: eine Elternaufgabe mit offenen Teilaufgaben quittiert mit Titel und "Alle abhaken" (R23 D6, N1)`, async () => {
+    const parent = taskRow({ subtasks: [{ id: 71, title: 'Tonne', status: 'open' }, { id: 72, title: 'Sack', status: 'done' }] });
+    let calls = 0;
+    const answer = deferred();
+    await withTasks({
+      // Nach dem Haken blendet der Filter die erledigte Aufgabe aus: die
+      // Quittung muss den Titel trotzdem nennen (Stand von vor dem Wechsel).
+      answers: { '/tasks': () => ({ data: calls++ === 0 ? [structuredClone(parent)] : [] }) },
+      write: (method, path) => (path === '/tasks/7/status' ? answer.promise : { data: {} }),
+    }, async (page) => {
+      await act(page);
+      await settle(4);
+      const [message, kind, , action] = /** @type {any[]} */ (page.toasts.find((x) => x[1] === 'default') ?? []);
+      assert.equal(message, 'tasks.doneSubtasksOpen{"title":"Muell rausbringen","count":1}', 'nennt Titel und die EINE offene Teilaufgabe');
+      assert.equal(kind, 'default');
+      assert.equal(action?.label, 'tasks.checkAllSubtasks', 'und bietet "Alle abhaken" an');
+      answer.resolve({ data: taskRow({ status: 'done' }) });
+      await page.quiet();
+      assert.equal(page.state.tasks.length, 0, 'die Liste ist ohne die Aufgabe neu geladen');
+      await action.onClick();
+      await page.quiet();
+      assert.ok(page.asked.includes('PATCH /tasks/71/status'), 'Alle abhaken hakt die offene Teilaufgabe ab');
+      assert.ok(!page.asked.includes('PATCH /tasks/72/status'), 'die erledigte nicht noch einmal');
+      assert.ok(page.toasts.some((x) => x[0] === 'tasks.subtasksAllDone{"title":"Muell rausbringen"}'), 'und sagt es mit dem Titel');
+    });
+  });
+}
