@@ -201,24 +201,7 @@ test('hasUpcomingDeadline und der Chip sprechen aus derselben Regel', () => {
   for (const c of cases) assert.equal(hasUpcomingDeadline(c, TODAY), deadlineChipSpec(c, TODAY) !== null);
 });
 
-test('die Inventarzeile zeigt die Frist als sichtbaren Chip statt eines stummen 12px-Icons', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { pageSource } = await import('./page-files.js');
-  const page = pageSource('inventory');
-  const row = page.slice(page.indexOf('function renderItemRow'), page.indexOf('function updateSearchScope'));
-  assert.doesNotMatch(row, /shield-alert/, 'das stumme Icon mit sr-only-Satz ohne Frist und Datum ist weg');
-  assert.match(row, /deadlineChip\(item\)/);
-  const chip = page.slice(page.indexOf('function deadlineChip('), page.indexOf('function renderItemRow'));
-  assert.match(chip, /deadlineChipSpec\(item\)/);
-  assert.match(chip, /class="doc-badge doc-badge--\$\{spec\.tone\}"/, 'derselbe Chip wie in Dokumente');
-  // Der Chip muss auf der Inventarseite auch GESTALTET sein: der Router laedt je
-  // Seite genau ein Modul-Stylesheet, documents.css ist dort nicht geladen.
-  const index = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
-  const { eachRule } = await import('./css-rules.js');
-  const global = [...index.matchAll(/<link rel="stylesheet" href="\/styles\/([\w-]+\.css)"/g)].map((m) => m[1]);
-  const defined = (selector) => global.some((file) => [...eachRule(readFileSync(new URL(`../public/styles/${file}`, import.meta.url), 'utf8'))]
-    .some((rule) => rule.at.length === 0 && rule.selector.split(',').map((x) => x.trim()).includes(selector)));
-  for (const selector of ['.doc-badge', '.doc-badge--expiring', '.doc-badge--unavailable']) {
-    assert.ok(defined(selector), `${selector} muss in einem global geladenen Stylesheet stehen`);
-  }
-});
+// Dass die Inventarzeile die Frist aus deadlineChipSpec() als sichtbaren Chip
+// zeigt, misst test-inventory-page.js an der gezeichneten Zeile; dass der Chip
+// auf der Inventarseite gestaltet ist (global geladenes Blatt), haelt der
+// Stil-Master des Golden Master (test/page-golden/inventory.js).

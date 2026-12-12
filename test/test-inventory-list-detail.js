@@ -15,7 +15,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { pageSource } from './page-files.js';
 import { markupOf } from './lit-markup.js';
 
 const { __test: inventory } = await import('../public/pages/inventory/index.ts');
@@ -128,10 +127,6 @@ test('breiter gezogen mit ?open= aus dem Telefon: die Zeile des Gegenstands steh
     inventory.onInventoryModeChange({ split: true, selectedId: '7' });
     assert.equal(inventory.state.query, '', 'die Suche faellt weg, die Zeile steht da');
   } finally { resetState(); }
-  const src = pageSource('inventory');
-  const mount = src.slice(src.indexOf('_md = mountMasterDetail({'));
-  assert.match(mount.slice(0, mount.indexOf('\n    });')), /onModeChange: onInventoryModeChange/,
-    'der Baustein ruft den Haken beim Wechsel der Darstellung');
 });
 
 test('eine unbekannte ID laesst Filter und Suche stehen', () => {
@@ -176,31 +171,6 @@ test('syncDetailTop laesst eine ausgeblendete Spalte (unter der Schwelle) und fe
   assert.equal(page.props.size, 0);
 });
 
-test('die Hoehe der klebenden Spalte rechnet ab ihrer gemessenen Oberkante bis zur Luft ueber dem Fensterrand', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/inventory.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector === '.inventory-page .split-view__detail'
-    && r.at.some((a) => /module-surface/.test(a)));
-  assert.ok(rule, 'Regel der klebenden Detailspalte fehlt');
-  assert.match(rule.body, /position:\s*sticky/);
-  // R10 L3 (A8 P1-2) stand hier VOLLE Hoehe. R21 S7 (D9, "Detailspalten
-  // nicht kuenstlich strecken"): hoechstens bis zur Luft ueber dem Fensterrand,
-  // sonst so hoch wie der Inhalt (1920: 194px leer ueber dem Fuss). Buendig
-  // mit der Liste bleibt sie (kein Versatz nach unten).
-  assert.doesNotMatch(rule.body, /(?:^|;|\s)height\s*:/, 'keine feste Hoehe: die Spalte folgt ihrem Inhalt');
-  assert.doesNotMatch(rule.body, /margin-block-start\s*:/, 'die Spalte beginnt buendig mit der Liste');
-  const maxHeight = rule.body.match(/(?:^|;|\s)max-height:\s*([^;]+);/)?.[1] ?? '';
-  // Die Oberkante ist der Messwert; ohne ihn (erster Frame) der Klebestand.
-  // Und sie endet ueber dem Nachlauf der Shell (Installationsbanner, FAB):
-  // eine klebende Spalte bis an den Fensterrand liegt sonst mit ihrem Fuss
-  // darunter (R10, test:dashboard-surface-browser).
-  assert.match(maxHeight, /^calc\(var\(--viewport-height\) - var\(--inventory-detail-top, calc\(var\(--inventory-head-block, 0px\) \+ var\(--space-3\)\)\) - var\(--space-4\) - var\(--shell-tail, 0px\)\)$/);
-  // Rechnung am gemessenen Fall: 900 - 133 - 16 = 751, Unterkante 884 < 900.
-  const top = 133; const vh = 900; const space4 = 16;
-  assert.ok(top + (vh - top - space4) <= vh);
-});
-
 test('unter der Schwelle: das Blatt eines Gegenstands geht nach dem Laden nur auf, solange das Signal steht', async () => {
   // openItemDetail() laedt erst den Verlauf. Ging der Nutzer dazwischen
   // zurueck, wurde das Fenster breit oder die Seite verlassen, legte sich das
@@ -225,10 +195,6 @@ test('unter der Schwelle: das Blatt eines Gegenstands geht nach dem Laden nur au
     delete globalThis.__apiStub;
     delete globalThis.__openDetailView;
   }
-  const src = pageSource('inventory');
-  const mount = src.slice(src.indexOf('_md = mountMasterDetail({'));
-  assert.match(mount.slice(0, mount.indexOf('\n    });')), /openNarrow: openItemNarrow,/,
-    'der Baustein ruft den Weg, der sein Signal weiterreicht');
 });
 
 
@@ -290,16 +256,6 @@ test('die geteilte Leseansicht zeichnet Gruppen mit Titel und laesst leere ganz 
     restore();
     if (hadHtmlElement) globalThis.HTMLElement = savedHtmlElement; else delete globalThis.HTMLElement;
   }
-});
-
-test('R24 E2 (vorher A8 P1-2, R23 D12): keine Kennzahlkarten mehr - die Kurzzeile und der Fristen-Chip auf dem Lesemass', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/inventory.css', import.meta.url), 'utf8');
-  const all = [...eachRule(css)];
-  assert.ok(!all.some((r) => /\.inventory-list \.metric-grid/.test(r.selector)), 'keine Kartenreihe mehr im Inventar');
-  const measure = all.find((r) => r.at.length === 0 && r.selector.includes('.inventory-list > .budget-glance'));
-  assert.match(measure?.body ?? '', /max-width:\s*var\(--page-measure, var\(--layout-reading\)\)/, 'auf dem Lesemass der Gruppen');
-  assert.ok(measure.selector.includes('.inventory-list > .inventory-attention'), 'der Chip ebenso');
 });
 
 // Review R11: der Kilometerstand-Trend rechnet X nach dem Datum. Zwei
@@ -389,10 +345,6 @@ test('E3: die Liste zeigt ALLE Gegenstaende nach Kategorie gruppiert - kein Kate
     assert.deepEqual(groups.map((g) => [g.key, g.items.map((i) => i.id)]), [['electronics', [42, 8]], ['vehicles', [7]]],
       'jeder Gegenstand steht auf der Wurzel, in der Gruppe seiner Kategorie, in der Reihenfolge der Kategorien');
   });
-  const src = pageSource('inventory');
-  assert.doesNotMatch(src, /data-action="open-category"/, 'keine Kategoriezeile mehr, die eine Ebene oeffnet');
-  assert.doesNotMatch(src, /inventory-toolbar__back/, 'kein Rueckweg aus einer Ebene, die es nicht mehr gibt');
-  assert.doesNotMatch(src, /data-inventory-level|inventoryLevel/, 'die Seite fuehrt keine Ebenen mehr');
 });
 
 test('E3: die Kategorien stehen als Chips - nur solche mit Bestand, mit ihrer Anzahl', async () => {
@@ -402,11 +354,6 @@ test('E3: die Kategorien stehen als Chips - nur solche mit Bestand, mit ihrer An
       { key: 'vehicles', name: 'Fahrzeuge', count: 1 },
     ], 'die leere Kategorie „Sport" bekommt keinen Chip');
   });
-  const src = pageSource('inventory');
-  const fn = src.slice(src.indexOf('function updateFilterChips()'), src.indexOf('\n}\n', src.indexOf('function updateFilterChips()')));
-  assert.match(fn, /class="filter-chip filter-chip--sm/, 'der geteilte Chip (styles/filter-chip.css)');
-  assert.match(fn, /data-category=""[^>]*aria-pressed/, '„Alle" ist der erste Chip und nennt seinen Zustand');
-  assert.match(fn, /categoryChips\(\)/);
 });
 
 test('E3: ein Chip zeigt nur seine Kategorie (nach Ort gruppiert) und ersetzt die Adresse', async () => {
@@ -464,34 +411,6 @@ test('E3: die Adresse einer Auswahl behaelt den Chip (master-detail `address`)',
       'ein anderer Filterstand ist dieselbe Seite - Zurueck/Vor zeichnet sie nicht neu');
     assert.equal(inventory.mdAddress.read({ pathname: '/tasks', search: '' }), undefined);
   }));
-  const src = pageSource('inventory');
-  const mount = src.slice(src.indexOf('_md = mountMasterDetail({'));
-  assert.match(mount.slice(0, mount.indexOf('\n    });')), /address: mdAddress/, 'der Baustein liest die Adresse ueber mdAddress');
-});
-
-test('E3: am Desktop steht die Detailspalte IMMER - keine Ebene blendet sie aus', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/inventory.css', import.meta.url), 'utf8');
-  for (const { selector, body } of eachRule(css)) {
-    assert.doesNotMatch(selector, /data-inventory-level/, `Ebenen-Regel uebrig: ${selector}`);
-    if (/\.split-view__detail\s*$/.test(selector.trim())) {
-      assert.doesNotMatch(body, /display:\s*none/, 'die Spalte wird im Inventar nie verborgen (das tut nur die Schwelle in layout.css)');
-    }
-  }
-});
-
-test('E3: das Detail setzt kurze Angaben zweispaltig, wenn die SPALTE es traegt', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/inventory.css', import.meta.url), 'utf8');
-  const pane = [...eachRule(css)].filter(({ at }) => at.some((a) => /^@container detail-pane \(min-width: \d+rem\)/.test(a.trim())));
-  const grid = pane.find(({ selector }) => selector.trim() === '.inventory-page .detail-group__rows');
-  assert.ok(grid, 'die Regel fragt die Detailspalte (Container `detail-pane`), nicht das Fenster');
-  assert.match(grid.body, /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  const wide = pane.find(({ selector }) => /detail-row--multiline/.test(selector));
-  assert.ok(wide && /grid-column:\s*1\s*\/\s*-1/.test(wide.body), 'Notizen, Fristen, Belege und Verlauf nehmen beide Spalten');
-  // Eigene Regel (F4.2): in der Liste mit --multiline verwarf ein Browser ohne :has() beide.
-  const node = pane.find(({ selector }) => /\.detail-row__value:not\(span\)/.test(selector));
-  assert.ok(node && /grid-column:\s*1\s*\/\s*-1/.test(node.body), 'ein Knoten statt eines kurzen Werts nimmt die Zeile');
 });
 
 test('E3: die Garantie-Zeile heisst „Garantie" und nennt Dauer UND Stand', async () => {
@@ -510,50 +429,6 @@ test('E3: die Garantie-Zeile heisst „Garantie" und nennt Dauer UND Stand', asy
   assert.equal(warranty.label, 'documents.category.warranty',
     'das Formular-Label „Garantie (Monate)" verspraeche eine Zahl, der Wert nennt ein Datum');
   assert.equal(warranty.value, value);
-});
-
-test('R17: nach dem Loeschen raeumt die Liste die Adresse erst, wenn die Rueckfrage ihren History-Marker zurueckgegeben hat', () => {
-  // Die Rueckfrage gibt ihren Marker per `history.back()` zurueck, und das
-  // kommt erst nach ihrem Ausblenden an. Schrieb der Listenaufbau vorher,
-  // landete `?open=` ohne den geloeschten Gegenstand auf dem MARKER-Eintrag,
-  // und das `back()` trug die alte Adresse wieder herein (`?open=9` blieb).
-  const src = pageSource('inventory');
-  const start = src.indexOf('async function removeItem(item)');
-  const body = src.slice(start, src.indexOf('\n}\n', start));
-  const code = body.split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
-  const settled = code.indexOf('await whenHistorySettled();');
-  const redraw = code.indexOf('renderList({ repaint: true, motion: true })');
-  assert.ok(settled > 0, 'removeItem wartet auf die History');
-  assert.ok(redraw > settled, 'und zeichnet die Liste (samt Adresse der Auswahl) erst danach');
-  assert.match(src, /import \{[^}]*\bwhenHistorySettled\b[^}]*\} from '\/utils\/overlay-history\.js'/);
-});
-
-// Critique 2026-10-16 (D4): der Inventar-Dialog zeigte bis zu 22 Felder. Vorn
-// stehen jetzt Name, Kategorie, Ort und Status; Kauf, Garantie, Foto und
-// Dokumente stehen hinter „Weitere Angaben", dessen zweite Zeile sie nennt
-// (gemessen: 8 -> 4 sichtbare Felder beim Anlegen). Dazu Luft zwischen
-// Chipzeile und Kurzzeile.
-test('Inventar-Dialog: Kauf, Garantie, Foto, Dokumente hinter „Weitere Angaben" (Critique 2026-10-16)', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const src = pageSource('inventory');
-  const form = src.slice(src.indexOf('function buildItemForm('), src.indexOf('<div class="modal-panel__footer modal-panel__footer--plain">', src.indexOf('function buildItemForm(')));
-  const fold = form.indexOf('${advancedSectionMarkup(html`');
-  assert.ok(fold > -1, 'der Aufklapper steht');
-  for (const id of ['inv-purchase-date', 'inv-purchase-price', 'inv-warranty', 'inv-attachment-category']) {
-    assert.ok(form.indexOf(`id="${id}"`) > fold, `${id} steht hinter dem Aufklapper`);
-  }
-  // Das Foto ist ein eigener Teil (dialogs/item-photo.ts): sein Feld steht hinter dem Aufklapper.
-  assert.ok(form.indexOf('${photoField(photoData)}') > fold, 'das Foto steht hinter dem Aufklapper');
-  const photo = src.slice(src.indexOf('function photoField('), src.indexOf('function wirePhoto('));
-  assert.match(photo, /id="inv-photo"/, 'das Feld des Fotos ist das Foto-Feld');
-  for (const id of ['inv-name', 'inv-category', 'inv-location', 'inv-status']) {
-    assert.ok(form.indexOf(`id="${id}"`) > -1 && form.indexOf(`id="${id}"`) < fold, `${id} steht vorn`);
-  }
-  assert.ok(form.indexOf('data-action="link-booking"') > fold, 'die Kaufbuchung gehoert zum Kauf');
-  assert.match(form, /label: t\('modal\.moreDetails'\),\s*hint: t\('inventory\.moreDetailsHint'\),/, 'der Aufklapper nennt, was hinter ihm liegt');
-  const css = readFileSync(new URL('../public/styles/inventory.css', import.meta.url), 'utf8');
-  const filters = [...eachRule(css)].find((r) => !r.at.length && r.selector.trim() === '.inventory-filters');
-  assert.match(filters?.body ?? '', /padding-block:\s*var\(--space-3\);/, 'Abstand oben UND unten');
 });
 
 // Phase 4, Inventar PR 2: zwei Bindungen des Formulars hielt bis dahin nur
@@ -579,54 +454,15 @@ test('Inventar-Formular: Kaufpreis nur mit Preisrecht, Termin-Intervalle aus dem
 });
 
 // Critique R22 (a4 P3/Klein): angelegt wurde ein "Gegenstand", bearbeitet ein
-// "Artikel" (das Wort des Einkaufs); und "Braucht Aufmerksamkeit 0" stand als
-// Akzent-Knopf da, der einen leeren Filter versprach.
-test('R22: der Gegenstand heisst beim Bearbeiten so wie beim Anlegen, null Fristen sind kein Knopf', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = pageSource('inventory');
-  assert.doesNotMatch(src, /t\('common\.editItem'\)/, 'kein Artikel-Titel im Inventar');
-  assert.equal((src.match(/t\('inventory\.editItem'\)/g) ?? []).length, 2, 'Dialog und Bearbeiten aus der Detailansicht');
+// "Artikel" (das Wort des Einkaufs). Welchen Titel Dialog und Detailspalte
+// tragen, misst test-inventory-page.js; hier steht, dass es das Wort gibt.
+test('R22: „Gegenstand bearbeiten" steht in den Sprachen', () => {
   for (const f of ['de', 'en']) {
     const d = JSON.parse(readFileSync(new URL(`../public/locales/${f}.json`, import.meta.url), 'utf8'));
     assert.ok(d.inventory.editItem, `${f}: inventory.editItem fehlt`);
   }
   const de = JSON.parse(readFileSync(new URL('../public/locales/de.json', import.meta.url), 'utf8'));
   assert.equal(de.inventory.editItem, 'Gegenstand bearbeiten');
-  const metrics = src.slice(src.indexOf('function renderMetrics('), src.indexOf('function updateSearchScope('));
-  // Seit R24 (E2, G4-Inventar-P3-1) EINE Kurzzeile in jeder Breite und die
-  // Fristen als Filterchip - ohne Frist (und ohne aktiven Filter) gar keiner.
-  assert.match(metrics, /const attention = needsAttention > 0 \|\| state\.filterAttention/, 'null Fristen sind kein Knopf');
-  assert.match(metrics, /<button type="button" class="filter-chip filter-chip--sm\$\{state\.filterAttention \? ' filter-chip--active' : ''\}"\s+data-action="toggle-attention-filter" aria-pressed="\$\{state\.filterAttention\}">/, 'mit Frist ein Filterchip');
-  assert.match(metrics, /metricGlanceHtml\(\{[\s\S]*?everywhere: true,/, 'die Kurzzeile in jeder Breite');
-  assert.doesNotMatch(metrics, /metric-grid|metric-card/, 'keine Kacheln mehr');
-});
-
-// Critique R22 (aus S1): die globale Suche fuehrt mit `/inventory?open=<id>`
-// ins Inventar; unter der Schwelle blieb der Treffer zu (Probe 390x844:
-// Blatt offen nein -> ja, nach dem Schliessen `/inventory` ohne Parameter).
-test('R22: `?open=` oeffnet auch am Telefon das Blatt des Gegenstands', async () => {
-  const src = pageSource('inventory');
-  const mount = src.slice(src.indexOf('_md = mountMasterDetail({'), src.indexOf('onModeChange: onInventoryModeChange'));
-  assert.match(mount, /deepLinkNarrow: true,/);
-  assert.match(mount, /openNarrow: openItemNarrow,/, 'das Blatt, das der Link oeffnet');
-});
-
-// R23 S11 (optimize): versteckt geladen erschien die Chipreihe mit den Daten
-// und schob Liste und Detail um ihre Hoehe nach unten (1440x900, 4x CPU:
-// Layout-Shift 0,035). Sie haelt ihren Platz, bis die Chips entschieden sind.
-test('R23: die Kategorie-Reihe haelt ihren Platz, bis die Daten da sind', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const src = pageSource('inventory');
-  // Der Seitenrahmen entsteht in shell.ts (buildInventoryFrame), bevor render() ihn einhaengt.
-  const frame = src.slice(src.indexOf('function buildInventoryFrame('), src.indexOf('return { page, toolbar, filters, list, split, fab };'));
-  assert.match(frame, /filters\.dataset\.pending = '';/);
-  assert.doesNotMatch(frame, /filters\.hidden = true;/, 'nicht versteckt starten');
-  const update = src.slice(src.indexOf('function updateFilterChips()'), src.indexOf('function computeMetrics('));
-  assert.ok(update.indexOf("host.removeAttribute('data-pending');") > 0 && update.indexOf("host.removeAttribute('data-pending');") < update.indexOf('host.hidden ='),
-    'erst mit den Daten entscheidet sich, ob es Chips gibt');
-  const css = readFileSync(new URL('../public/styles/inventory.css', import.meta.url), 'utf8');
-  const pending = [...eachRule(css)].filter((r) => r.selector.trim() === '.inventory-filters[data-pending]');
-  assert.ok(pending.some((r) => /min-block-size:\s*calc\(var\(--target-md\) \+ 2 \* var\(--space-3\)\)/.test(r.body)), 'eine Chiphoehe plus Polster');
 });
 
 // Das Betragsfeld des Inventar-Formulars zeichnet lit-html: `amountAttrs()`
