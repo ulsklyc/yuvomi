@@ -118,3 +118,99 @@ test('Griff: ein Halten am Griff der Handordnung oeffnet keine Personenauswahl, 
     assert.equal(await holdAndRelease(card, grip), false, 'am Griff beginnt das Umsortieren, kein Long-Press');
   });
 });
+
+test('Sammelaktionen: nur im Auswahlmodus und mit Schreibrecht, ueber den Baustein Liste + Detail (D5, R19)', async () => {
+  for (const access of /** @type {const} */ (['write', 'read'])) {
+    await withTasks({ access, tasks: [taskRow(), taskRow({ id: 8, title: 'Fenster' })] }, async (page) => {
+      assert.equal(page.container.querySelector('#bulk-actions-bar'), null, 'keine eigene Sammelaktionsleiste ueber der Liste');
+      /** @type {unknown[]} */
+      const specs = [];
+      page.tasks.useTaskMd(/** @type {any} */ ({ setBulk: (/** @type {unknown} */ spec) => { specs.push(spec); }, isSplit: () => true, select() {}, destroy() {} }));
+      try {
+        page.state.bulkSelectMode = false;
+        page.tasks.updateBulkActionsBar(/** @type {any} */ (page.container));
+        assert.equal(specs.at(-1), null, `${access}: ausserhalb des Auswahlmodus steht keine Auswahl`);
+        page.state.bulkSelectMode = true;
+        page.state.selectedTaskIds.clear();
+        page.tasks.updateBulkActionsBar(/** @type {any} */ (page.container));
+        if (access === 'read') {
+          assert.equal(specs.at(-1), null, 'Nur-lesen: auch im Auswahlmodus keine Auswahl');
+          return;
+        }
+        const leer = /** @type {any} */ (specs.at(-1));
+        assert.equal(leer.label, 'tasks.bulkSelectedCount{"count":0}');
+        assert.deepEqual(leer.actions.map((/** @type {any} */ a) => a.label), ['tasks.bulkFinish'], 'ohne Auswahl nur Beenden');
+        page.state.selectedTaskIds.add(7);
+        page.tasks.updateBulkActionsBar(/** @type {any} */ (page.container));
+        const eine = /** @type {any} */ (specs.at(-1));
+        assert.equal(eine.label, 'tasks.bulkSelectedCount{"count":1}');
+        assert.deepEqual(eine.actions.map((/** @type {any} */ a) => a.label),
+          ['tasks.bulkMarkDone', 'tasks.bulkArchive', 'tasks.bulkDelete', 'tasks.bulkFinish'], 'mit Auswahl die Aktionen am Gegenstand');
+      } finally {
+        page.state.bulkSelectMode = false;
+        page.state.selectedTaskIds.clear();
+        page.tasks.useTaskMd(null);
+      }
+    });
+  }
+});
+
+test('Filter-Achsen halten Listen: Anfang, Abfrage je Wert, Zuruecksetzen (#671, R16)', async () => {
+  await withTasks({}, async (page) => {
+    const standard = { status: ['open'], priority: [], assigned_to: [], category: [], tags: [], creator: null };
+    assert.deepEqual(page.state.filters, standard, 'die Seite beginnt mit dem Standard: je Achse eine Liste');
+    assert.ok(page.asked.includes('/tasks?status=open'), 'und fragt mit genau diesem Standard');
+    Object.assign(page.state.filters, { status: ['open', 'in_progress'], priority: ['high', 'urgent'], assigned_to: [1, 2], category: ['household', 'garden'] });
+    const query = new URLSearchParams(page.tasks.taskQuery().slice(1));
+    for (const [axis, values] of [['status', ['open', 'in_progress']], ['priority', ['high', 'urgent']], ['assigned_to', ['1', '2']], ['category', ['household', 'garden']]]) {
+      assert.deepEqual(query.getAll(/** @type {string} */ (axis)), values, `${axis}: jeder Wert als eigener Parameter`);
+    }
+    await page.tasks.resetTaskFilters(/** @type {any} */ (page.container));
+    assert.deepEqual(page.state.filters, standard, '"Alle Filter loeschen" hinterlaesst Listen, keine leeren Strings');
+  });
+});
+
+/**
+ * Tippt eine Zeilenaktion der Karte 7 an, wie ihr Menue sie anbietet (das
+ * Menue legt seine Eintraege erst beim Oeffnen ins Dokument), und gibt die
+ * Leseansicht zurueck, die daraufhin aufgeht, samt ihren Knoten im Dokument.
+ * @param {Awaited<ReturnType<typeof import('./tasks-harness.js').renderTasks>>} page
+ * @param {string} action
+ */
+async function openFromRow(page, action) {
+  /** @type {any[]} */
+  const views = [];
+  let prompted = 0;
+  const g = /** @type {any} */ (globalThis);
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  g.__promptModal = () => { prompted += 1; return null; };
+  try {
+    one(page.container, '.task-card').insertAdjacentHTML('beforeend', `<button type="button" data-action="${action}" data-parent="7" data-id="7"></button>`);
+    one(page.container, `.task-card [data-action="${action}"]`).click();
+    await page.quiet();
+  } finally {
+    delete g.__openDetailView;
+    delete g.__promptModal;
+  }
+  assert.equal(views.length, 1, 'die Leseansicht geht auf');
+  const host = page.doc.createElement('div');
+  page.doc.body.appendChild(host);
+  for (const section of views[0].sections) if (section?.node?.tagName) host.appendChild(section.node);
+  await new Promise((resolve) => { setTimeout(resolve, 120); });
+  return { host, prompted };
+}
+
+test('Teilaufgabe aus der Liste: kein Dialog, die Leseansicht oeffnet mit offener Eingabezeile (A3 P1-1)', async () => {
+  await withTasks({ width: 500, answers: { '/tasks/7': { data: taskRow() } } }, async (page) => {
+    const { host, prompted } = await openFromRow(page, 'add-subtask');
+    assert.equal(prompted, 0, 'kein promptModal nach dem Titel');
+    const form = one(host, 'form.detail-subtask-compose');
+    assert.equal(form.hasAttribute('hidden'), false, 'die Eingabezeile steht offen');
+    assert.equal(one(host, '.detail-subtask--add').hasAttribute('hidden'), true, 'und ersetzt den Knopf');
+  });
+  // Gegenprobe: dieselbe Ansicht aus "Ansehen" haelt die Zeile zu.
+  await withTasks({ width: 500, answers: { '/tasks/7': { data: taskRow() } } }, async (page) => {
+    const { host } = await openFromRow(page, 'open-task');
+    assert.equal(one(host, 'form.detail-subtask-compose').hasAttribute('hidden'), true, 'ohne den Weg ueber die Zeile bleibt sie zu');
+  });
+});
