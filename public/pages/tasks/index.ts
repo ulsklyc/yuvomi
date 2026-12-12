@@ -109,6 +109,14 @@ async function ensureAwayMeta(user: any) {
       state.defaultPoints = Number(meta.default_points) || state.defaultPoints;
     } catch { /* Ansicht steht auch ohne - nur weniger aufgeloest, siehe die Aufrufer. */ }
   }
+  // Ersteller-Einstellung IMMER frisch (Codex-Review zu #2451): dieser Pfad
+  // laeuft nie durch `render()`, also blieb `state.showCreator` sonst bei
+  // ihrem Anfangswert `false`, oder bei einem veralteten Stand nach dem
+  // Umschalten der Einstellung, bis die Aufgabenseite selbst besucht wurde.
+  try {
+    const { data: prefs } = await api.get('/preferences');
+    state.showCreator = prefs?.tasks_show_creator === true;
+  } catch { /* alter Stand bleibt - besser das als gar keiner. */ }
   if (user) {
     state.currentUserId = user.id ?? null;
     state.isAdmin       = user.role === 'admin';
