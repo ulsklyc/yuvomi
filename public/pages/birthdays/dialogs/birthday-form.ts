@@ -167,7 +167,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         renderPreview();
         // Der Knopf verschwindet unter dem Fokus - der Fokus geht an "Bild
         // waehlen" daneben, nicht an BODY.
-        photoEdit?.focus();
+        preview?.focus();
       });
 
       const birthDateField = wireBirthDateField(panel, 'bd-birth-date');

@@ -2910,7 +2910,8 @@ test('Bild entfernen: der Fokus geht an "Bild waehlen", nicht an BODY', async ()
     bedienen: /** @type {any} */ (/** @param {Record<string, any>} el */ async (el) => {
       el['#birthday-preview'].focus = () => { fokus = '#birthday-preview'; };
       el['#bd-remove-photo'].focus = () => { fokus = '#bd-remove-photo'; };
-      await el['#bd-remove-photo'].feuern('click');
+      // Die Vorschau zeichnet mit lit-html (draw): dafuer gilt dessen Dokument.
+      await mitLitDokument(() => el['#bd-remove-photo'].feuern('click'));
       assert.equal(el['#bd-remove-photo'].hidden, true, 'ohne Bild verschwindet der Knopf');
     }),
   });
