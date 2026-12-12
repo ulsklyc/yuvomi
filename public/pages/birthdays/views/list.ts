@@ -7,7 +7,8 @@ import { stagger } from '/utils/ux.js';
 import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
 import { t, formatMonthYear } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { readRowHintHtml } from '/utils/read-row.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
@@ -22,11 +23,8 @@ export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
   const isToday = chip.mod === 'today';
   const hasNameDay = birthday.next_name_day && Number.isInteger(birthday.name_day_days_until);
   const nameDayMeta = hasNameDay
-    ? `<span class="birthday-item__name-day">`
-      + `${esc(countdownLabel(birthday.name_day_days_until))} · `
-      + `${esc(dateText(birthday.next_name_day, { weekday: true }))} · ${esc(t('birthdays.celebratesNameDay'))}`
-      + '</span>'
-    : '';
+    ? html`<span class="birthday-item__name-day">${countdownLabel(birthday.name_day_days_until)} · ${dateText(birthday.next_name_day, { weekday: true })} · ${t('birthdays.celebratesNameDay')}</span>`
+    : nothing;
   // Wischbedienung (Redesign Runde 4, C-2): auf Touch tragen die beiden
   // Richtungen, was bis dahin zwei Icon-Knoepfe in jeder Zeile trugen - in
   // einer Grouped-Liste die lauteste Stelle des Bildschirms. Auf
@@ -55,19 +53,21 @@ export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
   // bringt Knopf-Reset und Zielgroesse mit. Deshalb ist die Metazeile ein
   // `span` - in einem `button` steht nur Phrasing-Inhalt.
   const ro = readOnly();
-  const hauptspalte = `
-        <strong class="list-row__name birthday-item__name">
-          ${esc(birthday.name)}${isToday ? CAKE_SVG : ''}
-        </strong>
-        <span class="list-row__meta birthday-item__meta${hasNameDay ? ' birthday-item__meta--with-name-day' : ''}">
-          <span class="birthday-chip birthday-chip--${chip.mod}">${esc(chip.label)}</span>
-          <span class="birthday-item__when">${esc(ageMeta(birthday))}</span>
-          ${nameDayMeta}
-          ${birthday.notes ? `<span class="birthday-item__notes">${esc(birthday.notes)}</span>` : ''}
-        </span>`;
-  return `
-    <div class="swipe-row${ro ? ' swipe-row--static' : ''}" data-swipe-id="${birthday.id}">
-      ${ro ? '' : `
+  // EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.js): der
+  // Tipp auf die Zeile oeffnet den Editor schon, Stift und Papierkorb
+  // standen trotzdem in jeder Zeile. Beide sind jetzt Eintraege mit
+  // Wort; Wischen bleibt der Zusatzweg.
+  const menu = ro ? '' : rowMenuHtml({
+    id: `birthday-menu-${birthday.id}`,
+    label: t('common.moreActionsNamed', { name: birthday.name }),
+    items: [
+      { action: 'edit', id: birthday.id, icon: 'pencil', label: t('common.edit') },
+      { action: 'delete', id: birthday.id, icon: 'trash-2', label: t('common.delete'), danger: true },
+    ],
+  });
+  return html`
+    <div class="swipe-row${ro ? ' swipe-row--static' : ''}" data-swipe-id=${birthday.id}>
+      ${ro ? nothing : html`
       <div class="swipe-reveal swipe-reveal--edit swipe-reveal--leading" aria-hidden="true">
         <i data-lucide="pencil" class="icon-md"></i>
         <span>${t('common.edit')}</span>
@@ -76,23 +76,21 @@ export function birthdayItemHtml(birthday: Birthday, { next = false } = {}) {
         <i data-lucide="trash-2" class="icon-md"></i>
         <span>${t('common.delete')}</span>
       </div>`}
-    <article class="list-row birthday-item ${isToday ? 'birthday-item--today' : ''}${next && !isToday ? ' birthday-item--next' : ''}" data-id="${birthday.id}" data-md-id="${birthday.id}">
+    <article class="list-row birthday-item ${isToday ? 'birthday-item--today' : ''}${next && !isToday ? ' birthday-item--next' : ''}" data-id=${birthday.id} data-md-id=${birthday.id}>
       <div class="birthday-item__media">${photoAvatar(birthday)}</div>
-      <button type="button" class="list-row__main list-row__main--interactive" data-open="${birthday.id}" data-md-focus>${hauptspalte}${ro ? readRowHintHtml() : ''}</button>
-      ${ro ? '' : `
+      <button type="button" class="list-row__main list-row__main--interactive" data-open=${birthday.id} data-md-focus>
+        <strong class="list-row__name birthday-item__name">
+          ${birthday.name}${isToday ? CAKE_SVG : nothing}
+        </strong>
+        <span class="list-row__meta birthday-item__meta${hasNameDay ? ' birthday-item__meta--with-name-day' : ''}">
+          <span class="birthday-chip birthday-chip--${chip.mod}">${chip.label}</span>
+          <span class="birthday-item__when">${ageMeta(birthday)}</span>
+          ${nameDayMeta}
+          ${birthday.notes ? html`<span class="birthday-item__notes">${birthday.notes}</span>` : nothing}
+        </span>${ro ? foreign(readRowHintHtml()) : nothing}</button>
+      ${ro ? nothing : html`
       <div class="row-actions birthday-item__actions">
-${/* EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.js): der
-             Tipp auf die Zeile oeffnet den Editor schon, Stift und Papierkorb
-             standen trotzdem in jeder Zeile. Beide sind jetzt Eintraege mit
-             Wort; Wischen bleibt der Zusatzweg. */ ''}
-        ${rowMenuHtml({
-          id: `birthday-menu-${birthday.id}`,
-          label: t('common.moreActionsNamed', { name: birthday.name }),
-          items: [
-            { action: 'edit', id: birthday.id, icon: 'pencil', label: t('common.edit') },
-            { action: 'delete', id: birthday.id, icon: 'trash-2', label: t('common.delete'), danger: true },
-          ],
-        })}
+        ${foreign(menu)}
       </div>`}
     </article>
     </div>`;
@@ -113,20 +111,19 @@ ${/* EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.js): der
  * zwei Geburtstage auf einen Monat kommen; darunter ist die Liste eine Folge
  * nach Naehe, und der naechste fuehrt weiter im Modulton.
  * @param {Array} list nach Naehe sortiert (sortByProximity)
- * @returns {string}
  */
 export function birthdayListHtml(list: Birthday[]) {
   const months = new Set(list.map((b) => String(b.next_birthday ?? '').slice(0, 7)).filter(Boolean));
   const grouped = list.length >= 2 * months.size;
   let month = '';
-  return list.map((birthday, i) => {
+  return html`${list.map((birthday, i) => {
     const key = String(birthday.next_birthday ?? '').slice(0, 7);
     const head = grouped && key && key !== month
-      ? `<h2 class="list-group__title birthdays-month">${esc(formatMonthYear(key.slice(0, 4), key.slice(5, 7)))}</h2>`
-      : '';
+      ? html`<h2 class="list-group__title birthdays-month">${formatMonthYear(key.slice(0, 4), key.slice(5, 7))}</h2>`
+      : nothing;
     if (key) month = key;
-    return head + birthdayItemHtml(birthday, { next: i === 0 });
-  }).join('');
+    return html`${head}${birthdayItemHtml(birthday, { next: i === 0 })}`;
+  })}`;
 }
 
 export function emptyStateHtml() {
@@ -136,20 +133,20 @@ export function emptyStateHtml() {
   // Der EINE Leerzustand einer leeren Suche (R19) - hier stand nur der Satz
   // „Keine Ergebnisse gefunden." ohne Begriff und ohne Ausweg.
   if (state.query.trim()) {
-    return searchEmptyHTML({ query: state.query, resetAttrs: { id: 'birthdays-reset-search' } });
+    return html`${foreign(searchEmptyHTML({ query: state.query, resetAttrs: { id: 'birthdays-reset-search' } }))}`;
   }
   // Bei `calendar: read` gehen mit dem CTA auch Beschreibung und Hinweis
   // (#1348): „Füge einen Geburtstag hinzu" und „Trage Geburtstage ein" laden
   // zu einer Handlung ein, die es hier nicht gibt. Der Titel bleibt als
   // Auskunft ueber den Zustand (Regel fuer alle Pakete aus #1265).
   const ro = readOnly();
-  return sharedEmptyStateHTML({
+  return html`${foreign(sharedEmptyStateHTML({
     icon: 'cake',
     title: t('birthdays.emptyTitle'),
     description: ro ? '' : t('birthdays.emptyDescription'),
     hint: ro ? '' : t('emptyHint.birthdays'),
     action: ro ? null : { label: t('birthdays.addButton'), attrs: { id: 'birthdays-empty-cta' } },
-  });
+  }))}`;
 }
 
 /**
@@ -175,15 +172,13 @@ export function renderList({ repaint = false, motion = false } = {}) {
 function drawList(host: Element, { repaint = false } = {}) {
   if (state.loading) {
     host.setAttribute('aria-busy', 'true');
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', renderSkeletonList({ rows: 6, lines: 2 }));
+    draw(host, html`${foreign(renderSkeletonList({ rows: 6, lines: 2 }))}`);
     return;
   }
   host.removeAttribute('aria-busy');
   const list = filteredBirthdays();
   if (!list.length) {
-    host.replaceChildren();
-    host.insertAdjacentHTML('beforeend', emptyStateHtml());
+    draw(host, emptyStateHtml());
     host.querySelector('#birthdays-empty-cta')?.addEventListener('click', () => birthdaysHooks.openBirthdayModal({ mode: 'create' }));
     host.querySelector('#birthdays-reset-search')?.addEventListener('click', () => {
       state.query = '';
@@ -196,8 +191,7 @@ function drawList(host: Element, { repaint = false } = {}) {
     return;
   }
 
-  host.replaceChildren();
-  host.insertAdjacentHTML('beforeend', birthdayListHtml(list));
+  draw(host, birthdayListHtml(list));
 
   if (window.lucide) window.lucide.createIcons({ el: host });
   // Der Nudge-Hinweis gehoert zur GESTE und steht deshalb in deren Verdrahtung:

@@ -5,7 +5,9 @@
 import type { BirthdayAgeFields, BirthdayAvatarFields, BirthdayCountdownFields } from './types.ts';
 import { t } from '/i18n.js';
 import { dateText, daysFromTodayText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { draw, imageSource } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { initials } from '/utils/initials.js';
 import { isNavModuleReadOnly } from '/permissions.js';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
@@ -30,9 +32,14 @@ export function readOnly() {
   return isNavModuleReadOnly('birthdays');
 }
 
+/** The body of a dialog drawn by lit-html (`openModal({ mount })`). */
+export function dialogBody(markup: Markup) {
+  return (body: HTMLElement) => draw(body, markup);
+}
+
 // Inline-SVG (Lucide-Stil) – das self-hostete Icon-Subset lässt sich nicht
 // grep-verifizieren, darum die Torte als eingebettetes SVG für den „Heute"-Höhepunkt.
-export const CAKE_SVG = `<svg class="birthday-cake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/><path d="M7 4h.01M12 4h.01M17 4h.01"/></svg>`;
+export const CAKE_SVG = html`<svg class="birthday-cake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3M12 8v3M17 8v3"/><path d="M7 4h.01M12 4h.01M17 4h.01"/></svg>`;
 
 
 // Datum + Alter in einer Zeile: „12.08.2026 · wird 30". Der Countdown lebt
@@ -90,16 +97,16 @@ export function countdownChip(birthday: BirthdayCountdownFields) {
  */
 export function photoAvatar(birthday: BirthdayAvatarFields, extraClass = '') {
   if (birthday.photo_data) {
-    return `<img class="birthday-avatar ${extraClass}" src="${birthday.photo_data}" alt="${esc(birthday.name)}">`;
+    return html`<img class="birthday-avatar ${extraClass}" ${imageSource(birthday.photo_data)} alt=${birthday.name}>`;
   }
   if (birthday.family_user_id && birthday.family_avatar_data) {
-    return `<img class="birthday-avatar ${extraClass}" src="${esc(birthday.family_avatar_data)}" alt="${esc(birthday.name)}">`;
+    return html`<img class="birthday-avatar ${extraClass}" ${imageSource(birthday.family_avatar_data)} alt=${birthday.name}>`;
   }
   if (birthday.family_user_id) {
     const color = birthday.family_avatar_color || AVATAR_FALLBACK_COLOR;
     const name = birthday.family_display_name || birthday.name;
-    return `<span class="birthday-avatar birthday-avatar--fallback ${extraClass}"
-      style="background-color:${esc(color)};color:${getReadableTextColor(color)}">${esc(initials(name, '?'))}</span>`;
+    return html`<span class="birthday-avatar birthday-avatar--fallback ${extraClass}"
+      style="background-color:${color};color:${getReadableTextColor(color)}">${initials(name, '?')}</span>`;
   }
-  return `<span class="birthday-avatar birthday-avatar--fallback ${extraClass}">${esc(initials(birthday.name, '?'))}</span>`;
+  return html`<span class="birthday-avatar birthday-avatar--fallback ${extraClass}">${initials(birthday.name, '?')}</span>`;
 }

@@ -4,7 +4,8 @@
 
 import type { BirthdayReminderFields, ReminderFields } from './types.ts';
 import { t, formatUnit } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { fieldDefault } from '/utils/lit-draw.ts';
 
 // Die Werte sind Minuten vor 12:00 am Geburtstag, so wie `getOffsetMinutes()`
 // in server/services/birthdays.js sie liest. '' ist „Keine": der Server legt
@@ -135,28 +136,28 @@ export function renderBirthdayReminderSection(birthday: BirthdayReminderFields |
   const currentOffset = birthday ? storedReminderOffset(birthday) : '1440';
   const customAmount = birthday?.reminder_custom_amount || 1;
   const customUnit = birthday?.reminder_custom_unit || 'days';
-  return `
+  return html`
     <div class="reminder-section">
       <div class="form-group">
         <label class="form-label" for="bd-reminder-offset">${t('reminders.offsetLabel')}</label>
         <select class="form-input birthday-modal__select" id="bd-reminder-offset">
           ${birthdayReminderOptions(birthday).map((o) =>
-            `<option value="${esc(o.value)}" ${currentOffset === o.value ? 'selected' : ''}>${esc(o.label)}</option>`
-          ).join('')}
+            html`<option value=${o.value} ?selected=${currentOffset === o.value}>${o.label}</option>`
+          )}
         </select>
       </div>
-      <div class="modal-grid modal-grid--2 reminder-custom" id="bd-reminder-custom" ${currentOffset === 'custom' ? '' : 'hidden'}>
+      <div class="modal-grid modal-grid--2 reminder-custom" id="bd-reminder-custom" ?hidden=${currentOffset !== 'custom'}>
         <div class="form-group">
           <label class="form-label" for="bd-reminder-custom-amount">${t('reminders.customAmountLabel')}</label>
-          <input class="form-input" type="number" id="bd-reminder-custom-amount" min="1" max="${REMINDER_AMOUNT_MAX}" step="1" value="${customAmount}">
+          <input class="form-input" type="number" id="bd-reminder-custom-amount" min="1" max=${REMINDER_AMOUNT_MAX} step="1" ${fieldDefault(String(customAmount))}>
         </div>
         <div class="form-group">
           <label class="form-label" for="bd-reminder-custom-unit">${t('reminders.customUnitLabel')}</label>
           <select class="form-input" id="bd-reminder-custom-unit">
-            <option value="minutes" ${customUnit === 'minutes' ? 'selected' : ''}>${t('reminders.customMinutes')}</option>
-            <option value="hours" ${customUnit === 'hours' ? 'selected' : ''}>${t('reminders.customHours')}</option>
-            <option value="days" ${customUnit === 'days' ? 'selected' : ''}>${t('reminders.customDays')}</option>
-            <option value="weeks" ${customUnit === 'weeks' ? 'selected' : ''}>${t('reminders.customWeeks')}</option>
+            <option value="minutes" ?selected=${customUnit === 'minutes'}>${t('reminders.customMinutes')}</option>
+            <option value="hours" ?selected=${customUnit === 'hours'}>${t('reminders.customHours')}</option>
+            <option value="days" ?selected=${customUnit === 'days'}>${t('reminders.customDays')}</option>
+            <option value="weeks" ?selected=${customUnit === 'weeks'}>${t('reminders.customWeeks')}</option>
           </select>
         </div>
       </div>

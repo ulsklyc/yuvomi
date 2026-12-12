@@ -3,7 +3,8 @@
  */
 
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
+import { imageSource } from '/utils/lit-draw.ts';
 import { initials } from '/utils/initials.js';
 
 // Ohne Bild und ohne Namen stand hier das "?" aus initials() - es las sich
@@ -32,7 +33,7 @@ export function birthdayAdvancedTopics(withContact: boolean) {
 }
 
 export function birthdayPreviewHtml(name: string | null | undefined, photoData: string | null | undefined) {
-  if (photoData) return `<img class="birthday-preview__image" src="${photoData}" alt="${esc(name || '')}">`;
-  if (!String(name || '').trim()) return '<i data-lucide="camera" class="birthday-preview__glyph" aria-hidden="true"></i>';
-  return `<span class="birthday-preview__fallback">${esc(initials(name, '?'))}</span>`;
+  if (photoData) return html`<img class="birthday-preview__image" ${imageSource(photoData)} alt=${name || ''}>`;
+  if (!String(name || '').trim()) return html`<i data-lucide="camera" class="birthday-preview__glyph" aria-hidden="true"></i>`;
+  return html`<span class="birthday-preview__fallback">${initials(name, '?')}</span>`;
 }

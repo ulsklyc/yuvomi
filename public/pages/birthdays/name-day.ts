@@ -3,7 +3,7 @@
  */
 
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
 import type { Birthday } from './types.ts';
 
 export function daysInNameDayMonth(month: string | number | null | undefined) {
@@ -31,12 +31,11 @@ export function normalizeNameDaySelection(month: string | null | undefined, day:
 
 function nameDayDayOptions(month: string, selectedDay = '') {
   const count = daysInNameDayMonth(month);
-  const options = [`<option value="">${esc(t('birthdays.nameDayDayPlaceholder'))}</option>`];
-  for (let day = 1; day <= count; day++) {
-    const value = String(day).padStart(2, '0');
-    options.push(`<option value="${value}"${value === selectedDay ? ' selected' : ''}>${day}</option>`);
-  }
-  return options.join('');
+  const days = Array.from({ length: count }, (_, index) => {
+    const value = String(index + 1).padStart(2, '0');
+    return html`<option value=${value} ?selected=${value === selectedDay}>${index + 1}</option>`;
+  });
+  return html`<option value="">${t('birthdays.nameDayDayPlaceholder')}</option>${days}`;
 }
 
 export function renderNameDayField(birthday: Pick<Birthday, 'name_day'> | null = null) {
@@ -45,20 +44,20 @@ export function renderNameDayField(birthday: Pick<Birthday, 'name_day'> | null =
   const months = Array.from({ length: 12 }, (_, index) => {
     const value = String(index + 1).padStart(2, '0');
     const label = monthFormatter.format(new Date(Date.UTC(2000, index, 1)));
-    return `<option value="${value}"${value === selectedMonth ? ' selected' : ''}>${esc(label)}</option>`;
-  }).join('');
-  return `
+    return html`<option value=${value} ?selected=${value === selectedMonth}>${label}</option>`;
+  });
+  return html`
     <div class="form-group birthday-name-day">
       <span class="form-label" id="bd-name-day-label">${t('birthdays.nameDayLabel')}</span>
       <div class="birthday-name-day__controls" role="group" aria-labelledby="bd-name-day-label">
-        <select class="form-input birthday-modal__select" id="bd-name-day-month" aria-label="${t('birthdays.nameDayMonthLabel')}">
+        <select class="form-input birthday-modal__select" id="bd-name-day-month" aria-label=${t('birthdays.nameDayMonthLabel')}>
           <option value="">${t('birthdays.nameDayMonthPlaceholder')}</option>
           ${months}
         </select>
-        <select class="form-input birthday-modal__select" id="bd-name-day-day" aria-label="${t('birthdays.nameDayDayLabel')}"${selectedMonth ? '' : ' disabled'}>
+        <select class="form-input birthday-modal__select" id="bd-name-day-day" aria-label=${t('birthdays.nameDayDayLabel')} ?disabled=${!selectedMonth}>
           ${nameDayDayOptions(selectedMonth, selectedDay)}
         </select>
-        <button class="btn btn--secondary birthday-name-day__clear" type="button" id="bd-name-day-clear" aria-label="${t('birthdays.nameDayClear')}" title="${t('birthdays.nameDayClear')}">
+        <button class="btn btn--secondary birthday-name-day__clear" type="button" id="bd-name-day-clear" aria-label=${t('birthdays.nameDayClear')} title=${t('birthdays.nameDayClear')}>
           <i data-lucide="x" aria-hidden="true"></i><span>${t('birthdays.nameDayClear')}</span>
         </button>
       </div>

@@ -1,4 +1,17 @@
 import test from 'node:test';
+import { markupOf, litDocument } from './lit-markup.js';
+
+/**
+ * Der Kopf zeichnet sein Bild mit lit-html (draw): dafuer gilt dessen Dokument, nicht test/mini-dom.js.
+ * @template T
+ * @param {() => T} fn
+ * @returns {T}
+ */
+function withLitDocument(fn) {
+  const own = globalThis.document;
+  globalThis.document = /** @type {Document} */ (/** @type {unknown} */ (litDocument));
+  try { return fn(); } finally { globalThis.document = own; }
+}
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -11,7 +24,7 @@ const { localizeBirthdayEvent } = await import('../public/utils/birthday-event.j
 
 test('person detail preselects the stored name-day month and day', () => {
   assert.equal(typeof birthdays.renderNameDayField, 'function');
-  const html = birthdays.renderNameDayField({ name_day: '05-24' });
+  const html = markupOf(birthdays.renderNameDayField({ name_day: '05-24' }));
   assert.match(html, /id="bd-name-day-month"/);
   assert.match(html, /id="bd-name-day-day"/);
   assert.match(html, /value="05" selected/);
@@ -53,7 +66,7 @@ test('badge counts nearby birthdays and name days as separate occurrences', () =
 
 test('person list renders the name-day countdown, date and label after the birthday', () => {
   assert.equal(typeof birthdays.birthdayItemHtml, 'function');
-  const html = birthdays.birthdayItemHtml({
+  const html = markupOf(birthdays.birthdayItemHtml({
     id: 7,
     name: 'Jiří Pech',
     birth_date: '1989-12-18',
@@ -63,7 +76,7 @@ test('person list renders the name-day countdown, date and label after the birth
     name_day: '04-24',
     next_name_day: '2027-04-24',
     name_day_days_until: 235,
-  });
+  }));
 
   assert.match(html, /birthday-item__meta--with-name-day/);
   // Seit R23 (D11) der Abstand aus utils/date-format.js: Intl.RelativeTimeFormat
@@ -109,10 +122,10 @@ test('calendar renders the generated name-day icon as a balloon', () => {
 
 // Critique 2026-09-26: der Namenstag las "in 0 Tagen" und "in 1 Tagen" - die
 // Heute/Morgen-Weiche stand nur im Geburtstags-Chip.
-const nameDayRow = (days) => birthdays.birthdayItemHtml({
+const nameDayRow = (days) => markupOf(birthdays.birthdayItemHtml({
   id: 8, name: 'Jana Nováková', birth_date: '1990-01-10', next_birthday: '2027-01-10', next_age: 37,
   days_until: 106, name_day: '09-26', next_name_day: '2026-09-26', name_day_days_until: days,
-});
+}));
 const nameDayText = (html) => html.match(/<span class="birthday-item__name-day">([^<]*)</)?.[1] ?? '';
 
 test('name-day countdown says today and tomorrow instead of "in 0/1 days"', () => {
@@ -122,9 +135,9 @@ test('name-day countdown says today and tomorrow instead of "in 0/1 days"', () =
 });
 
 test('R23/D11: der Abstand spricht wie die Uebersicht ("in 10 Tagen"), kein eigener Schluessel mehr', () => {
-  const html = birthdays.birthdayItemHtml({
+  const html = markupOf(birthdays.birthdayItemHtml({
     id: 9, name: 'Tom', birth_date: '1990-10-06', next_birthday: '2026-10-06', next_age: 36, days_until: 10,
-  });
+  }));
   assert.match(html, /in 10 Tagen/);
   assert.doesNotMatch(html + nameDayRow(5), /birthdays\.inDays/);
   const localeDir = new URL('../public/locales/', import.meta.url);
@@ -138,8 +151,10 @@ test('R23/D11: der Abstand spricht wie die Uebersicht ("in 10 Tagen"), kein eige
 // "Bild entfernen"-Knopf fuer ein Bild, das es nicht gibt, und ein "?" als
 // Platzhalter, das wie eine Hilfe aussah.
 test('photo preview without a name shows the camera glyph, not a question mark', () => {
-  const preview = birthdays.__test.birthdayPreviewHtml;
-  assert.equal(typeof preview, 'function');
+  const draws = birthdays.__test.birthdayPreviewHtml;
+  assert.equal(typeof draws, 'function');
+  /** @param {string} name @param {string | null} photo */
+  const preview = (name, photo) => markupOf(draws(name, photo));
   const empty = preview('', null);
   assert.match(empty, /data-lucide="camera"/);
   assert.doesNotMatch(empty, />\?</);
@@ -149,8 +164,8 @@ test('photo preview without a name shows the camera glyph, not a question mark',
 
 test('the remove-photo button exists only while there is a photo', () => {
   const src = pageSource('birthdays');
-  const modal = src.slice(src.indexOf('function openBirthdayModal('), src.indexOf("const reminderOffset = panel.querySelector('#bd-reminder-offset')"));
-  assert.match(modal, /id="bd-remove-photo"[^>]*\$\{photoData \? '' : ' hidden'\}/, 'rendered hidden without photo');
+  const modal = src.slice(src.indexOf('function birthdayFormMarkup('), src.indexOf("const reminderOffset = panel.querySelector('#bd-reminder-offset')"));
+  assert.match(modal, /id="bd-remove-photo"[^>]*\?hidden=\$\{!photoData\}/, 'rendered hidden without photo');
   const renderPreview = modal.slice(modal.indexOf('const renderPreview = () => {'), modal.indexOf('nameInput.addEventListener'));
   assert.match(renderPreview, /removePhoto\.hidden = !photoData/, 'follows the photo state after crop and removal');
   // Where focus goes after removing is behaviour, not text: test-module-readonly-ui.js,
@@ -168,9 +183,15 @@ const BD = {
 };
 
 test('Liste + Detail: jede Zeile ist fuer den Baustein waehlbar, der Hauptknopf ist ihr Fokusziel', () => {
-  const html = birthdays.birthdayItemHtml(BD);
-  assert.match(html, /<article class="list-row birthday-item [^"]*" data-id="4" data-md-id="4">/);
-  assert.match(html, /<button type="button" class="list-row__main list-row__main--interactive" data-open="4" data-md-focus>/);
+  const html = markupOf(birthdays.birthdayItemHtml(BD));
+  const article = html.match(/<article [^>]*>/)?.[0] ?? '';
+  assert.match(article, /\bclass="list-row birthday-item [^"]*"/);
+  assert.match(article, /\bdata-id="4"/);
+  assert.match(article, /\bdata-md-id="4"/);
+  const main = html.match(/<button [^>]*class="list-row__main list-row__main--interactive"[^>]*>/)?.[0] ?? '';
+  assert.match(main, /\btype="button"/);
+  assert.match(main, /\bdata-open="4"/);
+  assert.match(main, /\bdata-md-focus\b/);
 });
 
 test('Liste + Detail: die Spalte nennt wann und wie alt, Datum, Notiz - und fuehrt Bild und Kennzahlen im Kopf (R18)', async () => {
@@ -188,11 +209,11 @@ test('Liste + Detail: die Spalte nennt wann und wie alt, Datum, Notiz - und fueh
     // Zeile "Wird in 36 Tagen 41 Jahre alt." mehr - Alter und Abstand stehen
     // im Kopf, das Datum als seine Unterzeile.
     assert.ok(!rows.some((r) => /birthdays\.ageNote/.test(String(r.value)) || r.icon === 'party-popper'), 'keine dritte Fassung von Alter und Abstand');
-    const head = birthdays.__test.birthdayDetailHead(BD);
+    const head = withLitDocument(() => birthdays.__test.birthdayDetailHead(BD));
     assert.ok(head.subtitle, 'das Datum des naechsten Geburtstags steht als Unterzeile im Kopf');
     assert.ok(head.media, 'der Kopf fuehrt immer ein Bild oder Monogramm');
     assert.deepEqual(head.facts, ['birthdays.turnsAge{"age":41}', 'in 5 Wochen'], 'dieselben Worte wie die Kachel der Uebersicht: wie alt, wann');
-    assert.deepEqual(birthdays.__test.birthdayDetailHead({ ...BD, next_age: null, days_until: 0 }).facts, ['', 'common.today'],
+    assert.deepEqual(withLitDocument(() => birthdays.__test.birthdayDetailHead({ ...BD, next_age: null, days_until: 0 })).facts, ['', 'common.today'],
       'ohne Geburtsjahr kein Alter; heute heisst heute');
     assert.ok(byLabel['birthdays.birthDateLabel'].value, 'Geburtsdatum');
     assert.equal(byLabel['birthdays.notesLabel'].value, 'Bruder in Hamburg');
@@ -230,9 +251,9 @@ test('R19: die Liste gruppiert nach Monat und hebt den naechsten hervor', async 
   try {
     const row = (id, next) => ({ id, name: `P${id}`, next_birthday: next, days_until: id * 10, next_age: 30, birth_date: '1990-01-01' });
     const heads = (h) => [...h.matchAll(/<h2 class="list-group__title birthdays-month">([^<]*)<\/h2>/g)].map((m) => m[1]);
-    const duenn = birthdays.__test.birthdayListHtml([row(1, '2026-11-02'), row(2, '2026-11-20'), row(3, '2027-02-08')]);
+    const duenn = markupOf(birthdays.__test.birthdayListHtml([row(1, '2026-11-02'), row(2, '2026-11-20'), row(3, '2027-02-08')]));
     assert.deepEqual(heads(duenn), [], 'drei Geburtstage in zwei Monaten: kein Register - jeder Kopf wiederholte nur ein Datum');
-    const html = birthdays.__test.birthdayListHtml([row(1, '2026-11-02'), row(2, '2026-11-20'), row(3, '2027-02-08'), row(4, '2027-02-19')]);
+    const html = markupOf(birthdays.__test.birthdayListHtml([row(1, '2026-11-02'), row(2, '2026-11-20'), row(3, '2027-02-08'), row(4, '2027-02-19')]));
     assert.equal(heads(html).length, 2, `ein Kopf je Monat: ${heads(html).join(', ')}`);
     assert.ok(html.indexOf(heads(html)[1]) > html.indexOf('data-id="2"'), 'der zweite Kopf steht vor dem Februar, nach beiden Novembern');
     assert.equal((html.match(/birthday-item--next/g) ?? []).length, 1, 'genau einer ist der naechste');
@@ -256,10 +277,10 @@ test('ohne Jahr nennt die Zeile nur den Tag, kein Alter', () => {
   assert.equal(birthdays.ageMeta({ next_birthday: '2027-03-15', next_age: null, days_until: 146 }), '2027-03-15', 'weit weg: kein Wochentag');
   assert.equal(birthdays.ageMeta({ next_birthday: '2027-03-15', next_age: null }), '2027-03-15');
   assert.match(birthdays.ageMeta({ next_birthday: '2027-03-15', next_age: 41 }), /turnsAge/);
-  const html = birthdays.birthdayItemHtml({
+  const html = markupOf(birthdays.birthdayItemHtml({
     id: 77, name: 'Ohne Jahr', birth_date: '2000-03-15', year_unknown: 1,
     next_birthday: '2027-03-15', next_age: null, days_until: 146,
-  });
+  }));
   assert.doesNotMatch(html, /turnsAge|null/);
 });
 

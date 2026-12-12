@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installMiniDom } from './mini-dom.js';
+import { mountedMarkup } from './lit-markup.js';
 
 installMiniDom();
 globalThis.window.yuvomi = { showToast() {} };
@@ -33,7 +34,7 @@ async function open(withBirthday = [], withoutBirthday = []) {
     get: async (path) => ({ data: path.endsWith('/candidates') ? { withBirthday, withoutBirthday } : [] }),
   };
   globalThis.__openModal = (options) => {
-    html = options.content;
+    html = mountedMarkup(options);
     // Build controls from the rendered inputs, including any accidental ineligible rows.
     boxes = [...html.matchAll(/<input type="checkbox" value="(\d+)"/g)].map((m) => control(m[1]));
     if (html.includes('id="bd-import-toggle"')) controls.set('#bd-import-toggle', control());

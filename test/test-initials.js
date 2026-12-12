@@ -529,9 +529,9 @@ test('Geburtstage: Zeile und Vorschau', async () => {
   const row = {
     id: 9, name: MINSU, birth_date: '1990-10-06', next_birthday: '2026-10-06', next_age: 36, days_until: 10,
   };
-  assertShows(birthdays.birthdayItemHtml(row), '민수', 'Zeile ohne Verknuepfung');
-  assertShows(birthdays.birthdayItemHtml({ ...row, family_user_id: 5, family_display_name: MINSU }), '민수', 'Zeile eines Mitglieds');
-  assertShows(birthdays.birthdayPreviewHtml(MINSU, null), '민수', 'Vorschau');
+  assertShows(markupOf(birthdays.birthdayItemHtml(row)), '민수', 'Zeile ohne Verknuepfung');
+  assertShows(markupOf(birthdays.birthdayItemHtml({ ...row, family_user_id: 5, family_display_name: MINSU })), '민수', 'Zeile eines Mitglieds');
+  assertShows(markupOf(birthdays.birthdayPreviewHtml(MINSU, null)), '민수', 'Vorschau');
 });
 
 test('Belohnungen: die Punktestandszeile', async () => {
@@ -722,11 +722,11 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     Kontaktzeile: (name) => contacts.renderContactItem({
       id: 1, name, category: 'family', family_user_id: 5, family_display_name: name, family_avatar_color: '#34C759',
     }),
-    Geburtstagszeile: (name) => birthdays.birthdayItemHtml({
+    Geburtstagszeile: (name) => markupOf(birthdays.birthdayItemHtml({
       id: 9, name, birth_date: '1990-10-06', next_birthday: '2026-10-06', next_age: 36, days_until: 10,
       family_user_id: 5, family_display_name: name,
-    }),
-    Geburtstagsvorschau: (name) => birthdays.birthdayPreviewHtml(name, null),
+    })),
+    Geburtstagsvorschau: (name) => markupOf(birthdays.birthdayPreviewHtml(name, null)),
     'Belohnungen Punktestand': (name) => {
       const member = { id: 3, display_name: name, avatar_color: '#34C759', balance: 20 };
       return withState(rewards.state, {

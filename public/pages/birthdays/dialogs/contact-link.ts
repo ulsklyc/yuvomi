@@ -6,7 +6,7 @@ import { api } from '/api.js';
 import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { t, getLocale } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
 import { moduleAccess } from '/permissions.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { state } from '../state.ts';
@@ -14,6 +14,8 @@ import { readOnly } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { Birthday } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
+import { isModuleDisabled } from '/shell/modules.ts';
 
 /**
  * DARF DER DIALOG MIT EINEM KONTAKT VERKNUEPFEN? (Critique R22, D7)
@@ -29,7 +31,7 @@ export const CONTACT_CHOICE_REFUSALS = new Set<string | undefined>(['birthdays_c
 
 export function mayLinkContacts(birthday: Partial<Birthday> | null) {
   if (birthday?.family_user_id) return false;
-  return moduleAccess('contacts') !== 'none' && !window.yuvomi?.isModuleDisabled?.('contacts');
+  return moduleAccess('contacts') !== 'none' && !isModuleDisabled('contacts');
 }
 
 /**
@@ -41,9 +43,9 @@ export function mayLinkContacts(birthday: Partial<Birthday> | null) {
  */
 export function contactLinkFieldHtml(birthday: Partial<Birthday> | null) {
   const current = birthday?.contact_id
-    ? `<option value="${esc(String(birthday.contact_id))}" selected>${esc(birthday.contact_name || t('birthdays.contactSuggestLabel'))}</option>`
-    : '';
-  return `
+    ? html`<option value=${String(birthday.contact_id)} selected>${birthday.contact_name || t('birthdays.contactSuggestLabel')}</option>`
+    : nothing;
+  return html`
     <div class="form-group" id="bd-contact-group">
       <label class="form-label" for="bd-contact">${t('birthdays.contactLinkLabel')}</label>
       <select class="form-input birthday-modal__select" id="bd-contact" aria-describedby="bd-contact-hint">
@@ -111,7 +113,7 @@ export async function linkBirthdayToContact(birthday: Birthday, contactId: numbe
   const owner = state._container;
   try {
     await api.put(`/birthdays/${birthday.id}`, { contact_id: contactId });
-    window.yuvomi?.showToast(t('birthdays.linkedToast'), 'success');
+    showToast(t('birthdays.linkedToast'), 'success');
     await reloadAfterSave(() => loadData());
     if (state._container !== owner) return;
     renderList({ repaint: true });
@@ -123,7 +125,7 @@ export async function linkBirthdayToContact(birthday: Birthday, contactId: numbe
     nextFrame(() => document.getElementById('birthday-detail-contact')?.focus());
   } catch (err) {
     if (button?.isConnected) button.disabled = false;
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
   }
 }
 

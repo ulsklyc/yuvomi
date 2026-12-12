@@ -15,6 +15,7 @@ import { deleteBirthday } from '../delete.ts';
 import { contactSuggestionRow } from '../dialogs/contact-link.ts';
 import { openBirthdayModal } from '../dialogs/birthday-form.ts';
 import type { Birthday } from '../types.ts';
+import { draw } from '/utils/lit-draw.ts';
 
 // --------------------------------------------------------
 // Liste + Detail (R10 L5)
@@ -82,7 +83,7 @@ export function birthdayPaneSections(birthday: Birthday, { onLinked = null }: { 
 export function birthdayDetailHead(birthday: Birthday) {
   const media = document.createElement('div');
   media.className = 'birthday-pane__photo';
-  media.insertAdjacentHTML('beforeend', photoAvatar(birthday, 'birthday-avatar--pane'));
+  draw(media, photoAvatar(birthday, 'birthday-avatar--pane'));
   const days = birthday.days_until;
   return {
     media,

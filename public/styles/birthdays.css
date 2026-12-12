@@ -255,7 +255,7 @@
 
 /* ── DREI STUFEN, DIE AUCH DREI SIND ──
  *
- * `countdownChip()` in birthdays.js sagt seit jeher „`mod` steuert die visuelle
+ * `countdownChip()` in pages/birthdays/common.ts sagt seit jeher „`mod` steuert die visuelle
  * Stufe" und kennt drei: heute, in bis zu sieben Tagen, spaeter. Die CSS-Regeln
  * fuer `--default` und `--soon` waren BITWEISE identisch - eine Skala mit einer
  * Stufe, die es nicht gab. Sie ist niemandem aufgefallen, weil beide getoent
@@ -645,7 +645,7 @@
  * Die Geometrie der Spalten gehoert der Shell (layout.css `.split-view`).
  * Geburtstage haben keinen eigenen Scrollport - die Liste scrollt mit
  * #main-content wie unter der Schwelle -, deshalb klebt die Detailspalte unter
- * dem Kopf (dieselbe Bauart wie Inventar). Den Versatz misst birthdays.js
+ * dem Kopf (dieselbe Bauart wie Inventar). Den Versatz misst pages/birthdays/
  * (`--birthdays-head-block`). Schwelle = `--layout-split-threshold` (65rem).
  * -------------------------------------------------------- */
 @container module-surface (min-width: 65rem) {
@@ -663,7 +663,7 @@
     position: sticky;
     top: calc(var(--birthdays-head-block, 0px) + var(--space-3));
     /* Von der gemessenen Oberkante bis zur Luft ueber dem Fensterrand
-     * (birthdays.js, syncBirthdaysDetailTop); ohne Messwert der Klebestand.
+     * (pages/birthdays/master-detail.ts, syncBirthdaysDetailTop); ohne Messwert der Klebestand.
      * Minus `--shell-tail`: was unten fest steht (Installationsbanner, FAB),
      * verlangt seinen Nachlauf auch von einer klebenden Spalte - sonst endet
      * ihr Fuss darunter (test:dashboard-surface-browser, Nachlauf).

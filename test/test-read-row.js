@@ -24,6 +24,9 @@
  * Ausführen: npm run test:read-row
  */
 import test from 'node:test';
+import { markupOf, mountedMarkup } from './lit-markup.js';
+import { html } from 'lit-html';
+import { foreign } from '../public/utils/lit-draw.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
@@ -55,7 +58,8 @@ function withAccess(modules, fn) {
 function dialog(fn) {
   const zuvor = globalThis.__openModal;
   let letzte = null;
-  globalThis.__openModal = (opts) => { letzte = opts; };
+  // Ein Dialog, der mit `mount` zeichnet (lit-html), liefert sein Markup als `content` mit.
+  globalThis.__openModal = (opts) => { letzte = typeof opts?.mount === 'function' ? { ...opts, content: mountedMarkup(opts) } : opts; };
   try {
     fn();
   } finally {
@@ -118,7 +122,7 @@ const geburtstag = (over = {}) => ({
 });
 
 test('Geburtstage bei `calendar: read`: der Zeilenknopf sagt, dass er die Details zeigt', () => {
-  const zeile = (modules) => withAccess(modules, () => birthdays.birthdayItemHtml(geburtstag()));
+  const zeile = (modules) => withAccess(modules, () => markupOf(birthdays.birthdayItemHtml(geburtstag())));
   const knopf = (modules) => knopfInhalt(zeile(modules), /<button[^>]*data-open="9"/);
 
   const lesend = knopf({ calendar: 'read' });
@@ -141,7 +145,10 @@ test('Geburtstage: die Leseansicht baut ihre Zeilen ueber den geteilten Baustein
   const voll = ansicht(geburtstag({ notes: '<b>Mag</b> Kuchen' }));
   assert.match(voll, /data-view="read"/);
   assert.match(voll, /&lt;b&gt;Mag&lt;\/b&gt; Kuchen/, 'Nutzerdaten laufen durch esc()');
-  assert.ok(voll.includes(readRowHtml({ icon: 'align-left', label: 'birthdays.notesLabel', value: '<b>Mag</b> Kuchen', multiline: true })),
+  // Der Baustein steht per foreign() in der Vorlage: verglichen wird sein Markup nach demselben Weg.
+  const baustein = markupOf(html`${foreign(readRowHtml({ icon: 'align-left', label: 'birthdays.notesLabel', value: '<b>Mag</b> Kuchen', multiline: true }))}`);
+  assert.ok(baustein.includes('&lt;b&gt;Mag'), 'Gegenprobe: der Baustein traegt die Notiz');
+  assert.ok(voll.includes(baustein),
     'dieselben Zeichen wie der Baustein - keine eigene Kopie');
   // Eine Notiz aus Leerraum ist kein Wert: die Kopie pruefte `!value` und zeichnete die Zeile.
   assert.equal(zeilen(ansicht(geburtstag({ notes: '   ' }))), zeilen(voll) - 1);

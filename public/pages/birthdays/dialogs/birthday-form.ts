@@ -3,16 +3,19 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, advancedSection, reportFieldErrors, captureModalContext, dialogInitialFocus } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, reportFieldErrors, captureModalContext, dialogInitialFocus } from '/components/modal.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
 import { t, parseDateInput, isDateInputValid } from '/i18n.js';
 import { mediaPickerBadgeHtml } from '/utils/media-picker.js';
-import { esc, REQUIRED_MARK } from '/utils/html.js';
+import { REQUIRED_MARK } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
+import { advancedSectionMarkup } from '/utils/fold-markup.ts';
 import { todayKey } from '/shared/date.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { birthDateFieldHtml, wireBirthDateField } from '/utils/birth-date.js';
 import { state } from '../state.ts';
-import { readOnly } from '../common.ts';
+import { readOnly, dialogBody } from '../common.ts';
 import { reminderOpensAdvanced, REMINDER_AMOUNT_MAX, reminderToSave, renderBirthdayReminderSection } from '../reminders.ts';
 import { daysInNameDayMonth, normalizeNameDaySelection, renderNameDayField } from '../name-day.ts';
 import { loadData, updateBirthdayBadge } from '../data.ts';
@@ -21,12 +24,81 @@ import { deleteBirthday } from '../delete.ts';
 import { birthdayAdvancedTopics, birthdayPreviewHtml } from './form-parts.ts';
 import { openBirthdayReadModal } from './read.ts';
 import { CONTACT_CHOICE_REFUSALS, mayLinkContacts, contactLinkFieldHtml, fillContactLinkOptions } from './contact-link.ts';
-import type { BirthdayModalOptions, ReminderFields } from '../types.ts';
+import type { Birthday, BirthdayModalOptions, ReminderFields } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 /** Der Koerper, den der Editor an POST und PUT /birthdays schickt; die Erinnerung kommt mit Object.assign dazu. */
 interface BirthdayBody {
   contact_id?: number | null;
   [field: string]: unknown;
+}
+
+/**
+ * Der Rumpf des Editors. Die Vorlage entsteht vor openModal: `mount` liest
+ * sie spaeter (Vorlage 2c (13)).
+ */
+function birthdayFormMarkup(birthday: Birthday | null, { isEdit, photoData, today }: { isEdit: boolean; photoData: string | null; today: string }) {
+  // EIN BEDIENELEMENT FUER DAS BILD (Critique R24 G1-Geburtstage-P3-1,
+  // Baustein `.media-picker` in layout.css): die Scheibe IST die Wahl,
+  // das Stift-Abzeichen sagt es; der zweite Knopf mit demselben Stift
+  // daneben ist weg. "Bild entfernen" steht nur mit Bild darunter, als
+  // Text - eine andere Handlung, kein zweiter Weg zur selben.
+  return html`
+      <div class="birthday-modal">
+        <div class="birthday-modal__identity">
+          <div class="birthday-modal__photo-wrap">
+            <span class="media-picker">
+              <button type="button" class="birthday-avatar-editor" id="birthday-preview" aria-label=${t('birthdays.photoLabel')}>
+                ${birthdayPreviewHtml(birthday?.name || '', photoData)}
+              </button>
+              ${foreign(mediaPickerBadgeHtml())}
+            </span>
+            <input class="sr-only" id="bd-photo" type="file" accept="image/png,image/jpeg,image/webp"
+                   aria-label=${t('birthdays.photoLabel')} tabindex="-1">
+            <button type="button" class="btn btn--ghost btn--sm media-picker__remove" id="bd-remove-photo" ?hidden=${!photoData}>${t('birthdays.removePhoto')}</button>
+          </div>
+          <div class="birthday-modal__fields">
+            <div class="form-group">
+              <label class="form-label" for="bd-name">${t('birthdays.nameLabel')}${foreign(REQUIRED_MARK)}</label>
+              <input class="form-input" id="bd-name" type="text" ${fieldDefault(birthday?.name || '')} autocomplete="name" required>
+            </div>
+            ${foreign(birthDateFieldHtml({
+              id: 'bd-birth-date',
+              label: t('birthdays.birthDateLabel'),
+              value: birthday?.birth_date || '',
+              yearUnknown: birthday?.year_unknown,
+              max: today,
+              required: true,
+              // DER HINWEIS STEHT IM KOPF, BEIM DATUM (R24, Critique
+              // G1-Geburtstage-P3-1): was mit dem Datum geschieht (Kalender,
+              // Erinnerung), sagt der Hinweis des Felds, wo es eingegeben wird -
+              // nicht mehr unter dem Aufklapper ueber dem Fuss.
+              hint: t('birthdays.calendarHint'),
+            }))}
+          </div>
+        </div>
+        ${advancedSectionMarkup(html`
+          ${mayLinkContacts(birthday) ? contactLinkFieldHtml(birthday) : nothing}
+          ${renderNameDayField(birthday)}
+          <div class="form-group">
+            <label class="form-label" for="bd-notes">${t('birthdays.notesLabel')}</label>
+            <textarea class="form-input" id="bd-notes" rows="3" placeholder=${t('birthdays.notesPlaceholder')} .defaultValue=${birthday?.notes || ''}></textarea>
+          </div>
+          ${renderBirthdayReminderSection(birthday)}`,
+          { open: isEdit && (!!birthday?.contact_id || !!birthday?.name_day || !!birthday?.notes || reminderOpensAdvanced(birthday)),
+            hint: birthdayAdvancedTopics(mayLinkContacts(birthday)) })}
+        <div class="modal-panel__footer modal-panel__footer--plain">
+          ${isEdit ? html`<button type="button" class="btn btn--danger-outline" id="bd-delete">
+            <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
+          </button>` : html`<div></div>`}
+          <div class="birthday-modal__footer-actions">
+            <button class="btn btn--secondary" type="button" id="bd-cancel">${t('common.cancel')}</button>
+            <button class="btn btn--primary" type="button" id="bd-save">${isEdit ? t('common.save') : t('common.add')}</button>
+          </div>
+        </div>
+      </div>
+    `;
+
 }
 
 export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOptions) {
@@ -40,71 +112,14 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
   let photoData = birthday?.photo_data || null;
   const today = todayKey();
 
+  const view = birthdayFormMarkup(birthday, { isEdit, photoData, today });
+
   openSharedModal({
     staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
     title: isEdit ? t('birthdays.editTitle') : t('birthdays.newTitle'),
     // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4).
     initialFocus: dialogInitialFocus(isEdit),
-    content: `
-      <div class="birthday-modal">
-        <div class="birthday-modal__identity">
-          ${/* EIN BEDIENELEMENT FUER DAS BILD (Critique R24 G1-Geburtstage-P3-1,
-               Baustein `.media-picker` in layout.css): die Scheibe IST die Wahl,
-               das Stift-Abzeichen sagt es; der zweite Knopf mit demselben Stift
-               daneben ist weg. "Bild entfernen" steht nur mit Bild darunter, als
-               Text - eine andere Handlung, kein zweiter Weg zur selben. */ ''}
-          <div class="birthday-modal__photo-wrap">
-            <span class="media-picker">
-              <button type="button" class="birthday-avatar-editor" id="birthday-preview" aria-label="${t('birthdays.photoLabel')}">
-                ${birthdayPreviewHtml(birthday?.name || '', photoData)}
-              </button>
-              ${mediaPickerBadgeHtml()}
-            </span>
-            <input class="sr-only" id="bd-photo" type="file" accept="image/png,image/jpeg,image/webp"
-                   aria-label="${t('birthdays.photoLabel')}" tabindex="-1">
-            <button type="button" class="btn btn--ghost btn--sm media-picker__remove" id="bd-remove-photo"${photoData ? '' : ' hidden'}>${t('birthdays.removePhoto')}</button>
-          </div>
-          <div class="birthday-modal__fields">
-            <div class="form-group">
-              <label class="form-label" for="bd-name">${t('birthdays.nameLabel')}${REQUIRED_MARK}</label>
-              <input class="form-input" id="bd-name" type="text" value="${esc(birthday?.name || '')}" autocomplete="name" required>
-            </div>
-            ${birthDateFieldHtml({
-              id: 'bd-birth-date',
-              label: t('birthdays.birthDateLabel'),
-              value: birthday?.birth_date || '',
-              yearUnknown: birthday?.year_unknown,
-              max: today,
-              required: true,
-              // DER HINWEIS STEHT IM KOPF, BEIM DATUM (R24, Critique
-              // G1-Geburtstage-P3-1): was mit dem Datum geschieht (Kalender,
-              // Erinnerung), sagt der Hinweis des Felds, wo es eingegeben wird -
-              // nicht mehr unter dem Aufklapper ueber dem Fuss.
-              hint: t('birthdays.calendarHint'),
-            })}
-          </div>
-        </div>
-        ${advancedSection(`
-          ${mayLinkContacts(birthday) ? contactLinkFieldHtml(birthday) : ''}
-          ${renderNameDayField(birthday)}
-          <div class="form-group">
-            <label class="form-label" for="bd-notes">${t('birthdays.notesLabel')}</label>
-            <textarea class="form-input" id="bd-notes" rows="3" placeholder="${t('birthdays.notesPlaceholder')}">${esc(birthday?.notes || '')}</textarea>
-          </div>
-          ${renderBirthdayReminderSection(birthday)}`,
-          { open: isEdit && (!!birthday?.contact_id || !!birthday?.name_day || !!birthday?.notes || reminderOpensAdvanced(birthday)),
-            hint: birthdayAdvancedTopics(mayLinkContacts(birthday)) })}
-        <div class="modal-panel__footer modal-panel__footer--plain">
-          ${isEdit ? `<button type="button" class="btn btn--danger-outline" id="bd-delete">
-            <i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}
-          </button>` : '<div></div>'}
-          <div class="birthday-modal__footer-actions">
-            <button class="btn btn--secondary" type="button" id="bd-cancel">${t('common.cancel')}</button>
-            <button class="btn btn--primary" type="button" id="bd-save">${isEdit ? t('common.save') : t('common.add')}</button>
-          </div>
-        </div>
-      </div>
-    `,
+    mount: dialogBody(view),
     size: 'md',
     onSave(panel: HTMLElement) {
       const nameInput = panel.querySelector('#bd-name') as HTMLInputElement;
@@ -114,8 +129,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
       // ein Bild, das es nicht gibt, war eine Handlung ohne Gegenstand.
       const removePhoto = panel.querySelector('#bd-remove-photo') as HTMLButtonElement;
       const renderPreview = () => {
-        preview.replaceChildren();
-        preview.insertAdjacentHTML('beforeend', birthdayPreviewHtml(nameInput.value.trim(), photoData));
+        draw(preview, birthdayPreviewHtml(nameInput.value.trim(), photoData));
         window.lucide?.createIcons({ el: preview });
         removePhoto.hidden = !photoData;
       };
@@ -141,7 +155,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         } catch (err) {
           // Die Pruefung des Bildes sagt ihren Satz; jeder andere Wurf den
           // allgemeinen, nie seinen eigenen, unuebersetzten Text (#1909).
-          window.yuvomi?.showToast(
+          showToast(
             ImageProblemType && err instanceof ImageProblemType ? err.sentence : t('common.errorGeneric'),
             'danger',
           );
@@ -239,7 +253,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         ])) return;
         const nameDay = normalizeNameDaySelection(nameDayMonth?.value, nameDayDay?.value);
         if (!nameDay.complete) {
-          window.yuvomi?.showToast(t('birthdays.nameDayIncomplete'), 'warning');
+          showToast(t('birthdays.nameDayIncomplete'), 'warning');
           return;
         }
         const body: BirthdayBody = {
@@ -268,7 +282,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         const reminderInvalid = reminderChanged && invalid;
 
         if (reminderInvalid) {
-          window.yuvomi?.showToast(t('birthdays.reminderAmountInvalid', { max: REMINDER_AMOUNT_MAX }), 'warning');
+          showToast(t('birthdays.reminderAmountInvalid', { max: REMINDER_AMOUNT_MAX }), 'warning');
           panel.querySelector<HTMLInputElement>('#bd-reminder-custom-amount')?.focus();
           return;
         }
@@ -279,10 +293,10 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
         try {
           if (isEdit) {
             await api.put(`/birthdays/${birthday!.id}`, body);
-            window.yuvomi?.showToast(t('birthdays.updatedToast'), 'success');
+            showToast(t('birthdays.updatedToast'), 'success');
           } else {
             await api.post('/birthdays', body);
-            window.yuvomi?.showToast(t('birthdays.createdToast'), 'success');
+            showToast(t('birthdays.createdToast'), 'success');
           }
           await reloadAfterSave(() => loadData());
           renderList({ repaint: true, motion: true });
@@ -290,7 +304,7 @@ export function openBirthdayModal({ mode, birthday = null }: BirthdayModalOption
           // aufgegangen ist (#1997).
           closeModal({ force: true, context: dialog });
         } catch (err) {
-          window.yuvomi?.showToast(errorSentence(err), 'danger');
+          showToast(errorSentence(err), 'danger');
           saveBtn.disabled = false;
           // Der gewaehlte Kontakt ist inzwischen vergeben oder weg (D7): der
           // Dialog bleibt offen und bietet die Kontakte an, die es jetzt gibt.

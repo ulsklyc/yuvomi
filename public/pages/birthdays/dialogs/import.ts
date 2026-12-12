@@ -3,26 +3,28 @@
  */
 
 import { api } from '/api.js';
-import { openModal as openSharedModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
+import { openModal as openSharedModal, closeModal, captureModalContext, beginModalOpen, isOwnModalOpen, refocusAfterRender } from '/components/modal.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign, fieldDefault } from '/utils/lit-draw.ts';
 import { emptyHintHTML } from '/utils/empty-state.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
 import { birthDateShort } from '/utils/birth-date.js';
 import { state } from '../state.ts';
-import { readOnly } from '../common.ts';
+import { readOnly, dialogBody } from '../common.ts';
 import { loadData } from '../data.ts';
 import { renderList } from '../views/list.ts';
 import type { ImportCandidate, ImportCandidates } from '../types.ts';
+import { showToast } from '/utils/toast-show.js';
 
 export function importCandidateRowHtml(c: ImportCandidate) {
   if (c.already_imported) {
-    return `
+    return html`
       <div class="bd-import-row bd-import-row--done">
         <span class="bd-import-row__check" aria-hidden="true"><i data-lucide="check"></i></span>
-        <span class="bd-import-row__name">${esc(c.name)}</span>
-        <span class="bd-import-row__date">${esc(birthDateShort(c.birthday, c.birthday_year_unknown))}</span>
+        <span class="bd-import-row__name">${c.name}</span>
+        <span class="bd-import-row__date">${birthDateShort(c.birthday, c.birthday_year_unknown)}</span>
         <span class="bd-import-row__badge">${t('birthdays.importAlreadyAdded')}</span>
       </div>`;
   }
@@ -30,21 +32,21 @@ export function importCandidateRowHtml(c: ImportCandidate) {
   // Server als `suggested_birthday_id`), legte der Haken eine zweite Zeile an.
   // Die Zeile fragt stattdessen "Mit X verknuepfen?" (R23, G5-P2).
   if (c.suggested_birthday_id) {
-    return `
+    return html`
       <div class="bd-import-row bd-import-row--suggest">
         <span class="bd-import-row__text">
-          <span class="bd-import-row__name">${esc(c.name)}</span>
-          <span class="bd-import-row__hint">${esc(t('birthdays.importLinkSuggest', { name: c.suggested_birthday_name ?? '' }))}</span>
+          <span class="bd-import-row__name">${c.name}</span>
+          <span class="bd-import-row__hint">${t('birthdays.importLinkSuggest', { name: c.suggested_birthday_name ?? '' })}</span>
         </span>
-        <span class="bd-import-row__date">${esc(birthDateShort(c.birthday, c.birthday_year_unknown))}</span>
-        <button class="btn btn--secondary btn--sm" type="button" data-import-link="${c.suggested_birthday_id}" data-contact-id="${c.id}">${t('birthdays.linkContact')}</button>
+        <span class="bd-import-row__date">${birthDateShort(c.birthday, c.birthday_year_unknown)}</span>
+        <button class="btn btn--secondary btn--sm" type="button" data-import-link=${c.suggested_birthday_id} data-contact-id=${c.id}>${t('birthdays.linkContact')}</button>
       </div>`;
   }
-  return `
+  return html`
     <label class="bd-import-row">
-      <input type="checkbox" value="${c.id}">
-      <span class="bd-import-row__name">${esc(c.name)}</span>
-      <span class="bd-import-row__date">${esc(birthDateShort(c.birthday, c.birthday_year_unknown))}</span>
+      <input type="checkbox" ${fieldDefault(String(c.id))}>
+      <span class="bd-import-row__name">${c.name}</span>
+      <span class="bd-import-row__date">${birthDateShort(c.birthday, c.birthday_year_unknown)}</span>
     </label>`;
 }
 
@@ -52,46 +54,46 @@ export async function openImportModal() {
   if (readOnly()) return;
   // Kommen die Kandidaten erst, nachdem der Nutzer einen anderen Dialog
   // geoeffnet oder die Seite verlassen hat, geht der Import nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   let candidates: ImportCandidates;
   try {
     const res = await api.get('/birthdays/import/candidates');
     candidates = res.data;
   } catch (err) {
-    window.yuvomi?.showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
+    showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
     return;
   }
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
 
   const withBirthday = candidates.withBirthday ?? [];
   const withoutBirthday = candidates.withoutBirthday ?? [];
   const hasCandidates = withBirthday.length > 0;
 
   const listHtml = hasCandidates
-    ? `<div class="bd-import__list">${withBirthday.map(importCandidateRowHtml).join('')}</div>`
-    : emptyHintHTML(t('birthdays.importEmpty'));
+    ? html`<div class="bd-import__list">${withBirthday.map(importCandidateRowHtml)}</div>`
+    : html`${foreign(emptyHintHTML(t('birthdays.importEmpty')))}`;
 
   const withoutHtml = withoutBirthday.length
-    ? `<details class="bd-import__without">
+    ? html`<details class="bd-import__without">
          <summary>${t('birthdays.importNoBirthdaySection')} (${withoutBirthday.length})</summary>
          <p class="bd-import__without-hint">${t('birthdays.importNoBirthdayHint')}</p>
          <div class="bd-import__without-list">
-           ${withoutBirthday.map((c) => `<span class="bd-import__without-name">${esc(c.name)}</span>`).join('')}
+           ${withoutBirthday.map((c) => html`<span class="bd-import__without-name">${c.name}</span>`)}
          </div>
        </details>`
-    : '';
+    : nothing;
 
   openSharedModal({
     title: t('birthdays.importTitle'),
     size: 'md',
-    content: `
+    mount: dialogBody(html`
       <div class="bd-import">
         <p class="bd-import__intro">${t('birthdays.importIntro')}</p>
         <span class="sr-only" role="status" aria-live="polite" id="bd-import-status"></span>
-        ${withBirthday.some((c) => !c.already_imported && !c.suggested_birthday_id) ? `
+        ${withBirthday.some((c) => !c.already_imported && !c.suggested_birthday_id) ? html`
           <div class="bd-import__bar">
             <button class="btn btn--ghost btn--sm" type="button" id="bd-import-toggle">${t('contacts.importSelectAll')}</button>
-          </div>` : ''}
+          </div>` : nothing}
         ${listHtml}
         ${withoutHtml}
         <p class="form-hint form-hint--danger bd-import__reason" data-import-reason role="status" hidden></p>
@@ -100,7 +102,7 @@ export async function openImportModal() {
           <button class="btn btn--primary" type="button" id="bd-import-submit">${t('birthdays.importSubmit', { count: 0 })}</button>
         </div>
       </div>
-    `,
+    `),
     onSave(panel: HTMLElement) {
       const submitBtn = panel.querySelector('#bd-import-submit') as HTMLButtonElement;
       const toggleBtn = panel.querySelector<HTMLButtonElement>('#bd-import-toggle');
@@ -152,10 +154,10 @@ export async function openImportModal() {
           btn.disabled = true;
           try {
             await api.put(`/birthdays/${Number(btn.dataset.importLink)}`, { contact_id: Number(btn.dataset.contactId) });
-            window.yuvomi?.showToast(t('birthdays.linkedToast'), 'success');
+            showToast(t('birthdays.linkedToast'), 'success');
             const row = btn.closest('.bd-import-row');
             if (row && candidate) {
-              row.insertAdjacentHTML('afterend', importCandidateRowHtml({ ...candidate, already_imported: true }));
+              draw(row, importCandidateRowHtml({ ...candidate, already_imported: true }), 'afterend');
               const done = row.nextElementSibling;
               row.remove();
               if (done && window.lucide) window.lucide.createIcons({ el: done });
@@ -164,7 +166,7 @@ export async function openImportModal() {
             if (state._container === owner) renderList({ repaint: true });
           } catch (err) {
             if (btn.isConnected) btn.disabled = false;
-            window.yuvomi?.showToast(errorSentence(err), 'danger');
+            showToast(errorSentence(err), 'danger');
           }
         });
       });
@@ -190,18 +192,18 @@ export async function openImportModal() {
             const res = await api.post('/birthdays/import', { contact_ids: ids.slice(offset, offset + 500) });
             imported += res.data.imported;
           }
-          window.yuvomi?.showToast(t('birthdays.importSuccess', { count: imported }), 'success');
+          showToast(t('birthdays.importSuccess', { count: imported }), 'success');
           await reloadAfterSave(() => loadData());
           renderList({ repaint: true, motion: true });
           closeModal({ force: true, context: dialog });
         } catch (err) {
           if (imported > 0) {
-            window.yuvomi?.showToast(`${t('birthdays.importSuccess', { count: imported })} ${errorSentence(err)}`, 'warning');
+            showToast(`${t('birthdays.importSuccess', { count: imported })} ${errorSentence(err)}`, 'warning');
             await reloadAfterSave(() => loadData());
             renderList({ repaint: true });
             refocusAfterRender();
           } else {
-            window.yuvomi?.showToast(errorSentence(err), 'danger');
+            showToast(errorSentence(err), 'danger');
           }
         } finally {
           submitting = false;
