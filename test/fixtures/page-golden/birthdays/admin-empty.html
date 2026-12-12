@@ -1,0 +1,98 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/birthdays 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--fold-head app-page--list-detail app-page--reading birthdays-page" data-composition="reading" style="--birthdays-head-block: measured; --birthdays-detail-top: measured;">
+    <div class="birthdays-toolbar page-toolbar page-toolbar--fold-search page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Geburtstage
+      </h1>
+      <label class="birthdays-toolbar__search page-search page-toolbar__center" for="birthdays-search">
+        <span class="page-search__label sr-only">
+          Geburtstage durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="birthdays-search" placeholder="Geburtstage durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button aria-label="Aus Kontakten importieren" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--direct page-tools-btn--wide-only" data-action="import-contacts" title="Aus Kontakten importieren" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="book-user">
+          </i>
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--fold-only popover-menu__trigger" popovertarget="birthdays-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="birthdays-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="fold-search" data-fold-search="birthdays-search" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="search">
+            </i>
+            <span>
+              Geburtstage durchsuchen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="import-contacts" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="book-user">
+            </i>
+            <span>
+              Aus Kontakten importieren
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="app-page__body">
+      <section class="birthdays-list-section page-measure page-section page-section--list">
+        <div class="birthdays-split split-view">
+          <div class="birthdays-split__list split-view__list">
+            <div class="birthdays-list row-carrier" id="birthdays-list">
+              <div class="empty-state">
+                <i aria-hidden="true" class="empty-state__icon" data-lucide="cake">
+                </i>
+                <h2 class="empty-state__title">
+                  Noch keine Geburtstage
+                </h2>
+                <p class="empty-state__description">
+                  Füge einen Geburtstag hinzu, damit er im Kalender und bei Erinnerungen erscheint.
+                </p>
+                <p class="empty-state__hint">
+                  Trage Geburtstage ein - du erhältst eine Erinnerung rechtzeitig.
+                </p>
+                <button class="btn btn--primary empty-state__cta" id="birthdays-empty-cta" type="button">
+                  Geburtstag hinzufügen
+                </button>
+              </div>
+            </div>
+          </div>
+          <section aria-label="Geburtstagsdetails" class="split-view__detail" id="birthdays-detail" tabindex="-1">
+            <div class="split-view__empty" data-md-empty>
+              <div class="empty-state split-view__empty-state">
+                <i aria-hidden="true" class="empty-state__icon" data-lucide="cake">
+                </i>
+                <h2 class="empty-state__title">
+                  Wähle einen Geburtstag
+                </h2>
+                <p class="empty-state__description">
+                  Datum, Namenstag und Notizen erscheinen hier.
+                </p>
+              </div>
+            </div>
+            <div class="split-view__detail-body" data-md-body hidden>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Geburtstag hinzufügen" class="page-fab" data-dock-label="Geburtstag" id="fab-new-birthday">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
