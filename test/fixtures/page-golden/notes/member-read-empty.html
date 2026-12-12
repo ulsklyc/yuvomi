@@ -1,0 +1,46 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/notes 200
+# GET /api/v1/notes/categories 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--fold-head app-page--full notes-page" data-composition="full">
+    <div class="notes-toolbar page-toolbar page-toolbar--fold-search page-toolbar--title-tools">
+      <h1 class="page-toolbar__title">
+        Notizen
+      </h1>
+      <label class="notes-toolbar__search page-search page-toolbar__center" for="notes-search">
+        <span class="page-search__label sr-only">
+          Notizen durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="notes-search" placeholder="Notizen durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+      </div>
+    </div>
+    <div class="notes-scroll page-scrollport" data-scroll-port="notes">
+      <div class="notes-filters page-chip-row u-scroll-fade" hidden id="notes-filters">
+      </div>
+      <div class="notes-grid" id="notes-grid">
+        <div class="empty-state">
+          <i aria-hidden="true" class="empty-state__icon" data-lucide="file-text">
+          </i>
+          <h2 class="empty-state__title">
+            Noch keine Notizen
+          </h2>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Neue Notiz" class="page-fab" data-dock-label="Notiz" id="fab-new-note">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
