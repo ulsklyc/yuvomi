@@ -16,6 +16,9 @@ import { remoteFailure } from '../utils/http.js';
 import {
   BACKUP_FAILURE_SENTENCES, BACKUP_STATUS_KEYS, backupFailureReason, knownBackupFailureReason,
 } from '../utils/backup-status.js';
+import { pushService as defaultPushService } from './push.js';
+import { householdMemberSql } from './household-members.js';
+import { resolveHouseholdLocale, translate } from '../utils/i18n.js';
 
 const log = createLogger('BackupScheduler');
 
@@ -235,10 +238,77 @@ export async function createLocalBackup() {
 }
 
 /**
+ * EIN FEHLGESCHLAGENES SICHERUNGSLAUF MELDET SICH BEI DEN ADMINS (#2519).
+ *
+ * Ohne diese Meldung faellt die naechtliche Sicherung still aus: gesehen wird
+ * das erst, wenn jemand Einstellungen > Sicherung aufschlaegt - also meistens
+ * dann, wenn die Sicherung gebraucht wird.
+ *
+ * DER TEXT DES FEHLERS STEHT NICHT IM PUSH. Er gehoert ins Log, und - seit
+ * #2540 - als uebersetzter Satz in Einstellungen > Sicherung. Eine
+ * Push-Mitteilung steht auf einem Sperrbildschirm, in der Sprache des
+ * Haushalts, und "EACCES: permission denied, open
+ * '/backups/yuvomi-backup-...'" ist dort kein Satz - sie sagt DASS und WO
+ * nachzusehen ist, der Grund steht in der App.
+ *
+ * DIE ADMINS ALS HAUSHALTSMITGLIEDER (#1207, householdMemberSql): ein
+ * Admin-Konto, das ein Wandtablett oder ein Gast ist, bekommt keine
+ * Sicherungsmeldung auf den Flurbildschirm.
+ *
+ * Best effort: ein Fehler beim Melden wird geloggt und nie weitergeworfen -
+ * er darf den Sicherungslauf nicht zusaetzlich zum Scheitern bringen.
+ *
+ * @param {import('../authorize/index.ts').Database} db
+ * @param {Object} [opts]
+ * @param {Object} [opts.pushService] - { sendPushToUser }
+ * @returns {Promise<number>} Zahl der Admins, bei denen tatsaechlich eine
+ *   Push-Mitteilung zugestellt wurde (sendPushToUser liefert 0 ohne
+ *   Abonnement, nicht nur die Zahl der erfuellten Promises)
+ */
+async function notifyAdminsOfBackupFailure(db, { pushService = defaultPushService } = {}) {
+  try {
+    const admins = db.prepare(`
+      SELECT u.id FROM users u
+      WHERE u.role = 'admin' AND ${householdMemberSql('u')}
+      ORDER BY u.id ASC
+    `).all();
+    if (!admins.length) return 0;
+
+    const locale = resolveHouseholdLocale(db);
+    const path = [
+      translate(locale, 'settings.title'),
+      translate(locale, 'settings.domainHousehold'),
+      translate(locale, 'settings.pageBackupRestore'),
+    ].join(' > ');
+    const payload = {
+      title: translate(locale, 'settings.backupSchedulerFailedPushTitle'),
+      body: translate(locale, 'settings.backupSchedulerFailedPushBody', { path }),
+      url: '/settings/admin/backup',
+      // EIN EINTRAG, NICHT EINER JE LAUF: zwei Naechte hintereinander
+      // gescheitert soll eine Meldung ersetzen, keine zweite daneben legen.
+      tag: 'backup-failure',
+      priority: 'default',
+    };
+    const results = await Promise.allSettled(
+      admins.map((u) => pushService.sendPushToUser(u.id, payload)),
+    );
+    return results.reduce((sum, r) => sum + (r.status === 'fulfilled' ? r.value : 0), 0);
+  } catch (err) {
+    log.error('Could not notify the administrators about the failed backup:', err);
+    return 0;
+  }
+}
+
+/**
  * Perform automated backup
  * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db
+ * @param {Object} [opts]
+ * @param {Object} [opts.pushService] - { sendPushToUser }
+ * @param {boolean} [opts.notify] - only the cron path sets this; a manual
+ *   "create backup now" click lands straight on the page that shows the
+ *   failure, so it would just be a second copy of the same message.
  */
-async function performBackup(db) {
+async function performBackup(db, { pushService = defaultPushService, notify = false } = {}) {
   try {
     log.info('Starting scheduled backup...');
 
@@ -283,6 +353,10 @@ async function performBackup(db) {
     lastBackup = { timestamp, success: false, error: message, reason };
     statusLoaded = true;
     storeStatus(db, timestamp, reason);
+    // Nach dem Setzen von lastError: die Meldung verweist auf die Seite, die
+    // ihn zeigt, also muss er dort schon stehen. Nur automatische Laeufe
+    // benachrichtigen - ein manueller Klick landet sofort auf der Seite.
+    if (notify) await notifyAdminsOfBackupFailure(db, { pushService });
   }
 }
 
@@ -312,7 +386,7 @@ export function startScheduler() {
 
   // Laedt nach WebDAV hoch: waehrend eines Restores beginnt kein Lauf, ein
   // laufender wird abgewartet (Codex-Befund in #1431).
-  scheduledTask = cron.schedule(BACKUP_SCHEDULE, () => runExternalJob(() => performBackup(db.get())), {
+  scheduledTask = cron.schedule(BACKUP_SCHEDULE, () => runExternalJob(() => performBackup(db.get(), { notify: true })), {
     timezone: scheduleTimeZone(),
   });
 
@@ -329,6 +403,9 @@ export function stopScheduler() {
     log.info('Backup scheduler stopped');
   }
 }
+
+/** Nur fuer die Tests: der Melder allein, ohne einen Sicherungslauf. */
+export const _notifyAdminsOfBackupFailure = notifyAdminsOfBackupFailure;
 
 /**
  * Get scheduler status
@@ -356,8 +433,12 @@ export function getStatus(db) {
 /**
  * Trigger an immediate backup (for manual/testing purposes)
  * @param {import('../authorize/index.ts').Database & import('../db/tx.ts').TxDatabase} db
+ * @param {Object} [opts]
+ * @param {Object} [opts.pushService] - { sendPushToUser }, passed through to the
+ *   admin-notification path on a failure. The route calls with no opts, so the
+ *   real push service applies.
  */
-export async function triggerBackup(db) {
-  await performBackup(db);
+export async function triggerBackup(db, opts = {}) {
+  await performBackup(db, opts);
   return lastBackup;
 }

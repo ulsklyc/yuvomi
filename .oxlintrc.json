@@ -1106,6 +1106,7 @@
       "files": [
         "server/routes/tasks/comments.ts",
         "server/routes/push.js",
+        "server/services/backup-scheduler.js",
         "server/services/medication-scheduler.js",
         "server/services/notifications.js"
       ],

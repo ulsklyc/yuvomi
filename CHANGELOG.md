@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Show creator in task list"; the task list then names the creator next to each title and in
   the task's details, and a filter narrows the list to one creator. The household's own tasks
   are unaffected when the setting is off, and a one-person household never shows it.
+- **A failed automatic backup now tells the administrators (#2519).** When the nightly backup
+  does not run, every administrator gets a push notification pointing at Settings > Household >
+  Backup and restore, where the backup card now shows the reason. Until now the failure was silent and only visible to
+  someone who happened to open that page. The notification carries no technical error text - that
+  belongs in the log and in the app - and two failed nights replace one notification instead of
+  stacking up. A successful run afterwards clears the warning by itself.
 
 ### Fixed
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
