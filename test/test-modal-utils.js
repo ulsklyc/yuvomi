@@ -2673,8 +2673,16 @@ test('Erstfokus: ohne Feld nimmt per Zeiger der Titel den Fokus, per Tastatur da
 // home module, and a page that moved lets the re-export go.
 test('modal.js: 27 own exports and at most 18 re-exported names, each from its new home (ratchet)', () => {
   const src = readFileSync(fileURLToPath(new URL('../public/components/modal.js', import.meta.url)), 'utf8');
-  const own = src.match(/^export (?:async function|function|const|let|class) \w+/gm) ?? [];
-  assert.ok(own.length <= 27, `modal.js defines ${own.length} exports, the ratchet stands at 27 - put a new name in its home module`);
+  const declared = src.match(/^export (?:async function|function|const|let|class) \w+/gm) ?? [];
+  // A local export list (`export { name };`, no `from`) and `export default` add own
+  // names too. Every `export { ... }` that is not one of the re-export blocks below
+  // counts here, so a list that dodges their exact shape cannot slip past both numbers.
+  const listed = [...src.matchAll(/^export \{([^}]*)\}( from '[^']+';)?/gm)]
+    .filter(([, , from]) => from === undefined)
+    .flatMap(([, list]) => list.split(',').map((n) => n.trim()).filter(Boolean));
+  const defaults = src.match(/^export default\b/gm) ?? [];
+  const own = declared.length + listed.length + defaults.length;
+  assert.ok(own <= 27, `modal.js defines ${own} exports, the ratchet stands at 27 - put a new name in its home module`);
   const blocks = [...src.matchAll(/^export \{([^}]*)\} from '([^']+)';/gm)];
   const homes = blocks.map(([, , from]) => from).sort();
   assert.deepEqual(homes, ['/components/dialog-focus.ts', '/components/form-feedback.ts']);
