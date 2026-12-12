@@ -2631,14 +2631,16 @@ test('#1742: der Dialog zeigt das gespeicherte Enddatum vorbelegt, und changedSe
   // ausgeliefert wird - nicht, dass der Dialog sie damit vorbelegt und ein
   // unveraendertes Enddatum beim Speichern aussen vor laesst (wie Titel,
   // Betrag und jedes andere Feld in changedSeriesBody).
-  const vorherModal = globalThis.__openModal;
+  const vorherModal = /** @type {any} */ (globalThis).__openModal;
+  /** @type {{ content: string } | null} */
   let letzte = null;
+  /** @param {any} entry */
   const dialog = (entry) => {
     const vorherState = { ...budgetUi.state };
-    globalThis.__openModal = (o) => { letzte = o; };
+    /** @type {any} */ (globalThis).__openModal = (/** @type {{ content: string }} */ o) => { letzte = o; };
     Object.assign(budgetUi.state, { month: '2099-12', accounts: [], members: [], budgetMode: 'shared', meta: budgetUi.state.meta ?? {} });
     try { budgetUi.openBudgetModal({ mode: 'edit', entry }); } finally { Object.assign(budgetUi.state, vorherState); }
-    return letzte.content;
+    return /** @type {{ content: string }} */ (letzte).content;
   };
   const anchor = {
     id: 1, recurrence_parent_id: null, is_recurring: 1, title: 'Mitgliedschaft', amount: -30,
@@ -2650,7 +2652,7 @@ test('#1742: der Dialog zeigt das gespeicherte Enddatum vorbelegt, und changedSe
     assert.match(content, /<yuvomi-datepicker type="date" id="bm-end-date" value="2099-12-01">/,
       'das gespeicherte Enddatum steht im Feld, nicht leer');
   } finally {
-    if (vorherModal === undefined) delete globalThis.__openModal; else globalThis.__openModal = vorherModal;
+    if (vorherModal === undefined) delete (/** @type {any} */ (globalThis).__openModal); else /** @type {any} */ (globalThis).__openModal = vorherModal;
   }
 
   // changedSeriesBody() (ueber occurrenceSeriesBody) liest `entry.series_end_date`
