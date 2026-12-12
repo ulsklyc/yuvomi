@@ -13,7 +13,7 @@ import { getReadableTextColor } from '/utils/color.js';
 import { shiftTimeText, dateText } from '/utils/date-format.js';
 import { state } from './state.ts';
 import { WASTE_VISIBLE_TYPES_KEY } from './constants.ts';
-import { timeToMinutes } from './dates.ts';
+import { addDays, timeToMinutes } from './dates.ts';
 import { passesPersonFilters } from './filters-model.ts';
 import type { CalendarScheduleEntry, CalendarShiftType, CalendarUser, CalendarWasteOccurrence } from './state.ts';
 import { navigate } from '/shell/navigation.ts';
@@ -37,12 +37,34 @@ function scheduleAsAssignable(entry: CalendarScheduleEntry) {
   return { assigned_users: entry.user_id == null ? [] : [{ id: entry.user_id }] };
 }
 
+/**
+ * Eine Nachtschicht geht ueber Mitternacht, wenn ihr Ende nicht NACH ihrem
+ * Start liegt UND nicht exakt Mitternacht ist - dieselbe Ausnahme wie bei
+ * Terminen, die exakt um 00:00 enden (#804): "22:00-00:00" ist eine
+ * Abendschicht an einem Tag, keine, die eine Minute in den naechsten reicht.
+ */
+function scheduleCrossesMidnight(type: CalendarShiftType): boolean {
+  const start = timeToMinutes(type.start_time);
+  const end = timeToMinutes(type.end_time);
+  return end > 0 && end <= start;
+}
+
+/**
+ * Eintraege eines Tages - UND, wie bei Terminen (#1313), der ueber Mitternacht
+ * laufende Rest einer Schicht, die am Vortag beginnt. Ohne das stand eine
+ * Nachtschicht 20:00-04:00 nur am Starttag, gekappt um Mitternacht
+ * (scheduleBlockTimeRange), und der Folgetag zeigte nichts von ihr (#3137) -
+ * derselbe Eintrag erscheint hier zweimal, am Starttag UND am Folgetag;
+ * scheduleBlockTimeRange(entry, dayStr) klammert ihn auf den jeweiligen Anteil.
+ */
 export function scheduleEntriesOnDay(date: string): CalendarScheduleEntry[] {
-  return state.layerSchedule
-    ? state.scheduleEntries.filter(
-        (entry) => entry.date_key === date && entry.shift_type && passesPersonFilters(scheduleAsAssignable(entry))
-      )
-    : [];
+  if (!state.layerSchedule) return [];
+  const previousDay = addDays(date, -1);
+  return state.scheduleEntries.filter((entry) => {
+    if (!entry.shift_type || !passesPersonFilters(scheduleAsAssignable(entry))) return false;
+    if (entry.date_key === date) return true;
+    return entry.date_key === previousDay && scheduleCrossesMidnight(entry.shift_type);
+  });
 }
 
 /**
@@ -332,11 +354,20 @@ export function navigateToWasteOccurrence(deepLink: string): void {
  * 30 Min., Ende-vor-Start heisst "geht ueber Mitternacht"), jetzt eigenstaendig,
  * damit layoutScheduleBlocks() dieselbe Zeitspanne fuer die Ueberlappungs-Logik
  * kennt wie die Darstellung selbst.
+ *
+ * `dayStr` klammert das Fenster auf den gerenderten Tag (#3137), wie
+ * timeRangeForEvent() es fuer Termine tut: ohne ihn (oder am Starttag selbst)
+ * bleibt es beim Kopf der Schicht, gekappt am Tagesende; am Folgetag einer
+ * ueber Mitternacht gehenden Schicht (scheduleEntriesOnDay liefert sie dort
+ * zusaetzlich) ist es der Schwanz von Mitternacht bis zum Schichtende.
  */
-export function scheduleBlockTimeRange(entry: CalendarScheduleEntry): { start: number; end: number } {
+export function scheduleBlockTimeRange(entry: CalendarScheduleEntry, dayStr: string | null = null): { start: number; end: number } {
   const type = entry.shift_type!;
   const start = timeToMinutes(type.start_time);
   const end = timeToMinutes(type.end_time);
+  if (scheduleCrossesMidnight(type) && dayStr && dayStr !== entry.date_key) {
+    return { start: 0, end: Math.max(end, 30) };
+  }
   const duration = Math.max((end > start ? end : 24 * 60) - start, 30);
   return { start, end: start + duration };
 }
@@ -358,9 +389,9 @@ export function scheduleBlockTimeRange(entry: CalendarScheduleEntry): { start: n
  * Das Band ist selbst die Schaltflaeche (frueher `pointer-events: none` mit
  * klickbarem Text: der Vollblock nahm sonst der ganzen Spalte das Anlegen).
  */
-export function renderScheduleTimeBlock(entry: CalendarScheduleEntry, layout: ColumnLayout | null = null): string {
+export function renderScheduleTimeBlock(entry: CalendarScheduleEntry, layout: ColumnLayout | null = null, dayStr: string | null = null): string {
   const type = entry.shift_type!;
-  const { start, end } = scheduleBlockTimeRange(entry);
+  const { start, end } = scheduleBlockTimeRange(entry, dayStr);
   const lane = layout?.colIndex ?? 0;
   return `<div class="schedule-time-block" style="top:${hourOffset(start)};height:calc(${hourOffset(end - start)} - 2px);--band-lane:${lane};--ev-color:${esc(type.color)}" title="${esc(scheduleEntryTitle(entry))}" role="button" tabindex="0" aria-label="${esc(scheduleEntryTitle(entry))}" data-action="view-schedule-entry" data-schedule-key="${esc(scheduleEntryMatchKey(entry))}"><span class="schedule-time-block__title" aria-hidden="true">${esc(scheduleEntryShortLabel(entry))}${scheduleEntryExtraBadge(entry)}</span></div>`;
 }
@@ -370,10 +401,10 @@ export function renderScheduleTimeBlock(entry: CalendarScheduleEntry, layout: Co
  * Schichten, die seine Zeit beruehren. Ein Termin ausserhalb jeder Schicht
  * behaelt die volle Spalte (E5: „Termine behalten die volle Spalte").
  */
-export function scheduleBandLanes(range: { start: number; end: number }, blocks: CalendarScheduleEntry[], layout: Map<CalendarScheduleEntry, ColumnLayout> | null): number {
+export function scheduleBandLanes(range: { start: number; end: number }, blocks: CalendarScheduleEntry[], layout: Map<CalendarScheduleEntry, ColumnLayout> | null, dayStr: string | null = null): number {
   let lanes = 0;
   for (const entry of blocks) {
-    const band = scheduleBlockTimeRange(entry);
+    const band = scheduleBlockTimeRange(entry, dayStr);
     if (band.start < range.end && range.start < band.end) lanes = Math.max(lanes, (layout?.get(entry)?.colIndex ?? 0) + 1);
   }
   return lanes;

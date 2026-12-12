@@ -415,6 +415,6 @@ export function renderWeekEvent(ev: CalendarEvent, layout: { colIndex: number; t
 // ueber scheduleBlockTimeRange() (Zeiten aus shift_type statt aus start/end_datetime),
 // mit dem Eintrags-Objekt selbst als Schluessel statt einer ID und NACH ZEIT
 // gepackt statt nach Person (siehe assignLanes in utils/overlap-lanes.js).
-export function layoutScheduleBlocks(entries: CalendarScheduleEntry[]) {
-  return assignLanes(entries, scheduleBlockTimeRange, (entry: CalendarScheduleEntry) => entry);
+export function layoutScheduleBlocks(entries: CalendarScheduleEntry[], dayStr: string | null = null) {
+  return assignLanes(entries, (entry: CalendarScheduleEntry) => scheduleBlockTimeRange(entry, dayStr), (entry: CalendarScheduleEntry) => entry);
 }

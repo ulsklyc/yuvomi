@@ -33,7 +33,7 @@ export function renderDayView(container: HTMLElement) {
   const schedule: CalendarScheduleEntry[] = scheduleEntriesOnDay(state.cursor!);
   const scheduleChips = state.scheduleDisplay === 'compact' ? schedule : schedule.filter((entry) => !scheduleHasTimes(entry) || scheduleIsFullDayShift(entry));
   const scheduleBlocks = state.scheduleDisplay === 'blocks' ? schedule.filter((entry) => scheduleHasTimes(entry) && !scheduleIsFullDayShift(entry)) : [];
-  const scheduleLayout = layoutScheduleBlocks(scheduleBlocks);
+  const scheduleLayout = layoutScheduleBlocks(scheduleBlocks, state.cursor!);
   const dayWaste: CalendarWasteOccurrence[] = wasteOccurrencesOnDay(state.cursor!);
 
   container.replaceChildren();
@@ -63,8 +63,8 @@ export function renderDayView(container: HTMLElement) {
           </div>
           <div class="day-view__col" data-date="${state.cursor}" id="day-col">${timeGridHourLinesHtml()}
             ${chronological([
-              ...scheduleBlocks.map((entry) => ({ range: scheduleBlockTimeRange(entry), html: () => renderScheduleTimeBlock(entry, scheduleLayout.get(entry)) })),
-              ...timed.map((ev) => ({ range: timeRangeForEvent(ev, state.cursor!), html: () => renderDayEvent(ev, layout.get(ev), state.cursor!, scheduleBandLanes(timeRangeForEvent(ev, state.cursor!), scheduleBlocks, scheduleLayout)) })),
+              ...scheduleBlocks.map((entry) => ({ range: scheduleBlockTimeRange(entry, state.cursor!), html: () => renderScheduleTimeBlock(entry, scheduleLayout.get(entry), state.cursor!) })),
+              ...timed.map((ev) => ({ range: timeRangeForEvent(ev, state.cursor!), html: () => renderDayEvent(ev, layout.get(ev), state.cursor!, scheduleBandLanes(timeRangeForEvent(ev, state.cursor!), scheduleBlocks, scheduleLayout, state.cursor!)) })),
             ])}
             ${dayEvs.length === 0 && schedule.length === 0 ? `<div class="day-view__empty-hint" id="day-empty-hint" tabindex="-1" style="top:calc(${hourOffset(state.cursor === state.today ? nowMinutes() : 9 * 60)} + 16px)">${dayEmptyHintText()}</div>` : ''}
           </div>

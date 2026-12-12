@@ -49,7 +49,7 @@ export function renderWeekView(container: HTMLElement) {
   const schedule = days.map((d) => scheduleEntriesOnDay(d));
   const scheduleChips = schedule.map((items) => state.scheduleDisplay === 'compact' ? items : items.filter((entry) => !scheduleHasTimes(entry) || scheduleIsFullDayShift(entry)));
   const scheduleBlocks = schedule.map((items) => state.scheduleDisplay === 'blocks' ? items.filter((entry) => scheduleHasTimes(entry) && !scheduleIsFullDayShift(entry)) : []);
-  const scheduleLayouts = scheduleBlocks.map((items) => layoutScheduleBlocks(items));
+  const scheduleLayouts = scheduleBlocks.map((items, i) => layoutScheduleBlocks(items, days[i]));
   const waste = days.map((d) => wasteOccurrencesOnDay(d));
   // EINE ZEILE GANZTAEGIGES, DER REST HINTER „+n" (Critique 2026-10-16, P2
   // mobil). Das Band stand bei vier Eintraegen an einem Tag 104px hoch und
@@ -128,8 +128,8 @@ export function renderWeekView(container: HTMLElement) {
             ${days.map((d, i) => `
               <div class="week-view__col" data-date="${d}">${timeGridHourLinesHtml()}
                 ${chronological([
-                  ...scheduleBlocks[i].map((entry) => ({ range: scheduleBlockTimeRange(entry), html: () => renderScheduleTimeBlock(entry, scheduleLayouts[i].get(entry)) })),
-                  ...timedEvs[i].map((ev) => ({ range: timeRangeForEvent(ev, d), html: () => renderWeekEvent(ev, layouts[i].get(ev), d, scheduleBandLanes(timeRangeForEvent(ev, d), scheduleBlocks[i], scheduleLayouts[i])) })),
+                  ...scheduleBlocks[i].map((entry) => ({ range: scheduleBlockTimeRange(entry, d), html: () => renderScheduleTimeBlock(entry, scheduleLayouts[i].get(entry), d) })),
+                  ...timedEvs[i].map((ev) => ({ range: timeRangeForEvent(ev, d), html: () => renderWeekEvent(ev, layouts[i].get(ev), d, scheduleBandLanes(timeRangeForEvent(ev, d), scheduleBlocks[i], scheduleLayouts[i], d)) })),
                 ])}
                 ${d === state.today ? timeGridNowLineHtml(nowMinutes(), { id: 'now-line' }) : ''}
               </div>

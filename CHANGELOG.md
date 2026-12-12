@@ -30,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   deleted task back or overwrite a local edit with the server's copy. That account's sync now
   stops before it writes anything for the list, logs the error, and tries again on the next
   run (#3154).
+- **A shift that crosses midnight now shows on both days.** A shift block ending after
+  midnight (for example a night shift 20:00-04:00) was clipped at midnight and then vanished:
+  the next day's calendar showed nothing of it. Month, week and day view now also draw the
+  part after midnight on the following day, clipped to that day, the same treatment timed
+  events already got for the same case (#1313) (#3137).
 
 ### Security
 - **The household's own meal names show as text in the week plan.** Any member can rename the

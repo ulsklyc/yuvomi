@@ -2637,6 +2637,75 @@ test('scheduleBlockTimeRange: eine Nachtschicht laeuft bis Tagesende', () => {
     `Nachtschicht muss am Tagesende enden, nicht rueckwaerts laufen: ${JSON.stringify(range)}`);
 });
 
+// Eine Schicht ueber Mitternacht fehlte bisher komplett am Folgetag: sie stand
+// nur am Starttag, gekappt um 24:00 (#3137, Pendant zu #1313 bei Terminen).
+test('scheduleEntriesOnDay(): eine Nachtschicht steht auch am Folgetag', () => {
+  const { scheduleEntriesOnDay, state } = calendarHelpers;
+  const savedEntries = state.scheduleEntries;
+  const savedLayer = state.layerSchedule;
+  const savedPeople = state.people;
+  const savedAssignedToMe = state.assignedToMe;
+  try {
+    state.layerSchedule = true;
+    state.people = new Set();
+    state.assignedToMe = false;
+    const night = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '20:00', end: '04:00' })));
+    night.date_key = '2026-09-06';
+    state.scheduleEntries = [/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (night))];
+
+    assert(scheduleEntriesOnDay('2026-09-06').length === 1,
+      'die Nachtschicht muss weiter an ihrem Starttag stehen');
+    const nextDay = scheduleEntriesOnDay('2026-09-07');
+    assert(nextDay.length === 1 && nextDay[0] === night,
+      `die Nachtschicht muss auch am Folgetag stehen (bisher fehlte sie dort komplett): ${JSON.stringify(nextDay)}`);
+    assert(scheduleEntriesOnDay('2026-09-08').length === 0,
+      'am Tag danach ist von der Schicht nichts mehr zu sehen');
+  } finally {
+    state.scheduleEntries = savedEntries;
+    state.layerSchedule = savedLayer;
+    state.people = savedPeople;
+    state.assignedToMe = savedAssignedToMe;
+  }
+});
+
+test('scheduleBlockTimeRange(entry, dayStr): klammert Kopf und Schwanz einer Nachtschicht auf ihren Tag (#3137)', () => {
+  const night = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '20:00', end: '04:00' })));
+  night.date_key = '2026-09-06';
+  const head = calendarHelpers.scheduleBlockTimeRange(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (night)), '2026-09-06');
+  assert(head.start === 20 * 60 && head.end === 24 * 60,
+    `der Starttag zeigt 20:00 bis Mitternacht: ${JSON.stringify(head)}`);
+  const tail = calendarHelpers.scheduleBlockTimeRange(/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (night)), '2026-09-07');
+  assert(tail.start === 0 && tail.end === 4 * 60,
+    `der Folgetag zeigt Mitternacht bis 04:00: ${JSON.stringify(tail)}`);
+});
+
+// #804-Ausnahme fuer Schichten: eine Schicht, die exakt um Mitternacht endet
+// (22:00-00:00), ist eine Abendschicht an EINEM Tag, keine Nachtschicht, die
+// eine Minute in den Folgetag reicht.
+test('scheduleEntriesOnDay(): eine Schicht, die exakt um Mitternacht endet, bleibt an ihrem Tag', () => {
+  const { scheduleEntriesOnDay, state } = calendarHelpers;
+  const savedEntries = state.scheduleEntries;
+  const savedLayer = state.layerSchedule;
+  const savedPeople = state.people;
+  const savedAssignedToMe = state.assignedToMe;
+  try {
+    state.layerSchedule = true;
+    state.people = new Set();
+    state.assignedToMe = false;
+    const evening = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '22:00', end: '00:00' })));
+    evening.date_key = '2026-09-06';
+    state.scheduleEntries = [/** @type {CalendarScheduleEntry} */ (/** @type {unknown} */ (evening))];
+
+    assert(scheduleEntriesOnDay('2026-09-07').length === 0,
+      'eine Schicht, die exakt um Mitternacht endet, darf nicht auch am Folgetag erscheinen');
+  } finally {
+    state.scheduleEntries = savedEntries;
+    state.layerSchedule = savedLayer;
+    state.people = savedPeople;
+    state.assignedToMe = savedAssignedToMe;
+  }
+});
+
 test('layoutScheduleBlocks: gleicher Start, unterschiedliches Ende bekommt zwei Spalten (#1043)', () => {
   const basti = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:00', name: 'Schultag Basti' })));
   const emma = scheduleEntry(/** @type {{ color?: string | undefined; name?: string | undefined; }} */ (/** @type {unknown} */ ({ start: '08:00', end: '12:45', name: 'Schultag Emma' })));
