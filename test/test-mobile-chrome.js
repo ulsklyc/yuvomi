@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource } from './page-files.js';
+import { pageSourceFiles, pageSource, healthSource, tasksSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -414,7 +414,7 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
 // Messarbeit (Handoff/Messmatrix), nicht dieser Guard.
 const TITLE_TOOLS = 'page-toolbar--title-tools';
 const TITLE_TOOLS_MODULES = [
-  'pages/birthdays.js', 'pages/contacts.js', 'pages/documents.js', 'pages/health.js', 'pages/inventory.js', 'pages/notes.js', 'pages/tasks.js', 'pages/waste.js', 'settings/shell.js',
+  'pages/birthdays.js', 'pages/contacts.js', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory/shell.ts', 'pages/notes.js', 'pages/tasks/views/skeleton.ts', 'pages/waste/shell.ts', 'settings/shell.js',
 ];
 
 test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben einer Bar-Zeile', () => {
@@ -473,7 +473,7 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
 // der Filter steht im "...", seine Zahl am "..." (Regel 3). Ab 390px bleibt der
 // Knopf. JE BREITE EIN WEG: dieselbe eine Abfrage schaltet beide.
 test('#2425: unter 390px steht der Aufgabenfilter im Menue, seine Zahl am "..."', () => {
-  const tasksPage = read('../public/pages/tasks.js');
+  const tasksPage = tasksSource();
   const tasksCss = read('../public/styles/tasks.css');
   const css = rules(tasksCss);
   const NARROW = /^@container\s+tasks-page\s*\(width < 390px\)/;
@@ -572,7 +572,7 @@ test('#2443: unter 390px falten Lupe und Werkzeug ins "...", eine Abfrage an der
   // nichts zu falten: dort bleibt die Lupe.
   const birthdays = read('../public/pages/birthdays.js');
   const notes = read('../public/pages/notes.js');
-  const documents = read('../public/pages/documents.js');
+  const documents = pageSource('documents');
   assert.match(birthdays, /app-page--fold-head/, 'Geburtstage: Seitenwurzel');
   assert.match(birthdays, /foldSearch: Boolean\(tools\)/, 'Geburtstage: faltet nur mit Werkzeug');
   assert.match(birthdays, /foldSearch: \{ input: 'birthdays-search'/, 'Geburtstage: Eintrag');
@@ -621,7 +621,7 @@ test('R16: die Kennzahl-Kurzzeile ist ein geteilter Baustein, und Inventar und H
   // statische Kurzzeile in jeder Breite (test:inventory-list-detail,
   // test:housekeeping-ui) - nichts klappt dort mehr auf.
   for (const file of ['../public/pages/housekeeping.js', '../public/pages/inventory.js']) {
-    const src = read(file);
+    const src = file.includes('housekeeping') ? pageSource('housekeeping') : pageSource('inventory');
     assert.match(src, /import \{ metricGlanceHtml \} from '\/utils\/metric-glance\.js';/, file);
     assert.match(src, /everywhere: true/, `${file}: die Zeile steht in jeder Breite`);
     assert.doesNotMatch(src, /wireMetricGlance|budget-glance-details/, `${file}: kein Aufklapper, keine Karten dahinter`);
@@ -830,8 +830,8 @@ test('R20 + R23: der Gesundheits-Bereichskopf ist einzeilig, die Person rechts w
     'neben dem Rueckweg kein Siegel');
   const face = all.filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a)) && r.selector.includes('.health-toolbar__person'));
   assert.ok(face.some((r) => /health-person-switcher__name/.test(r.selector) && decl(r.body, 'display') === 'none'), 'am Telefon ist die Person ein Gesicht');
-  const js = read('../public/pages/health.js');
-  assert.match(js, /<h1 class="page-toolbar__title">\$\{esc\(t\('nav\.health'\)\)\}<\/h1>[\s\S]{0,400}<div class="health-toolbar__person" data-health-person-slot><\/div>/,
+  const js = healthSource();
+  assert.match(js, /<h1 class="page-toolbar__title">\$\{t\('nav\.health'\)\}<\/h1>[\s\S]{0,400}<div class="health-toolbar__person" data-health-person-slot><\/div>/,
     'der Slot steht nach dem Titel, in Lesereihenfolge');
 });
 
@@ -847,7 +847,7 @@ test('R20 + R23: der Gesundheits-Bereichskopf ist einzeilig, die Person rechts w
 const TABS_TITLE_MODULES = ['pages/housekeeping.js', 'pages/rewards.js'];
 test('R19/R21: Reiter in der Titelzeile ab 768px, darunter nennt der Kopf den Ort', () => {
   for (const f of TABS_TITLE_MODULES) {
-    assert.match(read(`../public/${f}`), /<header class="page-toolbar [^"]*\bpage-toolbar--tabs-title\b/, `${f}: der Kopf traegt die Variante`);
+    assert.match(f.includes('housekeeping') ? pageSource('housekeeping') : read(`../public/${f}`), /<header class="page-toolbar [^"]*\bpage-toolbar--tabs-title\b/, `${f}: der Kopf traegt die Variante`);
   }
   const own = rules(layoutCss).filter((r) => r.selector.includes('.page-toolbar--tabs-title'));
   const tabletOnly = (r) => r.at.some((a) => /min-width:\s*768px/.test(a) && /max-width:\s*1023px/.test(a));
@@ -1018,7 +1018,7 @@ test('R24: das Werkzeugmenue eines Kopfs ist ueberall die Ellipse mit page-tools
     }
   }
   assert.deepEqual(offenders, [], 'Kopf-Menues nehmen pageToolsMenuHtml (Kennklasse page-tools-btn, Ellipse)');
-  const docs = read('../public/pages/documents.js');
+  const docs = pageSource('documents');
   const trigger = docs.match(/<button[^>]*documents-tools-btn[\s\S]*?<\/button>/)?.[0] ?? '';
   assert.match(trigger, /page-tools-btn/, 'Dokumente: Kennklasse des Kopf-Menues');
   assert.match(trigger, /data-lucide="ellipsis"/, 'Dokumente: die Ellipse, nicht die Sortierpfeile');

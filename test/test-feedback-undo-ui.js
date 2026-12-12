@@ -12,6 +12,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { healthSource, pageSource, tasksSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -33,7 +34,7 @@ test('ux.js: offerUndo ist der eine Baustein der Quittung mit Rueckweg', () => {
 });
 
 test('Aufgaben: die Quittung liest den Titel VOR dem Neuladen und nennt offene Teilaufgaben', () => {
-  const src = read('public/pages/tasks.js');
+  const src = tasksSource();
   // An beiden Gesten (Haken, Wisch) steht der Schnappschuss vor dem Statuswechsel -
   // und seit R24 (G0-Shell-P1-2) die Quittung auch VOR dem ersten `await`: sie
   // bekommt die laufende Anfrage, nicht deren Antwort.
@@ -54,39 +55,12 @@ test('Belohnungen: Freigeben/Ablehnen fragen nicht, Rueckgaengig schickt reopen'
   assert.match(fn, /decisionSentence\(row, action\)/);
 });
 
-test('Haushaltshilfe: Auschecken quittiert mit Name und oeffnet die Sitzung wieder', () => {
-  const src = read('public/pages/housekeeping.js');
-  const fn = body(src, 'async function toggleSession(');
-  assert.match(fn, /housekeeping\.checkedOutNamed/);
-  assert.match(fn, /\/housekeeping\/work-sessions\/\$\{sessionId\}\/reopen/);
-  // Folgezustand: nach dem Auschecken ist "Einchecken" nicht mehr der Primaerknopf.
-  assert.match(src, /checkedIn \|\| doneToday \? 'btn--secondary' : 'btn--primary'/);
-  assert.match(src, /housekeeping\.checkInAgain/);
-});
-
-// R24 (G0-Shell-P1-2, G2-Quer-P2-2): die Quittung kam nach dem Roundtrip
-// (300-700 ms) und hiess "Aufgabe erledigt." - ohne Objekt, und nach einem
-// Modulwechsel im naechsten Modul. Jetzt steht sie VOR dem ersten `await` und
-// nennt die Arbeit; der Besuch geht mit Rueckgaengig statt mit Rueckfrage.
-test('Haushaltshilfe: Erledigen und Ein-/Auschecken quittieren im Tipp, der Besuch geht mit Rueckgaengig', () => {
-  const src = read('public/pages/housekeeping.js');
-  const complete = body(src, 'async function completeTask(');
-  assert.match(complete, /const pending = api\.post\(`\/housekeeping\/decay-tasks\/\$\{task\.id\}\/complete`, \{\}\);\s*offerUndo\(\{\s*message: t\('housekeeping\.taskDoneNamed', \{ name: task\.name \}\),\s*pending,/,
-    'Erledigen: Quittung mit Namen, bevor die Anfrage antwortet');
-  assert.ok(complete.indexOf('offerUndo(') < complete.indexOf('await '), 'kein await vor der Quittung');
-  const session = body(src, 'async function toggleSession(');
-  assert.ok(session.indexOf("t('housekeeping.checkedOutNamed'") < session.indexOf('await pending'), 'Auschecken: Quittung vor dem Warten');
-  assert.ok(session.indexOf("t('housekeeping.checkedInNamed'") < session.lastIndexOf('await pending'), 'Einchecken: Quittung vor dem Warten');
-  const wire = body(src, 'function wireVisitRows(');
-  assert.doesNotMatch(wire, /confirmModal\(/, 'ein Besuch ist kein Behaelter - keine Rueckfrage');
-  const del = body(src, 'function deleteVisitWithUndo(');
-  assert.match(del, /scheduleUndoableDelete\(\{\s*message: t\('housekeeping\.visitDeletedNamed', \{ date \}\)/);
-  assert.match(body(src, 'async function payVisit('), /housekeeping\.visitPaidNamed/);
-  assert.match(body(src, 'async function unpayVisit('), /housekeeping\.visitUnpaidNamed/);
-});
+// Haushaltshilfe (Ein-/Auschecken, Erledigen, Besuch loeschen, Bezahlen): die
+// Seite laeuft seit Haushaltshilfe PR 3 in test-housekeeping-page.js, dort
+// stehen Quittung vor der Antwort, Rueckweg und Folgeknopf.
 
 test('Gesundheit: eine Dosis quittiert mit Namen und schreibt beim Rueckgaengig den Abzug gut', () => {
-  const src = read('public/pages/health.js');
+  const src = healthSource();
   const ack = body(src, 'function acknowledgeDose(');
   assert.match(ack, /\/health\/logs\/\$\{log\.id\}\/undo/);
   assert.match(ack, /stock_deducted/);
@@ -105,7 +79,7 @@ test('Gesundheit: eine Dosis quittiert mit Namen und schreibt beim Rueckgaengig 
 });
 
 test('Abos: Bezahlen fragt nicht und nimmt per Marke zurueck; Loeschen geht mit Rueckgaengig', () => {
-  const src = read('public/pages/subscriptions.js');
+  const src = pageSource('subscriptions');
   const renew = body(src, 'async function renewSubscription(');
   assert.doesNotMatch(renew, /confirmModal\(/);
   assert.match(renew, /renew\/undo`, response\.undo\)/, 'zurueck geht nur die Marke des Servers');
@@ -116,7 +90,7 @@ test('Abos: Bezahlen fragt nicht und nimmt per Marke zurueck; Loeschen geht mit 
 });
 
 test('Inventar, Konto, geteilte Ausgabe, Notiz: Loeschen mit Rueckgaengig und Namen; ein Konto mit Buchungen fragt', () => {
-  const inv = body(read('public/pages/inventory.js'), 'async function removeItem(');
+  const inv = body(pageSource('inventory'), 'async function removeItem(');
   assert.doesNotMatch(inv, /confirmModal\(/);
   assert.match(inv, /scheduleUndoableDelete\(/);
   const budget = read('public/pages/budget.js');
@@ -125,7 +99,7 @@ test('Inventar, Konto, geteilte Ausgabe, Notiz: Loeschen mit Rueckgaengig und Na
   // Fremde private Buchungen am Konto weiss die Seite nicht (kein Orakel), und der
   // Server antwortet darauf nicht anders (Huelle, test:budget-accounts).
   assert.doesNotMatch(budget, /has_hidden_entries|account_delete_refused/);
-  const split = read('public/pages/split-expenses.js');
+  const split = pageSource('split-expenses');
   const del = split.slice(split.indexOf("#split-delete-expense')?.addEventListener"), split.indexOf("#split-expense-form')?.addEventListener('submit'"));
   assert.doesNotMatch(del, /confirmOverModal\(/);
   assert.match(del, /scheduleUndoableDelete\(/);

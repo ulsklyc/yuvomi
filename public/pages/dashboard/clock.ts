@@ -1,8 +1,8 @@
 import { getLocale, formatTime, formatDate, t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
 import { nowFields, zonedUTCProxy } from '/shared/timezone.js';
 import { nearestPreset } from '/utils/dashboard-widgets.js';
-import { TILE_PARTS, tileSpanAttrs } from './tile-grid.ts';
+import { TILE_PARTS, tileSpan } from './tile-grid.ts';
 import { widgetHeader } from './tile-parts.ts';
 
 // --------------------------------------------------------
@@ -45,24 +45,24 @@ export function renderClockWidget({ wall = false, size = '2x1' }: { wall?: boole
   // Attribut liest utils/toast-placement.js; ausgezeichnet sind die beiden
   // Zeilen selbst, nicht ihr Rahmen - der ist so breit wie die Flaeche, und
   // der Hinweis wiche ihm auch dort, wo er neben der Uhr Platz hat.
-  const keepout = wall ? ' data-toast-keepout' : '';
-  const body = `
-    <time class="clock-widget__time" id="clock-widget-time" datetime="${esc(machineTime)}"${keepout}>${esc(time)}</time>
-    <p class="clock-widget__date" id="clock-widget-date"${keepout}>${esc(date)}</p>`;
   // Kachel-Form bekommt seit dem Polish-Batch (PLAN.md #7) denselben
   // Siegel+Titel-Kopf wie ihre 15 Geschwister-Widgets - vorher eines von zwei
   // Widgets ganz ohne Kopf (das andere war das Wetter). Die Wand-Form bleibt
   // unveraendert kopflos: dort ist die Uhr der Anker der Flaeche, keine
   // Kachel unter anderen, und ihre Kinder bleiben deshalb ungewrappt.
   if (wall) {
-    return `<div class="${cls}" id="clock-widget">${body}</div>`;
+    return html`<div class=${cls} id="clock-widget">
+    <time class="clock-widget__time" id="clock-widget-time" datetime=${machineTime} data-toast-keepout>${time}</time>
+    <p class="clock-widget__date" id="clock-widget-date" data-toast-keepout>${date}</p></div>`;
   }
   // Die Ziffern wachsen mit der Hoehe der Groesse (dashboard.css, --clock-time-max).
-  const span = tileSpanAttrs((s: string) => ({ body: TILE_PARTS.clock[nearestPreset(s) as keyof typeof TILE_PARTS.clock] ?? TILE_PARTS.clock['2x1'] }), size);
-  return `
-    <div class="${cls}" id="clock-widget"${span}>
+  const span = tileSpan((s: string) => ({ body: TILE_PARTS.clock[nearestPreset(s) as keyof typeof TILE_PARTS.clock] ?? TILE_PARTS.clock['2x1'] }), size);
+  return html`
+    <div class=${cls} id="clock-widget" ${span}>
       ${widgetHeader('clock', t('dashboard.clock'), null, null, null, 'dashboard')}
-      <div class="widget__body clock-widget__body">${body}</div>
+      <div class="widget__body clock-widget__body">
+        <time class="clock-widget__time" id="clock-widget-time" datetime=${machineTime}>${time}</time>
+        <p class="clock-widget__date" id="clock-widget-date">${date}</p></div>
     </div>`;
 }
 

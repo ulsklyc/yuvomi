@@ -15,6 +15,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { parseHtml, select as selectIn } from './fake-dom.js';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -66,7 +68,7 @@ const toasts = [];
 globalThis.window = globalThis.window ?? {};
 globalThis.window.yuvomi = { showToast: (msg, type) => toasts.push({ msg, type }) };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 /** Zeichnet jeden API-Aufruf auf; `post` antwortet mit `postAnswer`. */
 function recordApi(postAnswer = (_path, body) => ({ data: { archived: body.ids.length, skipped: 0 } })) {
@@ -89,7 +91,7 @@ function recordApi(postAnswer = (_path, body) => ({ data: { archived: body.ids.l
 function fakeContainer() {
   return {
     container: { querySelector: () => null },
-    click: (action) => tasks.runBulkAction(action, { querySelector: () => null }),
+    click: (action) => tasks.runBulkAction(action, /** @type {any} */ ({ querySelector: () => null })),
   };
 }
 
@@ -175,7 +177,7 @@ test('Erledigt-Spalte: schickt genau die gezeigten erledigten Karten, nach der R
   ];
   tasks.state.searchQuery = 'muell';
 
-  await tasks.archiveDoneColumn({ querySelector: () => null });
+  await tasks.archiveDoneColumn(/** @type {any} */ ({ querySelector: () => null }));
 
   assert.deepEqual(asked, ['tasks.kanbanArchiveDoneConfirm']);
   // Nur die erledigte Karte, die die Suche uebrig laesst - nicht die offene,
@@ -188,7 +190,7 @@ test('Erledigt-Spalte: abgebrochene Rueckfrage schickt nichts', async () => {
   globalThis.__confirmModal = async () => false;
   tasks.state.tasks = [{ id: 5, title: 'X', status: 'done', archived_at: null }];
 
-  await tasks.archiveDoneColumn({ querySelector: () => null });
+  await tasks.archiveDoneColumn(/** @type {any} */ ({ querySelector: () => null }));
 
   assert.deepEqual(calls, []);
 });
@@ -196,13 +198,13 @@ test('Erledigt-Spalte: abgebrochene Rueckfrage schickt nichts', async () => {
 test('Erledigt-Spalte: der Knopf steht nur am Kopf einer nicht leeren Erledigt-Spalte', () => {
   const cols = tasks.KANBAN_COLS();
   const grouped = Object.fromEntries(cols.map((c) => [c.status, [{ id: c.status.length, title: c.status, status: c.status, subtasks: [] }]]));
-  const html = tasks.kanbanBoardHtml(cols, grouped);
+  const html = markupOf(tasks.kanbanBoardHtml(cols, grouped));
   assert.equal(html.match(/data-kanban-archive-done/g)?.length, 1);
   const doneCol = html.slice(html.indexOf('data-status="done"'), html.indexOf('data-status="archived"'));
   assert.match(doneCol, /data-kanban-archive-done/);
 
   // Gegenfall: leere Erledigt-Spalte, kein Knopf ohne Gegenstand.
-  const empty = tasks.kanbanBoardHtml(cols, { ...grouped, done: [] });
+  const empty = markupOf(tasks.kanbanBoardHtml(cols, { ...grouped, done: [] }));
   assert.doesNotMatch(empty, /data-kanban-archive-done/);
 });
 
@@ -224,17 +226,17 @@ test('Pille: ausserhalb des Auswahlmodus leer, darin „Fertig" - und mit Auswah
   try {
     tasks.state.bulkSelectMode = false;
     pillLayer.bar = { stale: true };
-    tasks.updateBulkActionsBar(container);
+    tasks.updateBulkActionsBar(/** @type {any} */ (container));
     assert.equal(pillLayer.bar, null, 'ohne Auswahlmodus raeumt die Pille ab');
 
     tasks.state.bulkSelectMode = true;
-    tasks.updateBulkActionsBar(container);
+    tasks.updateBulkActionsBar(/** @type {any} */ (container));
     assert.deepEqual(pillCapsules().map((c) => c.label), ['tasks.bulkFinish'],
       'leere Auswahl: nur der Ausstieg, keine Kapsel ohne Gegenstand');
 
     tasks.state.selectedTaskIds.add(1);
     tasks.state.selectedTaskIds.add(2);
-    tasks.updateBulkActionsBar(container);
+    tasks.updateBulkActionsBar(/** @type {any} */ (container));
     const caps = pillCapsules();
     assert.deepEqual(caps.map((c) => c.label), ['tasks.bulkMarkDone', 'tasks.bulkDelete', 'tasks.bulkFinish'],
       'drei Kapseln - Ablegen und Tags stehen waehrend der Auswahl im Werkzeugmenue');
@@ -246,7 +248,7 @@ test('Pille: ausserhalb des Auswahlmodus leer, darin „Fertig" - und mit Auswah
     assert.equal(caps[1].aria, 'tasks.bulkDeleteLabel{"count":2}', 'Loeschen nennt, wie viele - als Aussage');
 
     tasks.state.selectedTaskIds.delete(1);
-    tasks.updateBulkActionsBar(container);
+    tasks.updateBulkActionsBar(/** @type {any} */ (container));
     assert.equal(pillCapsules()[0].label, 'tasks.bulkMarkOpen', 'nur Erledigtes gewaehlt: die Statuskapsel oeffnet wieder');
   } finally {
     tasks.state.bulkSelectMode = false;
@@ -290,20 +292,23 @@ test('Sammel-Loeschen: der Knopfname ist in jeder Sprache eine Aussage, die Ruec
 
 test('Auswahlkreis: ersetzt Statuskreis und Personenwahl, traegt den Titel im Namen, keine native Checkbox', () => {
   const task = { id: 7, title: 'Muell <raus>', status: 'open', priority: 'none', subtasks: [] };
-  const normal = tasks.renderTaskCard(task);
+  const normal = markupOf(tasks.renderTaskCard(task));
   assert.match(normal, /task-status-btn/, 'Gegenprobe: ohne Auswahlmodus steht der Statuskreis');
 
-  const selecting = tasks.renderTaskCard(task, { selecting: true, selected: false });
+  const selecting = markupOf(tasks.renderTaskCard(task, { selecting: true, selected: false }));
   assert.doesNotMatch(selecting, /type="checkbox"/, 'keine native Checkbox in der Zeile');
   assert.doesNotMatch(selecting, /task-status-btn|task-doer-btn/, 'der Auswahlkreis steht AN der Stelle, nicht daneben');
   assert.doesNotMatch(selecting, /data-action="(?:edit-task|archive-task|add-subtask)"/, 'Zeilenaktionen treten ab');
-  const circle = selecting.match(/<button[^>]*class="select-circle[^"]*"[^>]*>/)?.[0] ?? '';
+  // Am gezeichneten Baum: lit-html bindet den Titel als Wert des Attributs,
+  // ein `>` darin beendet kein Element.
+  const circle = selectIn(parseHtml(selecting), 'button.select-circle')[0];
   assert.ok(circle, 'der Auswahlkreis ist ein Knopf');
-  assert.match(circle, /aria-pressed="false"/);
-  assert.match(circle, /aria-label="tasks\.selectTaskNamed\{&quot;title&quot;:&quot;Muell &lt;raus&gt;&quot;\}"/,
-    'der Name nennt die Aufgabe - und maskiert sie');
+  assert.equal(circle.getAttribute('aria-pressed'), 'false');
+  assert.equal(circle.getAttribute('aria-label'), 'tasks.selectTaskNamed{"title":"Muell <raus>"}',
+    'der Name nennt die Aufgabe - als Wert, nicht als Markup');
+  assert.doesNotMatch(selecting.replace(/="[^"]*"/g, '=""'), /<raus>/, 'der Titel wird nirgends zu Markup');
 
-  const on = tasks.renderTaskCard(task, { selecting: true, selected: true });
+  const on = markupOf(tasks.renderTaskCard(task, { selecting: true, selected: true }));
   assert.match(on, /class="select-circle task-select-btn select-circle--on"[^>]*aria-pressed="true"/);
 });
 
@@ -324,13 +329,13 @@ test('Auswahlmodus: keine Wischgeste - ein Wisch hakt nicht ab und oeffnet nicht
   const vorher = tasks.state.user;
   tasks.state.user = { id: 2 };
   try {
-    const normal = tasks.wireSwipeGestures(container);
+    const normal = tasks.wireSwipeGestures(/** @type {any} */ (container));
     assert.ok(normal.leading && normal.trailing, 'Gegenprobe: ausserhalb der Auswahl beide Seiten');
     assert.ok(hoerer.includes('touchend'), 'Gegenprobe: die Zeile ist verdrahtet');
 
     hoerer.length = 0;
     tasks.state.bulkSelectMode = true;
-    const auswahl = tasks.wireSwipeGestures(container);
+    const auswahl = tasks.wireSwipeGestures(/** @type {any} */ (container));
     assert.equal(auswahl.leading, null, 'kein Abhaken per Wisch in der Auswahl');
     assert.equal(auswahl.trailing, null, 'kein Oeffnen per Wisch in der Auswahl');
     assert.deepEqual(hoerer, [], 'die Zeile bekommt gar keine Beruehrungs-Hoerer');
@@ -357,12 +362,12 @@ test('Auswahlmodus: Teilaufgaben zeigen ihren Zustand, bieten aber nichts an - d
   tasks.state.user = { id: 2 };
   try {
     const aktionen = (html) => new Set([...html.matchAll(/data-action="([^"]+)"/g)].map((m) => m[1]));
-    const normal = aktionen(tasks.renderTaskCard(task));
+    const normal = aktionen(markupOf(tasks.renderTaskCard(task)));
     for (const a of ['toggle-subtask', 'rename-subtask', 'delete-subtask', 'add-subtask']) {
       assert.ok(normal.has(a), `Gegenprobe: ohne Auswahl bietet die Karte ${a} an`);
     }
 
-    const html = tasks.renderTaskCard(task, { selecting: true });
+    const html = markupOf(tasks.renderTaskCard(task, { selecting: true }));
     const ERLAUBT = new Set(['toggle-select', 'open-task', 'toggle-subtasks']);
     assert.deepEqual([...aktionen(html)].filter((a) => !ERLAUBT.has(a)), [],
       'in der Auswahl nur auswaehlen, oeffnen (waehlt dort aus) und auf-/zuklappen');

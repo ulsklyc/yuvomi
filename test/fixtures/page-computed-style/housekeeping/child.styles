@@ -1,0 +1,744 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  section.app-page.app-page--columns.app-page--dashboard.housekeeping-page
+    display: flex
+    box-sizing: border-box
+    min-height: 100%
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    header.housekeeping-toolbar.page-toolbar.page-toolbar--narrow.page-toolbar--tabs-title
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(max(32px, 50% - 640px), 100% - 1200px - max(32px, 50% - 640px))
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-wrap: wrap
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      ::after content: ""
+        box-sizing: border-box
+        min-height: auto
+        margin-left: -8px
+        flex-shrink: 0
+        flex-basis: max(0px, 100% - 1200px)
+        user-select: none
+      h1#housekeeping-title.page-toolbar__title
+        box-sizing: border-box
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+      div#housekeeping-period.housekeeping-period.page-toolbar__center
+        display: none
+        box-sizing: border-box
+        flex-grow: 1
+        flex-basis: 0px
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+      div.page-toolbar__actions
+        display: flex
+        box-sizing: border-box
+        min-height: 44px
+        margin-left: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+      nav.has-seg-indicator.housekeeping-tabs.page-toolbar__bar.u-scroll-fade
+        display: flex
+        position: relative
+        box-sizing: border-box
+        isolation: isolate
+        min-height: auto
+        overflow-x: auto
+        overflow-y: auto
+        flex-basis: 100%
+        order: 4
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        span.seg-indicator
+          display: block
+          position: absolute
+          box-sizing: border-box
+          z-index: -1
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+          pointer-events: none
+          user-select: none
+        button.housekeeping-tab.sub-tab.sub-tab--active
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: color(srgb 0.330588 0.19098 0.677647)
+          font-size: 14px
+          font-weight: 600
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button.housekeeping-tab.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button.housekeeping-tab.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button.housekeeping-tab.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+    div#housekeeping-content.housekeeping-content
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-top: 16px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 64px
+      padding-left: max(32px, 50% - 640px)
+      flex-direction: column
+      row-gap: 16px
+      column-gap: 16px
+      div.housekeeping-worker-stack
+        display: flex
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        flex-direction: column
+        row-gap: 12px
+        column-gap: 12px
+        section.housekeeping-worker-strip
+          display: grid
+          box-sizing: border-box
+          min-width: auto
+          max-width: 1200px
+          min-height: auto
+          padding-top: 12px
+          padding-right: 12px
+          padding-bottom: 12px
+          padding-left: 12px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgba(0, 0, 0, 0)
+          border-right-color: rgba(0, 0, 0, 0)
+          border-bottom-color: rgba(0, 0, 0, 0)
+          border-left-color: rgba(0, 0, 0, 0)
+          border-top-left-radius: 12px
+          border-top-right-radius: 12px
+          border-bottom-right-radius: 12px
+          border-bottom-left-radius: 12px
+          background-color: rgb(255, 255, 255)
+          box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+          align-items: center
+          row-gap: 12px
+          column-gap: 12px
+          div.housekeeping-avatar
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgb(147, 51, 234)
+            overflow-x: hidden
+            overflow-y: hidden
+            flex-shrink: 0
+            align-items: center
+            justify-items: center
+            color: rgb(255, 255, 255)
+            font-weight: 700
+          div.housekeeping-worker-strip__identity
+            display: grid
+            box-sizing: border-box
+            min-height: auto
+            row-gap: 4px
+            column-gap: 4px
+            strong
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              font-weight: 700
+            span
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              color: rgb(99, 97, 91)
+          span.housekeeping-check-small.housekeeping-check-small--static
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            padding-top: 8px
+            padding-right: 16px
+            padding-bottom: 8px
+            padding-left: 16px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgb(237, 234, 227)
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            white-space: nowrap
+            cursor: default
+            i
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              color: rgb(30, 123, 53)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+      div.budget-glance.budget-glance--everywhere.row-carrier
+        box-sizing: border-box
+        min-width: auto
+        max-width: 1200px
+        min-height: auto
+        border-top-left-radius: 16px
+        border-top-right-radius: 16px
+        border-bottom-right-radius: 16px
+        border-bottom-left-radius: 16px
+        background-color: rgb(255, 255, 255)
+        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        align-self: start
+        div.budget-glance__row.budget-glance__row--static
+          display: flex
+          position: relative
+          box-sizing: border-box
+          min-height: 44px
+          padding-top: 8px
+          padding-right: 16px
+          padding-bottom: 8px
+          padding-left: 16px
+          align-items: center
+          row-gap: 12px
+          column-gap: 12px
+          cursor: default
+          span.budget-glance__lead
+            display: flex
+            box-sizing: border-box
+            min-height: auto
+            flex-direction: column
+            span.budget-glance__label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              line-height: 14.52px
+            span.budget-glance__value.budget-glance__value--neutral
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              font-size: 17px
+              font-weight: 600
+              font-variant-numeric: tabular-nums
+              line-height: 20.57px
+              white-space: nowrap
+          span.budget-glance__flows
+            display: flex
+            box-sizing: border-box
+            min-height: auto
+            margin-left: auto
+            flex-direction: column
+            align-items: flex-end
+            row-gap: 2px
+            column-gap: 2px
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            line-height: 15.73px
+            span.budget-glance__flow
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              white-space: nowrap
+              span.budget-glance__amount
+                box-sizing: border-box
+                color: rgb(29, 27, 23)
+                font-variant-numeric: tabular-nums
+            span.budget-glance__flow
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              white-space: nowrap
+              span.budget-glance__amount
+                box-sizing: border-box
+                color: rgb(29, 27, 23)
+                font-variant-numeric: tabular-nums
+      div.housekeeping-dashboard-columns.housekeeping-dashboard-columns--single
+        display: grid
+        box-sizing: border-box
+        min-width: auto
+        max-width: 1200px
+        min-height: auto
+        flex-direction: column
+        align-items: start
+        row-gap: 16px
+        column-gap: 16px
+        section.housekeeping-section
+          box-sizing: border-box
+          min-height: auto
+          div.housekeeping-section-heading
+            display: flex
+            box-sizing: border-box
+            margin-bottom: 8px
+            justify-content: space-between
+            align-items: baseline
+            row-gap: 12px
+            column-gap: 12px
+            h2.u-section-title
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-top: 0px
+              margin-bottom: 0px
+              font-size: 20px
+              font-weight: 600
+              line-height: 26px
+          div.housekeeping-card
+            box-sizing: border-box
+            max-width: 1200px
+            padding-top: 16px
+            padding-right: 16px
+            padding-bottom: 16px
+            padding-left: 16px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            div.housekeeping-staff-log-list
+              display: grid
+              box-sizing: border-box
+              margin-right: -16px
+              margin-left: -16px
+              article.housekeeping-staff-log-row.housekeeping-visit-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-width: auto
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 16px
+                padding-bottom: 8px
+                padding-left: 16px
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                button.list-row__main.list-row__main--interactive
+                  display: grid
+                  min-height: 40px
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-grow: 1
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  cursor: pointer
+                  ::after content: ""
+                    display: block
+                    position: absolute
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    background-color: rgba(0, 0, 0, 0)
+                    appearance: none
+                  span.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-grow: 1
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    overflow-wrap: break-word
+              article.housekeeping-staff-log-row.housekeeping-visit-row.list-row
+                display: flex
+                position: relative
+                box-sizing: border-box
+                isolation: isolate
+                min-width: auto
+                min-height: 48px
+                padding-top: 8px
+                padding-right: 16px
+                padding-bottom: 8px
+                padding-left: 16px
+                border-top-width: 1px
+                border-top-style: solid
+                border-top-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                button.list-row__main.list-row__main--interactive
+                  display: grid
+                  min-height: 40px
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-grow: 1
+                  align-content: center
+                  row-gap: 2px
+                  column-gap: 2px
+                  cursor: pointer
+                  ::after content: ""
+                    display: block
+                    position: absolute
+                    padding-top: 0px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    border-top-width: 0px
+                    border-right-width: 0px
+                    border-bottom-width: 0px
+                    border-left-width: 0px
+                    border-top-style: none
+                    border-right-style: none
+                    border-bottom-style: none
+                    border-left-style: none
+                    background-color: rgba(0, 0, 0, 0)
+                    appearance: none
+                  span.list-row__name
+                    display: flow-root
+                    box-sizing: border-box
+                    min-height: auto
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    flex-grow: 1
+                    font-weight: 500
+                    overflow-wrap: anywhere
+                    hyphens: auto
+                  span.list-row__meta
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    overflow-wrap: break-word
+    button#housekeeping-fab.page-fab
+      display: none
+      position: fixed
+      z-index: 99
+      padding-top: 0px
+      padding-right: 0px
+      padding-bottom: 0px
+      padding-left: 0px
+      border-top-width: 0px
+      border-right-width: 0px
+      border-bottom-width: 0px
+      border-left-width: 0px
+      border-top-style: none
+      border-right-style: none
+      border-bottom-style: none
+      border-left-style: none
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
+      backdrop-filter: blur(20px) saturate(2)
+      justify-content: center
+      align-items: center
+      color: rgb(255, 255, 255)
+      text-align: center
+      cursor: pointer
+      ::before content: ""
+        display: block
+        position: absolute
+        padding-top: 0px
+        padding-right: 0px
+        padding-bottom: 0px
+        padding-left: 0px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
+        appearance: none
+      i
+        box-sizing: border-box
+        pointer-events: none
+        font-style: italic

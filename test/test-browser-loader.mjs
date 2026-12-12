@@ -205,7 +205,20 @@ const STUBS = {
   '/components/modal.js': `
     // Dialogregel Erstfokus (Critique R24 S3): wie das Original, rein.
     export const dialogInitialFocus = (isEdit, required = 'first-field') => (isEdit ? 'edit' : required);
-    export const openModal = (...args) => globalThis.__openModal?.(...args);
+    // Like the original, openModal() returns the handle of THIS dialog (phase 4,
+    // B3): close() closes this dialog, so it carries the context of the open,
+    // not the one of the moment it is called (#1997). A suite that returns a
+    // handle of its own from __openModal gets that one.
+    export const openModal = (...args) => {
+      const own = globalThis.__openModal?.(...args);
+      if (own && typeof own === 'object' && typeof own.close === 'function') return own;
+      const context = captureModalContext();
+      return {
+        signal: new AbortController().signal,
+        close: async (opts = {}) => globalThis.__closeModal?.({ ...opts, context }),
+        isOpen: () => true,
+      };
+    };
     // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
     // globalThis.__lastInputKeyboard = true.
     export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;
@@ -329,11 +342,15 @@ const STUBS = {
     };
     // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
     export const bindModalsToPage = () => {};
-    // Ob der festgehaltene Dialog noch offen ist (#1997). Ohne Sonde: ja - wer
-    // die spaete Antwort messen will, setzt globalThis.__isOwnModalOpen.
-    export const isOwnModalOpen = (context) => (
-      typeof globalThis.__isOwnModalOpen === 'function' ? globalThis.__isOwnModalOpen(context) : true
-    );
+    // Ob der festgehaltene Dialog noch offen ist (#1997). Wer die spaete
+    // Antwort messen will, setzt globalThis.__isOwnModalOpen. Sonst wie das
+    // Original: hat __modalContextId inzwischen gewechselt (ein anderer Dialog
+    // hat den Slot), ist der eigene nicht mehr offen; ohne Sonde: ja.
+    export const isOwnModalOpen = (context) => {
+      if (typeof globalThis.__isOwnModalOpen === 'function') return globalThis.__isOwnModalOpen(context);
+      const current = globalThis.__modalContextId?.();
+      return current === undefined || typeof context !== 'string' || current === context;
+    };
     export const focusFirstField = () => null;
     export const updateHeaderAction = () => null;
     export const validateAll = () => true;
@@ -405,7 +422,9 @@ const STUBS = {
     // Suiten, die pruefen wollen, WANN eine Seite vibriert (im Moment des
     // Tipps, nicht nach der Serverantwort), setzen globalThis.__vibrateStub.
     export const vibrate = (pattern) => { globalThis.__vibrateStub?.(pattern); };
-    export const wireScrollFade = () => ({ update: () => {}, destroy: () => {} });
+    // Wer pruefen will, WELCHE Leiste den Scroll-Fade bekommt, setzt
+    // globalThis.__scrollFadeStub = (el, opts) => {}.
+    export const wireScrollFade = (el, opts) => { globalThis.__scrollFadeStub?.(el, opts); return { update: () => {}, destroy: () => {} }; };
     // Tests, die das Undo-Fenster selbst schliessen oder zuruecknehmen wollen,
     // setzen globalThis.__undoStub = (opts) => {} und bekommen commit/restore
     // in die Hand - dasselbe Muster wie __apiStub in /api.js.
@@ -522,10 +541,17 @@ const STUBS = {
     export const isDragActive = () => false;
     // Der Merker der Dialog-Instanzen (#2152): reicht an makeSortable unten
     // durch, damit __sortableCalls auch diese Aufrufe sieht. Sein eigenes
-    // Verhalten misst test:manager-endzone am echten Modul.
+    // Verhalten misst test:manager-endzone am echten Modul. Wer sehen will, WANN
+    // eine Seite ihren Merker fuellt und freigibt, setzt globalThis.__sortableSetLog
+    // auf ein Array und bekommt 'add' und 'clear' in ihrer Folge.
     export const sortableSet = () => ({
-      add: (listEl, opts) => makeSortable(listEl, opts),
-      clear() {},
+      add: (listEl, opts) => {
+        if (Array.isArray(globalThis.__sortableSetLog)) globalThis.__sortableSetLog.push('add');
+        return makeSortable(listEl, opts);
+      },
+      clear() {
+        if (Array.isArray(globalThis.__sortableSetLog)) globalThis.__sortableSetLog.push('clear');
+      },
       size: () => 0,
     });
     // Wie das Original: gespeicherte Folge nach einem gescheiterten Zug.
@@ -569,8 +595,10 @@ const STUBS = {
     export const DEFAULT_CATEGORY_NAME = 'Sonstiges';
     export const categoryLabel = (category) => category?.name ?? String(category ?? '');
   `,
+  // renderKitchenTabsBar: der Essensplan-Harness (test/meals-harness.js) haengt
+  // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.
   '/utils/kitchen-tabs.js': `
-    export const renderKitchenTabsBar = () => {};
+    export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = () => {};
     export const mountKitchenSearchTrailing = () => {};
@@ -600,6 +628,16 @@ const STUBS = {
     export * from '${new URL('../public/utils/toast-show.js', import.meta.url).href}';
     export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
   `,
+  // pdf.js (gevendort) liest im Browser Worker, Canvas und Netz. Ein Test, der
+  // den Seitenstapel des Betrachters faehrt, setzt globalThis.__pdfjs mit
+  // getDocument(); ohne das scheitert das Laden wie ein kaputtes PDF.
+  '/vendor/pdfjs/pdf.min.mjs': `
+    export const GlobalWorkerOptions = {};
+    export const getDocument = (...args) => {
+      if (typeof globalThis.__pdfjs?.getDocument !== 'function') throw new Error('pdf.js gibt es im Test nicht');
+      return globalThis.__pdfjs.getDocument(...args);
+    };
+  `,
   // /shared/timezone.js steht ebenfalls nicht hier - localStorage ist dort in
   // try/catch gekapselt, in Node faellt der ReferenceError also auf 'keine Zone'
   // zurueck, und genau das ist das Verhalten ohne Einstellung.
@@ -616,6 +654,20 @@ export async function resolve(specifier, context, nextResolve) {
       shortCircuit: true,
       url: `data:text/javascript,${encodeURIComponent(STUBS[specifier])}`,
     };
+  }
+  // lit-html liest `document` beim Laden (test/lit-document.mjs): jedes
+  // lit-html-Modul laedt zwischen setup und restore, damit es ein Dokument sieht.
+  if ((specifier === 'lit-html' || specifier.startsWith('lit-html/')) && !context.parentURL?.startsWith('data:')) {
+    const real = await nextResolve(specifier, context);
+    const doc = new URL('./lit-document.mjs', import.meta.url).href;
+    const wrapper = [
+      `import ${JSON.stringify(`${doc}?step=setup`)};`,
+      `export * from ${JSON.stringify(real.url)};`,
+      `import ${JSON.stringify(`${doc}?step=restore`)};`,
+      // test/lit-markup.js zeichnet mit genau diesem render() (ohne eigenen Import vor dem Loader).
+      ...(specifier === 'lit-html' ? [`import { render as litRender } from ${JSON.stringify(real.url)};`, `globalThis[Symbol.for('yuvomi.test.litRender')] = litRender;`] : []),
+    ].join('\n');
+    return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(wrapper)}` };
   }
   // Browser-absolute paths (/foo.js, /utils/bar.js) → public/foo.js, public/utils/bar.js
   // Loader liegt in test/, daher eine Ebene hoch ins Projekt-Root.

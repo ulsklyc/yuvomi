@@ -1,0 +1,176 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/housekeeping/dashboard?timezone=Europe%2FBerlin 200
+# GET /api/v1/housekeeping/decay-tasks 200
+# GET /api/v1/housekeeping/task-templates 200
+# GET /api/v1/housekeeping/visits 200
+# GET /api/v1/housekeeping/visits?month=2026-03&worker_id=1 200
+# GET /api/v1/housekeeping/workers?timezone=Europe%2FBerlin 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <section aria-labelledby="housekeeping-title" class="app-page app-page--columns app-page--dashboard housekeeping-page" data-composition="dashboard" data-tab="staff">
+    <header class="housekeeping-toolbar page-toolbar page-toolbar--narrow page-toolbar--tabs-title">
+      <h1 class="page-toolbar__title" id="housekeeping-title">
+        Haushaltshilfe
+      </h1>
+      <div class="housekeeping-period page-toolbar__center" hidden id="housekeeping-period">
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Haushaltshilfe-Navigation" class="has-seg-indicator housekeeping-tabs page-toolbar__bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="dashboard" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Besuche
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="tasks" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Arbeiten
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-selected="false" class="housekeeping-tab sub-tab" data-tab-id="reports" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Berichte
+          </span>
+        </button>
+        <button aria-controls="housekeeping-content" aria-current="page" aria-selected="true" class="housekeeping-tab sub-tab sub-tab--active" data-seg-active data-tab-id="staff" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Haushaltshilfen
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="housekeeping-content" data-popover-menus="true" id="housekeeping-content">
+      <div class="page-columns">
+        <div class="page-columns__main">
+          <section class="housekeeping-section">
+            <h2 class="sr-only">
+              Haushaltshilfen
+            </h2>
+            <div class="housekeeping-card">
+              <div class="housekeeping-staff-list">
+                <article class="housekeeping-staff-row housekeeping-staff-row--active" data-select-worker="1">
+                  <div class="housekeeping-avatar" style="background: rgb(147, 51, 234);">
+                    H
+                  </div>
+                  <button class="housekeeping-staff-row__select" type="button">
+                    <strong>
+                      helper
+                    </strong>
+                    <span>
+                    </span>
+                  </button>
+                  <button aria-label="helper bearbeiten" class="row-action" data-edit-worker="1" type="button">
+                    <i aria-hidden="true" data-lucide="edit-2">
+                    </i>
+                  </button>
+                </article>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="page-columns__rail">
+          <section class="housekeeping-section housekeeping-staff-log">
+            <div class="housekeeping-section-heading">
+              <div>
+                <h2 class="u-section-title">
+                  Besuche von helper
+                </h2>
+                <span>
+                  Besuchsdaten, Beträge und verknüpfte Einträge bearbeiten.
+                </span>
+              </div>
+              <label class="housekeeping-field housekeeping-field--inline">
+                <span>
+                  Monat
+                </span>
+                <input :value="2026-03" id="housekeeping-staff-month" type="month">
+              </label>
+            </div>
+            <div class="housekeeping-card">
+              <div class="housekeeping-staff-log-list">
+                <article class="housekeeping-staff-log-row housekeeping-visit-row list-row">
+                  <button class="list-row__main list-row__main--interactive" data-open-visit="2" type="button">
+                    <span class="list-row__name">
+                      Mi, 11.03.
+                      <span class="housekeeping-visit-tag tag">
+                        Ausstehend
+                      </span>
+                    </span>
+                    <span class="list-row__meta">
+                      40,00 €
+                    </span>
+                  </button>
+                  <button aria-label="Besuch vom 11.03. als bezahlt markieren" class="btn btn--secondary btn--sm housekeeping-visit-pay" data-pay-visit="2" type="button">
+                    Bezahlt
+                  </button>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 11.03." class="popover-menu__trigger row-action row-action--more" popovertarget="housekeeping-visit-menu-2" title="Weitere Aktionen für 11.03." type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="housekeeping-visit-menu-2" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit-visit" data-edit-visit="2" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete-visit" data-delete-visit="2" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </article>
+                <article class="housekeeping-staff-log-row housekeeping-visit-row list-row">
+                  <button class="list-row__main list-row__main--interactive" data-open-visit="1" type="button">
+                    <span class="list-row__name">
+                      So, 01.03.
+                      <span class="housekeeping-visit-tag tag">
+                        Ausstehend
+                      </span>
+                    </span>
+                    <span class="list-row__meta">
+                      40,00 €
+                    </span>
+                  </button>
+                  <button aria-label="Besuch vom 01.03. als bezahlt markieren" class="btn btn--secondary btn--sm housekeeping-visit-pay" data-pay-visit="1" type="button">
+                    Bezahlt
+                  </button>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für 01.03." class="popover-menu__trigger row-action row-action--more" popovertarget="housekeeping-visit-menu-1" title="Weitere Aktionen für 01.03." type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="housekeeping-visit-menu-1" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit-visit" data-edit-visit="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete-visit" data-delete-visit="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Haushaltshilfe hinzufügen" class="page-fab" data-dock-label="Haushaltshilfe" id="housekeeping-fab" style type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </section>
+</main>

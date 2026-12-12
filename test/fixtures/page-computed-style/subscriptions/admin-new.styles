@@ -1,0 +1,4365 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--full.subscriptions-page
+    display: flex
+    box-sizing: border-box
+    min-height: 100%
+    padding-top: 16px
+    padding-right: 32px
+    padding-bottom: 16px
+    padding-left: 32px
+    background-color: rgb(245, 243, 237)
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    div#subscriptions-summary.subscriptions-summary
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      div.budget-glance.budget-glance--everywhere.budget-glance--lead.row-carrier
+        box-sizing: border-box
+        max-width: 100%
+        border-top-left-radius: 16px
+        border-top-right-radius: 16px
+        border-bottom-right-radius: 16px
+        border-bottom-left-radius: 16px
+        background-color: rgb(255, 255, 255)
+        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        align-self: start
+        div.budget-glance__row.budget-glance__row--static
+          display: flex
+          position: relative
+          box-sizing: border-box
+          min-height: 44px
+          padding-top: 8px
+          padding-right: 16px
+          padding-bottom: 8px
+          padding-left: 16px
+          flex-wrap: wrap
+          align-items: center
+          row-gap: 2px
+          column-gap: 12px
+          cursor: default
+          span.budget-glance__lead
+            display: flex
+            box-sizing: border-box
+            min-height: auto
+            flex-direction: column
+            flex-grow: 1
+            flex-basis: 0px
+            span.budget-glance__label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              line-height: 14.52px
+            span.budget-glance__value.budget-glance__value--neutral
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              font-size: 28px
+              font-weight: 600
+              font-variant-numeric: tabular-nums
+              line-height: 33.88px
+              letter-spacing: -0.42px
+              white-space: nowrap
+          span.budget-glance__flows
+            display: flex
+            box-sizing: border-box
+            min-height: auto
+            flex-wrap: wrap
+            flex-grow: 1
+            flex-shrink: 0
+            flex-basis: 100%
+            order: 2
+            justify-content: flex-start
+            align-items: baseline
+            row-gap: 2px
+            column-gap: 12px
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            line-height: 15.73px
+            span.budget-glance__flow
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              white-space: nowrap
+              span.budget-glance__amount
+                box-sizing: border-box
+                color: rgb(29, 27, 23)
+                font-variant-numeric: tabular-nums
+    section.subscriptions-list-section
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      margin-bottom: 12px
+      div.section-toolbar.subscriptions-section-head
+        display: flex
+        box-sizing: border-box
+        min-height: 44px
+        margin-bottom: 8px
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        div.subscriptions-section-head__lead
+          display: flex
+          box-sizing: border-box
+          min-height: auto
+          align-items: baseline
+          row-gap: 8px
+          column-gap: 8px
+          h2#subscriptions-list-title.u-section-title
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 0px
+            margin-bottom: 0px
+            font-size: 20px
+            font-weight: 600
+            line-height: 26px
+          span#subscriptions-list-count.list-group__count
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-left: 4px
+            color: rgb(107, 103, 95)
+            font-variant-numeric: tabular-nums
+        span#subscriptions-rates-slot.subscriptions-rates-slot
+          display: none
+          box-sizing: border-box
+        label.page-search.subscriptions-search
+          display: grid
+          box-sizing: border-box
+          max-width: 320px
+          min-height: auto
+          margin-left: auto
+          flex-basis: 320px
+          row-gap: 4px
+          column-gap: 4px
+          cursor: default
+          span.page-search__label.sr-only
+            display: block
+            position: absolute
+            box-sizing: border-box
+            margin-top: -1px
+            margin-right: -1px
+            margin-bottom: -1px
+            margin-left: -1px
+            overflow-x: hidden
+            overflow-y: hidden
+            white-space: nowrap
+          span.page-search__control
+            display: block
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            i.page-search__icon
+              display: block
+              position: absolute
+              box-sizing: border-box
+              pointer-events: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            input#subscriptions-search.page-search__input
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 32px
+              padding-bottom: 8px
+              padding-left: 36px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgba(0, 0, 0, 0)
+              border-right-color: rgba(0, 0, 0, 0)
+              border-bottom-color: rgba(0, 0, 0, 0)
+              border-left-color: rgba(0, 0, 0, 0)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgb(228, 224, 215)
+              appearance: none
+              cursor: text
+            button.page-search__clear
+              display: none
+              position: absolute
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              justify-content: center
+              align-items: center
+              color: rgb(99, 97, 91)
+              text-align: center
+              cursor: pointer
+              ::before content: ""
+                display: block
+                position: absolute
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                appearance: none
+              i
+                box-sizing: border-box
+                pointer-events: none
+                font-style: italic
+        button#subscriptions-filters.btn.btn--secondary.subscriptions-filter-btn
+          display: flex
+          min-width: auto
+          min-height: 44px
+          padding-top: 8px
+          padding-right: 16px
+          padding-bottom: 8px
+          padding-left: 16px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            font-style: italic
+          span.subscriptions-filter-btn__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+          span.subscriptions-filter-btn__count
+            display: none
+            box-sizing: border-box
+            min-width: 15px
+            padding-right: 4px
+            padding-left: 4px
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+            font-size: 12px
+            font-variant-numeric: tabular-nums
+            line-height: 17.64px
+        button.btn.btn--icon.btn--secondary.popover-menu__trigger.subscriptions-tools
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 8px
+          padding-bottom: 8px
+          padding-left: 8px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            font-style: italic
+        div#subscriptions-tools-menu.popover-menu.subscriptions-tools-menu
+          display: none
+          position: fixed
+          box-sizing: border-box
+          z-index: 50
+          min-width: 200px
+          padding-top: 4px
+          padding-right: 4px
+          padding-bottom: 4px
+          padding-left: 4px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 18px
+          border-top-right-radius: 18px
+          border-bottom-right-radius: 18px
+          border-bottom-left-radius: 18px
+          background-color: rgb(255, 255, 255)
+          box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+          opacity: 0
+          overflow-x: auto
+          overflow-y: auto
+          flex-direction: column
+          align-items: stretch
+          row-gap: 2px
+          column-gap: 2px
+          pointer-events: none
+          color: rgb(0, 0, 0)
+          div.popover-menu__group
+            display: flex
+            box-sizing: border-box
+            flex-direction: column
+            row-gap: 2px
+            column-gap: 2px
+            div#subscriptions-tools-sort-label.popover-menu__label
+              box-sizing: border-box
+              padding-top: 4px
+              padding-right: 12px
+              padding-left: 12px
+              color: rgb(107, 103, 95)
+              font-size: 12px
+              font-weight: 500
+              line-height: 17.64px
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span
+                display: block
+                box-sizing: border-box
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span
+                display: block
+                box-sizing: border-box
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span
+                display: block
+                box-sizing: border-box
+          div.popover-menu__separator
+            box-sizing: border-box
+            margin-top: 4px
+            margin-right: 8px
+            margin-bottom: 4px
+            margin-left: 8px
+            background-color: rgb(228, 224, 215)
+          button#subscriptions-manage.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+          button#subscriptions-settings.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+      div#subscriptions-active-filters.subscriptions-active-filters
+        display: none
+        box-sizing: border-box
+        margin-bottom: 12px
+        flex-wrap: wrap
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+      div#subscriptions-content
+        box-sizing: border-box
+        div#subscriptions-list.row-carrier.subscriptions-list
+          display: grid
+          box-sizing: border-box
+          max-width: 100%
+          border-top-left-radius: 16px
+          border-top-right-radius: 16px
+          border-bottom-right-radius: 16px
+          border-bottom-left-radius: 16px
+          overflow-x: hidden
+          overflow-y: hidden
+          align-self: start
+          div.empty-state
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            padding-top: 48px
+            padding-right: 24px
+            padding-bottom: 48px
+            padding-left: 24px
+            flex-direction: column
+            flex-shrink: 0
+            justify-content: center
+            align-items: center
+            row-gap: 12px
+            column-gap: 12px
+            text-align: center
+            i.empty-state__icon
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              padding-top: 16px
+              padding-right: 16px
+              padding-bottom: 16px
+              padding-left: 16px
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: color(srgb 0.0588235 0.462745 0.431373 / 0.16)
+              color: color(srgb 0.435294 0.62549 0.584314)
+              font-style: italic
+            h2.empty-state__title
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-top: 0px
+              margin-bottom: 0px
+              font-weight: 600
+              line-height: 19.36px
+            p.empty-state__description
+              box-sizing: border-box
+              min-width: auto
+              max-width: 280px
+              min-height: auto
+              margin-top: 0px
+              margin-bottom: 0px
+              color: rgb(99, 97, 91)
+              font-size: 15px
+              line-height: 22.05px
+            button#subscriptions-empty-add.btn.btn--primary.empty-state__cta
+              display: flex
+              min-width: auto
+              min-height: 40px
+              margin-top: 8px
+              padding-top: 8px
+              padding-right: 16px
+              padding-bottom: 8px
+              padding-left: 16px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: color(srgb 0.379294 0.206275 0.823059)
+              box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
+              justify-content: center
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(255, 255, 255)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              white-space: nowrap
+              cursor: pointer
+    div#subscriptions-analytics
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      section.subscriptions-analytics
+        display: grid
+        box-sizing: border-box
+        margin-bottom: 12px
+        row-gap: 12px
+        column-gap: 12px
+        article.subscriptions-chart.subscriptions-chart--area
+          display: grid
+          box-sizing: border-box
+          min-height: auto
+          h2.subscriptions-chart__title.u-section-title
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: 44px
+            margin-top: 0px
+            margin-bottom: 0px
+            align-items: center
+            font-size: 20px
+            font-weight: 600
+            line-height: 26px
+          div.subscriptions-chart__card
+            box-sizing: border-box
+            min-height: auto
+            padding-top: 12px
+            padding-right: 12px
+            padding-bottom: 12px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            svg.subscriptions-area-chart
+              display: block
+              box-sizing: border-box
+              max-width: 100%
+              margin-top: 4px
+              polygon
+                box-sizing: border-box
+                fill: color(srgb 0.309804 0.301961 0.788235 / 0.16)
+              polyline
+                box-sizing: border-box
+                fill: none
+                stroke: rgb(79, 77, 201)
+                stroke-width: 2.5px
+            div.subscriptions-chart-axis
+              display: grid
+              box-sizing: border-box
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              line-height: 17.64px
+              text-align: center
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+            ul.sr-only
+              position: absolute
+              box-sizing: border-box
+              margin-top: -1px
+              margin-right: -1px
+              margin-bottom: -1px
+              margin-left: -1px
+              padding-left: 0px
+              overflow-x: hidden
+              overflow-y: hidden
+              white-space: nowrap
+              list-style-type: none
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+        article.subscriptions-chart
+          display: grid
+          box-sizing: border-box
+          min-height: auto
+          h2.subscriptions-chart__title.u-section-title
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: 44px
+            margin-top: 0px
+            margin-bottom: 0px
+            align-items: center
+            font-size: 20px
+            font-weight: 600
+            line-height: 26px
+          div.subscriptions-chart__card
+            box-sizing: border-box
+            min-height: auto
+            padding-top: 12px
+            padding-right: 12px
+            padding-bottom: 12px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            p
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+        article.subscriptions-chart
+          display: grid
+          box-sizing: border-box
+          min-height: auto
+          h2.subscriptions-chart__title.u-section-title
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: 44px
+            margin-top: 0px
+            margin-bottom: 0px
+            align-items: center
+            font-size: 20px
+            font-weight: 600
+            line-height: 26px
+          div.subscriptions-chart__card
+            box-sizing: border-box
+            min-height: auto
+            padding-top: 12px
+            padding-right: 12px
+            padding-bottom: 12px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            p
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+dialog#shared-modal-overlay.modal-overlay
+  display: flex
+  position: fixed
+  box-sizing: border-box
+  z-index: 200
+  margin-top: 0px
+  margin-right: 0px
+  margin-bottom: 0px
+  margin-left: 0px
+  padding-top: 24px
+  padding-right: 24px
+  padding-bottom: 24px
+  padding-left: 24px
+  border-top-width: 0px
+  border-right-width: 0px
+  border-bottom-width: 0px
+  border-left-width: 0px
+  border-top-style: none
+  border-right-style: none
+  border-bottom-style: none
+  border-left-style: none
+  background-color: rgba(0, 0, 0, 0)
+  overflow-x: clip
+  overflow-y: clip
+  justify-content: center
+  align-items: center
+  user-select: text
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  cursor: pointer
+  color-scheme: light
+  div.modal-overlay__scrim
+    position: absolute
+    box-sizing: border-box
+    background-color: rgba(0, 0, 0, 0.28)
+    backdrop-filter: blur(6px) saturate(1.2)
+    pointer-events: none
+    user-select: text
+  div.modal-panel.modal-panel--lg
+    display: flex
+    position: relative
+    box-sizing: border-box
+    min-width: auto
+    max-width: 680px
+    min-height: auto
+    max-height: 852px
+    border-top-width: 1px
+    border-right-width: 1px
+    border-bottom-width: 1px
+    border-left-width: 1px
+    border-top-style: solid
+    border-right-style: solid
+    border-bottom-style: solid
+    border-left-style: solid
+    border-top-color: rgba(255, 255, 255, 0.65)
+    border-right-color: rgba(255, 255, 255, 0.65)
+    border-bottom-color: rgba(255, 255, 255, 0.65)
+    border-left-color: rgba(255, 255, 255, 0.65)
+    border-top-left-radius: 26px
+    border-top-right-radius: 26px
+    border-bottom-right-radius: 26px
+    border-bottom-left-radius: 26px
+    background-color: rgb(255, 255, 255)
+    box-shadow: rgba(0, 0, 0, 0.14) 0px 10px 44px 0px, rgba(255, 255, 255, 0.45) 0px 0px 0px 1px
+    overflow-x: clip
+    overflow-y: clip
+    flex-direction: column
+    user-select: text
+    cursor: default
+    ::after content: ""
+      position: absolute
+      box-sizing: border-box
+      z-index: 2
+      border-top-left-radius: 25px
+      border-top-right-radius: 25px
+      border-bottom-right-radius: 25px
+      border-bottom-left-radius: 25px
+      box-shadow: rgba(255, 255, 255, 0.28) 0px 1px 0px 0px inset
+      pointer-events: none
+      user-select: text
+    div.modal-panel__header
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-top: 16px
+      padding-right: 16px
+      padding-bottom: 16px
+      padding-left: 16px
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(237, 234, 227)
+      flex-shrink: 0
+      justify-content: space-between
+      align-items: flex-start
+      user-select: none
+      h2#shared-modal-title.modal-panel__title
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        margin-top: 9.9px
+        margin-bottom: 0px
+        user-select: none
+        font-size: 20px
+        font-weight: 600
+        line-height: 24.2px
+      div.modal-panel__header-actions
+        display: flex
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        button.modal-panel__close
+          display: flex
+          position: relative
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 0px
+          padding-bottom: 0px
+          padding-left: 0px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          justify-content: center
+          align-items: center
+          user-select: none
+          color: rgb(99, 97, 91)
+          text-align: center
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            user-select: none
+            font-style: italic
+    div.modal-panel__body
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      padding-top: 16px
+      padding-right: 16px
+      padding-bottom: 16px
+      padding-left: 16px
+      overflow-x: hidden
+      overflow-y: auto
+      flex-direction: column
+      flex-grow: 1
+      flex-basis: 0%
+      row-gap: 16px
+      column-gap: 16px
+      user-select: text
+      form#subscription-form.subscription-form
+        display: grid
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        margin-bottom: 0px
+        row-gap: 12px
+        column-gap: 12px
+        user-select: text
+        section.subscription-form__identity.subscription-form__section
+          display: grid
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          align-items: center
+          row-gap: 16px
+          column-gap: 16px
+          user-select: text
+          div.subscription-logo-tools
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            justify-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: text
+            span.media-picker
+              display: flex
+              position: relative
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              user-select: text
+              button#subscription-logo-button.subscription-logo-picker
+                display: grid
+                min-width: auto
+                min-height: auto
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                border-top-left-radius: 16px
+                border-top-right-radius: 16px
+                border-bottom-right-radius: 16px
+                border-bottom-left-radius: 16px
+                background-color: rgba(0, 0, 0, 0)
+                user-select: text
+                text-align: center
+                cursor: pointer
+                span#subscription-logo-preview
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: dashed
+                  border-right-style: dashed
+                  border-bottom-style: dashed
+                  border-left-style: dashed
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 16px
+                  border-top-right-radius: 16px
+                  border-bottom-right-radius: 16px
+                  border-bottom-left-radius: 16px
+                  background-color: rgb(255, 255, 255)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  align-items: center
+                  justify-items: center
+                  user-select: text
+                  color: rgb(15, 118, 110)
+                  font-size: 20px
+                  line-height: 29.4px
+                  strong
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: text
+                    font-weight: 700
+              span.media-picker__badge
+                display: grid
+                position: absolute
+                box-sizing: border-box
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(251, 250, 247)
+                box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                align-items: center
+                justify-items: center
+                pointer-events: none
+                user-select: text
+                color: rgb(99, 97, 91)
+                i
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  user-select: text
+                  font-style: italic
+            input#subscription-logo.sr-only
+              display: block
+              position: absolute
+              margin-top: -1px
+              margin-right: -1px
+              margin-bottom: -1px
+              margin-left: -1px
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              text-overflow: ellipsis
+              align-items: baseline
+              user-select: text
+              appearance: none
+              white-space: nowrap
+            button#subscription-find-logo.btn.btn--secondary.btn--sm.subscription-find-logo-btn
+              display: flex
+              min-width: auto
+              min-height: 40px
+              padding-top: 4px
+              padding-right: 12px
+              padding-bottom: 4px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              user-select: text
+              color: rgb(108, 58, 237)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+              i
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                pointer-events: none
+                user-select: text
+                font-style: italic
+          div.subscription-form__identity-fields
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            row-gap: 16px
+            column-gap: 16px
+            user-select: text
+            div.form-group
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-direction: column
+              row-gap: 4px
+              column-gap: 4px
+              user-select: text
+              label.form-label
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 4px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+                span.required-marker
+                  box-sizing: border-box
+                  margin-left: 2px
+                  user-select: text
+                  color: rgb(215, 0, 21)
+                  font-size: 12px
+                  font-weight: 700
+                  line-height: 12px
+              input#subscription-name.form-input
+                display: block
+                min-height: 40px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: rgb(108, 58, 237)
+                border-right-color: rgb(108, 58, 237)
+                border-bottom-color: rgb(108, 58, 237)
+                border-left-color: rgb(108, 58, 237)
+                border-top-left-radius: 10px
+                border-top-right-radius: 10px
+                border-bottom-right-radius: 10px
+                border-bottom-left-radius: 10px
+                outline-offset: 2px
+                box-shadow: color(srgb 0.423529 0.227451 0.929412 / 0.2) 0px 0px 0px 3px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
+                user-select: text
+                line-height: 20.8px
+                cursor: text
+            div.form-group
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-direction: column
+              row-gap: 4px
+              column-gap: 4px
+              user-select: text
+              label.form-label
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 4px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              input#subscription-description.form-input
+                display: block
+                min-height: 40px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: rgb(140, 136, 128)
+                border-right-color: rgb(140, 136, 128)
+                border-bottom-color: rgb(140, 136, 128)
+                border-left-color: rgb(140, 136, 128)
+                border-top-left-radius: 10px
+                border-top-right-radius: 10px
+                border-bottom-right-radius: 10px
+                border-bottom-left-radius: 10px
+                user-select: text
+                line-height: 20.8px
+                cursor: text
+        section.subscription-form__section
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          padding-top: 16px
+          border-top-width: 1px
+          border-top-style: solid
+          border-top-color: rgb(237, 234, 227)
+          user-select: text
+          h3.subscription-form__title
+            box-sizing: border-box
+            margin-top: 0px
+            margin-bottom: 12px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 600
+            line-height: 16.94px
+          div.subscription-form__billing-grid
+            display: grid
+            box-sizing: border-box
+            align-items: end
+            row-gap: 12px
+            column-gap: 12px
+            user-select: text
+            div.form-group
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-direction: column
+              row-gap: 4px
+              column-gap: 4px
+              user-select: text
+              label.form-label
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 4px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+                span.required-marker
+                  box-sizing: border-box
+                  margin-left: 2px
+                  user-select: text
+                  color: rgb(215, 0, 21)
+                  font-size: 12px
+                  font-weight: 700
+                  line-height: 12px
+              div.budget-amount-field.budget-amount-field--choice
+                position: relative
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: text
+                input#subscription-amount.budget-amount-input.form-input
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-right: 89.8613px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  font-size: 20px
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  line-height: 26px
+                  cursor: text
+                select#subscription-currency.budget-amount-field__unit.budget-amount-field__unit--choice
+                  display: flex
+                  position: absolute
+                  padding-right: 24px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgba(0, 0, 0, 0)
+                  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+                  background-size: 12px 12px
+                  background-position: calc(100% - 8px) 50%
+                  background-repeat: no-repeat
+                  appearance: none
+                  color: rgb(99, 97, 91)
+                  font-weight: 500
+                  font-variant-numeric: tabular-nums
+                  white-space: pre
+                  cursor: pointer
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    font-weight: 400
+                    white-space: nowrap
+            div.form-group.subscription-form__cycle
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-direction: column
+              row-gap: 4px
+              column-gap: 4px
+              user-select: text
+              span#subscription-cycle-label.form-label
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 4px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              div.interval-sentence
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-wrap: wrap
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                user-select: text
+                span.interval-sentence__word
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  user-select: text
+                input#subscription-interval.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  flex-shrink: 0
+                  user-select: text
+                  appearance: textfield
+                  line-height: 20.8px
+                  text-align: center
+                  cursor: text
+                select#subscription-cycle.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 32px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgb(255, 255, 255)
+                  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+                  background-size: 16px 16px
+                  background-position: calc(100% - 12px) 50%
+                  background-repeat: no-repeat
+                  text-overflow: ellipsis
+                  appearance: none
+                  line-height: 20.8px
+                  white-space: pre
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    background-color: rgb(255, 255, 255)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    background-color: rgb(255, 255, 255)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    background-color: rgb(255, 255, 255)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    background-color: rgb(255, 255, 255)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    white-space: nowrap
+            div.form-group.subscription-form__next
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-direction: column
+              row-gap: 4px
+              column-gap: 4px
+              user-select: text
+              label.form-label
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                margin-bottom: 4px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+                span.required-marker
+                  box-sizing: border-box
+                  margin-left: 2px
+                  user-select: text
+                  color: rgb(215, 0, 21)
+                  font-size: 12px
+                  font-weight: 700
+                  line-height: 12px
+              yuvomi-datepicker#subscription-next-date
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: text
+        section.subscription-form__section
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          padding-top: 16px
+          border-top-width: 1px
+          border-top-style: solid
+          border-top-color: rgb(237, 234, 227)
+          user-select: text
+          h3.subscription-form__title
+            box-sizing: border-box
+            margin-top: 0px
+            margin-bottom: 12px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 14px
+            font-weight: 600
+            line-height: 16.94px
+          label.toggle-row.toggle-row--switch
+            display: flex
+            box-sizing: border-box
+            min-height: 48px
+            padding-top: 8px
+            padding-bottom: 8px
+            border-top-left-radius: 12px
+            border-top-right-radius: 12px
+            border-bottom-right-radius: 12px
+            border-bottom-left-radius: 12px
+            align-items: center
+            row-gap: 12px
+            column-gap: 12px
+            user-select: text
+            cursor: pointer
+            span.toggle-row__label
+              display: block
+              box-sizing: border-box
+              min-height: auto
+              flex-grow: 1
+              flex-basis: 0%
+              user-select: text
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+            span.toggle
+              display: flex
+              position: relative
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-left: auto
+              align-items: center
+              row-gap: 12px
+              column-gap: 12px
+              user-select: text
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              input#subscription-reminder-enabled
+                display: block
+                position: absolute
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-shrink: 0
+                user-select: text
+                accent-color: rgb(108, 58, 237)
+              span.toggle__track
+                display: block
+                position: relative
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgb(108, 58, 237)
+                flex-shrink: 0
+                user-select: text
+                ::after content: ""
+                  display: block
+                  position: absolute
+                  box-sizing: border-box
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.08) 0px -1px 0px 0px inset
+                  user-select: text
+          div.form-group
+            display: flex
+            box-sizing: border-box
+            margin-bottom: 16px
+            flex-direction: column
+            row-gap: 4px
+            column-gap: 4px
+            user-select: text
+            label.form-label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-bottom: 4px
+              user-select: text
+              color: rgb(99, 97, 91)
+              font-size: 13px
+              font-weight: 500
+              line-height: 19.11px
+            input#subscription-reminder.form-input
+              display: block
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(140, 136, 128)
+              border-right-color: rgb(140, 136, 128)
+              border-bottom-color: rgb(140, 136, 128)
+              border-left-color: rgb(140, 136, 128)
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              user-select: text
+              appearance: textfield
+              line-height: 20.8px
+              cursor: text
+          div.form-group
+            display: flex
+            box-sizing: border-box
+            margin-bottom: 16px
+            flex-direction: column
+            row-gap: 4px
+            column-gap: 4px
+            user-select: text
+            label.form-label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              margin-bottom: 4px
+              user-select: text
+              color: rgb(99, 97, 91)
+              font-size: 13px
+              font-weight: 500
+              line-height: 19.11px
+            select#subscription-end-type.form-input
+              display: block
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 32px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-color: rgb(140, 136, 128)
+              border-right-color: rgb(140, 136, 128)
+              border-bottom-color: rgb(140, 136, 128)
+              border-left-color: rgb(140, 136, 128)
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgb(255, 255, 255)
+              background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+              background-size: 16px 16px
+              background-position: calc(100% - 12px) 50%
+              background-repeat: no-repeat
+              text-overflow: ellipsis
+              appearance: none
+              line-height: 20.8px
+              white-space: pre
+              option
+                box-sizing: border-box
+                min-width: 24px
+                min-height: 24px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                background-color: rgb(255, 255, 255)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                white-space: nowrap
+              option
+                box-sizing: border-box
+                min-width: 24px
+                min-height: 24px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                background-color: rgb(255, 255, 255)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                white-space: nowrap
+              option
+                box-sizing: border-box
+                min-width: 24px
+                min-height: 24px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                background-color: rgb(255, 255, 255)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                white-space: nowrap
+          div.form-grid-2
+            box-sizing: border-box
+            user-select: text
+            div#subscription-end-date-field.form-group
+              display: none
+              box-sizing: border-box
+              margin-bottom: 16px
+              flex-direction: column
+              row-gap: 4px
+              column-gap: 4px
+              user-select: text
+              label.form-label
+                display: block
+                box-sizing: border-box
+                margin-bottom: 4px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              yuvomi-datepicker#subscription-end-date
+                box-sizing: border-box
+                user-select: text
+            div#subscription-end-count-field.form-group
+              display: none
+              box-sizing: border-box
+              margin-bottom: 16px
+              flex-direction: column
+              row-gap: 4px
+              column-gap: 4px
+              user-select: text
+              label.form-label
+                display: block
+                box-sizing: border-box
+                margin-bottom: 4px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 13px
+                font-weight: 500
+                line-height: 19.11px
+              input#subscription-end-count.form-input
+                min-height: 40px
+                padding-top: 8px
+                padding-right: 12px
+                padding-bottom: 8px
+                padding-left: 12px
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: rgb(140, 136, 128)
+                border-right-color: rgb(140, 136, 128)
+                border-bottom-color: rgb(140, 136, 128)
+                border-left-color: rgb(140, 136, 128)
+                border-top-left-radius: 10px
+                border-top-right-radius: 10px
+                border-bottom-right-radius: 10px
+                border-bottom-left-radius: 10px
+                user-select: text
+                appearance: textfield
+                line-height: 20.8px
+                cursor: text
+        details.form-advanced
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          border-top-width: 1px
+          border-top-style: solid
+          border-top-color: rgb(237, 234, 227)
+          user-select: text
+          summary.form-advanced__summary
+            display: flex
+            box-sizing: border-box
+            min-height: 44px
+            padding-top: 8px
+            padding-bottom: 8px
+            justify-content: space-between
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(99, 97, 91)
+            font-size: 15px
+            font-weight: 500
+            line-height: 22.05px
+            cursor: pointer
+            list-style-type: none
+            span.form-advanced__label
+              display: flex
+              box-sizing: border-box
+              min-height: auto
+              flex-direction: column
+              row-gap: 2px
+              column-gap: 2px
+              user-select: none
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+              span.form-advanced__hint
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                user-select: none
+                color: rgb(107, 103, 95)
+                font-size: 13px
+                font-weight: 400
+                line-height: 19.11px
+            i.form-advanced__chevron
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-shrink: 0
+              user-select: none
+              font-style: italic
+          div.form-advanced__body
+            display: flex
+            box-sizing: border-box
+            padding-top: 8px
+            padding-bottom: 8px
+            flex-direction: column
+            row-gap: 16px
+            column-gap: 16px
+            user-select: text
+            section.subscription-form__section
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              user-select: text
+              h3.subscription-form__title
+                box-sizing: border-box
+                margin-top: 0px
+                margin-bottom: 12px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 14px
+                font-weight: 600
+                line-height: 16.94px
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                select#subscription-visibility.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 32px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  background-color: rgb(255, 255, 255)
+                  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+                  background-size: 16px 16px
+                  background-position: calc(100% - 12px) 50%
+                  background-repeat: no-repeat
+                  text-overflow: ellipsis
+                  appearance: none
+                  line-height: 20.8px
+                  white-space: pre
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    background-color: rgb(255, 255, 255)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    white-space: nowrap
+                  option
+                    box-sizing: border-box
+                    min-width: 24px
+                    min-height: 24px
+                    padding-right: 0px
+                    padding-bottom: 0px
+                    padding-left: 0px
+                    background-color: rgb(255, 255, 255)
+                    align-items: center
+                    row-gap: 8px
+                    column-gap: 8px
+                    white-space: nowrap
+                p#subscription-visibility-hint.form-hint
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+              div.subscription-form__organization-grid
+                display: grid
+                box-sizing: border-box
+                align-items: end
+                row-gap: 12px
+                column-gap: 12px
+                user-select: text
+                div.form-group.subscriptions-combobox
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 16px
+                  flex-direction: column
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: text
+                  label.form-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    margin-bottom: 4px
+                    user-select: text
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 500
+                    line-height: 19.11px
+                  div.subscriptions-combobox__control
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: text
+                    i
+                      box-sizing: border-box
+                      user-select: text
+                      font-style: italic
+                    input#subscription-category-search.form-input
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 34px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(140, 136, 128)
+                      border-right-color: rgb(140, 136, 128)
+                      border-bottom-color: rgb(140, 136, 128)
+                      border-left-color: rgb(140, 136, 128)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      user-select: text
+                      line-height: 20.8px
+                      cursor: text
+                    input#subscription-category
+                      display: none
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+                  div#subscription-category-options.subscriptions-combobox__options
+                    display: none
+                    position: absolute
+                    box-sizing: border-box
+                    z-index: 50
+                    max-height: 220px
+                    padding-top: 4px
+                    padding-right: 4px
+                    padding-bottom: 4px
+                    padding-left: 4px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgb(228, 224, 215)
+                    border-right-color: rgb(228, 224, 215)
+                    border-bottom-color: rgb(228, 224, 215)
+                    border-left-color: rgb(228, 224, 215)
+                    border-top-left-radius: 12px
+                    border-top-right-radius: 12px
+                    border-bottom-right-radius: 12px
+                    border-bottom-left-radius: 12px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    overflow-x: auto
+                    overflow-y: auto
+                    user-select: text
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.16)
+                      user-select: text
+                      color: color(srgb 0.330588 0.19098 0.677647)
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                div.form-group.subscriptions-combobox
+                  display: flex
+                  position: relative
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 16px
+                  flex-direction: column
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: text
+                  label.form-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    margin-bottom: 4px
+                    user-select: text
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 500
+                    line-height: 19.11px
+                  div.subscriptions-combobox__control
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    user-select: text
+                    i
+                      box-sizing: border-box
+                      user-select: text
+                      font-style: italic
+                    input#subscription-method-search.form-input
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 34px
+                      border-top-width: 1px
+                      border-right-width: 1px
+                      border-bottom-width: 1px
+                      border-left-width: 1px
+                      border-top-style: solid
+                      border-right-style: solid
+                      border-bottom-style: solid
+                      border-left-style: solid
+                      border-top-color: rgb(140, 136, 128)
+                      border-right-color: rgb(140, 136, 128)
+                      border-bottom-color: rgb(140, 136, 128)
+                      border-left-color: rgb(140, 136, 128)
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      user-select: text
+                      line-height: 20.8px
+                      cursor: text
+                    input#subscription-method
+                      display: none
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+                  div#subscription-method-options.subscriptions-combobox__options
+                    display: none
+                    position: absolute
+                    box-sizing: border-box
+                    z-index: 50
+                    max-height: 220px
+                    padding-top: 4px
+                    padding-right: 4px
+                    padding-bottom: 4px
+                    padding-left: 4px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgb(228, 224, 215)
+                    border-right-color: rgb(228, 224, 215)
+                    border-bottom-color: rgb(228, 224, 215)
+                    border-left-color: rgb(228, 224, 215)
+                    border-top-left-radius: 12px
+                    border-top-right-radius: 12px
+                    border-bottom-right-radius: 12px
+                    border-bottom-left-radius: 12px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    overflow-x: auto
+                    overflow-y: auto
+                    user-select: text
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.16)
+                      user-select: text
+                      color: color(srgb 0.330588 0.19098 0.677647)
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                    button
+                      display: block
+                      min-height: 40px
+                      padding-top: 8px
+                      padding-right: 12px
+                      padding-bottom: 8px
+                      padding-left: 12px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      border-top-left-radius: 10px
+                      border-top-right-radius: 10px
+                      border-bottom-right-radius: 10px
+                      border-bottom-left-radius: 10px
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      cursor: pointer
+                div.form-group.subscription-form__color
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 16px
+                  flex-direction: column
+                  row-gap: 4px
+                  column-gap: 4px
+                  grid-column-start: 1
+                  grid-column-end: -1
+                  user-select: text
+                  span#subscription-color-label.form-label
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    margin-bottom: 4px
+                    user-select: text
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-weight: 500
+                    line-height: 19.11px
+                  div.color-picker
+                    display: flex
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    align-items: flex-end
+                    row-gap: 16px
+                    column-gap: 16px
+                    user-select: text
+                    div.color-picker__swatches
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      flex-wrap: wrap
+                      row-gap: 16px
+                      column-gap: 16px
+                      user-select: text
+                      button.color-swatch.color-swatch--active
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(15, 118, 110)
+                        box-shadow: rgb(251, 250, 247) 0px 0px 0px 2px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(120, 128, 140)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(59, 130, 246)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(22, 163, 74)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(217, 119, 6)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(5, 150, 105)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(217, 70, 239)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(239, 68, 68)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(8, 145, 178)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(234, 88, 12)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                      button.color-swatch
+                        display: block
+                        position: relative
+                        min-width: auto
+                        min-height: auto
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-style: solid
+                        border-right-style: solid
+                        border-bottom-style: solid
+                        border-left-style: solid
+                        border-top-color: rgba(0, 0, 0, 0)
+                        border-right-color: rgba(0, 0, 0, 0)
+                        border-bottom-color: rgba(0, 0, 0, 0)
+                        border-left-color: rgba(0, 0, 0, 0)
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(236, 72, 153)
+                        box-shadow: rgb(228, 224, 215) 0px 0px 0px 1px inset
+                        user-select: text
+                        text-align: center
+                        cursor: pointer
+                        ::before content: ""
+                          display: block
+                          position: absolute
+                          padding-top: 0px
+                          padding-right: 0px
+                          padding-bottom: 0px
+                          padding-left: 0px
+                          border-top-width: 0px
+                          border-right-width: 0px
+                          border-bottom-width: 0px
+                          border-left-width: 0px
+                          border-top-style: none
+                          border-right-style: none
+                          border-bottom-style: none
+                          border-left-style: none
+                          border-top-left-radius: 9999px
+                          border-top-right-radius: 9999px
+                          border-bottom-right-radius: 9999px
+                          border-bottom-left-radius: 9999px
+                          background-color: rgba(0, 0, 0, 0)
+                          user-select: text
+                          appearance: none
+                    span.color-picker__custom
+                      display: grid
+                      position: relative
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(237, 234, 227)
+                      flex-shrink: 0
+                      align-items: center
+                      justify-items: center
+                      user-select: text
+                      color: rgb(99, 97, 91)
+                      input.color-picker__native
+                        display: block
+                        position: absolute
+                        padding-top: 0px
+                        padding-right: 0px
+                        padding-bottom: 0px
+                        padding-left: 0px
+                        border-top-width: 0px
+                        border-right-width: 0px
+                        border-bottom-width: 0px
+                        border-left-width: 0px
+                        border-top-style: none
+                        border-right-style: none
+                        border-bottom-style: none
+                        border-left-style: none
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(239, 239, 239)
+                        opacity: 0
+                        user-select: text
+                        cursor: pointer
+                      i.icon-sm
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        user-select: text
+                        font-style: italic
+                    input#subscription-color
+                      display: none
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      user-select: text
+                      appearance: none
+            section.subscription-form__section
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              padding-top: 16px
+              border-top-width: 1px
+              border-top-style: solid
+              border-top-color: rgb(237, 234, 227)
+              user-select: text
+              h3.subscription-form__title
+                box-sizing: border-box
+                margin-top: 0px
+                margin-bottom: 12px
+                user-select: text
+                color: rgb(99, 97, 91)
+                font-size: 14px
+                font-weight: 600
+                line-height: 16.94px
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                input#subscription-account.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  line-height: 20.8px
+                  cursor: text
+                p.form-hint
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+              div.form-group
+                display: flex
+                box-sizing: border-box
+                margin-bottom: 16px
+                flex-direction: column
+                row-gap: 4px
+                column-gap: 4px
+                user-select: text
+                label.form-label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-bottom: 4px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  font-weight: 500
+                  line-height: 19.11px
+                textarea#subscription-notes.form-input
+                  display: block
+                  min-height: 40px
+                  padding-top: 8px
+                  padding-right: 12px
+                  padding-bottom: 8px
+                  padding-left: 12px
+                  border-top-color: rgb(140, 136, 128)
+                  border-right-color: rgb(140, 136, 128)
+                  border-bottom-color: rgb(140, 136, 128)
+                  border-left-color: rgb(140, 136, 128)
+                  border-top-left-radius: 10px
+                  border-top-right-radius: 10px
+                  border-bottom-right-radius: 10px
+                  border-bottom-left-radius: 10px
+                  user-select: text
+                  white-space: pre-wrap
+                  overflow-wrap: break-word
+                  cursor: text
+              div.form-switch
+                box-sizing: border-box
+                user-select: text
+                label.toggle-row.toggle-row--switch
+                  display: flex
+                  box-sizing: border-box
+                  min-height: 48px
+                  padding-top: 8px
+                  padding-bottom: 8px
+                  align-items: center
+                  row-gap: 12px
+                  column-gap: 12px
+                  user-select: text
+                  cursor: pointer
+                  span.toggle-row__label
+                    display: block
+                    box-sizing: border-box
+                    min-height: auto
+                    flex-grow: 1
+                    flex-basis: 0%
+                    user-select: text
+                    font-size: 14px
+                    font-weight: 500
+                    line-height: 20.58px
+                  span.toggle
+                    display: flex
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    margin-left: auto
+                    align-items: center
+                    row-gap: 12px
+                    column-gap: 12px
+                    user-select: text
+                    font-size: 14px
+                    font-weight: 500
+                    line-height: 20.58px
+                    input#subscription-enabled
+                      display: block
+                      position: absolute
+                      padding-top: 0px
+                      padding-right: 0px
+                      padding-bottom: 0px
+                      padding-left: 0px
+                      border-top-width: 0px
+                      border-right-width: 0px
+                      border-bottom-width: 0px
+                      border-left-width: 0px
+                      border-top-style: none
+                      border-right-style: none
+                      border-bottom-style: none
+                      border-left-style: none
+                      background-color: rgba(0, 0, 0, 0)
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      flex-shrink: 0
+                      user-select: text
+                      accent-color: rgb(108, 58, 237)
+                    span.toggle__track
+                      display: block
+                      position: relative
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(108, 58, 237)
+                      flex-shrink: 0
+                      user-select: text
+                      ::after content: ""
+                        display: block
+                        position: absolute
+                        box-sizing: border-box
+                        border-top-left-radius: 9999px
+                        border-top-right-radius: 9999px
+                        border-bottom-right-radius: 9999px
+                        border-bottom-left-radius: 9999px
+                        background-color: rgb(255, 255, 255)
+                        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.9) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.08) 0px -1px 0px 0px inset
+                        user-select: text
+                p#subscription-enabled-hint.form-hint.form-switch__hint
+                  box-sizing: border-box
+                  margin-top: -4px
+                  margin-bottom: 8px
+                  user-select: text
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+    div.modal-panel__footer.subscriptions-modal-footer
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-top: 12px
+      padding-right: 16px
+      padding-bottom: 12px
+      padding-left: 16px
+      border-top-width: 1px
+      border-top-style: solid
+      border-top-color: rgb(237, 234, 227)
+      background-color: rgb(255, 255, 255)
+      flex-wrap: wrap
+      flex-shrink: 0
+      justify-content: flex-end
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: text
+      button#subscription-cancel.btn.btn--secondary
+        display: flex
+        min-width: auto
+        min-height: 40px
+        padding-top: 8px
+        padding-right: 16px
+        padding-bottom: 8px
+        padding-left: 16px
+        border-top-width: 1px
+        border-right-width: 1px
+        border-bottom-width: 1px
+        border-left-width: 1px
+        border-top-style: solid
+        border-right-style: solid
+        border-bottom-style: solid
+        border-left-style: solid
+        border-top-color: rgb(228, 224, 215)
+        border-right-color: rgb(228, 224, 215)
+        border-bottom-color: rgb(228, 224, 215)
+        border-left-color: rgb(228, 224, 215)
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        justify-content: center
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: text
+        color: rgb(108, 58, 237)
+        font-size: 14px
+        font-weight: 500
+        line-height: 20.58px
+        text-align: center
+        cursor: pointer
+      button.btn.btn--primary
+        display: flex
+        min-width: auto
+        min-height: 40px
+        padding-top: 8px
+        padding-right: 16px
+        padding-bottom: 8px
+        padding-left: 16px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: color(srgb 0.379294 0.206275 0.823059)
+        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
+        justify-content: center
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: text
+        color: rgb(255, 255, 255)
+        font-size: 14px
+        font-weight: 500
+        line-height: 20.58px
+        text-align: center
+        cursor: pointer

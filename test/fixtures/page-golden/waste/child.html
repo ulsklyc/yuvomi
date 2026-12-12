@@ -1,0 +1,526 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/waste/occurrences?from=2026-03-11&to=2026-06-09 200
+# GET /api/v1/waste/schedules 200
+# GET /api/v1/waste/sources 200
+# GET /api/v1/waste/types?include_archived=1 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard waste-page" data-composition="dashboard">
+    <div class="page-toolbar page-toolbar--narrow page-toolbar--title-tools">
+      <h1 class="page-toolbar__title">
+        Entsorgung
+      </h1>
+    </div>
+    <div class="app-page__body">
+      <div class="page-columns">
+        <div class="page-columns__main">
+          <section class="page-measure page-section page-section--list waste-upcoming-section">
+            <h2 class="u-section-title waste-section-title">
+              Nächste Abholungen
+            </h2>
+            <div class="row-carrier" id="waste-upcoming-list">
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-03-11" data-key="1:2026-03-11" data-type-id="1">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      goldkiwi bin a
+                    </span>
+                    <span class="list-row__meta">
+                      <span class="tag waste-today-tag">
+                        Heute rausstellen
+                      </span>
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-14" data-key="11:2026-04-14" data-type-id="11">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.residual
+                    </span>
+                    <span class="list-row__meta">
+                      Di, 14.04. · in 5 Wochen
+                      <span class="waste-badge waste-badge--coalesced" title="Hat an diesem Tag auch eine manuelle Abholung">
+                        Hat an diesem Tag auch eine manuelle Abholung
+                      </span>
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-16" data-key="15:2026-04-16" data-type-id="15">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="package" style="color: rgb(234, 179, 8);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.packaging
+                    </span>
+                    <span class="list-row__meta">
+                      Do, 16.04. · in 5 Wochen
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-20" data-key="12:2026-04-20" data-type-id="12">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="newspaper" style="color: rgb(59, 130, 246);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.paper
+                    </span>
+                    <span class="list-row__meta">
+                      Mo, 20.04. · in 6 Wochen
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-24" data-key="13:2026-04-24" data-type-id="13">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="leaf" style="color: rgb(139, 90, 43);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.organic
+                    </span>
+                    <span class="list-row__meta">
+                      Fr, 24.04. · in 6 Wochen
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-05" data-key="14:2026-05-05" data-type-id="14">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="wine" style="color: rgb(16, 185, 129);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.glass
+                    </span>
+                    <span class="list-row__meta">
+                      Di, 05.05. · in 8 Wochen
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <button aria-controls="waste-upcoming-rest" aria-expanded="false" class="waste-upcoming-toggle" data-action="toggle-upcoming-rest" type="button">
+                <i aria-hidden="true" class="waste-upcoming-toggle__icon" data-lucide="chevron-down">
+                </i>
+                <span>
+                  7 weitere anzeigen
+                </span>
+              </button>
+              <div class="row-divided" hidden id="waste-upcoming-rest">
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-29" data-key="11:2026-04-29" data-type-id="11">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                      <span class="list-row__meta">
+                        Mi, 29.04. · in 7 Wochen
+                        <span class="waste-badge waste-badge--moved">
+                          Verschoben von 28.04.
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-30" data-key="15:2026-04-30" data-type-id="15">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="package" style="color: rgb(234, 179, 8);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.packaging
+                      </span>
+                      <span class="list-row__meta">
+                        Do, 30.04. · in 7 Wochen
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-14" data-key="15:2026-05-14" data-type-id="15">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="package" style="color: rgb(234, 179, 8);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.packaging
+                      </span>
+                      <span class="list-row__meta">
+                        Do, 14.05. · in 2 Monaten
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-20" data-key="12:2026-05-20" data-type-id="12">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="newspaper" style="color: rgb(59, 130, 246);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.paper
+                      </span>
+                      <span class="list-row__meta">
+                        Mi, 20.05. · in 2 Monaten
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-26" data-key="11:2026-05-26" data-type-id="11">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                      <span class="list-row__meta">
+                        Di, 26.05. · in 2 Monaten
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-29" data-key="13:2026-05-29" data-type-id="13">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="leaf" style="color: rgb(139, 90, 43);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.organic
+                      </span>
+                      <span class="list-row__meta">
+                        Fr, 29.05. · in 3 Monaten
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-06-09" data-key="11:2026-06-09" data-type-id="11">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                      <span class="list-row__meta">
+                        Di, 09.06. · in 3 Monaten
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="page-columns__rail">
+          <section class="page-measure page-section page-section--list waste-types-section">
+            <h2 class="u-section-title waste-section-title">
+              Abfallarten &amp; Termine
+            </h2>
+            <div id="waste-types-list">
+              <div class="waste-type-card waste-type-card--archived" data-type-id="8">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        goldkiwi bin 0
+                        <span class="waste-badge">
+                          Archiviert
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Noch kein Termin für diese Abfallart.
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="1">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        goldkiwi bin a
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Nächste Abholung: Heute
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="11">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <div class="list-row waste-row waste-schedule-row" data-id="1">
+                    <div class="list-row__main">
+                      <i aria-hidden="true" data-lucide="repeat">
+                      </i>
+                      <span class="list-row__body">
+                        <span class="list-row__name">
+                          Alle 2 Wochen (Di)
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="12">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="newspaper" style="color: rgb(59, 130, 246);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.paper
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <div class="list-row waste-row waste-schedule-row" data-id="2">
+                    <div class="list-row__main">
+                      <i aria-hidden="true" data-lucide="repeat">
+                      </i>
+                      <span class="list-row__body">
+                        <span class="list-row__name">
+                          Monatlich, Tag 20
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="13">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="leaf" style="color: rgb(139, 90, 43);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.organic
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <div class="list-row waste-row waste-schedule-row" data-id="3">
+                    <div class="list-row__main">
+                      <i aria-hidden="true" data-lucide="repeat">
+                      </i>
+                      <span class="list-row__body">
+                        <span class="list-row__name">
+                          Monatlich, Letzter Fr
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="14">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="wine" style="color: rgb(16, 185, 129);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.glass
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Nächste Abholung: Di, 05.05. · in 8 Wochen
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="15">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="package" style="color: rgb(234, 179, 8);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.packaging
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Nächste Abholung: Do, 16.04. · in 5 Wochen
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card waste-type-card--archived" data-type-id="17">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash" style="color: rgb(239, 68, 68);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.old
+                        <span class="waste-badge">
+                          Archiviert
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Noch kein Termin für diese Abfallart.
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card waste-type-card--unscheduled">
+                <div class="waste-unscheduled">
+                  <div class="waste-unscheduled__text">
+                    <span class="waste-unscheduled__label">
+                      Ohne Termin
+                    </span>
+                    <span class="waste-unscheduled__names">
+                      <span class="waste-unscheduled__name">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin z
+                        </span>
+                      </span>
+                      <span class="waste-unscheduled__name">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin b
+                        </span>
+                      </span>
+                      <span class="waste-unscheduled__name">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin c
+                        </span>
+                      </span>
+                      <span class="waste-unscheduled__name">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin d
+                        </span>
+                      </span>
+                      <span class="waste-unscheduled__name">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin e
+                        </span>
+                      </span>
+                      <span class="waste-unscheduled__name">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin f
+                        </span>
+                      </span>
+                      <span class="waste-unscheduled__name">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin g
+                        </span>
+                      </span>
+                      <span class="waste-unscheduled__name">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin 1
+                        </span>
+                      </span>
+                      <span class="waste-unscheduled__name">
+                        <i aria-hidden="true" data-lucide="sofa" style="color: rgb(168, 85, 247);">
+                        </i>
+                        <span>
+                          golden.waste.bulky
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="page-measure page-section page-section--list waste-sources-section">
+            <h2 class="u-section-title waste-section-title">
+              Importquellen
+            </h2>
+            <div class="row-carrier" id="waste-sources-list">
+              <div class="list-row waste-row waste-source-row" data-source-id="1">
+                <div class="list-row__main list-row__main--interactive" data-action="open-source" data-id="1" role="button" tabindex="0">
+                  <i aria-hidden="true" data-lucide="file-text">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.source.file
+                    </span>
+                    <span class="list-row__meta">
+                      01.04. - 31.12.
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="list-row waste-row waste-source-row" data-source-id="2">
+                <div class="list-row__main list-row__main--interactive" data-action="open-source" data-id="2" role="button" tabindex="0">
+                  <i aria-hidden="true" data-lucide="link">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.source.url
+                      <span class="waste-badge waste-badge--needs-refresh">
+                        Aktualisierung nötig
+                      </span>
+                    </span>
+                    <span class="list-row__meta">
+                      Noch keine Abholungen übernommen
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Termin hinzufügen" class="page-fab" data-dock-label="Termin" id="waste-fab-new-pickup">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

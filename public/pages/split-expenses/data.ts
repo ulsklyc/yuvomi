@@ -1,0 +1,217 @@
+/**
+ * Loading: the groups, the data of the active group, paging of activity and expenses.
+ * Part of the split expenses page; the entry and the order of the parts: split-expenses/index.ts.
+ */
+
+import { api } from '/api.js';
+import { state, splitState } from './state.ts';
+import { isSplitGuest } from './common.ts';
+import type { ActivityCursor, ActivityItem, ExpenseCursor, PagedAnswer, SplitExpense, SplitGroup } from './types.ts';
+
+export async function loadInitial() {
+  const calls = [
+    api.get('/split-expenses/meta'),
+    api.get('/split-expenses/dashboard'),
+    api.get('/split-expenses/groups'),
+  ];
+  if (!isSplitGuest()) calls.push(api.get('/family/members'));
+  // Die Kategorien des Budgets (R24, E12). Ein Gast ohne Budget-Recht bekommt
+  // sie nicht - dann tragen die Ausgaben ihren Schluessel als Namen, gerechnet
+  // wird trotzdem, und das Laden der Seite scheitert nicht daran.
+  const budgetMeta = api.get('/budget/meta').catch(() => null);
+  const [meta, dashboard, groups, members] = await Promise.all(calls);
+  state.budgetCategories = (await budgetMeta)?.data?.expenseCategories ?? [];
+  state.meta = meta.data;
+  state.dashboard = dashboard.data;
+  state.groups = groups.data || [];
+  state.members = members?.data || [];
+  // Sprungziel von aussen (Dashboard-Kachel „Ausgleich offen"): ?group= oeffnet
+  // die Gruppe, in der die genannte Position steht - sonst die erste wie bisher.
+  state.activeGroupId = groupFromQuery(window.location.search, state.groups) ?? state.groups[0]?.id ?? null;
+  // IMMER, auch ohne Gruppe: der Zustand lebt auf Modulebene und ueberlebt den
+  // Seitenwechsel. Ohne aktive Gruppe leert loadGroupData() Ausgaben und
+  // Salden - sonst stuende der Saldo der zuletzt gesehenen Gruppe ueber dem
+  // Leerzustand, wenn sie inzwischen geloescht, archiviert oder man aus ihr
+  // entfernt wurde (die Kurzzeile liest seit R17 aus `state.balances`).
+  await loadGroupData();
+}
+
+/** Gruppe aus `?group=` - nur eine, die in der geladenen Liste steht. */
+export function groupFromQuery(search: string | null | undefined, groups: SplitGroup[]) {
+  const id = Number(new URLSearchParams(search || '').get('group'));
+  return Number.isInteger(id) && id > 0 && groups.some((g) => g.id === id) ? id : null;
+}
+
+export async function loadGroups() {
+  const res = await api.get(`/split-expenses/groups?status=${state.groupStatus}&q=${encodeURIComponent(state.query)}`);
+  state.groups = res.data || [];
+  if (!state.activeGroupId || !state.groups.some((g) => g.id === state.activeGroupId)) {
+    state.activeGroupId = state.groups[0]?.id || null;
+  }
+}
+
+// Seitengroesse des Verlaufs. Die Obergrenze des Servers ist 100; beim
+// Nachholen einer schon geladenen Tiefe fragt fetchActivity so viel auf einmal.
+export const ACTIVITY_PAGE = 12;
+const ACTIVITY_MAX_PAGE = 100;
+
+export function activityPath(groupId: number, limit: number, cursor: ActivityCursor | null = null) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (cursor) {
+    params.set('before_at', cursor.before_at);
+    params.set('before_id', String(cursor.before_id));
+  }
+  return `/split-expenses/groups/${groupId}/activity?${params}`;
+}
+
+export const nextActivityCursor = (res: PagedAnswer<ActivityItem, ActivityCursor> | null | undefined) => (res?.pagination?.has_more ? res.pagination.next_cursor ?? null : null);
+
+/** Liegt `item` in der Reihenfolge des Servers (created_at absteigend, id aufsteigend) bei oder hinter `tail`? */
+function atOrPast(item: ActivityItem, tail: ActivityItem) {
+  if (item.created_at !== tail.created_at) return item.created_at < tail.created_at;
+  return item.id >= tail.id;
+}
+
+/**
+ * Laedt den Verlauf von vorn. Mit `tail` (dem bisher letzten geladenen
+ * Eintrag) wird weitergeblaettert, bis er wieder erreicht ist: ein Neuladen in
+ * derselben Gruppe - etwa nach einem Storno weit unten - behaelt die Tiefe, statt
+ * auf die erste Seite zurueckzufallen und den Eintrag, an dem gerade gehandelt
+ * wurde, aus dem Blick zu nehmen. Doppelte IDs fallen heraus, falls sich
+ * zwischen zwei Seiten etwas verschoben hat.
+ */
+async function fetchActivity(groupId: number, { depth = ACTIVITY_PAGE, tail = null }: { depth?: number, tail?: ActivityItem | null } = {}) {
+  const first: PagedAnswer<ActivityItem, ActivityCursor> = await api.get(activityPath(groupId, Math.min(Math.max(depth, ACTIVITY_PAGE), ACTIVITY_MAX_PAGE)));
+  const items = [...(first.data || [])];
+  let cursor = nextActivityCursor(first);
+  while (tail && cursor && !(items.length && atOrPast(items[items.length - 1], tail))) {
+    // eslint-disable-next-line no-await-in-loop
+    const more: PagedAnswer<ActivityItem, ActivityCursor> = await api.get(activityPath(groupId, ACTIVITY_MAX_PAGE, cursor));
+    const seen = new Set(items.map((item) => item.id));
+    items.push(...(more.data || []).filter((item) => !seen.has(item.id)));
+    cursor = nextActivityCursor(more);
+  }
+  return { items, cursor };
+}
+
+// Seitengroesse der Ausgabenliste (#2108): der Default der Route. Beim
+// Nachholen einer schon geladenen Tiefe fragt fetchExpenses bis zu 100 auf einmal.
+export const EXPENSE_PAGE = 30;
+const EXPENSE_MAX_PAGE = 100;
+
+export function expensesPath(groupId: number, category: string, limit: number, cursor: ExpenseCursor | null = null) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (category) params.set('budget_category', category);
+  if (cursor) {
+    params.set('before_date', cursor.before_date);
+    params.set('before_at', cursor.before_at);
+    params.set('before_id', String(cursor.before_id));
+  }
+  return `/split-expenses/groups/${groupId}/expenses?${params}`;
+}
+
+// Ein Cursor statt `offset`: loescht jemand zwischen zwei Seiten eine Ausgabe
+// weiter oben, rutschte die naechste ungesehene unter die Zeilenzahl und fehlte.
+export const nextExpenseCursor = (res: PagedAnswer<SplitExpense, ExpenseCursor> | null | undefined) => (res?.pagination?.has_more ? res.pagination.next_cursor ?? null : null);
+
+/** Die Frage, zu der eine geladene Ausgabenliste gehoert: Gruppe und Kategoriefilter. */
+export const expensesKeyOf = (groupId: number, category: string) => `${groupId}|${category || ''}`;
+
+/** Liegt `item` in der Reihenfolge der Route (Datum, Anlage, id - je absteigend) bei oder hinter `tail`? */
+function expenseAtOrPast(item: SplitExpense, tail: SplitExpense) {
+  if (item.expense_date !== tail.expense_date) return item.expense_date < tail.expense_date;
+  if (item.created_at !== tail.created_at) return item.created_at < tail.created_at;
+  return item.id <= tail.id;
+}
+
+/**
+ * Laedt die Ausgaben von vorn, wie fetchActivity den Verlauf: mit `tail` (der
+ * bisher letzten geladenen Ausgabe) wird per Cursor weitergeblaettert, bis ihre Stelle
+ * wieder erreicht ist. So faellt die Liste nach Bearbeiten oder Loeschen weit
+ * unten nicht auf die ersten 30 zurueck. Doppelte IDs fallen heraus, falls sich
+ * zwischen zwei Seiten etwas verschoben hat.
+ */
+async function fetchExpenses(groupId: number, category: string, { depth = EXPENSE_PAGE, tail = null }: { depth?: number, tail?: SplitExpense | null } = {}) {
+  const first: PagedAnswer<SplitExpense, ExpenseCursor> = await api.get(expensesPath(groupId, category, Math.min(Math.max(depth, EXPENSE_PAGE), EXPENSE_MAX_PAGE)));
+  const items = [...(first.data || [])];
+  let cursor = nextExpenseCursor(first);
+  while (tail && cursor && !(items.length && expenseAtOrPast(items[items.length - 1], tail))) {
+    // eslint-disable-next-line no-await-in-loop
+    const more: PagedAnswer<SplitExpense, ExpenseCursor> = await api.get(expensesPath(groupId, category, EXPENSE_MAX_PAGE, cursor));
+    const seen = new Set(items.map((item) => item.id));
+    items.push(...(more.data || []).filter((item) => !seen.has(item.id)));
+    cursor = nextExpenseCursor(more);
+  }
+  return { items, cursor };
+}
+
+export async function loadGroupData() {
+  const generation = ++splitState._activityGeneration;
+  state.activityLoadingMore = false;
+  state.expensesLoadingMore = false;
+  if (!state.activeGroupId) {
+    state.expenses = [];
+    state.expensesCursor = null;
+    state.expensesKey = null;
+    state.recurring = [];
+    state.balances = { balances: [], simplified_debts: [] };
+    state.activity = [];
+    state.activityCursor = null;
+    state.activityGroupId = null;
+    return;
+  }
+  const groupId = state.activeGroupId;
+  // Der Kategoriefilter (#1941) gehoert zur Gruppe, in der er gesetzt wurde:
+  // eine andere Gruppe beginnt mit allen Ausgaben, statt mit einer leeren
+  // Liste unter einer Kategorie, die es dort vielleicht nicht gibt.
+  const previousGroup = state.expensesKey ? Number(state.expensesKey.split('|')[0]) : null;
+  if (previousGroup != null && previousGroup !== groupId) state.category = '';
+  // Dieselbe Gruppe: die geladene Tiefe bleibt. Eine andere: erste Seite.
+  const sameGroup = state.activityGroupId === groupId && state.activity.length > 0;
+  const activityRequest = sameGroup
+    ? { depth: state.activity.length + 1, tail: state.activity[state.activity.length - 1] }
+    : {};
+  // Ausgaben ebenso (#2108) - aber nur bei derselben Gruppe UND demselben
+  // Kategoriefilter; ein Wechsel stellt eine neue Frage und beginnt bei Seite 1.
+  const category = state.category;
+  const expensesKey = expensesKeyOf(groupId, category);
+  const expensesRequest = state.expensesKey === expensesKey && state.expenses.length > 0
+    ? { depth: state.expenses.length + 1, tail: state.expenses[state.expenses.length - 1] }
+    : {};
+  const [expenses, balances, activity, groupMembers, recurring] = await Promise.all([
+    fetchExpenses(groupId, category, expensesRequest),
+    api.get(`/split-expenses/groups/${groupId}/balances`),
+    fetchActivity(groupId, activityRequest),
+    api.get(`/split-expenses/groups/${groupId}/members`),
+    api.get(`/split-expenses/groups/${groupId}/recurring`),
+  ]);
+  // Ein spaeteres Laden hat inzwischen begonnen: dessen Stand gilt, nicht dieser.
+  if (generation !== splitState._activityGeneration) return;
+  state.expenses = expenses.items.filter((entry) => !pendingExpenseDeletes.has(entry.id));
+  state.expensesCursor = expenses.cursor;
+  state.expensesKey = expensesKey;
+  state.balances = balances.data || { balances: [], simplified_debts: [] };
+  state.activity = activity.items;
+  state.activityCursor = activity.cursor;
+  state.activityGroupId = groupId;
+  state.groupMembers = groupMembers.data || [];
+  state.recurring = recurring?.data || [];
+}
+
+/** Ausgaben in der Ruecknahmefrist: lokal weg, am Server noch da (R23, D6). */
+export const pendingExpenseDeletes = new Set<number>();
+
+export async function loadMemberCandidates() {
+  if (isSplitGuest() || !state.activeGroupId) {
+    state.memberCandidates = [];
+    return [];
+  }
+  const res = await api.get(`/split-expenses/groups/${state.activeGroupId}/member-candidates`);
+  state.memberCandidates = res.data || [];
+  return state.memberCandidates;
+}
+
+export async function refreshDashboard() {
+  const dash = await api.get('/split-expenses/dashboard');
+  state.dashboard = dash.data;
+}

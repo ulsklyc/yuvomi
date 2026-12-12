@@ -12,7 +12,7 @@ import { parseLocalDateKey, todayKey as householdToday } from '/shared/date.js';
 export const DATE_STATUS_ALERT_DAYS = 30;
 
 /**
- * @param {string|null} dateKey - YYYY-MM-DD, oder null/leer
+ * @param {string|null|undefined} dateKey - YYYY-MM-DD, oder null/leer
  * @param {string} [todayKey]
  * @returns {{ state: 'valid'|'expiring'|'expired', endDateKey: string, days: number } | null}
  */

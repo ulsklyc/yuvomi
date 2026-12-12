@@ -1,0 +1,933 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--columns.app-page--dashboard.waste-page.waste-page--no-active-type
+    display: flex
+    box-sizing: border-box
+    min-height: 100%
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    row-gap: 12px
+    column-gap: 12px
+    div.page-toolbar.page-toolbar--narrow.page-toolbar--title-tools
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      ::after content: ""
+        box-sizing: border-box
+        min-height: auto
+        margin-left: -8px
+        flex-shrink: 0
+        flex-basis: max(0px, 100% - 1200px)
+        user-select: none
+      h1.page-toolbar__title
+        box-sizing: border-box
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+      div.page-toolbar__actions
+        display: flex
+        box-sizing: border-box
+        min-height: auto
+        margin-left: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+        button.btn.btn--icon.btn--secondary.page-tools-btn.popover-menu__trigger
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 8px
+          padding-bottom: 8px
+          padding-left: 8px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            user-select: none
+            font-style: italic
+        div#waste-page-menu.popover-menu
+          display: none
+          position: fixed
+          box-sizing: border-box
+          z-index: 50
+          min-width: 200px
+          padding-top: 4px
+          padding-right: 4px
+          padding-bottom: 4px
+          padding-left: 4px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 18px
+          border-top-right-radius: 18px
+          border-bottom-right-radius: 18px
+          border-bottom-left-radius: 18px
+          background-color: rgb(255, 255, 255)
+          box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+          opacity: 0
+          overflow-x: auto
+          overflow-y: auto
+          flex-direction: column
+          align-items: stretch
+          row-gap: 2px
+          column-gap: 2px
+          pointer-events: none
+          user-select: none
+          color: rgb(0, 0, 0)
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+          button.popover-menu__item
+            display: none
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              box-sizing: border-box
+              user-select: none
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+    div.app-page__body
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      padding-right: max(32px, 50% - 640px)
+      padding-left: max(32px, 50% - 640px)
+      flex-direction: column
+      flex-grow: 1
+      flex-basis: 0%
+      row-gap: 16px
+      column-gap: 16px
+      div.page-columns
+        display: grid
+        box-sizing: border-box
+        min-width: auto
+        max-width: 1200px
+        min-height: auto
+        align-items: start
+        row-gap: 12px
+        column-gap: 24px
+        div.page-columns__main
+          display: flex
+          box-sizing: border-box
+          min-height: auto
+          flex-direction: column
+          row-gap: 12px
+          column-gap: 12px
+          section.page-measure.page-section.page-section--list.waste-upcoming-section
+            box-sizing: border-box
+            max-width: 1200px
+            min-height: auto
+            h2.u-section-title.waste-section-title
+              display: flex
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 12px
+              flex-wrap: wrap
+              justify-content: space-between
+              align-items: center
+              row-gap: 12px
+              column-gap: 12px
+              font-size: 20px
+              font-weight: 600
+              line-height: 26px
+            div#waste-upcoming-list.row-carrier
+              box-sizing: border-box
+              max-width: 1200px
+              border-top-left-radius: 16px
+              border-top-right-radius: 16px
+              border-bottom-right-radius: 16px
+              border-bottom-left-radius: 16px
+              overflow-x: hidden
+              overflow-y: hidden
+              align-self: start
+              div.empty-state
+                display: flex
+                box-sizing: border-box
+                padding-top: 48px
+                padding-right: 24px
+                padding-bottom: 48px
+                padding-left: 24px
+                flex-direction: column
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                text-align: center
+                i.empty-state__icon
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 16px
+                  padding-right: 16px
+                  padding-bottom: 16px
+                  padding-left: 16px
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: color(srgb 0.0823529 0.498039 0.239216 / 0.16)
+                  color: color(srgb 0.447059 0.643137 0.488235)
+                  font-style: italic
+                h2.empty-state__title
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  font-weight: 600
+                  line-height: 19.36px
+                p.empty-state__description
+                  box-sizing: border-box
+                  min-width: auto
+                  max-width: 280px
+                  min-height: auto
+                  margin-top: 0px
+                  margin-bottom: 0px
+                  color: rgb(99, 97, 91)
+                  font-size: 15px
+                  line-height: 22.05px
+                details.empty-state__details
+                  box-sizing: border-box
+                  min-width: auto
+                  max-width: min(100%, 560px)
+                  min-height: auto
+                  margin-top: 8px
+                  text-align: left
+                  summary
+                    display: list-item
+                    box-sizing: border-box
+                    padding-top: 4px
+                    padding-right: 4px
+                    padding-bottom: 4px
+                    padding-left: 4px
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    color: rgb(107, 103, 95)
+                    font-size: 12px
+                    line-height: 17.64px
+                    text-align: center
+                    cursor: pointer
+                    list-style-type: disclosure-closed
+                  pre
+                    box-sizing: border-box
+                    margin-top: 8px
+                    margin-bottom: 0px
+                    padding-top: 12px
+                    padding-right: 12px
+                    padding-bottom: 12px
+                    padding-left: 12px
+                    border-top-width: 1px
+                    border-right-width: 1px
+                    border-bottom-width: 1px
+                    border-left-width: 1px
+                    border-top-style: solid
+                    border-right-style: solid
+                    border-bottom-style: solid
+                    border-left-style: solid
+                    border-top-color: rgb(237, 234, 227)
+                    border-right-color: rgb(237, 234, 227)
+                    border-bottom-color: rgb(237, 234, 227)
+                    border-left-color: rgb(237, 234, 227)
+                    border-top-left-radius: 10px
+                    border-top-right-radius: 10px
+                    border-bottom-right-radius: 10px
+                    border-bottom-left-radius: 10px
+                    background-color: rgb(251, 250, 247)
+                    overflow-x: auto
+                    overflow-y: auto
+                    user-select: text
+                    color: rgb(99, 97, 91)
+                    font-size: 12px
+                    line-height: 19.2px
+                    white-space: pre
+                button.btn.btn--primary.empty-state__cta
+                  display: flex
+                  min-width: auto
+                  min-height: 40px
+                  margin-top: 8px
+                  padding-top: 8px
+                  padding-right: 16px
+                  padding-bottom: 8px
+                  padding-left: 16px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: color(srgb 0.379294 0.206275 0.823059)
+                  box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
+                  justify-content: center
+                  align-items: center
+                  row-gap: 8px
+                  column-gap: 8px
+                  color: rgb(255, 255, 255)
+                  font-size: 14px
+                  font-weight: 500
+                  line-height: 20.58px
+                  white-space: nowrap
+                  cursor: pointer
+                  i.icon-md
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    pointer-events: none
+                    font-style: italic
+        div.page-columns__rail
+          display: flex
+          box-sizing: border-box
+          min-height: auto
+          flex-direction: column
+          row-gap: 12px
+          column-gap: 12px
+          section.page-measure.page-section.page-section--list.waste-types-section
+            box-sizing: border-box
+            max-width: 1200px
+            min-height: auto
+            h2.u-section-title.waste-section-title
+              display: flex
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 12px
+              flex-wrap: wrap
+              justify-content: space-between
+              align-items: center
+              row-gap: 12px
+              column-gap: 12px
+              font-size: 20px
+              font-weight: 600
+              line-height: 26px
+            div#waste-types-list
+              display: flex
+              box-sizing: border-box
+              flex-direction: column
+              row-gap: 12px
+              column-gap: 12px
+              div.skeleton-list
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-direction: column
+                row-gap: 8px
+                column-gap: 8px
+                div.skeleton-card
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 16px
+                  padding-right: 16px
+                  padding-bottom: 16px
+                  padding-left: 16px
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                  flex-direction: column
+                  row-gap: 12px
+                  column-gap: 12px
+                  div.skeleton.skeleton-line.skeleton-line--title
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+                  div.skeleton.skeleton-line.skeleton-line--medium
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+                div.skeleton-card
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 16px
+                  padding-right: 16px
+                  padding-bottom: 16px
+                  padding-left: 16px
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                  flex-direction: column
+                  row-gap: 12px
+                  column-gap: 12px
+                  div.skeleton.skeleton-line.skeleton-line--title
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+                  div.skeleton.skeleton-line.skeleton-line--medium
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+                div.skeleton-card
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 16px
+                  padding-right: 16px
+                  padding-bottom: 16px
+                  padding-left: 16px
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                  flex-direction: column
+                  row-gap: 12px
+                  column-gap: 12px
+                  div.skeleton.skeleton-line.skeleton-line--title
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+                  div.skeleton.skeleton-line.skeleton-line--medium
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+          section.page-measure.page-section.page-section--list.waste-sources-section
+            box-sizing: border-box
+            max-width: 1200px
+            min-height: auto
+            margin-top: 24px
+            h2.u-section-title.waste-section-title
+              display: flex
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 12px
+              flex-wrap: wrap
+              justify-content: space-between
+              align-items: center
+              row-gap: 12px
+              column-gap: 12px
+              font-size: 20px
+              font-weight: 600
+              line-height: 26px
+            div#waste-sources-list.row-carrier
+              box-sizing: border-box
+              max-width: 1200px
+              border-top-left-radius: 16px
+              border-top-right-radius: 16px
+              border-bottom-right-radius: 16px
+              border-bottom-left-radius: 16px
+              background-color: rgb(255, 255, 255)
+              box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+              overflow-x: hidden
+              overflow-y: hidden
+              align-self: start
+              div.skeleton-list
+                display: flex
+                box-sizing: border-box
+                flex-direction: column
+                row-gap: 8px
+                column-gap: 8px
+                div.skeleton-card
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 16px
+                  padding-right: 16px
+                  padding-bottom: 16px
+                  padding-left: 16px
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                  flex-direction: column
+                  row-gap: 12px
+                  column-gap: 12px
+                  div.skeleton.skeleton-line.skeleton-line--title
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+                  div.skeleton.skeleton-line.skeleton-line--medium
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+                div.skeleton-card
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 16px
+                  padding-right: 16px
+                  padding-bottom: 16px
+                  padding-left: 16px
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                  flex-direction: column
+                  row-gap: 12px
+                  column-gap: 12px
+                  div.skeleton.skeleton-line.skeleton-line--title
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+                  div.skeleton.skeleton-line.skeleton-line--medium
+                    position: relative
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    border-top-left-radius: 4px
+                    border-top-right-radius: 4px
+                    border-bottom-right-radius: 4px
+                    border-bottom-left-radius: 4px
+                    background-color: rgb(237, 234, 227)
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    ::after content: ""
+                      display: none
+                      position: absolute
+                      box-sizing: border-box
+                      background-image: linear-gradient(105deg, rgba(0, 0, 0, 0) 30%, color(srgb 1 1 1 / 0.970196) 50%, rgba(0, 0, 0, 0) 70%)
+    button#waste-fab-new-pickup.page-fab
+      display: flex
+      position: fixed
+      z-index: 99
+      padding-top: 0px
+      padding-right: 0px
+      padding-bottom: 0px
+      padding-left: 0px
+      border-top-width: 0px
+      border-right-width: 0px
+      border-bottom-width: 0px
+      border-left-width: 0px
+      border-top-style: none
+      border-right-style: none
+      border-bottom-style: none
+      border-left-style: none
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
+      backdrop-filter: blur(20px) saturate(2)
+      justify-content: center
+      align-items: center
+      color: rgb(255, 255, 255)
+      text-align: center
+      cursor: pointer
+      ::before content: ""
+        display: block
+        position: absolute
+        padding-top: 0px
+        padding-right: 0px
+        padding-bottom: 0px
+        padding-left: 0px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
+        appearance: none
+      i.icon-xl
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        flex-shrink: 0
+        pointer-events: none
+        font-style: italic

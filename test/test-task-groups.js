@@ -15,7 +15,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
+import { parseHtml, select } from './fake-dom.js';
 import { readFileSync } from 'node:fs';
+import { tasksSource } from './page-files.js';
 
 // /pages/tasks.js zieht zwei Web Components mit (Kategorie- und Tag-Verwalter),
 // die zur Ladezeit von HTMLElement ableiten. Node kennt das Global nicht; ein
@@ -23,7 +26,7 @@ import { readFileSync } from 'node:fs';
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const task = (over = {}) => ({ id: 1, title: 'X', category: 'household', due_date: null, ...over });
 // Kalendertag in der LOKALEN Zone. `groupBy` vergleicht gegen den lokalen Tag
@@ -38,7 +41,7 @@ const heute = () => dateKey(new Date());
 const inTagen = (n) => dateKey(new Date(Date.now() + n * 86400000));
 
 test('groupBy liefert Gruppen mit id, label und Aufgaben', () => {
-  const groups = tasks.groupBy([task({ id: 1 }), task({ id: 2, category: 'school' })], 'category');
+  const groups = tasks.groupBy([/** @type {any} */ (task({ id: 1 })), /** @type {any} */ (task({ id: 2, category: 'school' }))], 'category');
   assert.equal(groups.length, 2);
   for (const g of groups) {
     assert.ok(typeof g.id === 'string' && g.id.length > 0, 'jede Gruppe braucht eine id');
@@ -48,17 +51,17 @@ test('groupBy liefert Gruppen mit id, label und Aufgaben', () => {
 });
 
 test('die id einer Kategorie ist ihr Schlüssel, nicht ihr übersetztes Label', () => {
-  const [gruppe] = tasks.groupBy([task({ category: 'household' })], 'category');
+  const [gruppe] = tasks.groupBy([/** @type {any} */ (task({ category: 'household' }))], 'category');
   assert.equal(gruppe.id, 'household',
     'das Label kann "Haushalt" oder "Household" sein - gespeichert wird der Schlüssel');
 });
 
 test('die Fälligkeits-Gruppen tragen feste ids', () => {
   const groups = tasks.groupBy([
-    task({ id: 1, due_date: inTagen(-3) }),
-    task({ id: 2, due_date: heute() }),
-    task({ id: 3, due_date: inTagen(30) }),
-    task({ id: 4, due_date: null }),
+    /** @type {any} */ (task({ id: 1, due_date: inTagen(-3) })),
+    /** @type {any} */ (task({ id: 2, due_date: heute() })),
+    /** @type {any} */ (task({ id: 3, due_date: inTagen(30) })),
+    /** @type {any} */ (task({ id: 4, due_date: null })),
   ], 'due');
 
   const ids = groups.map((g) => g.id);
@@ -84,10 +87,10 @@ test('die Kategorie-Gruppen folgen der verwalteten Reihenfolge, nicht dem Alphab
   // Genau der Fall aus #845: „Household" wurde im Verwalter nach oben gezogen,
   // stand auf der Aufgabenseite aber weiter hinter „CA Rental" und „Finance".
   const groups = tasks.groupBy([
-    task({ id: 1, category: 'finance' }),
-    task({ id: 2, category: 'household' }),
-    task({ id: 3, category: 'ca-rental' }),
-  ], 'category', CATEGORIES);
+    /** @type {any} */ (task({ id: 1, category: 'finance' })),
+    /** @type {any} */ (task({ id: 2, category: 'household' })),
+    /** @type {any} */ (task({ id: 3, category: 'ca-rental' })),
+  ], 'category', /** @type {any} */ (CATEGORIES));
 
   assert.deepEqual(groups.map((g) => g.id), ['household', 'ca-rental', 'finance'],
     'die Reihenfolge kommt aus sort_order - alphabetisch stuende CA Rental zuerst');
@@ -97,9 +100,9 @@ test('eine Kategorie ohne Eintrag in der Liste steht hinten, nicht vorne', () =>
   // Eine gerade geloeschte oder noch nicht nachgeladene Kategorie darf die
   // verwaltete Reihenfolge nicht aufmischen: MAX_SAFE_INTEGER, nicht -1.
   const groups = tasks.groupBy([
-    task({ id: 1, category: 'ghost' }),
-    task({ id: 2, category: 'misc' }),
-  ], 'category', CATEGORIES);
+    /** @type {any} */ (task({ id: 1, category: 'ghost' })),
+    /** @type {any} */ (task({ id: 2, category: 'misc' })),
+  ], 'category', /** @type {any} */ (CATEGORIES));
 
   assert.deepEqual(groups.map((g) => g.id), ['misc', 'ghost'],
     'ein unbekannter Key faellt ans Ende');
@@ -110,7 +113,7 @@ test('die Kategorie-Sortierung liest weder den rohen Key noch eine feste Sprache
   // sortierte `a.localeCompare(b, 'de')` - also den internen Schluessel, in
   // fest verdrahtetem Deutsch. Beides bleibt gruen, solange die Testdaten
   // zufaellig passend heissen, deshalb hier die Regel selbst.
-  const source = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const source = tasksSource();
   const groupBySource = source
     .slice(source.indexOf('function groupBy(tasks, mode'), source.indexOf('// Render-Bausteine'))
     .split('\n').filter((line) => !line.trim().startsWith('//')).join('\n');
@@ -141,7 +144,7 @@ test('die Faelligkeits-Rechnung vergleicht Kalendertage, keine Zeitpunkte', () =
   // Deshalb hier die Regel ueber die Quelle statt ueber ein Ergebnis:
   // `new Date('2026-08-24')` ist UTC-Mitternacht, `setHours(0, 0, 0, 0)` die
   // lokale. Wer die beiden voneinander abzieht, rechnet den Zonen-Offset mit.
-  const source = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const source = tasksSource();
   const groupBySource = source
     .slice(source.indexOf('function groupBy(tasks, mode'), source.indexOf('// Render-Bausteine'))
     // Ohne die Kommentare: der Kommentar an der Fundstelle ZITIERT die alte
@@ -199,9 +202,9 @@ test('die Faelligkeits-Beschriftung folgt der Anzeigezone, nicht dem Browser', (
 
       // Und die Gruppierung sagt fuer dieselben Tage dasselbe.
       const groups = tasks.groupBy([
-        task({ id: 1, due_date: today }),
-        task({ id: 2, due_date: shift(1) }),
-        task({ id: 3, due_date: shift(-1) }),
+        /** @type {any} */ (task({ id: 1, due_date: today })),
+        /** @type {any} */ (task({ id: 2, due_date: shift(1) })),
+        /** @type {any} */ (task({ id: 3, due_date: shift(-1) })),
       ], 'due');
       assert.ok(groups.some((g) => g.id === 'today'), `${zone}: Gruppe "heute" fehlt`);
       assert.ok(groups.some((g) => g.id === 'overdue'), `${zone}: Gruppe "ueberfaellig" fehlt`);
@@ -277,7 +280,7 @@ test('sortTasks ordnet nach der Wanduhr des Haushalts, nicht nach der Zone des G
 test('die Liste ruft die Sortierung mit der Uhr des Haushalts auf', () => {
   // Der Aufrufer, nicht nur die Regel: `renderTaskGroups` bildet "jetzt" selbst.
   withZones('America/New_York', 'Europe/Berlin', () => {
-    const html = tasks.renderTaskGroups([LUECKE_SPAET, LUECKE_FRUEH], 'category');
+    const html = markupOf(tasks.renderTaskGroups([LUECKE_SPAET, LUECKE_FRUEH], 'category'));
     const frueh = html.indexOf('data-swipe-id="801"');
     const spaet = html.indexOf('data-swipe-id="802"');
     assert.ok(frueh >= 0 && spaet >= 0, 'beide Aufgaben muessen in der Liste stehen');
@@ -321,10 +324,10 @@ test('der Start-Badge verschwindet, sobald im Haushalt der Starttag da ist', (t)
   // noch der 1. um 18:30.
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-01T22:30:00Z') });
   withZones('America/New_York', 'Europe/Berlin', () => {
-    const heute = tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-02' });
+    const heute = markupOf(tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-02' }));
     assert.ok(!heute.includes('tasks.startsOn'),
       'im Haushalt ist der 2. schon heute - kein "Beginnt am"');
-    const morgen = tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-03' });
+    const morgen = markupOf(tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-03' }));
     assert.ok(morgen.includes('tasks.startsOn'), 'der Folgetag des Haushalts bekommt den Badge');
   });
 });
@@ -335,7 +338,7 @@ test('der Start-Badge reicht formatDate den Datums-Key, nicht ein Date', (t) => 
   // zurueck, was er bekommt - der Key muss also unveraendert ankommen.
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-01T12:00:00Z') });
   withZones('Europe/Berlin', 'Pacific/Honolulu', () => {
-    const html = tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-20' });
+    const html = markupOf(tasks.renderTaskCard({ ...START_TASK, start_date: '2026-10-20' }));
     assert.ok(html.includes('tasks.startsOn{"date":"2026-10-20"}'),
       `formatDate bekommt den Key, erhalten: ${/tasks\.startsOn[^<]*/.exec(html)?.[0]}`);
   });
@@ -390,15 +393,15 @@ function eventDom() {
       setAttribute(k, v) { this.attrs.set(k, String(v)); },
       getAttribute(k) { return this.attrs.get(k) ?? null; },
       removeAttribute(k) { this.attrs.delete(k); },
-      appendChild(n) { n.parent = this; this.children.push(n); return n; },
+      appendChild(n) { n.parent = this; this.children.push(/** @type {any} */ (n)); return n; },
       append(...ns) { ns.forEach((n) => this.appendChild(n)); },
       replaceChildren(...ns) { this.children = []; this.append(...ns); },
       // Wie im echten DOM: ein schon eingehaengter Knoten WANDERT.
       insertBefore(n, ref) {
         if (n.parent) n.parent.children = n.parent.children.filter((c) => c !== n);
         n.parent = this;
-        const i = this.children.indexOf(ref);
-        this.children.splice(i < 0 ? this.children.length : i, 0, n);
+        const i = this.children.indexOf(/** @type {any} */ (ref));
+        this.children.splice(i < 0 ? this.children.length : i, 0, /** @type {any} */ (n));
         return n;
       },
       contains(n) { for (let x = n; x; x = x.parent) if (x === this) return true; return false; },
@@ -474,7 +477,7 @@ test('Teilaufgabe: der Knopf wird zur Eingabezeile, Enter legt an und behaelt de
 
 test('Teilaufgabe: kein modaler Prompt mehr, weder in der Leseansicht noch aus der Liste', () => {
   const detail = readFileSync(new URL('../public/components/task-detail.js', import.meta.url), 'utf8');
-  const page = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const page = tasksSource();
   assert.ok(!/promptModal\(/.test(detail), 'task-detail.js fragt den Titel nicht mehr per Dialog ab');
   const handler = page.slice(page.indexOf("if (action === 'add-subtask') {"));
   assert.ok(handler.length > 0 && !/promptModal\(|addSubtask\(/.test(handler.slice(0, 800)),
@@ -483,26 +486,23 @@ test('Teilaufgabe: kein modaler Prompt mehr, weder in der Leseansicht noch aus d
 });
 
 test('Aufgabendialog: Prioritaet und Kategorie offen im Hauptteil, der Aufklapper nennt, was dahinter liegt (A3 P1-2)', () => {
-  const vorher = globalThis.__advancedSection;
-  const optionen = [];
-  globalThis.__advancedSection = (inner, options) => { optionen.push(options); return `<ADV>${inner}</ADV>`; };
-  try {
-    const html = tasks.renderModalContent({ task: null, users: [], reminder: null });
-    const adv = html.indexOf('<ADV>');
-    assert.ok(adv > 0, 'der Aufklapper steht im Dialog');
-    for (const id of ['task-priority', 'task-category']) {
-      const at = html.indexOf(`id="${id}"`);
-      assert.ok(at > 0 && at < adv, `${id} steht vor dem Aufklapper, nicht dahinter`);
-    }
-    const hint = optionen.at(-1)?.hint ?? '';
-    assert.ok(hint.length > 0, 'ohne hint sagt "Weitere Einstellungen" nicht, was dahinter liegt');
-    for (const key of ['tasks.startDateLabel', 'tasks.pointsLabel', 'tasks.tagsLabel']) {
-      assert.ok(hint.includes(key), `der Hinweis nennt ${key}: ${hint}`);
-    }
-    assert.ok(!hint.includes('tasks.priorityLabel'), 'was offen steht, nennt der Hinweis nicht');
-  } finally {
-    if (vorher === undefined) delete globalThis.__advancedSection; else globalThis.__advancedSection = vorher;
+  // Since 2c the dialog draws the fold itself (advancedSectionMarkup), so the
+  // fold and its hint are read from the drawn markup, not from a hook.
+  const html = markupOf(tasks.renderModalContent({ task: null, users: [], reminder: null }));
+  const adv = html.indexOf('<details class="form-advanced"');
+  assert.ok(adv > 0, 'der Aufklapper steht im Dialog');
+  for (const id of ['task-priority', 'task-category']) {
+    const at = html.indexOf(`id="${id}"`);
+    assert.ok(at > 0 && at < adv, `${id} steht vor dem Aufklapper, nicht dahinter`);
   }
+  const hints = select(parseHtml(html), 'details.form-advanced > summary .form-advanced__hint');
+  assert.equal(hints.length, 1, 'ohne hint sagt "Weitere Einstellungen" nicht, was dahinter liegt');
+  const hint = hints[0].textContent;
+  assert.ok(hint.length > 0, 'ohne hint sagt "Weitere Einstellungen" nicht, was dahinter liegt');
+  for (const key of ['tasks.startDateLabel', 'tasks.pointsLabel', 'tasks.tagsLabel']) {
+    assert.ok(hint.includes(key), `der Hinweis nennt ${key}: ${hint}`);
+  }
+  assert.ok(!hint.includes('tasks.priorityLabel'), 'was offen steht, nennt der Hinweis nicht');
 });
 
 test('Teilaufgabe: Knopf und Feld verstecken sich wirklich - display: flex sticht sonst hidden', async () => {
@@ -514,4 +514,55 @@ test('Teilaufgabe: Knopf und Feld verstecken sich wirklich - display: flex stich
   const { globalHiddenRule } = await import('./css-rules.js');
   assert.ok(globalHiddenRule() || hides('.detail-subtask--add[hidden]'), 'der Knopf verschwindet, solange das Feld offen ist');
   assert.ok(globalHiddenRule() || hides('.detail-subtask-compose[hidden]'), 'das Feld verschwindet, solange es zu ist');
+});
+
+test('Phase 4 (2c): das Aufgabenformular traegt Titel, Notiz, Punkte und Schlagworte als Daten', () => {
+  const tag = '"><img src=x onerror=alert(1)>';
+  const before = tasks.state.allTags;
+  tasks.state.allTags = [{ tag, count: 1 }];
+  try {
+    const task = /** @type {any} */ ({
+      id: 7, title: tag, description: `</textarea>${tag}`, category: 'household', priority: 'high', status: 'in_progress',
+      points: 3, tags: [], documents: [], assigned_users: [],
+    });
+    const root = parseHtml(markupOf(tasks.renderModalContent({ task, users: [], reminder: null })));
+    assert.equal(select(root, 'img').length, 0, 'kein Nutzertext wird ein Element');
+    const field = (/** @type {string} */ sel) => select(root, sel)[0];
+    assert.equal(field('#task-id')?.getAttribute('value'), '7', 'die Aufgabe, die das Speichern meint');
+    assert.equal(field('#task-title')?.getAttribute('value'), tag);
+    assert.equal(field('#task-points')?.getAttribute('value'), '3');
+    const note = /** @type {any} */ (field('#task-description'));
+    assert.equal(note?.value ?? note?.getAttribute('value'), `</textarea>${tag}`, 'die Notiz steht im Feld');
+    assert.deepEqual(select(root, '#task-tag-suggestions option').map((o) => o.getAttribute('value')), [tag]);
+    const chosen = (/** @type {string} */ id) => select(root, `#${id} option`).filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value'));
+    assert.deepEqual(chosen('task-priority'), ['high']);
+    assert.deepEqual(chosen('task-status'), ['in_progress']);
+    assert.equal(select(root, '[data-action="delete-task"]')[0]?.getAttribute('data-id'), '7', 'Bearbeiten bietet Loeschen an');
+  } finally {
+    tasks.state.allTags = before;
+  }
+});
+
+test('Phase 4 (2c): Kategorie vorausgewaehlt, Rotation im Hinweis nur mit Abschnitt, Teilaufgabe ohne Sync-Ziel', () => {
+  const before = { categories: tasks.state.categories, allTags: tasks.state.allTags };
+  tasks.state.categories = /** @type {any} */ ([{ key: 'household' }, { key: 'garden' }]);
+  tasks.state.allTags = [];
+  try {
+    const base = { id: 9, title: 'x', category: 'garden', tags: [], documents: [], assigned_users: [] };
+    const root = parseHtml(markupOf(tasks.renderModalContent({ task: /** @type {any} */ (base), users: [], reminder: null })));
+    assert.deepEqual(select(root, '#task-category option').filter((o) => o.hasAttribute('selected')).map((o) => o.getAttribute('value')),
+      ['garden'], 'die Kategorie der Aufgabe steht vorausgewaehlt');
+    assert.equal(select(root, '#task-sync-target').length, 1, 'eine eigene Aufgabe waehlt ihr Ziel');
+
+    const sub = parseHtml(markupOf(tasks.renderModalContent({ task: /** @type {any} */ ({ ...base, parent_task_id: 3 }), users: [], reminder: null })));
+    assert.equal(select(sub, '#task-sync-target').length, 0, 'eine Teilaufgabe traegt kein eigenes Ziel');
+    assert.doesNotMatch(sub.textContent, /tasks\.syncTarget/, 'auch keinen Satz dazu');
+
+    const hintOf = (/** @type {any[]} */ users) => select(parseHtml(markupOf(tasks.renderModalContent({ task: null, users, reminder: null }))),
+      '.form-advanced__hint')[0]?.textContent ?? '';
+    assert.doesNotMatch(hintOf([{ id: 1, display_name: 'Anna' }]), /tasks\.rotationLabel/, 'allein gibt es keine Rotation, also nennt der Hinweis keine');
+    assert.match(hintOf([{ id: 1, display_name: 'Anna' }, { id: 2, display_name: 'Ben' }]), /tasks\.rotationLabel/, 'zu zweit liegt sie dahinter');
+  } finally {
+    Object.assign(tasks.state, before);
+  }
 });

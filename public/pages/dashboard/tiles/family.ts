@@ -1,7 +1,7 @@
+import { html, nothing } from 'lit-html';
 import { t, formatTime, getLocale, getNumberFormat } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
 import { relativeDateLabel } from '/utils/day-label.js';
-import { esc } from '/utils/html.js';
 import { initials } from '/utils/initials.js';
 import { todayKey as householdToday } from '/shared/date.js';
 import { findSettingsLeaf } from '/settings/registry.js';
@@ -9,8 +9,9 @@ import { TILE_GEOMETRY } from '/utils/dashboard-widgets.js';
 import { MODULE_ICON } from '/nav-icons.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
 import { eventHasEnded, householdNowStamp, householdStamp, overviewEventSpan } from '../events.ts';
-import { TILE_PARTS, tileSpanAttrs } from '../tile-grid.ts';
+import { TILE_PARTS, tileSpan } from '../tile-grid.ts';
 import { widgetHeader } from '../tile-parts.ts';
+import { lazyImage } from '../markup.ts';
 import type { OverviewEvent } from '../state.ts';
 
 /** A member as the tiles read it: name, colour and picture. */
@@ -125,14 +126,14 @@ function familyAgenda(events: AgendaEvent[], shownIds: Set<number>, todayKey: st
   return { nextShared: ahead.find((item) => item.shared) ?? null, byPerson };
 }
 
-/** „10:00 Zahnarzt" heute, „Sa. · Zahnarzt" an einem spaeteren Tag (escaped). */
+/** „10:00 Zahnarzt" heute, „Sa. · Zahnarzt" an einem spaeteren Tag (Text, die Vorlage escaped). */
 function familyEventLabel(item: AgendaItem, todayKey: string) {
-  const title = esc(item.event.title);
+  const title = item.event.title;
   if (item.day === todayKey) {
-    if (item.until) return `${esc(t('dashboard.todayUntil', { time: formatTime(item.until) }))} ${title}`;
-    return item.allDay ? title : `${esc(formatTime(item.event.start_datetime))} ${title}`;
+    if (item.until) return `${t('dashboard.todayUntil', { time: formatTime(item.until) })} ${title}`;
+    return item.allDay ? title : `${formatTime(item.event.start_datetime)} ${title}`;
   }
-  return `${esc(relativeDateLabel(item.day))} · ${title}`;
+  return `${relativeDateLabel(item.day)} · ${title}`;
 }
 
 /** „Alex und Linda" in der Grammatik der App-Sprache. */
@@ -205,19 +206,19 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
   // mehr der gezeigten Personen sind zugewiesen. Der naechste solche Termin
   // bekommt eine eigene Zeile oben, die Personenzeilen zeigen nur Eigenes.
   const sharedNext = agenda.nextShared;
-  let sharedRow = '';
+  let sharedRow: ReturnType<typeof html> | typeof nothing = nothing;
   if (sharedNext) {
     const who = shown.filter((u) => sharedNext.people.has(Number(u.id)));
     const label = who.length === users.length
       ? t('dashboard.familyEveryone')
       : familyNameList(who.map((u) => u.display_name));
-    sharedRow = `
+    sharedRow = html`
       <div class="list-row family-member family-member--shared">
         <span class="list-row__lead family-widget-avatar family-widget-avatar--group" aria-hidden="true">
           <i data-lucide="users"></i>
         </span>
         <span class="list-row__main family-member__body">
-          <span class="list-row__name family-member__name">${esc(label)}</span>
+          <span class="list-row__name family-member__name">${label}</span>
           <span class="list-row__meta family-member__status">${familyEventLabel(sharedNext, todayKey)}</span>
         </span>
       </div>`;
@@ -232,14 +233,14 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
     // Status verdraengt die abgeleitete Zeile (Termine, Schicht) - wer einen Status
     // gesetzt hat, will dass er das erste ist, was andere lesen.
     if (avail) {
-      parts.push(esc(avail.note ? `${stateLabel}: ${avail.note}` : stateLabel));
+      parts.push(avail.note ? `${stateLabel}: ${avail.note}` : stateLabel);
     } else {
       if (mine.nextToday) parts.push(familyEventLabel(mine.nextToday, todayKey));
       const myShift = scheduleEntriesToday.find((/** @type {{ user_id: number, shift_type?: string }} */ entry) => Number(entry.user_id) === Number(u.id) && entry.shift_type);
-      if (myShift) parts.push(esc(shiftTypeLabel(myShift.shift_type)));
+      if (myShift) parts.push(shiftTypeLabel(myShift.shift_type));
     }
     const open = openByUser.get(u.id) ?? 0;
-    if (open > 0) parts.push(esc(t('dashboard.memberOpenTasks', { count: open })));
+    if (open > 0) parts.push(t('dashboard.memberOpenTasks', { count: open }));
 
     // An freien Tagen erzählt die Zeile „als Nächstes dran" statt viermal
     // dasselbe „Heute frei" zu stapeln (Critique P5: die größte Karte des
@@ -255,14 +256,14 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
     if (parts.length) {
       status = parts.join(' · ');
     } else if (mine.sharedToday) {
-      status = esc(t('dashboard.familyOnlyShared'));
+      status = t('dashboard.familyOnlyShared');
     } else if (mine.hadToday) {
-      status = esc(t('dashboard.familyDoneToday'));
+      status = t('dashboard.familyDoneToday');
       free = true;
     } else if (mine.nextLater) {
       status = familyEventLabel(mine.nextLater, todayKey);
     } else {
-      status = esc(t('dashboard.todayFree'));
+      status = t('dashboard.todayFree');
       free = true;
     }
     // MOBIL EINE AVATAR-REIHE (R19, Entscheidung Ulas 2026-10-16): dort steht
@@ -271,26 +272,27 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
     // bleiben im Baum und sind der Name fuer Screenreader. Zahl und Vorname
     // sind Malerei (`aria-hidden`), der Satz sagt dasselbe.
     const firstName = String(u.display_name || '').trim().split(/\s+/)[0] || '';
-    return `
-      <div class="list-row family-member" data-avail-set="${esc(String(u.id))}">
+    return html`
+      <div class="list-row family-member" data-avail-set="${String(u.id)}">
         <span class="list-row__lead family-member__face">
-          <span class="family-widget-avatar" style="background:${esc(u.avatar_color || AVATAR_FALLBACK_COLOR)};color:${getReadableTextColor(u.avatar_color || AVATAR_FALLBACK_COLOR)}"${avail ? ` data-avail="${esc(avail.state)}" data-avail-note="${esc(avail.note || '')}" data-avail-expires="${esc(avail.expires_at || '')}"` : ''}>
-            ${u.avatar_data ? `<img src="${esc(u.avatar_data)}" alt="" loading="lazy">` : esc(initials(u.display_name))}
-            ${avail ? `<span class="sr-only">${esc(stateLabel)}</span>` : ''}
+          <span class="family-widget-avatar" style="background:${u.avatar_color || AVATAR_FALLBACK_COLOR};color:${getReadableTextColor(u.avatar_color || AVATAR_FALLBACK_COLOR)}"
+                data-avail=${avail ? avail.state : nothing} data-avail-note=${avail ? avail.note || '' : nothing} data-avail-expires=${avail ? avail.expires_at || '' : nothing}>
+            ${u.avatar_data ? lazyImage(u.avatar_data) : initials(u.display_name)}
+            ${avail ? html`<span class="sr-only">${stateLabel}</span>` : nothing}
           </span>
           ${/* DIE MARKE NENNT IHRE EINHEIT (Critique R21, clarify): eine nackte
                 "1" am Gesicht las sich wie eine Benachrichtigung. Das Zeichen der
                 Aufgaben (wie in der Leiste) steht davor und sagt, was gezaehlt
-                ist; Name und Satz im Baum sagen es Screenreadern. */ ''}
-          ${open > 0 ? `<span class="family-member__count" aria-hidden="true"><i data-lucide="${MODULE_ICON.tasks}" class="family-member__count-icon"></i>${esc(getNumberFormat().format(open))}</span>` : ''}
+                ist; Name und Satz im Baum sagen es Screenreadern. */ nothing}
+          ${open > 0 ? html`<span class="family-member__count" aria-hidden="true"><i data-lucide="${MODULE_ICON.tasks}" class="family-member__count-icon"></i>${getNumberFormat().format(open)}</span>` : nothing}
         </span>
-        <span class="family-member__short" aria-hidden="true">${esc(firstName)}</span>
+        <span class="family-member__short" aria-hidden="true">${firstName}</span>
         <span class="list-row__main family-member__body">
-          <span class="list-row__name family-member__name">${esc(u.display_name)}</span>
+          <span class="list-row__name family-member__name">${u.display_name}</span>
           <span class="list-row__meta family-member__status${free ? ' family-member__status--free' : ''}">${status}</span>
         </span>
       </div>`;
-  }).join('');
+  });
   const moreCount = users.length - Math.min(users.length, 6);
 
   // DIE BILANZ DES HAUSHALTSTAGES ALS FUSSZEILE.
@@ -311,25 +313,25 @@ export function renderFamilyWidget(users: Member[], data: FamilyData | null | un
   const openToday = [...openByUser.values()].reduce((sum, n) => sum + n, 0);
   const doneToday = Number(data?.tasksDoneToday) || 0;
   const footer = openToday + doneToday > 0
-    ? esc(t('dashboard.familyDayTally', { open: openToday, done: doneToday }))
-    : esc(t('dashboard.familyDayCalm'));
+    ? t('dashboard.familyDayTally', { open: openToday, done: doneToday })
+    : t('dashboard.familyDayCalm');
 
   // Breit stehen Zeilen (am Telefon die Gesichterreihe, R19): die gemeinsame
   // Zeile, eine je Mitglied, der Rest als Fussnote, darunter die Tagesbilanz.
-  const familyRows = (sharedRow ? 1 : 0) + shown.length;
-  const span = tileSpanAttrs(() => ({
+  const familyRows = (sharedNext ? 1 : 0) + shown.length;
+  const span = tileSpan(() => ({
     body: TILE_PARTS.familyPad + familyRows * TILE_GEOMETRY.row + (moreCount > 0 ? TILE_PARTS.familyMore : 0) + TILE_PARTS.familyFooter,
   }), size);
-  return `<div class="widget widget--family"${span}>
+  return html`<div class="widget widget--family" ${span}>
     ${/* EIN WORT FUER DEN KOPF-LINK (Critique 2026-10-16): jede Kachel fuehrt
          mit „Alle" zu ihrer Seite, nur die Familie sagte „Verwalten" - fuer
-         denselben Weg, die ganze Liste. */ ''}
+         denselben Weg, die ganze Liste. */ nothing}
     ${widgetHeader('family', t('dashboard.familyTitle'), null, manageHref, null, 'contacts')}
     <div class="family-widget">
       <div class="widget__rows row-divided family-widget__list">
         ${sharedRow}
         ${rows}
-        ${moreCount > 0 ? `<div class="family-member family-member--more">${esc(t('dashboard.shoppingMore', { count: moreCount }))}</div>` : ''}
+        ${moreCount > 0 ? html`<div class="family-member family-member--more">${t('dashboard.shoppingMore', { count: moreCount })}</div>` : nothing}
       </div>
       <p class="family-widget__footer">${footer}</p>
     </div>

@@ -26,8 +26,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf, litDocument, nodesMarkup } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
+import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -44,10 +46,20 @@ globalThis.document.documentElement.classList = {
 };
 globalThis.CSS = globalThis.CSS ?? { escape: (v) => String(v) };
 globalThis.window = globalThis.window ?? {};
-globalThis.window.yuvomi = { showToast() {} };
+globalThis.window.yuvomi = /** @type {any} */ ({ showToast() {} });
 
 const { openTaskDetail } = await import('../public/components/task-detail.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+const { taskHooks } = await import('../public/pages/tasks/state.ts');
+
+// ── 0. Die Aufrufe nach oben sind gesetzt ─────────────────────────────────
+
+test('index.ts setzt jeden Aufruf nach oben (taskHooks), keiner bleibt null', () => {
+  // Die Teile unter index.ts rufen Laden, Zeichnen und Oeffnen ueber
+  // taskHooks; ein vergessener Eintrag faellt erst beim Klick als TypeError.
+  const fehlend = Object.entries(taskHooks).filter(([, fn]) => typeof fn !== 'function').map(([name]) => name);
+  assert.deepEqual(fehlend, [], `nicht gesetzt: ${fehlend.join(', ')}`);
+});
 
 // ── 1. Die Ansicht in der Spalte ──────────────────────────────────────────
 
@@ -64,7 +76,7 @@ function openInPane(extra = {}) {
       task: { ...BASIS, status: 'open' },
       currentUserId: 2,
       categories: [{ key: 'household' }],
-      pane,
+      pane: /** @type {any} */ (pane),
       onClose,
       edit: { mount() {}, standalone },
       ...extra,
@@ -164,9 +176,9 @@ test('bleibt die Zeile, bleibt die Auswahl - ohne Neumalen, solange sich nichts 
     const { md, calls } = fakeMd('2');
     tasks.useTaskMd(md);
     const list = listOf([1, 2]);
-    tasks.syncPaneAfterRender(list, ['1', '2']); // erster Stand wird gemerkt
+    tasks.syncPaneAfterRender(/** @type {any} */ (list), ['1', '2']); // erster Stand wird gemerkt
     calls.length = 0;
-    tasks.syncPaneAfterRender(list, ['1', '2']);
+    tasks.syncPaneAfterRender(/** @type {any} */ (list), ['1', '2']);
     assert.deepEqual(calls, [['refresh', { repaint: false }]]);
   });
 });
@@ -177,10 +189,10 @@ test('aendert sich die ausgewaehlte Aufgabe (Status aus der Liste), malt das Det
     const { md, calls } = fakeMd('2');
     tasks.useTaskMd(md);
     const list = listOf([1, 2]);
-    tasks.syncPaneAfterRender(list, ['1', '2']);
+    tasks.syncPaneAfterRender(/** @type {any} */ (list), ['1', '2']);
     tasks.state.tasks = [T(1), T(2, { status: 'done' })];
     calls.length = 0;
-    tasks.syncPaneAfterRender(list, ['1', '2']);
+    tasks.syncPaneAfterRender(/** @type {any} */ (list), ['1', '2']);
     assert.deepEqual(calls, [['refresh', { repaint: true }]],
       'die Zeile blieb, aber das Detail zeigte den alten Status');
   });
@@ -191,10 +203,10 @@ test('kam die Aenderung aus dem Detail selbst, malt es NICHT neu (Fokus bleibt i
     const { md, calls } = fakeMd('2');
     tasks.useTaskMd(md);
     const list = listOf([1, 2]);
-    tasks.syncPaneAfterRender(list, ['1', '2']);
+    tasks.syncPaneAfterRender(/** @type {any} */ (list), ['1', '2']);
     tasks.state.tasks = [T(1), T(2, { subtask_done: 1 })];
     calls.length = 0;
-    tasks.syncPaneAfterRender(list, ['1', '2'], { quiet: true });
+    tasks.syncPaneAfterRender(/** @type {any} */ (list), ['1', '2'], { quiet: true });
     assert.deepEqual(calls, [['refresh', { repaint: false }]]);
   });
 });
@@ -204,10 +216,10 @@ test('nach einer Aktion der Spalte (Status, Ablage) malt das Detail neu, auch oh
     const { md, calls } = fakeMd('2');
     tasks.useTaskMd(md);
     const list = listOf([1, 2]);
-    tasks.syncPaneAfterRender(list, ['1', '2']);
-    tasks.onPaneActionClosed({ querySelector: () => null });
+    tasks.syncPaneAfterRender(/** @type {any} */ (list), ['1', '2']);
+    tasks.onPaneActionClosed(/** @type {any} */ ({ querySelector: () => null }));
     calls.length = 0;
-    tasks.syncPaneAfterRender(list, ['1', '2'], { quiet: true });
+    tasks.syncPaneAfterRender(/** @type {any} */ (list), ['1', '2'], { quiet: true });
     assert.deepEqual(calls, [['refresh', { repaint: true }]]);
   });
 });
@@ -216,7 +228,7 @@ test('verlaesst die Zeile die Ansicht, rueckt die Auswahl auf die Nachbarin daru
   withTasks([T(1), T(3)], () => {
     const { md, calls } = fakeMd('2');
     tasks.useTaskMd(md);
-    tasks.syncPaneAfterRender(listOf([1, 3]), ['1', '2', '3']);
+    tasks.syncPaneAfterRender(/** @type {any} */ (listOf([1, 3])), ['1', '2', '3']);
     assert.equal(calls.length, 1);
     assert.equal(calls[0][0], 'select', `erwartet Weiterruecken, war ${JSON.stringify(calls)}`);
     assert.equal(calls[0][1], '3');
@@ -228,7 +240,7 @@ test('die letzte Zeile geht: Auswahl auf die darueber', () => {
   withTasks([T(1), T(2)], () => {
     const { md, calls } = fakeMd('3');
     tasks.useTaskMd(md);
-    tasks.syncPaneAfterRender(listOf([1, 2]), ['1', '2', '3']);
+    tasks.syncPaneAfterRender(/** @type {any} */ (listOf([1, 2])), ['1', '2', '3']);
     assert.deepEqual(calls.map((c) => c.slice(0, 2)), [['select', '2']]);
   });
 });
@@ -237,7 +249,7 @@ test('geht die einzige Zeile, steht der Leerzustand', () => {
   withTasks([], () => {
     const { md, calls } = fakeMd('1');
     tasks.useTaskMd(md);
-    tasks.syncPaneAfterRender(listOf([]), ['1']);
+    tasks.syncPaneAfterRender(/** @type {any} */ (listOf([])), ['1']);
     assert.deepEqual(calls, [['clear', { history: 'replace' }]]);
   });
 });
@@ -246,7 +258,7 @@ test('ist die Aufgabe noch da, nur nicht gezeichnet (Gruppe zu), bleibt die Ausw
   withTasks([T(1), T(2)], () => {
     const { md, calls } = fakeMd('2');
     tasks.useTaskMd(md);
-    tasks.syncPaneAfterRender(listOf([1]), ['1', '2']);
+    tasks.syncPaneAfterRender(/** @type {any} */ (listOf([1])), ['1', '2']);
     assert.deepEqual(calls, [], 'Zuklappen ist kein Verlassen der Ansicht');
   });
 });
@@ -255,7 +267,7 @@ test('ohne Auswahl raeumt das Neuzeichnen nur die Markierung auf', () => {
   withTasks([T(1)], () => {
     const { md, calls } = fakeMd(null);
     tasks.useTaskMd(md);
-    tasks.syncPaneAfterRender(listOf([1]), ['1']);
+    tasks.syncPaneAfterRender(/** @type {any} */ (listOf([1])), ['1']);
     assert.deepEqual(calls, [['refresh', {}]]);
   });
 });
@@ -276,14 +288,14 @@ test('openTaskSheet oeffnet nach dem Laden nur, solange das Signal des Bausteins
   globalThis.__openDetailView = (options) => opened.push(options.title);
   try {
     const stale = new AbortController();
-    const first = tasks.openTaskSheet('7', {}, stale.signal);
+    const first = tasks.openTaskSheet('7', /** @type {any} */ ({}), stale.signal);
     stale.abort();
     release();
     await first;
     assert.deepEqual(opened, [], 'ueberholt: kein Blatt');
 
     const live = new AbortController();
-    const second = tasks.openTaskSheet('7', {}, live.signal);
+    const second = tasks.openTaskSheet('7', /** @type {any} */ ({}), live.signal);
     release();
     await second;
     assert.deepEqual(opened, ['Tisch decken'], 'steht das Signal, geht das Blatt auf');
@@ -292,7 +304,7 @@ test('openTaskSheet oeffnet nach dem Laden nur, solange das Signal des Bausteins
     delete globalThis.__openDetailView;
   }
   // Der Aufrufer reicht das Signal des Bausteins durch.
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   assert.match(src, /openNarrow: \(id, _trigger, \{ signal \}\) => openTaskSheet\(id, container, signal\)/,
     'mountTaskSplit gibt das Signal aus openNarrow an openTaskSheet weiter');
 });
@@ -308,14 +320,14 @@ test('renderTaskPane: nur 404/403 heisst „gibt es nicht"; ein Netz- oder Serve
   const signal = new AbortController().signal;
   try {
     failWith(404);
-    assert.equal(await tasks.renderTaskPane('7', body, signal, {}), false, '404: weg');
+    assert.equal(await tasks.renderTaskPane('7', /** @type {any} */ (body), signal, /** @type {any} */ ({})), false, '404: weg');
     failWith(403);
-    assert.equal(await tasks.renderTaskPane('7', body, signal, {}), false, '403: nicht sichtbar');
+    assert.equal(await tasks.renderTaskPane('7', /** @type {any} */ (body), signal, /** @type {any} */ ({})), false, '403: nicht sichtbar');
     failWith(500);
-    await assert.rejects(tasks.renderTaskPane('7', body, signal, {}), (err) => err.status === 500,
+    await assert.rejects(tasks.renderTaskPane('7', /** @type {any} */ (body), signal, /** @type {any} */ ({})), (err) => err.status === 500,
       '500: voruebergehend - der Baustein haelt die Auswahl');
     globalThis.__apiStub = { get: () => Promise.reject(new TypeError('Failed to fetch')) };
-    await assert.rejects(tasks.renderTaskPane('7', body, signal, {}), TypeError, 'offline: ebenso');
+    await assert.rejects(tasks.renderTaskPane('7', /** @type {any} */ (body), signal, /** @type {any} */ ({})), TypeError, 'offline: ebenso');
   } finally {
     delete globalThis.__apiStub;
   }
@@ -325,7 +337,7 @@ test('der Rueckfall fuer ?open= auf eine Aufgabe ausserhalb der Liste haengt am 
   // Archiviert oder weggefiltert: das Blatt statt einer Auswahl. Es laedt erst -
   // verlaesst der Nutzer die Seite vorher, darf es nicht ueber der Zielseite
   // aufgehen (openTaskSheet prueft das Signal nach dem Laden, Test oben).
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const mount = src.slice(src.indexOf('function mountTaskSplit('));
   const body = mount.slice(0, mount.indexOf('\n}\n'));
   assert.match(body, /if \(sheetFor\) \{\s*openTaskSheet\(sheetFor, container, signal\);/,
@@ -339,7 +351,7 @@ test('Wiederholen nach dem Ladefehler baut mit dem Seiten-Signal neu auf', () =>
   // Ohne Signal haengte ein Wiederholen, dessen Antwort erst nach dem
   // Wegnavigieren kommt, den Baustein gegen den alten Baum ein - und
   // raeumte die Instanz der Zielseite ab.
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   assert.match(src, /onRetry: \(\) => render\(container, \{ user: state\.user, signal: pageSignal \}\)/,
     'der Wiederholen-Weg reicht das Signal der Seite weiter');
   const render = src.slice(src.indexOf('export async function render('));
@@ -386,18 +398,18 @@ test('?open= auf eine Aufgabe ausserhalb der Liste: das Blatt geht auf, die Adre
   const url = { current: new URL('http://yuvomi.test/tasks?open=7') };
   const writes = [];
   const saved = { location: globalThis.location, history: globalThis.history, gcs: globalThis.getComputedStyle };
-  globalThis.location = {
+  globalThis.location = /** @type {any} */ ({
     get href() { return url.current.href; },
     get pathname() { return url.current.pathname; },
     get search() { return url.current.search; },
     get hash() { return url.current.hash; },
-  };
+  });
   globalThis.history = {
     state: null,
     replaceState(state, _t, to) { writes.push(['replace', to]); url.current = new URL(to, url.current); },
     pushState(state, _t, to) { writes.push(['push', to]); url.current = new URL(to, url.current); },
   };
-  globalThis.getComputedStyle = (el) => ({ display: el.display ?? 'block' });
+  globalThis.getComputedStyle = (el) => (/** @type {any} */ ({ display: el.display ?? 'block' }));
   const opened = [];
   globalThis.__apiStub = {
     get: (path) => Promise.resolve({ data: String(path).startsWith('/tasks/') ? { ...BASIS, status: 'done' } : null }),
@@ -405,7 +417,7 @@ test('?open= auf eine Aufgabe ausserhalb der Liste: das Blatt geht auf, die Adre
   globalThis.__openDetailView = (options) => opened.push({ title: options.title, pane: options.pane ?? null });
   const page$ = new AbortController();
   try {
-    tasks.mountTaskSplit(container, page$.signal);
+    tasks.mountTaskSplit(/** @type {any} */ (container), page$.signal);
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(location.search, '?open=7', 'der Rueckfall hat den Link aus der Adresse genommen - Kopieren und Neuladen oeffnen die Aufgabe nicht mehr');
@@ -469,7 +481,7 @@ test('Status in der Spalte bestaetigt, Nachladen scheitert: die alten Knoepfe ko
   }
   // Die Aufgaben-Seite gibt der Spalte den Weg zurueck: neu zeichnen (frisch
   // vom Server oder der Fehlerzustand mit Erneut versuchen, master-detail.js).
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   assert.match(src, /onStale: pane \? \(\) => taskMd\?\.refresh\(\{ repaint: true \}\) : undefined/,
     'openTaskView reicht onStale fuer die Spalte durch');
 });
@@ -500,7 +512,7 @@ test('Sammel-Loeschen mit der angezeigten Aufgabe: die Spalte rueckt sofort weit
     withTasks([T(1), T(2), T(3), T(4)], () => {
       const { md, calls } = fakeMd('2');
       tasks.useTaskMd(md);
-      tasks.handleBulkDelete(['2', '3'], container);
+      tasks.handleBulkDelete(['2', '3'], /** @type {any} */ (container));
       assert.deepEqual(calls.map(([op, id, o]) => [op, id, o?.history]), [['select', '4', 'replace']],
         'die Spalte zeigt sofort die naechste stehende Aufgabe, nicht die geloeschte');
       calls.length = 0;
@@ -509,7 +521,7 @@ test('Sammel-Loeschen mit der angezeigten Aufgabe: die Spalte rueckt sofort weit
 
       // Hat der Nutzer inzwischen selbst gewaehlt, bleibt seine Wahl.
       rows.forEach((r) => { r.style.display = ''; });
-      tasks.handleBulkDelete(['2'], container);
+      tasks.handleBulkDelete(['2'], /** @type {any} */ (container));
       md.select('1');
       calls.length = 0;
       undo.restore();
@@ -518,7 +530,7 @@ test('Sammel-Loeschen mit der angezeigten Aufgabe: die Spalte rueckt sofort weit
       // Steht die angezeigte Aufgabe nicht in der Loeschung, bleibt die Spalte.
       rows.forEach((r) => { r.style.display = ''; });
       calls.length = 0;
-      tasks.handleBulkDelete(['3'], container);
+      tasks.handleBulkDelete(['3'], /** @type {any} */ (container));
       assert.deepEqual(calls, []);
     });
   } finally {
@@ -554,7 +566,7 @@ test('Liste und Verlauf sind Liste + Detail mit Lesebahn darunter, das Brett ist
     for (const [mode, splitAllowed] of [['list', true], ['history', true], ['kanban', false]]) {
       tasks.state.viewMode = mode;
       const c = viewContainer();
-      tasks.syncViewChrome(c);
+      tasks.syncViewChrome(/** @type {any} */ (c));
       assert.equal(c.classes.has('app-page--list-detail'), splitAllowed,
         `${mode}: die Wurzel ${splitAllowed ? 'muss' : 'darf nicht'} der Container der Schwelle sein`
         + (mode === 'history' ? ' - ohne ihn endet der Verlauf bei 1440 436px vor der Kopfkante (#1550)' : ''));
@@ -601,7 +613,7 @@ test('R24 S13: das Brett behaelt die Hoehenkette der Spaltenform - Liste -> Kanb
   const before = tasks.state.viewMode;
   const saved = { gcs: globalThis.getComputedStyle, mm: globalThis.window.matchMedia };
   let wide = true;
-  globalThis.window.matchMedia = () => ({ matches: wide });
+  globalThis.window.matchMedia = () => (/** @type {any} */ ({ matches: wide }));
   globalThis.getComputedStyle = (el) => (el === globalThis.document.documentElement
     ? { fontSize: '16px' }
     : { display: el.__display });
@@ -616,7 +628,7 @@ test('R24 S13: das Brett behaelt die Hoehenkette der Spaltenform - Liste -> Kanb
       tasks.state.viewMode = mode;
       wide = winWide;
       const c = splitContainer({ mode, width, detailDisplay });
-      tasks.syncViewChrome(c);
+      tasks.syncViewChrome(/** @type {any} */ (c));
       assert.equal(c.classes.has('tasks-page--split'), expected, `${mode} ${width}px: ${why}`);
       assert.equal(c.listClasses.has('page-scrollport'), expected, `${mode} ${width}px: der Scrollport folgt der Kette`);
     }
@@ -641,7 +653,7 @@ test('ein Ansichtswechsel raeumt die Auswahl der alten Ansicht ab und stellt die
       tasks.state.viewMode = from;
       const { md, calls } = fakeMd('5');
       tasks.useTaskMd(md);
-      tasks.setViewMode(viewContainer(), to);
+      tasks.setViewMode(/** @type {any} */ (viewContainer()), to);
       assert.deepEqual(calls, [['clear', { history: 'replace', repick: true }]],
         `${from} -> ${to}: die Auswahl geht ersetzend, und die neue Ansicht waehlt ihre erste Zeile vor`);
     }
@@ -653,10 +665,10 @@ test('ein Ansichtswechsel raeumt die Auswahl der alten Ansicht ab und stellt die
 });
 
 test('eine Verlaufszeile ist eine Zeile des Bausteins: ihre ID ist die Aufgabe', () => {
-  const html = tasks.renderHistoryEntry({
+  const html = markupOf(tasks.renderHistoryEntry({
     id: 31, task_id: 7, title: 'Tisch decken', completed_at: '2026-09-30T08:00:00Z',
     user_id: 2, person_name: 'Linda', is_recurring: 0,
-  });
+  }));
   assert.match(html, /<button type="button" class="list-row history-row"/, 'die Zeile ist selbst der Knopf');
   assert.match(html, /data-md-id="7"/, 'ohne data-md-id findet der Baustein die Zeile nicht - keine Auswahl, keine Pfeiltasten');
   assert.doesNotMatch(html, /data-md-id="31"/, '?open= nennt eine Aufgabe, nie einen Vorgang');
@@ -667,10 +679,10 @@ test('eine Verlaufszeile ohne Person: aus dem Sync "Per Synchronisierung", sonst
   const { t } = await import('../public/i18n.js');
   const entry = { id: 32, task_id: 8, title: 'Muell rausbringen', completed_at: '2026-09-30T08:00:00Z',
     user_id: null, person_name: null, is_recurring: 0 };
-  const synced = tasks.renderHistoryEntry({ ...entry, source: 'caldav' });
+  const synced = markupOf(tasks.renderHistoryEntry({ ...entry, source: 'caldav' }));
   assert.ok(synced.includes(t('tasks.historyViaSync')), 'der Sync weiss nicht, wer abgehakt hat - er sagt es');
   assert.ok(!synced.includes(t('tasks.historyUnknownMember')), 'niemand hat den Haushalt verlassen');
-  const gone = tasks.renderHistoryEntry({ ...entry, source: null });
+  const gone = markupOf(tasks.renderHistoryEntry({ ...entry, source: null }));
   assert.ok(gone.includes(t('tasks.historyUnknownMember')));
   assert.notEqual(t('tasks.historyViaSync'), t('tasks.historyUnknownMember'));
 });
@@ -681,7 +693,7 @@ test('ein Klick auf einen Eintrag geht durch den Baustein: Spalte ab der Schwell
   const trigger = { isRow: true };
   tasks.useTaskMd(md);
   try {
-    tasks.openHistoryEntry('7', trigger, {});
+    tasks.openHistoryEntry('7', /** @type {any} */ (trigger), /** @type {any} */ ({}));
     assert.deepEqual(opened, [['7', trigger]], 'der Baustein entscheidet: auswaehlen oder Blatt');
   } finally {
     tasks.useTaskMd(null);
@@ -691,7 +703,7 @@ test('ein Klick auf einen Eintrag geht durch den Baustein: Spalte ab der Schwell
   globalThis.__apiStub = { get: (path) => Promise.resolve({ data: String(path).startsWith('/tasks/') ? { ...BASIS, status: 'done' } : null }) };
   globalThis.__openDetailView = (options) => views.push({ title: options.title, pane: options.pane ?? null });
   try {
-    tasks.openHistoryEntry('7', trigger, {});
+    tasks.openHistoryEntry('7', /** @type {any} */ (trigger), /** @type {any} */ ({}));
     await new Promise((r) => setTimeout(r, 0));
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(views, [{ title: 'Tisch decken', pane: null }]);
@@ -707,43 +719,43 @@ test('Verlauf neu gezeichnet: Auswahl halten, nach einem Schreibvorgang neu male
   let { md, calls } = fakeMd('2');
   tasks.useTaskMd(md);
   try {
-    tasks.syncHistoryPane(listOf([1, 2, 3]), ['1', '2', '3']);
+    tasks.syncHistoryPane(/** @type {any} */ (listOf([1, 2, 3])), ['1', '2', '3']);
     assert.deepEqual(calls, [['refresh', { repaint: false }]]);
 
     // Nach einem Schreibvorgang (gespeichertes Formular): das Detail zieht nach.
     calls.length = 0;
-    tasks.syncHistoryPane(listOf([1, 2, 3]), ['1', '2', '3'], { afterWrite: true });
+    tasks.syncHistoryPane(/** @type {any} */ (listOf([1, 2, 3])), ['1', '2', '3'], { afterWrite: true });
     assert.deepEqual(calls, [['refresh', { repaint: true }]],
       'der Verlauf hat keinen Bestand fuer einen Fingerabdruck - ohne Neumalen stuende die alte Fassung rechts');
 
     // Kam die Aenderung aus der Spalte selbst, bleibt der Fokus im Knopf.
     calls.length = 0;
-    tasks.syncHistoryPane(listOf([1, 2, 3]), ['1', '2', '3'], { afterWrite: true, quiet: true });
+    tasks.syncHistoryPane(/** @type {any} */ (listOf([1, 2, 3])), ['1', '2', '3'], { afterWrite: true, quiet: true });
     assert.deepEqual(calls, [['refresh', { repaint: false }]]);
 
     // Eine Aktion der Spalte (Wieder oeffnen) hat sie abgemeldet: neu malen.
-    tasks.onPaneActionClosed({ querySelector: () => null });
+    tasks.onPaneActionClosed(/** @type {any} */ ({ querySelector: () => null }));
     calls.length = 0;
-    tasks.syncHistoryPane(listOf([1, 2, 3]), ['1', '2', '3'], { afterWrite: true, quiet: true });
+    tasks.syncHistoryPane(/** @type {any} */ (listOf([1, 2, 3])), ['1', '2', '3'], { afterWrite: true, quiet: true });
     assert.deepEqual(calls, [['refresh', { repaint: true }]]);
 
     // Haken zurueckgenommen oder geloescht: der Eintrag ist weg, die Auswahl
     // rueckt auf die Nachbarin darunter - wie in der Liste, per replace.
     calls.length = 0;
-    tasks.syncHistoryPane(listOf([1, 3]), ['1', '2', '3'], { afterWrite: true });
+    tasks.syncHistoryPane(/** @type {any} */ (listOf([1, 3])), ['1', '2', '3'], { afterWrite: true });
     assert.deepEqual(calls.map(([op, id, o]) => [op, id, o?.history]), [['select', '3', 'replace']]);
 
     // Eine andere Person gewaehlt: neuer Zusammenhang, das entscheidet der
     // Baustein (erste Zeile, wenn die gezeigte wegfiel) - kein Weiterruecken.
     ({ md, calls } = fakeMd('2'));
     tasks.useTaskMd(md);
-    tasks.syncHistoryPane(listOf([4, 5]), ['1', '2', '3']);
+    tasks.syncHistoryPane(/** @type {any} */ (listOf([4, 5])), ['1', '2', '3']);
     assert.deepEqual(calls, [['refresh', {}]]);
 
     // Ohne Auswahl nur die Vorwahl/Markierung.
     ({ md, calls } = fakeMd(null));
     tasks.useTaskMd(md);
-    tasks.syncHistoryPane(listOf([1]), []);
+    tasks.syncHistoryPane(/** @type {any} */ (listOf([1])), []);
     assert.deepEqual(calls, [['refresh', {}]]);
   } finally {
     tasks.useTaskMd(null);
@@ -760,8 +772,11 @@ test('der Verlauf zeichnet seine Zeilen, BEVOR Liste + Detail eingehaengt wird (
   const listEl = {
     querySelectorAll: () => [],
     querySelector: () => null,
-    replaceChildren() {},
-    insertAdjacentHTML: (_pos, html) => { if (/data-md-id="7"/.test(html)) rendered = true; },
+    // Der Verlauf zeichnet ueber draw() (lit-draw.ts): ein Fragment aus dem
+    // Dokument von lit-html ersetzt die Kinder.
+    ownerDocument: litDocument,
+    /** @param {...unknown} nodes */
+    replaceChildren: (...nodes) => { if (/data-md-id="7"/.test(nodesMarkup(nodes))) rendered = true; },
   };
   const container = { querySelector: (sel) => (sel === '#task-list' ? listEl : null) };
   globalThis.__apiStub = {
@@ -772,7 +787,7 @@ test('der Verlauf zeichnet seine Zeilen, BEVOR Liste + Detail eingehaengt wird (
   tasks.state.viewMode = 'history';
   tasks.state.history = { entries: [], hasMore: false, cursor: null, userId: null, loading: null, error: null };
   try {
-    const firstPaint = tasks.renderTaskList(container);
+    const firstPaint = tasks.renderTaskList(/** @type {any} */ (container));
     assert.ok(firstPaint && typeof firstPaint.then === 'function', 'renderTaskList gibt im Verlauf das Laden zurueck');
     assert.equal(rendered, false);
     await firstPaint;
@@ -782,9 +797,31 @@ test('der Verlauf zeichnet seine Zeilen, BEVOR Liste + Detail eingehaengt wird (
     tasks.state.viewMode = before;
     tasks.state.history = history;
   }
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const render = src.slice(src.indexOf('export async function render('));
   const awaitAt = render.indexOf("if (state.viewMode === 'history') await firstPaint;");
   const mountAt = render.indexOf('mountTaskSplit(container, signal);');
   assert.ok(awaitAt > 0 && mountAt > awaitAt, 'render() wartet im Verlauf auf die Zeilen, bevor es den Baustein einhaengt');
+});
+
+test('Phase 4 (2c): dauert das Laden, weicht der alte Inhalt der Spalte einem Skelett', async () => {
+  /** @type {(v: unknown) => void} */
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = resolve; });
+  /** @type {any} */ (globalThis).__apiStub = { get: () => gate.then(() => Promise.reject(Object.assign(new Error('x'), { status: 404 }))) };
+  const body = /** @type {any} */ (litDocument.createElement('div'));
+  body.append(litDocument.createElement('p'));
+  const controller = new AbortController();
+  try {
+    const pending = tasks.renderTaskPane('7', body, controller.signal, /** @type {any} */ ({}));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const html = nodesMarkup([...body.childNodes]);
+    assert.doesNotMatch(html, /<p>/, 'der alte Inhalt ist weg');
+    assert.match(html, /^<div class="tasks-pane-skeleton" aria-hidden="true">/, 'das Skelett steht allein');
+    assert.equal((html.match(/class="skeleton skeleton-line skeleton-line--(medium|full|short)"/g) ?? []).length, 3, 'drei Zeilen');
+    release(undefined);
+    assert.equal(await pending, false);
+  } finally {
+    delete (/** @type {any} */ (globalThis)).__apiStub;
+  }
 });

@@ -30,8 +30,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { eachRule } from './css-rules.js';
+import { sheet, elementOf, DESKTOP } from './css-cascade.js';
+import { litDocument, markupOf, nodesMarkup, mountedMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -62,7 +62,7 @@ Object.defineProperty(MiniElement.prototype, 'classList', {
 });
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: meals } = await import('../public/pages/meals.js');
+const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: recipes } = await import('../public/pages/recipes.js');
 
 async function withAccess(modules, fn) {
@@ -106,15 +106,20 @@ async function modalMitschnitt(fn) {
   const geoeffnet = [];
   const zuvor = globalThis.__openModal;
   const zuvorDetail = globalThis.__openDetailView;
-  globalThis.__openModal = (opts) => { geoeffnet.push(opts); };
+  globalThis.__openModal = (opts) => { geoeffnet.push({ ...opts, content: mountedMarkup(opts) }); };
   // Die Mahlzeit liest sich seit R24 (E1) im Leseblatt (openDetailView); sein
   // Inhalt steht im ersten Abschnitt, sein Fuss in `actions`.
   globalThis.__openDetailView = (opts) => {
     geoeffnet.push({ ...opts, content: opts.sections?.map((sec) => sec.node?.innerHTML ?? '').join('') ?? '' });
   };
+  // Das Leseblatt zeichnet seinen Abschnitt mit lit (dialogs/meal-read.ts): ein neues Element
+  // nimmt die Knoten aus dem Dokument von lit-html an und haelt ihr Markup.
+  const erzeuge = globalThis.document.createElement;
+  globalThis.document.createElement = /** @param {string} tag */ (tag) => mitLitKnoten(erzeuge.call(globalThis.document, tag));
   try {
     await fn();
   } finally {
+    globalThis.document.createElement = erzeuge;
     globalThis.__openModal = zuvor;
     globalThis.__openDetailView = zuvorDetail;
   }
@@ -145,6 +150,20 @@ function aktionenImBaum(el) {
 }
 
 /** Ein Knoten, der JEDEN Listener sammelt (der Mini-DOM merkt sich nur den letzten Typ). */
+/**
+ * Das Raster zeichnet die Woche mit lit (views/week-grid.ts, utils/lit-draw.ts):
+ * die Knoten entstehen im Dokument von lit-html und kommen hier als ihr Markup an.
+ */
+/** @param {any} el @returns {any} */
+function mitLitKnoten(el) {
+  Object.assign(el, { ownerDocument: litDocument });
+  el.replaceChildren = (/** @type {any[]} */ ...nodes) => {
+    el.childNodes = [];
+    el.insertAdjacentHTML('beforeend', nodesMarkup(nodes));
+  };
+  return el;
+}
+
 function mitLauschern(el) {
   el.gehoert = [];
   el.handler = {};
@@ -203,8 +222,8 @@ const reichlich = () => mahlzeit({
   recipe_id: 21, recipe_url: 'https://example.org/linsen', notes: 'Mit Zitrone abschmecken',
   recurrence_template_id: 4, recurrence_end_date: '2026-12-30',
 });
-const kachel = (meal = mahlzeit()) => meals.renderSlot('2026-10-07', MITTAG, [meal], 2, 2);
-const leererPlatz = () => meals.renderSlot('2026-10-07', MITTAG, [], 2, 2);
+const kachel = (meal = mahlzeit()) => markupOf(meals.renderSlot('2026-10-07', MITTAG, [meal], 2, 2));
+const leererPlatz = () => markupOf(meals.renderSlot('2026-10-07', MITTAG, [], 2, 2));
 
 /** Den Zustand des Essensplans setzen und danach zuruecknehmen. */
 async function mitPlan(patch, fn) {
@@ -224,7 +243,7 @@ async function mitPlan(patch, fn) {
 
 /** Die Woche wirklich zeichnen: das Gitter ist ein Mini-Knoten, der Rest der Seite fehlt. */
 function wocheZeichnen() {
-  const grid = mitLauschern(new MiniElement('div'));
+  const grid = mitLitKnoten(mitLauschern(new MiniElement('div')));
   meals.setContainerForTest({ querySelector: (sel) => (sel === '#week-grid' ? grid : null), querySelectorAll: () => [] });
   meals.renderWeekGridForTest({ querySelector: (sel) => (sel === '#week-grid' ? grid : null), querySelectorAll: () => [] });
   return grid;
@@ -322,13 +341,13 @@ test('Essensplan bei `read`: die gezeichnete Woche traegt kein Anlegen und kein 
 });
 
 test('Essensplan bei `read`: kein FAB, keine Rezept-Spalte, kein Werkzeugmenue', async () => {
-  const lesend = await withAccess(LESEN, () => ({ layout: meals.mealsLayoutHtml(), menu: meals.mealsToolsMenuHtml() }));
+  const lesend = await withAccess(LESEN, () => ({ layout: markupOf(meals.mealsLayoutMarkup()), menu: markupOf(meals.mealsToolsMenuMarkup()) }));
   assert.doesNotMatch(lesend.layout, /page-fab|recipe-sidebar/);
   assert.match(lesend.layout, /meals-layout--rail-hidden/, 'das Board bekommt die Breite der Spalte');
   assert.match(lesend.layout, /id="week-grid"/);
   assert.equal(lesend.menu, '', 'der Zufallsplan schreibt, der Spalten-Schalter haette nichts zu schalten');
 
-  const voll = await withAccess(SCHREIBEN, () => ({ layout: meals.mealsLayoutHtml(), menu: meals.mealsToolsMenuHtml() }));
+  const voll = await withAccess(SCHREIBEN, () => ({ layout: markupOf(meals.mealsLayoutMarkup()), menu: markupOf(meals.mealsToolsMenuMarkup()) }));
   assert.match(voll.layout, /id="fab-new-meal"/, 'Gegenfall');
   assert.match(voll.layout, /id="recipe-sidebar"/);
   assert.doesNotMatch(voll.layout, /meals-layout--rail-hidden/);
@@ -345,7 +364,7 @@ test('Essensplan bei `read`: der Leerzustand nennt den Zustand und laedt zu nich
 });
 
 test('Essensplan bei `read`: die Leseansicht zeigt alles, was der Editor zeigt', async () => {
-  const html = await withAccess(LESEN, () => mitPlan({}, () => meals.mealReadHtml(reichlich())));
+  const html = await withAccess(LESEN, () => mitPlan({}, () => markupOf(meals.mealRead(reichlich()))));
   for (const label of ['dateLabel', 'mealTypeLabel', 'ingredientsLabel', 'savedRecipeLabel', 'notesLabel', 'recipeUrlLabel', 'recurrenceBadge', 'recurrenceUntilLabel']) {
     assert.match(html, new RegExp(`meals\\.${label}`), `das Feld ${label} fehlt`);
   }
@@ -354,7 +373,11 @@ test('Essensplan bei `read`: die Leseansicht zeigt alles, was der Editor zeigt',
   assert.match(html, /200 g · Linsen \(Vorrat\)/, 'Menge, Zutat und die Kategorie, die NUR im Editor stand');
   assert.match(html, /Linsen nach Oma/, 'das gespeicherte Rezept beim Namen');
   assert.match(html, /Mit Zitrone abschmecken/);
-  assert.match(html, /<a class="meal-read__link" href="https:\/\/example\.org\/linsen" target="_blank" rel="noopener noreferrer">/);
+  // Die Vorlage setzt das gebundene href nach den festen Attributen.
+  const link = html.match(/<a class="meal-read__link"[^>]*>/)?.[0] ?? '';
+  for (const attr of ['href="https://example.org/linsen"', 'target="_blank"', 'rel="noopener noreferrer"']) {
+    assert.ok(link.includes(attr), `der Rezept-Link traegt ${attr}: ${link}`);
+  }
   assert.match(html, /detail-row__value">meals\.recurrenceWeekly</, 'die Wiederholung als ZUSTAND');
   assert.doesNotMatch(html, /meals\.recurrenceLabel/,
     'die Beschriftung des Schalters ist ein Imperativ („Woechentlich wiederholen") - in einer Leseansicht eine Aufforderung');
@@ -364,14 +387,14 @@ test('Essensplan bei `read`: die Leseansicht zeigt alles, was der Editor zeigt',
     'keine Eingabe, kein Speichern, kein Loeschen');
 
   // Ohne Wert keine Zeile - die Antwort folgt dem Datensatz.
-  const karg = await withAccess(LESEN, () => mitPlan({}, () => meals.mealReadHtml(mahlzeit({ ingredients: [] }))));
+  const karg = await withAccess(LESEN, () => mitPlan({}, () => markupOf(meals.mealRead(mahlzeit({ ingredients: [] })))));
   assert.equal((karg.match(/class="detail-row[ "]/g) ?? []).length, 2, 'nur Datum und Mahlzeit');
 
   // Nutzerdaten laufen durch esc(); ein Link ohne http(s) wird keiner.
-  const boese = await withAccess(LESEN, () => mitPlan({}, () => meals.mealReadHtml(mahlzeit({
+  const boese = await withAccess(LESEN, () => mitPlan({}, () => markupOf(meals.mealRead(mahlzeit({
     notes: '<img src=x onerror=alert(1)>', recipe_url: 'javascript:alert(1)',
     ingredients: [{ id: 1, name: '<b>Linsen</b>', quantity: null, category: null }],
-  }))));
+  })))));
   assert.doesNotMatch(boese, /<img|<b>|<a /);
 });
 
@@ -505,7 +528,7 @@ test('Essensplan: die Zieh-Verdrahtung folgt einem Rechtewechsel in beide Richtu
     try {
       // (1) Zuerst bei `read` gezeichnet, dann kommt das Schreibrecht: das naechste Zeichnen verdrahtet nach.
       rechte(LESEN);
-      const grid = mitLauschern(new MiniElement('div'));
+      const grid = mitLitKnoten(mitLauschern(new MiniElement('div')));
       const seite = { querySelector: (sel) => (sel === '#week-grid' ? grid : null), querySelectorAll: () => [] };
       meals.renderWeekGridForTest(seite);
       assert.deepEqual(grid.gehoert, ['click']);
@@ -564,15 +587,21 @@ test('Essensplan: die Zieh-Verdrahtung folgt einem Rechtewechsel in beide Richtu
   });
 });
 
-test('CSS: der leere Platz ohne Handlung bekommt unter dem Zeiger keine Kante', () => {
-  const regeln = [...eachRule(readFileSync(new URL('../public/styles/meals.css', import.meta.url), 'utf8'))];
-  const hover = regeln.flatMap(({ selector }) => selector.split(','))
-    .map((s) => s.trim())
-    .filter((s) => /\.meal-slot--empty\S*:(hover|focus-within)/.test(s));
-  assert.ok(hover.length >= 2, 'die Hover-Regel des leeren Platzes fehlt');
-  for (const selector of hover) {
-    assert.match(selector, /\.meal-slot--empty:not\(\.meal-slot--static\):(hover|focus-within)/,
-      `${selector} traefe auch den Platz, der nur Zustand ist`);
+test('CSS: der leere Platz ohne Handlung bekommt unter dem Zeiger keine Kante', async () => {
+  // Am gezeichneten Platz im Board gemessen: was gilt unter Zeiger und Fokus.
+  const css = sheet('meals.css');
+  /** @param {Record<string, string>} modules */
+  const platz = async (modules) => elementOf(`<div class="meals-page"><div class="week-grid">${await withAccess(modules, () => leererPlatz())}</div></div>`, '.meal-slot--empty');
+  /** @param {import('./fake-dom.js').FakeElement} el @param {string} [zustand] */
+  const kante = (el, zustand) => css.value(el, 'border-top-color', {
+    env: DESKTOP, state: zustand ? new Map([[el, new Set([zustand])]]) : undefined,
+  });
+  const lesend = await platz(LESEN);
+  const schreibend = await platz(SCHREIBEN);
+  assert.equal(kante(schreibend), 'transparent', 'Vorbedingung: ohne Zeiger hat der leere Platz keine Kante');
+  for (const zustand of ['hover', 'focus-within']) {
+    assert.notEqual(kante(schreibend, zustand), 'transparent', `Gegenfall: mit Schreibrecht kommt die Kante bei ${zustand}`);
+    assert.equal(kante(lesend, zustand), 'transparent', `bei \`read\` bleibt der Platz unter ${zustand} ohne Kante`);
   }
 });
 

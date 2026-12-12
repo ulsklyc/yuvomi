@@ -1,0 +1,148 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/waste/occurrences?from=2026-03-11&to=2026-06-09 403
+# GET /api/v1/waste/schedules 403
+# GET /api/v1/waste/sources 403
+# GET /api/v1/waste/types?include_archived=1 403
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard waste-page waste-page--no-active-type" data-composition="dashboard">
+    <div class="page-toolbar page-toolbar--narrow page-toolbar--title-tools">
+      <h1 class="page-toolbar__title">
+        Entsorgung
+      </h1>
+      <div class="page-toolbar__actions">
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="waste-page-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="waste-page-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="add-type" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="plus">
+            </i>
+            <span>
+              Abfallart hinzufügen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="add-pickup" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-plus">
+            </i>
+            <span>
+              Neue Einzelabholung
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-import" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="upload">
+            </i>
+            <span>
+              Datei importieren
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-url-source" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="link">
+            </i>
+            <span>
+              URL-Quelle hinzufügen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-reminder-settings" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+            </i>
+            <span>
+              Erinnerungen
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="app-page__body">
+      <div class="page-columns">
+        <div class="page-columns__main">
+          <section class="page-measure page-section page-section--list waste-upcoming-section">
+            <h2 class="u-section-title waste-section-title">
+              Nächste Abholungen
+            </h2>
+            <div class="row-carrier" id="waste-upcoming-list">
+              <div class="empty-state" role="alert">
+                <i aria-hidden="true" class="empty-state__icon" data-lucide="triangle-alert">
+                </i>
+                <h2 class="empty-state__title">
+                  Entsorgung konnte nicht geladen werden
+                </h2>
+                <p class="empty-state__description">
+                  Du hast keinen Zugriff auf dieses Modul.
+                </p>
+                <details class="empty-state__details">
+                  <summary>
+                    Technische Details
+                  </summary>
+                  <pre>
+                    HTTP 403
+                  </pre>
+                </details>
+                <button class="btn btn--primary empty-state__cta" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="refresh-cw">
+                  </i>
+                  Erneut versuchen
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="page-columns__rail">
+          <section class="page-measure page-section page-section--list waste-types-section">
+            <h2 class="u-section-title waste-section-title">
+              Abfallarten &amp; Termine
+            </h2>
+            <div id="waste-types-list">
+              <div aria-hidden="true" class="skeleton-list">
+                <div class="skeleton-card">
+                  <div class="skeleton skeleton-line skeleton-line--title">
+                  </div>
+                  <div class="skeleton skeleton-line skeleton-line--medium">
+                  </div>
+                </div>
+                <div class="skeleton-card">
+                  <div class="skeleton skeleton-line skeleton-line--title">
+                  </div>
+                  <div class="skeleton skeleton-line skeleton-line--medium">
+                  </div>
+                </div>
+                <div class="skeleton-card">
+                  <div class="skeleton skeleton-line skeleton-line--title">
+                  </div>
+                  <div class="skeleton skeleton-line skeleton-line--medium">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <section class="page-measure page-section page-section--list waste-sources-section">
+            <h2 class="u-section-title waste-section-title">
+              Importquellen
+            </h2>
+            <div class="row-carrier" id="waste-sources-list">
+              <div aria-hidden="true" class="skeleton-list">
+                <div class="skeleton-card">
+                  <div class="skeleton skeleton-line skeleton-line--title">
+                  </div>
+                  <div class="skeleton skeleton-line skeleton-line--medium">
+                  </div>
+                </div>
+                <div class="skeleton-card">
+                  <div class="skeleton skeleton-line skeleton-line--title">
+                  </div>
+                  <div class="skeleton skeleton-line skeleton-line--medium">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Abfallart hinzufügen" class="page-fab" data-dock-label="Abfallart" id="waste-fab-new-pickup">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

@@ -459,7 +459,7 @@ test('denied family views clear private data, retain filters, and discard late s
     assert.equal(await fabShown(page), true, 'zurueck bei mir: der FAB startet wieder');
     await page.evaluate(async () => {
       const { setPermissions } = await import('/permissions.js');
-      const { mountFasting } = await import('/pages/health-fasting.js');
+      const { mountFasting } = await import('/pages/health/views/fasting.js');
       setPermissions({ modules: { health: 'read' } });
       await mountFasting(document.querySelector('[data-fasting-root]'));
     });
@@ -589,7 +589,7 @@ test('family selector, offline resume and undo deletion survive route remount', 
     await page.waitForSelector('[data-fast-delete]');
     await page.click('[data-fast-delete]');
     await page.evaluate(async () => {
-      const { mountFasting } = await import('/pages/health-fasting.js');
+      const { mountFasting } = await import('/pages/health/views/fasting.js');
       const { setPageFabAction } = await import('/utils/fab.js');
       const old = document.querySelector('[data-fasting-root]');
       const root = document.createElement('div'); root.dataset.fastingRoot = '';

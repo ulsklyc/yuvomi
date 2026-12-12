@@ -60,8 +60,10 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
 const dbmod = await import('../server/db.js');
 const routes = await import('../server/routes/subscriptions.js');
 const { setPermissions } = await import('../public/permissions.js');
-const { __test: page, render: renderPage } = await import('../public/pages/subscriptions.js');
+// The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: page, render: renderPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
+const { markupOf, mountedMarkup, nodesMarkup, litDocument } = await import('./lit-markup.js');
 
 // ---------------------------------------------------------------------------
 // Server
@@ -345,11 +347,15 @@ const LIST_PATH = /^\/budget\/subscriptions\?/;
 /** Ein Element, das Wert, Fokus, Handler und eingefuegtes Markup merkt. */
 function feld(wert = '') {
   return {
-    value: wert, checked: false, disabled: false, hidden: false, textContent: '', html: null, focused: 0,
+    value: wert, checked: false, disabled: false, hidden: false, textContent: '', html: /** @type {string | null} */ (null), focused: 0,
     dataset: {}, handlers: {}, files: [], removed: false, isConnected: true,
+    // The page draws with lit-html (utils/lit-draw.ts): fresh nodes of this document, then
+    // replaceChildren() or after() with them; `html` is their markup.
+    ownerDocument: litDocument,
     focus() { this.focused += 1; },
     select() {},
-    replaceChildren() { this.html = ''; },
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
+    after(/** @type {unknown[]} */ ...nodes) { this.html = (this.html ?? '') + nodesMarkup(nodes); },
     insertAdjacentHTML(_where, html) { this.html = (this.html ?? '') + html; },
     addEventListener(type, fn) { this.handlers[type] = fn; },
     dispatchEvent() {},
@@ -365,6 +371,9 @@ function formular(werte = {}) {
   const gemerkt = new Map();
   const panel = {
     gemerkt,
+    // Was die Seite an das Formular haengt (der Logo-Picker, draw(panel, ..., 'beforeend')), faellt weg.
+    ownerDocument: litDocument,
+    append() {},
     insertAdjacentHTML() {},
     querySelectorAll: () => [],
     querySelector(selector) {
@@ -394,9 +403,10 @@ function seite() {
   const content = feld();
   let draws = 0;
   const origReplace = content.replaceChildren.bind(content);
-  content.replaceChildren = () => { draws += 1; origReplace(); };
+  content.replaceChildren = (/** @type {unknown[]} */ ...nodes) => { draws += 1; origReplace(...nodes); };
   return {
     isConnected: true,
+    ownerDocument: litDocument,
     get draws() { return draws; },
     querySelector: (sel) => (sel === '#subscriptions-content' ? content : null),
     querySelectorAll: () => [],
@@ -492,7 +502,9 @@ const assertNoServerText = () => {
 /** Die Optionen einer Kombobox als [Wert, Text]-Paare. */
 const optionen = (html, id) => {
   const block = String(html).split(`data-combobox="${id}"`)[1]?.split('data-combobox=')[0] ?? '';
-  return [...block.matchAll(/role="option" data-value="([^"]*)"[^>]*>([^<]*)<\/button>/g)].map((m) => [m[1], m[2].trim()]);
+  // Order-free: lit sets bound attributes after the static ones, the test DOM writes an empty one bare.
+  return [...block.matchAll(/<button\b([^>]*\brole="option"[^>]*)>([^<]*)<\/button>/g)]
+    .map((m) => [/\bdata-value(?:="([^"]*)")?/.exec(m[1])?.[1] ?? '', m[2].trim()]);
 };
 
 // --- Abo speichern ----------------------------------------------------------
@@ -513,7 +525,7 @@ test('Seite: ein Abo speichern - der Fall wird sein Satz; "gibt es nicht mehr" s
     let draws = 0;
     const { gets, closed } = await mitSeite(async (container) => {
       const lauf = await mit({ get: serverDanach(), put: async () => { throw err; } }, () => page.saveSubscription(panel, abo()));
-      liste = page.state.subscriptions.map((s) => s.id);
+      liste = page.state.subscriptions.map((/** @type {any} */ s) => s.id);
       summe = page.state.summary?.active_count ?? null;
       draws = container.draws;
       return lauf;
@@ -544,7 +556,7 @@ test('Seite: ein Abo speichern - wechselt der Dialog zwischen Anfrage und Antwor
       assert.deepEqual(toasts, [['subscriptions.errorSubscriptionGone', 'danger']]);
       assert.deepEqual(closed, [], 'der andere Dialog bleibt offen');
       assert.ok(einmalGeladen(gets), gets.join(', '));
-      assert.deepEqual(page.state.subscriptions.map((s) => s.id), [4], 'die Seite zeigt trotzdem den Stand des Servers');
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), [4], 'die Seite zeigt trotzdem den Stand des Servers');
     });
   } finally {
     delete globalThis.__modalContextId;
@@ -558,7 +570,7 @@ test('Seite: beim Anlegen braucht die Seite keine id - "gibt es nicht mehr" laed
       () => page.saveSubscription(panel, null));
     assert.deepEqual(toasts, [['subscriptions.errorSubscriptionGone', 'danger']]);
     assert.ok(einmalGeladen(gets), gets.join(', '));
-    assert.deepEqual(page.state.subscriptions.map((s) => s.id), [4]);
+    assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), [4]);
   });
 });
 
@@ -569,7 +581,7 @@ test('Seite: die gewaehlte Kategorie oder Zahlungsart ist weg - der Dialog bleib
   ]) {
     // Beim Oeffnen stehen beide Kategorien und die Zahlungsart zur Wahl.
     let content = null;
-    globalThis.__openModal = (opts) => { content = opts.content; };
+    globalThis.__openModal = (opts) => { content = mountedMarkup(opts); };
     try {
       await mitSeite(() => page.openSubscriptionModal(abo()));
     } finally {
@@ -601,7 +613,9 @@ test('Seite: die gewaehlte Kategorie oder Zahlungsart ist weg - der Dialog bleib
     for (const [value, text] of neu) {
       assert.ok(optionen(content, id).some(([v, t]) => v === value && t === text), `${reason}: Option ${value} wie beim Oeffnen: ${text}`);
     }
-    assert.match(altesRoot.html, new RegExp(`id="${id}" type="hidden" value=""`), `${reason}: die Auswahl steht auf "keine"`);
+    // Order-free: the value comes from a directive (fieldDefault), the test DOM writes it bare when empty.
+    const wert = /<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bid="([^"]+)")[^>]*?\bvalue(?:="([^"]*)")?[^>]*>/.exec(altesRoot.html);
+    assert.deepEqual([wert?.[1], wert?.[2] ?? ''], [id, ''], `${reason}: die Auswahl steht auf "keine"`);
     assert.equal(panel.querySelector(`#${id}-search`).focused, 1, `${reason}: und traegt den Fokus`);
     assert.equal(panel.querySelector('[type="submit"]').disabled, false, `${reason}: Speichern geht wieder`);
     assertNoServerText();
@@ -644,7 +658,7 @@ test('Seite: verlaengern - "gibt es nicht mehr" und "schon abgeschlossen" laden 
       assert.deepEqual(toasts, [[expected, 'danger']], label);
       if (gone) assert.ok(einmalGeladen(gets), `${label}: ${gets.join(', ')}`);
       else assert.deepEqual(gets, [], `${label}: kein Laden`);
-      assert.deepEqual(page.state.subscriptions.map((s) => s.id), gone ? [4] : [3], label);
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), gone ? [4] : [3], label);
       assert.equal(page.state.summary?.monthly_total ?? null, gone ? 9.99 : null, `${label}: Kennzahlen`);
       assertNoServerText();
     });
@@ -689,7 +703,7 @@ test('Seite: loeschen - keine Rueckfrage, das Abo geht sofort, der Server erst m
       assert.equal(gefragt, 0, 'keine Rueckfrage');
       assert.equal(undo.opts?.message, 'common.deletedNamed{"name":"Netflix"}', 'der Satz nennt das Abo');
       assert.deepEqual(calls.filter(([v]) => v === 'DELETE'), [], 'noch nichts geloescht');
-      assert.deepEqual(page.state.subscriptions.map((x) => x.id), [], 'die Liste ohne das Abo');
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ x) => x.id), [], 'die Liste ohne das Abo');
       const ende = await mit({ delete: async () => ({}) }, () => undo.opts.commit({ keepalive: false }));
       assert.deepEqual(ende.calls.filter(([v]) => v === 'DELETE').map(([, p]) => p), ['/budget/subscriptions/3']);
     });
@@ -707,7 +721,7 @@ test('Seite: loeschen - Rueckgaengig loescht nichts und holt das Abo zurueck', a
     }, () => undo.opts.restore());
     assert.deepEqual(back.calls.filter(([v]) => v === 'DELETE'), [], 'kein Loeschen');
     assert.ok(reloaded(back.gets));
-    assert.deepEqual(page.state.subscriptions.map((x) => x.id), [3], 'das Abo steht wieder da');
+    assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ x) => x.id), [3], 'das Abo steht wieder da');
   });
 });
 
@@ -730,7 +744,7 @@ test('Seite: loeschen - "schon geloescht" ist ein Erfolg, alles andere nennt den
       assert.deepEqual(toasts, expectedToasts, label);
       if (gone) assert.deepEqual(ende.gets, [], `${label}: kein Laden noetig`);
       else assert.ok(reloaded(ende.gets), `${label}: ${ende.gets.join(', ')}`);
-      assert.deepEqual(page.state.subscriptions.map((x) => x.id), gone ? [] : [3], label);
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ x) => x.id), gone ? [] : [3], label);
       assertNoServerText();
     });
   }
@@ -1038,11 +1052,11 @@ test('Seite: eine Anlage zwischen Start und Antwort eines anderen Ladens - die s
       for (let i = 0; i < 4; i += 1) await new Promise((r) => setImmediate(r));
       assert.equal(listen, 1, 'Vorbedingung: das erste Laden laeuft');
       await page.saveSubscription(formular(ABO_FORM), null);
-      assert.deepEqual(page.state.subscriptions.map((s) => s.id), [4], 'nach der Anlage steht das neue Abo');
+      assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), [4], 'nach der Anlage steht das neue Abo');
       ersteAntwort({ data: { subscriptions: [], summary: null, rates: null } });
       await filter;
     });
-    assert.deepEqual(page.state.subscriptions.map((s) => s.id), [4], 'die spaete, aeltere Antwort ueberschreibt es nicht');
+    assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => s.id), [4], 'die spaete, aeltere Antwort ueberschreibt es nicht');
   });
 });
 
@@ -1061,7 +1075,7 @@ test('Seite: ein ueberholtes Laden meldet erst, wenn das neueste da ist - wer da
       for (let i = 0; i < 4; i += 1) await new Promise((r) => setImmediate(r));
       assert.equal(antworten.length, 2, 'Vorbedingung: zwei Laden laufen');
       let altFertig = null;
-      alt.then((ergebnis) => { altFertig = { ergebnis, kategorien: page.state.meta.categories.map((c) => c.id) }; });
+      alt.then((/** @type {any} */ ergebnis) => { altFertig = { ergebnis, kategorien: page.state.meta.categories.map((/** @type {any} */ c) => c.id) }; });
       // Das alte antwortet zuerst, mit dem alten Stand.
       antworten[0]({ data: structuredClone(META) });
       for (let i = 0; i < 6; i += 1) await new Promise((r) => setImmediate(r));
@@ -1162,7 +1176,7 @@ test('Seite: eine spaete "gibt es nicht mehr"-Antwort nach "weg und zurueck" lae
         };
         const { gets } = await mit({ [verb]: weg }, lauf);
         assert.deepEqual(gets, [], `${label}: die neue Seite laedt nicht wegen einer fremden Antwort`);
-        assert.deepEqual(page.state.subscriptions.map((s) => [s.id, s.category_id, s.payment_method_id]), [[3, 6, 8], [4, 6, 8]], `${label}: Abos der neuen Seite`);
+        assert.deepEqual(page.state.subscriptions.map((/** @type {any} */ s) => [s.id, s.category_id, s.payment_method_id]), [[3, 6, 8], [4, 6, 8]], `${label}: Abos der neuen Seite`);
         assert.deepEqual(page.state.meta, META, `${label}: Kategorien und Zahlungsarten der neuen Seite`);
         assert.deepEqual([page.state.categoryId, page.state.paymentMethodId], ['6', '8'], `${label}: Filter der neuen Seite`);
         assert.equal(neu.draws, drawsVorher, `${label}${derselbe ? ' (derselbe Knoten)' : ''}: die neue Seite wird nicht gezeichnet`);
@@ -1359,7 +1373,7 @@ test('Filterblatt: jede Auswahl setzt genau ihr Feld und laedt, ein fremdes Feld
   const panel = feld();
   const change = (/** @type {{ id: string, value: string }} */ target) => /** @type {Record<string, (e: object) => unknown>} */ (panel.handlers).change({ target });
   const zuvor = document.querySelector;
-  Object.assign(globalThis, { __openModal: (/** @type {{ content: string }} */ opts) => { content = opts.content; } });
+  Object.assign(globalThis, { __openModal: (/** @type {Parameters<typeof mountedMarkup>[0]} */ opts) => { content = mountedMarkup(opts); } });
   document.querySelector = (/** @type {string} */ sel) => (sel === '#shared-modal-overlay .modal-panel' ? panel : zuvor.call(document, sel));
   try {
     await mitSeite(async () => {
@@ -1383,5 +1397,19 @@ test('Filterblatt: jede Auswahl setzt genau ihr Feld und laedt, ein fremdes Feld
   } finally {
     Reflect.deleteProperty(globalThis, '__openModal');
     document.querySelector = zuvor;
+  }
+});
+
+// --- Phase 4, 2c: the twin of the amount attributes --------------------------
+
+test('Budget dialog: amountInput() sets the attributes amountInputAttrs() wrote, for every currency and value', async () => {
+  const { html } = await import('lit-html');
+  const { amountInputAttrs } = await import('../public/utils/amount-field.js');
+  for (const [currency, value] of /** @type {Array<[string, string | number | null]>} */ ([
+    ['EUR', 12.5], ['EUR', ''], ['EUR', null], ['USD', '1234.5'], ['JPY', 300], ['CHF', 0],
+  ])) {
+    assert.equal(markupOf(html`<input class="form-input" ${page.amountInput(currency, value)}>`),
+      // The test DOM writes an empty attribute bare (`value`), the string wrote `value=""`: the same.
+      `<input class="form-input"${amountInputAttrs(currency, value)}>`.replace(/ value=""/, ' value'), `${currency} ${value}`);
   }
 });

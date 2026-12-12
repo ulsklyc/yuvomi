@@ -21,7 +21,7 @@
  * `content`, nicht im Baum. Raeumt die Buehne ab (`document.closed`), haengt
  * kein Element mehr im Dokument (`isConnected` false). Selektoren: Tag, #id, .klasse,
  * [attr] mit allen Operatoren, die vier Kombinatoren, :not/:is/:where,
- * :first-child, :last-child, :scope, :focus, :checked, :disabled; jede andere
+ * :first-child, :last-child, :root, :scope, :focus, :checked, :disabled; jede andere
  * Pseudoklasse WIRFT in einer DOM-Abfrage, statt still nichts zu treffen (die
  * Kaskade dagegen fragt dafuer ihren `state`). `innerHTML =` wirft wie die
  * Lint-Regel der App; lesen liefert das serialisierte Markup.
@@ -38,7 +38,7 @@ const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'i
 /** @typedef {{ combinator: string, compound: string }} SelectorStep */
 /** @typedef {{ type: string, name: string, op?: string, value?: string, arg?: string }} SelectorPart */
 /** Pseudoklassen je Element (`hover`) - oder, in DOM-Abfragen, eine Funktion, die sie live beantwortet. */
-/** @typedef {Map<FakeElement, Set<string>> | ((el: FakeElement, name: string) => boolean)} SelectorState */
+/** @typedef {Map<FakeElement, Set<string>> | ((el: FakeElement, name: string, arg?: string) => boolean)} SelectorState  Eine Funktion bekommt das Argument der Pseudoklasse mit (`:has(+ x)` -> `+ x`). */
 
 // --------------------------------------------------------------------------
 // Selektoren
@@ -128,7 +128,7 @@ export function parseCompound(compound) {
   if (cached) return cached;
   /** @type {SelectorPart[]} */
   const parts = [];
-  const re = /(\*|[a-zA-Z][\w-]*)|\.((?:\\.|[\w-])+)|#([\w-]+)|\[([^\]=~|^$*\s]+)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+)))?\s*\]|::?([\w-]+)(?:\(((?:[^()]|\([^()]*\))*)\))?/g;
+  const re = /(\*|[a-zA-Z][\w-]*)|\.((?:\\.|[\w-])+)|#([\w-]+)|\[([^\]=~|^$*\s]+)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\]\s]+)))?\s*\]|::?([\w-]+)(?:\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\))?/g;
   for (const m of compound.matchAll(re)) {
     if (m[1]) parts.push({ type: 'tag', name: m[1].toLowerCase() });
     else if (m[2]) parts.push({ type: 'class', name: m[2].replace(/\\(.)/g, '$1') });
@@ -171,9 +171,11 @@ function matchesSimple(part, el, state) {
     case 'pseudo': {
       if (part.name === 'first-child') return siblingsOf(el)[0] === el;
       if (part.name === 'last-child') return siblingsOf(el).at(-1) === el;
+      // Das Dokumentelement: <html>, wie im Browser (tokens.css setzt seine Themes an `:root`).
+      if (part.name === 'root') return el.tag === 'html';
       if (part.name === 'not') return !splitTop(part.arg ?? '').some((s) => matchesComplex(s, el, state));
       if (part.name === 'is' || part.name === 'where') return splitTop(part.arg ?? '').some((s) => matchesComplex(s, el, state));
-      if (typeof state === 'function') return state(el, part.name);
+      if (typeof state === 'function') return state(el, part.name, part.arg);
       return Boolean(state?.get(el)?.has(part.name));
     }
     default: return false;
@@ -229,6 +231,8 @@ function liveState(el, name) {
   if (name === 'focus' || name === 'focus-visible') return el.ownerDocument.activeElement === el;
   if (name === 'checked') return el.hasAttribute('checked');
   if (name === 'disabled') return el.hasAttribute('disabled');
+  // showPopover()/hidePopover() unten setzen und nehmen diese Markierung.
+  if (name === 'popover-open') return el.hasAttribute('data-popover-open');
   throw new Error(`fake-dom: Pseudoklasse :${name} kennt diese Attrappe nicht`);
 }
 
@@ -259,24 +263,85 @@ const escapeAttr = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 /** @param {string} key */
 const dataAttr = (key) => `data-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 
+/**
+ * Die Nachbarn eines Knotens unter seinem Elternteil (lit-html geht mit
+ * `nextSibling` von Marke zu Marke).
+ * @param {FakeNode} node @param {number} step
+ * @returns {FakeNode | null}
+ */
+const siblingOf = (node, step) => {
+  const list = node.parentElement?.childNodes;
+  if (!list) return null;
+  const at = list.indexOf(node);
+  return at < 0 ? null : list[at + step] ?? null;
+};
+
 /** Ein Textknoten. */
 export class FakeText {
   /** @param {unknown} text */
   constructor(text) {
     this.nodeType = 3;
+    this.nodeName = '#text';
     this.textContent = String(text ?? '');
     /** @type {FakeElement | null} */
     this.parentElement = null;
   }
+  /** lit-html schreibt einen geaenderten Text ueber `data`. */
+  get data() { return this.textContent; }
+  set data(v) { this.textContent = String(v ?? ''); }
+  get parentNode() { return this.parentElement; }
+  /** @returns {FakeNode | null} */
+  get nextSibling() { return siblingOf(this, 1); }
+  /** @returns {FakeNode | null} */
+  get previousSibling() { return siblingOf(this, -1); }
   get outerHTML() { return escapeText(this.textContent); }
+  cloneNode() { return new FakeText(this.textContent); }
   remove() { this.parentElement?.removeChild(this); }
 }
 
-/** @typedef {FakeElement | FakeText} FakeNode */
+/**
+ * Ein Kommentar. Das Markup der App traegt keine (der Parser laesst sie aus),
+ * lit-html aber setzt seine Marken als Kommentare: im Inhalt eines
+ * <template>, das es selbst parst, und beim Zeichnen.
+ */
+export class FakeComment {
+  /** @param {unknown} data */
+  constructor(data) {
+    this.nodeType = 8;
+    this.nodeName = '#comment';
+    this.data = String(data ?? '');
+    /** @type {FakeElement | null} */
+    this.parentElement = null;
+  }
+  /** Ein Kommentar zaehlt nicht zum Text seines Elternteils (wie im Browser). */
+  get textContent() { return ''; }
+  get parentNode() { return this.parentElement; }
+  /** @returns {FakeNode | null} */
+  get nextSibling() { return siblingOf(this, 1); }
+  /** @returns {FakeNode | null} */
+  get previousSibling() { return siblingOf(this, -1); }
+  get outerHTML() { return `<!--${this.data}-->`; }
+  cloneNode() { return new FakeComment(this.data); }
+  remove() { this.parentElement?.removeChild(this); }
+}
+
+/** @typedef {FakeElement | FakeText | FakeComment} FakeNode */
 /** Methoden, die je Element gebunden sind. */
 const BOUND = ['querySelector', 'querySelectorAll', 'insertAdjacentHTML', 'closest', 'matches', 'contains', 'addEventListener', 'removeEventListener', 'getBoundingClientRect', 'focus'];
 /** @typedef {{ type: string, target?: unknown, currentTarget?: unknown, defaultPrevented?: boolean, stopped?: boolean, [key: string]: any }} FakeEvent */
-/** @typedef {(event: any) => unknown} FakeListener */
+/** @typedef {((event: any) => unknown) | { handleEvent(event: any): unknown }} FakeListener */
+
+/** Zuhoerer, die in der Erfassungsphase laufen (`addEventListener(type, fn, true)`). @type {WeakSet<object>} */
+const CAPTURING = new WeakSet();
+
+/**
+ * Ruft einen Zuhoerer wie der Browser: eine Funktion direkt, ein Objekt ueber
+ * `handleEvent` (EventListenerObject - so haengt sich lit-html an).
+ * @param {FakeListener} fn @param {any} event
+ */
+function callListener(fn, event) {
+  return typeof fn === 'function' ? fn(event) : fn.handleEvent(event);
+}
 
 export class FakeElement {
   /**
@@ -286,6 +351,8 @@ export class FakeElement {
   constructor(tag, doc) {
     this.tagName = String(tag).toUpperCase();
     this.nodeType = 1;
+    /** Ein Fragment (createDocumentFragment, Inhalt eines <template>): eingefuegt gibt es seine Kinder ab. */
+    this.isFragment = false;
     this.ownerDocument = doc;
     /** Attribute, Namen klein (wie in einem HTML-Dokument). @type {Map<string, string>} */
     this.attrs = new Map();
@@ -299,7 +366,7 @@ export class FakeElement {
     this.scrollLeft = 0;
     /** Der Inhalt eines <template>: ein eigener Baum, nicht Teil des Dokuments (wie im Browser). */
     /** @type {FakeElement | null} */
-    this.content = this.tagName === 'TEMPLATE' ? new FakeElement('#root', doc) : null;
+    this.content = this.tagName === 'TEMPLATE' ? FakeElement.fragment(doc) : null;
     /** @type {string | undefined} */
     this._classKey = undefined;
     /** @type {Set<string> | undefined} */
@@ -352,6 +419,11 @@ export class FakeElement {
     return /** @type {Set<string>} */ (this._classSet);
   }
   get parentNode() { return this.parentElement; }
+  get nodeName() { return this.tagName; }
+  /** @returns {FakeNode | null} */
+  get nextSibling() { return siblingOf(this, 1); }
+  /** @returns {FakeNode | null} */
+  get previousSibling() { return siblingOf(this, -1); }
   /** @returns {FakeElement[]} */
   get children() { return /** @type {FakeElement[]} */ (this.childNodes.filter((n) => n instanceof FakeElement)); }
   /** @returns {FakeElement | null} */
@@ -378,14 +450,37 @@ export class FakeElement {
   set hidden(v) { this.toggleAttribute('hidden', Boolean(v)); }
   get disabled() { return this.hasAttribute('disabled'); }
   set disabled(v) { this.toggleAttribute('disabled', Boolean(v)); }
+  // Wie Chromium am Datei-Input: die Ordnerwahl als gespiegeltes Attribut (`'webkitdirectory' in input`).
+  get webkitdirectory() { return this.hasAttribute('webkitdirectory'); }
+  set webkitdirectory(v) { this.toggleAttribute('webkitdirectory', Boolean(v)); }
   get checked() { return this.hasAttribute('checked'); }
   set checked(v) { this.toggleAttribute('checked', Boolean(v)); }
   get href() { return this.getAttribute('href') ?? ''; }
   set href(v) { this.setAttribute('href', v); }
   get rel() { return this.getAttribute('rel') ?? ''; }
   set rel(v) { this.setAttribute('rel', v); }
-  get value() { return this.getAttribute('value') ?? ''; }
-  set value(v) { this.setAttribute('value', v); }
+  get value() {
+    // Eine Auswahl ohne gesetzten Wert hat den der gewaehlten Option, sonst den
+    // der ersten - wie im Browser; ein gesetzter Wert steht als Attribut.
+    if (this.tag === 'select' && !this.hasAttribute('value')) {
+      const options = [...this.descendants()].filter((n) => n.tag === 'option');
+      const pick = options.find((o) => o.hasAttribute('selected')) ?? options[0];
+      return pick ? (pick.getAttribute('value') ?? pick.textContent) : '';
+    }
+    return this.getAttribute('value') ?? '';
+  }
+  set value(v) {
+    // Wie im Browser: ein leerer Wert leert die Auswahl eines Datei-Inputs.
+    if (this.tag === 'input' && this.getAttribute('type') === 'file' && String(v ?? '') === '') /** @type {any} */ (this).files = [];
+    this.setAttribute('value', v);
+  }
+  // Der Vorgabewert wie im Browser: bei einem Textfeld sein Inhalt, sonst das
+  // Attribut `value` (lit bindet so den Inhalt eines <textarea>, `.defaultValue=`).
+  get defaultValue() { return this.tag === 'textarea' ? this.textContent : (this.getAttribute('value') ?? ''); }
+  set defaultValue(v) {
+    if (this.tag === 'textarea') this.textContent = String(v ?? '');
+    else this.setAttribute('value', v);
+  }
   get tabIndex() { return Number(this.getAttribute('tabindex') ?? -1); }
   set tabIndex(v) { this.setAttribute('tabindex', v); }
   /** @returns {string} */
@@ -396,7 +491,14 @@ export class FakeElement {
   /** Das Markup der Kinder, serialisiert. */
   /** @returns {string} */
   get innerHTML() { return (this.content ?? this).childNodes.map((/** @type {FakeNode} */ n) => n.outerHTML).join(''); }
-  set innerHTML(_v) { throw new Error('fake-dom: innerHTML zuweisen gibt es in der App nicht (insertAdjacentHTML/replaceChildren)'); }
+  /**
+   * Zuweisen wirft wie die Lint-Regel der App - ausser an einem <template>:
+   * dort parst lit-html seine Vorlage (Marken als Kommentare), und nur dort.
+   */
+  set innerHTML(v) {
+    if (!this.content) throw new Error('fake-dom: innerHTML zuweisen gibt es in der App nicht (insertAdjacentHTML/replaceChildren)');
+    this.content.replaceChildren(...parseNodes(String(v ?? ''), this.ownerDocument, { comments: true }));
+  }
   get outerHTML() {
     const attrs = [...this.attrs].map(([k, v]) => (v === '' ? ` ${k}` : ` ${k}="${escapeAttr(v)}"`)).join('');
     return VOID_TAGS.has(this.tag) ? `<${this.tag}${attrs}>` : `<${this.tag}${attrs}>${this.innerHTML}</${this.tag}>`;
@@ -443,6 +545,26 @@ export class FakeElement {
     return on;
   }
   getAttributeNames() { return [...this.attrs.keys()]; }
+  hasAttributes() { return this.attrs.size > 0; }
+
+  /** @param {boolean} [deep] @returns {FakeElement} */
+  cloneNode(deep = false) {
+    const copy = new FakeElement(this.tagName, this.ownerDocument);
+    copy.isFragment = this.isFragment;
+    for (const [k, v] of this.attrs) copy.attrs.set(k, v);
+    if (deep) {
+      for (const child of this.childNodes) copy.appendChild(child.cloneNode(true));
+      if (this.content && copy.content) for (const child of this.content.childNodes) copy.content.appendChild(child.cloneNode(true));
+    }
+    return copy;
+  }
+
+  /** Ein leeres Fragment im Dokument `doc`. @param {FakeDocument} doc */
+  static fragment(doc) {
+    const frag = new FakeElement('#root', doc);
+    frag.isFragment = true;
+    return frag;
+  }
 
   /** @param {string} sel */
   matches(sel) { return splitTop(sel).some((s) => matchesComplex(s, this, liveState)); }
@@ -490,7 +612,7 @@ export class FakeElement {
   }
   /** @param {unknown} node @returns {FakeNode} */
   static nodeOf(node) {
-    return node instanceof FakeElement || node instanceof FakeText ? node : new FakeText(/** @type {any} */ (node)?.textContent ?? node);
+    return node instanceof FakeElement || node instanceof FakeText || node instanceof FakeComment ? node : new FakeText(/** @type {any} */ (node)?.textContent ?? node);
   }
   /**
    * @template T
@@ -500,7 +622,15 @@ export class FakeElement {
    */
   insertBefore(node, ref = null) {
     const child = FakeElement.nodeOf(node);
+    // Ein Fragment gibt seine Kinder ab und bleibt leer zurueck (wie im Browser).
+    if (child instanceof FakeElement && child.isFragment) {
+      for (const n of [...child.childNodes]) this.insertBefore(n, ref);
+      return /** @type {any} */ (child);
+    }
     if (child.parentElement) child.parentElement.removeChild(child);
+    // Eingefuegt gehoert der Knoten diesem Dokument (adoptNode): lit-html baut
+    // seine Knoten im Dokument, das beim Laden galt, nicht in dem der Buehne.
+    if (child instanceof FakeElement && child.ownerDocument !== this.ownerDocument) child.adopt(this.ownerDocument);
     child.parentElement = this;
     const at = ref ? this.childNodes.indexOf(ref) : -1;
     this.childNodes.splice(at < 0 ? this.childNodes.length : at, 0, child);
@@ -516,6 +646,12 @@ export class FakeElement {
   }
   /** @template T @param {T} node @returns {T} */
   appendChild(node) { return this.insertBefore(node, null); }
+  /** Dieses Element samt Teilbaum gehoert ab jetzt `doc`. @param {FakeDocument} doc */
+  adopt(doc) {
+    this.ownerDocument = doc;
+    for (const child of this.childNodes) if (child instanceof FakeElement) child.adopt(doc);
+    if (this.content) this.content.adopt(doc);
+  }
   /** @param {any[]} nodes */
   append(...nodes) { for (const n of nodes) this.appendChild(n); }
   /** @param {any[]} nodes */
@@ -539,20 +675,34 @@ export class FakeElement {
     else if (position === 'afterend') this.after(...nodes);
     else throw new Error(`insertAdjacentHTML: ${position}`);
   }
+  /** @param {InsertPosition} position @param {FakeElement} el */
+  insertAdjacentElement(position, el) {
+    if (position === 'beforeend') this.append(el);
+    else if (position === 'afterbegin') this.prepend(el);
+    else if (position === 'beforebegin') this.before(el);
+    else if (position === 'afterend') this.after(el);
+    else throw new Error(`insertAdjacentElement: ${position}`);
+    return el;
+  }
 
   /** @param {string} type @param {FakeListener} fn @param {{ signal?: AbortSignal | null, once?: boolean, capture?: boolean } | boolean} [opts] */
   addEventListener(type, fn, opts) {
     const options = typeof opts === 'object' ? opts : {};
     if (options.signal?.aborted) return;
-    const run = options.once ? (/** @type {any} */ event) => { this.removeEventListener(type, run); return fn(event); } : fn;
+    const capture = typeof opts === 'boolean' ? opts : Boolean(options.capture);
+    const run = options.once || capture ? (/** @type {any} */ event) => { if (options.once) this.removeEventListener(type, run); return callListener(fn, event); } : fn;
+    if (capture) CAPTURING.add(run);
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), run]);
     options.signal?.addEventListener?.('abort', () => this.removeEventListener(type, run), { once: true });
   }
   /** @param {string} type @param {FakeListener} fn */
   removeEventListener(type, fn) { this.listeners.set(type, (this.listeners.get(type) ?? []).filter((f) => f !== fn)); }
   /**
-   * Ein Ereignis an diesem Element, das zu den Vorfahren aufsteigt (`bubbles: false` haelt es an);
-   * ein Handler `on<typ>` am Element laeuft mit. Gibt die Rueckgaben der Zuhoerer zurueck.
+   * Ein Ereignis an diesem Element, wie der Browser es fuehrt: erst die Erfassungsphase von
+   * oben bis zum Elternteil (Zuhoerer mit `capture`), dann das Element selbst, dann der
+   * Aufstieg zu den Vorfahren (`bubbles: false` haelt ihn an; Zuhoerer mit `capture` laufen
+   * dort nicht noch einmal). `stopPropagation()` haelt jede Phase an. Ein Handler `on<typ>`
+   * am Element laeuft mit. Gibt die Rueckgaben der Zuhoerer zurueck.
    * @param {FakeEvent} event
    */
   dispatchEvent(event) {
@@ -561,9 +711,17 @@ export class FakeElement {
     ev.stopPropagation ??= () => { ev.stopped = true; };
     /** @type {unknown[]} */
     const results = [];
-    for (let up = /** @type {FakeElement | null} */ (this); up && !ev.stopped; up = ev.bubbles === false ? null : up.parentElement) {
+    /** @type {FakeElement[]} */
+    const above = [];
+    for (let up = this.parentElement; up; up = up.parentElement) above.unshift(up);
+    for (const up of above) {
+      if (ev.stopped) break;
       ev.currentTarget = up;
-      for (const fn of up.listeners.get(ev.type) ?? []) results.push(fn(ev));
+      for (const fn of up.listeners.get(ev.type) ?? []) if (CAPTURING.has(fn)) results.push(callListener(fn, ev));
+    }
+    for (let up = /** @type {FakeElement | null} */ (ev.stopped ? null : this); up && !ev.stopped; up = ev.bubbles === false ? null : up.parentElement) {
+      ev.currentTarget = up;
+      for (const fn of up.listeners.get(ev.type) ?? []) if (up === this || !CAPTURING.has(fn)) results.push(callListener(fn, ev));
       const handler = /** @type {any} */ (up)[`on${ev.type}`];
       if (typeof handler === 'function') results.push(handler.call(up, ev));
     }
@@ -629,7 +787,43 @@ export class FakeDocument {
   createElementNS(_ns, tag) { return new FakeElement(tag, this); }
   /** @param {unknown} text */
   createTextNode(text) { return new FakeText(text); }
-  createDocumentFragment() { return new FakeElement('#root', this); }
+  createDocumentFragment() { return FakeElement.fragment(this); }
+  /** @param {unknown} data */
+  createComment(data) { return new FakeComment(data); }
+  /** @template {FakeNode} T @param {T} node @param {boolean} [deep] @returns {T} */
+  importNode(node, deep = false) {
+    const copy = /** @type {any} */ (node).cloneNode(deep);
+    if (copy instanceof FakeElement) copy.adopt(this);
+    return copy;
+  }
+  /**
+   * Ein TreeWalker ueber Elemente (whatToShow 1) und Kommentare (128) - die
+   * Masken, mit denen lit-html seine Marken in einer Vorlage findet.
+   * @param {FakeElement | FakeDocument} root @param {number} [whatToShow]
+   */
+  createTreeWalker(root, whatToShow = 0xFFFFFFFF) {
+    const shows = (/** @type {FakeNode} */ n) => ((n.nodeType === 1 && (whatToShow & 1)) || (n.nodeType === 3 && (whatToShow & 4)) || (n.nodeType === 8 && (whatToShow & 128)));
+    const walker = {
+      /** @type {any} */
+      currentNode: root,
+      nextNode() {
+        const top = walker.currentNode instanceof FakeDocument ? walker.currentNode.documentElement : walker.currentNode;
+        /** @type {FakeNode | null} */
+        let node = top;
+        for (;;) {
+          if (node instanceof FakeElement && node.childNodes.length) node = node.childNodes[0];
+          else {
+            while (node && node !== root && !node.nextSibling) node = node.parentElement;
+            if (!node || node === root) return null;
+            node = node.nextSibling;
+          }
+          if (node && shows(node)) { walker.currentNode = node; return node; }
+          if (!node) return null;
+        }
+      },
+    };
+    return walker;
+  }
   /** @param {string} id */
   getElementById(id) { return this.documentElement.querySelector(`#${id}`); }
   /** @param {string} sel */
@@ -650,16 +844,22 @@ export class FakeDocument {
  * Markup in Knoten (Elemente und Textknoten, ohne Elternteil).
  * @param {string} html
  * @param {FakeDocument} doc
+ * @param {{ comments?: boolean }} [opts] Kommentare behalten (nur die Vorlage von lit-html)
  * @returns {FakeNode[]}
  */
-export function parseNodes(html, doc) {
+export function parseNodes(html, doc, { comments = false } = {}) {
   const root = new FakeElement('#root', doc);
   /** Offene Elemente; Kinder kommen in `into` (bei <template> sein Inhalt). @type {Array<{ el: FakeElement, into: FakeElement }>} */
   const stack = [{ el: root, into: root }];
-  const re = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
+  const re = /<!--[\s\S]*?-->|<\?[^>]*>|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
   for (const m of String(html).matchAll(re)) {
     const top = stack[stack.length - 1].into;
-    if (m[0].startsWith('<!--')) continue;
+    // Kommentare nur auf Wunsch (die Vorlage von lit-html): `<?...>` ist wie
+    // im HTML-Parser ein Kommentar ohne die spitzen Klammern.
+    if (m[0].startsWith('<!--') || m[0].startsWith('<?')) {
+      if (comments) top.appendChild(new FakeComment(m[0].startsWith('<!--') ? m[0].slice(4, -3) : m[0].slice(1, -1)));
+      continue;
+    }
     if (m[1]) {
       const tag = m[1].toUpperCase();
       for (let i = stack.length - 1; i > 0; i -= 1) {

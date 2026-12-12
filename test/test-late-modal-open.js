@@ -44,16 +44,17 @@ const { openTransferDialog } = await import('../public/components/budget-transfe
 const { __test: birthdays } = await import('../public/pages/birthdays.js');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { __test: contacts } = await import('../public/pages/contacts.js');
-const { __test: inventory } = await import('../public/pages/inventory.js');
+const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 const { __test: pantry } = await import('../public/pages/pantry.js');
 const { __test: recipes } = await import('../public/pages/recipes.js');
 const { __test: rewards } = await import('../public/pages/rewards.js');
 const { __test: shopping } = await import('../public/pages/shopping.js');
-const { __test: split } = await import('../public/pages/split-expenses.js');
-const { __test: waste } = await import('../public/pages/waste.js');
+const { __test: split } = await import('../public/pages/split-expenses/index.ts');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
 const { __test: family } = await import('../public/settings/pages/admin-family.js');
 const { __test: health } = await import('../public/settings/pages/modules-health.js');
-const { __test: documents } = await import('../public/pages/documents.js');
+const { __test: documents } = await import('../public/pages/documents/index.ts');
 const { __test: install } = await import('../public/settings/pages/modules-install.js');
 const { bindDefaultPoints } = await import('../public/settings/pages/modules-rewards.js');
 

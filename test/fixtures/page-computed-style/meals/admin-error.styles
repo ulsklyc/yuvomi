@@ -1,0 +1,1581 @@
+main#component-root.has-kitchen-tabs
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  nav.has-seg-indicator.kitchen-tabs-bar.sub-tabs-bar.u-scroll-fade
+    display: flex
+    position: sticky
+    box-sizing: border-box
+    z-index: 10
+    isolation: isolate
+    padding-top: 8px
+    padding-right: max(32px, 50% - 640px)
+    padding-bottom: 8px
+    padding-left: max(32px, 50% - 640px)
+    border-bottom-width: 1px
+    border-bottom-style: solid
+    border-bottom-color: rgb(237, 234, 227)
+    background-color: rgb(245, 243, 237)
+    overflow-x: auto
+    overflow-y: auto
+    flex-shrink: 0
+    align-items: center
+    row-gap: 4px
+    column-gap: 4px
+    user-select: none
+    span.seg-indicator
+      display: block
+      position: absolute
+      box-sizing: border-box
+      z-index: -1
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+      pointer-events: none
+      user-select: none
+    span.module-seal.module-seal--head
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      margin-right: 4px
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: rgb(108, 58, 237)
+      background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+      background-size: auto, auto
+      background-position: 0% 0%, 0% 0%
+      background-repeat: repeat, repeat
+      flex-shrink: 0
+      justify-content: center
+      align-items: center
+      user-select: none
+      color: rgb(255, 255, 255)
+      svg.module-glyph
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        max-width: 100%
+        min-height: auto
+        user-select: none
+        fill: none
+        stroke: rgb(255, 255, 255)
+        stroke-width: 1.5px
+        path
+          box-sizing: border-box
+          user-select: none
+        path
+          box-sizing: border-box
+          user-select: none
+        path
+          box-sizing: border-box
+          user-select: none
+    span.sub-tabs-bar__title
+      display: block
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      margin-right: 8px
+      flex-shrink: 0
+      user-select: none
+      font-size: 22px
+      font-weight: 700
+      line-height: 26.62px
+      letter-spacing: -0.33px
+    a#sub-tabs-1-tab-meals.sub-tab.sub-tab--active
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-right: 12px
+      padding-left: 12px
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      flex-shrink: 0
+      align-items: center
+      row-gap: 4px
+      column-gap: 4px
+      user-select: none
+      color: color(srgb 0.330588 0.19098 0.677647)
+      font-size: 14px
+      font-weight: 600
+      line-height: 20.58px
+      white-space: nowrap
+      cursor: pointer
+      span.sub-tab__label
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        user-select: none
+        line-height: 16.94px
+      span.sub-tab__badge
+        display: none
+        box-sizing: border-box
+        min-width: 16px
+        margin-left: 1px
+        padding-right: 4px
+        padding-left: 4px
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgb(237, 234, 227)
+        justify-content: center
+        align-items: center
+        user-select: none
+        color: rgb(29, 27, 23)
+        font-size: 12px
+        font-variant-numeric: tabular-nums
+        line-height: 14.52px
+    a#sub-tabs-1-tab-recipes.sub-tab
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-right: 12px
+      padding-left: 12px
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      flex-shrink: 0
+      align-items: center
+      row-gap: 4px
+      column-gap: 4px
+      user-select: none
+      color: rgb(99, 97, 91)
+      font-size: 14px
+      font-weight: 500
+      line-height: 20.58px
+      white-space: nowrap
+      cursor: pointer
+      span.sub-tab__label
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        user-select: none
+        line-height: 16.94px
+      span.sub-tab__badge
+        display: none
+        box-sizing: border-box
+        min-width: 16px
+        margin-left: 1px
+        padding-right: 4px
+        padding-left: 4px
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        justify-content: center
+        align-items: center
+        user-select: none
+        color: rgb(29, 27, 23)
+        font-size: 12px
+        font-weight: 600
+        font-variant-numeric: tabular-nums
+        line-height: 14.52px
+    a#sub-tabs-1-tab-shopping.sub-tab
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-right: 12px
+      padding-left: 12px
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      flex-shrink: 0
+      align-items: center
+      row-gap: 4px
+      column-gap: 4px
+      user-select: none
+      color: rgb(99, 97, 91)
+      font-size: 14px
+      font-weight: 500
+      line-height: 20.58px
+      white-space: nowrap
+      cursor: pointer
+      span.sub-tab__label
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        user-select: none
+        line-height: 16.94px
+      span.sub-tab__badge
+        display: flex
+        box-sizing: border-box
+        min-width: 16px
+        min-height: auto
+        margin-left: 1px
+        padding-right: 4px
+        padding-left: 4px
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        justify-content: center
+        align-items: center
+        user-select: none
+        color: rgb(29, 27, 23)
+        font-size: 12px
+        font-weight: 600
+        font-variant-numeric: tabular-nums
+        line-height: 14.52px
+    a#sub-tabs-1-tab-pantry.sub-tab
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-right: 12px
+      padding-left: 12px
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      flex-shrink: 0
+      align-items: center
+      row-gap: 4px
+      column-gap: 4px
+      user-select: none
+      color: rgb(99, 97, 91)
+      font-size: 14px
+      font-weight: 500
+      line-height: 20.58px
+      white-space: nowrap
+      cursor: pointer
+      span.sub-tab__label
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        user-select: none
+        line-height: 16.94px
+      span.sub-tab__badge
+        display: none
+        box-sizing: border-box
+        min-width: 16px
+        margin-left: 1px
+        padding-right: 4px
+        padding-left: 4px
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: color(srgb 0.113725 0.105882 0.0901961 / 0.15)
+        justify-content: center
+        align-items: center
+        user-select: none
+        color: rgb(29, 27, 23)
+        font-size: 12px
+        font-weight: 600
+        font-variant-numeric: tabular-nums
+        line-height: 14.52px
+    div.kitchen-tabs-bar__trailing
+      display: none
+      position: sticky
+      box-sizing: border-box
+      padding-left: 8px
+      background-color: rgb(245, 243, 237)
+      box-shadow: rgb(245, 243, 237) -4px 0px 8px 4px
+      flex-shrink: 0
+      align-items: center
+      user-select: none
+  div.meals-page
+    display: flex
+    box-sizing: border-box
+    overflow-x: hidden
+    overflow-y: hidden
+    flex-direction: column
+    h1.sr-only
+      position: absolute
+      box-sizing: border-box
+      margin-top: -1px
+      margin-right: -1px
+      margin-bottom: -1px
+      margin-left: -1px
+      overflow-x: hidden
+      overflow-y: hidden
+      font-size: 32px
+      font-weight: 600
+      line-height: 38.72px
+      white-space: nowrap
+    div.meals-toolbar.page-toolbar.page-toolbar--in-group
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      div.page-toolbar__center.week-nav
+        display: flex
+        box-sizing: border-box
+        min-height: auto
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        button#week-prev.btn.btn--icon.period-stepper__prev
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 8px
+          padding-bottom: 8px
+          padding-left: 8px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            pointer-events: none
+            user-select: none
+            font-style: italic
+        span#week-label.period-stepper__value.week-nav__label
+          display: block
+          box-sizing: border-box
+          min-height: auto
+          overflow-x: hidden
+          overflow-y: hidden
+          text-overflow: ellipsis
+          user-select: none
+          font-weight: 600
+          font-variant-numeric: tabular-nums
+          text-align: center
+          white-space: nowrap
+        button#week-next.btn.btn--icon.period-stepper__next
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 8px
+          padding-bottom: 8px
+          padding-left: 8px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            pointer-events: none
+            user-select: none
+            font-style: italic
+        button#week-today.btn.btn--secondary.is-current.period-stepper__reset.week-nav__today
+          display: flex
+          min-width: auto
+          min-height: 40px
+          padding-top: 4px
+          padding-right: 12px
+          padding-bottom: 4px
+          padding-left: 12px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          visibility: hidden
+          cursor: pointer
+      div.page-toolbar__actions
+        display: flex
+        box-sizing: border-box
+        min-height: auto
+        margin-left: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+        button.btn.btn--icon.btn--secondary.page-tools-btn.popover-menu__trigger
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 8px
+          padding-bottom: 8px
+          padding-left: 8px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            user-select: none
+            font-style: italic
+        div#meals-tools-menu.popover-menu
+          display: none
+          position: fixed
+          box-sizing: border-box
+          z-index: 50
+          min-width: 200px
+          padding-top: 4px
+          padding-right: 4px
+          padding-bottom: 4px
+          padding-left: 4px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 18px
+          border-top-right-radius: 18px
+          border-bottom-right-radius: 18px
+          border-bottom-left-radius: 18px
+          background-color: rgb(255, 255, 255)
+          box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+          opacity: 0
+          overflow-x: auto
+          overflow-y: auto
+          flex-direction: column
+          align-items: stretch
+          row-gap: 2px
+          column-gap: 2px
+          pointer-events: none
+          user-select: none
+          color: rgb(0, 0, 0)
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+          button.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            user-select: none
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+              user-select: none
+            i.icon-md.popover-menu__item-check.popover-menu__item-trail
+              display: block
+              box-sizing: border-box
+              margin-left: auto
+              flex-shrink: 0
+              user-select: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+    div.meals-layout
+      display: grid
+      box-sizing: border-box
+      min-width: auto
+      padding-right: max(32px, 50% - 640px)
+      padding-bottom: 32px
+      padding-left: max(32px, 50% - 640px)
+      flex-direction: column
+      flex-grow: 1
+      flex-basis: 0%
+      align-content: start
+      row-gap: 12px
+      column-gap: 12px
+      div#week-grid.page-scrollport.week-grid
+        display: grid
+        position: relative
+        box-sizing: border-box
+        min-height: auto
+        overflow-x: auto
+        overflow-y: auto
+        flex-grow: 1
+        flex-basis: 0%
+        align-items: stretch
+        align-content: start
+        row-gap: 8px
+        column-gap: 8px
+        ::before content: ""
+          position: sticky
+          box-sizing: border-box
+          z-index: 11
+          min-width: auto
+          min-height: auto
+          background-color: rgb(245, 243, 237)
+          grid-column-start: 1
+          grid-row-start: 1
+        div.empty-state
+          display: flex
+          position: sticky
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          padding-top: 48px
+          padding-right: 24px
+          padding-bottom: 48px
+          padding-left: 24px
+          flex-direction: column
+          flex-shrink: 0
+          justify-content: center
+          align-items: center
+          align-self: start
+          row-gap: 12px
+          column-gap: 12px
+          grid-column-start: 1
+          grid-column-end: -1
+          text-align: center
+          i.empty-state__icon
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            padding-top: 16px
+            padding-right: 16px
+            padding-bottom: 16px
+            padding-left: 16px
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: color(srgb 0.760784 0.254902 0.0470588 / 0.16)
+            color: color(srgb 0.786275 0.521569 0.392157)
+            font-style: italic
+          h2.empty-state__title
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 0px
+            margin-bottom: 0px
+            font-weight: 600
+            line-height: 19.36px
+          p.empty-state__description
+            box-sizing: border-box
+            min-width: auto
+            max-width: 280px
+            min-height: auto
+            margin-top: 0px
+            margin-bottom: 0px
+            color: rgb(99, 97, 91)
+            font-size: 15px
+            line-height: 22.05px
+          details.empty-state__details
+            box-sizing: border-box
+            min-width: auto
+            max-width: min(100%, 560px)
+            min-height: auto
+            margin-top: 8px
+            text-align: left
+            summary
+              display: list-item
+              box-sizing: border-box
+              padding-top: 4px
+              padding-right: 4px
+              padding-bottom: 4px
+              padding-left: 4px
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              color: rgb(107, 103, 95)
+              font-size: 12px
+              line-height: 17.64px
+              text-align: center
+              cursor: pointer
+              list-style-type: disclosure-closed
+            pre
+              box-sizing: border-box
+              margin-top: 8px
+              margin-bottom: 0px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(237, 234, 227)
+              border-right-color: rgb(237, 234, 227)
+              border-bottom-color: rgb(237, 234, 227)
+              border-left-color: rgb(237, 234, 227)
+              border-top-left-radius: 10px
+              border-top-right-radius: 10px
+              border-bottom-right-radius: 10px
+              border-bottom-left-radius: 10px
+              background-color: rgb(251, 250, 247)
+              overflow-x: auto
+              overflow-y: auto
+              user-select: text
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              line-height: 19.2px
+              white-space: pre
+          button.btn.btn--primary.empty-state__cta
+            display: flex
+            min-width: auto
+            min-height: 40px
+            margin-top: 8px
+            padding-top: 8px
+            padding-right: 16px
+            padding-bottom: 8px
+            padding-left: 16px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: color(srgb 0.379294 0.206275 0.823059)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.22) 0px 1px 0px 0px inset
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            color: rgb(255, 255, 255)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            white-space: nowrap
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-shrink: 0
+              pointer-events: none
+              font-style: italic
+      aside#recipe-sidebar.recipe-sidebar
+        display: grid
+        box-sizing: border-box
+        padding-top: 8px
+        border-top-width: 1px
+        border-top-style: solid
+        border-top-color: rgb(237, 234, 227)
+        align-items: baseline
+        column-gap: 12px
+        h2.recipe-sidebar__title.u-section-title
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          margin-top: 0px
+          margin-bottom: 0px
+          padding-bottom: 8px
+          font-size: 20px
+          font-weight: 600
+          line-height: 26px
+        p.recipe-sidebar__hint
+          box-sizing: border-box
+          min-height: auto
+          margin-top: 0px
+          margin-bottom: 8px
+          overflow-x: hidden
+          overflow-y: hidden
+          text-overflow: ellipsis
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          line-height: 20.58px
+          white-space: nowrap
+        div.has-fade-end.recipe-sidebar__list.u-scroll-fade
+          display: grid
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          border-top-left-radius: 12px
+          border-top-right-radius: 12px
+          border-bottom-right-radius: 12px
+          border-bottom-left-radius: 12px
+          background-color: rgb(255, 255, 255)
+          overflow-x: auto
+          overflow-y: hidden
+          grid-column-start: 1
+          grid-column-end: -1
+          grid-auto-flow: column
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+                span.recipe-sidebar__card-meta
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+              div.recipe-sidebar__card-types
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-wrap: wrap
+                row-gap: 4px
+                column-gap: 4px
+                user-select: none
+                span.meal-type-badge.meal-type-badge--breakfast
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 2px
+                  padding-right: 8px
+                  padding-bottom: 2px
+                  padding-left: 8px
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(255, 240, 217)
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  color: rgb(143, 79, 0)
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 17.64px
+                span.meal-type-badge.meal-type-badge--snack
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 2px
+                  padding-right: 8px
+                  padding-bottom: 2px
+                  padding-left: 8px
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(252, 231, 240)
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  color: rgb(157, 23, 77)
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 17.64px
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+                span.recipe-sidebar__card-meta
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  user-select: none
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+              div.recipe-sidebar__card-types
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-wrap: wrap
+                row-gap: 4px
+                column-gap: 4px
+                user-select: none
+                span.meal-type-badge.meal-type-badge--dinner
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  padding-top: 2px
+                  padding-right: 8px
+                  padding-bottom: 2px
+                  padding-left: 8px
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(236, 238, 251)
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  user-select: none
+                  color: rgb(47, 60, 147)
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 17.64px
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+          article.recipe-sidebar__card
+            display: grid
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-left-width: 1px
+            border-left-style: solid
+            border-left-color: rgb(237, 234, 227)
+            user-select: none
+            cursor: grab
+            button.recipe-sidebar__card-open
+              display: grid
+              min-width: auto
+              min-height: 40px
+              padding-top: 12px
+              padding-right: 12px
+              padding-bottom: 12px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              cursor: pointer
+              span.recipe-sidebar__card-text
+                display: grid
+                box-sizing: border-box
+                min-height: auto
+                row-gap: 2px
+                column-gap: 2px
+                user-select: none
+                span.recipe-sidebar__card-title
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  user-select: none
+                  font-weight: 600
+                  white-space: nowrap
+    button#fab-new-meal.page-fab
+      display: flex
+      position: fixed
+      z-index: 99
+      padding-top: 0px
+      padding-right: 0px
+      padding-bottom: 0px
+      padding-left: 0px
+      border-top-width: 0px
+      border-right-width: 0px
+      border-bottom-width: 0px
+      border-left-width: 0px
+      border-top-style: none
+      border-right-style: none
+      border-bottom-style: none
+      border-left-style: none
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
+      backdrop-filter: blur(20px) saturate(2)
+      justify-content: center
+      align-items: center
+      color: rgb(255, 255, 255)
+      text-align: center
+      cursor: pointer
+      ::before content: ""
+        display: block
+        position: absolute
+        padding-top: 0px
+        padding-right: 0px
+        padding-bottom: 0px
+        padding-left: 0px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
+        appearance: none
+      i.icon-xl
+        display: block
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        flex-shrink: 0
+        pointer-events: none
+        font-style: italic

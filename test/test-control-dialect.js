@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageSourceFiles, pageSource, tasksSource } from './page-files.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -83,6 +83,26 @@ const ALL_FILES = walk(PUBLIC);
 const JS = ALL_FILES
   .filter((f) => /\.(js|ts)$/.test(f) && !f.endsWith('.min.js'))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
+/**
+ * JS with each folder page (public/pages/<module>/, phase 4 E1) as ONE entry `public/pages/<module>/`:
+ * the parts joined in path order. For the checks that pair two places of one page ("the bar and its
+ * indicator", "the field and its wiring"): a cut puts the two into different parts of the page.
+ */
+const JS_PAGES = (() => {
+  const folder = (/** @type {string} */ file) => /^public\/pages\/[^/]+\//.exec(file)?.[0] ?? null;
+  /** @type {Map<string, { file: string, src: string }>} */
+  const pages = new Map();
+  /** @type {{ file: string, src: string }[]} */
+  const out = [];
+  for (const entry of JS) {
+    const dir = folder(entry.file);
+    if (!dir) { out.push(entry); continue; }
+    let page = pages.get(dir);
+    if (!page) { page = { file: dir, src: '' }; pages.set(dir, page); out.push(page); }
+    page.src += `${entry.src}\n`;
+  }
+  return out;
+})();
 const CSS = ALL_FILES
   .filter((f) => f.endsWith('.css'))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
@@ -2071,9 +2091,10 @@ const PENDING = {
   // Mehr-Knopf.
   'row-primary-count': {
     'public/components/task-detail.js': 1,
-    'public/pages/documents.js': 2,
-    'public/pages/health-fasting.js': 1,
-    'public/pages/housekeeping.js': 1,
+    'public/pages/documents/dialogs/viewer.ts': 1,
+    'public/pages/documents/views/card.ts': 1,
+    'public/pages/health/views/fasting.ts': 1,
+    'public/pages/housekeeping/views/staff.ts': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
   },
   // Leer seit R21: gegen den Stand davor rot gesehen (Rezeptzeile).
@@ -2094,8 +2115,9 @@ const PENDING = {
   'row-danger-visible': {
     'public/components/task-detail.js': 1,
     'public/pages/contacts.js': 1,
-    'public/pages/health-fasting.js': 1,
-    'public/pages/health.js': 2,
+    'public/pages/health/dialogs/lab.ts': 1,
+    'public/pages/health/dialogs/med.ts': 1,
+    'public/pages/health/views/fasting.ts': 1,
     'public/settings/pages/admin-api.js': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
     'public/utils/ingredient-row.js': 1,
@@ -2195,7 +2217,7 @@ const RULES = {
   'toolbar-new-btn': { files: [...JS, ...CSS], scan: (s) => scanToolbarNewBtn(s), canon: '`createPageFab({ dockLabel })` (utils/fab.js) - die Shell dockt ihn an' },
   'hover-reveal': { files: CSS, scan: (s) => scanHoverReveal(s), canon: 'Aktionen dauerhaft sichtbar, ruhig per Tertiaerfarbe (ignore.md)' },
   'row-checkbox': { files: JS, scan: (s) => scanRowCheckbox(s), canon: 'Auswahlkreis ersetzt den Statuskreis, Leiste = `setBulkPill()` (utils/bulk-pill.js)' },
-  'segment-indicator': { files: JS, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
+  'segment-indicator': { files: JS_PAGES, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
   'search-width': { files: CSS.filter((f) => f.file !== 'public/styles/page-search.css'), scan: (s) => scanSearchWidth(s, HEAD_SEARCH), canon: '`--page-search-width` + Center-Slot (page-search.css), keine Modulbreite' },
   'sheet-drag': { files: JS, scan: (s, f) => scanSheetDrag(s, f), canon: '`wireSheetDrag()` (utils/sheet-drag.js)' },
   'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker.js)' },
@@ -2208,7 +2230,8 @@ const RULES = {
   'primary-disabled': { files: JS, scan: (s) => scanPrimaryDisabled(s), canon: 'Primaerknopf immer aktiv, Pruefung beim Absenden (`reportFieldErrors(constraintErrors(form))`)' },
   'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.js) statt nativer Kaestchen je Person' },
   'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.js), keine eigene Swatch-Klasse je Modul' },
-  'cta-hook': { files: JS, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
+  // JS_PAGES: the action and its binding can stand in two parts of a folder page.
+  'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
 };
 
 function census(rule) {
@@ -2285,7 +2308,7 @@ test('jedes Suchfeld aus renderPageSearch ist verdrahtet: wirePageSearch mit der
   // `input`-Listener hat also KEIN Loeschen (Kalender-Suche, Codex an #1478).
   const idOf = (m) => m[1].trim();
   const offenders = [];
-  for (const { file, src } of JS) {
+  for (const { file, src } of JS_PAGES) {
     if (file.endsWith('page-search.js')) continue;
     const rendered = [...src.matchAll(/renderPageSearch\(\{[\s\S]*?\bid:\s*([^,\n}]+)/g)].map(idOf);
     if (!rendered.length) continue;
@@ -2337,9 +2360,9 @@ test('R22 D9: die Dialog-Fuesse von Budget, Plan und Abos tragen keinen Inline-S
   // (layout.css), die Gruppe Abbrechen/Speichern `.modal-panel__footer-group`.
   // Ein `<span>` um das Wort am Loeschen-Knopf blieb mobil sichtbar, weil
   // decorateFooterDelete nur loses Wort und `.btn__label` zur Wortspanne macht.
-  const PAGES = /pages\/(budget|budget-plans|subscriptions)\.js$/;
+  const PAGES = /pages\/(budget|budget-plans)\.js$|pages\/subscriptions\/$/;
   const offenders = [];
-  for (const { file, src } of JS) {
+  for (const { file, src } of JS_PAGES) {
     if (!PAGES.test(file)) continue;
     src.split('\n').forEach((line, i) => {
       if (/btn--danger-outline"[^>]*style="/.test(line)
@@ -2350,7 +2373,7 @@ test('R22 D9: die Dialog-Fuesse von Budget, Plan und Abos tragen keinen Inline-S
       offenders.push(`${file}: <span> am Loeschen-Wort (${m.index})`);
     }
   }
-  assert.equal(JS.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
+  assert.equal(JS_PAGES.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
   assert.deepEqual(offenders, []);
 });
 
@@ -2386,7 +2409,7 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
   // Gesundheit (Messung, Einnahme, Medikament, Befund, Training, Vorsorge,
   // Naehrwerte, Periode, Tag) und die Vorsorge-Art im Einstellungsblatt
   // schoben ihn noch je selbst weg.
-  const PAGES = /(pages\/health(?:-fasting)?\.js|settings\/pages\/modules-health\.js)$/;
+  const PAGES = /(pages\/health\/.+\.ts|settings\/pages\/modules-health\.js)$/;
   const offenders = [];
   for (const { file, src } of JS) {
     if (!PAGES.test(file)) continue;
@@ -2395,7 +2418,9 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
         || /style="[^"]*margin-inline-end\s*:\s*auto/.test(line)) offenders.push(`${file}:${i + 1}`);
     });
   }
-  assert.equal(JS.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Dateien');
+  // The page is a folder since phase 4: its parts plus the settings sheet.
+  assert.ok(JS.filter(({ file }) => PAGES.test(file)).length > 40, 'Vorbedingung: der Scanner sieht die Seite und das Einstellungsblatt');
+  assert.ok(JS.some(({ file }) => file.endsWith('settings/pages/modules-health.js')), 'Vorbedingung: das Einstellungsblatt');
   assert.deepEqual(offenders, []);
 });
 
@@ -2435,7 +2460,7 @@ test('Auswahlkreis: EIN Baustein in der Shell (layout.css), jede Mehrfachauswahl
   }
   assert.deepEqual([...homes], ['public/styles/layout.css']);
   for (const page of ['tasks', 'contacts', 'documents']) {
-    const src = JS.find(({ file }) => file === `public/pages/${page}.js`)?.src ?? '';
+    const src = JS_PAGES.find(({ file }) => file === `public/pages/${page}.js` || file === `public/pages/${page}/`)?.src ?? '';
     assert.match(src, /<button type="button" class="select-circle[^"]*"/, `${page}.js waehlt per Auswahlkreis`);
   }
 });
@@ -2607,7 +2632,8 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
 // den Auswahlen. Gelesen wird je Fundstelle von `list-group__title` bis zum
 // Zaehlstand; nur der Auf/Zu-Winkel darf darin stehen.
 test('D10: kein Gruppentitel einer Liste traegt ein Zeichen (nur der Auf/Zu-Winkel)', () => {
-  const files = ALL_FILES.filter((f) => /\/pages\/[^/]+\.js$/.test(f.split(sep).join('/')));
+  // Flat pages and the parts of a folder page (phase 4 C: pages/<module>/**/*.ts).
+  const files = ALL_FILES.filter((f) => /\/pages\/(?:[^/]+\.js|.+\.ts)$/.test(f.split(sep).join('/')));
   const offenders = [];
   let sites = 0;
   for (const path of files) {
@@ -2631,7 +2657,7 @@ test('D10: kein Gruppentitel einer Liste traegt ein Zeichen (nur der Auf/Zu-Wink
 // Modulton, Name abgeschnitten). Jetzt teilt sie Bahn und Fuellung mit der
 // Kategoriezeile von Uebersicht und Statistik.
 test('Kategoriebalken: die Abo-Aufteilung nimmt Bahn und Fuellung der Kategoriezeile (R23)', () => {
-  const subsJs = readFileSync(join(PUBLIC, 'pages/subscriptions.js'), 'utf8');
+  const subsJs = pageSource('subscriptions');
   assert.match(subsJs, /class="subscriptions-chart-row__track" aria-hidden="true"><span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale:/);
   assert.doesNotMatch(subsJs, /<i style="width:/, 'kein eigener Balken per width');
   const budget = [...eachRule(readFileSync(join(PUBLIC, 'styles/budget.css'), 'utf8'))];
@@ -2655,7 +2681,7 @@ const rulesOf = (rel) => [...eachRule(readPub(rel))];
 const fnBody = (src, start, end) => src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start) + start.length));
 
 test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und Koerper tauschen zusammen', () => {
-  const tasks = readPub('pages/tasks.js');
+  const tasks = tasksSource();
   const set = fnBody(tasks, 'function setViewMode(', '\n}\n');
   assert.doesNotMatch(set, /style\.opacity\s*=\s*'0\.4'/, 'kein Dimmen der alten Ansicht (blasses Zwischenbild, Critique G2)');
   assert.doesNotMatch(set, /requestAnimationFrame/, 'kein Aufbau ein Bild spaeter');
@@ -2667,7 +2693,7 @@ test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und 
 });
 
 test('R23 D13 / R24: der Kopf der Aufgaben behaelt seine Form - der Filter haelt im Verlauf nur seinen Platz, angedockter FAB unsichtbar statt weg', () => {
-  const chrome = fnBody(readPub('pages/tasks.js'), 'function syncViewChrome(', '\n}\n');
+  const chrome = fnBody(tasksSource(), 'function syncViewChrome(', '\n}\n');
   assert.doesNotMatch(chrome, /filterBtn\.hidden\s*=\s*isHistory/, 'der Filterknopf verschwand im Verlauf und schob Segment und Menue');
   // R24 (G2-Aufgaben-P3-3): nicht mehr ausgegraut (ein totes Werkzeug ohne
   // Grund), sondern unsichtbar mit gehaltenem Platz.
@@ -2717,10 +2743,10 @@ test('R23 D13: am Finger steht der Griff nur im Sortiermodus (Aufgaben, Einkauf)
   assert.match(r.body, /display:\s*none/);
   const item = rulesOf('styles/layout.css').find((x) => x.selector.includes('[data-action="sort-mode"]'));
   assert.ok(item && item.at.some((a) => /hover:\s*hover/.test(a)), 'am Zeiger hat der Menueeintrag keine Wirkung und fehlt');
-  assert.match(readPub('pages/tasks.js'), /action: 'sort-mode'/);
+  assert.match(tasksSource(), /action: 'sort-mode'/);
   assert.match(readPub('pages/shopping.js'), /action: 'sort-mode'/);
   assert.match(readPub('pages/shopping.js'), /action === 'sort-mode'/);
-  assert.match(readPub('pages/tasks.js'), /case 'sort-mode':/);
+  assert.match(tasksSource(), /case 'sort-mode':/);
 });
 
 test('R23 D13: Wochenplan - Rezepte als Leiste unter dem Plan, unter 72rem der Typ als Zeilenkopf und sieben Tage ab 128px', () => {
@@ -2738,7 +2764,7 @@ test('R23 D13: Wochenplan - Rezepte als Leiste unter dem Plan, unter 72rem der T
   assert.ok(grid && /repeat\(7, minmax\(128px, 1fr\)\)/.test(grid.body), 'sieben Tage mit mindestens 128px');
   assert.ok(narrow.some((r) => r.selector.trim() === '.week-gutter-label' && /grid-column:\s*1 \/ -1/.test(r.body)), 'der Typ steht ueber seiner Reihe');
   assert.ok(!rules.some((r) => r.selector.trim() === '.meals-layout' && /320px|272px/.test(r.body)), 'keine Rezeptspalte von 272/320px mehr');
-  const meals = readPub('pages/meals.js');
+  const meals = pageSource('meals');
   assert.doesNotMatch(fnBody(meals, 'function wireRailToggle(', '\n}\n'), /grid\.scrollWidth > grid\.clientWidth/,
     'die Leiste klappt nicht mehr von selbst ein - sie nimmt der Woche keine Breite');
 });
@@ -2763,15 +2789,15 @@ test('R24 S13-F1: das Wochenraster ist so hoch wie sein Inhalt (1024x768 ohne Ho
 });
 
 test('R23 D13: Mahlzeit aus einem Rezept zeigt dessen Zutaten zum Lesen, "Anpassen" macht eigene Zeilen daraus', () => {
-  const meals = readPub('pages/meals.js');
+  const meals = pageSource('meals');
   const of = fnBody(meals, 'function recipeIngredientsOf(', '\n}\n');
   assert.match(of, /if \(!meal\?\.recipe_id \|\| meal\.ingredients\?\.length\) return \[\]/, 'nur ohne eigene Zutaten - die Regel des Servers');
-  const build = fnBody(meals, 'function buildModalContent(', '\n}\n');
+  const build = fnBody(meals, 'function mealFormMarkup(', '\n}\n');
   assert.match(build, /recipeIngredientsOf\(isEdit \? meal : null\)/);
   assert.match(build, /meal-recipe-ingredients__list/);
   assert.match(build, /id="meal-own-ingredients" hidden/, 'die eigenen Zeilen stehen bereit, verborgen');
   assert.match(meals, /#meal-recipe-ingredients-edit'\)\?\.addEventListener\('click'/, '"Anpassen" ist verdrahtet');
-  assert.match(fnBody(meals, 'function mealReadHtml(', '\n}\n'), /recipeIngredientsOf\(meal\)/, 'auch die Leseansicht nennt sie');
+  assert.match(fnBody(meals, 'function mealRead(', '\n}\n'), /recipeIngredientsOf\(meal\)/, 'auch die Leseansicht nennt sie');
 });
 
 test('R23 D13: Aufteilung mobil - die offene Gruppensuche nimmt die zweite Zeile, der Mehr-Knopf bleibt beim Titel', () => {
@@ -2836,7 +2862,7 @@ test('R23 D14: ein Leerzustand neben dem FAB hat keine zweite Primaeraktion', ()
   }
   assert.deepEqual(offenders, [], 'Leerzustand mit Primaeraktion neben einem FAB - tone: \'secondary\', oder im Aufruf begruenden, dass dort kein FAB steht');
   // Die Dokumente bauen ihre Aktionen als Liste mit `variant` (emptyStateFor).
-  const docs = readFileSync(join(pagesDir, 'documents.js'), 'utf8');
+  const docs = pageSource('documents');
   const empty = docs.slice(docs.indexOf('function emptyStateFor()'), docs.indexOf('function renderEmptyState('));
   assert.doesNotMatch(empty, /variant: 'primary'/, 'Dokumente: kein Primaerknopf im Leerzustand');
   assert.match(empty, /t\('documents\.emptyFolderTitle', \{ name: folder\.name \}\)/, 'ein leerer Ordner ist ein Ort, kein Filter ohne Treffer');
@@ -2890,16 +2916,6 @@ test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie 
   assert.doesNotMatch(fn, /<button class="btn btn--ghost btn--sm" type="button" data-decide="reject"/);
 });
 
-test('R24 G2-Entsorgung-P3-1: eine Vorlage ist ein kleiner Sekundaerknopf, ihre Farbe eine Variable', () => {
-  const src = jsOf('public/pages/waste.js');
-  const fn = src.slice(src.indexOf('function presetButtonHtml('), src.indexOf('function remainingPresetsHtml('));
-  assert.match(fn, /class="btn btn--secondary btn--sm waste-onboarding__preset"/);
-  assert.match(fn, /style="--waste-type-color:\$\{esc\(preset\.color\)\}"/);
-  assert.doesNotMatch(src, /filter-chip waste-onboarding__preset/, 'keine Filter-Optik fuer eine Anlegen-Handlung');
-  assert.doesNotMatch(fn, /style="color:/, 'keine Farbe als Inline-Stil am Zeichen');
-  assert.match(ruleOf(cssOf('waste.css'), '.waste-onboarding__preset svg')[0]?.body ?? '', /color:\s*var\(--waste-type-color/);
-});
-
 test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des Fusses, mit Wort', () => {
   const view = jsOf('public/components/detail-view.js');
   assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
@@ -2922,11 +2938,11 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
   assert.match(tag[0].body, /color:\s*var\(--color-text-secondary\)/);
   assert.match(tag[0].body, /border-radius:\s*var\(--radius-full\)/);
   const uses = [
-    ['public/pages/tasks.js', /class="tag task-tag task-tag--filter"/],
+    ['public/pages/tasks/views/card.ts', /class="tag task-tag task-tag--filter"/],
     ['public/pages/shopping.js', /class="tag list-row__tag"/],
     ['public/pages/notes.js', /class="tag note-category-badge/],
     ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
-    ['public/pages/health.js', /<span class="tag">/],
+    ['public/pages/health/views/meds.ts', /<span class="tag">/],
   ];
   for (const [file, re] of uses) assert.match(jsOf(file), re, file);
   // Die Module tragen keine eigene Pillenform mehr.
@@ -2939,7 +2955,7 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
 // R24 S9 Kueche (Critique 2026-10-26, G3): Plan, Karte, Rezepte, Einkauf
 // --------------------------------------------------------------------------
 test('R24 S9: die Rezeptkachel nennt ihre Zutaten, die Leiste beginnt in niedrigen Fenstern eingeklappt', () => {
-  const meals = readPub('pages/meals.js');
+  const meals = pageSource('meals');
   assert.match(meals, /title\.className = 'recipe-sidebar__title u-section-title'/, 'der Leistentitel ist ein Abschnittstitel (20/600)');
   assert.match(meals, /meta\.className = 'recipe-sidebar__card-meta';\s*meta\.textContent = t\('meals\.ingredientCount', \{ count \}\)/, 'die Kachel nennt die Zutatenzahl');
   assert.match(meals, /className: 'recipe-sidebar__thumb'/, 'und traegt ein Bild, wo es eins gibt');

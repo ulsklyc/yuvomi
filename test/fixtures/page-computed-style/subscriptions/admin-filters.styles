@@ -1,0 +1,4701 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--full.subscriptions-page
+    display: flex
+    box-sizing: border-box
+    min-height: 100%
+    padding-top: 16px
+    padding-right: 32px
+    padding-bottom: 16px
+    padding-left: 32px
+    background-color: rgb(245, 243, 237)
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    div#subscriptions-summary.subscriptions-summary
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      div.budget-glance.budget-glance--everywhere.budget-glance--lead.row-carrier
+        box-sizing: border-box
+        max-width: 100%
+        border-top-left-radius: 16px
+        border-top-right-radius: 16px
+        border-bottom-right-radius: 16px
+        border-bottom-left-radius: 16px
+        background-color: rgb(255, 255, 255)
+        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        align-self: start
+        div.budget-glance__row.budget-glance__row--static
+          display: flex
+          position: relative
+          box-sizing: border-box
+          min-height: 44px
+          padding-top: 8px
+          padding-right: 16px
+          padding-bottom: 8px
+          padding-left: 16px
+          flex-wrap: wrap
+          align-items: center
+          row-gap: 2px
+          column-gap: 12px
+          cursor: default
+          span.budget-glance__lead
+            display: flex
+            box-sizing: border-box
+            min-height: auto
+            flex-direction: column
+            flex-grow: 1
+            flex-basis: 0px
+            span.budget-glance__label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              line-height: 14.52px
+            span.budget-glance__value.budget-glance__value--neutral
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              font-size: 28px
+              font-weight: 600
+              font-variant-numeric: tabular-nums
+              line-height: 33.88px
+              letter-spacing: -0.42px
+              white-space: nowrap
+          span.budget-glance__flows
+            display: flex
+            box-sizing: border-box
+            min-height: auto
+            flex-wrap: wrap
+            flex-grow: 1
+            flex-shrink: 0
+            flex-basis: 100%
+            order: 2
+            justify-content: flex-start
+            align-items: baseline
+            row-gap: 2px
+            column-gap: 12px
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            line-height: 15.73px
+            span.budget-glance__flow.budget-glance__flow--negative
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              white-space: nowrap
+              span.budget-glance__amount
+                box-sizing: border-box
+                color: rgb(215, 0, 21)
+                font-variant-numeric: tabular-nums
+            span.budget-glance__flow
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              white-space: nowrap
+              span.budget-glance__amount
+                box-sizing: border-box
+                color: rgb(29, 27, 23)
+                font-variant-numeric: tabular-nums
+    section.subscriptions-list-section
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      margin-bottom: 12px
+      div.section-toolbar.subscriptions-section-head
+        display: flex
+        box-sizing: border-box
+        min-height: 44px
+        margin-bottom: 8px
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        div.subscriptions-section-head__lead
+          display: flex
+          box-sizing: border-box
+          min-height: auto
+          align-items: baseline
+          row-gap: 8px
+          column-gap: 8px
+          h2#subscriptions-list-title.u-section-title
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-top: 0px
+            margin-bottom: 0px
+            font-size: 20px
+            font-weight: 600
+            line-height: 26px
+          span#subscriptions-list-count.list-group__count
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-left: 4px
+            color: rgb(107, 103, 95)
+            font-variant-numeric: tabular-nums
+        span#subscriptions-rates-slot.subscriptions-rates-slot
+          display: block
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          button#subscriptions-refresh-rates.btn.btn--secondary
+            display: inline-flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 16px
+            padding-bottom: 8px
+            padding-left: 16px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            color: rgb(108, 58, 237)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            i
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              pointer-events: none
+              font-style: italic
+        label.page-search.subscriptions-search
+          display: grid
+          box-sizing: border-box
+          max-width: 320px
+          min-height: auto
+          margin-left: auto
+          flex-basis: 320px
+          row-gap: 4px
+          column-gap: 4px
+          cursor: default
+          span.page-search__label.sr-only
+            display: block
+            position: absolute
+            box-sizing: border-box
+            margin-top: -1px
+            margin-right: -1px
+            margin-bottom: -1px
+            margin-left: -1px
+            overflow-x: hidden
+            overflow-y: hidden
+            white-space: nowrap
+          span.page-search__control
+            display: block
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            i.page-search__icon
+              display: block
+              position: absolute
+              box-sizing: border-box
+              pointer-events: none
+              color: rgb(99, 97, 91)
+              font-style: italic
+            input#subscriptions-search.page-search__input
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 32px
+              padding-bottom: 8px
+              padding-left: 36px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgba(0, 0, 0, 0)
+              border-right-color: rgba(0, 0, 0, 0)
+              border-bottom-color: rgba(0, 0, 0, 0)
+              border-left-color: rgba(0, 0, 0, 0)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgb(228, 224, 215)
+              appearance: none
+              cursor: text
+            button.page-search__clear
+              display: none
+              position: absolute
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              justify-content: center
+              align-items: center
+              color: rgb(99, 97, 91)
+              text-align: center
+              cursor: pointer
+              ::before content: ""
+                display: block
+                position: absolute
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                appearance: none
+              i
+                box-sizing: border-box
+                pointer-events: none
+                font-style: italic
+        button#subscriptions-filters.btn.btn--secondary.subscriptions-filter-btn
+          display: flex
+          min-width: auto
+          min-height: 44px
+          padding-top: 8px
+          padding-right: 16px
+          padding-bottom: 8px
+          padding-left: 16px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            font-style: italic
+          span.subscriptions-filter-btn__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+          span.subscriptions-filter-btn__count
+            display: none
+            box-sizing: border-box
+            min-width: 15px
+            padding-right: 4px
+            padding-left: 4px
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+            font-size: 12px
+            font-variant-numeric: tabular-nums
+            line-height: 17.64px
+        button.btn.btn--icon.btn--secondary.popover-menu__trigger.subscriptions-tools
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 8px
+          padding-bottom: 8px
+          padding-left: 8px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            font-style: italic
+        div#subscriptions-tools-menu.popover-menu.subscriptions-tools-menu
+          display: none
+          position: fixed
+          box-sizing: border-box
+          z-index: 50
+          min-width: 200px
+          padding-top: 4px
+          padding-right: 4px
+          padding-bottom: 4px
+          padding-left: 4px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 18px
+          border-top-right-radius: 18px
+          border-bottom-right-radius: 18px
+          border-bottom-left-radius: 18px
+          background-color: rgb(255, 255, 255)
+          box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+          opacity: 0
+          overflow-x: auto
+          overflow-y: auto
+          flex-direction: column
+          align-items: stretch
+          row-gap: 2px
+          column-gap: 2px
+          pointer-events: none
+          color: rgb(0, 0, 0)
+          div.popover-menu__group
+            display: flex
+            box-sizing: border-box
+            flex-direction: column
+            row-gap: 2px
+            column-gap: 2px
+            div#subscriptions-tools-sort-label.popover-menu__label
+              box-sizing: border-box
+              padding-top: 4px
+              padding-right: 12px
+              padding-left: 12px
+              color: rgb(107, 103, 95)
+              font-size: 12px
+              font-weight: 500
+              line-height: 17.64px
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span
+                display: block
+                box-sizing: border-box
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span
+                display: block
+                box-sizing: border-box
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span
+                display: block
+                box-sizing: border-box
+          div.popover-menu__separator
+            box-sizing: border-box
+            margin-top: 4px
+            margin-right: 8px
+            margin-bottom: 4px
+            margin-left: 8px
+            background-color: rgb(228, 224, 215)
+          button#subscriptions-manage.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+          button#subscriptions-settings.popover-menu__item
+            display: flex
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            border-top-left-radius: 14px
+            border-top-right-radius: 14px
+            border-bottom-right-radius: 14px
+            border-bottom-left-radius: 14px
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 8px
+            column-gap: 8px
+            color: rgb(29, 27, 23)
+            font-size: 14px
+            line-height: 20.58px
+            cursor: pointer
+            i.icon-md
+              display: block
+              box-sizing: border-box
+              flex-shrink: 0
+              color: rgb(99, 97, 91)
+              font-style: italic
+            span
+              display: block
+              box-sizing: border-box
+      div#subscriptions-active-filters.subscriptions-active-filters
+        display: none
+        box-sizing: border-box
+        margin-bottom: 12px
+        flex-wrap: wrap
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+      div#subscriptions-content
+        box-sizing: border-box
+        p.subscriptions-over-budget
+          box-sizing: border-box
+          margin-top: 0px
+          margin-bottom: 8px
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          line-height: 20.58px
+          button#subscriptions-over-budget-action.subscriptions-over-budget-action
+            display: inline-flex
+            position: relative
+            padding-top: 0px
+            padding-right: 0px
+            padding-bottom: 0px
+            padding-left: 0px
+            border-top-width: 0px
+            border-right-width: 0px
+            border-bottom-width: 0px
+            border-left-width: 0px
+            border-top-style: none
+            border-right-style: none
+            border-bottom-style: none
+            border-left-style: none
+            background-color: rgba(0, 0, 0, 0)
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            text-decoration-line: underline
+            color: color(srgb 0.0752941 0.355686 0.32902)
+            font-weight: 600
+            text-align: center
+            cursor: pointer
+            ::before content: ""
+              display: block
+              position: absolute
+              padding-top: 0px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              background-color: rgba(0, 0, 0, 0)
+              appearance: none
+        div#subscriptions-list.row-carrier.subscriptions-list
+          display: grid
+          box-sizing: border-box
+          max-width: 100%
+          border-top-left-radius: 16px
+          border-top-right-radius: 16px
+          border-bottom-right-radius: 16px
+          border-bottom-left-radius: 16px
+          background-color: rgb(255, 255, 255)
+          box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+          overflow-x: hidden
+          overflow-y: hidden
+          align-self: start
+          div.swipe-row
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            overflow-x: hidden
+            overflow-y: hidden
+            div.swipe-reveal.swipe-reveal--done.swipe-reveal--leading
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-right: calc(50% - 80px)
+              border-top-left-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(30, 123, 53)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            div.swipe-reveal.swipe-reveal--delete.swipe-reveal--trailing
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-left: calc(50% - 80px)
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              background-color: rgb(215, 0, 21)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            article.subscription-card
+              display: grid
+              box-sizing: border-box
+              padding-top: 8px
+              padding-right: 8px
+              padding-bottom: 8px
+              padding-left: 8px
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              button.list-row__main--interactive.subscription-card__main
+                display: grid
+                min-height: 40px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                cursor: pointer
+                span.budget-tile.subscription-card__brand
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: color(srgb 0.486275 0.227451 0.929412 / 0.5)
+                  border-right-color: color(srgb 0.486275 0.227451 0.929412 / 0.5)
+                  border-bottom-color: color(srgb 0.486275 0.227451 0.929412 / 0.5)
+                  border-left-color: color(srgb 0.486275 0.227451 0.929412 / 0.5)
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: color(srgb 0.486275 0.227451 0.929412 / 0.16)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  font-weight: 700
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                span.subscription-card__body
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  span.subscription-card__title-row
+                    display: flex
+                    box-sizing: border-box
+                    align-items: baseline
+                    row-gap: 8px
+                    column-gap: 8px
+                    span.subscription-card__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      font-weight: 500
+                    span.subscription-card__desc
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      flex-basis: 0px
+                      color: rgb(99, 97, 91)
+                      font-size: 14px
+                      line-height: 20.58px
+                      white-space: nowrap
+                  span.subscription-card__meta
+                    display: flex
+                    box-sizing: border-box
+                    margin-top: 2px
+                    flex-wrap: wrap
+                    row-gap: 0px
+                    column-gap: 12px
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    span.subscription-card__meta-desc
+                      display: none
+                      box-sizing: border-box
+                      align-items: center
+                      column-gap: 4px
+                    span.subscription-card__due.subscription-card__due--overdue
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      flex-wrap: wrap
+                      align-items: center
+                      column-gap: 4px
+                      color: rgb(143, 79, 0)
+                      font-weight: 500
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                    span.subscription-card__meta-cycle
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                    span.subscription-card__meta-extra
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                span.subscription-card__cost
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-direction: column
+                  align-items: flex-end
+                  font-variant-numeric: tabular-nums
+                  white-space: nowrap
+                  strong
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-weight: 600
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    line-height: 20.58px
+                  span.subscription-card__cost-cycle
+                    display: none
+                    box-sizing: border-box
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    line-height: 20.58px
+              div.row-actions.subscription-card__actions
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                align-items: center
+                row-gap: 4px
+                column-gap: 4px
+                button.row-action
+                  display: flex
+                  min-width: 48px
+                  min-height: 48px
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    pointer-events: none
+                    font-style: italic
+                button.popover-menu__trigger.row-action.row-action--more.row-action--slim
+                  display: flex
+                  min-height: 40px
+                  padding-top: 0px
+                  padding-right: 8px
+                  padding-bottom: 0px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  align-self: stretch
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i.icon-md
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    pointer-events: none
+                    font-style: italic
+                div#subscription-menu-4.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  color: rgb(0, 0, 0)
+                  template
+                    box-sizing: border-box
+          div.swipe-row
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-top-width: 1px
+            border-top-style: solid
+            border-top-color: rgb(237, 234, 227)
+            overflow-x: hidden
+            overflow-y: hidden
+            div.swipe-reveal.swipe-reveal--done.swipe-reveal--leading
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-right: calc(50% - 80px)
+              border-top-left-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(30, 123, 53)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            div.swipe-reveal.swipe-reveal--delete.swipe-reveal--trailing
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-left: calc(50% - 80px)
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              background-color: rgb(215, 0, 21)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            article.subscription-card
+              display: grid
+              box-sizing: border-box
+              padding-top: 8px
+              padding-right: 8px
+              padding-bottom: 8px
+              padding-left: 8px
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              button.list-row__main--interactive.subscription-card__main
+                display: grid
+                min-height: 40px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                cursor: pointer
+                span.budget-tile.subscription-card__brand
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: color(srgb 0.862745 0.14902 0.14902 / 0.5)
+                  border-right-color: color(srgb 0.862745 0.14902 0.14902 / 0.5)
+                  border-bottom-color: color(srgb 0.862745 0.14902 0.14902 / 0.5)
+                  border-left-color: color(srgb 0.862745 0.14902 0.14902 / 0.5)
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: color(srgb 0.862745 0.14902 0.14902 / 0.16)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  font-weight: 700
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                span.subscription-card__body
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  span.subscription-card__title-row
+                    display: flex
+                    box-sizing: border-box
+                    align-items: baseline
+                    row-gap: 8px
+                    column-gap: 8px
+                    span.subscription-card__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      font-weight: 500
+                    span.subscription-card__desc
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      flex-basis: 0px
+                      color: rgb(99, 97, 91)
+                      font-size: 14px
+                      line-height: 20.58px
+                      white-space: nowrap
+                  span.subscription-card__meta
+                    display: flex
+                    box-sizing: border-box
+                    margin-top: 2px
+                    flex-wrap: wrap
+                    row-gap: 0px
+                    column-gap: 12px
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    span.subscription-card__meta-desc
+                      display: none
+                      box-sizing: border-box
+                      align-items: center
+                      column-gap: 4px
+                    span.subscription-card__due
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      flex-wrap: wrap
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                    span.subscription-card__meta-cycle
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                    span
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                span.subscription-card__cost
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-direction: column
+                  align-items: flex-end
+                  font-variant-numeric: tabular-nums
+                  white-space: nowrap
+                  strong
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-weight: 600
+                  span.subscription-card__cost-cycle
+                    display: none
+                    box-sizing: border-box
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    line-height: 20.58px
+              div.row-actions.subscription-card__actions
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                align-items: center
+                row-gap: 4px
+                column-gap: 4px
+                button.row-action
+                  display: flex
+                  min-width: 48px
+                  min-height: 48px
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    pointer-events: none
+                    font-style: italic
+                button.popover-menu__trigger.row-action.row-action--more.row-action--slim
+                  display: flex
+                  min-height: 40px
+                  padding-top: 0px
+                  padding-right: 8px
+                  padding-bottom: 0px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  align-self: stretch
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i.icon-md
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    pointer-events: none
+                    font-style: italic
+                div#subscription-menu-3.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  color: rgb(0, 0, 0)
+                  template
+                    box-sizing: border-box
+          div.swipe-row
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-top-width: 1px
+            border-top-style: solid
+            border-top-color: rgb(237, 234, 227)
+            overflow-x: hidden
+            overflow-y: hidden
+            div.swipe-reveal.swipe-reveal--done.swipe-reveal--leading
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-right: calc(50% - 80px)
+              border-top-left-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(30, 123, 53)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            div.swipe-reveal.swipe-reveal--delete.swipe-reveal--trailing
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-left: calc(50% - 80px)
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              background-color: rgb(215, 0, 21)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            article.subscription-card
+              display: grid
+              box-sizing: border-box
+              padding-top: 8px
+              padding-right: 8px
+              padding-bottom: 8px
+              padding-left: 8px
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              button.list-row__main--interactive.subscription-card__main
+                display: grid
+                min-height: 40px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                cursor: pointer
+                span.budget-tile.subscription-card__brand
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: color(srgb 0.72549 0.109804 0.109804 / 0.5)
+                  border-right-color: color(srgb 0.72549 0.109804 0.109804 / 0.5)
+                  border-bottom-color: color(srgb 0.72549 0.109804 0.109804 / 0.5)
+                  border-left-color: color(srgb 0.72549 0.109804 0.109804 / 0.5)
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: color(srgb 0.72549 0.109804 0.109804 / 0.16)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  font-weight: 700
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                span.subscription-card__body
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  span.subscription-card__title-row
+                    display: flex
+                    box-sizing: border-box
+                    align-items: baseline
+                    row-gap: 8px
+                    column-gap: 8px
+                    span.subscription-card__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      font-weight: 500
+                    span.subscription-card__desc
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      flex-basis: 0px
+                      color: rgb(99, 97, 91)
+                      font-size: 14px
+                      line-height: 20.58px
+                      white-space: nowrap
+                  span.subscription-card__meta
+                    display: flex
+                    box-sizing: border-box
+                    margin-top: 2px
+                    flex-wrap: wrap
+                    row-gap: 0px
+                    column-gap: 12px
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    span.subscription-card__meta-desc
+                      display: none
+                      box-sizing: border-box
+                      align-items: center
+                      column-gap: 4px
+                    span.subscription-card__due
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      flex-wrap: wrap
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                    span.subscription-card__meta-cycle
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                span.subscription-card__cost
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-direction: column
+                  align-items: flex-end
+                  font-variant-numeric: tabular-nums
+                  white-space: nowrap
+                  strong
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-weight: 600
+                  span.subscription-card__cost-cycle
+                    display: none
+                    box-sizing: border-box
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    line-height: 20.58px
+              div.row-actions.subscription-card__actions
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                align-items: center
+                row-gap: 4px
+                column-gap: 4px
+                button.row-action
+                  display: flex
+                  min-width: 48px
+                  min-height: 48px
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    pointer-events: none
+                    font-style: italic
+                button.popover-menu__trigger.row-action.row-action--more.row-action--slim
+                  display: flex
+                  min-height: 40px
+                  padding-top: 0px
+                  padding-right: 8px
+                  padding-bottom: 0px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  align-self: stretch
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i.icon-md
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    pointer-events: none
+                    font-style: italic
+                div#subscription-menu-1.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  color: rgb(0, 0, 0)
+                  template
+                    box-sizing: border-box
+          div.swipe-row
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-top-width: 1px
+            border-top-style: solid
+            border-top-color: rgb(237, 234, 227)
+            overflow-x: hidden
+            overflow-y: hidden
+            div.swipe-reveal.swipe-reveal--done.swipe-reveal--leading
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-right: calc(50% - 80px)
+              border-top-left-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(30, 123, 53)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            div.swipe-reveal.swipe-reveal--delete.swipe-reveal--trailing
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-left: calc(50% - 80px)
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              background-color: rgb(215, 0, 21)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            article.subscription-card.subscription-card--disabled
+              display: grid
+              box-sizing: border-box
+              padding-top: 8px
+              padding-right: 8px
+              padding-bottom: 8px
+              padding-left: 8px
+              border-top-left-radius: 12px
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(251, 250, 247)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              button.list-row__main--interactive.subscription-card__main
+                display: grid
+                min-height: 40px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                cursor: pointer
+                span.budget-tile.subscription-card__brand
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-right-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-bottom-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-left-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: color(srgb 0.0588235 0.462745 0.431373 / 0.16)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  font-weight: 700
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                span.subscription-card__body
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  span.subscription-card__title-row
+                    display: flex
+                    box-sizing: border-box
+                    align-items: baseline
+                    row-gap: 8px
+                    column-gap: 8px
+                    span.subscription-card__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      font-weight: 500
+                    span.subscription-card__desc
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      flex-basis: 0px
+                      color: rgb(107, 103, 95)
+                      font-size: 14px
+                      line-height: 20.58px
+                      white-space: nowrap
+                    span.subscription-status
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      padding-top: 2px
+                      padding-right: 8px
+                      padding-bottom: 2px
+                      padding-left: 8px
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(237, 234, 227)
+                      flex-shrink: 0
+                      align-self: center
+                      color: rgb(99, 97, 91)
+                      font-size: 12px
+                      line-height: 17.64px
+                  span.subscription-card__meta
+                    display: flex
+                    box-sizing: border-box
+                    margin-top: 2px
+                    flex-wrap: wrap
+                    row-gap: 0px
+                    column-gap: 12px
+                    color: rgb(107, 103, 95)
+                    font-size: 13px
+                    line-height: 19.11px
+                    span.subscription-card__meta-desc
+                      display: none
+                      box-sizing: border-box
+                      align-items: center
+                      column-gap: 4px
+                    span.subscription-card__due
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      flex-wrap: wrap
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                    span.subscription-card__meta-cycle
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                span.subscription-card__cost
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-direction: column
+                  align-items: flex-end
+                  font-variant-numeric: tabular-nums
+                  white-space: nowrap
+                  strong
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-weight: 600
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(107, 103, 95)
+                    font-size: 14px
+                    line-height: 20.58px
+                  span.subscription-card__cost-cycle
+                    display: none
+                    box-sizing: border-box
+                    color: rgb(107, 103, 95)
+                    font-size: 14px
+                    line-height: 20.58px
+              div.row-actions.subscription-card__actions
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                align-items: center
+                row-gap: 4px
+                column-gap: 4px
+                button.row-action
+                  display: flex
+                  min-width: 48px
+                  min-height: 48px
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    pointer-events: none
+                    font-style: italic
+                button.popover-menu__trigger.row-action.row-action--more.row-action--slim
+                  display: flex
+                  min-height: 40px
+                  padding-top: 0px
+                  padding-right: 8px
+                  padding-bottom: 0px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  align-self: stretch
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i.icon-md
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    pointer-events: none
+                    font-style: italic
+                div#subscription-menu-5.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  color: rgb(0, 0, 0)
+                  template
+                    box-sizing: border-box
+          div.swipe-row
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-top-width: 1px
+            border-top-style: solid
+            border-top-color: rgb(237, 234, 227)
+            overflow-x: hidden
+            overflow-y: hidden
+            div.swipe-reveal.swipe-reveal--done.swipe-reveal--leading
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-right: calc(50% - 80px)
+              border-top-left-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(30, 123, 53)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            div.swipe-reveal.swipe-reveal--delete.swipe-reveal--trailing
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-left: calc(50% - 80px)
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              background-color: rgb(215, 0, 21)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            article.subscription-card
+              display: grid
+              box-sizing: border-box
+              padding-top: 8px
+              padding-right: 8px
+              padding-bottom: 8px
+              padding-left: 8px
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              button.list-row__main--interactive.subscription-card__main
+                display: grid
+                min-height: 40px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                cursor: pointer
+                span.budget-tile.subscription-card__brand
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-right-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-bottom-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-left-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: color(srgb 0.0588235 0.462745 0.431373 / 0.16)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  font-weight: 700
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                span.subscription-card__body
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  span.subscription-card__title-row
+                    display: flex
+                    box-sizing: border-box
+                    align-items: baseline
+                    row-gap: 8px
+                    column-gap: 8px
+                    span.subscription-card__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      font-weight: 500
+                    span.subscription-card__desc
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      flex-basis: 0px
+                      color: rgb(99, 97, 91)
+                      font-size: 14px
+                      line-height: 20.58px
+                      white-space: nowrap
+                  span.subscription-card__meta
+                    display: flex
+                    box-sizing: border-box
+                    margin-top: 2px
+                    flex-wrap: wrap
+                    row-gap: 0px
+                    column-gap: 12px
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    span.subscription-card__meta-desc
+                      display: none
+                      box-sizing: border-box
+                      align-items: center
+                      column-gap: 4px
+                    span.subscription-card__due
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      flex-wrap: wrap
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                    span.subscription-card__meta-cycle
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                    span
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                span.subscription-card__cost
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-direction: column
+                  align-items: flex-end
+                  font-variant-numeric: tabular-nums
+                  white-space: nowrap
+                  strong
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-weight: 600
+                  span.subscription-card__cost-cycle
+                    display: none
+                    box-sizing: border-box
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    line-height: 20.58px
+              div.row-actions.subscription-card__actions
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                align-items: center
+                row-gap: 4px
+                column-gap: 4px
+                button.row-action
+                  display: flex
+                  min-width: 48px
+                  min-height: 48px
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    pointer-events: none
+                    font-style: italic
+                button.popover-menu__trigger.row-action.row-action--more.row-action--slim
+                  display: flex
+                  min-height: 40px
+                  padding-top: 0px
+                  padding-right: 8px
+                  padding-bottom: 0px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  align-self: stretch
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i.icon-md
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    pointer-events: none
+                    font-style: italic
+                div#subscription-menu-7.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  color: rgb(0, 0, 0)
+                  template
+                    box-sizing: border-box
+          div.swipe-row
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-top-width: 1px
+            border-top-style: solid
+            border-top-color: rgb(237, 234, 227)
+            overflow-x: hidden
+            overflow-y: hidden
+            div.swipe-reveal.swipe-reveal--delete.swipe-reveal--trailing
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-left: calc(50% - 80px)
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              background-color: rgb(215, 0, 21)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            article.subscription-card.subscription-card--completed
+              display: grid
+              box-sizing: border-box
+              padding-top: 8px
+              padding-right: 56px
+              padding-bottom: 8px
+              padding-left: 8px
+              border-top-left-radius: 12px
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(251, 250, 247)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              button.list-row__main--interactive.subscription-card__main
+                display: grid
+                min-height: 40px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                cursor: pointer
+                span.budget-tile.subscription-card__brand
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-right-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-bottom-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-left-color: color(srgb 0.0588235 0.462745 0.431373 / 0.5)
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: color(srgb 0.0588235 0.462745 0.431373 / 0.16)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  font-weight: 700
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                span.subscription-card__body
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  span.subscription-card__title-row
+                    display: flex
+                    box-sizing: border-box
+                    align-items: baseline
+                    row-gap: 8px
+                    column-gap: 8px
+                    span.subscription-card__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      font-weight: 500
+                    span.subscription-card__desc
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      flex-basis: 0px
+                      color: rgb(107, 103, 95)
+                      font-size: 14px
+                      line-height: 20.58px
+                      white-space: nowrap
+                    span.subscription-status.subscription-status--completed
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      padding-top: 2px
+                      padding-right: 8px
+                      padding-bottom: 2px
+                      padding-left: 8px
+                      border-top-left-radius: 9999px
+                      border-top-right-radius: 9999px
+                      border-bottom-right-radius: 9999px
+                      border-bottom-left-radius: 9999px
+                      background-color: rgb(237, 234, 227)
+                      flex-shrink: 0
+                      align-self: center
+                      font-size: 12px
+                      font-weight: 600
+                      line-height: 17.64px
+                  span.subscription-card__meta
+                    display: flex
+                    box-sizing: border-box
+                    margin-top: 2px
+                    flex-wrap: wrap
+                    row-gap: 0px
+                    column-gap: 12px
+                    color: rgb(107, 103, 95)
+                    font-size: 13px
+                    line-height: 19.11px
+                    span.subscription-card__meta-desc
+                      display: none
+                      box-sizing: border-box
+                      align-items: center
+                      column-gap: 4px
+                    span.subscription-card__meta-cycle
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                    span
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                span.subscription-card__cost
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-direction: column
+                  align-items: flex-end
+                  font-variant-numeric: tabular-nums
+                  white-space: nowrap
+                  strong
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-weight: 600
+                  span.subscription-card__cost-cycle
+                    display: none
+                    box-sizing: border-box
+                    color: rgb(107, 103, 95)
+                    font-size: 14px
+                    line-height: 20.58px
+              div.row-actions.subscription-card__actions
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                align-items: center
+                row-gap: 4px
+                column-gap: 4px
+                button.popover-menu__trigger.row-action.row-action--more.row-action--slim
+                  display: flex
+                  min-height: 40px
+                  padding-top: 0px
+                  padding-right: 8px
+                  padding-bottom: 0px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  align-self: stretch
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i.icon-md
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    pointer-events: none
+                    font-style: italic
+                div#subscription-menu-6.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  color: rgb(0, 0, 0)
+                  template
+                    box-sizing: border-box
+          div.swipe-row
+            position: relative
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            border-top-width: 1px
+            border-top-style: solid
+            border-top-color: rgb(237, 234, 227)
+            overflow-x: hidden
+            overflow-y: hidden
+            div.swipe-reveal.swipe-reveal--done.swipe-reveal--leading
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-right: calc(50% - 80px)
+              border-top-left-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(30, 123, 53)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            div.swipe-reveal.swipe-reveal--delete.swipe-reveal--trailing
+              display: flex
+              position: absolute
+              box-sizing: border-box
+              z-index: 0
+              padding-left: calc(50% - 80px)
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              background-color: rgb(215, 0, 21)
+              opacity: 0
+              flex-direction: column
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              pointer-events: none
+              color: rgb(255, 255, 255)
+              font-size: 12px
+              font-weight: 600
+              line-height: 14.52px
+              text-align: center
+              overflow-wrap: anywhere
+              hyphens: auto
+              i.icon-md
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+                flex-shrink: 0
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                max-width: calc(100% - 8px)
+                min-height: auto
+            article.subscription-card
+              display: grid
+              box-sizing: border-box
+              padding-top: 8px
+              padding-right: 8px
+              padding-bottom: 8px
+              padding-left: 8px
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              button.list-row__main--interactive.subscription-card__main
+                display: grid
+                min-height: 40px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                background-color: rgba(0, 0, 0, 0)
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                cursor: pointer
+                span.budget-tile.subscription-card__brand
+                  display: grid
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: color(srgb 0.145098 0.388235 0.921569 / 0.5)
+                  border-right-color: color(srgb 0.145098 0.388235 0.921569 / 0.5)
+                  border-bottom-color: color(srgb 0.145098 0.388235 0.921569 / 0.5)
+                  border-left-color: color(srgb 0.145098 0.388235 0.921569 / 0.5)
+                  border-top-left-radius: 12px
+                  border-top-right-radius: 12px
+                  border-bottom-right-radius: 12px
+                  border-bottom-left-radius: 12px
+                  background-color: color(srgb 0.145098 0.388235 0.921569 / 0.16)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  flex-shrink: 0
+                  align-items: center
+                  justify-items: center
+                  font-weight: 700
+                  img
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    max-width: 100%
+                    min-height: auto
+                    object-fit: contain
+                span.subscription-card__body
+                  display: block
+                  box-sizing: border-box
+                  min-height: auto
+                  span.subscription-card__title-row
+                    display: flex
+                    box-sizing: border-box
+                    align-items: baseline
+                    row-gap: 8px
+                    column-gap: 8px
+                    span.subscription-card__name
+                      display: flow-root
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      font-weight: 500
+                    span.subscription-card__desc
+                      display: block
+                      box-sizing: border-box
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      text-overflow: ellipsis
+                      flex-grow: 1
+                      flex-basis: 0px
+                      color: rgb(99, 97, 91)
+                      font-size: 14px
+                      line-height: 20.58px
+                      white-space: nowrap
+                  span.subscription-card__meta
+                    display: flex
+                    box-sizing: border-box
+                    margin-top: 2px
+                    flex-wrap: wrap
+                    row-gap: 0px
+                    column-gap: 12px
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    line-height: 19.11px
+                    span.subscription-card__meta-desc
+                      display: none
+                      box-sizing: border-box
+                      align-items: center
+                      column-gap: 4px
+                    span.subscription-card__due
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      flex-wrap: wrap
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                      span
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                    span.subscription-card__meta-cycle
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                    span.subscription-card__meta-extra
+                      display: flex
+                      box-sizing: border-box
+                      min-height: auto
+                      align-items: center
+                      column-gap: 4px
+                      i
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        pointer-events: none
+                        font-style: italic
+                span.subscription-card__cost
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-direction: column
+                  align-items: flex-end
+                  font-variant-numeric: tabular-nums
+                  white-space: nowrap
+                  strong
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-weight: 600
+                  span
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    line-height: 20.58px
+                  span.subscription-card__cost-cycle
+                    display: none
+                    box-sizing: border-box
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    line-height: 20.58px
+              div.row-actions.subscription-card__actions
+                display: flex
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                flex-shrink: 0
+                align-items: center
+                row-gap: 4px
+                column-gap: 4px
+                button.row-action
+                  display: flex
+                  min-width: 48px
+                  min-height: 48px
+                  padding-top: 0px
+                  padding-right: 0px
+                  padding-bottom: 0px
+                  padding-left: 0px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    pointer-events: none
+                    font-style: italic
+                button.popover-menu__trigger.row-action.row-action--more.row-action--slim
+                  display: flex
+                  min-height: 40px
+                  padding-top: 0px
+                  padding-right: 8px
+                  padding-bottom: 0px
+                  padding-left: 8px
+                  border-top-width: 0px
+                  border-right-width: 0px
+                  border-bottom-width: 0px
+                  border-left-width: 0px
+                  border-top-style: none
+                  border-right-style: none
+                  border-bottom-style: none
+                  border-left-style: none
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgba(0, 0, 0, 0)
+                  flex-shrink: 0
+                  justify-content: center
+                  align-items: center
+                  align-self: stretch
+                  color: rgb(107, 103, 95)
+                  text-align: center
+                  cursor: pointer
+                  i.icon-md
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    flex-shrink: 0
+                    pointer-events: none
+                    font-style: italic
+                div#subscription-menu-2.popover-menu
+                  display: none
+                  position: fixed
+                  box-sizing: border-box
+                  z-index: 50
+                  min-width: 200px
+                  padding-top: 4px
+                  padding-right: 4px
+                  padding-bottom: 4px
+                  padding-left: 4px
+                  border-top-width: 1px
+                  border-right-width: 1px
+                  border-bottom-width: 1px
+                  border-left-width: 1px
+                  border-top-style: solid
+                  border-right-style: solid
+                  border-bottom-style: solid
+                  border-left-style: solid
+                  border-top-color: rgb(228, 224, 215)
+                  border-right-color: rgb(228, 224, 215)
+                  border-bottom-color: rgb(228, 224, 215)
+                  border-left-color: rgb(228, 224, 215)
+                  border-top-left-radius: 18px
+                  border-top-right-radius: 18px
+                  border-bottom-right-radius: 18px
+                  border-bottom-left-radius: 18px
+                  background-color: rgb(255, 255, 255)
+                  box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+                  opacity: 0
+                  overflow-x: auto
+                  overflow-y: auto
+                  flex-direction: column
+                  align-items: stretch
+                  row-gap: 2px
+                  column-gap: 2px
+                  pointer-events: none
+                  color: rgb(0, 0, 0)
+                  template
+                    box-sizing: border-box
+    div#subscriptions-analytics
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      section.subscriptions-analytics
+        display: grid
+        box-sizing: border-box
+        margin-bottom: 12px
+        row-gap: 12px
+        column-gap: 12px
+        article.subscriptions-chart.subscriptions-chart--area
+          display: grid
+          box-sizing: border-box
+          min-height: auto
+          h2.subscriptions-chart__title.u-section-title
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: 44px
+            margin-top: 0px
+            margin-bottom: 0px
+            align-items: center
+            font-size: 20px
+            font-weight: 600
+            line-height: 26px
+          div.subscriptions-chart__card
+            box-sizing: border-box
+            min-height: auto
+            padding-top: 12px
+            padding-right: 12px
+            padding-bottom: 12px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            p.subscriptions-chart__figure
+              display: flex
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              justify-content: flex-end
+              align-items: baseline
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              line-height: 17.64px
+              white-space: nowrap
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              strong
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                color: rgb(29, 27, 23)
+                font-size: 14px
+                font-weight: 600
+                font-variant-numeric: tabular-nums
+                line-height: 20.58px
+            svg.subscriptions-area-chart
+              display: block
+              box-sizing: border-box
+              max-width: 100%
+              margin-top: 4px
+              polygon
+                box-sizing: border-box
+                fill: color(srgb 0.309804 0.301961 0.788235 / 0.16)
+              polyline
+                box-sizing: border-box
+                fill: none
+                stroke: rgb(79, 77, 201)
+                stroke-width: 2.5px
+            div.subscriptions-chart-axis
+              display: grid
+              box-sizing: border-box
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(99, 97, 91)
+              font-size: 12px
+              line-height: 17.64px
+              text-align: center
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+              span
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+            ul.sr-only
+              position: absolute
+              box-sizing: border-box
+              margin-top: -1px
+              margin-right: -1px
+              margin-bottom: -1px
+              margin-left: -1px
+              padding-left: 0px
+              overflow-x: hidden
+              overflow-y: hidden
+              white-space: nowrap
+              list-style-type: none
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+              li
+                box-sizing: border-box
+        article.subscriptions-chart
+          display: grid
+          box-sizing: border-box
+          min-height: auto
+          h2.subscriptions-chart__title.u-section-title
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: 44px
+            margin-top: 0px
+            margin-bottom: 0px
+            align-items: center
+            font-size: 20px
+            font-weight: 600
+            line-height: 26px
+          div.subscriptions-chart__card
+            box-sizing: border-box
+            min-height: auto
+            padding-top: 12px
+            padding-right: 12px
+            padding-bottom: 12px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            ul.subscriptions-chart-rows
+              display: grid
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              padding-left: 0px
+              row-gap: 8px
+              column-gap: 8px
+              list-style-type: none
+              li.subscriptions-chart-row
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                grid-column-start: 1
+                grid-column-end: -1
+                font-size: 14px
+                line-height: 20.58px
+                span.subscriptions-chart-row__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.subscriptions-chart-row__track
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  span.budget-bar-row__fill.budget-bar-row__fill--expenses
+                    display: block
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(15, 118, 110)
+                strong
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  text-align: end
+                  white-space: nowrap
+                span.subscriptions-chart-row__share
+                  display: block
+                  box-sizing: border-box
+                  min-width: 23.3584px
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-variant-numeric: tabular-nums
+                  line-height: 17.64px
+                  text-align: end
+              li.subscriptions-chart-row
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                grid-column-start: 1
+                grid-column-end: -1
+                font-size: 14px
+                line-height: 20.58px
+                span.subscriptions-chart-row__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.subscriptions-chart-row__track
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  span.budget-bar-row__fill.budget-bar-row__fill--expenses
+                    display: block
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(15, 118, 110)
+                strong
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  text-align: end
+                  white-space: nowrap
+                span.subscriptions-chart-row__share
+                  display: block
+                  box-sizing: border-box
+                  min-width: 23.3584px
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-variant-numeric: tabular-nums
+                  line-height: 17.64px
+                  text-align: end
+              li.subscriptions-chart-row
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                grid-column-start: 1
+                grid-column-end: -1
+                font-size: 14px
+                line-height: 20.58px
+                span.subscriptions-chart-row__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.subscriptions-chart-row__track
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  span.budget-bar-row__fill.budget-bar-row__fill--expenses
+                    display: block
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(15, 118, 110)
+                strong
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  text-align: end
+                  white-space: nowrap
+                span.subscriptions-chart-row__share
+                  display: block
+                  box-sizing: border-box
+                  min-width: 23.3584px
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-variant-numeric: tabular-nums
+                  line-height: 17.64px
+                  text-align: end
+              li.subscriptions-chart-row
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                grid-column-start: 1
+                grid-column-end: -1
+                font-size: 14px
+                line-height: 20.58px
+                span.subscriptions-chart-row__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.subscriptions-chart-row__track
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  span.budget-bar-row__fill.budget-bar-row__fill--expenses
+                    display: block
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(15, 118, 110)
+                strong
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  text-align: end
+                  white-space: nowrap
+                span.subscriptions-chart-row__share
+                  display: block
+                  box-sizing: border-box
+                  min-width: 23.3584px
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-variant-numeric: tabular-nums
+                  line-height: 17.64px
+                  text-align: end
+              li.subscriptions-chart-row
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                grid-column-start: 1
+                grid-column-end: -1
+                font-size: 14px
+                line-height: 20.58px
+                span.subscriptions-chart-row__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.subscriptions-chart-row__track
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  span.budget-bar-row__fill.budget-bar-row__fill--expenses
+                    display: block
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(15, 118, 110)
+                strong
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  text-align: end
+                  white-space: nowrap
+                span.subscriptions-chart-row__share
+                  display: block
+                  box-sizing: border-box
+                  min-width: 23.3584px
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-variant-numeric: tabular-nums
+                  line-height: 17.64px
+                  text-align: end
+        article.subscriptions-chart
+          display: grid
+          box-sizing: border-box
+          min-height: auto
+          h2.subscriptions-chart__title.u-section-title
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: 44px
+            margin-top: 0px
+            margin-bottom: 0px
+            align-items: center
+            font-size: 20px
+            font-weight: 600
+            line-height: 26px
+          div.subscriptions-chart__card
+            box-sizing: border-box
+            min-height: auto
+            padding-top: 12px
+            padding-right: 12px
+            padding-bottom: 12px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgba(0, 0, 0, 0)
+            border-right-color: rgba(0, 0, 0, 0)
+            border-bottom-color: rgba(0, 0, 0, 0)
+            border-left-color: rgba(0, 0, 0, 0)
+            border-top-left-radius: 16px
+            border-top-right-radius: 16px
+            border-bottom-right-radius: 16px
+            border-bottom-left-radius: 16px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+            ul.subscriptions-chart-rows
+              display: grid
+              box-sizing: border-box
+              margin-top: 0px
+              margin-bottom: 0px
+              padding-left: 0px
+              row-gap: 8px
+              column-gap: 8px
+              list-style-type: none
+              li.subscriptions-chart-row
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                grid-column-start: 1
+                grid-column-end: -1
+                font-size: 14px
+                line-height: 20.58px
+                span.subscriptions-chart-row__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.subscriptions-chart-row__track
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  span.budget-bar-row__fill.budget-bar-row__fill--expenses
+                    display: block
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(15, 118, 110)
+                strong
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  text-align: end
+                  white-space: nowrap
+                span.subscriptions-chart-row__share
+                  display: block
+                  box-sizing: border-box
+                  min-width: 23.3584px
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-variant-numeric: tabular-nums
+                  line-height: 17.64px
+                  text-align: end
+              li.subscriptions-chart-row
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                grid-column-start: 1
+                grid-column-end: -1
+                font-size: 14px
+                line-height: 20.58px
+                span.subscriptions-chart-row__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.subscriptions-chart-row__track
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  span.budget-bar-row__fill.budget-bar-row__fill--expenses
+                    display: block
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(15, 118, 110)
+                strong
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  text-align: end
+                  white-space: nowrap
+                span.subscriptions-chart-row__share
+                  display: block
+                  box-sizing: border-box
+                  min-width: 23.3584px
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-variant-numeric: tabular-nums
+                  line-height: 17.64px
+                  text-align: end
+              li.subscriptions-chart-row
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                grid-column-start: 1
+                grid-column-end: -1
+                font-size: 14px
+                line-height: 20.58px
+                span.subscriptions-chart-row__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.subscriptions-chart-row__track
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  span.budget-bar-row__fill.budget-bar-row__fill--expenses
+                    display: block
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(15, 118, 110)
+                strong
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  text-align: end
+                  white-space: nowrap
+                span.subscriptions-chart-row__share
+                  display: block
+                  box-sizing: border-box
+                  min-width: 23.3584px
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-variant-numeric: tabular-nums
+                  line-height: 17.64px
+                  text-align: end
+              li.subscriptions-chart-row
+                display: grid
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                align-items: center
+                grid-column-start: 1
+                grid-column-end: -1
+                font-size: 14px
+                line-height: 20.58px
+                span.subscriptions-chart-row__label
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 13px
+                  line-height: 19.11px
+                  overflow-wrap: anywhere
+                  hyphens: auto
+                span.subscriptions-chart-row__track
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(237, 234, 227)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  span.budget-bar-row__fill.budget-bar-row__fill--expenses
+                    display: block
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(15, 118, 110)
+                strong
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  font-weight: 600
+                  font-variant-numeric: tabular-nums
+                  text-align: end
+                  white-space: nowrap
+                span.subscriptions-chart-row__share
+                  display: block
+                  box-sizing: border-box
+                  min-width: 23.3584px
+                  min-height: auto
+                  color: rgb(99, 97, 91)
+                  font-size: 12px
+                  font-variant-numeric: tabular-nums
+                  line-height: 17.64px
+                  text-align: end
+dialog#shared-modal-overlay.modal-overlay
+  display: flex
+  position: fixed
+  box-sizing: border-box
+  z-index: 200
+  margin-top: 0px
+  margin-right: 0px
+  margin-bottom: 0px
+  margin-left: 0px
+  padding-top: 24px
+  padding-right: 24px
+  padding-bottom: 24px
+  padding-left: 24px
+  border-top-width: 0px
+  border-right-width: 0px
+  border-bottom-width: 0px
+  border-left-width: 0px
+  border-top-style: none
+  border-right-style: none
+  border-bottom-style: none
+  border-left-style: none
+  background-color: rgba(0, 0, 0, 0)
+  overflow-x: clip
+  overflow-y: clip
+  justify-content: center
+  align-items: center
+  user-select: text
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  cursor: pointer
+  color-scheme: light
+  div.modal-overlay__scrim
+    position: absolute
+    box-sizing: border-box
+    background-color: rgba(0, 0, 0, 0.28)
+    backdrop-filter: blur(6px) saturate(1.2)
+    pointer-events: none
+    user-select: text
+  div.modal-panel.modal-panel--sm
+    display: flex
+    position: relative
+    box-sizing: border-box
+    min-width: auto
+    max-width: 400px
+    min-height: auto
+    max-height: 852px
+    border-top-width: 1px
+    border-right-width: 1px
+    border-bottom-width: 1px
+    border-left-width: 1px
+    border-top-style: solid
+    border-right-style: solid
+    border-bottom-style: solid
+    border-left-style: solid
+    border-top-color: rgba(255, 255, 255, 0.65)
+    border-right-color: rgba(255, 255, 255, 0.65)
+    border-bottom-color: rgba(255, 255, 255, 0.65)
+    border-left-color: rgba(255, 255, 255, 0.65)
+    border-top-left-radius: 26px
+    border-top-right-radius: 26px
+    border-bottom-right-radius: 26px
+    border-bottom-left-radius: 26px
+    background-color: rgb(255, 255, 255)
+    box-shadow: rgba(0, 0, 0, 0.14) 0px 10px 44px 0px, rgba(255, 255, 255, 0.45) 0px 0px 0px 1px
+    overflow-x: clip
+    overflow-y: clip
+    flex-direction: column
+    user-select: text
+    cursor: default
+    ::after content: ""
+      position: absolute
+      box-sizing: border-box
+      z-index: 2
+      border-top-left-radius: 25px
+      border-top-right-radius: 25px
+      border-bottom-right-radius: 25px
+      border-bottom-left-radius: 25px
+      box-shadow: rgba(255, 255, 255, 0.28) 0px 1px 0px 0px inset
+      pointer-events: none
+      user-select: text
+    div.modal-panel__header
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-top: 16px
+      padding-right: 16px
+      padding-bottom: 16px
+      padding-left: 16px
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(237, 234, 227)
+      flex-shrink: 0
+      justify-content: space-between
+      align-items: flex-start
+      user-select: none
+      h2#shared-modal-title.modal-panel__title
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        margin-top: 9.9px
+        margin-bottom: 0px
+        user-select: none
+        font-size: 20px
+        font-weight: 600
+        line-height: 24.2px
+      div.modal-panel__header-actions
+        display: flex
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        button.modal-panel__close
+          display: flex
+          position: relative
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 0px
+          padding-bottom: 0px
+          padding-left: 0px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          justify-content: center
+          align-items: center
+          user-select: none
+          color: rgb(99, 97, 91)
+          text-align: center
+          cursor: pointer
+          i.icon-md
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            flex-shrink: 0
+            pointer-events: none
+            user-select: none
+            font-style: italic
+    div.modal-panel__body
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      padding-top: 16px
+      padding-right: 16px
+      padding-bottom: 16px
+      padding-left: 16px
+      overflow-x: hidden
+      overflow-y: auto
+      flex-direction: column
+      flex-grow: 1
+      flex-basis: 0%
+      row-gap: 16px
+      column-gap: 16px
+      user-select: text
+      div.subscriptions-filter-sheet
+        display: grid
+        box-sizing: border-box
+        min-width: auto
+        min-height: auto
+        row-gap: 12px
+        column-gap: 12px
+        user-select: text
+        div.form-group
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          margin-bottom: 16px
+          flex-direction: column
+          row-gap: 4px
+          column-gap: 4px
+          user-select: text
+          label.form-label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-bottom: 4px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            font-weight: 500
+            line-height: 19.11px
+          select#subscriptions-category-filter.form-input
+            display: block
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 32px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-color: rgb(108, 58, 237)
+            border-right-color: rgb(108, 58, 237)
+            border-bottom-color: rgb(108, 58, 237)
+            border-left-color: rgb(108, 58, 237)
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            outline-offset: 2px
+            background-color: rgb(255, 255, 255)
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+            background-size: 16px 16px
+            background-position: calc(100% - 12px) 50%
+            background-repeat: no-repeat
+            box-shadow: color(srgb 0.423529 0.227451 0.929412 / 0.2) 0px 0px 0px 3px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px inset
+            text-overflow: ellipsis
+            appearance: none
+            line-height: 20.8px
+            white-space: pre
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+        div.form-group
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          margin-bottom: 16px
+          flex-direction: column
+          row-gap: 4px
+          column-gap: 4px
+          user-select: text
+          label.form-label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-bottom: 4px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            font-weight: 500
+            line-height: 19.11px
+          select#subscriptions-method-filter.form-input
+            display: block
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 32px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-color: rgb(140, 136, 128)
+            border-right-color: rgb(140, 136, 128)
+            border-bottom-color: rgb(140, 136, 128)
+            border-left-color: rgb(140, 136, 128)
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgb(255, 255, 255)
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+            background-size: 16px 16px
+            background-position: calc(100% - 12px) 50%
+            background-repeat: no-repeat
+            text-overflow: ellipsis
+            appearance: none
+            line-height: 20.8px
+            white-space: pre
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+        div.form-group
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          flex-direction: column
+          row-gap: 4px
+          column-gap: 4px
+          user-select: text
+          label.form-label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            margin-bottom: 4px
+            user-select: text
+            color: rgb(99, 97, 91)
+            font-size: 13px
+            font-weight: 500
+            line-height: 19.11px
+          select#subscriptions-status-filter.form-input
+            display: block
+            min-height: 40px
+            padding-top: 8px
+            padding-right: 32px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-color: rgb(140, 136, 128)
+            border-right-color: rgb(140, 136, 128)
+            border-bottom-color: rgb(140, 136, 128)
+            border-left-color: rgb(140, 136, 128)
+            border-top-left-radius: 10px
+            border-top-right-radius: 10px
+            border-bottom-right-radius: 10px
+            border-bottom-left-radius: 10px
+            background-color: rgb(255, 255, 255)
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2363615B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+            background-size: 16px 16px
+            background-position: calc(100% - 12px) 50%
+            background-repeat: no-repeat
+            text-overflow: ellipsis
+            appearance: none
+            line-height: 20.8px
+            white-space: pre
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+            option
+              box-sizing: border-box
+              min-width: 24px
+              min-height: 24px
+              padding-right: 0px
+              padding-bottom: 0px
+              padding-left: 0px
+              background-color: rgb(255, 255, 255)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              white-space: nowrap
+    div.modal-panel__footer
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-top: 12px
+      padding-right: 16px
+      padding-bottom: 12px
+      padding-left: 16px
+      border-top-width: 1px
+      border-top-style: solid
+      border-top-color: rgb(237, 234, 227)
+      background-color: rgb(255, 255, 255)
+      flex-wrap: wrap
+      flex-shrink: 0
+      justify-content: flex-end
+      align-items: center
+      row-gap: 12px
+      column-gap: 12px
+      user-select: text
+      button#subscriptions-sheet-reset.btn.btn--secondary
+        display: flex
+        min-width: auto
+        min-height: 40px
+        padding-top: 8px
+        padding-right: 16px
+        padding-bottom: 8px
+        padding-left: 16px
+        border-top-width: 1px
+        border-right-width: 1px
+        border-bottom-width: 1px
+        border-left-width: 1px
+        border-top-style: solid
+        border-right-style: solid
+        border-bottom-style: solid
+        border-left-style: solid
+        border-top-color: rgb(228, 224, 215)
+        border-right-color: rgb(228, 224, 215)
+        border-bottom-color: rgb(228, 224, 215)
+        border-left-color: rgb(228, 224, 215)
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        justify-content: center
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: text
+        color: rgb(108, 58, 237)
+        font-size: 14px
+        font-weight: 500
+        line-height: 20.58px
+        text-align: center
+        cursor: pointer

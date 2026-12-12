@@ -73,10 +73,10 @@ async function listGoogleTargets(conn) {
  */
 async function listCaldavTargets() {
   const targets = [];
-  for (const account of caldavSync.listAccounts()) {
+  for (const account of caldavSync.listAccounts(db.get())) {
     // Ein Konto mit defekter Auswahl darf die uebrigen nicht mitreissen.
     try {
-      const calendars = await caldavSync.getCalendars(account.id);
+      const calendars = await caldavSync.getCalendars(db.get(), account.id);
       // Nur Kalender, die neue Termine annehmen (#1840): ein nur lesbar
       // geteilter wiese jeden Upload ab. Ohne Angabe des Servers wie bisher.
       for (const cal of calendars.filter((c) => c.enabled && c.writable !== false)) {

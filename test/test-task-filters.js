@@ -26,7 +26,11 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
+import { litDocument } from './lit-document.mjs';
+import { parseHtml, select } from './fake-dom.js';
 import { readFileSync } from 'node:fs';
+import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -40,7 +44,11 @@ globalThis.localStorage = {
   clear: () => store.clear(),
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+// Das Filterblatt baut seine Gruppen seit Phase 4 (2c) mit lit-html und gibt
+// sie als Markup weiter (views/filters.ts, sheetMarkup): dafuer braucht es ein
+// Dokument, im Browser `document`, hier das von lit-html.
+globalThis.document ??= /** @type {any} */ (litDocument);
 
 const KEY = 'yuvomi:recentTaskFilters';
 const emptySet = { status: [], priority: [], assigned_to: [], category: [], tags: [] };
@@ -384,6 +392,45 @@ test('gemerkte Sets stehen zuerst im Blatt, als Aktion ohne Ein/Aus-Zustand', ()
   assert.match(first.html, /garten/, 'die Tags gehoeren in die Beschriftung, weil der Chip sie mitsetzt (#586)');
 });
 
+test('Phase 4 (2c): der Chip eines gemerkten Sets traegt genau sein Set, der Name bleibt Text', () => {
+  // Die Gruppe entsteht mit lit-html und geht als Markup an openFilterSheet
+  // (views/filters.ts, sheetMarkup): was der Klick liest, muss das Set sein,
+  // und ein Tag mit spitzen Klammern bleibt Beschriftung statt Markup.
+  baseState();
+  const tag = '<img src=x onerror=alert(1)>';
+  withKnown(/** @type {any} */ ({ users: [1, 2], categories: ['haushalt'], tags: [tag] }));
+  put({ priority: ['high'], tags: [tag] });
+  const [first] = tasks.filterSheetGroups();
+  const [chip] = select(parseHtml(first.html), 'button.filter-chip--recent');
+  assert.ok(chip, 'der Chip des gemerkten Sets steht im Blatt');
+  const set = JSON.parse(chip.getAttribute('data-recent-filter') ?? '');
+  assert.deepEqual(set.priority, ['high']);
+  assert.deepEqual(set.tags, [tag], 'das Set kommt unversehrt zurueck, auch mit spitzen Klammern');
+  assert.equal(select(parseHtml(first.html), 'img').length, 0, 'der Tag zeichnet kein Bild');
+  assert.ok(chip.textContent.includes(tag), 'der Tag steht als Text in der Beschriftung');
+});
+
+test('Phase 4 (2c): der Seitenrahmen vor dem ersten Laden zeigt die gewaehlte Ansicht', () => {
+  // Der Rahmen gilt nur bis zum ersten Laden (danach zieht views/chrome.ts
+  // Ansicht und Spaltenform nach), deshalb sieht ihn kein Golden-Zustand.
+  baseState();
+  const frame = (/** @type {string} */ mode) => {
+    tasks.state.viewMode = mode;
+    return parseHtml(markupOf(tasks.pageSkeletonHtml({ isKanban: mode === 'kanban', isHistory: mode === 'history' })));
+  };
+  const pressed = (/** @type {any} */ root) => Object.fromEntries(select(root, '#view-toggle [data-view]')
+    .map((b) => [b.getAttribute('data-view'), b.getAttribute('aria-pressed')]));
+  const list = frame('list');
+  assert.deepEqual(pressed(list), { list: 'true', kanban: 'false', history: 'false' });
+  assert.ok(select(list, '.tasks-page')[0].className.includes('app-page--list-detail'), 'die Liste steht in der Spaltenform');
+  assert.equal(select(list, '#task-list .widget-skeleton').length, 3, 'drei Platzhalter, bis die Aufgaben da sind');
+  const board = frame('kanban');
+  assert.deepEqual(pressed(board), { list: 'false', kanban: 'true', history: 'false' });
+  assert.ok(!select(board, '.tasks-page')[0].className.includes('app-page--list-detail'), 'das Brett hat keine Detailspalte');
+  assert.deepEqual(pressed(frame('history')), { list: 'false', kanban: 'false', history: 'true' });
+  tasks.state.viewMode = 'list';
+});
+
 /** Ein Knoten mit genau dem, was das Blatt anfasst. */
 class SheetEl {
   constructor({ dataset = {}, checked = false } = {}) {
@@ -430,7 +477,7 @@ test('ein Chip im Blatt schaltet seinen Wert und bleibt DERSELBE Knoten (Lehre a
   baseState();
   const { chips, container } = mountSheet();
   const high = chips[1];
-  await tasks.onFilterSheetClick({ target: high }, container);
+  await tasks.onFilterSheetClick(/** @type {any} */ ({ target: /** @type {any} */ (high) }), container);
   assert.deepEqual(tasks.state.filters.priority, ['high']);
   assert.equal(high.getAttribute('aria-pressed'), 'true', 'der getippte Knoten traegt den neuen Zustand selbst');
   assert.equal(high.classList.contains('filter-chip--active'), true);
@@ -438,10 +485,10 @@ test('ein Chip im Blatt schaltet seinen Wert und bleibt DERSELBE Knoten (Lehre a
 
   // Tags vergleichen ohne Schreibweise - der Chip heisst „Garten", der Filter „garten".
   tasks.state.filters.tags = ['garten'];
-  tasks.renderFilters(container);
+  tasks.renderFilters(/** @type {any} */ (container));
   assert.equal(chips[2].getAttribute('aria-pressed'), 'true');
 
-  await tasks.onFilterSheetClick({ target: high }, container);
+  await tasks.onFilterSheetClick(/** @type {any} */ ({ target: /** @type {any} */ (high) }), container);
   assert.deepEqual(tasks.state.filters.priority, [], 'ein zweiter Tipp nimmt den Wert wieder heraus');
   assert.equal(high.getAttribute('aria-pressed'), 'false');
 });
@@ -468,7 +515,7 @@ test('ein gemerktes Set klappt die Falte seiner Achse auf - derselbe Knoten, nic
   const recent = new SheetEl({ dataset: {
     recentFilter: JSON.stringify({ status: ['open'], priority: [], assigned_to: [], category: [], tags: ['garten'] }),
   } });
-  await tasks.onFilterSheetClick({ target: recent }, container);
+  await tasks.onFilterSheetClick(/** @type {any} */ ({ target: /** @type {any} */ (recent) }), container);
   assert.deepEqual(tasks.state.filters.tags, ['garten']);
   assert.equal(tagChip.getAttribute('aria-pressed'), 'true');
   assert.equal(tagFold.open, true, 'die Falte mit dem wirkenden Tag steht offen');
@@ -476,7 +523,7 @@ test('ein gemerktes Set klappt die Falte seiner Achse auf - derselbe Knoten, nic
 
   // Faellt die Wahl wieder weg, bleibt die Falte offen: zuklappen naehme dem
   // Chip, auf dem der Fokus steht, den Boden.
-  await tasks.onFilterSheetClick({ target: tagChip }, container);
+  await tasks.onFilterSheetClick(/** @type {any} */ ({ target: /** @type {any} */ (tagChip) }), container);
   assert.deepEqual(tasks.state.filters.tags, []);
   assert.equal(tagFold.open, true);
 });
@@ -484,13 +531,13 @@ test('ein gemerktes Set klappt die Falte seiner Achse auf - derselbe Knoten, nic
 test('die Schalter im Blatt: „Mir zugewiesen" ist die eigene ID in der Personenachse', async () => {
   baseState({ filters: { status: ['open'], priority: [], assigned_to: ['2'], category: [], tags: [] } });
   const { mine, future, container } = mountSheet();
-  await tasks.onFilterSheetChange(mine, container);
+  await tasks.onFilterSheetChange(/** @type {any} */ (mine), /** @type {any} */ (container));
   assert.deepEqual(tasks.state.filters.assigned_to, ['2', '1'],
     'eine schon gewaehlte zweite Person bleibt stehen (#671)');
   assert.equal(mine.checked, true, 'der Schalter wird aus dem Zustand nachgezogen');
 
   future.checked = true;
-  await tasks.onFilterSheetChange(future, container);
+  await tasks.onFilterSheetChange(/** @type {any} */ (future), /** @type {any} */ (container));
   assert.equal(tasks.state.showFuture, true);
   assert.equal(store.get('yuvomi:taskShowFuture'), '1', 'pro Geraet gemerkt wie vorher der Chip');
 });
@@ -502,8 +549,8 @@ test('„Filter zuruecksetzen" stellt den Standard her, keinen dritten Zustand (
   tasks.state.filters.priority = ['high'];
   tasks.state.filters.status = ['done'];
   const { container } = mountSheet();
-  await tasks.resetTaskFilters(container);
-  assert.deepEqual(tasks.state.filters, { status: ['open'], priority: [], assigned_to: [], category: [], tags: [] });
+  await tasks.resetTaskFilters(/** @type {any} */ (container));
+  assert.deepEqual(tasks.state.filters, { status: ['open'], priority: [], assigned_to: [], category: [], tags: [], creator: null });
   assert.equal(tasks.state.showFuture, false);
   assert.equal(tasks.activeFilterCount(), 0);
 });
@@ -513,7 +560,7 @@ test('das Werkzeugmenue: Verwalten nur mit Schreibrecht, Auswahl nur in der List
   const byAction = () => Object.fromEntries(tasks.toolsMenuItems().filter((i) => i.action).map((i) => [i.action, i]));
   // R19: der Verlauf ist keine Schalter-Zeile mehr, sondern die dritte Wahl
   // der Ansichtsgruppe (view-history, neben Liste und Kanban).
-  const views = () => Object.fromEntries(tasks.toolsMenuItems().find((i) => i.group)?.items.map((i) => [i.action, i]) ?? []);
+  const views = () => Object.fromEntries(tasks.toolsMenuItems().find((i) => i.group)?.items.map((/** @type {any} */ i) => [i.action, i]) ?? []);
   assert.deepEqual(Object.keys(views()), ['view-list', 'view-kanban', 'view-history']);
   assert.deepEqual(Object.keys(byAction()), ['open-filters', 'bulk-select', 'sort-mode', 'bulk-archive', 'bulk-tag-add', 'bulk-tag-remove', 'manage-categories', 'manage-tags'],
     'alles, was vorher als loses Icon im Kopf stand, steht beschriftet im Menue (R23 D13: dazu der Sortiermodus am Finger; #2425: der Filter unter 390px)');
@@ -589,15 +636,15 @@ test('im Blatt ein Schalter; Ausschalten nimmt ihn aus Zustand UND Adresse, Aufh
   const replaced = [];
   const prevLocation = globalThis.location;
   const prevHistory = globalThis.history;
-  globalThis.location = { pathname: '/tasks', search: '?due=today', hash: '' };
-  globalThis.history = {
+  globalThis.location = /** @type {any} */ ({ pathname: '/tasks', search: '?due=today', hash: '' });
+  globalThis.history = /** @type {any} */ ({
     state: null,
-    replaceState: (_s, _t, path) => {
+    replaceState: (/** @type {any} */ _s, /** @type {any} */ _t, /** @type {any} */ path) => {
       replaced.push(path);
       const [, search = ''] = path.split('?');
       globalThis.location.search = search ? `?${search}` : '';
     },
-  };
+  });
   try {
     baseState({ dueToday: true });
     const show = tasks.filterSheetGroups().find((g) => g.heading === 'tasks.filterGroupShow').html;
@@ -606,16 +653,16 @@ test('im Blatt ein Schalter; Ausschalten nimmt ihn aus Zustand UND Adresse, Aufh
 
     const { container } = mountSheet();
     const input = new SheetEl({ dataset: { filterDueToday: 'true' }, checked: false });
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, false);
     assert.deepEqual(replaced, ['/tasks'], 'die Adresse verliert ?due=today');
 
     input.checked = true;
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, true);
     assert.equal(replaced.at(-1), '/tasks?due=today', 'und bekommt ihn beim Einschalten zurueck');
 
-    await tasks.resetTaskFilters(container);
+    await tasks.resetTaskFilters(/** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, false, '„Alle Filter aufheben" nimmt ihn mit');
     assert.equal(replaced.at(-1), '/tasks');
     assert.equal(tasks.activeFilterCount(), 0);
@@ -655,14 +702,14 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
   const prevHistory = globalThis.history;
   const prevStub = globalThis.__apiStub;
   const abfragen = [];
-  globalThis.location = { pathname: '/tasks', search: '', hash: '' };
-  globalThis.history = {
+  globalThis.location = /** @type {any} */ ({ pathname: '/tasks', search: '', hash: '' });
+  globalThis.history = /** @type {any} */ ({
     state: null,
-    replaceState: (_s, _t, path) => {
+    replaceState: (/** @type {any} */ _s, /** @type {any} */ _t, /** @type {any} */ path) => {
       const [, search = ''] = path.split('?');
       globalThis.location.search = search ? `?${search}` : '';
     },
-  };
+  });
   globalThis.__apiStub = { get: async (url) => { abfragen.push(url); return { data: [] }; } };
   try {
     // Einstieg ueber die Adresse: der Massstab.
@@ -674,7 +721,7 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
     baseState({ dueToday: false, dueTodayWidened: false });
     const { container } = mountSheet();
     const input = new SheetEl({ dataset: { filterDueToday: 'true' }, checked: true });
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, true);
     assert.deepEqual(tasks.state.filters.status, perAdresse.status,
       'das Blatt weitet den Status wie die Adresse - sonst zeigt derselbe Filter andere Zeilen');
@@ -688,7 +735,7 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
     // Ausschalten nimmt die eigene Weitung zurueck und laedt wieder.
     const vorAus = abfragen.length;
     input.checked = false;
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.equal(tasks.state.dueToday, false);
     assert.deepEqual(tasks.state.filters.status, ['open'], 'zurueck auf den Standard');
     assert.ok(abfragen.length > vorAus, 'und laedt ohne „In Bearbeitung" nach');
@@ -697,16 +744,16 @@ test('„Bis heute faellig": Blatt und Adresse ergeben denselben Status und dies
     // Ueber die Adresse eingeschaltet, im Blatt ausgeschaltet: ebenso zurueck.
     baseState({ dueToday: false, dueTodayWidened: false });
     tasks.applyDueTodayFromAddress('?due=today');
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.deepEqual(tasks.state.filters.status, ['open']);
 
     // Ein bewusst gesetzter Status bleibt in beide Richtungen stehen.
     baseState({ dueToday: false, dueTodayWidened: false,
       filters: { status: ['open', 'in_progress'], priority: [], assigned_to: [], category: [], tags: [] } });
     input.checked = true;
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     input.checked = false;
-    await tasks.onFilterSheetChange(input, container);
+    await tasks.onFilterSheetChange(/** @type {any} */ (input), /** @type {any} */ (container));
     assert.deepEqual(tasks.state.filters.status, ['open', 'in_progress'],
       'eine selbst gewaehlte Auswahl ist keine Weitung des Filters');
   } finally {
@@ -764,9 +811,12 @@ async function withFilterEnv({ wide, popoverApi = true }, fn) {
   };
   env.resize = () => { for (const fn of [...(env.windowListeners.resize ?? [])]) fn(); };
   globalThis.document = {
-    activeElement: {},
+    activeElement: /** @type {any} */ ({}),
     getElementById: () => null,
     createElement: () => pop,
+    // Die Gruppen des Blatts entstehen mit lit-html (sheetMarkup) - in dessen Dokument.
+    createDocumentFragment: () => /** @type {any} */ (litDocument.createDocumentFragment()),
+    importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
     body: { appendChild: (el) => env.appended.push(el) },
     querySelector: (sel) => (sel === '#shared-modal-overlay .modal-panel' ? env.modalPanel : null),
   };
@@ -938,7 +988,7 @@ test('E13: die Aufgaben reichen ihren Filterknopf als Anker herein', async () =>
     const realNow = Date.now;
     Date.now = () => realNow() + 1000;
     let panel;
-    try { panel = tasks.openTaskFilters(container); } finally { Date.now = realNow; tasks.state.filterSheet = null; }
+    try { panel = tasks.openTaskFilters(/** @type {any} */ (container)); } finally { Date.now = realNow; tasks.state.filterSheet = null; }
     assert.equal(panel, env.pop, 'openTaskFilters oeffnet am Desktop das Popover');
     assert.equal(btn.attrs['aria-expanded'], 'true', 'am Knopf #tasks-filter-btn');
     assert.deepEqual(env.modals, []);
@@ -995,13 +1045,13 @@ test('R20: abgehakt faellt nur die Zeile heraus, die Zaehler ziehen nach - sonst
       { id: 3, title: 'C', category: 'haushalt', status: 'open', priority: 'none', tags: [] },
     ];
     const ok = patchEnv([['haushalt', [1, 2, 3]]]);
-    assert.equal(tasks.patchRowRemoval(ok.container, 2), true, 'die Liste zeichnet alles neu, obwohl nur eine Zeile ging');
+    assert.equal(tasks.patchRowRemoval(/** @type {any} */ (ok.container), 2), true, 'die Liste zeichnet alles neu, obwohl nur eine Zeile ging');
     assert.deepEqual(ok.removed, ['row:2']);
     assert.equal(ok.groups[0].count.textContent, '2', 'der Zaehler der Gruppe zieht nicht nach');
 
     // Die Folge der uebrigen hat sich geaendert (hier: 3 vor 1 im DOM) -> neu zeichnen.
     const moved = patchEnv([['haushalt', [3, 2, 1]]]);
-    assert.equal(tasks.patchRowRemoval(moved.container, 2), false, 'eine geaenderte Folge wird gepatcht statt neu gezeichnet');
+    assert.equal(tasks.patchRowRemoval(/** @type {any} */ (moved.container), 2), false, 'eine geaenderte Folge wird gepatcht statt neu gezeichnet');
     assert.deepEqual(moved.removed, []);
 
     // Die letzte Zeile einer Gruppe nimmt die Gruppe mit.
@@ -1009,7 +1059,7 @@ test('R20: abgehakt faellt nur die Zeile heraus, die Zaehler ziehen nach - sonst
       { id: 1, title: 'A', category: 'haushalt', status: 'open', priority: 'none', tags: [] },
     ];
     const alone = patchEnv([['haushalt', [1]], ['garten', [2]]]);
-    assert.equal(tasks.patchRowRemoval(alone.container, 2), true);
+    assert.equal(tasks.patchRowRemoval(/** @type {any} */ (alone.container), 2), true);
     assert.deepEqual(alone.removed, ['group:garten']);
   } finally {
     tasks.state.tasks = prev.tasks;
@@ -1024,7 +1074,7 @@ test('R20: lange Listen - Gruppen unter der Falz rechnen erst in Sicht, Zeichen 
   assert.ok(rule, 'ab der zweiten Gruppe fehlt content-visibility (unter @supports)');
   assert.match(rule[1], /content-visibility:\s*auto/);
   assert.match(rule[1], /contain-intrinsic-size:\s*auto none auto \d+px/, 'ohne gemerkte Hoehe springt der Bildlaufbalken');
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const list = src.match(/function renderTaskList\(container[\s\S]*?\n\}/)[0];
   assert.match(list, /drawTaskIcons\(listEl\);/, 'renderTaskList ersetzt alle Zeichen im Frame des Wechsels');
   assert.doesNotMatch(list, /lucide\.createIcons\(\{ el: listEl \}\)/);
@@ -1043,13 +1093,18 @@ test('R22 D22: Menues und Aufdeck-Flaechen einer Aufgabenzeile entstehen erst be
   const prev = { users: tasks.state.users, groupMode: tasks.state.groupMode, viewMode: tasks.state.viewMode };
   tasks.state.users = [{ id: 1, display_name: 'Linda' }, { id: 2, display_name: 'Leo' }];
   try {
-    const html = tasks.renderTaskGroups([
+    const html = markupOf(tasks.renderTaskGroups([
       { id: 5, title: 'Muell rausbringen', status: 'open', priority: 'none', category: 'household', visibility: 'all', tags: [], subtasks: [], assigned_users: [] },
-    ], 'category');
+    ], 'category'));
     const outside = html.replace(/<template[\s\S]*?<\/template>/g, '');
     assert.match(html, /<div class="popover-menu" id="task-menu-5" popover role="menu"><template data-popover-entries>[\s\S]*data-action="edit-task"/, 'die Eintraege des Mehr-Menues stehen im Baum');
     assert.match(html, /role="menu"><template data-popover-entries>[\s\S]*data-action="pick-doer"/, 'die Personenauswahl steht im Baum');
     assert.equal((html.match(/class="swipe-reveal [^"]*" aria-hidden="true"><template data-swipe-reveal>/g) ?? []).length, 2, 'die Aufdeck-Flaechen tragen ihren Inhalt im Baum');
+    // Und der Inhalt steht wirklich darin: seit Phase 4 (2c) baut eine
+    // Direktive das <template> als Knoten und zeichnet Zeichen und Wort hinein.
+    const reveals = [...html.matchAll(/<template data-swipe-reveal>([\s\S]*?)<\/template>/g)].map((m) => m[1]);
+    assert.match(reveals[0] ?? '', /data-lucide="check"[\s\S]*tasks\.swipeDone/, 'die fuehrende Flaeche: Haken und Wort');
+    assert.match(reveals[1] ?? '', /data-lucide="eye"[\s\S]*tasks\.swipeView/, 'die folgende Flaeche: Auge und Wort');
     assert.doesNotMatch(outside, /popover-menu__item|data-lucide="(?:eye|pencil|archive|user-round)"/, 'ausserhalb der Templates steht noch ein Eintrag');
     assert.ok((outside.match(/data-lucide=/g) ?? []).length <= 5, `zu viele Zeichen je Zeile: ${(outside.match(/data-lucide="[^"]+"/g) ?? []).join(' ')}`);
   } finally {
@@ -1143,7 +1198,7 @@ test('R17: erreicht die neue Aufgabe die Ansicht nicht (Filter, Brett, fremde Se
 });
 
 test('R17: das Formular ruft die Ankunft nur nach dem ANLEGEN, nach dem Neuzeichnen', () => {
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = tasksSource();
   const start = src.indexOf('async function handleFormSubmit(');
   const body = src.slice(start, src.indexOf('\n}\n', start));
   const redraw = body.lastIndexOf('await onChanged();');
@@ -1234,7 +1289,7 @@ test('die Gruppierung im Blatt wird gemerkt und nach einem Neuladen wiederherges
     const panel = { querySelector: (sel) => (sel === '#group-mode-toggle' ? bar : null) };
     const container = { querySelector: () => null, querySelectorAll: () => [] };
 
-    tasks.wireGroupMode(panel, container);
+    tasks.wireGroupMode(/** @type {any} */ (panel), /** @type {any} */ (container));
     heard.click({ target: buttons[1] });
     assert.equal(tasks.state.groupMode, 'due', 'die Wahl gilt sofort');
     assert.equal(store.get(GROUP_KEY), 'due', 'und steht im Speicher dieses Geraets');
@@ -1274,7 +1329,7 @@ test('ein gesperrter Speicher bricht weder das Merken noch das Wiederherstellen'
     assert.doesNotThrow(() => tasks.restoreGroupMode());
     assert.equal(tasks.state.groupMode, 'category', 'ohne Speicher gilt der Standard');
     assert.doesNotThrow(() => tasks.setGroupMode(
-      { querySelector: () => null, querySelectorAll: () => [] }, 'due'));
+      /** @type {any} */ ({ querySelector: () => null, querySelectorAll: () => /** @type {any} */ ([]) }), 'due'));
     assert.equal(tasks.state.groupMode, 'due', 'die Wahl gilt trotzdem in dieser Sitzung');
   } finally {
     globalThis.localStorage = echt;

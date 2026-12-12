@@ -22,6 +22,7 @@ import { pageSource } from './page-files.js';
 import { elementOf, parseHtml, px, select, sheet, token } from './css-cascade.js';
 import { asAdmin, walkTour, withStage } from './overview-harness/index.js';
 import { drawnOverview, layoutAcrossRebuild, overviewCarrierMarkup, refreshSlices, visitOverview } from './dashboard-clarity-fixtures.js';
+import { markupOf } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -82,36 +83,36 @@ const badgeOf = (html) => (/class="widget__badge">([^<]*)</.exec(html) || [])[1]
 
 test('Notizen: Badge nennt die Gesamtzahl, der Rest steht als "+N weitere" da', () => {
   const notes = ['A', 'B', 'C', 'D', 'E'].map((x, i) => ({ id: i + 1, title: `Notiz ${x}`, content: x, pinned: 1 }));
-  const flat = __test.renderPinnedNotes(notes, '1x1', 8);
+  const flat = markupOf(__test.renderPinnedNotes(notes, '1x1', 8));
   assert.equal(badgeOf(flat), '8', 'die flache Kachel zeigt drei Zeilen, der Haushalt hat acht Notizen');
-  assert.match(flat, /dashboard\.notesMore\{&quot;count&quot;:5\}/, 'die fuenf nicht gezeigten werden genannt');
+  assert.match(flat, /dashboard\.notesMore\{"count":5\}/, 'die fuenf nicht gezeigten werden genannt');
 
-  const tall = __test.renderPinnedNotes(notes, '1x2', 5);
+  const tall = markupOf(__test.renderPinnedNotes(notes, '1x2', 5));
   assert.equal(badgeOf(tall), '5');
   assert.ok(!/notesMore/.test(tall), 'passt alles, gibt es keinen Rest-Hinweis');
 
   // Ohne Gesamtzahl (aelterer Server) bleibt es bei den geladenen Zeilen -
   // dann stimmt wenigstens der Kachelschnitt.
-  assert.equal(badgeOf(__test.renderPinnedNotes(notes, '1x1')), '5');
-  assert.match(__test.renderPinnedNotes(notes, '1x1'), /dashboard\.notesMore\{&quot;count&quot;:2\}/);
+  assert.equal(badgeOf(markupOf(__test.renderPinnedNotes(notes, '1x1'))), '5');
+  assert.match(markupOf(__test.renderPinnedNotes(notes, '1x1')), /dashboard\.notesMore\{"count":2\}/);
 });
 
 test('Geburtstage: Badge nennt alle anstehenden Anlaesse, nicht die gezeigten', () => {
   const list = Array.from({ length: 5 }, (_, i) => ({
     name: `Person ${i}`, days_until: 10 + i, next_date: '2026-10-10', kind: 'birthday', next_age: 30,
   }));
-  const html = renderUpcomingBirthdays(list, '1x1', 8);
+  const html = markupOf(renderUpcomingBirthdays(list, '1x1', 8));
   assert.equal(badgeOf(html), '8');
-  assert.match(html, /dashboard\.birthdaysMore\{&quot;count&quot;:5\}/);
+  assert.match(html, /dashboard\.birthdaysMore\{"count":5\}/);
 });
 
 test('Aufgaben: Badge nennt alle offenen, nicht die fuenf dringendsten', () => {
   const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
-  const html = __test.renderUrgentTasks(tasks, 12);
+  const html = markupOf(__test.renderUrgentTasks(tasks, 12));
   assert.equal(badgeOf(html), '12');
-  assert.match(html, /dashboard\.tasksMore\{&quot;count&quot;:7\}/);
-  assert.equal(badgeOf(__test.renderUrgentTasks(tasks, 5)), '5');
-  assert.ok(!/tasksMore/.test(__test.renderUrgentTasks(tasks, 5)));
+  assert.match(html, /dashboard\.tasksMore\{"count":7\}/);
+  assert.equal(badgeOf(markupOf(__test.renderUrgentTasks(tasks, 5))), '5');
+  assert.ok(!/tasksMore/.test(markupOf(__test.renderUrgentTasks(tasks, 5))));
 });
 
 /* #2087: die Aufgaben-Kachel bekam keine Groesse und zeigte immer die fuenf
@@ -130,25 +131,25 @@ const taskRows = (html) => (html.match(/<div class="list-row task-item"[^>]*>/g)
 
 test('Aufgaben: die Kachel folgt ihrer Groesse wie jede Liste (#2087)', () => {
   const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
-  const small = __test.renderUrgentTasks(tasks, 12, '1x1');
+  const small = markupOf(__test.renderUrgentTasks(tasks, 12, '1x1'));
   assert.equal(taskRows(small), __test.listRowCap('1x1'), '1x1 zeigt drei');
   assert.equal(taskRows(small), 3);
   assert.equal(badgeOf(small), '12', 'die Badge zaehlt weiter alle offenen');
-  assert.match(small, /dashboard\.tasksMore\{&quot;count&quot;:9\}/, 'die Fusszeile nennt, was nicht in DIESER Groesse steht');
-  const tall = __test.renderUrgentTasks(tasks, 12, '1x2');
+  assert.match(small, /dashboard\.tasksMore\{"count":9\}/, 'die Fusszeile nennt, was nicht in DIESER Groesse steht');
+  const tall = markupOf(__test.renderUrgentTasks(tasks, 12, '1x2'));
   assert.equal(taskRows(tall), 5);
-  assert.match(tall, /dashboard\.tasksMore\{&quot;count&quot;:7\}/);
-  assert.equal(taskRows(__test.renderUrgentTasks(tasks, 3, '1x1')), 3);
-  assert.ok(!/tasksMore/.test(__test.renderUrgentTasks(tasks.slice(0, 3), 3, '1x1')), 'drei von drei: keine Fusszeile');
-  assert.equal(taskRows(onPhone(() => __test.renderUrgentTasks(tasks, 12, '1x2'))), 3, 'die Telefon-Buehne zeigt drei');
+  assert.match(tall, /dashboard\.tasksMore\{"count":7\}/);
+  assert.equal(taskRows(markupOf(__test.renderUrgentTasks(tasks, 3, '1x1'))), 3);
+  assert.ok(!/tasksMore/.test(markupOf(__test.renderUrgentTasks(tasks.slice(0, 3), 3, '1x1'))), 'drei von drei: keine Fusszeile');
+  assert.equal(taskRows(onPhone(() => markupOf(__test.renderUrgentTasks(tasks, 12, '1x2')))), 3, 'die Telefon-Buehne zeigt drei');
 });
 
 test('Aufgaben: das Raster reicht der Kachel ihre Groesse durch (#2087)', async () => {
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
   const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
-  const layout = (size) => __test.renderDashboardLayout(
+  const layout = (size) => markupOf(__test.renderDashboardLayout(
     [{ id: 'tasks', visible: true, order: 0, size }], { urgentTasks: /** @type {Task[]} */ (tasks), openTaskCount: 12 }, null, 'EUR',
-  );
+  ));
   const prev = globalThis.window;
   globalThis.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })), matchMedia: () => /** @type {MediaQueryList} */ ({ matches: false }) }));
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
@@ -168,15 +169,15 @@ test('Kalender: keine Badge - "5" waere nur die Obergrenze der Liste', () => {
   const events = Array.from({ length: 5 }, (_, i) => ({
     id: i + 1, title: `Termin ${i}`, start_datetime: `2026-10-0${i + 1}T10:00`, assigned_users: [],
   }));
-  assert.equal(badgeOf(__test.renderUpcomingEvents(events)), null);
+  assert.equal(badgeOf(markupOf(__test.renderUpcomingEvents(events))), null);
 });
 
 test('Einkauf: Badge nennt alle offenen Artikel, weitere Listen werden genannt', () => {
   const lists = [{ id: 1, name: 'Wocheneinkauf', open_count: 8, total_count: 10, items: [{ id: 1, name: 'Milch' }] }];
-  const html = __test.renderShoppingLists(lists, 23, 3);
+  const html = markupOf(__test.renderShoppingLists(lists, 23, 3));
   assert.equal(badgeOf(html), '23', 'der Server zeigt hoechstens drei Listen, gezaehlt wird ueber alle');
-  assert.match(html, /dashboard\.shoppingMoreLists\{&quot;count&quot;:2\}/);
-  assert.equal(badgeOf(__test.renderShoppingLists(lists)), '8', 'ohne Gesamtzahl: die geladenen Listen');
+  assert.match(html, /dashboard\.shoppingMoreLists\{"count":2\}/);
+  assert.equal(badgeOf(markupOf(__test.renderShoppingLists(lists))), '8', 'ohne Gesamtzahl: die geladenen Listen');
 });
 
 // Refs #1818: die Kachel zeigt die zuletzt geaenderte Liste zuerst, die
@@ -190,7 +191,7 @@ test('Einkauf: jede Listenzeile fuehrt zu IHRER Liste, per Klick und per Tastatu
     { id: 3, name: 'Baumarkt & "Garten"', open_count: 2, total_count: 4, items: [{ id: 30, name: 'Duebel' }] },
     { id: 1, name: 'Wocheneinkauf', open_count: 8, total_count: 10, items: [{ id: 10, name: 'Milch' }] },
   ];
-  const html = __test.renderShoppingLists(lists, 23, 5);
+  const html = markupOf(__test.renderShoppingLists(lists, 23, 5));
 
   // Die gerenderten Elemente mit `data-route`, in Dokumentreihenfolge, als das,
   // was `querySelectorAll('[data-route]')` im Browser liefert.
@@ -267,7 +268,7 @@ function rowRoutesOf(html, className) {
 
 test('#1821 Notizen: jede Zeile fuehrt zu IHRER Notiz, der Kopf bleibt Sammelverweis', () => {
   const notes = [{ id: 12, title: 'WLAN', content: 'a', pinned: 1 }, { id: 5, title: 'Schule', content: 'b', pinned: 0 }];
-  const html = __test.renderPinnedNotes(notes, '1x2', 2);
+  const html = markupOf(__test.renderPinnedNotes(notes, '1x2', 2));
   assert.deepEqual(rowRoutesOf(html, 'note-item'), ['/notes?open=12', '/notes?open=5']);
   assert.deepEqual(rowRoutesOf(html, 'widget__link'), ['/notes']);
 });
@@ -277,19 +278,19 @@ test('#1821 Geburtstage: jede Zeile fuehrt zu IHREM Anlass', () => {
     { id: 4, name: 'Mike', next_birthday: '2026-11-02', days_until: 25, next_age: 41 },
     { id: 9, name: 'Lena', next_birthday: '2026-11-09', days_until: 32, next_age: 8 },
   ];
-  const html = renderUpcomingBirthdays(rows, '1x2', 2);
+  const html = markupOf(renderUpcomingBirthdays(rows, '1x2', 2));
   assert.deepEqual(rowRoutesOf(html, 'birthday-widget-item'), ['/birthdays?open=4', '/birthdays?open=9']);
 });
 
 test('#1821 Entsorgung: auch die Zeile OHNE naechsten Termin fuehrt zu ihrer Tonne', () => {
-  const html = __test.renderWasteWidget({
+  const html = markupOf(__test.renderWasteWidget({
     needsRefresh: false,
     items: [
       { type: { id: 3, name: 'Glas', sort_order: 1, color: null, icon: null }, next: null },
       { type: { id: 8, name: 'Papier', sort_order: 0, color: null, icon: null },
         next: { date_key: '2026-10-12', moved: false, coalesced: false, origins: [], deep_link: '?type=8&date=2026-10-12' } },
     ],
-  }, '1x2');
+  }, '1x2'));
   // Die Seite liest `?type=` ohne Datum und hebt dann die Karte der Tonne hervor
   // (parseDeepLinkParams / deepLinkSelectors in pages/waste.js).
   assert.deepEqual(rowRoutesOf(html, 'waste-widget-row'), ['/waste?type=8&date=2026-10-12', '/waste?type=3']);
@@ -688,7 +689,7 @@ test('der Aufrufer reicht die Gesamtzahlen aus der Antwort an die Kacheln durch'
     const notes = ['A', 'B', 'C', 'D', 'E'].map((x, i) => ({ id: i + 1, title: `Notiz ${x}`, content: x, pinned: 1 }));
     const tasks = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Aufgabe ${i}`, priority: 'none', status: 'open' }));
     const birthdays = Array.from({ length: 5 }, (_, i) => ({ name: `P${i}`, days_until: 10 + i, next_date: '2026-10-10', kind: 'birthday' }));
-    const html = __test.renderDashboardLayout(
+    const html = markupOf(__test.renderDashboardLayout(
       [
         { id: 'notes', visible: true, size: '1x1' },
         { id: 'tasks', visible: true, size: '1x2' },
@@ -702,10 +703,10 @@ test('der Aufrufer reicht die Gesamtzahlen aus der Antwort an die Kacheln durch'
       },
       null,
       'EUR',
-    );
-    assert.match(html, /dashboard\.notesMore\{&quot;count&quot;:6\}/, 'notesTotal kommt an');
-    assert.match(html, /dashboard\.tasksMore\{&quot;count&quot;:7\}/, 'openTaskCount kommt an');
-    assert.match(html, /dashboard\.birthdaysMore\{&quot;count&quot;:5\}/, 'birthdayTotal kommt an');
+    ));
+    assert.match(html, /dashboard\.notesMore\{"count":6\}/, 'notesTotal kommt an');
+    assert.match(html, /dashboard\.tasksMore\{"count":7\}/, 'openTaskCount kommt an');
+    assert.match(html, /dashboard\.birthdaysMore\{"count":5\}/, 'birthdayTotal kommt an');
   } finally {
     global.window = prevWindow;
   }
@@ -836,7 +837,7 @@ test('Familienkarte: am Nachmittag steht der naechste Termin da, nicht der von 0
       ev(5, 'Morgens Linda', '2026-09-23T06:30', '2026-09-23T07:00', [LINDA]),
       ev(6, 'Vormittag Linda', '2026-09-23T08:00', '2026-09-23T09:00', [LINDA]),
     ];
-    const html = __test.renderFamilyWidget([ALEX, LEO, LINDA], { upcomingEvents: events });
+    const html = markupOf(__test.renderFamilyWidget([ALEX, LEO, LINDA], { upcomingEvents: events }));
     assert.match(rowStatus(html, 'Alex'), /Abend/, `Alex: 06:30 ist vorbei, als Naechstes kommt 21:00 - bekam: ${rowStatus(html, 'Alex')}`);
     assert.doesNotMatch(rowStatus(html, 'Alex'), /Frueh/);
     assert.match(rowStatus(html, 'Leo'), /Abend Leo/, 'ein Termin mit Uhrzeit geht dem ganztaegigen vor');
@@ -846,9 +847,9 @@ test('Familienkarte: am Nachmittag steht der naechste Termin da, nicht der von 0
 
 test('Familienkarte: ein laufender Termin gilt noch als der naechste', () => {
   at('2026-09-23T12:00:00Z', 'Europe/Berlin', () => {
-    const html = __test.renderFamilyWidget([ALEX, LEO], {
+    const html = markupOf(__test.renderFamilyWidget([ALEX, LEO], {
       upcomingEvents: [ev(1, 'Laeuft', '2026-09-23T13:30', '2026-09-23T15:00', [ALEX])],
-    });
+    }));
     assert.match(rowStatus(html, 'Alex'), /Laeuft/);
   });
 });
@@ -857,12 +858,12 @@ test('Familienkarte: "vorbei" entscheidet die Haushaltszone, nicht das Geraet', 
   const events = [ev(1, 'Zehn Uhr', '2026-09-23T10:00', '2026-09-23T11:00', [ALEX])];
   // 12:00Z ist in Berlin 14:00 - der Termin ist vorbei.
   at('2026-09-23T12:00:00Z', 'Europe/Berlin', () => {
-    const html = __test.renderFamilyWidget([ALEX, LEO], { upcomingEvents: events });
+    const html = markupOf(__test.renderFamilyWidget([ALEX, LEO], { upcomingEvents: events }));
     assert.equal(rowStatus(html, 'Alex'), 'dashboard.familyDoneToday');
   });
   // Derselbe Zeitpunkt ist in Chicago 07:00 - er liegt noch vor Alex.
   at('2026-09-23T12:00:00Z', 'America/Chicago', () => {
-    const html = __test.renderFamilyWidget([ALEX, LEO], { upcomingEvents: events });
+    const html = markupOf(__test.renderFamilyWidget([ALEX, LEO], { upcomingEvents: events }));
     assert.match(rowStatus(html, 'Alex'), /Zehn Uhr/);
   });
 });
@@ -887,8 +888,8 @@ test('Familienkarte und Termin-Kachel nennen dieselben Termine "vorbei"', () => 
       ev(8, 'Ganztag', '2026-09-23', '2026-09-24', [ALEX], 1),
     ];
     for (const e of cases) {
-      const tileSaysEnded = /event-item--ended/.test(__test.renderUpcomingEvents([e]));
-      const status = rowStatus(__test.renderFamilyWidget([ALEX, LEO], { upcomingEvents: [e] }), 'Alex') ?? '';
+      const tileSaysEnded = /event-item--ended/.test(markupOf(__test.renderUpcomingEvents([e])));
+      const status = rowStatus(markupOf(__test.renderFamilyWidget([ALEX, LEO], { upcomingEvents: [e] })), 'Alex') ?? '';
       const cardShowsIt = status.includes(e.title);
       assert.equal(cardShowsIt, !tileSaysEnded,
         `${e.title}: Kachel sagt ${tileSaysEnded ? 'vorbei' : 'kommt'}, Karte ${cardShowsIt ? 'zeigt ihn' : 'zeigt ihn nicht'} (${status})`);
@@ -902,7 +903,7 @@ test('Familienkarte: ein geteilter Termin steht einmal da, nicht in jeder Zeile'
       ev(1, 'Zahnarzt - Familie', '2026-09-26T10:00', '2026-09-26T11:30', [ALEX, LEO, LINDA]),
       ev(2, 'Training', '2026-09-26T17:00', '2026-09-26T18:30', [LEO]),
     ];
-    const html = __test.renderFamilyWidget([ALEX, LEO, LINDA], { upcomingEvents: events });
+    const html = markupOf(__test.renderFamilyWidget([ALEX, LEO, LINDA], { upcomingEvents: events }));
     const count = (html.match(/Zahnarzt - Familie/g) || []).length;
     assert.equal(count, 1, `der Familientermin stand ${count}-mal da`);
     assert.match(html, /dashboard\.familyEveryone/, 'die Sammelzeile nennt, wen er betrifft');
@@ -915,7 +916,7 @@ test('Familienkarte: ein geteilter Termin steht einmal da, nicht in jeder Zeile'
 test('Familienkarte: ein geteilter Termin nur fuer zwei nennt die beiden', () => {
   at(CRITIQUE_NOW, 'Europe/Berlin', () => {
     const events = [ev(1, 'Elternabend', '2026-09-26T18:30', '2026-09-26T20:00', [ALEX, LINDA])];
-    const html = __test.renderFamilyWidget([ALEX, LEO, LINDA], { upcomingEvents: events });
+    const html = markupOf(__test.renderFamilyWidget([ALEX, LEO, LINDA], { upcomingEvents: events }));
     assert.equal((html.match(/Elternabend/g) || []).length, 1);
     assert.ok(!/familyEveryone/.test(html), 'Leo ist nicht dabei - "Alle" waere falsch');
     assert.match(html, /Alex/);
@@ -926,7 +927,7 @@ test('Familienkarte: ein geteilter Termin nur fuer zwei nennt die beiden', () =>
 test('Familienkarte: wer heute nur einen gemeinsamen Termin hat, ist nicht "frei"', () => {
   at('2026-09-23T08:00:00Z', 'Europe/Berlin', () => {
     const events = [ev(1, 'Brunch', '2026-09-23T11:00', '2026-09-23T13:00', [ALEX, LEO])];
-    const html = __test.renderFamilyWidget([ALEX, LEO, LINDA], { upcomingEvents: events });
+    const html = markupOf(__test.renderFamilyWidget([ALEX, LEO, LINDA], { upcomingEvents: events }));
     assert.equal((html.match(/Brunch/g) || []).length, 1);
     assert.equal(rowStatus(html, 'Alex'), 'dashboard.familyOnlyShared');
     assert.equal(rowStatus(html, 'Linda'), 'dashboard.todayFree');
@@ -936,7 +937,7 @@ test('Familienkarte: wer heute nur einen gemeinsamen Termin hat, ist nicht "frei
 test('Raster-Hinweis: der Knopf sagt, was er tut - die Groesse uebernehmen, nicht "Hinzufuegen"', () => {
   // `common.apply` heisst ausserhalb von de "Add"/"Ajouter"/"Añadir" (Rezepte, Einkauf, Aufgaben);
   // der Knopf aendert aber die Groesse einer vorhandenen Kachel.
-  const html = __test.renderGridHint({ id: 'budget', size: 'wide' });
+  const html = markupOf(__test.renderGridHint({ id: 'budget', size: 'wide' }));
   const label = html.match(/data-grid-hint-apply[^>]*>([^<]*)</)?.[1];
   assert.ok(label, 'Reichweite: der Knopf wird gerendert');
   assert.equal(label, 'dashboard.gridHoleApply');
@@ -1108,7 +1109,7 @@ test('Anpassen-Modus: das Raster traegt eine Kante, keine Toenung ueber allen Ka
   // eine Liste ohne Kante (R14), dazwischen die Kante als Rahmen, ab 768px
   // (U1 b / DW-P2-9) als outline OHNE Polster - ein Polster machte die
   // Spalten im Anpassen-Modus schmaler als danach.
-  const html = await withSheet(() => __test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true }));
+  const html = await withSheet(() => markupOf(__test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true })));
   const grid = elementOf(html, '.dashboard__grid--editing');
   const at = (/** @type {number} */ viewport, /** @type {string} */ prop) => sheet('dashboard.css').value(grid, prop, { env: { viewport } });
   assert.equal(at(700, 'border-style'), 'dashed', 'mittelbreit: die Kante ist gestrichelt');
@@ -1217,11 +1218,11 @@ test('#1455: formatDueDate verbindet jeden beschrifteten Zweig mit "-"', () => {
 });
 
 test('#1455: leerer Mahlzeiten-Slot und Sparquote ohne Einnahmen zeigen "-"', () => {
-  const meals = __test.renderTodayMeals([], ['breakfast']);
+  const meals = markupOf(__test.renderTodayMeals([], ['breakfast']));
   const empty = /meal-slot__title--empty">([^<]*)</.exec(meals)?.[1];
   assert.equal(empty, '-', `leerer Slot: ${empty}`);
 
-  const budget = __test.renderBudgetWidget({ income: 0, expenses: 120, balance: -120, entryCount: 3 }, 'EUR');
+  const budget = markupOf(__test.renderBudgetWidget({ income: 0, expenses: 120, balance: -120, entryCount: 3 }, 'EUR'));
   assert.doesNotMatch(budget, TYPO_DASH, 'die Budget-Kachel traegt keinen Halbgeviert');
   assert.match(budget, /<strong>-<\/strong>/, 'die Sparquote ohne Einnahmen ist ein einfacher Bindestrich');
 });
@@ -1239,12 +1240,12 @@ const metaOf = (html, cls) => [...html.matchAll(new RegExp(`class="(?:list-row__
 test('#1454: die Geburtstagszeile sagt Wochentag, Tag+Monat oder Datum mit Jahr', () => {
   at(CRITIQUE_NOW, 'Europe/Berlin', () => {
     globalThis.__locale = 'de';
-    const html = renderUpcomingBirthdays([
+    const html = markupOf(renderUpcomingBirthdays([
       { name: 'Heute', days_until: 0, next_date: '2026-09-23', kind: 'birthday' },
       { name: 'Samstag', days_until: 3, next_date: '2026-09-26', kind: 'birthday' },
       { name: 'Oktober', days_until: 22, next_date: '2026-10-15', kind: 'birthday' },
       { name: 'Januar', days_until: 104, next_date: '2027-01-05', kind: 'birthday' },
-    ], '1x2', 4);
+    ], '1x2', 4));
     assert.deepEqual(metaOf(html, 'birthday-widget-item__meta'), [
       'common.today',
       // R23 (D11): der Abstand wie im Geburtstagsmodul ("in 3 Tagen", jenseits
@@ -1261,11 +1262,11 @@ test('#1454: ueber den Tag der Geburtstagszeile entscheidet die Haushaltszone', 
   // Derselbe Zeitpunkt: in Berlin noch der 23. (sieben Tage bis zum 30.), auf
   // Kiritimati schon der 24. (sechs Tage - der Wochentag).
   at(CRITIQUE_NOW, 'Europe/Berlin', () => {
-    assert.match(metaOf(renderUpcomingBirthdays(row, '1x1', 1), 'birthday-widget-item__meta')[0], /^DM:2026-09-30 · /);
+    assert.match(metaOf(markupOf(renderUpcomingBirthdays(row, '1x1', 1)), 'birthday-widget-item__meta')[0], /^DM:2026-09-30 · /);
   });
   at(CRITIQUE_NOW, 'Pacific/Kiritimati', () => {
     globalThis.__locale = 'de';
-    assert.equal(metaOf(renderUpcomingBirthdays(row, '1x1', 1), 'birthday-widget-item__meta')[0].split(' · ')[0], wd('2026-09-30'));
+    assert.equal(metaOf(markupOf(renderUpcomingBirthdays(row, '1x1', 1)), 'birthday-widget-item__meta')[0].split(' · ')[0], wd('2026-09-30'));
   });
 });
 
@@ -1274,11 +1275,11 @@ test('#1454: Countdown-Zeilen folgen derselben Stufung und sagen „Heute" nicht
   global.window = /** @type {Window & typeof globalThis} */ ({ yuvomi: /** @type {YuvomiApi} */ (/** @type {Partial<YuvomiApi>} */ ({ isModuleDisabled: () => false })) });
   try { at(CRITIQUE_NOW, 'Europe/Berlin', () => {
     globalThis.__locale = 'de';
-    const html = __test.renderCountdowns([
+    const html = markupOf(__test.renderCountdowns([
       { id: 1, source: 'task', title: 'Heute', date: '2026-09-23', days_until: 0 },
       { id: 2, source: 'event', title: 'Samstag', date: '2026-09-26', days_until: 3 },
       { id: 3, source: 'event', title: 'Oktober', date: '2026-10-15', days_until: 22 },
-    ], '1x2', 3);
+    ], '1x2', 3));
     assert.deepEqual(metaOf(html, 'countdown-item__meta'), [wd('2026-09-26'), 'DM:2026-10-15'],
       'der Countdown von heute traegt keine zweite „Heute"-Zeile neben dem Zaehler');
   }); } finally {
@@ -1297,13 +1298,13 @@ test('#1705: die Zeile eines Dokuments nennt die Person, trifft das Dokument und
       { id: 8, source: 'document', title: 'Heute', date: '2026-09-23', days_until: 0, icon: 'file-text', person_name: 'Mira' },
       { id: 9, source: 'document', title: 'Ohne Person', date: '2026-10-16', days_until: 23, icon: 'file-text', person_name: null },
     ];
-    const html = __test.renderCountdowns(rows, '1x2', 3);
+    const html = markupOf(__test.renderCountdowns(rows, '1x2', 3));
     assert.deepEqual(metaOf(html, 'countdown-item__meta'), ['DM:2026-10-15 · John', 'Mira', 'DM:2026-10-16']);
     assert.match(html, /data-route="\/documents\?open=7"/);
     assert.match(html, /--countdown-accent:var\(--module-documents,/);
     assert.doesNotMatch(html, /--module-calendar/, 'ein Dokument traegt nicht den Ton des Kalenders');
     off.add('documents');
-    assert.equal(__test.renderCountdowns(rows, '1x2', 3), '', 'ein umgeschaltetes Modul fliegt auch ohne neuen Ladevorgang heraus');
+    assert.equal(markupOf(__test.renderCountdowns(rows, '1x2', 3)), '', 'ein umgeschaltetes Modul fliegt auch ohne neuen Ladevorgang heraus');
   }); } finally {
     global.window = prevWindow;
   }
@@ -1322,7 +1323,7 @@ test('#1454: der letzte Besuch liest rueckwaerts, ohne Jahr', () => {
       assert.equal(note('2026-09-22T07:00:00.000Z'), 'dashboard.housekeepingLastVisit{"date":"common.yesterday"}');
       // Seit R23 S11 ueber dateText: der Tag der Haushaltszone, dann ohne Jahr.
       assert.equal(note('2026-09-10T07:00:00.000Z'), 'dashboard.housekeepingLastVisit{"date":"DM:2026-09-10"}');
-      const widget = __test.renderHousekeepingWidget(hk('2026-09-22T07:00:00.000Z'), 'EUR');
+      const widget = markupOf(__test.renderHousekeepingWidget(hk('2026-09-22T07:00:00.000Z'), 'EUR'));
       assert.match(widget, /dashboard\.housekeepingLastVisit\{"date":"common\.yesterday"\}/,
         'Kachel und Widget sagen dasselbe');
     });
@@ -1335,7 +1336,7 @@ test('#1454: der naechste Zyklusbeginn sagt den Wochentag', () => {
   at(CRITIQUE_NOW, 'Europe/Berlin', () => {
     globalThis.__locale = 'de';
     // Letzter Beginn 29.08., 28 Tage Zyklus: naechster am 26.09., in drei Tagen.
-    const html = __test.renderCycleWidget({ periods: [{ start_date: '2026-08-29', end_date: '2026-09-02' }], settings: {} });
+    const html = markupOf(__test.renderCycleWidget({ periods: [{ start_date: '2026-08-29', end_date: '2026-09-02' }], settings: {} }));
     const date = metaOf(html, 'cycle-widget__date')[0];
     assert.ok(date, 'Reichweite: das Datum steht in der Kachel');
     assert.equal(date, wd('2026-09-26'), `Wochentag statt Datum mit Jahr, bekam ${date}`);
@@ -1417,11 +1418,11 @@ test('#1452: ob der Check-in von heute ist, entscheidet die Haushaltszone', () =
 const routesOf = (html) => [...html.matchAll(/data-route="([^"]*)"/g)].map((m) => m[1]);
 
 test('#1607: jeder Weg aus der Budget-Kachel nennt den Reiter der Monatsuebersicht', () => {
-  const leer = routesOf(__test.renderBudgetWidget({ entryCount: 0 }, 'EUR'));
+  const leer = routesOf(markupOf(__test.renderBudgetWidget({ entryCount: 0 }, 'EUR')));
   assert.equal(leer.length, 2, `Reichweite: Kopf-Link und „Eintrag hinzufuegen", bekam ${leer}`);
   assert.deepEqual([...new Set(leer)], ['/budget?tab=budget']);
 
-  const gefuellt = routesOf(__test.renderBudgetWidget({ income: 100, expenses: 40, balance: 60, entryCount: 2 }, 'EUR'));
+  const gefuellt = routesOf(markupOf(__test.renderBudgetWidget({ income: 100, expenses: 40, balance: 60, entryCount: 2 }, 'EUR')));
   assert.ok(gefuellt.length >= 1, 'Reichweite: der Kopf-Link');
   assert.deepEqual([...new Set(gefuellt)], ['/budget?tab=budget']);
 });
@@ -1444,7 +1445,7 @@ test('#1607 + R21: der Monatssaldo steht nur im Budget-Widget, und dessen Kopf n
   }
   // Der Kopf des Budget-Widgets, so wie das Raster es zeichnet (leer und gefuellt).
   for (const budget of [{ entryCount: 0 }, { income: 100, expenses: 40, balance: 60, entryCount: 2 }]) {
-    const html = await withSheet(() => __test.renderDashboardLayout([{ id: 'budget', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({ budget }), null, 'EUR'));
+    const html = await withSheet(() => markupOf(__test.renderDashboardLayout([{ id: 'budget', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({ budget }), null, 'EUR')));
     assert.deepEqual(rowRoutesOf(html, 'widget__link'), ['/budget?tab=budget'], `der Widget-Kopf fuehrt in den Monatsreiter (${budget.entryCount} Eintraege)`);
   }
 });
@@ -1519,10 +1520,10 @@ test('R18: die umgestellten Inhaltsklassen der Uebersicht stehen auf der Lese-Le
   for (const [name, size] of Object.entries(LADDER)) assert.equal(px(token(name)), size, `${name} ist ${size}px (${token(name)})`);
   const steps = new Set(Object.values(LADDER));
   // Die Elemente aus den echten Kacheln.
-  const budget = renderBudgetWidget({ income: 100, expenses: 40, balance: 60, entryCount: 2 }, 'EUR');
-  const weather = __test.renderWeatherWidget(/** @type {WeatherData} */ (/** @type {unknown} */ ({
+  const budget = markupOf(renderBudgetWidget({ income: 100, expenses: 40, balance: 60, entryCount: 2 }, 'EUR'));
+  const weather = markupOf(__test.renderWeatherWidget(/** @type {WeatherData} */ (/** @type {unknown} */ ({
     city: 'Berlin', current: { temp: 18, desc: 'Sonnig', icon: '01d' }, today: { temp_max: 21, temp_min: 9 }, forecast: [], units: 'metric',
-  })), '2x1');
+  })), '2x1'));
   const expected = [
     [weather, '.weather-widget__range', '--type-caption'],
     [weather, '.weather-widget__desc', '--type-caption'],
@@ -1636,7 +1637,7 @@ test('Anpassen am Telefon: eine Kapsel fuer Hoch/Runter, keine Ringe je Knopf (R
   // An der Leiste, die der Anpassen-Modus zeichnet, am Telefon (390px,
   // Finger) gegen den Desktop (1280px, Zeiger): erst dort, wo die Liste
   // steht, fallen die Ringe und die Kapsel entsteht.
-  const html = await withSheet(() => __test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true }));
+  const html = await withSheet(() => markupOf(__test.renderDashboardLayout([{ id: 'notes', visible: true, order: 0, size: '1x1' }], /** @type {any} */ ({}), null, 'EUR', { editing: true })));
   const phone = { viewport: 390, media: { pointer: 'coarse' } };
   const desktop = { viewport: 1280, media: { pointer: 'fine' } };
   const at = (/** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env) => sheet('dashboard.css').value(elementOf(html, selector), prop, { env });
@@ -1689,21 +1690,21 @@ test('die Uebersicht polstert am Desktop mit --page-inline-pad und kennt kein ei
  * Icon-Knoepfe. Jetzt: eine Avatar-Reihe mit Zaehler, die Wetterzeile im
  * Masthead auch neben der Karte, der Wand-Modus im Anpassen-Menue. */
 test('R19 mobil: die Familie ist eine Avatar-Reihe mit Zaehler, Name und Satz bleiben im Baum', () => {
-  const html = __test.renderFamilyWidget([ALEX, LEO, LINDA], { memberTodayTasks: [{ user_id: 1, open_count: 2 }] });
+  const html = markupOf(__test.renderFamilyWidget([ALEX, LEO, LINDA], { memberTodayTasks: [{ user_id: 1, open_count: 2 }] }));
   // DIE MARKE NENNT IHRE EINHEIT (Critique R21, clarify): eine nackte "1" am
   // Gesicht las sich wie eine Benachrichtigung - eins wovon? Vor der Zahl
   // steht das Zeichen der Aufgaben (MODULE_ICON.tasks), dasselbe wie in der
   // Leiste; die Zahl allein sagte nichts.
-  assert.match(html, /<span class="list-row__lead family-member__face">[\s\S]*?class="family-widget-avatar"[\s\S]*?<span class="family-member__count" aria-hidden="true"><i data-lucide="check-square" class="family-member__count-icon"><\/i>2<\/span>/,
+  assert.match(html, /<span class="list-row__lead family-member__face">[\s\S]*?class="family-widget-avatar"[\s\S]*?<span class="family-member__count" aria-hidden="true"><i class="family-member__count-icon" data-lucide="check-square"><\/i>2<\/span>/,
     'die Zahl offener Aufgaben steht als Marke am Gesicht, mit dem Aufgaben-Zeichen als Einheit');
   assert.equal((html.match(/family-member__count"/g) || []).length, 1, 'nur wer offene Aufgaben hat, traegt eine Marke');
   assert.match(html, /<span class="family-member__short" aria-hidden="true">Alex<\/span>/, 'der Vorname unter dem Gesicht');
   assert.match(html, /<span class="list-row__name family-member__name">Alex<\/span>/, 'der volle Name bleibt der Name fuer Screenreader');
   // Was das Stylesheet an diesen Elementen daraus macht, bei 390px gerechnet.
-  const shared = at(CRITIQUE_NOW, 'Europe/Berlin', () => __test.renderFamilyWidget([ALEX, LEO, LINDA], {
+  const shared = at(CRITIQUE_NOW, 'Europe/Berlin', () => markupOf(__test.renderFamilyWidget([ALEX, LEO, LINDA], {
     memberTodayTasks: [{ user_id: 1, open_count: 2 }],
     upcomingEvents: [ev(1, 'Elternabend', '2026-09-26T18:30', '2026-09-26T20:00', [ALEX, LINDA])],
-  }));
+  })));
   const phone = { viewport: 390 };
   const css = (/** @type {string} */ markup, /** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env = phone) => sheet('dashboard.css').value(elementOf(markup, selector), prop, { env });
   assert.equal(css(html, '.family-member__count-icon', 'inline-size'), token('--icon-sm'), 'das Zeichen hat die Groesse eines Inline-Markers');
@@ -1725,10 +1726,10 @@ test('R21 S7 mobil: ab sechs Gesichtern liegt keine Marke auf dem Nachbarn, der 
   // deshalb ihr eigener Container, und in einer engen Zelle (52px) haengt die
   // Marke innen an der Kante statt darueber hinaus; in einer weiten (80px)
   // bleibt sie, wo sie war.
-  const html = at(CRITIQUE_NOW, 'Europe/Berlin', () => __test.renderFamilyWidget([ALEX, LEO, LINDA], {
+  const html = at(CRITIQUE_NOW, 'Europe/Berlin', () => markupOf(__test.renderFamilyWidget([ALEX, LEO, LINDA], {
     memberTodayTasks: [{ user_id: 1, open_count: 2 }],
     upcomingEvents: [ev(1, 'Elternabend', '2026-09-26T18:30', '2026-09-26T20:00', [ALEX, LINDA])],
-  }));
+  })));
   const css = (/** @type {string} */ selector, /** @type {string} */ prop, /** @type {CssEnv} */ env = { viewport: 390 }) => sheet('dashboard.css').value(elementOf(html, selector), prop, { env });
   const person = '.family-member:not(.family-member--shared)';
   assert.equal(css(person, 'container-name'), 'family-member', 'jede Person ist ihr eigener Container namens family-member');
@@ -1783,7 +1784,7 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
   // Bis R24 blendete ab 768px eine Regel die Zeile aus, sobald die Karte stand -
   // am Desktop lag das Jetzt dann nur unter der Falz (Critique G1-Uebersicht-P3-5).
   // An der Zeile, die der Kopf neben der Karte zeichnet, je Breite gerechnet.
-  const head = await withSheet(() => __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, weather, { weatherCard: true }));
+  const head = await withSheet(() => markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, weather, { weatherCard: true })));
   const line = elementOf(head, '.dashboard-overview__weather.dashboard-overview__weather--card');
   for (const viewport of [390, 700, 768, 1024, 1440]) {
     assert.notEqual(sheet('dashboard.css').value(line, 'display', { env: { viewport } }), 'none', `${viewport}px: die Wetterzeile neben der Karte ist ausgeblendet`);
@@ -1791,11 +1792,11 @@ test('R24 E7: die Wetterzeile steht im Masthead auch neben der Karte, in jeder B
 });
 
 test('R19 mobil: der Wand-Modus steht im Anpassen-Menue, je Breite ein Weg', async () => {
-  const head = __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, null, {});
+  const head = markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Linda' }), false, null, {}));
   assert.match(head, /class="btn btn--secondary btn--icon dashboard-icon-btn dashboard-tools-btn popover-menu__trigger"/);
   assert.match(head, /data-action="dashboard-customize"[\s\S]*data-action="dashboard-wall"/, 'Anpassen und Wand-Modus als Eintraege');
   assert.match(head, /id="dashboard-wall-enter"/, 'der Wand-Knopf bleibt im Baum - die Eintraege klicken ihn');
-  const display = __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Wand', access_scope: 'display' }), false, null, {});
+  const display = markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Wand', access_scope: 'display' }), false, null, {}));
   assert.doesNotMatch(display, /dashboard-tools-btn/, 'ein Display hat kein Anpassen und damit kein Menue');
   // Je Breite ein Weg, an den gezeichneten Knoepfen gerechnet: breit die zwei
   // Knoepfe, schmal das Menue statt ihrer. `:has(> .dashboard-tools-btn)`

@@ -16,6 +16,7 @@ import { addLocalDays, toLocalDateKey } from '../public/shared/date.js';
 import { eachRule } from './css-rules.js';
 import { elementOf, px, select, sheet, token } from './css-cascade.js';
 import { element, gestureSession, gestureStyle, overviewMarkup, overviewSession, withGlobals, withStage } from './overview-harness/index.js';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 const DASH = sheet('dashboard.css'); // die Kaskade der Uebersicht; die breite Buehne der Sitzungsfaelle (drei Spalten im Raster):
 const OVERVIEW_STAGE = { width: 1440, computed: () => ({ display: 'flex', gridTemplateColumns: '300px 300px 300px' }) };
 
@@ -178,13 +179,13 @@ test('Der Speed-Dial bietet nur an, was der Betrachter anlegen darf (#1208)', as
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 
   setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {} });
-  const voll = __test.renderFab();
+  const voll = markupOf(__test.renderFab());
   assert(voll.includes('data-route="/tasks"'), 'ohne Einschraenkung stehen alle vier da');
   assert(voll.includes('data-route="/notes"'));
 
   // Ein eingeschraenktes Mitglied: Notizen weg, der Rest bleibt.
   setPermissions({ admin: false, modules: { notes: 'none' }, widgets: {}, capabilities: {} });
-  const teilweise = __test.renderFab();
+  const teilweise = markupOf(__test.renderFab());
   assert(!teilweise.includes('data-route="/notes"'), 'ein gesperrtes Modul wird nicht angeboten');
   assert(teilweise.includes('data-route="/tasks"'), 'die uebrigen bleiben');
 
@@ -196,7 +197,7 @@ test('Der Speed-Dial bietet nur an, was der Betrachter anlegen darf (#1208)', as
     modules: { tasks: 'read', calendar: 'read', shopping: 'none', notes: 'none' },
     widgets: {}, capabilities: {},
   });
-  assert(__test.renderFab() === '', 'nur Lesezugriff heisst kein Anlege-Knopf');
+  assert(markupOf(__test.renderFab()) === '', 'nur Lesezugriff heisst kein Anlege-Knopf');
 
   clearPermissions();
 });
@@ -720,16 +721,16 @@ test('Cockpit-Coda nennt die morgen fällige Aufgabe statt falscher Entwarnung',
   global.window = { yuvomi: null };
   try {
     // Programm hat eine Heute-Zeile UND morgen ist etwas fällig → Coda-Variante.
-    const withTomorrow = __test.renderTodayCockpit(/** @type {OverviewData} */ ({
+    const withTomorrow = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({
       upcomingEvents: [{ id: 1, title: 'Heute Abend', start_datetime: `${todayStr}T20:00:00` }],
       urgentTasks: [{ id: 5, title: 'Zettel abgeben', due_date: tomorrowStr, status: 'open' }],
     // Feste Uhr (#1449): nach 20 Uhr waere der Termin vorbei und die Zeile weg.
-    }), [], false, { now: todayAt(9) });
+    }), [], false, { now: todayAt(9) }));
     nodeAssert.match(withTomorrow, /todayNothingElseTomorrow/, 'Coda warnt vor der Morgen-Frist');
     // Leerer Tag, nur die Morgen-Aufgabe → Zustandszeile trägt sie als Ausblick.
-    const stateRow = __test.renderTodayCockpit(/** @type {OverviewData} */ ({
+    const stateRow = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({
       urgentTasks: [{ id: 5, title: 'Zettel abgeben', due_date: tomorrowStr, status: 'open' }],
-    }), []);
+    }), []));
     nodeAssert.match(stateRow, /todayFree/, 'leerer Tag zeigt die Zustandszeile');
     nodeAssert.match(stateRow, /todayNextUp/, 'der Ausblick nennt die Morgen-Aufgabe');
   } finally {
@@ -743,19 +744,19 @@ test('"Heute frei"/"Fuer heute alles erledigt" entfaellt neben einer sichtbaren 
   global.window = { yuvomi: null };
   try {
     // Ohne Schedule-Kachel (Vorgabe): der leere Tag darf "Heute frei" sagen.
-    const withoutWidget = __test.renderTodayCockpit({}, []);
+    const withoutWidget = markupOf(__test.renderTodayCockpit({}, []));
     nodeAssert.match(withoutWidget, /todayFree/, 'ohne sichtbare Schichtplan-Kachel bleibt die alte Zustandszeile');
     // Mit sichtbarer Schedule-Kachel: dieselbe leere Aufgaben/Termin-Lage darf
     // NICHT mehr "Heute frei" behaupten - die Kachel daneben koennte etwas
     // ganz anderes zeigen (der urspruengliche Befund: eine echte Schicht).
-    const withWidget = __test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]);
+    const withWidget = markupOf(__test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]));
     nodeAssert.ok(!/todayFree/.test(withWidget), 'eine sichtbare Schichtplan-Kachel darf nicht neben "Heute frei" widersprochen werden');
     // Dieselbe Regel fuer die "alles erledigt"-Variante (erledigte Aufgaben,
     // sonst nichts): auch sie ist neben der Kachel eine unvollstaendige Story.
-    const allDoneWithWidget = __test.renderTodayCockpit(
+    const allDoneWithWidget = markupOf(__test.renderTodayCockpit(
       /** @type {OverviewData} */ ({ urgentTasks: [{ id: 1, title: 'x', due_date: toLocalDateKey(new Date()), status: 'done' }] }),
       [{ id: 'schedule', visible: true }],
-    );
+    ));
     nodeAssert.ok(!/todayAllDone/.test(allDoneWithWidget), '"alles erledigt" entfaellt ebenso neben einer sichtbaren Schichtplan-Kachel');
   } finally {
     global.window = prevWindow;
@@ -780,12 +781,12 @@ test('R24: ein neuer Haushalt sagt "Noch nichts geplant" statt "Heute frei"', as
   });
   global.window = { yuvomi: null };
   try {
-    fresh = __test.renderTodayCockpit({}, []);
-    withOutlook = __test.renderTodayCockpit(/** @type {OverviewData} */ ({ urgentTasks: [{ id: 5, title: 'Zettel abgeben', due_date: tomorrowStr, status: 'open' }] }), []);
+    fresh = markupOf(__test.renderTodayCockpit({}, []));
+    withOutlook = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({ urgentTasks: [{ id: 5, title: 'Zettel abgeben', due_date: tomorrowStr, status: 'open' }] }), []));
     store.set('yuvomi-first-steps', JSON.stringify({ active: false, dismissed: true, done: {} }));
-    dismissed = __test.renderTodayCockpit({}, []);
+    dismissed = markupOf(__test.renderTodayCockpit({}, []));
     store.clear();
-    noCard = __test.renderTodayCockpit({}, []);
+    noCard = markupOf(__test.renderTodayCockpit({}, []));
   } finally {
     if (prevLs) Object.defineProperty(globalThis, 'localStorage', prevLs);
     else delete globalThis.localStorage;
@@ -814,13 +815,13 @@ test('a disabled Schedule module cannot suppress "Heute frei" via a stale widget
     // Modul aktiv + Kachel sichtbar (Ausgangslage von S-18 oben): weiterhin
     // unterdrueckt.
     global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: () => false } }));
-    const enabledWithWidget = __test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]);
+    const enabledWithWidget = markupOf(__test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]));
     nodeAssert.ok(!/todayFree/.test(enabledWithWidget), 'bei aktivem Modul mit sichtbarer Kachel bleibt die Unterdrueckung');
 
     // Modul deaktiviert, Layout traegt aber noch die alte `visible: true`-Zeile:
     // die Kachel zeigt nichts mehr, "Heute frei" darf wieder erscheinen.
     global.window = /** @type {Window & typeof globalThis} */ (/** @type {unknown} */ ({ yuvomi: { isModuleDisabled: (m) => m === 'schedule' } }));
-    const disabledWithStaleWidget = __test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]);
+    const disabledWithStaleWidget = markupOf(__test.renderTodayCockpit({}, [{ id: 'schedule', visible: true }]));
     nodeAssert.match(disabledWithStaleWidget, /todayFree/, 'ein abgeschaltetes Modul darf "Heute frei" nicht ueber eine stehengebliebene Layout-Zeile unterdruecken');
   } finally {
     global.window = prevWindow;
@@ -931,14 +932,14 @@ test('Freigaben: die Zahl steht an genau einer Stelle - Widget > Heute-Blatt > K
   await withSheetEnv({ perms: { admin: true } }, (__test) => {
     const sheet = __test.buildTodayCockpitModel(data, metricsOnly, { now: todayAt(9) });
     nodeAssert.ok(sheetKinds(sheet).includes('approval'), 'ohne Belohnungen-Widget traegt das Blatt die Freigabe');
-    const withSheet = __test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false });
+    const withSheet = markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false }));
     nodeAssert.ok(!pendingTile(withSheet), 'neben dem Blatt nennt die Kennzahlkachel die Freigaben nicht noch einmal');
-    const withoutSheet = __test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true });
+    const withoutSheet = markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true }));
     nodeAssert.ok(pendingTile(withoutSheet), 'ist das Blatt ausgeblendet, traegt die Kachel die Zahl');
     const withWidget = [...metricsOnly, { id: 'rewards', visible: true, size: '1x2' }];
     const sheetBesideWidget = __test.buildTodayCockpitModel(data, withWidget, { now: todayAt(9) });
     nodeAssert.ok(!sheetKinds(sheetBesideWidget).includes('approval'), 'neben dem Widget schweigt das Blatt');
-    const layout = __test.renderDashboardLayout(withWidget, data, null, 'EUR', { glanceHidden: false });
+    const layout = markupOf(__test.renderDashboardLayout(withWidget, data, null, 'EUR', { glanceHidden: false }));
     nodeAssert.ok(!pendingTile(layout.replace(/<div class="widget widget--rewards[^]*$/, '')),
       'neben dem Widget schweigt die Kachel');
   });
@@ -959,12 +960,12 @@ test('Dosen: die Zahl offener Dosen steht nicht in Blatt UND Kennzahlkachel', as
   await withSheetEnv({ perms: { admin: true } }, (__test) => {
     nodeAssert.ok(sheetKinds(__test.buildTodayCockpitModel(data, metricsOnly, { now: todayAt(7) })).includes('dose'),
       'Vorbedingung: das Blatt nennt die Dosen');
-    nodeAssert.ok(!healthTile(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false })),
+    nodeAssert.ok(!healthTile(markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: false }))),
       'neben dem Blatt keine zweite Dosen-Zahl');
-    nodeAssert.ok(healthTile(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true })),
+    nodeAssert.ok(healthTile(markupOf(__test.renderDashboardLayout(metricsOnly, data, null, 'EUR', { glanceHidden: true }))),
       'ohne Blatt traegt die Kachel sie');
     const refill = { ...data, health: { ...data.health, lowStockCount: 1 } };
-    nodeAssert.match(__test.renderDashboardLayout(metricsOnly, refill, null, 'EUR', { glanceHidden: false }), /healthRefill/,
+    nodeAssert.match(markupOf(__test.renderDashboardLayout(metricsOnly, refill, null, 'EUR', { glanceHidden: false })), /healthRefill/,
       'eine Nachbestellung sagt das Blatt nicht - die Kachel bleibt');
   });
 });
@@ -1123,13 +1124,13 @@ test('Heute-Blatt: unter dem Deckel bleibt, was offen ist', () => withSheetEnv({
 
 test('Wand: dieselben Quellen, dieselbe Coda-Regel wie das Cockpit', () => withSheetEnv({}, (__test) => {
   const data = { upcomingEvents: [eveningEvent()], health: openDoses(), users: [] };
-  const html = __test.renderWallSurface(data, null, { now: todayAt(9) });
+  const html = markupOf(__test.renderWallSurface(data, null, { now: todayAt(9) }));
   nodeAssert.match(html, /wall-row--health/, 'die Dosis steht auch an der Wand');
   nodeAssert.ok(!/todayNothingElse/.test(html), 'und die Wand gibt keine falsche Entwarnung');
-  const done = __test.renderWallSurface(
+  const done = markupOf(__test.renderWallSurface(
     { upcomingEvents: [eveningEvent()], health: { ...openDoses(), dosesTaken: 2, nextDose: null }, users: [] },
     null, { now: todayAt(9) },
-  );
+  ));
   nodeAssert.match(done, /todayNothingElse/, 'alles genommen: die Wand schliesst mit der Coda');
 }));
 
@@ -1159,7 +1160,7 @@ test('Termin-Kachel: beendete Termine treten zurueck, das Limit zaehlt nur Komme
     id: 10 + i, title: `Vorbei ${i}`,
     start_datetime: `${today}T0${i + 1}:00:00`, end_datetime: `${today}T0${i + 1}:30:00`,
   }));
-  const html = __test.renderUpcomingEvents([...ended, eveningEvent()], { now: todayAt(19, 28) });
+  const html = markupOf(__test.renderUpcomingEvents([...ended, eveningEvent()], { now: todayAt(19, 28) }));
   nodeAssert.match(html, /Elternabend/, 'der kommende Abendtermin steht in der Kachel');
   const endedRows = html.match(/event-item--ended/g) ?? [];
   nodeAssert.equal(endedRows.length, 2, 'die zwei juengsten beendeten stehen zurueckgetreten darueber');
@@ -1173,7 +1174,7 @@ test('Notiz-Widget: nur der Auszug landet im DOM, nie der Volltext (Paket 3)', a
   // line-clamp kürzt rein visuell - Screenreader lasen die komplette Notiz vor.
   const secret = 'GEHEIMES-WLAN-PASSWORT-AM-ENDE';
   const long = `${'Wort '.repeat(60)}${secret}`;
-  const html = /** @type {(notes: Note[]) => string} */ (__test.renderPinnedNotes)(/** @type {Note[]} */ (/** @type {unknown} */ ([{ title: 'WLAN', content: long, color: '#FFEB3B', pinned: 1 }])));
+  const html = markupOf(/** @type {(notes: Note[]) => unknown} */ (__test.renderPinnedNotes)(/** @type {Note[]} */ (/** @type {unknown} */ ([{ title: 'WLAN', content: long, color: '#FFEB3B', pinned: 1 }]))));
   nodeAssert.ok(!html.includes(secret), 'der Volltext (inkl. Ende) steht nicht im DOM');
   nodeAssert.match(html, /…/, 'der Auszug endet mit einer Ellipse');
 });
@@ -1189,18 +1190,18 @@ test('Notiz-Widget: die Zeilenzahl kommt aus der Kachelgroesse, nicht aus einer 
 
   // Die Standardgroesse der Kachel ist 1x2, also hoch: dort passen fuenf.
   // Genau hier stand der Fehler - die Kachel hatte den Platz und bekam drei.
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '1x2')), 5,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '1x2'))), 5,
     'die hohe Kachel zeigt nicht alle fuenf');
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '2x2')), 5,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '2x2'))), 5,
     'die grosse Kachel zeigt nicht alle fuenf');
   // Gegenprobe: die flache Kachel deckelt weiterhin, sonst quillt sie ueber.
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '1x1')), 3,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '1x1'))), 3,
     'die flache Kachel deckelt nicht mehr');
-  nodeAssert.equal(zeilen(__test.renderPinnedNotes(notes, '2x1')), 3,
+  nodeAssert.equal(zeilen(markupOf(__test.renderPinnedNotes(notes, '2x1'))), 3,
     'die breite flache Kachel deckelt nicht mehr');
   // Ohne Groesse (aeltere Aufrufer, __test-Tor) bleibt es beim flachen Wert -
   // die Kachel darf nicht ins Unbegrenzte kippen, nur weil niemand fragt.
-  nodeAssert.equal(zeilen(/** @type {(notes: Note[]) => string} */ (__test.renderPinnedNotes)(notes)), 3,
+  nodeAssert.equal(zeilen(markupOf(/** @type {(notes: Note[]) => unknown} */ (__test.renderPinnedNotes)(notes))), 3,
     'ohne Groesse wird nicht gedeckelt');
 });
 
@@ -1210,9 +1211,9 @@ test('Tagesprogramm: Aufgaben-Zeile trägt den Quick-Action-Anker (Paket 2)', as
   const prevWindow = global.window;
   global.window = { yuvomi: null };
   try {
-    const html = __test.renderTodayCockpit(/** @type {OverviewData} */ ({
+    const html = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({
       urgentTasks: [{ id: 7, title: 'Zettel abgeben', due_date: todayStr, status: 'open' }],
-    }), []);
+    }), []));
     nodeAssert.match(html, /data-object-kind="task"/, 'Zeile deklariert ihre Objektart');
     nodeAssert.match(html, /data-object-id="7"/, 'Zeile trägt die Aufgaben-ID für das Quick-Action-Modal');
   } finally {
@@ -1253,7 +1254,7 @@ test('Tagesprogramm: eine begonnene Aufgabe sagt es in der Unterzeile (#1251)', 
   const prevWindow = global.window;
   global.window = { yuvomi: null };
   try {
-    const html = __test.renderTodayCockpit(/** @type {OverviewData} */ ({ urgentTasks: [{ id: 2, title: 'Angefangen', due_date: todayStr, status: 'in_progress' }] }), []);
+    const html = markupOf(__test.renderTodayCockpit(/** @type {OverviewData} */ ({ urgentTasks: [{ id: 2, title: 'Angefangen', due_date: todayStr, status: 'in_progress' }] }), []));
     nodeAssert.match(html, /<span class="today-cockpit-card__sub">dashboard\.todayTaskStarted<\/span>/,
       'die Unterzeile traegt das Wort als Text');
   } finally {
@@ -1264,10 +1265,10 @@ test('Tagesprogramm: eine begonnene Aufgabe sagt es in der Unterzeile (#1251)', 
 test('Aufgaben-Kachel: begonnene Aufgabe traegt das Zeichen der Aufgabenliste, samt Wort (#1251)', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const todayStr = toLocalDateKey(new Date());
-  const html = __test.renderUrgentTasks([
+  const html = markupOf(__test.renderUrgentTasks([
     { id: 1, title: 'Offen', priority: 'none', due_date: todayStr, status: 'open' },
     { id: 2, title: 'Angefangen', priority: 'none', due_date: todayStr, status: 'in_progress' },
-  ]);
+  ]));
   const rows = html.split('class="list-row task-item"').slice(1);
   nodeAssert.equal(rows.length, 2);
   const [offen, angefangen] = rows;
@@ -1329,11 +1330,11 @@ test('Today-Highlights zählt ganztägigen Termin von heute (date-only, Issue #4
 
 test('Today-Meals-Widget rendert nur sichtbare Mahlzeit-Typen', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderTodayMeals(/** @type {MealEntry[]} */ ([
+  const html = markupOf(__test.renderTodayMeals(/** @type {MealEntry[]} */ ([
     { meal_type: 'breakfast', title: 'Haferbrei' },
     { meal_type: 'dinner', title: 'Pasta' },
     { meal_type: 'snack', title: 'Apfel' },
-  ]), ['dinner', 'snack']);
+  ]), ['dinner', 'snack']));
 
   nodeAssert.ok(html.includes('data-type="dinner"'));
   nodeAssert.ok(html.includes('data-type="snack"'));
@@ -2641,7 +2642,7 @@ async function withWallWindow(fn) {
 test('Wand-Modus: die Programmzeilen sind reine Anzeige - kein Link, kein Button', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const html = __test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(3)), users: [] }), null, {});
+    const html = markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(3)), users: [] }), null, {}));
     const list = html.slice(html.indexOf('wall-program__list'), html.indexOf('</ol>'));
     // Reichweite zuerst: ein Selektor, der nichts findet, meldet sonst
     // fehlerfrei „keine Verstöße".
@@ -2658,10 +2659,10 @@ test('Wand-Modus: der Ausstieg steht in JEDEM Zustand im DOM', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     const states = {
-      laden:  __test.renderWallSurface(null, null, { loading: true }),
-      fehler: __test.renderWallSurface(null, null, { failed: true }),
-      normal: __test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, {}),
-      leer:   __test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, null, {}),
+      laden:  markupOf(__test.renderWallSurface(null, null, { loading: true })),
+      fehler: markupOf(__test.renderWallSurface(null, null, { failed: true })),
+      normal: markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, {})),
+      leer:   markupOf(__test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, null, {})),
     };
     const ohne = Object.entries(states).filter(([, html]) => !/id="wall-exit"/.test(html)).map(([k]) => k);
     nodeAssert.equal(Object.keys(states).length, 4, 'vier Zustände geprüft');
@@ -2676,8 +2677,8 @@ test('Wand-Modus: Einstieg und Ausstieg sind Gegenstücke auf derselben Seite (#
     // eingeschaltet und hier verlassen: man ging dort hinaus, wo man nicht
     // hineinkam. Geprüft wird deshalb das PAAR, nicht der neue Knopf allein -
     // verschwindet eine der beiden Hälften, ist die Einbahnstraße zurück.
-    const uebersicht = __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Ulas' }), false);
-    const wand = __test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, {});
+    const uebersicht = markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Ulas' }), false));
+    const wand = markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, {}));
 
     nodeAssert.match(uebersicht, /id="dashboard-wall-enter"/, 'die Übersicht trägt den Einstieg');
     nodeAssert.match(wand, /id="wall-exit"/, 'die Wand trägt den Ausstieg');
@@ -2694,7 +2695,7 @@ test('Wand-Modus: der Einstieg fällt im Anpassen-Modus weg', async () => {
   await withWallWindow(() => {
     // Dort geht es um die Anordnung der Kacheln; ein Moduswechsel mittendrin
     // würfe eine ungespeicherte Bearbeitung weg.
-    const editing = __test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Ulas' }), true);
+    const editing = markupOf(__test.renderDashboardOverview(/** @type {DashboardUser} */ ({ display_name: 'Ulas' }), true));
     nodeAssert.ok(!/id="dashboard-wall-enter"/.test(editing), 'kein Einstieg im Anpassen-Modus');
     nodeAssert.match(editing, /id="dashboard-customize-save"/, 'Reichweite: es IST der Anpassen-Modus');
   });
@@ -2703,7 +2704,7 @@ test('Wand-Modus: der Einstieg fällt im Anpassen-Modus weg', async () => {
 test('Wand-Modus: der Fehlerzustand trägt keinen Retry-Knopf, aber die Uhr', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const html = __test.renderWallSurface(null, null, { failed: true });
+    const html = markupOf(__test.renderWallSurface(null, null, { failed: true }));
     nodeAssert.match(html, /wall__error-title/, 'der Fehler spricht als eigener Zustand');
     // Am Wandtablet drückt niemand „erneut versuchen" - geheilt wird von selbst.
     nodeAssert.ok(!/dashboard-retry|widget-retry/.test(html), 'kein Retry-Knopf auf zwei Metern');
@@ -2723,7 +2724,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
   nodeAssert.match(attr, /^data-[\w-]+$/, 'Reichweite: die Lage liest ein Attribut');
   await withWallWindow(() => {
     for (const options of [{}, { failed: true }, { loading: true }]) {
-      const html = __test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, options);
+      const html = markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, options));
       const marked = [...html.matchAll(/<(\w+)\b[^>]*>/g)].map((m) => m[0])
         .filter((tag) => new RegExp(`\\s${attr}(?=[\\s>])`).test(tag))
         .map((tag) => tag.match(/class="([^"]+)"/)?.[1] ?? '');
@@ -2732,7 +2733,7 @@ test('Wand-Modus: Uhrzeit, Datum und Fuss sind Sperrzonen der Toast-Lage, die Ka
     }
     // Ausserhalb der Wand steht die Uhr als Kachel im Raster; dort laege eine
     // Sperrzone mitten im Inhalt und bewegte jede Meldung der Uebersicht.
-    const tile = __test.renderDashboardLayout([{ id: 'clock', visible: true, size: '1x1' }], {}, null, 'EUR');
+    const tile = markupOf(__test.renderDashboardLayout([{ id: 'clock', visible: true, size: '1x1' }], {}, null, 'EUR'));
     nodeAssert.match(tile, /id="clock-widget-time"/, 'Reichweite: die Uhr steht als Kachel im Raster');
     nodeAssert.ok(!tile.includes(attr), 'die Kachel-Uhr traegt keine Sperrzone');
   });
@@ -2757,13 +2758,13 @@ test('Wand-Modus: ein laufender Timer nimmt dem Programm eine Zeile', async () =
     await withWallWindow(() => {
       const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(9)), users: [] });
       const rows = (html) => (html.match(/class="wall-row /g) ?? []).length;
-      nodeAssert.equal(rows(__test.renderWallSurface(data, null, {})), __test.WALL_ROW_CAP, 'Vorbedingung: ohne Timer der volle Deckel');
+      nodeAssert.equal(rows(markupOf(__test.renderWallSurface(data, null, {}))), __test.WALL_ROW_CAP, 'Vorbedingung: ohne Timer der volle Deckel');
       startWallTimer(5);
-      const running = __test.renderWallSurface(data, null, {});
+      const running = markupOf(__test.renderWallSurface(data, null, {}));
       nodeAssert.match(running, /wall__timer-value/, 'Vorbedingung: die Timer-Anzeige steht');
       nodeAssert.equal(rows(running), __test.WALL_ROW_CAP - 1, 'mit laufendem Timer eine Zeile weniger');
       clearWallTimer();
-      nodeAssert.equal(rows(__test.renderWallSurface(data, null, {})), __test.WALL_ROW_CAP, 'nach dem Timer wieder der volle Deckel');
+      nodeAssert.equal(rows(markupOf(__test.renderWallSurface(data, null, {}))), __test.WALL_ROW_CAP, 'nach dem Timer wieder der volle Deckel');
     });
   } finally {
     if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
@@ -2775,7 +2776,7 @@ test('Wand-Modus: der Deckel greift, und der Überlauf sagt die Wahrheit', async
   const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(9)), users: [] });
-    const html = __test.renderWallSurface(data, null, {});
+    const html = markupOf(__test.renderWallSurface(data, null, {}));
     const rows = html.match(/class="wall-row /g) ?? [];
     nodeAssert.ok(rows.length > 0, 'Reichweite: Zeilen wurden überhaupt gelesen');
     nodeAssert.equal(rows.length, __test.WALL_ROW_CAP, 'der Wand-Deckel greift');
@@ -2812,7 +2813,7 @@ test('Wand-Modus: „Wer heute dran ist" zählt den ganzen Tag, nicht nur die si
       all_day: 0,
       assigned_users: i === 7 ? [spaet] : [],
     }));
-    const html = __test.renderWallSurface({ upcomingEvents: /** @type {OverviewEvent[]} */ (events), urgentTasks: [], users: /** @type {OverviewMember[]} */ ([spaet]) }, null, { now: new Date(`${day}T06:00:00`) });
+    const html = markupOf(__test.renderWallSurface({ upcomingEvents: /** @type {OverviewEvent[]} */ (events), urgentTasks: [], users: /** @type {OverviewMember[]} */ ([spaet]) }, null, { now: new Date(`${day}T06:00:00`) }));
     // Nur das Programm zaehlt fuer die Vorbedingung: unter Mias Gesicht steht
     // der Termin seit R23 beim Namen (die Zahl ist die Liste).
     nodeAssert.ok(!html.split('wall__who')[0].includes('Termin 8'), 'Vorbedingung: Mias Termin steht NICHT unter den gezeigten Zeilen');
@@ -2833,11 +2834,11 @@ test('Wand-Modus: „Wer heute dran ist" entfällt im Solo-Haushalt', async () =
       const data = /** @type {WallData} */ ({ urgentTasks: wallTasks(2, { assignTo: () => alleine }), users: [alleine] });
 
       setHouseholdSize(2);
-      nodeAssert.match(__test.renderWallSurface(data, null, {}), /wall-who__member/,
+      nodeAssert.match(markupOf(__test.renderWallSurface(data, null, {})), /wall-who__member/,
         'Reichweite: im Mehrpersonen-Haushalt steht der Abschnitt da');
 
       setHouseholdSize(1);
-      nodeAssert.ok(!/wall__who/.test(__test.renderWallSurface(data, null, {})),
+      nodeAssert.ok(!/wall__who/.test(markupOf(__test.renderWallSurface(data, null, {}))),
         'was nur eine sinnvolle Belegung hat, wird nicht gezeigt');
     });
   } finally {
@@ -2849,7 +2850,7 @@ test('Wand-Modus: „Wer heute dran ist" entfällt im Solo-Haushalt', async () =
 test('Wand-Modus: leerer Tag spricht, statt zu verschwinden', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const html = __test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, null, {});
+    const html = markupOf(__test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, null, {}));
     // Eine leere Fläche liest sich aus zwei Metern wie ein Defekt.
     nodeAssert.match(html, /wall-row--state/, 'der leere Tag bekommt seine eigene Zeile');
   });
@@ -2860,8 +2861,8 @@ test('Wand-Modus und Cockpit erzählen denselben Tag (ein Modell, zwei Formen)',
   await withWallWindow(() => {
     const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(3)), users: [] });
     const titles = (html) => (html.match(/Aufgabe \d+/g) ?? []);
-    const wand = titles(__test.renderWallSurface(data, null, {}));
-    const cockpit = titles(__test.renderTodayCockpit(data, []));
+    const wand = titles(markupOf(__test.renderWallSurface(data, null, {})));
+    const cockpit = titles(markupOf(__test.renderTodayCockpit(data, [])));
     nodeAssert.equal(wand.length, 3, 'Reichweite: die Wand hat drei Zeilen gelesen');
     nodeAssert.deepEqual(wand, cockpit.slice(0, wand.length),
       'dieselben Zeilen in derselben Reihenfolge - keine zweite Wahrheit');
@@ -3757,7 +3758,7 @@ test('U1 b: TILE_GEOMETRY sind die Masse aus dashboard.css und tokens.css', asyn
   // Eine echte Listenkachel im Raster: Rahmen, Karte, Zeilenkoerper, Zeilen.
   const tasks = Array.from({ length: 3 }, (_, i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', assigned_users: [] }));
   const w = /** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 0, size: '1x2' });
-  const wrapperHtml = __test.renderWidgetWrapper(w, __test.renderUrgentTasks(/** @type {Task[]} */ (tasks), 3, '1x2'), {});
+  const wrapperHtml = markupOf(__test.renderWidgetWrapper(w, __test.renderUrgentTasks(/** @type {Task[]} */ (tasks), 3, '1x2'), {}));
   const tree = overviewMarkup(wrapperHtml);
   const grid = elementOf(tree, '.dashboard__grid');
   const wrapper = elementOf(tree, '.widget-wrapper');
@@ -3806,9 +3807,9 @@ test('U1 b: jede Listenkachel meldet die Spuren ihrer gezeichneten Zeilen (data-
   for (const size of ['1x1', '1x2', '2x2']) {
     for (const n of [0, 1, 3, 5, 7]) {
       for (const html of [
-        __test.renderUrgentTasks(/** @type {Task[]} */ (tasks(n)), n + 2, size),
-        dash.renderUpcomingBirthdays(birthdays(n), size, n),
-        __test.renderPantryWidget(/** @type {Parameters<typeof __test.renderPantryWidget>[0]} */ (/** @type {unknown} */ ({ items: birthdays(n).map((b) => ({ ...b, days_left: 2 })), total: n })), size),
+        markupOf(__test.renderUrgentTasks(/** @type {Task[]} */ (tasks(n)), n + 2, size)),
+        markupOf(dash.renderUpcomingBirthdays(birthdays(n), size, n)),
+        markupOf(__test.renderPantryWidget(/** @type {Parameters<typeof __test.renderPantryWidget>[0]} */ (/** @type {unknown} */ ({ items: birthdays(n).map((b) => ({ ...b, days_left: 2 })), total: n })), size)),
       ]) {
         nodeAssert.equal(spuren(html), erwartet(html), `${size}, ${n} Eintraege: ${html.slice(0, 60)}`);
       }
@@ -3832,7 +3833,8 @@ test('U14: fillRowCount - so viele Zusatzzeilen, wie ganz in die zugeteilten Spu
 /** Die Zusatzzeilen einer Kachel: Spuren je Stufe und die markierten Zeilen. */
 function fillOf(html) {
   const steps = (/data-fill-steps="([0-9,]*)"/.exec(html)?.[1] ?? '').split(',').filter(Boolean).map(Number);
-  const rows = (html.match(/<[a-z]+ class="(?:list-row|note-item|budget-widget__top-row|rewards-recent__row)[ "][^>]*>/g) ?? []).filter((tag) => /data-fill-row/.test(tag)).length;
+  // Die Klasse steht nicht immer vorn: gebundene Attribute setzt lit hinter die festen.
+  const rows = (html.match(/<[a-z]+(?: [^>]*)? class="(?:list-row|note-item|budget-widget__top-row|rewards-recent__row)[ "][^>]*>/g) ?? []).filter((tag) => /data-fill-row/.test(tag)).length;
   return { steps, rows, base: Number(/data-span-rows="(\d+)"/.exec(html)?.[1]) };
 }
 
@@ -3845,7 +3847,7 @@ test('U14: jede Listenkachel traegt ihre geladenen Zeilen mit - und rechnet ihre
   const tasks = many(5, (i) => ({ id: i + 1, title: `T${i}`, priority: 'none', status: 'open', assigned_users: [] }));
   const birthdays = many(8, (i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01' }));
   // Aufgaben 1x1: drei stehen, zwei sind geladen und warten, 12 offen insgesamt.
-  const t11 = __test.renderUrgentTasks(tasks, 12, '1x1');
+  const t11 = markupOf(__test.renderUrgentTasks(tasks, 12, '1x1'));
   const f = fillOf(t11);
   nodeAssert.equal(f.rows, 2, 'Aufgaben 1x1: die zwei geladenen, nicht gezeigten Zeilen stehen im Markup');
   const rowsPx = (n, rest) => g.frame + g.head + g.rowsPad + n * g.row + (rest > 0 ? g.more : 0);
@@ -3853,41 +3855,41 @@ test('U14: jede Listenkachel traegt ihre geladenen Zeilen mit - und rechnet ihre
   nodeAssert.equal(f.base, spurenFuer(rowsPx(3, 9)), 'die Spanne bleibt die ohne Zusatzzeilen');
   nodeAssert.match(t11, /data-fill-more data-more-rest="9" data-more-key="dashboard\.tasksMore"/, '"+N weitere" kennt seinen Rest');
   // Hoch zeigt die Aufgabenkachel alle fuenf geladenen: nichts wartet.
-  nodeAssert.deepEqual(fillOf(__test.renderUrgentTasks(tasks, 12, '1x2')).steps, [], '1x2: ohne Mehrdaten keine Stufe');
+  nodeAssert.deepEqual(fillOf(markupOf(__test.renderUrgentTasks(tasks, 12, '1x2'))).steps, [], '1x2: ohne Mehrdaten keine Stufe');
   // Geburtstage 1x2: der Server liefert acht (U14), die Kachel zeigt fuenf.
-  const b12 = fillOf(dash.renderUpcomingBirthdays(birthdays, '1x2', 8));
+  const b12 = fillOf(markupOf(dash.renderUpcomingBirthdays(birthdays, '1x2', 8)));
   nodeAssert.equal(b12.rows, 3);
   nodeAssert.deepEqual(b12.steps, [6, 7, 8].map((n) => spurenFuer(rowsPx(n, 8 - n))), 'die letzte Stufe ohne "+N weitere"');
   // Jede Listenkachel macht mit (eine Mechanik, keine Einzelloesung).
-  const pantry = __test.renderPantryWidget({ items: many(5, (i) => ({ name: `P${i}`, days_left: i })), total: 9 }, '1x1');
+  const pantry = markupOf(__test.renderPantryWidget({ items: many(5, (i) => ({ name: `P${i}`, days_left: i })), total: 9 }, '1x1'));
   nodeAssert.equal(fillOf(pantry).rows, 2, 'Vorrat');
-  const waste = __test.renderWasteWidget({ items: many(5, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i }, next: null })) }, '1x1');
+  const waste = markupOf(__test.renderWasteWidget({ items: many(5, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i }, next: null })) }, '1x1'));
   nodeAssert.equal(fillOf(waste).rows, 2, 'Entsorgung');
-  const schedule = __test.renderScheduleWidget({ hasTypes: true, entries: many(5, (i) => ({ user_id: i + 1, shift_type: null })) }, many(5, (i) => ({ id: i + 1, display_name: `U${i}` })), '1x1');
+  const schedule = markupOf(__test.renderScheduleWidget({ hasTypes: true, entries: many(5, (i) => ({ user_id: i + 1, shift_type: null })) }, many(5, (i) => ({ id: i + 1, display_name: `U${i}` })), '1x1'));
   nodeAssert.equal(fillOf(schedule).rows, 2, 'Schichtplan');
-  const notes = __test.renderPinnedNotes(many(5, (i) => ({ id: i + 1, title: `N${i}`, content: 'x', categories: [] })), '1x1', 8);
+  const notes = markupOf(__test.renderPinnedNotes(many(5, (i) => ({ id: i + 1, title: `N${i}`, content: 'x', categories: [] })), '1x1', 8));
   nodeAssert.equal(fillOf(notes).rows, 2, 'Notizen');
   const kids = many(4, (i) => ({ id: 20 + i, display_name: `K${i}`, balance: 5 }));
-  const rewards = __test.renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [], pending: 0 }, '1x1');
+  const rewards = markupOf(__test.renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [], pending: 0 }, '1x1'));
   nodeAssert.equal(fillOf(rewards).rows, 2, 'Belohnungen (Familie)');
   const recent = many(3, (n) => ({ delta: n + 1, reason: `R${n}`, type: 'earn', created_at: '2026-09-01T08:00:00Z' }));
-  const self = __test.renderRewardsWidget({ view: 'self', me: 7, standings: [{ id: 7, display_name: 'Emma', balance: 4 }], catalog: [], recent }, '1x1');
+  const self = markupOf(__test.renderRewardsWidget({ view: 'self', me: 7, standings: [{ id: 7, display_name: 'Emma', balance: 4 }], catalog: [], recent }, '1x1'));
   nodeAssert.equal(fillOf(self).rows, 3, 'Belohnungen (eigene Sicht): die juengsten Punkte');
   nodeAssert.match(self, /class="rewards-self__recent" data-fill-group/, 'mit der ersten Zeile kommt die Ueberschrift');
-  const budget = __test.renderBudgetWidget({ entryCount: 4, income: 3000, expenses: 1200, balance: 1800,
-    topExpenses: many(5, (i) => ({ category: `c${i}`, amount: 100 - i })) }, 'EUR', '1x2');
+  const budget = markupOf(__test.renderBudgetWidget({ entryCount: 4, income: 3000, expenses: 1200, balance: 1800,
+    topExpenses: many(5, (i) => ({ category: `c${i}`, amount: 100 - i })) }, 'EUR', '1x2'));
   nodeAssert.equal(fillOf(budget).rows, 2, 'Budget hoch: zwei Kategorien mehr');
   const now = new Date();
   const soon = (h) => new Date(now.getTime() + h * 3600e3).toISOString();
   const events = many(5, (i) => ({ id: i + 1, title: `E${i}`, start_datetime: soon(i + 2), end_datetime: soon(i + 3) }));
-  const cal = __test.renderCalendarWidget({ upcomingEvents: events }, '1x1', {});
+  const cal = markupOf(__test.renderCalendarWidget({ upcomingEvents: events }, '1x1', {}));
   nodeAssert.equal(fillOf(cal).rows, 2, 'Kalender 1x1: die Kommenden, die die Stufe geladen hat');
   nodeAssert.match(cal, /data-fill-more data-more-rest="2"/, '"Weitere im Kalender" geht, wenn alle Geladenen stehen');
   // Am Telefon wird nicht gestreckt - dort traegt keine Kachel Zusatzzeilen.
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { ...(globalThis.window ?? {}), matchMedia: () => ({ matches: true }) } });
   try {
-    nodeAssert.equal(fillOf(__test.renderUrgentTasks(tasks, 12, '1x1')).rows, 0, 'Telefon: keine Zusatzzeile');
+    nodeAssert.equal(fillOf(markupOf(__test.renderUrgentTasks(tasks, 12, '1x1'))).rows, 0, 'Telefon: keine Zusatzzeile');
   } finally {
     if (saved) Object.defineProperty(globalThis, 'window', saved);
     else delete globalThis.window;
@@ -3902,7 +3904,7 @@ test('U14: jede Stufe ist die Hoehe der Kachel mit genau so vielen Zeilen (Aequi
   for (const size of ['1x1', '1x2']) {
     for (const n of [0, 2, 4, 6, 8]) {
       for (const total of [n, n + 3]) {
-        const html = dash.renderUpcomingBirthdays(birthdays(n), size, total);
+        const html = markupOf(dash.renderUpcomingBirthdays(birthdays(n), size, total));
         const { steps, rows, base } = fillOf(html);
         nodeAssert.equal(steps.length, rows, `${size}, ${n}/${total}: eine Stufe je Zusatzzeile`);
         const shown = (html.match(/<[a-z]+ class="list-row [^>]*>/g) ?? []).length - rows;
@@ -4017,7 +4019,7 @@ test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene
   // Zeile `data-fill-on` traegt; "+N weitere" geht mit `data-fill-gone`.
   const dash = await import('../public/pages/dashboard/index.ts');
   const birthdays = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01' }));
-  const tileHtml = __test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'birthdays', visible: true, order: 0, size: '1x1' }), dash.renderUpcomingBirthdays(birthdays, '1x1', 8), {});
+  const tileHtml = markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'birthdays', visible: true, order: 0, size: '1x1' }), dash.renderUpcomingBirthdays(birthdays, '1x1', 8), {}));
   nodeAssert.match(tileHtml, /data-fill-row/, 'Reichweite: die Kachel traegt Zusatzzeilen');
   const tree = overviewMarkup(tileHtml.replace('data-fill-row', 'data-fill-row data-fill-on'));
   const [shown, hidden] = select(tree, '[data-fill-row]');
@@ -4034,12 +4036,12 @@ test('U14: die Zusatzzeilen fragen nie zurueck - kein Layout-Lesen, keine eigene
 test('U1 b: jede Kachel meldet ihre Hoehe - fuer jede Groesse, damit der Hinweis Groessen probieren kann', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const cfg = widgets.WIDGET_IDS.map((id, i) => ({ id, visible: true, order: i, size: widgets.defaultWidgetSize(id) }));
-  const html = __test.renderDashboardLayout(cfg, {
+  const html = markupOf(__test.renderDashboardLayout(cfg, {
     urgentTasks: [], upcomingEvents: [], todayMeals: [], shoppingLists: [], pantryExpiring: { items: [] }, birthdays: [],
     countdowns: [{ id: 1, title: 'x', date: '2027-01-01', days_until: 30, source: 'task' }], budget: {}, rewards: {}, health: {},
     fasting: { active: null }, nutrition: { target: null }, housekeeping: {}, schedule: { entries: [], hasTypes: false },
     waste: { items: [] }, users: /** @type {OverviewMember[]} */ ([{ id: 1, display_name: 'A' }, { id: 2, display_name: 'B' }]), pinnedNotes: [], quicklinks: [],
-  }, null, 'EUR');
+  }, null, 'EUR'));
   const wrappers = [...html.matchAll(/<div class="widget-wrapper [^"]*"\s+data-widget-id="([^"]+)"([^>]*)>/g)];
   nodeAssert.ok(wrappers.length > 10, `Vorbedingung: Kacheln gezeichnet (${wrappers.length})`);
   for (const [, id, attrs] of wrappers) {
@@ -4068,7 +4070,7 @@ test('U1 b: data-span-sizes sagt je Groesse dieselbe Hoehe, die die Kachel dort 
   const cfg = ids.map((id, i) => ({ id, visible: true, order: i, size: '1x1' }));
   const spuren = (html) => Number(/data-span-rows="(\d+)"/.exec(html)?.[1]);
   for (const id of ids) {
-    const render = (size) => __test.dashboardTileRenderers(cfg, data, null, 'EUR')[id](size, {});
+    const render = (size) => markupOf(__test.dashboardTileRenderers(cfg, data, null, 'EUR')[id](size, {}));
     const angesagt = Object.fromEntries((/data-span-sizes="([^"]*)"/.exec(render('1x1'))?.[1] ?? '').split(',').map((e) => e.split(':')).map(([k, v]) => [k, Number(v)]));
     for (const size of ['1x1', '2x1', '1x2', '2x2']) {
       nodeAssert.equal(angesagt[size], spuren(render(size)), `${id}: ${size} angesagt = gemeldet`);
@@ -4145,12 +4147,14 @@ test('R21 D5: auf dem Telefon zeigt das Blatt so viele Zeilen, wie in den ersten
   /** @type {string[]} */
   const log = [];
   let sheet = '';
-  const attr = (/** @type {string} */ name) => /** @type {RegExpExecArray} */ (/<section class="today-cockpit"[^>]*>/.exec(sheet))?.[0].match(new RegExp(`${name}="([^"]*)"`))?.[1];
+  const attr = (/** @type {string} */ name) => /** @type {RegExpExecArray} */ (/<section [^>]*\bclass="today-cockpit"[^>]*>/.exec(sheet))?.[0].match(new RegExp(`${name}="([^"]*)"`))?.[1];
   const rect = (/** @type {number} */ top, /** @type {number} */ height) => ({ top, bottom: top + height, height, left: 0, right: 0, width: 0 });
   const section = element({
     querySelector: (/** @type {string} */ sel) => (sel.startsWith('.today-cockpit__rows') ? rows : null),
     getBoundingClientRect: () => rect(226, Number(attr('data-program-cap')) * 64 + 48),
-    /** @param {string} _where @param {string} html */ insertAdjacentHTML(_where, html) { sheet = html; log.push(`sheet ${attr('data-program-cap')}`); },
+    // Das neue Blatt zeichnet replaceProgramSheet hinter das alte (draw(old, sheet, 'afterend')).
+    ownerDocument: litDocument,
+    /** @param {any[]} nodes */ after(...nodes) { sheet = nodesMarkup(nodes); log.push(`sheet ${attr('data-program-cap')}`); },
   });
   // Die Daten des Blatts stehen in seinem Markup (data-program-*), wie im Browser.
   Object.defineProperty(section, 'dataset', { get: () => ({ programCap: attr('data-program-cap'), programTotal: attr('data-program-total'), todayStage: attr('data-today-stage') }) });
@@ -4170,6 +4174,8 @@ test('R21 D5: auf dem Telefon zeigt das Blatt so viele Zeilen, wie in den ersten
     shell.querySelector = (/** @type {string} */ sel) => (sel.startsWith('.today-cockpit') && sheet ? section : null);
     const insert = shell.insertAdjacentHTML;
     shell.insertAdjacentHTML = (/** @type {string} */ where, /** @type {string} */ markup) => { insert(where, markup); sheet = markup; };
+    const replace = shell.replaceChildren;
+    shell.replaceChildren = (/** @type {any[]} */ ...nodes) => { const drawn = nodesMarkup(nodes); replace.apply(shell, nodes); if (nodes.length) sheet = drawn; };
     const wireRowFill = ses.wireRowFill;
     ses.wireRowFill = () => { log.push('fill'); wireRowFill(); };
     ses.wireDashboardEditMode = () => {};
@@ -4391,9 +4397,9 @@ test('das Schedule-Widget wird an der periodischen Refresh-Stelle zurueckgesetzt
     // Die Kachel bekommt ihre Groesse durchgereicht (PR #930 review).
     const renderers = __test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfg), /** @type {any} */ ({ schedule, users }), null, 'EUR');
     for (const size of ['1x1', '1x2']) {
-      nodeAssert.equal(renderers.schedule(size, {}), __test.renderScheduleWidget(schedule, users, size), `die Kachel zeichnet in ${size}`);
+      nodeAssert.equal(markupOf(renderers.schedule(size, {})), markupOf(__test.renderScheduleWidget(schedule, users, size)), `die Kachel zeichnet in ${size}`);
     }
-    nodeAssert.notEqual(renderers.schedule('1x1', {}), renderers.schedule('1x2', {}), 'Reichweite: die Groesse aendert, was steht');
+    nodeAssert.notEqual(markupOf(renderers.schedule('1x1', {})), markupOf(renderers.schedule('1x2', {})), 'Reichweite: die Groesse aendert, was steht');
 
     const OLD = { hasTypes: true, entries: [], tag: 'alt' };
     const NEW = { hasTypes: true, entries: [], tag: 'neu' };
@@ -4464,16 +4470,16 @@ test('Schedule-Widget: die Zeilenzahl kommt aus der Kachelgroesse, nicht aus der
 
   // Die hohe Kachel (1x2, ihr eigener Standard) zeigt fuenf von sechs Zeilen -
   // genau hier stand der Fehler: ohne Deckel waeren es alle sechs gewesen.
-  nodeAssert.equal(zeilen(__test.renderScheduleWidget(schedule, users, '1x2')), 5,
+  nodeAssert.equal(zeilen(markupOf(__test.renderScheduleWidget(schedule, users, '1x2'))), 5,
     'die hohe Kachel muss bei fuenf Zeilen deckeln, nicht alle sechs zeigen');
   // Gegenprobe: die flache Kachel deckelt enger.
-  nodeAssert.equal(zeilen(__test.renderScheduleWidget(schedule, users, '1x1')), 3,
+  nodeAssert.equal(zeilen(markupOf(__test.renderScheduleWidget(schedule, users, '1x1'))), 3,
     'die flache Kachel muss bei drei Zeilen deckeln');
 
   // Der Header zaehlt trotzdem ueber ALLE sechs - die ehrliche Zahl, unabhaengig
   // vom Zeilendeckel darunter (die Review nannte das ausdruecklich als
   // Bedingung: der Header darf nicht mitschneiden).
-  const html = __test.renderScheduleWidget(schedule, users, '1x1');
+  const html = markupOf(__test.renderScheduleWidget(schedule, users, '1x1'));
   nodeAssert.match(html, /class="widget__badge">6</, 'der Header muss die volle Anzahl "on shift" zeigen, nicht die gedeckelte Zeilenzahl');
 });
 
@@ -4490,7 +4496,7 @@ test('Schedule-Widget: der Zeilendeckel zeigt die Im-Dienst-Eintraege zuerst, ni
     entries: users.map((u) => ({ user_id: u.id, shift_type: ['Emi', 'Finn'].includes(u.display_name) ? type : null })),
   };
 
-  const html = __test.renderScheduleWidget(schedule, users, '1x1'); // deckelt bei 3 von 6
+  const html = markupOf(__test.renderScheduleWidget(schedule, users, '1x1')); // deckelt bei 3 von 6
   nodeAssert.match(html, /class="widget__badge">2</, 'der Header muss 2 im Dienst zeigen');
   nodeAssert.match(html, /Emi/, 'Emi ist im Dienst und muss trotz Deckel sichtbar sein');
   nodeAssert.match(html, /Finn/, 'Finn ist im Dienst und muss trotz Deckel sichtbar sein');
@@ -4500,7 +4506,7 @@ test('Schedule-Widget: der Zeilendeckel zeigt die Im-Dienst-Eintraege zuerst, ni
 // server/routes/schedule-extras.js) traegt zwei Eintraege am selben Tag - die
 // Ueberschrift zaehlt trotzdem PERSONEN ("wer arbeitet heute"), nicht
 // Schicht-Zeilen, sonst wuerde genau diese Person doppelt gezaehlt.
-test('renderScheduleWidget() zaehlt Personen, nicht Schicht-Eintraege, und begrenzt nur die sichtbaren Zeilen', async () => {
+test('markupOf(renderScheduleWidget()) zaehlt Personen, nicht Schicht-Eintraege, und begrenzt nur die sichtbaren Zeilen', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const users = [
     { id: 1, display_name: 'Alice' },
@@ -4517,11 +4523,11 @@ test('renderScheduleWidget() zaehlt Personen, nicht Schicht-Eintraege, und begre
 
   // Gezaehlt wird, was ohne Streckung steht (U14: Zusatzzeilen zeigt erst applyRowFill).
   const zeilen = (html) => (html.match(/<div class="list-row schedule-widget-row"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
-  const wide = __test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x2');
+  const wide = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x2'));
   nodeAssert.match(wide, /widget__badge">3</, 'drei verschiedene Personen sind im Dienst, nicht vier Zeilen');
   nodeAssert.equal(zeilen(wide), 4, 'auf 1x2 (Deckel 5) passen alle vier Zeilen');
 
-  const narrow = __test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x1');
+  const narrow = markupOf(__test.renderScheduleWidget({ entries, hasTypes: true }, users, '1x1'));
   nodeAssert.match(narrow, /widget__badge">3</, 'die Kopfzahl bleibt der wahre Bestand, unabhaengig von der Kachelgroesse');
   nodeAssert.equal(zeilen(narrow), 3, 'auf 1x1 (Deckel 3) werden nur drei der vier Zeilen gezeigt');
 });
@@ -4568,7 +4574,7 @@ test('Kennzahlreihe bezieht ihre Hoehe aus ihrem Inhalt, nicht von aussen', asyn
   const { __test } = await import('../public/pages/dashboard/index.ts');
   global.window ??= { yuvomi: null };
   const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
-  const tree = overviewMarkup(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {}));
+  const tree = overviewMarkup(markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {})));
   const row = elementOf(tree, '.widget-wrapper > .metric-tiles');
   const cell = /** @type {import('./css-cascade.js').CssNode} */ (row.parentElement);
   const holdsRow = new Map([[cell, new Set(['has'])]]);
@@ -4612,8 +4618,8 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
   const metricsHtml = __test.renderMetricTiles({ birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }], pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1 }, 'EUR', new Set(), new Set(), '2x1');
   const tasksHtml = __test.renderUrgentTasks(/** @type {Task[]} */ ([{ id: 1, title: 'T', priority: 'none', status: 'open', assigned_users: [] }]), 1, '1x1');
   const tree = overviewMarkup([
-    __test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {}),
-    __test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 1, size: '1x1' }), tasksHtml, {}),
+    markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'metrics', visible: true, order: 0, size: '2x1' }), metricsHtml, {})),
+    markupOf(__test.renderWidgetWrapper(/** @type {WidgetConfig} */ ({ id: 'tasks', visible: true, order: 1, size: '1x1' }), tasksHtml, {})),
   ].join(''));
   const grid = elementOf(tree, '.dashboard__grid');
   const row = elementOf(tree, '.metric-tiles');
@@ -4646,11 +4652,11 @@ test('DW-P2-7: die Kennzahlreihe ist aus dem Material der Widgets und ein metric
   // Seit U1 b gibt es kein Zeilenminimum mehr, an dem sich die Reihe messen
   // muesste: sie meldet ihre Kachelzeilen wie jede Liste ihre Zeilen
   // (`contentSpanRows`, bare) - vier je Reihe breit, zwei schmal.
-  const reihe = (size) => Number(/class="metric-tiles"[^>]*data-span-rows="(\d+)"/.exec(__test.renderMetricTiles({
+  const reihe = (size) => Number(/class="metric-tiles"[^>]*data-span-rows="(\d+)"/.exec(markupOf(__test.renderMetricTiles({
     budget: { entryCount: 3, balance: 120, income: 200 },
     birthdays: [{ days_until: 3, name: 'Anna', kind: 'birthday' }],
     pinnedNotes: [{ id: 1, pinned: 1 }], pinnedNotesCount: 1,
-  }, 'EUR', new Set(), new Set(), size))?.[1]);
+  }, 'EUR', new Set(), new Set(), size)))?.[1]);
   // Zwei Kacheln: eine Reihe, schmal wie breit - genau eine Kachelhoehe (119px).
   assert(reihe('2x1') === Math.ceil(119 / widgets.TILE_GEOMETRY.unit) && reihe('1x1') === reihe('2x1'),
     `die Kennzahlreihe meldet die Hoehe einer Kachelreihe (${reihe('2x1')} / ${reihe('1x1')})`);
@@ -4756,13 +4762,13 @@ test('jedes Wetter-Icon des Servers findet eine Lage, und die Sonne dreht sich',
   const untonedOwm = owm.filter((code) => !__test.weatherToneKey(code));
   assert(untonedOwm.length === 0, `OWM-Code ohne Wetterton: ${untonedOwm.join(', ')}`);
 
-  assert(__test.weatherMotionAttr('sun').includes('rays'), 'die Sonne muss ihre Strahlen drehen');
-  assert(__test.weatherMotionAttr('01d').includes('rays'), 'OWM-Tagsonne muss ihre Strahlen drehen');
-  assert(__test.weatherMotionAttr('01n') === '', 'die klare Nacht bewegt sich nicht');
-  assert(__test.weatherMotionAttr('moon') === '', 'der Mond zieht nicht');
-  assert(__test.weatherMotionAttr('cloud-rain').includes('fall'), 'Regen faellt');
-  assert(__test.weatherMotionAttr('cloud-lightning').includes('flash'), 'das Gewitter leuchtet');
-  assert(__test.weatherMotionAttr('cloud').includes('drift'), 'die Wolke zieht');
+  assert(__test.weatherMotionKey('sun') === 'rays', 'die Sonne muss ihre Strahlen drehen');
+  assert(__test.weatherMotionKey('01d') === 'rays', 'OWM-Tagsonne muss ihre Strahlen drehen');
+  assert(__test.weatherMotionKey('01n') === '', 'die klare Nacht bewegt sich nicht');
+  assert(__test.weatherMotionKey('moon') === '', 'der Mond zieht nicht');
+  assert(__test.weatherMotionKey('cloud-rain') === 'fall', 'Regen faellt');
+  assert(__test.weatherMotionKey('cloud-lightning') === 'flash', 'das Gewitter leuchtet');
+  assert(__test.weatherMotionKey('cloud') === 'drift', 'die Wolke zieht');
 });
 
 /**
@@ -4784,7 +4790,7 @@ test('der Wand-Modus faerbt jeden Wettertag, nicht nur den aktuellen', async () 
         { date: '2026-08-19', icon: 'cloud-snow', desc: 'wmo.71', temp_min: -2, temp_max: 1 },
       ],
     };
-    const html = __test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, weather, {});
+    const html = markupOf(__test.renderWallSurface({ urgentTasks: [], upcomingEvents: [], users: [] }, weather, {}));
     const section = html.slice(html.indexOf('wall__weather'));
     const tones = [...section.matchAll(/data-weather-tone="([a-z]+)"/g)].map((m) => m[1]);
     // Die Sektion selbst + drei Tage. Ohne die Reichweitenpruefung meldete ein
@@ -4913,7 +4919,7 @@ test('Wetter-Verfuegbarkeit: der Grund des Proxys entscheidet, die Praeferenzen 
 
 test('Wetter-Karte ohne Wetter: ruhiger Zustand, kein Alarm, Aktualisieren bleibt', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderWeatherUnavailable();
+  const html = markupOf(__test.renderWeatherUnavailable());
   assert(html.includes('dashboard.weatherUnavailable'), 'der Zustand sagt, was los ist');
   assert(html.includes('id="weather-refresh-btn"'), 'der Weg zurueck bleibt');
   assert(!/role="alert"/.test(html), 'kein Alarm bei jedem Aufbau');
@@ -4921,7 +4927,7 @@ test('Wetter-Karte ohne Wetter: ruhiger Zustand, kein Alarm, Aktualisieren bleib
 
 test('Wetter-Karte: die Reihe beginnt beschriftet mit morgen, nicht mit "Heute"', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderWeatherWidget(WEATHER_FIXTURE);
+  const html = markupOf(__test.renderWeatherWidget(WEATHER_FIXTURE));
   const labels = [...html.matchAll(/class="weather-forecast__label[^"]*">([^<]*)</g)].map((m) => m[1]);
   assert(labels.length === 3, `drei Vorhersagetage erwartet, bekam ${labels.length}`);
   assert(labels[0] !== 'common.today', 'die Karte beschriftet morgen als "Heute"');
@@ -4930,7 +4936,7 @@ test('Wetter-Karte: die Reihe beginnt beschriftet mit morgen, nicht mit "Heute"'
 
 test('Wetter-Wand: dieselbe Regel, nicht nur auf der Karte', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderWallWeather(WEATHER_FIXTURE);
+  const html = markupOf(__test.renderWallWeather(WEATHER_FIXTURE));
   const labels = [...html.matchAll(/class="wall-weather__day-label">([^<]*)</g)].map((m) => m[1]);
   assert(labels.length === 3, `drei Vorhersagetage erwartet, bekam ${labels.length}`);
   assert(labels[0] !== 'common.today', 'die Wand beschriftet morgen als "Heute"');
@@ -4940,12 +4946,12 @@ test('Wetter-Wand: dieselbe Regel, nicht nur auf der Karte', async () => {
  * Spanne, fuer heute aber nur den Momentanwert - genau die Luecke aus #851. */
 test('Wetter: der Hauptblock traegt Hoch und Tief des laufenden Tages', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
-  const html = __test.renderWeatherWidget(WEATHER_FIXTURE);
+  const html = markupOf(__test.renderWeatherWidget(WEATHER_FIXTURE));
   assert(html.includes('weather-widget__range-high'), 'Hoechstwert fehlt im Hauptblock');
   assert(/weather-widget__range-high"[^>]*>29°/.test(html), 'falscher Hoechstwert');
   assert(/weather-widget__range-low"[^>]*>22°/.test(html), 'falscher Tiefstwert');
   assert(html.includes('dashboard.weatherHighLow'), 'die Zahlenpaarung braucht eine Vorlesehilfe');
-  assert(/class="weather-widget__range" role="img"/.test(html),
+  assert(/<span (?=[^>]*role="img")[^>]*class="weather-widget__range"/.test(html),
     'die Vorlesehilfe braucht eine Rolle - auf einem rollenlosen span mit aria-hidden-Kindern haengt sie an nichts');
 });
 
@@ -4953,11 +4959,11 @@ test('Wetter: ohne Tageswerte bleibt die Hoch/Tief-Zeile weg statt leer zu stehe
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const ohne = { ...WEATHER_FIXTURE, today: { date: '2026-08-24', temp_min: null, temp_max: null } };
   assert(
-    !__test.renderWeatherWidget(ohne).includes('weather-widget__range'),
+    !markupOf(__test.renderWeatherWidget(ohne)).includes('weather-widget__range'),
     'ohne Zahlen darf die Zeile nicht erscheinen',
   );
   assert(
-    !__test.renderWeatherWidget(/** @type {WeatherData} */ (/** @type {unknown} */ ({ ...WEATHER_FIXTURE, today: null }))).includes('weather-widget__range'),
+    !markupOf(__test.renderWeatherWidget(/** @type {WeatherData} */ (/** @type {unknown} */ ({ ...WEATHER_FIXTURE, today: null })))).includes('weather-widget__range'),
     'ohne today darf die Zeile nicht erscheinen',
   );
 });
@@ -5023,16 +5029,16 @@ test('das Familienmitglieder-Widget kennt die eigene Schicht statt "Heute frei" 
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const users = [{ id: 1, display_name: 'Anna', avatar_color: '#6C3AED' }];
   // Ohne data.schedule (Schedule-Kachel nicht sichtbar): unveraendertes Verhalten.
-  const withoutSchedule = __test.renderFamilyWidget(users, {});
+  const withoutSchedule = markupOf(__test.renderFamilyWidget(users, {}));
   nodeAssert.match(withoutSchedule, /todayFree/, 'ohne geladene Schichtplan-Daten bleibt die alte "Heute frei"-Zeile');
   // Mit einer echten Schicht heute: die Zeile nennt die Schicht, nicht "frei".
-  const withShift = __test.renderFamilyWidget(users, {
+  const withShift = markupOf(__test.renderFamilyWidget(users, {
     schedule: { entries: [{ user_id: 1, shift_type: { short_code: 'E', name: 'Early shift' } }] },
-  });
+  }));
   nodeAssert.match(withShift, /E · Early shift/, 'die eigene Schicht ersetzt die "frei"-Behauptung');
   nodeAssert.ok(!/todayFree/.test(withShift), 'kein Widerspruch zur Schedule-Kachel mehr');
   // Ein freier Tag (Schedule geladen, aber kein Eintrag fuer diese Person) sagt weiterhin "frei".
-  const stillFree = __test.renderFamilyWidget(users, { schedule: { entries: [] } });
+  const stillFree = markupOf(__test.renderFamilyWidget(users, { schedule: { entries: [] } }));
   nodeAssert.match(stillFree, /todayFree/, 'ein wirklich freier Tag darf weiterhin "Heute frei" sagen');
 });
 
@@ -5040,8 +5046,8 @@ test('Wand-Modus: Screensaver-Knopf erscheint mit screensaverEnabled, nicht ohne
   const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] });
-    const on  = __test.renderWallSurface(data, null, { screensaverEnabled: true });
-    const off = __test.renderWallSurface(data, null, { screensaverEnabled: false });
+    const on  = markupOf(__test.renderWallSurface(data, null, { screensaverEnabled: true }));
+    const off = markupOf(__test.renderWallSurface(data, null, { screensaverEnabled: false }));
     nodeAssert.match(on,  /id="wall-screensaver-start"/, 'mit Flag: Knopf da');
     nodeAssert.ok(!/id="wall-screensaver-start"/.test(off), 'ohne Flag: kein Knopf');
     // Der Ausstieg muss in beiden Faellen vorhanden sein.
@@ -5074,7 +5080,7 @@ test('Wand-Modus: Screensaver-Knopf faellt weg, solange ein Timer laeuft (#1766)
     const data = /** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] });
     // Einen laufenden Timer eintragen: der Schluesseleintrag ist ein zukuenftiger Zeitstempel.
     const running = { getItem: () => String(Date.now() + 120_000), setItem() {}, removeItem() {} };
-    const html = withLocalStorageSync(running, () => __test.renderWallSurface(data, null, { screensaverEnabled: true }));
+    const html = withLocalStorageSync(running, () => markupOf(__test.renderWallSurface(data, null, { screensaverEnabled: true })));
     nodeAssert.match(html, /id="wall-timer-stop"/, 'Reichweite: der Timer laeuft in diesem Aufbau');
     nodeAssert.ok(!/id="wall-screensaver-start"/.test(html),
       'laufender Timer verdraengt den Screensaver-Knopf');
@@ -5084,7 +5090,7 @@ test('Wand-Modus: Screensaver-Knopf faellt weg, solange ein Timer laeuft (#1766)
 test('Wand-Modus: der Schoner-Knopf traegt nur sein Zeichen, Name und Tooltip stehen am Knopf (#1766)', async () => {
   const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
-    const html = __test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, { screensaverEnabled: true });
+    const html = markupOf(__test.renderWallSurface(/** @type {WallData} */ ({ urgentTasks: /** @type {OverviewTask[]} */ (wallTasks(1)), users: [] }), null, { screensaverEnabled: true }));
     const button = html.match(/<button[^>]*id="wall-screensaver-start"[\s\S]*?<\/button>/)?.[0] ?? '';
     nodeAssert.ok(button, 'Reichweite: der Knopf steht im Markup');
     nodeAssert.match(button, /aria-label="dashboard\.wallScreensaverStart"/, 'zugaenglicher Name');
@@ -5104,10 +5110,11 @@ test('rebuildWall gibt screensaverEnabled an renderWallSurface weiter (Verdrahtu
   const { __test } = await import('../public/pages/dashboard/index.ts');
   await withWallWindow(() => {
     let captured = '';
-    // Minimale Shell-Attrappe: rebuildWall schreibt via setHtml(shell, html) hinein.
+    // Minimale Shell-Attrappe: rebuildWall zeichnet via draw(shell, template) hinein
+    // (ein Fragment aus dem Dokument der Shell, gereicht an replaceChildren).
     const shell = {
-      replaceChildren() { captured = ''; },
-      insertAdjacentHTML(_pos, html) { captured += html; },
+      ownerDocument: litDocument,
+      replaceChildren(/** @type {unknown[]} */ ...nodes) { captured = nodesMarkup(nodes); },
     };
     // wireWallSurface bricht sofort ab, wenn container.querySelector('.wall') null liefert.
     // Die Verdrahtung des Klicks misst der Fall weiter unten ueber render().
@@ -5192,7 +5199,8 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
   let shellHtml = '';
   let buttons = new Map();
   const shell = Object.assign(makeNode(), {
-    replaceChildren() { shellHtml = ''; buttons = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { shellHtml = nodesMarkup(nodes); buttons = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
   });
   const wall = Object.assign(makeNode(), {
@@ -5204,7 +5212,8 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
     },
   });
   const container = Object.assign(makeNode(), {
-    replaceChildren() { shellHtml = ''; buttons = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { shellHtml = nodesMarkup(nodes); buttons = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
     querySelector(selector) {
       if (selector === '#dashboard-shell') return shell;
@@ -5323,7 +5332,7 @@ test('Wand-Modus: render() reicht screensaver_enabled bis zum Knopf, der Klick r
 // gehende Zeile ist vorher per collapseRow geschlossen.
 register(`data:text/javascript,${encodeURIComponent(`
   export async function resolve(spec, ctx, next) {
-    if (spec === '/pages/tasks.js') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const openTaskById = (id, opts) => globalThis.__openTaskById?.(id, opts); export const openNewTask = (opts) => globalThis.__openNewSheet?.("/tasks", opts);') };
+    if (spec === '/pages/tasks/index.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const openTaskById = (id, opts) => globalThis.__openTaskById?.(id, opts); export const openNewTask = (opts) => globalThis.__openNewSheet?.("/tasks", opts);') };
     if (spec === '/pages/calendar/index.ts') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const openNewEvent = (opts) => globalThis.__openNewSheet?.("/calendar", opts); export const openEventById = (id, opts) => globalThis.__openEventById?.(id, opts);') };
     if (spec === '/pages/notes.js') return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent('export const openNewNote = (opts) => globalThis.__openNewSheet?.("/notes", opts);') };
     return next(spec, ctx);
@@ -5376,7 +5385,7 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
   let shellHtml = '';
   let rows = new Map();
   const shell = makeNode();
-  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item" data-task-id="(\d+)"/g)].map(([, id]) => {
+  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item"[^>]*? data-task-id="(\d+)"/g)].map(([, id]) => {
     if (!rows.has(id)) {
       const row = makeNode(new Map([['data-task-id', id]]));
       row.dataset.taskId = id;
@@ -5390,7 +5399,11 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
     return rows.get(id);
   });
   Object.assign(shell, {
-    replaceChildren() { shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      shellHtml = nodesMarkup(nodes); rows = new Map();
+      if (nodes.length) log.push(['shell', /widget-skeleton/.test(shellHtml) ? 'skeleton' : 'content']);
+    },
     insertAdjacentHTML(_position, html) {
       shellHtml += html;
       log.push(['shell', /widget-skeleton/.test(html) ? 'skeleton' : 'content']);
@@ -5398,7 +5411,8 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
     querySelectorAll: (selector) => (/data-task-id/.test(selector) ? taskRows() : []),
   });
   const container = Object.assign(makeNode(), {
-    replaceChildren() { log.push(['container']); shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { log.push(['container']); shellHtml = nodesMarkup(nodes); rows = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
     querySelector: (selector) => (selector === '#dashboard-shell' ? shell : null),
     querySelectorAll: (selector) => (/task-item\[data-task-id\]/.test(selector) ? taskRows() : []),
@@ -5408,7 +5422,7 @@ test('DW-P1-2 + DW-P3-13: onChanged eines Blatts gleicht still ab - kein render(
   const inertDoc = () => {
     let html = '';
     return {
-      body: { insertAdjacentHTML(_position, markup) { html += markup; } },
+      body: { ownerDocument: litDocument, insertAdjacentHTML(_position, markup) { html += markup; }, prepend(/** @type {any[]} */ ...nodes) { html += nodesMarkup(nodes); } },
       querySelector: (selector) => {
         const id = /\[data-task-id="(\d+)"\]/.exec(selector)?.[1];
         return id && html.includes(`data-task-id="${id}"`) ? {} : null;
@@ -5574,7 +5588,7 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
   let shellHtml = '';
   let rows = new Map();
   const shell = makeNode();
-  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item" data-task-id="(\d+)"/g)].map(([, id]) => {
+  const taskRows = () => [...shellHtml.matchAll(/class="list-row task-item"[^>]*? data-task-id="(\d+)"/g)].map(([, id]) => {
     if (!rows.has(id)) {
       const row = makeNode(new Map([['data-task-id', id]]));
       row.dataset.taskId = id;
@@ -5588,12 +5602,17 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
     return rows.get(id);
   });
   Object.assign(shell, {
-    replaceChildren() { shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) {
+      shellHtml = nodesMarkup(nodes); rows = new Map();
+      if (nodes.length) log.push(['shell', /widget-skeleton/.test(shellHtml) ? 'skeleton' : 'content']);
+    },
     insertAdjacentHTML(_position, html) { shellHtml += html; log.push(['shell', /widget-skeleton/.test(html) ? 'skeleton' : 'content']); },
     querySelectorAll: (selector) => (/data-task-id/.test(selector) ? taskRows() : []),
   });
   const container = Object.assign(makeNode(), {
-    replaceChildren() { log.push(['container']); shellHtml = ''; rows = new Map(); },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { log.push(['container']); shellHtml = nodesMarkup(nodes); rows = new Map(); },
     insertAdjacentHTML(_position, html) { shellHtml += html; },
     querySelector: (selector) => (selector === '#dashboard-shell' ? shell : null),
     querySelectorAll: (selector) => (/task-item\[data-task-id\]/.test(selector) ? taskRows() : []),
@@ -5601,7 +5620,7 @@ test('U2: "+ Neu" oeffnet das Anlegen-Blatt ueber der Uebersicht - kein navigate
   const inertDoc = () => {
     let html = '';
     return {
-      body: { insertAdjacentHTML(_position, markup) { html += markup; } },
+      body: { ownerDocument: litDocument, insertAdjacentHTML(_position, markup) { html += markup; }, prepend(/** @type {any[]} */ ...nodes) { html += nodesMarkup(nodes); } },
       querySelector: (selector) => {
         const id = /\[data-task-id="(\d+)"\]/.exec(selector)?.[1];
         return id && html.includes(`data-task-id="${id}"`) ? {} : null;
@@ -5818,19 +5837,19 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
 
     // 1. Die Form: Kopfband mit Datum, Gruss und Werkzeugen, darunter das
     //    Blatt mit Kopf und Zeilen - in den Klassen des echten Kopfs.
-    const skeleton = __test.renderDashboardSkeleton(user);
+    const skeleton = markupOf(__test.renderDashboardSkeleton(user));
     for (const cls of ['dashboard-masthead dashboard-masthead--skeleton', 'dashboard-overview__header', 'dashboard-overview__date',
       'dashboard-overview__title', 'dashboard-overview__tools', 'today-cockpit today-cockpit--skeleton', 'today-cockpit__header', 'today-cockpit-card--skeleton']) {
       nodeAssert.ok(skeleton.includes(cls), `das Skelett traegt ${cls}`);
     }
-    nodeAssert.match(skeleton, /dashboard-masthead--skeleton[^>]*aria-hidden="true"/, 'die Platzhalter sprechen nicht');
+    nodeAssert.match(/<section[^>]*dashboard-masthead--skeleton[^>]*>/.exec(skeleton)?.[0] ?? '', /\saria-hidden="true"/, 'die Platzhalter sprechen nicht');
     nodeAssert.ok(skeleton.indexOf('dashboard-masthead--skeleton') < skeleton.indexOf('class="dashboard__grid"'), 'Kopf vor dem Raster');
 
     // 2. Die gemerkte Hoehe des Bands steht am Band; ohne Blatt kein Blatt.
     hint.rememberHeadHint('390x844', 692.4, true);
     nodeAssert.deepEqual(hint.headHint('390x844'), { px: 692, sheet: true });
-    nodeAssert.match(__test.renderDashboardSkeleton(user, { head: hint.headHint('390x844') }), /--skeleton-head-size: 692px/);
-    const slim = __test.renderDashboardSkeleton(user, { head: { px: 120, sheet: false } });
+    nodeAssert.match(markupOf(__test.renderDashboardSkeleton(user, { head: hint.headHint('390x844') })), /--skeleton-head-size: 692px/);
+    const slim = markupOf(__test.renderDashboardSkeleton(user, { head: { px: 120, sheet: false } }));
     nodeAssert.ok(!slim.includes('today-cockpit'), 'ein Band ohne Blatt zeichnet keins');
     nodeAssert.ok(slim.includes('dashboard-masthead--slim'));
     store.set('yuvomi-dash-head-hint', JSON.stringify({ '390x844': { px: '"><b>', sheet: true } }));
@@ -5849,12 +5868,12 @@ test('DW-P2-5: das Skelett traegt Kopf und Heute-Blatt, seine Kacheln sind die g
       { id: 'tasks', visible: false, order: 5, size: '1x1' },
     ];
     const drawn = [];
-    const grid = __test.renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ ([{ id: 1 }, { id: 2 }]), upcomingEvents: [], urgentTasks: [] }, null, 'EUR', { drawn });
+    const grid = markupOf(__test.renderDashboardLayout(cfg, { users: /** @type {OverviewMember[]} */ ([{ id: 1 }, { id: 2 }]), upcomingEvents: [], urgentTasks: [] }, null, 'EUR', { drawn }));
     __test.rememberGridHint(drawn, cfg);
     const wrappers = (html) => [...html.matchAll(/<div class="widget-wrapper (widget-size--[0-9x]+)[^"]*"[^>]*?(data-list-rows="\d+")?[\s>]/g)].map((m) => `${m[1]} ${m[2] ?? ''}`.trim());
     const drawnTiles = wrappers(grid);
     nodeAssert.ok(drawnTiles.length >= 2 && drawnTiles.length < 5, `Vorbedingung: das Raster laesst Kacheln aus (${drawnTiles.join(', ')})`);
-    nodeAssert.deepEqual(wrappers(__test.renderDashboardSkeleton(user)), drawnTiles, 'Skelett = gezeichnetes Raster');
+    nodeAssert.deepEqual(wrappers(markupOf(__test.renderDashboardSkeleton(user))), drawnTiles, 'Skelett = gezeichnetes Raster');
   } finally {
     for (const name of names) {
       if (saved[name]) Object.defineProperty(globalThis, name, saved[name]);
@@ -6144,7 +6163,7 @@ test('U15: Kennzahlreihe - Spalten und Hoehe aus einer Regel, Name und Notiz ab 
     const subset = Object.fromEntries(keys.map((key) => [key, data[key]]));
     const keep = keys.filter((key) => key !== 'pinnedNotesCount');
     for (const size of ['1x1', '1x2', '2x1', '2x2']) {
-      const html = __test.renderMetricTiles(subset, 'EUR', new Set(), new Set(), size);
+      const html = markupOf(__test.renderMetricTiles(subset, 'EUR', new Set(), new Set(), size));
       const n = (html.match(/class="metric-card metric-card--tile/g) ?? []).length;
       nodeAssert.equal(n, keep.length, `Reichweite: ${keep.length} Kacheln (${size})`);
       const cols = Number(/class="metric-tiles"[^>]*style="--metric-cols: (\d+)"/.exec(html)?.[1]);
@@ -6333,7 +6352,7 @@ test('Review p11 (B6): das Raster nennt seine Buehne, und ein Wechsel baut neu -
   nodeAssert.deepEqual(run('phone'), [true], 'am Telefon gezeichnet, jetzt breit: neu bauen');
   nodeAssert.deepEqual(run('wide'), [false], 'dieselbe Buehne: nur nachmessen');
   // Das Raster traegt die Buehne, fuer die es gezeichnet ist.
-  const html = __test.renderDashboardLayout([{ id: 'clock', visible: true, order: 0, size: '1x1' }], {}, null, 'EUR');
+  const html = markupOf(__test.renderDashboardLayout([{ id: 'clock', visible: true, order: 0, size: '1x1' }], {}, null, 'EUR'));
   nodeAssert.match(html, /id="dashboard-widget-grid"[^>]*data-tile-stage="wide"/);
 });
 
@@ -6462,8 +6481,8 @@ test('Review p11 (B7): patchCustomize leitet phoneCustomize ab und baut cfg aus 
     { id: 'tasks', visible: true, order: 0, size: '2x2' },
     { id: 'calendar', visible: true, order: 1, size: '1x1' },
   ];
-  const desktopHtml = __test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: false });
-  const phoneHtml   = __test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: true });
+  const desktopHtml = markupOf(__test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: false }));
+  const phoneHtml   = markupOf(__test.renderDashboardLayout(cfg, {}, null, 'EUR', { editing: true, phoneCustomize: true }));
 
   nodeAssert.match(desktopHtml, /widget-edit-controls__size/,
     'Desktop-Anpassen: Groessen-Selektor muss sichtbar sein');
@@ -6547,6 +6566,124 @@ test('die Route nimmt Tag und Monat der Haushaltszone, nicht den UTC-Tag', async
     routeDb.prepare('DELETE FROM users WHERE id = ?').run(userId);
     if (zoneBefore) setZone(zoneBefore.value);
     else routeDb.prepare("DELETE FROM sync_config WHERE key = 'household_timezone'").run();
+  }
+});
+
+test('2c: draw() setzt eine Vorlage an jede der fuenf Stellen, wie insertAdjacentHTML den String', async () => {
+  const { draw } = await import('../public/utils/lit-draw.ts');
+  const { html } = await import('lit-html');
+  const cases = /** @type {const} */ ([
+    ['replace', '<i></i><b>neu</b>'],
+    ['beforebegin', '<b>neu</b><p><i></i></p>'],
+    ['afterbegin', '<p><b>neu</b><i></i></p>'],
+    ['beforeend', '<p><i></i><b>neu</b></p>'],
+    ['afterend', '<p><i></i></p><b>neu</b>'],
+  ]);
+  for (const [position, expected] of cases) {
+    const holder = litDocument.createElement('div');
+    holder.insertAdjacentHTML('afterbegin', '<p><i></i></p>');
+    const target = /** @type {Element} */ (/** @type {unknown} */ (holder.firstElementChild));
+    draw(target, html`<b>${'neu'}</b>`, position);
+    const drawn = position === 'replace' ? nodesMarkup([...target.childNodes]) : nodesMarkup([...holder.childNodes]);
+    nodeAssert.equal(drawn, position === 'replace' ? '<b>neu</b>' : expected, `draw(…, '${position}')`);
+  }
+});
+
+test('2c: sameMarkup() vergleicht wie vorher die Strings - gleiche Stelle, gleiche Werte', async () => {
+  const { foreign, sameMarkup } = await import('../public/utils/lit-draw.ts');
+  const { html } = await import('lit-html');
+  const tile = (/** @type {unknown} */ v) => html`<b>${v}</b>`;
+  const other = (/** @type {unknown} */ v) => html`<i>${v}</i>`;
+  nodeAssert.ok(sameMarkup(tile('a'), tile('a')), 'dieselbe Vorlage, dieselben Werte');
+  nodeAssert.ok(!sameMarkup(tile('a'), tile('b')), 'andere Werte zeichnen anders');
+  nodeAssert.ok(!sameMarkup(tile('a'), other('a')), 'andere Vorlage zeichnet anders');
+  nodeAssert.ok(sameMarkup([tile('a'), tile(foreign('<s></s>'))], [tile('a'), tile(foreign('<s></s>'))]), 'Listen und fremdes Markup elementweise');
+  nodeAssert.ok(!sameMarkup(tile(foreign('<s></s>')), tile(foreign('<u></u>'))), 'anderes fremdes Markup');
+  nodeAssert.ok(!sameMarkup([tile('a')], [tile('a'), tile('a')]), 'andere Laenge');
+  nodeAssert.ok(sameMarkup('<p></p>', '<p></p>') && !sameMarkup('<p></p>', tile('p')), 'Strings wie bisher');
+});
+
+test('2c: fieldDefault() setzt das value-ATTRIBUT eines Feldes wie vorher der Markup-String', async () => {
+  // `value=${x}` auf einem <input> verbietet LIT-BINDING (lit setzt dort spaeter
+  // die Eigenschaft nicht nach). Der Optionen-Dialog braucht aber nur den
+  // Vorgabewert eines frisch gezeichneten Feldes: das Attribut, maskiert wie
+  // jedes Attribut, und `form.reset()` kehrt dorthin zurueck.
+  const { fieldDefault } = await import('../public/utils/lit-draw.ts');
+  const { html } = await import('lit-html');
+  nodeAssert.equal(markupOf(html`<input type="number" ${fieldDefault('5')}>`), '<input type="number" value="5">');
+  nodeAssert.equal(markupOf(html`<input type="text" ${fieldDefault('a"&<b')}>`), '<input type="text" value="a&quot;&amp;<b">',
+    'als Attribut maskiert, nicht als Markup gelesen');
+  nodeAssert.throws(() => markupOf(html`<p>${fieldDefault('5')}</p>`), /belongs on an element/, 'nur an einem Element');
+});
+
+/* 2c: EINE UNVERAENDERTE KACHEL WIRD NICHT NEU GEZEICHNET. Die Seite vergleicht
+ * zwei Renderings mit `sameMarkup` (markup.ts) - wie vorher zwei Strings. Das
+ * haelt nur, solange jede Vorlage nur Primitive, Vorlagen, Listen, `nothing`
+ * und Direktiven mit primitiven Argumenten traegt: ein frisches Objekt je
+ * Aufruf meldete jede Kachel als geaendert. Jede Kachel mit Zeilen, nicht nur
+ * im Leerzustand. */
+test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup), bei anderen nicht', async () => {
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const { sameMarkup } = await import('../public/utils/lit-draw.ts');
+  const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });
+  setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
+  try {
+    /** @type {<T>(n: number, f: (i: number) => T) => T[]} */
+    const items = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+    const soon = (/** @type {number} */ h) => new Date(Date.now() + h * 3600e3).toISOString();
+    const users = items(3, (i) => ({ id: i + 1, display_name: `U${i}`, avatar_color: '#336699', avatar_data: i === 0 ? 'data:image/png;base64,AAAA' : null }));
+    const makeData = (title = 'T') => ({
+      users,
+      urgentTasks: items(4, (i) => ({ id: i + 1, title: `${title}${i}`, priority: i ? 'high' : 'none', status: i === 2 ? 'in_progress' : 'open', due_date: null, assigned_users: [{ id: 1, display_name: 'U0', color: '#336699' }] })), openTaskCount: 9,
+      upcomingEvents: items(4, (i) => ({ id: i + 1, title: `E${i}`, start_datetime: soon(i + 2), end_datetime: soon(i + 3), location: 'Ort', assigned_users: [] })),
+      weekEvents: items(2, (i) => ({ id: i + 1, title: `W${i}`, start_datetime: soon(i + 2), color: '#112233' })),
+      birthdays: items(4, (i) => ({ id: i + 1, name: `B${i}`, days_until: i + 1, next_birthday: '2027-01-01', next_age: 30, family_user_color: i ? null : '#336699', photo_data: i === 1 ? 'data:image/png;base64,AAAA' : null })), birthdayTotal: 6,
+      countdowns: items(3, (i) => ({ id: i + 1, source: (/** @type {const} */ (['event', 'task', 'document']))[i], title: `C${i}`, date: '2027-01-01', days_until: 10 + i, person_name: i ? 'Anna' : null })), countdownTotal: 5,
+      budget: { entryCount: 4, income: 3000, expenses: 1200, balance: 1800, topExpenses: items(4, (i) => ({ category: `c${i}`, amount: 100 - i })) },
+      rewards: { view: 'approver', me: 1, standings: items(3, (i) => ({ id: 20 + i, display_name: `K${i}`, balance: i ? 5 : -2 })), catalog: [{ name: 'Kino', cost: 10, is_active: 1 }], pending: 1 },
+      health: { hasMeds: true, dosesTotal: 3, dosesTaken: 1, lowStockCount: 1, nextDose: { time: '20:00', name: 'D3' } },
+      cycle: { periods: [{ start_date: '2026-08-29', end_date: '2026-09-02' }], settings: {} },
+      fasting: { settings: { clock_mode: 'auto', zone_mode: 'timer' }, active: null, lastCompleted: null },
+      nutrition: { target: { energy: 2000, protein: 80 }, totals: { energy: 900, protein: 30 }, entryCount: 3 },
+      housekeeping: { configured: true, present: true, workerName: 'Maria', presentSince: soon(-1), unpaidAmount: 40, visitsThisMonth: 3 },
+      schedule: { hasTypes: true, entries: items(3, (i) => ({ user_id: i + 1, shift_type: i ? { name: 'Frueh', color: '#ff0000', icon: 'sun' } : null, source: i === 2 ? 'extra' : undefined })) },
+      waste: { items: items(4, (i) => ({ type: { id: i + 1, name: `W${i}`, sort_order: i, color: '#00ff00', icon: 'trash' }, next: i ? { date_key: `2027-01-0${i}`, moved: i === 1, coalesced: i === 2, origins: [{ kind: 'schedule', original_date: '2026-12-31' }], deep_link: `?type=${i + 1}` } : null })), needsRefresh: true },
+      pantryExpiring: { items: items(4, (i) => ({ name: `P${i}`, quantity: 1, unit: 'pcs', days_left: i - 1, location_name: 'fridge' })), total: 6 },
+      todayMeals: [{ meal_type: 'lunch', recipe_id: 3, title: 'Suppe', recipe_has_image: true, cook_user_id: 1, cook_name: 'U0' }],
+      pinnedNotes: items(4, (i) => ({ id: i + 1, title: `N${i}`, content: 'x', color: i ? '#FFEB3B' : null, categories: [{ name: 'Haus' }] })), notesTotal: 6,
+      shoppingLists: [{ id: 1, name: 'Markt', open_count: 9, total_count: 12, items: items(3, (i) => ({ name: `A${i}`, quantity: i ? '2' : null })) }], shoppingOpenCount: 9, shoppingOpenLists: 2,
+      quicklinks: [{ name: 'Jellyfin', url: 'https://media.example', icon_data: 'data:image/png;base64,AAAA' }, { name: 'NAS', url: 'http://nas.local', icon_name: 'server', color: '#123456', visibility: 'private' }, { name: 'Wiki', url: 'https://wiki.example' }],
+      memberTodayTasks: [{ user_id: 1, open_count: 2 }], tasksDoneToday: 1, familyStatuses: [{ user_id: 2, state: 'away', note: 'Arzt' }],
+    });
+    const data = makeData();
+    const ids = Object.keys(__test.dashboardTileRenderers([], /** @type {any} */ (data), null, 'EUR'));
+    // Die Kennzahlreihe zeigt nur, was keine eigene Kachel hat: sie bekommt ihr eigenes Raster.
+    const cfgFor = (/** @type {string} */ id) => (id === 'metrics' ? [{ id, visible: true, order: 0, size: '2x1' }] : ids.map((w, i) => ({ id: w, visible: true, order: i, size: '1x1' })));
+    /** @type {string[]} */
+    const filled = [];
+    for (const id of ids) {
+      const r = __test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfgFor(id)), /** @type {any} */ (data), null, 'EUR')[id];
+      for (const size of ['1x1', '1x2', '2x1']) {
+        nodeAssert.ok(sameMarkup(r(size, {}), r(size, {})), `${id} ${size}: zwei Aufrufe, dieselbe Vorlage`);
+      }
+      const drawn = markupOf(r('1x2', {}));
+      if (drawn && !/widget__empty/.test(drawn)) filled.push(id);
+    }
+    // Reichweite: jede Kachel mit Daten zeigt Inhalt, nicht den Leerzustand.
+    nodeAssert.deepEqual(ids.filter((id) => !filled.includes(id) && id !== 'weather'), [], 'jede Kachel zeichnet Zeilen');
+    // Und der Vergleich schweigt nicht: andere Daten, andere Vorlage.
+    const other = makeData('X');
+    const cfg = /** @type {WidgetConfig[]} */ (cfgFor('tasks'));
+    nodeAssert.ok(!sameMarkup(__test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x2', {}),
+      __test.dashboardTileRenderers(cfg, /** @type {any} */ (other), null, 'EUR').tasks('1x2', {})), 'ein anderer Aufgabentitel zeichnet anders');
+    nodeAssert.ok(!sameMarkup(__test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x1', {}),
+      __test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x2', {})), 'eine andere Groesse zeichnet anders');
+  } finally {
+    clearPermissions();
+    if (savedWindow) Object.defineProperty(globalThis, 'window', savedWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
   }
 });
 

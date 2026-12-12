@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
+import { pageSourceFiles, overviewBuildSource, pageSource, tasksSource } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -41,7 +41,7 @@ const modalJs    = () => read('public/components/modal.js');
 // Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
-const tasksJs    = () => read('public/pages/tasks.js');
+const tasksJs    = () => tasksSource();
 const taskDetailJs = () => read('public/components/task-detail.js');
 const dashboardJs  = () => overviewBuildSource();
 const contactsJs = () => read('public/pages/contacts.js');
@@ -575,8 +575,10 @@ test('der Rueckgaengig-Streifen blendet JEDE Darstellung der Aufgabe aus (#918)'
   // Und die Uebersicht muss diese Namen wirklich vergeben - sonst liefe der
   // Guard ueber eine leere Menge.
   const dash = await dashboardJs();
-  assert.match(dash, /data-object-kind="\$\{esc\(row\.kind\)\}" data-object-id=/,
+  // Seit 2c eine lit-html-Vorlage: der Wert ist gebunden, nicht maskiert.
+  assert.match(dash, /data-object-kind=\$\{objectKind\} data-object-id=/,
     'die Cockpit-Zeile benennt ihr Objekt');
+  assert.match(dash, /const objectKind = [^;]*\brow\.kind\b/, 'die Art kommt aus der Zeile');
   assert.match(dash, /class="list-row task-item" data-task-id=/, 'die Widget-Zeile nennt ihre Aufgabe');
 });
 
@@ -1209,7 +1211,7 @@ test('Klick neben das Popover schliesst es und loest darunter nichts aus', async
 test('R19: schmal stehen Label und Wert einer Textzeile in einer Zeile, wo die Ansicht es waehlt', async () => {
   const dv = await read('public/components/detail-view.js');
   const css = await read('public/styles/detail-view.css');
-  const inv = await read('public/pages/inventory.js');
+  const inv = pageSource('inventory');
   assert.match(dv, /function detailBodyEl\(\{ accentColor, head, sections = \[\], rowLayout = 'stacked' \}\)/);
   assert.match(dv, /rowLayout === 'inline' \? 'detail-view detail-view--inline-rows' : 'detail-view'/);
   assert.match(dv, /!\(node instanceof HTMLElement\) && 'detail-row--text'/, 'nur reine Textwerte - Chips, Listen und Bild bleiben untereinander');
@@ -1235,10 +1237,11 @@ test('R19: im Formular einer Leseansicht fuehrt Abbrechen zurueck, der Kopf trae
     'vor dem delegierten close-modal der Seite, und nur im Formular');
   assert.match(form, /label: t\('common\.back'\),\s*onClick: \(\) => switchToDetail\(panel, opts, state\),\s*hidden: Boolean\(state\.formCancel\),/,
     'mit Abbrechen im Fuss kein Kopf-Zurueck');
-  const tasks = await read('public/pages/tasks.js');
+  const tasks = tasksSource();
   assert.match(tasks, /const countdownTucked = !task\?\.countdown;/);
-  assert.match(tasks, /\$\{countdownTucked \? '' : countdownHtml\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
-  assert.match(tasks, /\$\{countdownTucked \? `<div class="task-form__tucked">\$\{countdownHtml\}<\/div>` : ''\}/, 'ausgeschaltet hinter dem Aufklapper');
+  // 2c: the form is a lit template, its empty branch `nothing` instead of ''.
+  assert.match(tasks, /\$\{countdownTucked \? nothing : countdownHtml\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
+  assert.match(tasks, /\$\{countdownTucked \? html`<div class="task-form__tucked">\$\{countdownHtml\}<\/div>` : nothing\}/, 'ausgeschaltet hinter dem Aufklapper');
   assert.match(tasks, /countdown \? t\('dashboard\.countdownTitle'\) : null,/, 'und die Zeile des Aufklappers nennt ihn');
 });
 
@@ -1275,7 +1278,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   assert.match(src, /if \(action\.dock\) dockNextModal\(btn\.closest\('\.split-view__detail'\)\)/, 'das Formular legt sich weiter in die Spalte');
   assert.doesNotMatch(src, /opts\.edit\??\.primary/, 'keine Option mehr, die Bearbeiten zuruecknimmt');
   for (const page of ['inventory', 'contacts', 'calendar']) {
-    const js = page === 'calendar' ? pageSource('calendar') : readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
+    const js = page === 'calendar' || page === 'inventory' ? pageSource(page) : readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
     assert.doesNotMatch(js, /^\s*primary: true,$/m, `${page}: tote Option edit.primary`);
   }
   // Die Aufgabe auf dem Telefon: mit Bearbeiten am Ende bleibt der Fuss EINE
@@ -1336,7 +1339,7 @@ test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
   const recipes = await read('public/pages/recipes.js');
   assert.match(recipes, /externalHref\(recipe\.recipe_url\)/, 'recipes.js: Rezept-Link');
   assert.doesNotMatch(recipes, /link\.href = recipe\.recipe_url/, 'recipes.js: roher Wert als href');
-  const meals = await read('public/pages/meals.js');
+  const meals = pageSource('meals');
   assert.match(meals, /externalHref\(meal\.recipe_url\)/, 'meals.js: Rezept-Knopf der Mahlzeitkarte');
   assert.doesNotMatch(meals, /href="\$\{esc\(meal\.recipe_url\)\}"/, 'meals.js: roher Wert als href');
 });

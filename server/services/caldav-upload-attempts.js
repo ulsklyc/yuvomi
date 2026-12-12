@@ -32,7 +32,7 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../logger.js';
-import * as db from '../db.js';
+/** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
 import { inspectObjectAt } from '../utils/own-uid.js';
 import { isAccountWideRefusal } from '../utils/caldav-client.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
@@ -55,14 +55,15 @@ function assertAttempt({ source, kind, rowId, collectionUrl, uid, objectUrl }) {
  * Notiert einen Upload, unmittelbar bevor seine Anfrage hinausgeht. Wer das
  * nicht kann (unvollständige Angaben, CalDAV ohne Konto), schickt auch nichts:
  * der Fehler geht hoch, und der Eintrag bleibt lokal.
+ * @param {Connection} conn
  */
-export function noteUploadAttempt(attempt) {
+export function noteUploadAttempt(conn, attempt) {
   assertAttempt(attempt);
   const { source, accountId = null, kind, rowId, collectionUrl, uid, objectUrl } = attempt;
   if (source === 'caldav' && accountId == null) {
     throw new Error('Upload attempt for CalDAV needs the account it goes through.');
   }
-  db.get().prepare(`
+  conn.prepare(`
     INSERT INTO caldav_upload_attempts (source, account_id, kind, row_id, collection_url, uid, object_url)
     VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(source, COALESCE(account_id, 0), kind, row_id, collection_url)
@@ -78,14 +79,15 @@ export function noteUploadAttempt(attempt) {
  * Wirft nie. Wer bucht, hat die Zeile schon umgeschrieben; scheiterte er hier
  * (gedriftete Datenbank ohne die Tabelle), meldete der Aufrufer einen Fehler
  * für etwas, das gelungen ist. Ohne Tabelle gab es auch keine Notiz.
+ * @param {Connection} conn
  * @returns {number} entfernte Notizen
  */
-export function settleUploadAttempt({ source, accountId = null, kind, rowId, collectionUrl }) {
+export function settleUploadAttempt(conn, { source, accountId = null, kind, rowId, collectionUrl }) {
   let removed = 0;
   try {
-    for (const attempt of uploadAttemptsOf({ source, accountId, kinds: [kind], rowId })) {
+    for (const attempt of uploadAttemptsOf(conn, { source, accountId, kinds: [kind], rowId })) {
       if (!samePlace(attempt.collection_url, collectionUrl)) continue;
-      dropUploadAttempt(attempt.id);
+      dropUploadAttempt(conn, attempt.id);
       removed++;
     }
   } catch (err) {
@@ -99,11 +101,12 @@ export function settleUploadAttempt({ source, accountId = null, kind, rowId, col
  * ohne sie gibt es keinen Weg mehr zu den Objekten, von denen die Notizen
  * handeln. Für ein CalDAV-Konto tut das auch der Fremdschlüssel; hier steht
  * es ausdrücklich, damit es nicht davon abhängt, dass er durchgesetzt wird.
+ * @param {Connection} conn
  * @returns {number} entfernte Notizen
  */
-export function dropUploadAttemptsOf({ source, accountId = null }) {
+export function dropUploadAttemptsOf(conn, { source, accountId = null }) {
   try {
-    return Number(db.get().prepare(
+    return Number(conn.prepare(
       'DELETE FROM caldav_upload_attempts WHERE source = ? AND account_id IS ?'
     ).run(source, accountId).changes) || 0;
   } catch (err) {
@@ -112,12 +115,14 @@ export function dropUploadAttemptsOf({ source, accountId = null }) {
   }
 }
 
-export function dropUploadAttempt(id) {
-  db.get().prepare('DELETE FROM caldav_upload_attempts WHERE id = ?').run(id);
+/** @param {Connection} conn */
+export function dropUploadAttempt(conn, id) {
+  conn.prepare('DELETE FROM caldav_upload_attempts WHERE id = ?').run(id);
 }
 
 /**
  * Die offenen Notizen einer Verbindung, optional für eine Zeile oder eine UID.
+ * @param {Connection} conn
  * @param {object} q
  * @param {string}   q.source
  * @param {number}   [q.accountId]  bei CalDAV das Konto; iCloud kennt keines
@@ -125,9 +130,9 @@ export function dropUploadAttempt(id) {
  * @param {number}   [q.rowId]
  * @param {string}   [q.uid]
  */
-export function uploadAttemptsOf({ source, accountId = null, kinds, rowId = null, uid = null }) {
+export function uploadAttemptsOf(conn, { source, accountId = null, kinds, rowId = null, uid = null }) {
   const kindsList = sqlInList(kinds);
-  return db.get().prepare(`
+  return conn.prepare(`
     SELECT id, source, account_id, kind, row_id, collection_url, uid, object_url, created_at
     FROM caldav_upload_attempts
     WHERE source = ? AND account_id IS ?
@@ -143,9 +148,10 @@ export function uploadAttemptsOf({ source, accountId = null, kinds, rowId = null
  * Quelle. Zwei Konten können denselben Kalender führen, und der Abruf des
  * einen sieht das Objekt, das über das andere hinaufging: ob es als Eintrag
  * gelesen werden darf, hängt nicht davon ab, wessen Abruf gerade läuft.
+ * @param {Connection} conn
  */
-export function uploadAttemptsAt({ source, kind, uid, collectionUrl }) {
-  return db.get().prepare(`
+export function uploadAttemptsAt(conn, { source, kind, uid, collectionUrl }) {
+  return conn.prepare(`
     SELECT id, source, account_id, kind, row_id, collection_url, uid, object_url, created_at
     FROM caldav_upload_attempts
     WHERE source = ? AND kind = ? AND uid = ?
@@ -153,9 +159,12 @@ export function uploadAttemptsAt({ source, kind, uid, collectionUrl }) {
   `).all(source, kind, uid).filter((attempt) => samePlace(attempt.collection_url, collectionUrl));
 }
 
-/** Gibt es für diese Zeile eine Notiz an diesem Platz dieses Kontos? */
-export function hasUploadAttempt({ source, accountId = null, kind, rowId, collectionUrl }) {
-  return uploadAttemptsOf({ source, accountId, kinds: [kind], rowId })
+/**
+ * Gibt es für diese Zeile eine Notiz an diesem Platz dieses Kontos?
+ * @param {Connection} conn
+ */
+export function hasUploadAttempt(conn, { source, accountId = null, kind, rowId, collectionUrl }) {
+  return uploadAttemptsOf(conn, { source, accountId, kinds: [kind], rowId })
     .some((attempt) => samePlace(attempt.collection_url, collectionUrl));
 }
 
@@ -183,8 +192,9 @@ function isExpired(attempt, now) {
   return !Number.isFinite(noted) || now - noted > UPLOAD_NOTE_GRACE_MS;
 }
 
-function attemptById(id) {
-  return db.get().prepare(`
+/** @param {Connection} conn */
+function attemptById(conn, id) {
+  return conn.prepare(`
     SELECT id, source, account_id, kind, row_id, collection_url, uid, object_url, created_at
     FROM caldav_upload_attempts WHERE id = ?
   `).get(id) ?? null;
@@ -219,6 +229,7 @@ function attemptById(id) {
  * Nach jedem await wird die Notiz neu gelesen und ihr Stand in einem
  * synchronen Schritt neu entschieden, bevor geschrieben oder gesendet wird.
  *
+ * @param {Connection} conn
  * @param {object} client  tsdav-Client der Verbindung
  * @param {object} p
  * @param {string}   p.source
@@ -251,10 +262,10 @@ function attemptById(id) {
  * Collection wird durch Warten nicht beschreibbar, und genau für diesen Fall
  * gibt es die Frist (dieselbe Linie wie bei den Mitnahmen, #2137).
  */
-export async function removeLeftoverUploads(client, { source, accountId = null, kinds, stateOf, inScope = null, keepWhileRefused = null, beforeRemove = null, stop = null, label }) {
+export async function removeLeftoverUploads(conn, client, { source, accountId = null, kinds, stateOf, inScope = null, keepWhileRefused = null, beforeRemove = null, stop = null, label }) {
   let attempts;
   try {
-    attempts = uploadAttemptsOf({ source, accountId, kinds });
+    attempts = uploadAttemptsOf(conn, { source, accountId, kinds });
   } catch (err) {
     log.warn(`Upload notes are not readable (${err.message}); nothing was released.`);
     return 0;
@@ -263,7 +274,7 @@ export async function removeLeftoverUploads(client, { source, accountId = null, 
   for (const listed of attempts) {
     const first = stateOf(listed);
     if (first === 'waiting') continue;
-    if (first === 'mirrored') { dropUploadAttempt(listed.id); continue; }
+    if (first === 'mirrored') { dropUploadAttempt(conn, listed.id); continue; }
     if (inScope && !inScope(listed.collection_url)) continue;
     // Das Konto (oder diese Collection) hat in diesem Durchgang schon abgelehnt.
     if (stop?.blocks(listed.collection_url)) continue;
@@ -278,19 +289,19 @@ export async function removeLeftoverUploads(client, { source, accountId = null, 
     }
 
     // Nach dem await: Notiz und Zeile von jetzt.
-    const attempt = attemptById(listed.id);
+    const attempt = attemptById(conn, listed.id);
     if (!attempt) continue;
     const state = stateOf(attempt);
     if (state === 'waiting') continue;
-    if (state === 'mirrored') { dropUploadAttempt(attempt.id); continue; }
+    if (state === 'mirrored') { dropUploadAttempt(conn, attempt.id); continue; }
 
     if (found.foreign) {
       log.info(`[${label}] Another entry lives at ${attempt.object_url}, the address of an unconfirmed upload; nothing is removed there.`);
-      dropUploadAttempt(attempt.id);
+      dropUploadAttempt(conn, attempt.id);
       continue;
     }
     if (!found.own) {
-      if (isExpired(attempt, Date.now())) dropUploadAttempt(attempt.id);
+      if (isExpired(attempt, Date.now())) dropUploadAttempt(conn, attempt.id);
       continue;
     }
 
@@ -303,7 +314,7 @@ export async function removeLeftoverUploads(client, { source, accountId = null, 
         continue;
       }
       // Nach dem await: Notiz und Zeile von jetzt.
-      const still = attemptById(attempt.id);
+      const still = attemptById(conn, attempt.id);
       if (!allowed || !still || stateOf(still) !== 'leftover') continue;
     }
 
@@ -319,7 +330,7 @@ export async function removeLeftoverUploads(client, { source, accountId = null, 
         const passing = isAccountWideRefusal(err) && status !== 403;
         if (!passing && isExpired(attempt, Date.now()) && !(keepWhileRefused && keepWhileRefused(attempt))) {
           log.error(`[${label}] Giving up on removing ${attempt.uid}, the leftover of an unconfirmed upload: ${err.message}`);
-          dropUploadAttempt(attempt.id);
+          dropUploadAttempt(conn, attempt.id);
         } else {
           log.warn(`[${label}] Could not remove ${attempt.uid}, the leftover of an unconfirmed upload (${err.message}); tried again on the next pass.`);
         }
@@ -328,7 +339,7 @@ export async function removeLeftoverUploads(client, { source, accountId = null, 
     }
     // Das Objekt ist fort. Die Notiz fällt über ihre Id: was an der Zeile
     // während des DELETE geschah, ändert daran nichts mehr.
-    dropUploadAttempt(attempt.id);
+    dropUploadAttempt(conn, attempt.id);
     removed++;
     log.info(`[${label}] The upload of ${attempt.kind} ${attempt.row_id} to ${attempt.collection_url} was never confirmed and the entry no longer belongs there, removed ${attempt.uid}.`);
   }

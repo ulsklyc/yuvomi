@@ -108,6 +108,8 @@ ${header}${body}${trailing}
  * @param {boolean} [opts.inGroup=false]
  * @param {boolean} [opts.capped=false]
  * @param {boolean} [opts.stacked=false]
+ * @param {boolean} [opts.titleTools=false] - the tools stand at the end of the title row (mobile)
+ * @param {boolean} [opts.foldSearch=false]
  * @returns {string}
  */
 export function renderPageHeader({

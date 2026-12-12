@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
+import { tasksSource as tasksPageSource } from './page-files.js';
 
 // Minimales Window/Navigator-Mock für Node
 const { stagger, vibrate, withBusy, scheduleUndoableDelete, wireSwipeToDismiss, wireCollapsingHeader, requestHeadCollapse, HEAD_COLLAPSE_EVENT, collapseOut, expandIn, watchNavCapsuleHeight, wireScrollFade, nextNavMinimized, NAV_MINIMIZE_DOWN, NAV_MINIMIZE_UP, bindNavMinimize, navPillGeometry, NAV_PILL_MAX_INNER, STAGGER_ROWS, durationToken, isImeComposing, drawIconsInSightOrder } = await (async () => {
@@ -79,7 +80,7 @@ test('date inputs: accept hyphen separators for YMD dates', () => {
 });
 
 test('task + recurrence date fields use the shared yuvomi-datepicker', () => {
-  const tasksSource = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const tasksSource = tasksPageSource();
   const rruleSource = readFileSync(new URL('../public/rrule-ui.js', import.meta.url), 'utf8');
   // Freies Tippen (inkl. Trennzeichen, #442) lebt jetzt im Component; die
   // Formulare binden nur noch das gemeinsame Element ein.
@@ -2339,6 +2340,16 @@ class FakeEl {
     for (const el of made) el.parentNode = parent;
     parent.children.splice(at, 0, ...made);
   }
+  /**
+   * Knoten vor diesen setzen - wie eine lit-Seite ihre Zeilen uebergibt (`elementsOf`).
+   * @param {...FakeEl} nodes
+   */
+  before(...nodes) {
+    const parent = this.parentNode;
+    const at = parent.children.indexOf(this);
+    for (const el of nodes) el.parentNode = parent;
+    parent.children.splice(at, 0, ...nodes);
+  }
   all() { return this.children.flatMap((c) => [c, ...c.all()]); }
   querySelectorAll(sel) {
     const m = sel.match(/^\.([\w-]+)\[([\w-]+)\]$/);
@@ -2406,6 +2417,27 @@ test('R22-F F2.1: der erste Aufbau zeichnet nur, was im Bild steht - der Rest ko
     assert.equal(rendered.length, 20, 'jede Zeile genau einmal gebaut');
     assert.equal(drawn.length, 20);
     assert.deepEqual(host.listeners.pointerdown, [], 'fertig gefuellt: kein Zuhoerer bleibt haengen');
+  });
+});
+
+test('R22-F F2.1, Phase 4 2c: eine lit-Seite uebergibt ihre Zeilen als Knoten - sie fuellen wie Markup', async () => {
+  // Aufgaben zeichnen mit lit-html und reichen jede Zeile als ihre Elemente
+  // (`elementsOf`, tasks/views/list.ts); Einkauf und Kalender bleiben beim
+  // Markup-String des Falls darueber.
+  await withViewport(async () => {
+    const { host, carrier } = fillHost();
+    const items = Array.from({ length: 12 }, (_, i) => i);
+    /** @param {number} i @returns {Node[]} */
+    const render = (i) => /** @type {Node[]} */ (/** @type {unknown} */ ([new FakeEl({ class: 'row', 'data-id': String(i) })]));
+    const fill = rowFill.beginRowFill(/** @type {Parameters<typeof rowFill.beginRowFill>[0]} */ (/** @type {unknown} */ (host)));
+    carrier.insertAdjacentHTML('beforeend', fill.rows(items, render));
+    /** @type {(string | null)[]} */
+    const drawn = [];
+    fill.start({ onRows: (rows) => drawn.push(...rows.map((r) => r.getAttribute('data-id'))) });
+    assert.deepEqual(ids(carrier).slice(0, 6), ['0', '1', '2', '3', '4', 'P'], 'im selben Frame: das Bild und ein Viertel darunter');
+    await settle();
+    assert.deepEqual(ids(carrier), items.map(String), 'die Knoten stehen in Reihenfolge, kein Platzhalter bleibt');
+    assert.deepEqual(drawn, items.map(String), 'jede Knoten-Zeile geht an onRows');
   });
 });
 

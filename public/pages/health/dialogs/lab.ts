@@ -1,0 +1,346 @@
+/**
+ * The lab report dialog and its result editor.
+ * Part of the health page; the entry and the order of the parts: health/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { html, nothing } from 'lit-html';
+import { live } from 'lit-html/directives/live.js';
+import { draw, foreign } from '/utils/lit-draw.ts';
+import { todayKey } from '/shared/date.js';
+import { openModal, confirmOverModal, reportFieldError, reportFieldErrors, constraintErrors, refocusAfterRender, dialogInitialFocus } from '/components/modal.js';
+import { rowActionHtml } from '/utils/row-action.js';
+import { deriveFlag, analyteNames, defaultTrendAnalyte } from '/utils/health-labs.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { healthHooks } from '../state.ts';
+import { fmtNum } from '../format.ts';
+import { defaultVisibility, ownerField, readOnly } from '../access.ts';
+import type { LabReportRow, LabResultRow } from '../types.ts';
+import { flagIndicatorMarkup, labs } from '../views/labs-model.ts';
+import { disclaimerMarkup } from '../ui-parts.ts';
+import { reportError } from '../reload.ts';
+import { showToast } from '/utils/toast-show.js';
+
+// --------------------------------------------------------
+// Befund-Modal (Kopf-Felder + Analyt-Editor)
+// --------------------------------------------------------
+
+export function openLabModal(report: LabReportRow | null) {
+  if (readOnly()) return;  // #1265, dritte Linie: auch ein Aufruf ohne Knopf endet hier
+  const isEdit = Boolean(report && report.id);
+  const val = (v: unknown) => (v == null ? '' : String(v));
+  const visibility = report?.visibility || defaultVisibility('labs');
+  const dateValue = isEdit
+    ? String(report!.report_date).slice(0, 10)
+    : todayKey();
+
+  const dialog = openModal({
+    staged: !isEdit, // Buehne zuerst, Felder nach dem ersten Bild (modal.js, R21 a6)
+    title: isEdit ? t('health.labs.edit') : t('health.labs.add'),
+    // Anlegen: erstes Pflichtfeld; Bearbeiten: am Finger der Titel (R24 D4, G5 P2-4).
+    initialFocus: dialogInitialFocus(isEdit),
+    size: 'md',
+    mount(body) {
+      draw(body, html`
+        <form id="lab-form" class="form-stack" novalidate>
+          <div class="modal-grid modal-grid--2">
+            <div class="form-field">
+              <label class="form-label" for="lab-date">${t('health.labs.field.reportDate')}</label>
+              <yuvomi-datepicker id="lab-date" type="date" value="${dateValue}"></yuvomi-datepicker>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="lab-name">${t('health.labs.field.labName')}</label>
+              <input class="form-input" id="lab-name" type="text" maxlength="200" .value=${live(val(report?.lab_name))}>
+            </div>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="lab-visibility">${t('health.labs.field.visibility')}</label>
+            <select class="form-input" id="lab-visibility">
+              <option value="private" ?selected=${visibility !== 'family'}>${t('health.labs.visibility.private')}</option>
+              <option value="family" ?selected=${visibility === 'family'}>${t('health.labs.visibility.family')}</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="lab-note">${t('health.labs.field.note')}</label>
+            <textarea class="form-input" id="lab-note" rows="2" maxlength="5000" .value=${live(val(report?.note))}></textarea>
+          </div>
+
+          <div class="health-results">
+            <span class="form-label">${t('health.labs.results.title')}</span>
+            <div id="lab-results-editor"></div>
+          </div>
+
+          ${disclaimerMarkup(true)}
+          <div class="modal-panel__footer modal-panel__footer--plain">
+            ${isEdit ? html`<button type="button" class="btn btn--danger-outline" data-action="lab-delete"><i data-lucide="trash-2" class="icon-md" aria-hidden="true"></i>${t('common.delete')}</button>` : nothing}
+            <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+            <button type="submit" class="btn btn--primary">${isEdit ? t('common.save') : t('common.add')}</button>
+          </div>
+        </form>`);
+    },
+    onSave(panel) {
+      renderResultEditor(panel, report);
+      if (window.lucide) window.lucide.createIcons({ el: panel });
+
+      panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => dialog.close({ force: true }));
+      panel.querySelector('[data-action="lab-delete"]')?.addEventListener('click', () => deleteLabReport(report));
+
+      panel.querySelector('#lab-form').addEventListener('submit', async (e: Event) => {
+        e.preventDefault();
+        const submitBtn = panel.querySelector('[type="submit"]');
+        // KEINE BROWSER-BLASEN (Critique R21, a5): das Formular traegt
+        // `novalidate`, die Regeln des Markups (required, min, step, Zahl)
+        // melden sich am Feld - in der Stimme der App (constraintErrors).
+        if (reportFieldErrors(constraintErrors(e.currentTarget as HTMLFormElement))) return;
+        const body = collectLabHead(panel);
+        if (!body) {
+          reportFieldError(panel.querySelector('#lab-date'), t('health.labs.dateRequired'));
+          return;
+        }
+        submitBtn.disabled = true;
+        try {
+          if (isEdit) {
+            await api.patch(`/health/labs/${report!.id}`, body);
+          } else {
+            const created = await api.post('/health/labs', { ...body, ...ownerField(labs.personId, labs.meId) });
+            // Neu angelegten Befund direkt selektieren, damit das Detail nicht
+            // beim zuvor gewählten Befund stehen bleibt.
+            if (created?.data?.id != null) labs.selectedReportId = created.data.id;
+          }
+          dialog.close({ force: true });
+          showToast(t('health.labs.saved'), 'success');
+          await reloadAfterSave(() => healthHooks.reloadLabs!());
+          refocusAfterRender();
+        } catch (err) {
+          console.error('[Health] lab save error:', err);
+          submitBtn.disabled = false;
+          reportError(err, 'health.labs.saveError', healthHooks.reloadLabs);
+        }
+      });
+    },
+  });
+}
+
+function collectLabHead(panel: HTMLElement) {
+  const reportDate = panel.querySelector<HTMLInputElement>('#lab-date')?.value;
+  if (!reportDate) return null;
+  const str = (sel: string) => panel.querySelector<HTMLInputElement | HTMLTextAreaElement>(sel)?.value.trim() || undefined;
+  return {
+    report_date: reportDate,
+    lab_name: str('#lab-name'),
+    note: str('#lab-note'),
+    visibility: panel.querySelector<HTMLSelectElement>('#lab-visibility')?.value || 'private',
+  };
+}
+
+export async function deleteLabReport(report: LabReportRow | null) {
+  if (!report?.id) return;
+  if (!(await confirmOverModal(t('health.labs.deleteConfirm'),
+    { danger: true, confirmLabel: t('common.delete'), detail: t('health.labs.deleteConfirmDetail') }))) return;
+  try {
+    await api.delete(`/health/labs/${report.id}`);
+    showToast(t('health.labs.deleted'), 'success');
+    if (labs.selectedReportId === report.id) labs.selectedReportId = null;
+    await healthHooks.reloadLabs!();
+    refocusAfterRender();
+  } catch (err) {
+    console.error('[Health] lab delete error:', err);
+    reportError(err, 'health.labs.deleteError', healthHooks.reloadLabs);
+  }
+}
+
+// Zeichnet den Analyt-Editor im Modal (Liste + Hinzufügen-Formular mit Flag-
+// Vorschau) und verdrahtet ihn. Für einen noch nicht gespeicherten Befund nur
+// ein Hinweis (Analyten über die nested-Endpunkte, wie beim Einnahmeplan).
+export function renderResultEditor(panel: HTMLElement, report: LabReportRow | null, { editId = null }: { editId?: number | null } = {}) {
+  const host = panel.querySelector('#lab-results-editor');
+  if (!host) return;
+  if (!report || !report.id) {
+    draw(host, html`<div class="health-results-hint">${t('health.labs.results.newHint')}</div>`);
+    return;
+  }
+
+  const results = Array.isArray(report.results) ? report.results : [];
+  const editing = editId != null ? results.find((r) => r.id === editId) || null : null;
+  const list = results.length
+    ? html`<ul class="health-results-list">${results.map((r) => resultEditRowMarkup(r, { editing: r.id === editing?.id }))}</ul>`
+    : html`<div class="health-results-empty">${t('health.labs.results.none')}</div>`;
+
+  draw(host, html`
+    ${list}
+    ${resultFormMarkup(editing)}`);
+  if (window.lucide) window.lucide.createIcons({ el: host });
+  wireResultEditor(panel, report, editing);
+}
+
+/**
+ * Das Analyt-Formular unter der Liste - zum Hinzufuegen, oder mit dem Bestand
+ * eines Analyten zum Korrigieren (R8 H9). Bis R8 liess sich ein Laborwert nur
+ * loeschen; ein Tippfehler im Wert kostete die ganze Zeile samt Referenz.
+ */
+export function resultFormMarkup(editing: LabResultRow | null = null) {
+  // Ohne Bestand bleibt das Feld leer (vorher: kein value-Attribut).
+  const val = (v: unknown) => (editing && v !== null && v !== undefined ? String(v) : '');
+  const actions = editing
+    ? html`<div class="health-results-add__actions">
+        <button type="button" class="btn btn--secondary btn--sm" data-action="res-edit-cancel">${t('common.cancel')}</button>
+        <button type="button" class="btn btn--primary btn--sm" data-action="res-save">
+          <i data-lucide="check" aria-hidden="true"></i>${t('health.labs.results.update')}
+        </button>
+      </div>`
+    : html`<button type="button" class="btn btn--secondary btn--sm" data-action="res-add">
+        <i data-lucide="plus" aria-hidden="true"></i>${t('health.labs.results.add')}
+      </button>`;
+  return html`
+    <div class="health-results-add" data-editing=${editing ? String(editing.id) : nothing}>
+      <div class="modal-grid modal-grid--2">
+        <div class="form-field">
+          <label class="form-label" for="res-analyte">${t('health.labs.results.analyte')}</label>
+          <input class="form-input" id="res-analyte" type="text" maxlength="120" .value=${live(val(editing?.analyte))}>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="res-value">${t('health.labs.results.value')}</label>
+          <input class="form-input" id="res-value" type="number" inputmode="decimal" step="any" .value=${live(val(editing?.value_num))}>
+        </div>
+      </div>
+      <div class="modal-grid modal-grid--3">
+        <div class="form-field">
+          <label class="form-label" for="res-unit">${t('health.labs.results.unit')}</label>
+          <input class="form-input" id="res-unit" type="text" maxlength="30" .value=${live(val(editing?.unit))}>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="res-ref-low">${t('health.labs.results.refLow')}</label>
+          <input class="form-input" id="res-ref-low" type="number" inputmode="decimal" step="any" .value=${live(val(editing?.ref_low))}>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="res-ref-high">${t('health.labs.results.refHigh')}</label>
+          <input class="form-input" id="res-ref-high" type="number" inputmode="decimal" step="any" .value=${live(val(editing?.ref_high))}>
+        </div>
+      </div>
+      <div class="health-results-preview" id="res-flag-preview" aria-live="polite"></div>
+      ${actions}
+    </div>`;
+}
+
+export function resultEditRowMarkup(r: LabResultRow, { editing = false }: { editing?: boolean } = {}) {
+  const unit = r.unit ? ` ${r.unit}` : '';
+  // DIE ZEILE OEFFNET (R23 S11b): Analyt, Wert und Markierung sind der Knopf,
+  // der den Wert ins Formular darueber holt - vorher ein Stift neben dem
+  // Papierkorb. Loeschen bleibt das eine zweite Ziel.
+  return html`
+    <li class="list-row health-results-row${editing ? ' is-editing' : ''}" data-result-id="${r.id}" aria-current=${editing ? 'true' : nothing}>
+      <button type="button" class="list-row__main list-row__main--interactive health-results-row__open" data-result-edit="${r.id}">
+        <span class="health-results-row__analyte">${r.analyte}</span>
+        <span class="health-results-row__value">${fmtNum(r.value_num)}${unit}</span>
+        <span class="health-results-row__flag">${flagIndicatorMarkup(r.flag)}</span>
+      </button>
+      ${foreign(rowActionHtml({ icon: 'trash-2', tone: 'danger', label: t('common.deleteNamed', { name: r.analyte }), attrs: { 'data-result-del': r.id! } }))}
+    </li>`;
+}
+
+function wireResultEditor(panel: HTMLElement, report: LabReportRow, editing: LabResultRow | null = null) {
+  const host = panel.querySelector('#lab-results-editor')!;
+
+  const preview = host.querySelector('#res-flag-preview');
+  const valueEl = host.querySelector<HTMLInputElement>('#res-value');
+  const lowEl = host.querySelector<HTMLInputElement>('#res-ref-low');
+  const highEl = host.querySelector<HTMLInputElement>('#res-ref-high');
+
+  const updatePreview = () => {
+    if (!preview) return;
+    const flag = deriveFlag((valueEl?.value)!, (lowEl?.value)!, (highEl?.value)!);
+    if (!flag) { preview.replaceChildren(); return; }
+    draw(preview, html`<span class="health-results-preview__label">${t('health.labs.results.flagPreview')}</span>${flagIndicatorMarkup(flag)}`);
+    if (window.lucide) window.lucide.createIcons({ el: preview });
+  };
+  [valueEl, lowEl, highEl].forEach((el) => el?.addEventListener('input', updatePreview));
+
+  updatePreview();
+
+  host.querySelectorAll<HTMLElement>('[data-result-edit]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      renderResultEditor(panel, report, { editId: Number(btn.dataset.resultEdit) });
+      panel.querySelector<HTMLElement>('#res-analyte')?.focus();
+    }));
+  host.querySelector('[data-action="res-edit-cancel"]')?.addEventListener('click', () => {
+    renderResultEditor(panel, report);
+  });
+
+  host.querySelector('[data-action="res-add"], [data-action="res-save"]')?.addEventListener('click', async (e: Event) => {
+    const addBtn = e.currentTarget as HTMLButtonElement;
+    const analyte = host.querySelector<HTMLInputElement>('#res-analyte')?.value.trim();
+    const valueRaw = valueEl?.value;
+    if (!analyte) {
+      reportFieldError(host.querySelector('#res-analyte'), t('health.labs.results.analyteRequired'));
+      return;
+    }
+    // BEARBEITEN ERFAND EINE PFLICHT (Codex an #1485): `value_num` ist
+    // nullable - ein Analyt ohne Zahl (per API oder Import erfasst) liess
+    // sich sonst nur korrigieren, wenn man ihm einen Wert ausdachte. Beim
+    // Bearbeiten darf das Feld deshalb leer bleiben, null bleibt null; beim
+    // Anlegen bleibt der Wert Pflicht. Keine Zahl ist in beiden Faellen falsch,
+    // auch die, die ein Zahlenfeld als leer meldet (`badInput`).
+    const empty = valueRaw === '' || valueRaw == null;
+    const notANumber = valueEl?.validity?.badInput || (!empty && !Number.isFinite(Number(valueRaw)));
+    // Ein vorhandener Messwert laesst sich nicht leeren (der Server lehnt es
+    // ab); leer bleiben darf nur, was schon leer war.
+    const hadValue = editing && editing.value_num !== null && editing.value_num !== undefined;
+    if ((empty && (!editing || hadValue)) || notANumber) {
+      reportFieldError(valueEl, t('health.labs.results.valueRequired'));
+      return;
+    }
+
+    const body: { analyte: string; value_num: number | null; unit?: string; ref_low?: number; ref_high?: number } = { analyte, value_num: empty ? null : Number(valueRaw) };
+    const unit = host.querySelector<HTMLInputElement>('#res-unit')?.value.trim();
+    if (unit) body.unit = unit;
+    if (lowEl?.value !== '' && lowEl?.value != null) body.ref_low = Number(lowEl.value);
+    if (highEl?.value !== '' && highEl?.value != null) body.ref_high = Number(highEl.value);
+
+    addBtn.disabled = true;
+    try {
+      if (editing) {
+        // Geleerte Felder gehen als null mit - PATCH liest nur genannte.
+        const res = await api.patch(`/health/results/${editing.id}`, {
+          unit: null, ref_low: null, ref_high: null, ...body,
+        });
+        report.results = (report.results || []).map((r) => (r.id === editing.id ? res.data : r));
+      } else {
+        const res = await api.post(`/health/labs/${report.id}/results`, body);
+        report.results = [...(report.results || []), res.data];
+      }
+      renderResultEditor(panel, report);
+      syncLabsAfterResultChange();
+    } catch (err) {
+      console.error('[Health] lab result add error:', err);
+      addBtn.disabled = false;
+      reportError(err, 'health.labs.saveError', healthHooks.reloadLabs);
+    }
+  });
+
+  host.querySelectorAll<HTMLButtonElement>('[data-result-del]').forEach((btn) =>
+    btn.addEventListener('click', async () => {
+      const id = Number(btn.dataset.resultDel);
+      btn.disabled = true;
+      try {
+        await api.delete(`/health/results/${id}`);
+        report.results = (report.results || []).filter((r) => r.id !== id);
+        renderResultEditor(panel, report);
+        syncLabsAfterResultChange();
+      } catch (err) {
+        console.error('[Health] lab result delete error:', err);
+        btn.disabled = false;
+        reportError(err, 'health.labs.saveError', healthHooks.reloadLabs);
+      }
+    }));
+}
+
+// Aktualisiert die komplette Labs-Shell (hinter dem Modal) live nach Analyt-
+// Änderung, ohne Netz-Reload — der report ist bereits Teil labs.reports, sein
+// results[] wurde in-place mutiert. So bleiben Karten-Anzahl/Auffälligkeits-Badge
+// und Detail-Tabelle synchron.
+function syncLabsAfterResultChange() {
+  const names = analyteNames(labs.reports);
+  if (!names.includes(labs.trendAnalyte!)) labs.trendAnalyte = defaultTrendAnalyte(labs.reports);
+  healthHooks.renderLabsShell!();
+}

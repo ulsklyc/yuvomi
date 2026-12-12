@@ -865,7 +865,7 @@ test('Die Folgeinstanz einer wartenden Serie behaelt deren Ziel (#1515)', async 
   assert.equal(next.target_caldav_account_id, accountId);
   assert.equal(next.target_caldav_list_url, url);
   assert.equal(next.external_source, 'local', 'erst der Upload macht sie zum Spiegel');
-  assert.ok(pendingCreations(accountId).some((row) => row.id === next.id),
+  assert.ok(pendingCreations(db, accountId).some((row) => row.id === next.id),
     'der Outbound-Push muss die Folgeinstanz als Upload-Kandidaten sehen');
 });
 
@@ -877,9 +877,9 @@ test('Die Folgeinstanz einer hochgeladenen Serie geht als neues VTODO in dieselb
 
   // Erstes Vorkommen hochladen - danach ist es ein Spiegel ohne Zielspalten.
   const { uploads, client } = uploadRecorder();
-  assert.equal(await processPendingCreations(client, accountId, 'tasks', lists), 1);
+  assert.equal(await processPendingCreations(db, client, accountId, 'tasks', lists), 1);
   const first = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id);
-  assert.equal(first.external_uid, todoUidFor('tasks', id));
+  assert.equal(first.external_uid, todoUidFor(db, 'tasks', id));
   assert.equal(first.target_caldav_list_url, null);
 
   await call('PATCH', `/${id}/status`, { as: admin, body: { status: 'done' } });
@@ -894,9 +894,9 @@ test('Die Folgeinstanz einer hochgeladenen Serie geht als neues VTODO in dieselb
   assert.equal(next.external_uid, null);
   assert.equal(next.external_object_url, null);
 
-  assert.equal(await processPendingCreations(client, accountId, 'tasks', lists), 1);
+  assert.equal(await processPendingCreations(db, client, accountId, 'tasks', lists), 1);
   assert.equal(uploads.length, 2);
-  assert.equal(uploads[1].filename, `${todoUidFor('tasks', next.id)}.ics`);
+  assert.equal(uploads[1].filename, `${todoUidFor(db, 'tasks', next.id)}.ics`);
   assert.equal(uploads[1].calendar.url, url);
   assert.notEqual(uploads[1].filename, uploads[0].filename);
 
@@ -920,14 +920,14 @@ test('Eine importierte Serie bleibt, wie sie war: die Folgeinstanz bekommt kein 
   assert.ok(next);
   assert.equal(next.target_caldav_account_id, null);
   assert.equal(next.target_caldav_list_url, null);
-  assert.ok(!pendingCreations(accountId).some((row) => row.id === next.id));
+  assert.ok(!pendingCreations(db, accountId).some((row) => row.id === next.id));
 });
 
 test('Ist die Liste inzwischen abgewaehlt, bleibt die Folgeinstanz lokal (#1515)', async () => {
   const { accountId, url } = seedReminderList({ url: 'https://dav.example/dav/u/abgewaehlt-spaeter/' });
   const id = await createPushedSeries('Filter wechseln', url, accountId);
   const { client } = uploadRecorder();
-  await processPendingCreations(client, accountId, 'tasks', new Map([[url, { url }]]));
+  await processPendingCreations(db, client, accountId, 'tasks', new Map([[url, { url }]]));
   db.prepare('UPDATE caldav_reminder_selection SET enabled = 0 WHERE account_id = ?').run(accountId);
 
   await call('PATCH', `/${id}/status`, { as: { id: ALICE, role: 'admin' }, body: { status: 'done' } });

@@ -11,6 +11,9 @@ const {
   assigned_avatar: _assignedAvatar, tags: _tags,
   // Pool und naechster Kopf haengt erst attachRotation an (routes/tasks/crud.ts), die Uebersicht nicht.
   rotation_pool: _rotationPool, rotation_next_user: _rotationNextUser,
+  // Der Ersteller gehoert nicht in die Uebersicht (#2451-Review): tasksOverviewSlice()
+  // liest diese Spalten gar nicht, kein Code der Uebersicht zeigt sie an.
+  created_by_name: _createdByName, created_by_color: _createdByColor, created_by_avatar: _createdByAvatar,
   ...dashboardTaskProperties
 } = taskProperties;
 

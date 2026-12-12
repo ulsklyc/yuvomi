@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -302,10 +302,8 @@ const LATE_MODAL_BESTAND = {
     'pages/budget-plans.js': 0,
     'pages/budget.js': 0,
     'pages/contacts.js': 0,
-    'pages/health.js': 0,
     'pages/housekeeping.js': 0,
     'pages/inventory.js': 0,
-    'pages/meals.js': 0,
     'pages/pantry.js': 0,
     'pages/rewards.js': 0,
     'pages/schedule.js': 0,
@@ -338,7 +336,6 @@ const LATE_MODAL_BESTAND = {
   // im Slot liegt - als Fehlermeldung nach einer gescheiterten Anfrage oder
   // als Frage, die aus einer Antwort entsteht.
   confirm: {
-    'pages/documents.js': 0,
     'pages/rewards.js': 0,
     'settings/pages/modules-install.js': 0,
     'settings/pages/modules-rewards.js': 0,
@@ -476,7 +473,7 @@ test('der Spaet-Dialog-Scanner erkennt das Muster, das er zaehlt', () => {
 // Eine Ausnahme braucht hier einen Eintrag `'datei:Aufruf': 'Grund'`, und der
 // Grund muss sagen, warum das Nachladen dort nie im catch des Speicherns landet.
 const RELOAD_AFTER_WRITE_ERLAUBT = {
-  'pages/health.js:reloadVitalsAfterSave':
+  'pages/health/dialogs/vital.ts:healthHooks.reloadVitalsAfterSave':
     'faengt den Fehler von loadVitals() selbst und zeichnet den Ladefehler in die Vitalwerte-Flaeche; es wirft nie',
 };
 
@@ -503,7 +500,7 @@ test('eine Dosis bucht ihren Bestandsabzug in derselben Anfrage, nicht als zweit
   // Zwei Anfragen fuer eine Aktion: scheiterte das PATCH stock_qty, stand die
   // Dosis gebucht und der Bestand nicht gezaehlt. Der Server bucht beides in
   // einer Transaktion (routes/health/medications.js, stock_deduct).
-  const src = withoutCommentsKeepingLines(read('../public/pages/health.js'));
+  const src = withoutCommentsKeepingLines(healthSource());
   assert.doesNotMatch(src, /api\.patch\([^)]*\{\s*stock_qty\s*:\s*next/, 'kein selbst gerechneter Rest per PATCH nach einer Dosis');
   // Bedarfsdosis und der gemeinsame Weg der geplanten Dosis schicken den Abzug mit.
   assert.equal((src.match(/stock_deduct\s*:\s*dose/g) ?? []).length, 2, 'Bedarfsdosis + sendScheduledDose schicken stock_deduct');
@@ -514,7 +511,7 @@ test('jede Dosis-Buchung traegt einen Idempotency-Key, den ein Wiederholversuch 
   // verlorene Antwort mit erneutem Tipp nicht nur einen doppelten Log, sondern
   // einen doppelten Abzug. Der Schluessel laesst die Idempotenz-Middleware die
   // erste Antwort wiedergeben (Regeln: utils/health-meds.js createDoseAttempts).
-  const src = withoutCommentsKeepingLines(read('../public/pages/health.js'));
+  const src = withoutCommentsKeepingLines(healthSource());
   const fn = (name) => {
     const at = src.search(new RegExp(`(?:async )?function ${name}\\(`));
     assert.ok(at >= 0, `${name}() fehlt`);
@@ -1116,9 +1113,15 @@ test('jede Bewegung des Wetter-Widgets steht unter einer Bewegungs-Bedingung', (
   const page = overviewBuildSource();
   const css = read('../public/styles/dashboard.css');
 
-  const motionFn = page.match(/function weatherMotionAttr\([\s\S]*?\n}/);
-  assert.ok(motionFn, 'weatherMotionAttr() nicht gefunden.');
-  const motions = [...new Set([...motionFn[0].matchAll(/data-weather-motion="([a-z]+)"/g)].map((m) => m[1]))];
+  // Seit 2c-1 liefert `weatherMotionKey` die Gangart als Wert; Kachel und Wand
+  // (seit 2c-3 beide lit) binden ihn. Die Gangarten stehen deshalb als
+  // Rueckgabewerte dort, nicht als Attributtext.
+  const motionFn = page.match(/function weatherMotionKey\([\s\S]*?\n}/);
+  assert.ok(motionFn, 'weatherMotionKey() nicht gefunden.');
+  assert.match(page, /data-weather-motion=\$\{weatherMotionKey\(current\.icon\) \|\| nothing\}/,
+    'die Wand-Flaeche nimmt dieselbe Gangart');
+  assert.match(page, /data-weather-motion=\$\{motion \? motion : nothing\}/, 'die Kachel bindet dieselbe Gangart');
+  const motions = [...new Set([...motionFn[0].matchAll(/(?:return|:)\s*'([a-z]+)'/g)].map((m) => m[1]))];
   assert.ok(motions.length >= 4, `Nur ${motions.length} Gangarten gelesen - die Signatur greift nicht mehr.`);
 
   // DIE SIGNATUR IST „Wetter-Selektor + animation", NICHT EINE LISTE VON
@@ -1632,8 +1635,8 @@ test('jede Sub-Tab-Leiste erklärt ihre Semantik, und zwar die, die ihre Routen 
   const health = read('../public/utils/health-tabs.js');
   assert.doesNotMatch(health, /renderSubTabs|semantics:/,
     'Gesundheit hat seit R10 keine Leiste - die Uebersicht ist die Navigation');
-  const healthPage = read('../public/pages/health.js');
-  assert.match(healthPage, /data-health-panel="\$\{esc\(panel\.route\)\}"/,
+  const healthPage = healthSource();
+  assert.match(healthPage, /data-health-panel="\$\{panel\.route\}"/,
     'health.js rendert jeden Bereich als eigenes Panel');
   assert.match(healthPage, /mountMasterDetail\(\{[\s\S]{0,200}address: healthAddress/,
     'die Bereiche waehlt der Baustein ueber ihre Pfad-Adresse, nicht eine eigene Tab-Logik');
@@ -1752,7 +1755,9 @@ test('#936: ein verknuepftes Rezept hat von der Essenskarte aus einen Ausgang', 
   // und weil der interne Knopf dem externen vorgeht, naehme er den noch mit.
   assert.match(meals, /meal\.recipe_id && recipesReachable\(\)/,
     'der interne Knopf haengt nicht an der Erreichbarkeit des Rezeptmoduls');
-  assert.match(meals, /isModuleDisabled\?\.\('recipes'\)/);
+  // Seit Mahlzeiten PR 2 aus dem Shell-Modul statt ueber window.yuvomi (SHELL-GLOBAL).
+  assert.match(meals, /import \{ isModuleDisabled \} from '\/shell\/modules\.ts';/);
+  assert.match(meals, /!isModuleDisabled\('recipes'\)/);
 
   // Und der Deep-Link muss an einem stehengebliebenen Filter vorbeikommen:
   // `state` ueberlebt den Seitenwechsel, und ein Rezept, das die letzte Suche
@@ -1948,7 +1953,7 @@ test('module-specific settings leaves only reference their owned preferences and
     },
     '../public/settings/pages/modules-options.js': {
       endpoints: ['/preferences'],
-      preferences: ['budget_mode', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'schedule_hidden_templates'],
+      preferences: ['budget_mode', 'health_cycle_enabled', 'housekeeping_payment_tasks', 'tasks_subtasks_expanded', 'tasks_show_creator', 'schedule_hidden_templates'],
     },
   };
 
@@ -2070,7 +2075,7 @@ test('module-specific settings leaves preserve their required controls and behav
   // diesen Schaltern (Aufgaben kam später dazu) und einem einzigen
   // /preferences-Request statt einem pro Schalter.
   const options = read('../public/settings/pages/modules-options.js');
-  for (const id of ['budget-mode-personal', 'health-cycle-enabled', 'housekeeping-payment-tasks', 'tasks-subtasks-expanded']) {
+  for (const id of ['budget-mode-personal', 'health-cycle-enabled', 'housekeeping-payment-tasks', 'tasks-subtasks-expanded', 'tasks-show-creator']) {
     assert.match(options, controlIdPattern(id));
   }
   // Die drei Schichtplan-Vorlagen-Kontrollkaestchen teilen sich EINE
@@ -2085,7 +2090,7 @@ test('module-specific settings leaves preserve their required controls and behav
   // Fundstellen im QUELLTEXT, nicht Aufrufe zur Laufzeit: die drei
   // Schichtplan-Vorlagen teilen sich die eine `.map(...)`-Aufrufstelle oben.
   // Seit R17 (E9) ueber die Schalterzeile der Gruppe (`settingSwitchRowHtml`).
-  assert.equal([...options.matchAll(/settingSwitchRowHtml\(\{/g)].length, 5);
+  assert.equal([...options.matchAll(/settingSwitchRowHtml\(\{/g)].length, 6);
   assert.equal([...options.matchAll(/\btoggleRowHtml\(/g)].length, 0, 'kein Schalter ausserhalb einer gruppierten Zeile');
   assert.equal([...options.matchAll(/<(?:input|select|textarea)\b/g)].length, 0);
   assert.equal([...options.matchAll(/getPreferences\(\)/g)].length, 1);
@@ -4531,7 +4536,7 @@ test('wer eine Pille zeigt, markiert seinen Scrollport', () => {
   // `.app-content`. Dort traegt der Platzhalter `.page-transition::after` den
   // Nachlauf, und --shell-tail enthaelt --bulk-pill-tail (R11 H4, gemessen 390px:
   // 156px = Leiste 76 + Pille 80). Die Regel dazu steht hier mit.
-  const STANDARD_PORT = ['/documents.js'];
+  const STANDARD_PORT = ['/documents/select-mode.ts'];
   assert.match(layout, /\.app-content:not\(:has\(\.page-scrollport\)\) > \.page-transition::after\s*\{[^}]*block-size:\s*var\(--shell-tail\)/,
     'der Standard-Port muss den Nachlauf am Platzhalter tragen - sonst deckt die Ausnahme unten nichts');
   for (const page of walkJsFiles('../public/pages/')) {
@@ -5263,7 +5268,9 @@ test('der Zustand „keine Einkaufsliste" hat genau eine Antwort', () => {
     'ist der Einkauf abgeschaltet, wäre der Ausweg eine Sackgasse - dann entfällt er');
 
   let checked = 0;
-  for (const entry of pageSourceFiles()) {
+  // A folder page counts as one page (its former file name, read() joins its parts): the
+  // import and the call can stand in two parts of it.
+  for (const entry of new Set(pageSourceFiles().map((file) => (file.includes('/') ? `${file.split('/')[0]}.js` : file)))) {
     const source = read(`../public/pages/${entry}`);
     for (const url of transferCalls(source)) {
       if (isConfirmedTransfer(url)) continue;
@@ -7068,7 +7075,7 @@ test('responsive adaptation uses tablet space without crowding module toolbars',
   // Der Dokument-Kopf lehnt sich am kanonischen page-toolbar--wrap-Muster an
   // (Titel + Suche + Aktionen brechen bei Bedarf um), die Filter leben in einer
   // eigenen Zeile darunter — kein in die Kopfzeile gequetschter Filter-Block (#506).
-  const documentsPageSrc = read('../public/pages/documents.js');
+  const documentsPageSrc = pageSource('documents');
   assert.match(documentsPageSrc, /class="page-toolbar page-toolbar--wrap(?: page-toolbar--title-tools)?(?: page-toolbar--fold-search)? documents-toolbar"/);
   assert.match(documentsPageSrc, /<div class="documents-filters">/);
   assert.match(
@@ -10178,7 +10185,7 @@ test('budget chart exposes a screen-reader summary (audit 1.7)', () => {
 
 test('Budget places Subscriptions between Budget and Loans with secure rendering', () => {
   const budget = read('../public/pages/budget.js');
-  const subscriptions = read('../public/pages/subscriptions.js');
+  const subscriptions = pageSource('subscriptions');
   // Tab-Reihenfolge liegt in der Definitionsliste (data-tab-id wird daraus
   // generiert): Abonnements müssen zwischen Budget und Darlehen stehen.
   const budgetTab = budget.indexOf("['budget',");
@@ -10187,9 +10194,10 @@ test('Budget places Subscriptions between Budget and Loans with secure rendering
 
   assert.ok(budgetTab >= 0 && subscriptionsTab > budgetTab && loansTab > subscriptionsTab);
   assert.match(budget, /renderSubscriptions/);
-  assert.doesNotMatch(subscriptions, /\.innerHTML\s*=/);
-  assert.match(subscriptions, /replaceChildren\(\)/);
-  assert.match(subscriptions, /insertAdjacentHTML\(/);
+  assert.doesNotMatch(subscriptions, /\.innerHTML\s*=|insertAdjacentHTML\(|\besc\(/);
+  // Since PR 2 the page draws with lit-html: fresh nodes through draw() (utils/lit-draw.ts).
+  assert.match(subscriptions, /import \{ ElementAttributes, draw \} from '\/utils\/lit-draw\.ts';/);
+  assert.match(subscriptions, /\bdraw\(element, markup\);/);
 });
 
 test('search fields keep visible labels after users enter a query', () => {
@@ -10523,10 +10531,11 @@ test('audited profile, birthday, navigation, and budget controls meet mobile tou
     assert.match(menu, new RegExp(`'${attr}'`), `der Mehr-Knopf traegt ${attr}`);
   }
   // Ab der Signatur gelesen: functionBody() saehe nur das Destrukturierungsmuster der Optionen.
-  const row = housekeepingPage.slice(housekeepingPage.indexOf('function visitRowHtml('), housekeepingPage.indexOf('function visitMenuHtml('));
+  const row = housekeepingPage.slice(housekeepingPage.indexOf('function visitRow('), housekeepingPage.indexOf('function visitMenuHtml('));
   assert.match(row, /class="list-row__main list-row__main--interactive" data-open-visit=/, 'der Zeilenkoerper oeffnet den Bericht');
-  assert.match(row, /\$\{visitMenuHtml\(visit, visitDate\)\}/, 'jede Besuchszeile traegt den Mehr-Knopf');
-  assert.ok((housekeepingPage.match(/visitRowHtml\(visit, \{/g) || []).length >= 3,
+  // Seit Phase 4 zeichnet die Zeile mit lit-html; das Menue bleibt ein Baustein-String hinter foreign().
+  assert.match(row, /\$\{foreign\(visitMenuHtml\(visit, visitDate\)\)\}/, 'jede Besuchszeile traegt den Mehr-Knopf');
+  assert.ok((housekeepingPage.match(/visitRow\(visit, \{/g) || []).length >= 3,
     'Uebersicht, Berichte und Protokoll bauen dieselbe Zeile');
 });
 
@@ -10638,7 +10647,7 @@ test('contacts bulk selection is opt-in and hidden by default', () => {
 });
 
 test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche als Slot, Chips im Port', () => {
-  const inventoryPage = read('../public/pages/inventory.js');
+  const inventoryPage = pageSource('inventory');
   const contactsPage = read('../public/pages/contacts.js');
   const contactsCss = read('../public/styles/contacts.css');
 
@@ -10666,7 +10675,7 @@ test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche
 });
 
 test('documents and navigation settings use progressive disclosure instead of stacked control cards', () => {
-  const documentsPage = read('../public/pages/documents.js');
+  const documentsPage = pageSource('documents');
   const documentsCss = read('../public/styles/documents.css');
   const navigationPage = read('../public/settings/pages/modules-navigation.js');
   const settingsCss = read('../public/styles/settings.css');
@@ -11469,7 +11478,7 @@ test('every primary "new" control names its noun from newLabel.* (one register)'
     .replace(/^[ \t]*\/\/.*$/gm, '');
 
   const deLocale = JSON.parse(read('../public/locales/de.json'));
-  const pages = walkJsFiles('../public/pages/').filter((p) => p.endsWith('.js'));
+  const pages = walkJsFiles('../public/pages/').filter((p) => /\.(js|ts)$/.test(p));
 
   const fabs = [];
   const toolbarButtons = [];
@@ -13015,9 +13024,10 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
     while ((treffer = re.exec(src)) !== null) {
       // Die umschliessende Funktion: rueckwaerts bis zur naechsten Deklaration
       // auf Spaltenposition 0, vorwaerts bis zu ihrer schliessenden Klammer.
-      const kopf = src.lastIndexOf('\nfunction ', treffer.index);
-      const akopf = src.lastIndexOf('\nasync function ', treffer.index);
-      const von = Math.max(kopf, akopf);
+      // A part of a folder page exports what another part imports (phase 4 C).
+      const at = treffer.index;
+      const von = Math.max(...['\nfunction ', '\nasync function ', '\nexport function ', '\nexport async function ']
+        .map((head) => src.lastIndexOf(head, at)));
       assert.notEqual(von, -1, `${label}: umschliessende Funktion nicht gefunden`);
       const bis = src.indexOf('\n}', treffer.index);
       const fn = src.slice(von, bis);
@@ -13078,8 +13088,10 @@ test('Tag-Chips auf Karten sind Filter-Buttons, keine Beschriftungen', () => {
 
   assert.match(fn, /<button type="button" class="tag task-tag task-tag--filter"/,
     'Ein Tag anzuklicken und danach zu filtern ist die erwartete Geste - als <span> gibt es sie nicht');
-  assert.match(fn, /data-tag-filter="\$\{esc\(tag\)\}"/, 'Der Wert muss escaped am Chip haengen');
-  assert.match(fn, /aria-label="\$\{esc\(t\('tasks\.tagFilterBy'/,
+  // Seit Phase 4 (2c) zeichnet lit-html die Chips: der Wert ist gebunden,
+  // nicht maskiert (LIT-ESC hielte ein esc() darin rot).
+  assert.match(fn, /data-tag-filter="\$\{tag\}"/, 'Der Wert muss gebunden am Chip haengen');
+  assert.match(fn, /aria-label="\$\{t\('tasks\.tagFilterBy'/,
     'Der Button braucht eine Beschriftung, die seine Wirkung nennt');
 
   // Die Zusammenfassung ab dem vierten Tag darf kein Button sein: sie benennt
@@ -13545,7 +13557,9 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
   // Bestätigungstaste ist das, was den Rückweg für den Nutzer erkennbar macht.
   const guardsDestructively = (body) => /confirmModal\s*\(/.test(body) && /danger:\s*true/.test(body);
 
-  for (const file of pageSourceFiles()) {
+  // Folder pages whole (read() joins the parts): the reveal and the function it calls can stand
+  // in two parts of the page.
+  for (const file of flatJsWithFolderPages('../public/pages/', new URL('../public/pages/', import.meta.url))) {
     const source = read(`../public/pages/${file}`);
 
     const actions = [];
@@ -13560,12 +13574,14 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
     assert.equal(source.includes('swipe-reveal--delete') && actions.length === 0, false,
       `${file} rendert ein Lösch-Reveal, aber keine Wischrichtung verweist darauf.`);
 
+    // A part of a folder page calls a function another part of the same page defines.
+    const page = file.includes('/') ? pageSource(file.split('/')[0]) : source;
     for (const body of actions) {
       seen.push(file);
       const hasWayBack = (text) => /scheduleUndoableDelete/.test(text) || guardsDestructively(text);
       const direct = hasWayBack(body);
       const viaCall = [...body.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)]
-        .some(([, name]) => hasWayBack(functionBody(source, name) ?? ''));
+        .some(([, name]) => hasWayBack(functionBody(page, name) ?? ''));
 
       assert.ok(direct || viaCall,
         `${file}: der Löschwisch braucht einen Rückweg - scheduleUndoableDelete, wenn die Tat `
@@ -13754,7 +13770,7 @@ test('row lists sit in exactly one carrier', () => {
     }
   }
   const page = overviewBuildSource();
-  assert.match(page, /function widgetRows\([^)]*\) \{\s*return `<\$\{tag\} class="widget__rows row-divided/,
+  assert.match(page, /function widgetRows\([^)]*\) \{\s*const classes = `widget__rows row-divided\$\{[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*return tag === 'ul' \? html`<ul class=\$\{classes\}>\$\{rows\}<\/ul>` : html`<div class=\$\{classes\}>\$\{rows\}<\/div>`;/,
     'die Zeilenfolge einer Kachel traegt `.row-divided`: die Kachel ist ihr EINER Traeger');
   for (const row of DASH_ROWS) {
     const uses = [...page.matchAll(new RegExp(`class="([^"]*\\b${row}\\b(?![\\w-])[^"]*)"`, 'g'))].map((m) => m[1]);
@@ -16532,8 +16548,9 @@ test('ein versteckter Datei-Input ohne <label for> ist benannt und ausser Tab-Fo
       seen += 1;
       const id = tag.match(/\bid="([^"]+)"/)?.[1];
       if (id && labelledFor(src, id)) continue;
-      // Ein leerer Name ist keiner: `aria-label=""` zaehlt nicht.
-      const named = /\baria-label(?:ledby)?="[^"]*[^"\s][^"]*"/.test(tag);
+      // Ein leerer Name ist keiner: `aria-label=""` zaehlt nicht. Eine lit-html-Vorlage
+      // bindet den Namen ohne Anfuehrung (`aria-label=${t('...')}`).
+      const named = /\baria-label(?:ledby)?=(?:"[^"]*[^"\s][^"]*"|\$\{[^}]*\S[^}]*\})/.test(tag);
       const untabbable = /\btabindex="-1"/.test(tag);
       if (!named || !untabbable) {
         offenders.push(`${rel}: ${id ?? tag.slice(0, 60)}${named ? '' : ' ohne Namen'}${untabbable ? '' : ' in der Tab-Folge'}`);
@@ -17600,7 +17617,9 @@ test('ein Teilschritt lässt sich korrigieren und entfernen, nicht nur abhaken (
   // korrigieren hieß: abhaken und neu tippen (#748).
   const tasksPage = read('../public/pages/tasks.js');
 
-  const row = /class="subtask-item [\s\S]*?<\/div>`\)\.join\(''\)/.exec(tasksPage);
+  // Seit Phase 4 (2c) ist die Zeile eine lit-Vorlage und endet ohne `.join('')`;
+  // das alte Ende griff danach nur noch zufaellig im Seitenrahmen (index.ts).
+  const row = /class="subtask-item [\s\S]*?<\/div>`\)\s*: nothing;/.exec(tasksPage);
   assert.ok(row, 'die Teilschritt-Zeile ist nicht mehr auffindbar');
   assert.match(row[0], /data-action="toggle-subtask"/, 'die Teilschritt-Zeile bietet "toggle-subtask" nicht an');
   // Seit R23 (D7) stehen Umbenennen und Loeschen im Zeilenmenue (rowMenuHtml),
@@ -18208,7 +18227,11 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
   //    den Eintraegen von `rowMenuHtml`. Gelesen wird der ganze Aufruf.
   const menuStart = page.indexOf('rowMenuHtml({\n          id: `task-menu-${task.id}`');
   assert.ok(menuStart > -1, 'der Mehr-Knopf der Aufgabenzeile (rowMenuHtml, task-menu-) ist nicht mehr auffindbar');
-  const menu = page.slice(menuStart, page.indexOf('}) : \'\'}', menuStart));
+  // Das Ende des Aufrufs: seit Phase 4 (2c) steht der String-Helfer in
+  // foreign(), und der leere Zweig ist `nothing` (lit-html).
+  const menuEnd = page.indexOf('})) : nothing}', menuStart);
+  assert.ok(menuEnd > menuStart, 'das Ende des Mehr-Knopf-Aufrufs ist nicht mehr auffindbar');
+  const menu = page.slice(menuStart, menuEnd);
   assert.match(menu, /className: 'task-card__inline-action'/,
     'der Mehr-Knopf traegt die Klasse, an der Schritt 1 das Ausblenden sucht - sonst prueft er nichts');
   const actions = new Set(
@@ -19251,7 +19274,8 @@ test('PAGE-020: eine Aussenkante je Modul - kein Reiter schaltet das Mass oder d
   let users = 0;
   for (const name of pagesBehindAppShell()) {
     const src = withoutBlockComments(withoutHtmlComments(read(`../public/pages/${name}`)));
-    if (!/renderPageColumns\(/.test(src)) continue;
+    // pageColumnsFrame(): der lit-html-Zwilling der Entsorgung (waste/shell.ts).
+    if (!/renderPageColumns\(|pageColumnsFrame\(/.test(src)) continue;
     users += 1;
     assert.match(src, /app-page--columns/,
       `PAGE-020 ${name}: nutzt renderPageColumns() ohne app-page--columns an der Wurzel - die Spalten haben keinen Container`);
@@ -19269,7 +19293,7 @@ test('Gesundheit: die letzten Vitalwerte ueberspannen die Spalten der Uebersicht
   // 308 (2 x 150 + Abstand). Neun Kacheln untereinander, 930px hoch, daneben
   // 640px leer. Als Band ueber alle Spalten traegt sie vier bis fuenf Kacheln
   // je Zeile.
-  const health = read('../public/pages/health.js');
+  const health = healthSource();
   // Seit R16 ist ihr Titel zugleich der Weg zu allen Werten (fuenfter Parameter).
   // R24 (G5 P2-7): am Telefon heisst sie „Zuletzt gemessen" - Teilname und Weg bleiben.
   assert.match(health, /overviewCard\('activity', phone \? 'health\.overview\.vitals\.recentTitle' : 'health\.overview\.vitals\.title',\s*overviewVitalsMarkup\(\), 'vitals', \{ action: 'ov-go-vitals' \}\)/,
@@ -19762,8 +19786,8 @@ const ERGEBNIS_DIALOGE = ['promptModal', 'confirmModal', 'selectModal', 'confirm
 function schliessNamen(lines) {
   const namen = new Set(['closeModal', ...SCHLIESS_FASSADEN, ...ERGEBNIS_DIALOGE]);
   const quelle = lines.join('\n');
-  const block = quelle.match(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/);
-  if (block) {
+  // Every import of modal.js: a folder page read as one text (pageSource) imports it once per part.
+  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
   // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.js reicht jeder
@@ -21201,8 +21225,8 @@ test('R16: der Abhakkreis steht einmal - eine Groesse, eine Tonregel', () => {
 
 test('R16: die Aufgabenzeile der Haushaltshilfe fuehrt keine Zeilenaktion - Loeschen steht im Dialog, mit Rueckweg', () => {
   const page = read('../public/pages/housekeeping.js');
-  const row = functionBody(page, 'taskRowHtml');
-  assert.ok(row, 'taskRowHtml() gefunden');
+  const row = functionBody(page, 'taskRow');
+  assert.ok(row, 'taskRow() gefunden');
   assert.doesNotMatch(row, /row-action|list-row__actions/, 'Stift und Papierkorb stehen nicht mehr in der Zeile');
   assert.equal((row.match(/data-edit-task=/g) || []).length, 1, 'ein Ziel oeffnet den Dialog, nicht zwei');
   assert.match(row, /swipe-reveal--done swipe-reveal--leading[\s\S]*swipe-reveal--delete swipe-reveal--trailing/,
@@ -21217,7 +21241,7 @@ test('R16: die Aufgabenzeile der Haushaltshilfe fuehrt keine Zeilenaktion - Loes
   assert.match(del, /scheduleUndoableDelete\(/, 'in einem Satz zuruecknehmbar - Undo-Toast statt Rueckfrage');
   assert.doesNotMatch(del, /confirmModal/);
   assert.match(del, /pendingTaskDeletes\.add/, 'ein Neuladen im Rueckgaengig-Fenster bringt die Zeile nicht zurueck');
-  assert.match(page, /filter\(\(it\) => !pendingTaskDeletes\.has\(String\(it\.id\)\)\)/);
+  assert.match(page, /filter\(\(it(?:: \w+)?\) => !housekeepingState\.pendingTaskDeletes\.has\(String\(it\.id\)\)\)/);
 });
 
 test('R16: der Abschnittstitel als Weg ist ein Baustein, kein Nachbau je Modul', () => {
@@ -21306,14 +21330,14 @@ test('R16/R24 E2: Konten, Darlehen und Abos fuehren EINE Kurzzeile in jeder Brei
   const loans = budget.slice(budget.indexOf('function renderLoansDashboard('), budget.indexOf('function filteredLoans('));
   assert.match(loans, /metricGlanceHtml\(\{[\s\S]*?everywhere: true,/);
   assert.doesNotMatch(loans, /controls:|class="metric-grid/, 'Darlehen ohne Kennzahlturm');
-  const subs = read('../public/pages/subscriptions.js');
+  const subs = pageSource('subscriptions');
   const summary = subs.slice(subs.indexOf('function renderSummary('), subs.indexOf('function showMostExpensive('));
   assert.match(summary, /metricGlanceHtml\(\{[\s\S]*?everywhere: true,/);
   assert.doesNotMatch(summary, /controls:|class="metric-grid|metric-card/, 'Abos ohne Kennzahlturm');
 });
 
 test('R16: im Budget steht jeder Abschnittstitel auf der Buehne, die Zeilen liegen im Traeger', () => {
-  const subs = read('../public/pages/subscriptions.js');
+  const subs = pageSource('subscriptions');
   const split = read('../public/pages/split-expenses.js');
   // Abos: Listenkopf und die drei Diagrammtitel.
   assert.match(subs, /<h2 class="u-section-title" id="subscriptions-list-title"/);
@@ -21329,11 +21353,13 @@ test('R16: im Budget steht jeder Abschnittstitel auf der Buehne, die Zeilen lieg
   // seit #1888/#1941 mit den Summen je Person und je Kategorie), Titel ueber
   // dem Traeger.
   assert.doesNotMatch(split, /split-card\b/, 'die Karte mit Titel darin ist entfallen');
-  assert.equal((split.match(/class="split-section-title u-section-title"/g) ?? []).length, 6);
-  assert.equal((split.match(/return `<div class="row-carrier">\$\{rows\.map/g) ?? []).length, 2, 'Summen je Person und je Kategorie im Traeger');
-  assert.match(split, /return `<div class="row-carrier">\$\{rows\}<\/div>`;/, 'Serien im Traeger');
-  assert.match(split, /return `<div class="row-carrier">\$\{debts\.map/, 'Salden im Traeger');
-  assert.match(split, /return `<div class="row-carrier split-expense-rows" tabindex="-1">\$\{state\.expenses\.map/, 'Ausgaben im Traeger');
+  // Seit Phase 4 (2c) zeichnet EIN Helfer den Titel (sectionTitle, h3/h4 als feste Vorlagen).
+  assert.equal((split.match(/class="split-section-title u-section-title"/g) ?? []).length, 2, 'der Titel steht nur im Helfer');
+  assert.equal((split.match(/\$\{sectionTitle\(sectionTag, /g) ?? []).length, 6, 'sechs Abschnitte tragen ihn');
+  assert.equal((split.match(/return html`<div class="row-carrier">\$\{rows\.map/g) ?? []).length, 2, 'Summen je Person und je Kategorie im Traeger');
+  assert.match(split, /return html`<div class="row-carrier">\$\{rows\}<\/div>`;/, 'Serien im Traeger');
+  assert.match(split, /return html`<div class="row-carrier">\$\{debts\.map/, 'Salden im Traeger');
+  assert.match(split, /return html`<div class="row-carrier split-expense-rows" tabindex="-1">\$\{state\.expenses\.map/, 'Ausgaben im Traeger');
   assert.match(split, /class="split-activity-list row-carrier"/, 'Verlauf im Traeger');
   const splitCss = rulesOf(read('../public/styles/split-expenses.css'));
   const sektion = splitCss.filter((rule) => selectorsOf(rule).some((sel) => /^\.split-section(?:-head)?$/.test(sel)) && /background(?:-color)?:|box-shadow:/.test(rule.body));
@@ -21378,7 +21404,7 @@ test('R16: die Abschnittstitel der Haushaltshilfe stehen auf der Buehne, ueber d
   // Reiter wiederholt, verbietet test-typography.js. Sie bleibt als `.sr-only`
   // in der Gliederung - vor der Flaeche wie die anderen.
   assert.equal(koepfe.length, 3, 'Letzte Besuche, Zahlungen, Protokoll: Titel VOR der Flaeche');
-  const liste = page.match(/<section class="housekeeping-section">\s*<h2 class="sr-only">\$\{esc\(t\('housekeeping\.staffTitle'\)\)\}<\/h2>\s*<div class="housekeeping-card">/g) ?? [];
+  const liste = page.match(/<section class="housekeeping-section">\s*<h2 class="sr-only">\$\{t\('housekeeping\.staffTitle'\)\}<\/h2>\s*<div class="housekeeping-card">/g) ?? [];
   assert.equal(liste.length, 1, 'die Liste der Haushaltshilfen traegt ihre Ueberschrift unsichtbar, vor der Flaeche');
   for (const kopf of koepfe) {
     assert.ok(kopf.indexOf('u-section-title') < kopf.indexOf('class="housekeeping-card"'));
@@ -21415,8 +21441,9 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   }
   // Die 13 Felder, deren Text den Stern verloren hat, tragen ihn als Element.
   const mit = (file, re) => assert.match(read(`../public/pages/${file}`), re, `${file}: ${re}`);
-  mit('inventory.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
-  mit('meals.js', /t\('common\.nameLabel'\)\}\$\{REQUIRED_MARK\}/);
+  mit('inventory.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
+  // Mahlzeiten zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
+  mit('meals.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('pantry.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
   mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{REQUIRED_MARK\}/);
   mit('contacts.js', /t\('contacts\.nameGroupLabel'\)\}\$\{REQUIRED_MARK\}/);
@@ -21425,8 +21452,9 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   }
   assert.equal((read('../public/pages/budget.js').match(/t\('budget\.dateLabel'\)\}\$\{REQUIRED_MARK\}/g) ?? []).length, 2);
   mit('budget.js', /<span id="lm-borrower-label">[\s\S]{0,120}<\/span>\$\{REQUIRED_MARK\}<\/label>/);
+  // Die Abos zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   for (const key of ['nameLabel', 'amountLabel', 'nextPaymentLabel']) {
-    mit('subscriptions.js', new RegExp(`t\\('subscriptions\\.${key}'\\)\\}\\$\\{REQUIRED_MARK\\}`));
+    mit('subscriptions.js', new RegExp(`t\\('subscriptions\\.${key}'\\)\\}\\$\\{foreign\\(REQUIRED_MARK\\)\\}`));
   }
   // Seit R24 ist die Waehrung die Wahl im Suffix des Betrags (amountFieldHtml)
   // - eine Wahl ohne leere Option, also ohne eigenen Stern.
@@ -21512,7 +21540,7 @@ test('R16: das Textfeld der Notiz ist die Flaeche des Editors, nicht eine Zeile 
 // daneben nicht mehr. Schmal steht er deshalb unter dem Betrag, zu dem er
 // gehoert ("12,99 EUR / Monatlich"), und weicht aus der Metazeile.
 test('R16: in der schmalen Abo-Liste steht der Turnus unter dem Betrag, nicht in der Metazeile', () => {
-  const page = read('../public/pages/subscriptions.js');
+  const page = pageSource('subscriptions');
   assert.match(page, /<span class="subscription-card__meta-cycle">\$\{cycleLabel\(subscription\)\}<\/span>/);
   assert.match(page, /<span class="subscription-card__cost-cycle">\$\{cycleLabel\(subscription\)\}<\/span>/);
 
@@ -21715,7 +21743,11 @@ test('R17 E6: die Zwei-Felder-Zeile steht einmal in layout.css, kein Modulblatt 
 // die uebrigen Dateien stehen als Arbeitsvorrat in ALIAS_PENDING, und die
 // Liste darf nur schrumpfen.
 const ALIAS_PENDING = new Set([
-  '../public/pages/tasks.js', '../public/pages/documents.js',
+  '../public/pages/tasks/dialogs/reminder.ts', '../public/pages/tasks/dialogs/rotation.ts',
+  '../public/pages/tasks/dialogs/sync-target.ts', '../public/pages/tasks/dialogs/tags.ts',
+  '../public/pages/tasks/dialogs/task-form.ts', '../public/pages/documents/dialogs/document-fields.ts',
+  '../public/pages/documents/dialogs/document.ts', '../public/pages/documents/dialogs/folder-upload.ts',
+  '../public/pages/documents/dialogs/folder.ts',
   '../public/pages/rewards.js', '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
   '../public/pages/join.js', '../public/pages/login.js', '../public/pages/reset-password.js',
   '../public/pages/forgot-password.js', '../public/components/user-multi-select.js',
@@ -21748,7 +21780,9 @@ test('R17 E6: die Dialoge der Aufteilung tragen Label, Stern und Betrag des Budg
   for (const field of fields) {
     assert.match(field, /^<span class="form-label">\$\{t\('[^']+'\)\}/, `das Label ist .form-label: ${field.slice(0, 80)}`);
     const required = /\srequired(?=[\s>])/.test(tagOf(field));
-    const star = field.slice(0, field.indexOf('</span>')).includes('${REQUIRED_MARK}');
+    // Als String (`${REQUIRED_MARK}`) oder, seit Phase 4 (2c), als Knoten in einer Vorlage (`${foreign(REQUIRED_MARK)}`).
+    const head = field.slice(0, field.indexOf('</span>'));
+    const star = head.includes('${REQUIRED_MARK}') || head.includes('${foreign(REQUIRED_MARK)}');
     assert.equal(star, required, `Stern genau am Pflichtfeld: ${field.slice(0, 90)}`);
   }
   const amounts = fields.filter((field) => /name="amount"/.test(tagOf(field)));
@@ -23104,7 +23138,7 @@ test('R20: die Einstellungsleiste beginnt mit einer Sprungmarke ins Blatt', () =
 // `summary` mit `display: flex` - ohne Dreieck, ohne Chevron, 40px hoch, und
 // las sich wie eine Ueberschrift.
 test('R20: der Aufklapper des Einnahmeprotokolls zeigt, dass er aufgeht, und hat volle Zielhoehe', () => {
-  const health = read('../public/pages/health.js');
+  const health = healthSource();
   assert.match(health, /<details class="health-medlog">\s*<summary>[\s\S]*?data-lucide="chevron-down" class="health-medlog__chevron"/, 'der Chevron steht im summary');
   const css = [...eachRule(read('../public/styles/health.css'))].filter((r) => !r.at.length);
   const rule = (sel) => css.find((r) => r.selector.trim() === sel)?.body ?? '';
@@ -23139,7 +23173,7 @@ test('R20: sichtbare Etiketten stehen im Namen, und es gibt genau einen Hauptber
   assert.match(cell, /<div class="month-day__visual" aria-hidden="true">/);
   assert.match(read('../public/styles/calendar.css'), /\.month-day__visual \{\s*display: contents;/, 'die Geometrie bleibt');
 
-  assert.match(read('../public/pages/health.js'), /const parts = \[String\(Number\(String\(c\.dateKey\)\.slice\(8, 10\)\)\), dateText\(c\.dateKey\)\];/, 'Zyklustag: die Ziffer zuerst');
+  assert.match(healthSource(), /const parts = \[String\(Number\(String\(c\.dateKey\)\.slice\(8, 10\)\)\), dateText\(c\.dateKey\)\];/, 'Zyklustag: die Ziffer zuerst');
   assert.match(read('../public/utils/sub-tabs.js'), /btn\.append\(document\.createTextNode\(' '\), badge\);/, '„Einkauf 23" statt „Einkauf23"');
   const budget = read('../public/pages/budget.js');
   assert.match(budget, /<button class="budget-account__main" type="button" data-drill="\$\{a\.id\}">/, 'Kontozeile ohne aria-label');
@@ -23288,7 +23322,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
  * ein unveraendertes sofort.
  */
 test('Esc in Combobox und Logo-Picker des Abo-Formulars schliesst nur das Widget', () => {
-  const lines = read('../public/pages/subscriptions.js').split('\n');
+  const lines = pageSource('subscriptions').split('\n');
   const offenders = [];
   lines.forEach((line, i) => {
     if (!/event\.key === 'Escape'/.test(line)) return;
@@ -23340,18 +23374,51 @@ test('DW-P2-11: die ruhige Zeile haelt die Aktion am Ende, und die Uebersicht ha
   }
   assert.doesNotMatch(dash, /\.widget__empty-cta|\.widget__retry/, 'die eigenen Leerzustands-Knoepfe sind weg');
   const page = overviewBuildSource();
-  assert.doesNotMatch(page, /class="widget__empty"/, 'jede leere Kachel geht ueber widgetEmptyHtml/cardEmptyRowHtml');
-  assert.match(read('../public/pages/health.js'), /import \{[^}]*cardEmptyRowHtml[^}]*\} from '\/utils\/empty-state\.js';/, 'die Gesundheit nimmt dieselbe Zeile');
-  assert.doesNotMatch(read('../public/pages/health.js'), /function cardEmptyRowHtml\(/, 'keine zweite Fassung in health.js');
+  assert.doesNotMatch(page, /class="widget__empty"/, 'jede leere Kachel geht ueber widgetEmpty (tile-parts.ts) und darin cardEmptyRowHtml');
+  assert.match(healthSource(), /import \{[^}]*cardEmptyRowHtml[^}]*\} from '\/utils\/empty-state\.js';/, 'die Gesundheit nimmt dieselbe Zeile');
+  assert.doesNotMatch(healthSource(), /function cardEmptyRowHtml\(/, 'keine zweite Fassung in health.js');
 });
 
-test('Dashboard: der Kachelname steht im Markup immer in esc()', () => {
-  const lines = overviewBuildSource().split('\n');
+test('Dashboard: der Kachelname steht im Markup nur als Bindung einer lit-Vorlage', () => {
+  // Seit Phase 4 (2c) zeichnet die Uebersicht nur noch lit-Vorlagen: dort ist der
+  // Kachelname ein gebundener Wert, den lit maskiert (esc() waere LIT-ESC).
+  // Ungeschuetzt waere er nur in einem ungetaggten Template-String - als Markup an
+  // foreign() oder einen fremden Helfer gereicht. Der Leser geht die Quelle Zeichen
+  // fuer Zeichen durch (Kommentare und Strings uebersprungen) und merkt sich je
+  // `${`, ob die umgebende Vorlage `html` ist.
+  const src = overviewBuildSource();
   const offenders = [];
-  lines.forEach((line, i) => {
-    if (/\$\{(?!esc\()[^}]*widgetLabel\(/.test(line)) offenders.push(`pages/dashboard.js:${i + 1}`);
-  });
-  assert.deepEqual(offenders, [], 'widgetLabel() ohne esc() im Template');
+  /** @type {{ tagged: boolean, depth: number }[]} */
+  const stack = [];
+  let line = 1;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === '\n') { line++; continue; }
+    const inTemplate = stack.length && stack[stack.length - 1].depth === -1;
+    if (inTemplate) {
+      if (c === '\\') { i++; continue; }
+      if (c === '`') { stack.pop(); continue; }
+      if (c === '$' && src[i + 1] === '{') {
+        const top = stack[stack.length - 1];
+        top.depth = 0;
+        if (!top.tagged && /^\$\{[^}]*widgetLabel\(/.test(src.slice(i, i + 200))) offenders.push(`pages/dashboard:${line}`);
+        i++;
+      }
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; i--; continue; }
+    if (c === '/' && src[i + 1] === '*') { const end = src.indexOf('*/', i + 2); line += src.slice(i, end).split('\n').length - 1; i = end + 1; continue; }
+    if (c === "'" || c === '"') { i++; while (src[i] !== c) { if (src[i] === '\\') i++; i++; } continue; }
+    if (c === '`') { stack.push({ tagged: /\bhtml\s*$/.test(src.slice(Math.max(0, i - 8), i)), depth: -1 }); continue; }
+    const top = stack[stack.length - 1];
+    if (top && c === '{') top.depth++;
+    if (top && c === '}') { if (top.depth === 0) top.depth = -1; else top.depth--; }
+  }
+  assert.equal(stack.length, 0, 'Reichweite: der Leser kommt mit geschlossenen Vorlagen am Ende an');
+  assert.ok(/html`[\s\S]*?\$\{widgetLabel\(/.test(src), 'Reichweite: der Kachelname steht gebunden in einer Vorlage');
+  assert.match(src, /export function widgetHeader\(widgetId: string, title: string,[\s\S]*?return html`[\s\S]*?<span class="widget__title-text">\$\{title\}<\/span>/,
+    'widgetHeader bindet den Titel als Text in einer lit-Vorlage');
+  assert.deepEqual(offenders, [], 'widgetLabel() in einem ungetaggten Template-String (Markup ohne lit)');
 });
 
 /* Codex-Review zu #2055: Esc schloss den Logo-Picker samt fokussiertem
@@ -23360,7 +23427,7 @@ test('Dashboard: der Kachelname steht im Markup immer in esc()', () => {
  * wenn er im Picker stand - auf jedem Weg (Esc, X, Auswahl, Zurueck-Geste).
  */
 test('der Logo-Picker gibt den Fokus beim Schliessen an seinen Oeffner zurueck', () => {
-  const src = read('../public/pages/subscriptions.js');
+  const src = pageSource('subscriptions');
   const start = src.indexOf('function openLogoPickerModal(');
   assert.ok(start > 0, 'openLogoPickerModal gefunden');
   const body = src.slice(start, src.indexOf('\n}\n', start));
@@ -23481,7 +23548,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
     'public/settings/pages/personal-account.js #two-factor-confirm-code', // nur der Code
     'public/settings/pages/admin-displays.js #display-name', // das Koppelformular hat nur den Namen
     'public/pages/pair-display.js #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
-    'public/pages/waste.js #wmm-date', // Abholung verschieben: nur das neue Datum
+    'public/pages/waste/occurrence-actions.ts #wmm-date', // Abholung verschieben: nur das neue Datum
   ]);
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !AUTH.test(f));
   // Das Objekt-Literal um eine Stelle: `{ label, labelFor, labelExtra, control }`
@@ -23534,13 +23601,14 @@ test('a starred label marks a required field, and a required field in a mixed fo
       if (!attrs) continue;
       seen += 1;
       const starred = /REQUIRED_MARK|required-marker/.test(text);
-      // Auch bedingt (`${isEdit ? '' : 'required'}`) - dann haengt der Stern an derselben Bedingung.
-      const required = /\srequired\b|'required'/.test(attrs);
+      // Auch bedingt (`${isEdit ? '' : 'required'}`, in lit `?required=${isEdit}`) - dann haengt der Stern an derselben Bedingung.
+      const litRequired = /\s\?required=\$\{/.test(attrs);
+      const required = /\srequired\b|'required'/.test(attrs) || litRequired;
       if (starred && !required) starNoReq.push(`${rel} #${id}`);
       // Nur bedingt Pflicht (`${isEdit ? 'required' : ''}`), aber der Stern steht
       // immer: das Kannfeld beim Anlegen sah aus wie Pflicht (Codex-Review zu #2059).
-      const conditionalReq = /[?:]\s*'required'/.test(attrs) && !/\srequired\b/.test(attrs.replace(/'required'/g, ''));
-      const conditionalStar = /[?:]\s*REQUIRED_MARK\b/.test(text);
+      const conditionalReq = (/[?:]\s*'required'/.test(attrs) || litRequired) && !/\srequired\b/.test(attrs.replace(/'required'/g, ''));
+      const conditionalStar = /[?:]\s*(?:foreign\()?REQUIRED_MARK\b/.test(text);
       if (starred && conditionalReq && !conditionalStar) starNoReq.push(`${rel} #${id}: Stern immer, Pflicht nur bedingt`);
       if (!starred && required && !/type="(?:checkbox|radio|hidden)"/.test(attrs) && !SINGLE_FIELD.has(`${rel} #${id}`)) reqNoStar.push(`${rel} #${id}`);
     }
@@ -23761,7 +23829,10 @@ test('R22-F F2.1: Aufgaben und Einkauf bauen ihre Zeilen ueber row-fill, Platzha
   const tasks = read('../public/pages/tasks.js');
   const list = tasks.slice(tasks.indexOf('function renderTaskList('), tasks.indexOf('function activeFilterCount('));
   assert.match(list, /const fill = beginRowFill\(listEl, \{ group: '\.task-group' \}\);/, 'Aufgaben: der Aufbau der Liste beginnt keine Fuellung');
-  assert.match(list, /renderTaskGroups\(filteredTasks\(\), state\.groupMode, fill\.rows\)/, 'Aufgaben: die Zeilen kommen nicht ueber fill.rows');
+  // Seit Phase 4 (2c) reicht filledRows() die Zeilen als lit-Vorlagen weiter
+  // und nur den ersten Aufbau (fill.lazy) ueber fill.rows.
+  assert.match(list, /renderTaskGroups\(filteredTasks\(\), state\.groupMode, filledRows\(fill, listEl\.ownerDocument\)\)/, 'Aufgaben: die Zeilen kommen nicht ueber fill.rows');
+  assert.match(tasks, /fill\.lazy\s*\?\s*html`\$\{foreign\(fill\.rows\(items, /, 'Aufgaben: der erste Aufbau setzt die Platzhalter von fill.rows');
   assert.match(list, /fill\.start\(\{ onRows: \(rows\) => \{ drawRowIcons\(rows\); wireSwipeGestures\(container\); \} \}\)/,
     'Aufgaben: nachgekommene Zeilen brauchen Zeichen und Wischgeste');
   assert.match(tasks, /if \(initial\) flushRowFill\(container\.querySelector\('#task-list'\)\);/, 'Aufgaben: ein Deep-Link findet seine Zeile nicht');
