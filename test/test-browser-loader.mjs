@@ -541,10 +541,17 @@ const STUBS = {
     export const isDragActive = () => false;
     // Der Merker der Dialog-Instanzen (#2152): reicht an makeSortable unten
     // durch, damit __sortableCalls auch diese Aufrufe sieht. Sein eigenes
-    // Verhalten misst test:manager-endzone am echten Modul.
+    // Verhalten misst test:manager-endzone am echten Modul. Wer sehen will, WANN
+    // eine Seite ihren Merker fuellt und freigibt, setzt globalThis.__sortableSetLog
+    // auf ein Array und bekommt 'add' und 'clear' in ihrer Folge.
     export const sortableSet = () => ({
-      add: (listEl, opts) => makeSortable(listEl, opts),
-      clear() {},
+      add: (listEl, opts) => {
+        if (Array.isArray(globalThis.__sortableSetLog)) globalThis.__sortableSetLog.push('add');
+        return makeSortable(listEl, opts);
+      },
+      clear() {
+        if (Array.isArray(globalThis.__sortableSetLog)) globalThis.__sortableSetLog.push('clear');
+      },
       size: () => 0,
     });
     // Wie das Original: gespeicherte Folge nach einem gescheiterten Zug.

@@ -60,9 +60,8 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  * @returns {string}
  */
 export function pageSource(module, dir = PAGES_DIR) {
-  // TRANSITIONAL (tasks and subscriptions PR 3 remove them): the pages as the text readers knew them.
+  // TRANSITIONAL (tasks PR 3 removes it): the page as the text readers knew it.
   if (module === 'tasks' && dir === PAGES_DIR) return tasksSource();
-  if (module === 'subscriptions' && dir === PAGES_DIR) return subscriptionsSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -230,39 +229,7 @@ function partHeadAndBody(src) {
 }
 
 /**
- * The parts of the subscriptions page in the order their code first stood in subscriptions.js
- * before the cut (phase 4 C, subscriptions PR 2). A part missing here throws in subscriptionsSource().
- */
-export const SUBSCRIPTIONS_PART_ORDER = [
-  'common.ts', 'state.ts', 'errors.ts', 'dates.ts', 'data.ts', 'index.ts', 'filters.ts', 'views/toolbar.ts',
-  'filter-actions.ts', 'dialogs/filter-sheet.ts', 'shell.ts', 'views/summary.ts', 'views/analytics.ts', 'views/card.ts',
-  'dialogs/fields.ts', 'dialogs/read-view.ts', 'dialogs/subscription.ts', 'dialogs/subscription-save.ts',
-  'dialogs/logo-picker.ts', 'actions.ts', 'dialogs/settings.ts', 'dialogs/metadata-rows.ts', 'dialogs/metadata.ts',
-  'test-hooks.ts', 'types.ts',
-];
-
-/**
- * TRANSITIONAL: the subscriptions page as the suites that read subscriptions.js as text knew it,
- * before it was cut into public/pages/subscriptions/ (phase 4 C, subscriptions PR 2). The parts in
- * SUBSCRIPTIONS_PART_ORDER, typed code as Node runs it with the room of the types closed up
- * (typesClosedUp, as healthSource), the module lets read through `subsState.` and the calls up
- * through `subsHooks.` written bare again, and the `export ` the cut put before a shared name
- * dropped. Goes with the subscriptions text readers (subscriptions PR 3).
- * @returns {string}
- */
-export function subscriptionsSource() {
-  const dir = join(PAGES_DIR, 'subscriptions');
-  const missing = pageSourceFiles(dir).filter((file) => !SUBSCRIPTIONS_PART_ORDER.includes(file));
-  if (missing.length) throw new Error(`subscriptionsSource: parts without a place in SUBSCRIPTIONS_PART_ORDER: ${missing.join(', ')}`);
-  return SUBSCRIPTIONS_PART_ORDER.filter((file) => existsSync(join(dir, file)))
-    .map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
-    .join('\n')
-    .replace(/\bsubs(State|Hooks)\.(?=[A-Za-z_$])/g, '')
-    .replace(/^export (?!async function render\b|function (openSubscriptionModal|clearSubscriptionFilters)\b|const __test\b)/gm, '');
-}
-
-/**
- * TRANSITIONAL (goes with healthSource, tasksSource and subscriptionsSource): the code as Node runs it, with the room the types
+ * TRANSITIONAL (goes with healthSource and tasksSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and

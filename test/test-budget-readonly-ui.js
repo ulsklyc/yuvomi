@@ -580,7 +580,7 @@ test('Abos: Kopfaktionen, Listen-Riegel und Wischgeste haengen am Recht', () => 
   assert.doesNotMatch(fn(ABOS_CODE, 'render'), /readOnly\(\)[^\n]*subscriptions-filters/, 'der Filterknopf haengt an keinem Recht');
   assert.deepEqual([...abos.READ_SAFE_ACTIONS], ['view'], 'edit, renew und delete schreiben; nur `view` liest');
   const bind = fn(ABOS_CODE, 'bindContent');
-  const riegel = bind.indexOf('if (readOnly() && !READ_SAFE_ACTIONS.has(action.dataset.action)) return;');
+  const riegel = bind.search(/if \(readOnly\(\) && !READ_SAFE_ACTIONS\.has\(action\.dataset\.action!?\)\) return;/);
   const ersteAktion = bind.indexOf("action.dataset.action === 'edit'");
   assert.ok(riegel > 0 && ersteAktion > 0 && riegel < ersteAktion, 'der Riegel steht hinter der ersten Aktion');
   // Regel 3 (utils/module-access.js): ohne Markup bleibt die VERDRAHTUNG aus.
@@ -1028,13 +1028,13 @@ test('der Riegel sitzt an BEIDEN Enden: jedes Speichern im offenen Dialog fragt 
   // Abos: die Einstellungen und die fuenf Schreibwege des Dialogs fuer
   // Kategorien und Zahlungsarten.
   assert.match(ABOS_CODE,
-    /'#subscriptions-settings-form'\)\.addEventListener\('submit', async \(event\) => \{\n\s*event\.preventDefault\(\);\n\s*if \(readOnly\(\)\) return;/);
+    /'#subscriptions-settings-form'\)!?\.addEventListener\('submit', async \(event(?:: Event)?\) => \{\n\s*event\.preventDefault\(\);\n\s*if \(readOnly\(\)\) return;/);
   for (const [name, re] of [
-    ['Kategorie anlegen', /'#subscription-add-category'\)\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
-    ['Zahlungsart anlegen', /'#subscription-add-method'\)\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
+    ['Kategorie anlegen', /'#subscription-add-category'\)!?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
+    ['Zahlungsart anlegen', /'#subscription-add-method'\)!?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
     // Seit #2152 verschieben Menue, Pfeiltaste am Griff und Ziehen ueber EINEN
     // Schreibweg; der Riegel sitzt dort.
-    ['verschieben', /function persistMetaOrder\(list, ids\) \{\n(?:\s*\/\/.*\n)*\s*if \(readOnly\(\)\) return null;/],
+    ['verschieben', /function persistMetaOrder\(list(?:: HTMLElement)?, ids(?:: number\[\])?\) \{\n(?:\s*\/\/.*\n)*\s*if \(readOnly\(\)\) return null;/],
     ['umbenennen', /'\[data-act="save"\]'\)\.forEach\(\(button\) => \{\n\s*button\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
     ['loeschen', /'\[data-act="delete"\]'\)\.forEach\(\(button\) => \{\n\s*button\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
   ]) assert.match(ABOS_CODE, re, `Abo-Metadaten: ${name} fragt nicht`);
