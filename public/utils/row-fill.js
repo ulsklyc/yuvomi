@@ -121,7 +121,10 @@ export function flushRowFill(host) {
  * @param {Element} host  der Traeger, der den Aufbau ueberlebt (`#task-list`)
  * @param {{ progressive?: boolean, group?: string }} [opts]  `progressive`
  *   false: immer ganz zeichnen; `group`: Selektor der Gruppe um die Zeilen
- * @returns {{ lazy: boolean, rows: (items: any[], render: (item: any) => string) => string,
+ * `render` returns the row as a markup string or as its nodes (a page drawn
+ * with lit-html: `elementsOf()` from utils/lit-draw.ts); `rows()` itself
+ * always returns markup, the placeholders.
+ * @returns {{ lazy: boolean, rows: (items: any[], render: (item: any) => string | Node[]) => string,
  *   start: (opts?: { onRows?: (rows: Element[]) => void }) => void }}
  */
 export function beginRowFill(host, { progressive = true, group = null } = {}) {
@@ -132,7 +135,7 @@ export function beginRowFill(host, { progressive = true, group = null } = {}) {
   const first = host ? !built.has(host) : false;
   if (host) built.add(host);
   const lazy = Boolean(progressive && first && canMeasure(host) && !isRestoringScroll());
-  /** @type {{ item: any, render: (item: any) => string }[]} */
+  /** @type {{ item: any, render: (item: any) => string | Node[] }[]} */
   const queue = [];
 
   const rows = (items, render) => {
@@ -162,10 +165,17 @@ export function beginRowFill(host, { progressive = true, group = null } = {}) {
         if (!head.isConnected) continue;
         const parent = head.parentNode;
         const before = head.previousElementSibling;
-        head.insertAdjacentHTML('beforebegin', run.map((ph) => {
+        const made = run.map((ph) => {
           const slot = queue[Number(ph.getAttribute('data-row-fill'))];
           return slot ? slot.render(slot.item) : '';
-        }).join(''));
+        });
+        // Markup strings in ONE parse; a page drawn with lit-html hands over
+        // its rows as nodes (`elementsOf`), which go in as they are.
+        if (made.every((m) => typeof m === 'string')) head.insertAdjacentHTML('beforebegin', made.join(''));
+        else for (const m of made) {
+          if (typeof m === 'string') head.insertAdjacentHTML('beforebegin', m);
+          else head.before(...m);
+        }
         let node = before ? before.nextElementSibling : parent.firstElementChild;
         while (node && node !== head) { added.push(node); node = node.nextElementSibling; }
         for (const ph of run) ph.remove();

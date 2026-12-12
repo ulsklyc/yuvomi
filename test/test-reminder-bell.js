@@ -33,6 +33,7 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 
 // /pages/tasks.js zieht Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten; fuer reine Render-Funktionen reichen Platzhalter (wie in
@@ -215,11 +216,11 @@ const ANY_BELL = /data-lucide="bell"/;
 
 test('Aufgabenkarte und Kanban: Glocke mit Namen, wenn eine Erinnerung gesetzt ist', () => {
   clearPermissions();
-  assert.match(tasksPage.renderTaskCard(CARD({ has_reminder: true })), BELL);
-  assert.match(tasksPage.renderKanbanCard(CARD({ has_reminder: true })), BELL);
+  assert.match(markupOf(tasksPage.renderTaskCard(CARD({ has_reminder: true }))), BELL);
+  assert.match(markupOf(tasksPage.renderKanbanCard(CARD({ has_reminder: true }))), BELL);
   for (const quiet of [CARD(), CARD({ has_reminder: false }), CARD({ has_reminder: 1 })]) {
-    assert.doesNotMatch(tasksPage.renderTaskCard(quiet), ANY_BELL);
-    assert.doesNotMatch(tasksPage.renderKanbanCard(quiet), ANY_BELL);
+    assert.doesNotMatch(markupOf(tasksPage.renderTaskCard(quiet)), ANY_BELL);
+    assert.doesNotMatch(markupOf(tasksPage.renderKanbanCard(quiet)), ANY_BELL);
   }
 });
 
@@ -230,24 +231,24 @@ test('Aufgabenkarte und Kanban: keine Glocke an erledigten und abgelegten Aufgab
   const done = CARD({ has_reminder: true, status: 'done' });
   const archived = CARD({ has_reminder: true, archived_at: '2035-03-01T10:00:00Z' });
   for (const card of [done, archived]) {
-    assert.doesNotMatch(tasksPage.renderTaskCard(card), ANY_BELL);
-    assert.doesNotMatch(tasksPage.renderKanbanCard(card), ANY_BELL);
+    assert.doesNotMatch(markupOf(tasksPage.renderTaskCard(card)), ANY_BELL);
+    assert.doesNotMatch(markupOf(tasksPage.renderKanbanCard(card)), ANY_BELL);
   }
-  assert.match(tasksPage.renderTaskCard(CARD({ has_reminder: true, status: 'in_progress' })), BELL, 'in Arbeit ist nicht erledigt');
+  assert.match(markupOf(tasksPage.renderTaskCard(CARD({ has_reminder: true, status: 'in_progress' }))), BELL, 'in Arbeit ist nicht erledigt');
 });
 
 test('Aufgabenkarte und Kanban: keine Glocke ohne Zugang zu den Erinnerungen', () => {
   setPermissions({ admin: false, modules: { calendar: 'none' }, widgets: {}, capabilities: {} });
   try {
-    assert.doesNotMatch(tasksPage.renderTaskCard(CARD({ has_reminder: true })), ANY_BELL);
-    assert.doesNotMatch(tasksPage.renderKanbanCard(CARD({ has_reminder: true })), ANY_BELL);
+    assert.doesNotMatch(markupOf(tasksPage.renderTaskCard(CARD({ has_reminder: true }))), ANY_BELL);
+    assert.doesNotMatch(markupOf(tasksPage.renderKanbanCard(CARD({ has_reminder: true }))), ANY_BELL);
   } finally {
     clearPermissions();
   }
   // Nur lesend reicht: die Leseansicht zeigt die Erinnerung dann auch.
   setPermissions({ admin: false, modules: { calendar: 'read' }, widgets: {}, capabilities: {} });
   try {
-    assert.match(tasksPage.renderTaskCard(CARD({ has_reminder: true })), BELL);
+    assert.match(markupOf(tasksPage.renderTaskCard(CARD({ has_reminder: true }))), BELL);
   } finally {
     clearPermissions();
   }

@@ -187,7 +187,7 @@ const OPEN_TASK = { id: 7, title: 'Spuelmaschine', status: 'open' };
 test('tasks: the doer picker offers every member and carries the task in its panel id', () => {
   setHouseholdSize(2);
   tasks.state.users = [ANNA, BEA];
-  const html = tasks.renderDoerPicker(OPEN_TASK, false, false);
+  const html = markupOf(tasks.renderDoerPicker(OPEN_TASK, false, false));
   assert.match(html, /id="task-doer-7"/, 'das Panel traegt die Aufgabe, nicht der Eintrag');
   assert.deepEqual([...html.matchAll(/data-action="pick-doer" data-id="(\d+)"/g)].map((m) => Number(m[1])),
     [ANNA.id, BEA.id]);
@@ -196,7 +196,7 @@ test('tasks: the doer picker offers every member and carries the task in its pan
 test('tasks: a solo household never sees the doer picker', () => {
   setHouseholdSize(1);
   tasks.state.users = [ANNA];
-  assert.equal(tasks.renderDoerPicker(OPEN_TASK, false, false), '');
+  assert.equal(markupOf(tasks.renderDoerPicker(OPEN_TASK, false, false)), '');
 });
 
 test('tasks: a household of two with only one known member still sees no doer picker', () => {
@@ -204,7 +204,7 @@ test('tasks: a household of two with only one known member still sees no doer pi
   // Person - ein Menue mit genau einem Eintrag beantwortet keine Frage.
   setHouseholdSize(2);
   tasks.state.users = [ANNA];
-  assert.equal(tasks.renderDoerPicker(OPEN_TASK, false, false), '');
+  assert.equal(markupOf(tasks.renderDoerPicker(OPEN_TASK, false, false)), '');
 });
 
 test('tasks: a task that is already done or filed away offers no doer picker', () => {
@@ -212,8 +212,8 @@ test('tasks: a task that is already done or filed away offers no doer picker', (
   // Menue, das nichts mehr aendern kann, waere ein Versprechen ohne Deckung.
   setHouseholdSize(2);
   tasks.state.users = [ANNA, BEA];
-  assert.equal(tasks.renderDoerPicker(OPEN_TASK, true, false), '');
-  assert.equal(tasks.renderDoerPicker(OPEN_TASK, false, true), '');
+  assert.equal(markupOf(tasks.renderDoerPicker(OPEN_TASK, true, false)), '');
+  assert.equal(markupOf(tasks.renderDoerPicker(OPEN_TASK, false, true)), '');
 });
 
 // Mobil verlaesst die Personenwahl die Zeile (R9 M1, tasks.css) - sie bleibt

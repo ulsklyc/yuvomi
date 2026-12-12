@@ -26,6 +26,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { tasksSource } from './page-files.js';
 
@@ -1044,13 +1045,18 @@ test('R22 D22: Menues und Aufdeck-Flaechen einer Aufgabenzeile entstehen erst be
   const prev = { users: tasks.state.users, groupMode: tasks.state.groupMode, viewMode: tasks.state.viewMode };
   tasks.state.users = [{ id: 1, display_name: 'Linda' }, { id: 2, display_name: 'Leo' }];
   try {
-    const html = tasks.renderTaskGroups([
+    const html = markupOf(tasks.renderTaskGroups([
       { id: 5, title: 'Muell rausbringen', status: 'open', priority: 'none', category: 'household', visibility: 'all', tags: [], subtasks: [], assigned_users: [] },
-    ], 'category');
+    ], 'category'));
     const outside = html.replace(/<template[\s\S]*?<\/template>/g, '');
     assert.match(html, /<div class="popover-menu" id="task-menu-5" popover role="menu"><template data-popover-entries>[\s\S]*data-action="edit-task"/, 'die Eintraege des Mehr-Menues stehen im Baum');
     assert.match(html, /role="menu"><template data-popover-entries>[\s\S]*data-action="pick-doer"/, 'die Personenauswahl steht im Baum');
     assert.equal((html.match(/class="swipe-reveal [^"]*" aria-hidden="true"><template data-swipe-reveal>/g) ?? []).length, 2, 'die Aufdeck-Flaechen tragen ihren Inhalt im Baum');
+    // Und der Inhalt steht wirklich darin: seit Phase 4 (2c) baut eine
+    // Direktive das <template> als Knoten und zeichnet Zeichen und Wort hinein.
+    const reveals = [...html.matchAll(/<template data-swipe-reveal>([\s\S]*?)<\/template>/g)].map((m) => m[1]);
+    assert.match(reveals[0] ?? '', /data-lucide="check"[\s\S]*tasks\.swipeDone/, 'die fuehrende Flaeche: Haken und Wort');
+    assert.match(reveals[1] ?? '', /data-lucide="eye"[\s\S]*tasks\.swipeView/, 'die folgende Flaeche: Auge und Wort');
     assert.doesNotMatch(outside, /popover-menu__item|data-lucide="(?:eye|pencil|archive|user-round)"/, 'ausserhalb der Templates steht noch ein Eintrag');
     assert.ok((outside.match(/data-lucide=/g) ?? []).length <= 5, `zu viele Zeichen je Zeile: ${(outside.match(/data-lucide="[^"]+"/g) ?? []).join(' ')}`);
   } finally {

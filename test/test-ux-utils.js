@@ -2340,6 +2340,16 @@ class FakeEl {
     for (const el of made) el.parentNode = parent;
     parent.children.splice(at, 0, ...made);
   }
+  /**
+   * Knoten vor diesen setzen - wie eine lit-Seite ihre Zeilen uebergibt (`elementsOf`).
+   * @param {...FakeEl} nodes
+   */
+  before(...nodes) {
+    const parent = this.parentNode;
+    const at = parent.children.indexOf(this);
+    for (const el of nodes) el.parentNode = parent;
+    parent.children.splice(at, 0, ...nodes);
+  }
   all() { return this.children.flatMap((c) => [c, ...c.all()]); }
   querySelectorAll(sel) {
     const m = sel.match(/^\.([\w-]+)\[([\w-]+)\]$/);
@@ -2407,6 +2417,27 @@ test('R22-F F2.1: der erste Aufbau zeichnet nur, was im Bild steht - der Rest ko
     assert.equal(rendered.length, 20, 'jede Zeile genau einmal gebaut');
     assert.equal(drawn.length, 20);
     assert.deepEqual(host.listeners.pointerdown, [], 'fertig gefuellt: kein Zuhoerer bleibt haengen');
+  });
+});
+
+test('R22-F F2.1, Phase 4 2c: eine lit-Seite uebergibt ihre Zeilen als Knoten - sie fuellen wie Markup', async () => {
+  // Aufgaben zeichnen mit lit-html und reichen jede Zeile als ihre Elemente
+  // (`elementsOf`, tasks/views/list.ts); Einkauf und Kalender bleiben beim
+  // Markup-String des Falls darueber.
+  await withViewport(async () => {
+    const { host, carrier } = fillHost();
+    const items = Array.from({ length: 12 }, (_, i) => i);
+    /** @param {number} i @returns {Node[]} */
+    const render = (i) => /** @type {Node[]} */ (/** @type {unknown} */ ([new FakeEl({ class: 'row', 'data-id': String(i) })]));
+    const fill = rowFill.beginRowFill(/** @type {Parameters<typeof rowFill.beginRowFill>[0]} */ (/** @type {unknown} */ (host)));
+    carrier.insertAdjacentHTML('beforeend', fill.rows(items, render));
+    /** @type {(string | null)[]} */
+    const drawn = [];
+    fill.start({ onRows: (rows) => drawn.push(...rows.map((r) => r.getAttribute('data-id'))) });
+    assert.deepEqual(ids(carrier).slice(0, 6), ['0', '1', '2', '3', '4', 'P'], 'im selben Frame: das Bild und ein Viertel darunter');
+    await settle();
+    assert.deepEqual(ids(carrier), items.map(String), 'die Knoten stehen in Reihenfolge, kein Platzhalter bleibt');
+    assert.deepEqual(drawn, items.map(String), 'jede Knoten-Zeile geht an onRows');
   });
 });
 

@@ -20,6 +20,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -50,8 +51,8 @@ function alsRolle(scope, fn) {
 }
 
 test('am Display ist die Teilaufgabe ein Zustandszeichen, kein Bedienelement', () => {
-  const amDisplay = alsRolle('display', () => tasks.renderTaskCard(AUFGABE));
-  const alsMensch = alsRolle(null, () => tasks.renderTaskCard(AUFGABE));
+  const amDisplay = alsRolle('display', () => markupOf(tasks.renderTaskCard(AUFGABE)));
+  const alsMensch = alsRolle(null, () => markupOf(tasks.renderTaskCard(AUFGABE)));
 
   // BEIM MENSCHEN ZUERST - eine Zusicherung ueber eine Abwesenheit braucht den
   // Gegenfall, sonst ist sie auch dann gruen, wenn die Teilaufgabe gar nicht

@@ -6,7 +6,9 @@ import { beginRowFill, drawRowIcons } from '/utils/row-fill.js';
 import { stagger, drawIconsInSightOrder } from '/utils/ux.js';
 import { maybeShowSwipeHint } from '/utils/swipe-row.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import { draw, elementsOf, foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { emptyStateHTML, mountLoadError, searchEmptyHTML } from '/utils/empty-state.js';
 import { taskState, taskHooks, state } from '../state.ts';
 import { readOnly } from '../access.ts';
@@ -26,11 +28,11 @@ import type { Task } from '../types.ts';
 /**
  * @param {object[]} tasks
  * @param {string} groupMode
- * @param {(items: object[], render: (task: object) => string) => string} [rowsHtml]
+ * @param {(items: object[], render: (task: object) => Markup) => Markup | Markup[]} [rowsMarkup]
  *   baut die Zeilen einer Gruppe - der erste Aufbau setzt dort Platzhalter
  *   (utils/row-fill.js, Critique R22-F F2.1)
  */
-export function renderTaskGroups(tasks: Task[], groupMode: string, rowsHtml = (items: Task[], render: (task: Task) => string) => items.map(render).join('')) {
+export function renderTaskGroups(tasks: Task[], groupMode: string, rowsMarkup: RowsMarkup = (items, render) => items.map(render)): Markup {
   if (!tasks.length) {
     // Leere Suche ≠ leeres Modul: bei aktiver Suche wäre „Noch keine Aufgaben"
     // schlicht falsch und der Anlegen-CTA die falsche Antwort (Notizen-Muster).
@@ -41,7 +43,7 @@ export function renderTaskGroups(tasks: Task[], groupMode: string, rowsHtml = (i
     // Maskierung geworden und „a&b" haette als „a&amp;b" auf dem Schirm gestanden.
     // EIN Leerzustand fuer jede leere Suche (searchEmptyHTML, R19): hier stand
     // "Keine Treffer" OHNE Ausweg, im Brett daneben "Suche leeren".
-    return isFiltered
+    return html`${foreign(isFiltered
       ? searchEmptyHTML({ query: state.searchQuery, resetAttrs: { 'data-tasks-reset-search': '' } })
       : emptyStateHTML({
         icon: 'circle-check-big',
@@ -52,18 +54,18 @@ export function renderTaskGroups(tasks: Task[], groupMode: string, rowsHtml = (i
         // Ohne diese Zeile blieb er als einziger Knopf einer leeren Seite
         // stehen und tat beim Antippen nichts.
         action: readOnly() ? undefined : { tone: 'secondary', label: t('tasks.emptyAction'), icon: 'plus', attrs: { id: 'empty-cta-tasks' } },
-      });
+      }))}`;
   }
 
   const now = taskSortNow();
   const groups = groupBy(tasks, groupMode);
   const reorderable = canReorderTasks(groupMode);
   const compare = groupMode === 'category' ? sortTasksManual : sortTasks;
-  return groups.map(({ id, label, tasks: groupTasks }) => {
+  return html`${groups.map(({ id, label, tasks: groupTasks }) => {
     const sorted = [...groupTasks].sort((a, b) => compare(a, b, now));
     const collapsed = isGroupCollapsed(groupMode, id);
-    return `
-    <div class="task-group list-group" data-group-id="${esc(id)}">
+    return html`
+    <div class="task-group list-group" data-group-id="${id}">
       <!-- Gruppenkopf als echte Ueberschrift (Critique 2026-08-10): /tasks
            hatte genau EIN h-Element im ganzen Dokument, und wer per H-Taste
            navigiert, kam damit auf den Seitentitel und nicht weiter. Der
@@ -80,17 +82,17 @@ export function renderTaskGroups(tasks: Task[], groupMode: string, rowsHtml = (i
         <!-- Der Kopf ist ein Knopf, keine anklickbare Ueberschrift (#812): nur
              so kennt ihn die Tastatur, und nur so kann aria-expanded den
              Zustand ueberhaupt melden. -->
-        <button type="button" class="list-group__toggle" data-group-toggle="${esc(id)}"
+        <button type="button" class="list-group__toggle" data-group-toggle="${id}"
                 aria-expanded="${collapsed ? 'false' : 'true'}">
           <i data-lucide="chevron-down" aria-hidden="true"
              class="list-group__chevron${collapsed ? ' list-group__chevron--collapsed' : ''}"></i>
-          <span>${esc(label)}</span>
+          <span>${label}</span>
         </button>
         <span class="list-group__count">${groupTasks.length}</span>
-        ${reorderable && groupTasks.some((x) => x.sort_order != null) ? taskResetButtonHtml(id, label) : ''}
+        ${reorderable && groupTasks.some((x) => x.sort_order != null) ? taskResetButtonHtml(id, label) : nothing}
       </h2>
-      ${collapsed ? '' : `<div class="row-carrier">
-        ${rowsHtml(sorted, (t: Task) => renderSwipeRow(t, renderTaskCard(t, {
+      ${collapsed ? nothing : html`<div class="row-carrier">
+        ${rowsMarkup(sorted, (t: Task) => renderSwipeRow(t, renderTaskCard(t, {
           selecting: state.bulkSelectMode,
           selected: state.bulkSelectMode && state.selectedTaskIds.has(t.id),
           expandedSubtasks: state.subtasksExpandedByDefault,
@@ -99,7 +101,21 @@ export function renderTaskGroups(tasks: Task[], groupMode: string, rowsHtml = (i
         })))}
       </div>`}
     </div>`;
-  }).join('');
+  })}`;
+}
+
+/** Builds the rows of one group from its tasks and the renderer of one row. */
+type RowsMarkup = (items: Task[], render: (task: Task) => Markup) => Markup | Markup[];
+
+/**
+ * The rows of the first build through row-fill: placeholders in their height
+ * (markup strings of utils/row-fill.js, entering as foreign markup), each
+ * filled later with the nodes of its drawn row. Every later build draws whole.
+ */
+function filledRows(fill: ReturnType<typeof beginRowFill>, doc: Document): RowsMarkup {
+  return (items, render) => (fill.lazy
+    ? html`${foreign(fill.rows(items, (task: Task) => elementsOf(render(task), doc)))}`
+    : items.map(render));
 }
 
 // --------------------------------------------------------
@@ -174,8 +190,7 @@ export function renderTaskList(container: HTMLElement, { paneQuiet = false } = {
   // Happen nach (utils/row-fill.js). Mobil 4x CPU, 261 Aufgaben: der Frame des
   // Wechsels hielt das alte Bild 276 ms. Jeder spaetere Aufbau zeichnet ganz.
   const fill = beginRowFill(listEl, { group: '.task-group' });
-  listEl.replaceChildren();
-  listEl.insertAdjacentHTML('beforeend', renderTaskGroups(filteredTasks(), state.groupMode, fill.rows));
+  draw(listEl, renderTaskGroups(filteredTasks(), state.groupMode, filledRows(fill, listEl.ownerDocument)));
   // Nachgekommene Zeilen bekommen Zeichen und Wischgeste wie die ersten
   // (die Verdrahtung uebergeht Zeilen, die sie schon haben).
   fill.start({ onRows: (rows) => { drawRowIcons(rows); wireSwipeGestures(container); } });

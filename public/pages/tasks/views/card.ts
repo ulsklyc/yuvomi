@@ -3,10 +3,14 @@
  */
 
 import { collapseOut, expandIn } from '/utils/ux.js';
-import { deferredRevealHtml } from '/utils/swipe-row.js';
+import { REVEAL_ATTR } from '/utils/swipe-row.js';
 import { t } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { html, nothing, render } from 'lit-html';
+import { Directive, PartType, directive } from 'lit-html/directive.js';
+import type { ChildPart, PartInfo } from 'lit-html/directive.js';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { rowMenuHtml } from '/utils/row-action.js';
 import { renderAvatarStack } from '/components/user-multi-select.js';
 import { isSoloHousehold } from '/utils/household.js';
@@ -26,13 +30,13 @@ import type { Task } from '../types.ts';
 
 // Sichtbarkeits-Indikator (#474): nur für eingeschränkte Elemente ein dezentes
 // Icon — „Alle" bleibt icon-los (keine visuelle Flut, „Kraft ohne Lärm").
-function renderVisibilityBadge(visibility: string | null | undefined) {
-  if (!visibility || visibility === 'all') return '';
+function renderVisibilityBadge(visibility: string | null | undefined): Markup {
+  if (!visibility || visibility === 'all') return nothing;
   const icon  = visibility === 'private' ? 'lock' : 'users';
   const label = visibility === 'private'
     ? t('common.visibility.private')
     : t('common.visibility.assignees');
-  return `<span class="due-date task-card__visibility" title="${esc(label)}" aria-label="${esc(label)}">
+  return html`<span class="due-date task-card__visibility" title="${label}" aria-label="${label}">
             <i data-lucide="${icon}" class="icon-sm" aria-hidden="true"></i>
           </span>`;
 }
@@ -44,21 +48,21 @@ function renderVisibilityBadge(visibility: string | null | undefined) {
 // Die Stufe steht am PUNKT, nicht am Etikett: seit die Fuellung entfallen ist
 // (Skalen-Regel, DESIGN.md) traegt `.priority-badge` keine Farbe mehr, und eine
 // Modifier-Klasse ohne Regel ist tote Auszeichnung.
-export function renderPriorityBadge(priority: string | null | undefined) {
-  if (priority === 'none') return '';
-  return `<span class="priority-badge">
+export function renderPriorityBadge(priority: string | null | undefined): Markup {
+  if (priority === 'none') return nothing;
+  return html`<span class="priority-badge">
     <span class="priority-dot priority-dot--${priority}"></span>
     ${PRIORITY_LABELS()[priority!] ?? priority}
   </span>`;
 }
 
-function renderDueDate(dateStr: string | null | undefined, timeStr: string | null | undefined, isDone: boolean = false) {
+function renderDueDate(dateStr: string | null | undefined, timeStr: string | null | undefined, isDone: boolean = false): Markup {
   const d = formatDueDate(dateStr, timeStr, isDone);
-  if (!d) return '';
+  if (!d) return nothing;
   // Das Label steht in einem eigenen Span, damit es mit Ellipse enden kann
   // (R9 M1): am Flex-Chip selbst greift `text-overflow` nicht, dort wurde
   // „Überfällig - 24.09." hart abgeschnitten.
-  return `<span class="due-date ${d.cls}">
+  return html`<span class="due-date ${d.cls}">
     <i data-lucide="clock" class="icon-sm" aria-hidden="true"></i> <span class="due-date__label">${d.label}</span>
   </span>`;
 }
@@ -71,28 +75,56 @@ function renderDueDate(dateStr: string | null | undefined, timeStr: string | nul
  * Aufgabe noch "Beginnt am ...". Und `formatDate` bekam das Date statt des Keys
  * und rechnete es in die Anzeigezone um - mit Geraet in Berlin und Haushalt auf
  * Honolulu zeigte der Badge den Vortag. */
-function renderStartDateBadge(startDateStr: string | null | undefined) {
-  if (!startDateStr) return '';
+function renderStartDateBadge(startDateStr: string | null | undefined): Markup {
+  if (!startDateStr) return nothing;
   const startKey = String(startDateStr).slice(0, 10);
-  if (startKey <= todayKey()) return '';
-  return `<span class="due-date">
+  if (startKey <= todayKey()) return nothing;
+  return html`<span class="due-date">
     <i data-lucide="calendar-clock" class="icon-sm" aria-hidden="true"></i> <span class="due-date__label">${t('tasks.startsOn', { date: dateText(startKey) })}</span>
   </span>`;
 }
 
-export function renderSwipeRow(task: Task, innerHtml: string) {
+class DeferredReveal extends Directive {
+  constructor(part: PartInfo) {
+    super(part);
+    if (part.type !== PartType.CHILD) throw new Error('deferredReveal() belongs in child position');
+  }
+
+  render(_content: Markup): unknown {
+    return nothing;
+  }
+
+  override update(part: ChildPart, [content]: [Markup]) {
+    const scope = part.options?.creationScope as Document | undefined;
+    const doc = typeof scope?.createElement === 'function' ? scope : document;
+    const tpl = doc.createElement('template');
+    tpl.setAttribute(REVEAL_ATTR, '');
+    render(content, tpl.content, { creationScope: doc });
+    return tpl;
+  }
+}
+
+/**
+ * The content of a swipe panel, held back in a `<template>` until the first
+ * swipe (`deferredRevealHtml` in utils/swipe-row.js, the same element and
+ * attribute): lit keeps no part inside `<template>` content (LIT-BINDING), so
+ * the template is built as a node and its content drawn into it.
+ */
+const deferredReveal = directive(DeferredReveal);
+
+export function renderSwipeRow(task: Task, inner: Markup): Markup {
   const isDone = task.status === 'done';
-  return `
+  return html`
     <div class="swipe-row" data-swipe-id="${task.id}" data-swipe-status="${task.status}">
-      <div class="swipe-reveal swipe-reveal--done swipe-reveal--leading" aria-hidden="true">${deferredRevealHtml(`
+      <div class="swipe-reveal swipe-reveal--done swipe-reveal--leading" aria-hidden="true">${deferredReveal(html`
         <i data-lucide="${isDone ? 'rotate-ccw' : 'check'}" class="icon-xl" aria-hidden="true"></i>
         <span>${isDone ? t('tasks.swipeOpen') : t('tasks.swipeDone')}</span>`)}
       </div>
-      <div class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing" aria-hidden="true">${deferredRevealHtml(`
+      <div class="swipe-reveal swipe-reveal--edit swipe-reveal--trailing" aria-hidden="true">${deferredReveal(html`
         <i data-lucide="eye" class="icon-xl" aria-hidden="true"></i>
         <span>${t('tasks.swipeView')}</span>`)}
       </div>
-      ${innerHtml}
+      ${inner}
     </div>`;
 }
 
@@ -107,16 +139,16 @@ export function renderSwipeRow(task: Task, innerHtml: string) {
  * (der Server sagt `task_foreign_series`). Dasselbe Zeichen wie eine Serie in
  * Yuvomi - es IST eine Serie -, das Label sagt, wo sie gefuehrt wird.
  */
-function renderForeignSeriesBadge(task: Task) {
-  if (!repeatsElsewhere(task)) return '';
-  const label = esc(t('tasks.foreignSeries'));
-  return `<span class="due-date" role="img" aria-label="${label}" title="${label}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>`;
+function renderForeignSeriesBadge(task: Task): Markup {
+  if (!repeatsElsewhere(task)) return nothing;
+  const label = t('tasks.foreignSeries');
+  return html`<span class="due-date" role="img" aria-label="${label}" title="${label}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>`;
 }
 
-export function renderLockedBadge(task: Task) {
-  if (!task.locked) return '';
-  const label = esc(t('tasks.lockedBadge'));
-  return `<span class="due-date" role="img" aria-label="${label}" title="${label}"><i data-lucide="lock" class="icon-sm" aria-hidden="true"></i></span>`;
+export function renderLockedBadge(task: Task): Markup {
+  if (!task.locked) return nothing;
+  const label = t('tasks.lockedBadge');
+  return html`<span class="due-date" role="img" aria-label="${label}" title="${label}"><i data-lucide="lock" class="icon-sm" aria-hidden="true"></i></span>`;
 }
 
 /** DIE GLOCKE: an der Aufgabe meldet sich eine Erinnerung des Betrachters
@@ -134,9 +166,9 @@ export function renderLockedBadge(task: Task) {
  * `role="img"` und das Wort der Leseansicht als Name, wie die Serienmarke
  * daneben - kein neuer Schluessel.
  * @param {{ has_reminder?: boolean, status?: string, archived_at?: string | null }} task */
-export function renderReminderBadge(task: Task) {
-  if (task.has_reminder !== true || task.status === 'done' || task.archived_at || reminderAccess() === 'none') return '';
-  return `<span class="due-date task-card__reminder" role="img" aria-label="${esc(t('reminders.sectionTitle'))}"><i data-lucide="bell" class="icon-sm" aria-hidden="true"></i></span>`;
+export function renderReminderBadge(task: Task): Markup {
+  if (task.has_reminder !== true || task.status === 'done' || task.archived_at || reminderAccess() === 'none') return nothing;
+  return html`<span class="due-date task-card__reminder" role="img" aria-label="${t('reminders.sectionTitle')}"><i data-lucide="bell" class="icon-sm" aria-hidden="true"></i></span>`;
 }
 
 /**
@@ -170,10 +202,10 @@ export function renderReminderBadge(task: Task) {
  * und Etikett voll, und der Chevron sagt "klappt auf". Hilfstechnik hoert
  * "Teilaufgaben 0/2", `aria-expanded` sagt den Zustand.
  */
-function subtaskToggleHtml(task: Task, expanded: boolean) {
-  return `<button type="button" class="subtask-toggle" data-action="toggle-subtasks" data-id="${task.id}"
+function subtaskToggleHtml(task: Task, expanded: boolean): Markup {
+  return html`<button type="button" class="subtask-toggle" data-action="toggle-subtasks" data-id="${task.id}"
                     aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="subtasks-${task.id}">
-              <span class="sr-only">${esc(t('tasks.subtasksLabel'))}</span>
+              <span class="sr-only">${t('tasks.subtasksLabel')}</span>
               <span>${task.subtask_done}/${task.subtask_total}</span>
               <i data-lucide="chevron-down" class="icon-sm subtask-toggle__chevron" aria-hidden="true"></i>
             </button>`;
@@ -188,7 +220,7 @@ export interface TaskCardOptions {
   reorderable?: boolean;
 }
 
-export function renderTaskCard(task: Task, opts: TaskCardOptions = {}) {
+export function renderTaskCard(task: Task, opts: TaskCardOptions = {}): Markup {
   const { expandedSubtasks = false, selecting = false, selected = false, showCategory = true, reorderable = false } = opts;
   const isDone = task.status === 'done';
   const archived = isArchived(task);
@@ -214,8 +246,8 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}) {
   // jede Aufgabe `false` liefert.
   const darfAbhaken = !actingAsDisplay() && !readOnly();
 
-  const subtasksHtml = task.subtasks?.length
-    ? task.subtasks.map((s) => `
+  const subtasksMarkup = task.subtasks?.length
+    ? task.subtasks.map((s) => html`
         <div class="subtask-item ${s.status === 'done' ? 'subtask-item--done' : ''}"
              data-subtask-id="${s.id}">
           ${/* AM TABLETT IST DIE TEILAUFGABE ZU LESEN, NICHT ZU TIPPEN (#1209).
@@ -241,23 +273,23 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}) {
                Teilaufgabe, statt die Aufgabe auszuwaehlen. Wie die
                Zeilenaktionen treten sie ab; der Zustand bleibt als Zeichen.
                Der Fortschritts-Umschalter bleibt: er klappt nur auf und zu
-               (READ_SAFE_ACTIONS) und zeigt, was man gerade auswaehlt. */''}
-          ${darfAbhaken && !selecting ? `
+               (READ_SAFE_ACTIONS) und zeigt, was man gerade auswaehlt. */ nothing}
+          ${darfAbhaken && !selecting ? html`
           <button class="subtask-item__checkbox check-ring check-ring--sm${s.status === 'done' ? ' check-ring--done' : ''}"
                   data-action="toggle-subtask" data-id="${s.id}"
-                  data-status="${s.status}" aria-label="${t('tasks.subtaskMarkDone', { title: esc(s.title) })}">
+                  data-status="${s.status}" aria-label="${t('tasks.subtaskMarkDone', { title: s.title })}">
             <i data-lucide="check" class="check-ring__check" aria-hidden="true"></i>
-          </button>` : `
+          </button>` : html`
           <span class="subtask-item__checkbox subtask-item__checkbox--static check-ring check-ring--sm check-ring--static${s.status === 'done' ? ' check-ring--done' : ''}"
-                role="img" aria-label="${esc(`${s.title}: ${statusLabel(s.status)}`)}">
+                role="img" aria-label="${`${s.title}: ${statusLabel(s.status)}`}">
             <i data-lucide="check" class="check-ring__check" aria-hidden="true"></i>
           </span>`}
-          <span class="subtask-item__title">${esc(s.title)}</span>
+          <span class="subtask-item__title">${s.title}</span>
           ${/* UMBENENNEN UND LOESCHEN IM ZEILENMENUE (R23, D7): Stift und
                Papierkorb standen dauerhaft an jeder Teilaufgabe - zwei
                Handlungen neben dem Haken, der Papierkorb sichtbar rot. Dieselbe
-               Endzone wie die Aufgabe darueber: EIN Mehr-Knopf. */ ''}
-          ${!selecting && canEditTaskDefinition(s, task) ? rowMenuHtml({
+               Endzone wie die Aufgabe darueber: EIN Mehr-Knopf. */ nothing}
+          ${!selecting && canEditTaskDefinition(s, task) ? foreign(rowMenuHtml({
             id: `subtask-menu-${s.id}`,
             label: t('common.moreActionsNamed', { name: s.title }),
             className: 'subtask-item__action',
@@ -266,11 +298,11 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}) {
               { action: 'rename-subtask', id: s.id, icon: 'pencil', label: t('common.edit'), attrs: { 'data-title': s.title } },
               { action: 'delete-subtask', id: s.id, icon: 'trash-2', label: t('common.delete'), danger: true, attrs: { 'data-title': s.title } },
             ],
-          }) : ''}
-        </div>`).join('')
-    : '';
+          })) : nothing}
+        </div>`)
+    : nothing;
 
-  return `
+  return html`
     <div class="task-card ${isDone ? 'task-card--done' : ''} ${archived ? 'task-card--archived' : ''}${selected ? ' task-card--selected' : ''}" data-task-id="${task.id}" data-md-id="${task.id}">
       <div class="list-row list-row--roomy task-card__main">
         ${/* IM AUSWAHLMODUS ERSETZT DER AUSWAHLKREIS DEN STATUSKREIS - er
@@ -278,29 +310,29 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}) {
              Erinnerungen). Vorher sass eine native Checkbox im Browser-Blau
              VOR Haken und Personenwahl: drei Kreise in einer Zeile, und der
              Tipp auf den falschen hakte ab statt auszuwaehlen. Ein Modus, ein
-             Kreis, eine Bedeutung - die Zeilenaktionen treten solange ab. */ ''}
-        ${selecting ? `
+             Kreis, eine Bedeutung - die Zeilenaktionen treten solange ab. */ nothing}
+        ${selecting ? html`
         <button type="button" class="select-circle task-select-btn${selected ? ' select-circle--on' : ''}"
                 data-action="toggle-select" data-id="${task.id}" aria-pressed="${selected}"
-                aria-label="${esc(t('tasks.selectTaskNamed', { title: task.title }))}">
+                aria-label="${t('tasks.selectTaskNamed', { title: task.title })}">
           <i data-lucide="check" class="select-circle__check" aria-hidden="true"></i>
         </button>
-        ` : `
-        ${darfAbhaken ? `
+        ` : html`
+        ${darfAbhaken ? html`
         <button class="task-status-btn task-status-btn--${task.status} check-ring"
                 data-action="toggle-status" data-id="${task.id}" data-status="${task.status}"
-                aria-label="${isDone ? t('tasks.markOpen', { title: esc(task.title) }) : t('tasks.markDone', { title: esc(task.title) })}">
+                aria-label="${isDone ? t('tasks.markOpen', { title: task.title }) : t('tasks.markDone', { title: task.title })}">
           <i data-lucide="check" class="task-status-btn__check" aria-hidden="true"></i>
         </button>
-        ` : actingAsDisplay() ? '' : `
+        ` : actingAsDisplay() ? nothing : html`
         ${/* NUR BEI `tasks: read`, NICHT AM DISPLAY. Dort tritt die
              Personenauswahl an diese Stelle und traegt denselben Ring - ein
              Zeichen davor waere ein zweiter Kreis in derselben Zeile. Ein
              Mensch mit Leserecht bekommt keinen Picker, und ohne dieses
              Zeichen verschwaende die Zeile die Auskunft, die der Haken traegt:
-             ob die Aufgabe erledigt ist. */''}
+             ob die Aufgabe erledigt ist. */ nothing}
         <span class="task-status-btn task-status-btn--${task.status} task-status-btn--static check-ring check-ring--static"
-              role="img" aria-label="${esc(`${task.title}: ${statusLabel(task.status)}`)}">
+              role="img" aria-label="${`${task.title}: ${statusLabel(task.status)}`}">
           <i data-lucide="check" class="task-status-btn__check" aria-hidden="true"></i>
         </span>
         `}
@@ -311,33 +343,33 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}) {
              zeichnen, das der Server mit 403 beantwortet - der Befund, der an
              #1241 als eigener Faden offen steht. Eine erledigte Aufgabe traegt
              am Display also gar keinen Knopf, und der Picker darunter zeichnet
-             sich fuer sie ohnehin nicht. */''}
+             sich fuer sie ohnehin nicht. */ nothing}
         ${renderDoerPicker(task, isDone, archived)}
         `}
 
         <div class="task-card__body">
           <button type="button" class="task-card__title u-row-title" data-action="open-task" data-id="${task.id}" data-md-focus>
-            ${esc(task.title)}
+            ${task.title}
           </button>
           <div class="task-card__meta">
-            ${archived ? `<span class="due-date task-card__archived"><i data-lucide="archive" class="icon-sm" aria-hidden="true"></i>${t('tasks.statusArchived')}</span>` : ''}
+            ${archived ? html`<span class="due-date task-card__archived"><i data-lucide="archive" class="icon-sm" aria-hidden="true"></i>${t('tasks.statusArchived')}</span>` : nothing}
             ${renderPriorityBadge(task.priority)}
-            ${task.due_date ? '' : renderStartDateBadge(task.start_date)}
+            ${task.due_date ? nothing : renderStartDateBadge(task.start_date)}
             ${renderDueDate(task.due_date, task.due_time, isDone || archived)}
-            ${hasSubtasks ? subtaskToggleHtml(task, expandedSubtasks) : ''}
+            ${hasSubtasks ? subtaskToggleHtml(task, expandedSubtasks) : nothing}
             ${/* `role="img"`, sonst wertet keine Hilfstechnik das `aria-label` aus:
                 an einem generischen <span> ohne Rolle ist es wirkungslos. Solange
                 die Ziffer noch danebenstand, las der Screenreader wenigstens sie -
                 seit der Dichte-Runde traegt das Label die Anzahl allein. Dieselbe
                 Marke im Budget (budget.js, `.budget-recur-mark`) macht es richtig;
-                hier standen zwei Kopien ohne Rolle (PR-Review #754). */ ''}
-            ${task.is_recurring ? `<span class="due-date" role="img" aria-label="${esc(t('tasks.recurring'))}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>` : ''}
-            ${task.is_recurring ? '' : renderForeignSeriesBadge(task)}
+                hier standen zwei Kopien ohne Rolle (PR-Review #754). */ nothing}
+            ${task.is_recurring ? html`<span class="due-date" role="img" aria-label="${t('tasks.recurring')}"><i data-lucide="repeat" class="icon-sm" aria-hidden="true"></i></span>` : nothing}
+            ${task.is_recurring ? nothing : renderForeignSeriesBadge(task)}
             ${renderReminderBadge(task)}
-            ${task.document_count! > 0 ? `<span class="due-date task-card__docs" role="img" aria-label="${esc(t('tasks.documentsCount', { count: task.document_count }))}"><i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i></span>` : ''}
+            ${task.document_count! > 0 ? html`<span class="due-date task-card__docs" role="img" aria-label="${t('tasks.documentsCount', { count: task.document_count })}"><i data-lucide="paperclip" class="icon-sm" aria-hidden="true"></i></span>` : nothing}
             ${renderLockedBadge(task)}
             ${renderVisibilityBadge(task.visibility)}
-            ${showCategory && task.category !== FALLBACK_CATEGORY ? `<span class="due-date task-card__category">${esc(catLabel(task.category!))}</span>` : ''}
+            ${showCategory && task.category !== FALLBACK_CATEGORY ? html`<span class="due-date task-card__category">${catLabel(task.category!)}</span>` : nothing}
             ${/* DER NAME BRAUCHT SEINE ROLLE (Review zu #2451): nackt gelesen
                   stand hier ein Personenname in einer Zeile, in der sonst die
                   Zustaende der Aufgabe stehen - er las sich als die
@@ -345,27 +377,27 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}) {
                   die die Detailansicht fuer `created_by` fuehrt
                   (components/task-detail.js: `user-pen` + tasks.createdByLabel),
                   also kostet die Rolle hier ein Symbol statt ~70px Text in der
-                  engen Metazeile - die Vorlesehilfe hoert das Etikett ganz. */''}
-            ${state.showCreator && task.created_by_name && !isSoloHousehold() ? `<span class="due-date task-card__creator"><i data-lucide="user-pen" class="icon-sm" aria-hidden="true"></i><span class="sr-only">${esc(t('tasks.createdByLabel'))} </span>${esc(task.created_by_name)}</span>` : ''}
+                  engen Metazeile - die Vorlesehilfe hoert das Etikett ganz. */ nothing}
+            ${state.showCreator && task.created_by_name && !isSoloHousehold() ? html`<span class="due-date task-card__creator"><i data-lucide="user-pen" class="icon-sm" aria-hidden="true"></i><span class="sr-only">${t('tasks.createdByLabel')} </span>${task.created_by_name}</span>` : nothing}
             ${renderTagBadges(task.tags, ROW_TAG_BADGES_VISIBLE, task.priority)}
           </div>
         </div>
 
         ${/* 24px STATT 28 (R9 M1): mobil steht der Stapel in der Metazeile
               (tasks.css, Raster unter 640px), und die ist 25px hoch - eine
-              28er-Scheibe haette jede Zeile um 3px gestreckt. */ ''}
-        ${renderAvatarStack(task.assigned_users ?? [], { size: 24 })}
+              28er-Scheibe haette jede Zeile um 3px gestreckt. */ nothing}
+        ${foreign(renderAvatarStack(task.assigned_users ?? [], { size: 24 }))}
 
         ${/* Bleibt auch mit vorhandenen Unteraufgaben: bis D#1017 verschwand der
               Einstieg nach der ersten, und der zweite Einstieg lag am Ende der
-              eingeklappten Liste - gelesen als "nur eine Unteraufgabe je Aufgabe". */ ''}
+              eingeklappten Liste - gelesen als "nur eine Unteraufgabe je Aufgabe". */ nothing}
         ${/* EIN MEHR-KNOPF (Entscheidung 2026-10-07, utils/row-action.js): die
               Zeile trug drei Dauer-Aktionen (Unteraufgabe, Stift, Archiv)
               neben Haken und Avataren. Der Tipp auf den Titel oeffnet die
               Aufgabe; Bearbeiten, Unteraufgabe und Archivieren sind Eintraege
               mit Wort. Die Eintraege tragen dieselben data-Attribute wie die
-              Knoepfe vorher - der delegierte Handler liest sie unveraendert. */ ''}
-        ${!selecting && canEdit ? rowMenuHtml({
+              Knoepfe vorher - der delegierte Handler liest sie unveraendert. */ nothing}
+        ${!selecting && canEdit ? foreign(rowMenuHtml({
           id: `task-menu-${task.id}`,
           label: t('common.moreActionsNamed', { name: task.title }),
           className: 'task-card__inline-action',
@@ -379,37 +411,37 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}) {
               icon: archived ? 'archive-restore' : 'archive',
               label: archived ? t('tasks.unarchiveButton') : t('tasks.archiveButton') },
           ],
-        }) : ''}
+        })) : nothing}
         ${/* GRIFF FUER DIE HANDORDNUNG - ein Button ohne data-action: die
              Pfeiltasten am fokussierten Griff sind der Tastaturpfad (wie im
              Einkauf, #678), ein Klick tut nichts. Beschriftung und Position
-             setzt refreshTaskHandleLabels(). */''}
-        ${reorderable ? `
+             setzt refreshTaskHandleLabels(). */ nothing}
+        ${reorderable ? html`
         <button type="button" class="row-action list-row__drag"
-                aria-label="${esc(t('shopping.reorderHandle', { name: task.title }))}"
+                aria-label="${t('shopping.reorderHandle', { name: task.title })}"
                 title="${t('shopping.reorderHandleHint')}">
           <i data-lucide="grip-vertical" class="icon-md" aria-hidden="true"></i>
-        </button>` : ''}
+        </button>` : nothing}
       </div>
 
-      ${task.subtasks?.length ? `
+      ${task.subtasks?.length ? html`
         <div class="subtask-list ${expandedSubtasks ? 'subtask-list--visible' : ''}"
              id="subtasks-${task.id}">
-          ${subtasksHtml}
-          ${!selecting && canEdit ? `
+          ${subtasksMarkup}
+          ${!selecting && canEdit ? html`
           <button type="button" class="subtask-item__add" data-action="add-subtask" data-parent="${task.id}">
             <i data-lucide="plus" class="icon-sm" aria-hidden="true"></i><span>${t('tasks.subtaskAdd')}</span>
-          </button>` : ''}
-        </div>` : ''}
+          </button>` : nothing}
+        </div>` : nothing}
     </div>`;
 }
 
 /** Der Knopf am Gruppenkopf, der die Gruppe zur automatischen Reihenfolge zurueckbringt. */
-export function taskResetButtonHtml(id: string | number, label: string) {
-  return `
-        <button type="button" class="list-group__reset" data-group-reset="${esc(id)}"
-                aria-label="${esc(t('tasks.resetOrderAria', { group: label }))}">
-          ${esc(t('tasks.resetOrder'))}
+export function taskResetButtonHtml(id: string | number, label: string): Markup {
+  return html`
+        <button type="button" class="list-group__reset" data-group-reset="${id}"
+                aria-label="${t('tasks.resetOrderAria', { group: label })}">
+          ${t('tasks.resetOrder')}
         </button>`;
 }
 
@@ -460,26 +492,26 @@ const ROW_TAG_BADGES_VISIBLE = 1;
  * Etikett kommt aus einer fremden Liste und ist in der Sprache geschrieben, in
  * der der Nutzer es dort angelegt hat.
  */
-export function renderTagBadges(tags: string[] | null | undefined, limit: number = TAG_BADGES_VISIBLE, priority: string | null = null) {
-  if (!tags?.length) return '';
+export function renderTagBadges(tags: string[] | null | undefined, limit: number = TAG_BADGES_VISIBLE, priority: string | null = null): Markup {
+  if (!tags?.length) return nothing;
   const eigenes = priority && priority !== 'none' ? PRIORITY_LABELS()[priority] : null;
   if (eigenes) {
     const norm = (s: string) => String(s).trim().toLocaleLowerCase();
     tags = tags.filter((tag) => norm(tag) !== norm(eigenes));
-    if (!tags.length) return '';
+    if (!tags.length) return nothing;
   }
   const shown = tags.slice(0, limit);
   const rest  = tags.length - shown.length;
-  const chips = shown.map((tag) => `
-    <button type="button" class="tag task-tag task-tag--filter" data-tag-filter="${esc(tag)}"
-            aria-label="${esc(t('tasks.tagFilterBy', { tag }))}">${esc(tag)}</button>`);
+  const chips: Markup[] = shown.map((tag) => html`
+    <button type="button" class="tag task-tag task-tag--filter" data-tag-filter="${tag}"
+            aria-label="${t('tasks.tagFilterBy', { tag })}">${tag}</button>`);
   // Der Rest bleibt lesbar statt anklickbar: er benennt keinen einzelnen Tag,
   // also gäbe es auch nichts, worauf ein Klick filtern könnte.
   if (rest > 0) {
-    chips.push(`<span class="tag task-tag task-tag--more"
-                      title="${esc(tags.slice(limit).join(', '))}">+${rest}</span>`);
+    chips.push(html`<span class="tag task-tag task-tag--more"
+                      title="${tags.slice(limit).join(', ')}">+${rest}</span>`);
   }
-  return chips.join('');
+  return html`${chips}`;
 }
 
 /**
@@ -601,14 +633,14 @@ export function doerPanelTaskId(el: Element | null) {
   return Number.isInteger(id) ? id : null;
 }
 
-export function renderDoerPicker(task: Task, isDone: boolean, archived: boolean) {
-  if (isDone || archived) return '';
+export function renderDoerPicker(task: Task, isDone: boolean, archived: boolean): Markup {
+  if (isDone || archived) return nothing;
   // AM TABLETT IST DIESE AUSWAHL DER EINE ERLAUBTE SCHREIBWEG (#1209), fuer
   // einen MENSCHEN mit `tasks: read` ist sie eine reine Handlung und faellt weg
   // - sie zeigt keinen Zustand, den der Haken daneben nicht schon traegt. Die
   // Reihenfolge ist deshalb nicht beliebig: `actingAsDisplay()` zuerst, sonst
   // naehme die Modulregel dem Geraet genau die Funktion, fuer die es haengt.
-  if (!actingAsDisplay() && readOnly()) return '';
+  if (!actingAsDisplay() && readOnly()) return nothing;
   const tablett = actingAsDisplay();
   // AM TABLETT IST DIESE AUSWAHL DER EINZIGE WEG, und deshalb gilt die
   // Zwei-Personen-Schwelle dort nicht. Fuer einen Menschen ist der Picker ein
@@ -617,9 +649,9 @@ export function renderDoerPicker(task: Task, isDone: boolean, archived: boolean)
   // Display gibt es kein „selbst" - auch die einzige Person des Haushalts muss
   // benannt werden, sonst traegt der Verlauf ein Geraet als Erledigerin.
   const members = tablett ? (state.displayPeople ?? []) : (state.users ?? []);
-  if (!tablett && members.length < 2) return '';
-  if (tablett && members.length === 0) return '';
-  return popoverMenuHtml({
+  if (!tablett && members.length < 2) return nothing;
+  if (tablett && members.length === 0) return nothing;
+  return html`${foreign(popoverMenuHtml({
     id: `${DOER_PANEL_PREFIX}${task.id}`,
     // DERSELBE SCHLUESSEL FUER BEIDE, und das ist kein Sparen am falschen Ende.
     // „Wer hat X erledigt?" ist am Tablett genau die Frage, die der Knopf
@@ -641,5 +673,5 @@ export function renderDoerPicker(task: Task, isDone: boolean, archived: boolean)
     // Je Zeile ein Menue, geoeffnet fast nie: die Eintraege entstehen erst
     // beim Oeffnen (R22, D22; popover-menu.js `defer`).
     defer: true,
-  });
+  }))}`;
 }

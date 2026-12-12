@@ -169,7 +169,7 @@ test('canEditTaskDefinition: `tasks: read` schlägt jede Urheberschaft', () => {
 
 test('Aufgabenzeile mit Schreibrecht: alle Bedienelemente stehen da', () => {
   withAccess({ tasks: 'write' }, () => {
-    const html = tasks.renderTaskCard(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status: 'open' }] }));
+    const html = markupOf(tasks.renderTaskCard(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status: 'open' }] })));
     assert.match(html, /data-action="edit-task"/);
     assert.match(html, /data-action="archive-task"/);
     assert.match(html, /data-action="add-subtask"/);
@@ -182,14 +182,17 @@ test('Aufgabenzeile mit Schreibrecht: alle Bedienelemente stehen da', () => {
 
 test('Aufgabenzeile mit `tasks: read`: der Haken wird zum Zustandszeichen', () => {
   withAccess({ tasks: 'read' }, () => {
-    const html = tasks.renderTaskCard(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status: 'done' }] }));
+    const html = markupOf(tasks.renderTaskCard(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status: 'done' }] })));
 
     // Zustand ANZEIGEN: bleibt stehen - als span, nicht als gesperrter Knopf.
-    assert.match(html, /<span class="task-status-btn task-status-btn--open task-status-btn--static check-ring check-ring--static"[\s\S]*?role="img"/,
+    // Am gezeichneten Baum: lit-html setzt gebundene Attribute hinter die festen.
+    const zeichen = select(parseHtml(html), 'span[role="img"]')
+      .filter((el) => el.getAttribute('class') === 'task-status-btn task-status-btn--open task-status-btn--static check-ring check-ring--static');
+    assert.equal(zeichen.length, 1,
       'der Erledigt-Haken zeigt den Zustand der Aufgabe und darf nicht verschwinden');
     assert.doesNotMatch(html, /data-action="toggle-status"/,
       'aber er ist kein Knopf mehr: ein disabled-Knopf verspricht eine Berührung, die nichts tut');
-    assert.match(html, /subtask-item__checkbox--static[\s\S]*?role="img"/,
+    assert.equal(select(parseHtml(html), 'span.subtask-item__checkbox--static[role="img"]').length, 1,
       'derselbe Grund und dieselbe Bauart für den Haken einer Unteraufgabe (#1209)');
     assert.doesNotMatch(html, /data-action="toggle-subtask"/);
     // Die Beschriftung nennt den ZUSTAND, nicht eine Handlung.
@@ -226,15 +229,15 @@ test('Zustandszeichen bei `tasks: read`: eine begonnene Aufgabe heisst "In Bearb
   ];
   withAccess({ tasks: 'read' }, () => {
     for (const [status, key] of zustaende) {
-      const html = tasks.renderTaskCard(aufgabe({ status }));
-      const zeichen = html.match(/<span class="task-status-btn [^"]*task-status-btn--static check-ring check-ring--static"[^>]*aria-label="([^"]*)"/);
+      const html = markupOf(tasks.renderTaskCard(aufgabe({ status })));
+      const zeichen = select(parseHtml(html), 'span.task-status-btn.task-status-btn--static.check-ring.check-ring--static')[0];
       assert.ok(zeichen, `Zeichen fuer ${status} vorhanden`);
-      assert.equal(zeichen[1], `Müll rausbringen: ${key}`, `Aufgabe im Zustand ${status}`);
+      assert.equal(zeichen.getAttribute('aria-label'), `Müll rausbringen: ${key}`, `Aufgabe im Zustand ${status}`);
 
-      const mitTeil = tasks.renderTaskCard(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status }] }));
-      const teil = mitTeil.match(/subtask-item__checkbox--static[^"]*"[^>]*aria-label="([^"]*)"/);
+      const mitTeil = markupOf(tasks.renderTaskCard(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status }] })));
+      const teil = select(parseHtml(mitTeil), 'span.subtask-item__checkbox--static')[0];
       assert.ok(teil, `Teilaufgaben-Zeichen fuer ${status} vorhanden`);
-      assert.equal(teil[1], `Tonne: ${key}`, `Teilaufgabe der Liste im Zustand ${status}`);
+      assert.equal(teil.getAttribute('aria-label'), `Tonne: ${key}`, `Teilaufgabe der Liste im Zustand ${status}`);
 
       const ctx = { users: [], currentUserId: 1, isAdmin: false, categories: [], container: null, onChanged: () => {} };
       const zeile = detail.subtaskListNode(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status }] }), ctx).childNodes[0];
@@ -245,10 +248,10 @@ test('Zustandszeichen bei `tasks: read`: eine begonnene Aufgabe heisst "In Bearb
 
 test('Aufgabenzeile mit `tasks: read`: auch die aufgeklappte Unteraufgabenliste bietet kein Anlegen an', () => {
   withAccess({ tasks: 'read' }, () => {
-    const html = tasks.renderTaskCard(aufgabe({
+    const html = markupOf(tasks.renderTaskCard(aufgabe({
       subtasks: [{ id: 8, title: 'Tonne', status: 'open' }],
       subtask_total: 1, subtask_done: 0,
-    }));
+    })));
     assert.doesNotMatch(html, /subtask-item__add/,
       'der Knopf am Fuß der Liste hing an keiner Rechteprüfung und blieb als einziger stehen');
     // Der Fortschrittsbalken ist reine Auskunft und bleibt aufklappbar.
@@ -261,11 +264,11 @@ test('Personenauswahl beim Abhaken verschwindet bei `tasks: read`', () => {
   tasks.state.users = zwei;
   try {
     withAccess({ tasks: 'write' }, () => {
-      assert.notEqual(tasks.renderDoerPicker(aufgabe(), false, false), '',
+      assert.notEqual(markupOf(tasks.renderDoerPicker(aufgabe(), false, false)), '',
         'mit zwei Mitgliedern und Schreibrecht steht sie da');
     });
     withAccess({ tasks: 'read' }, () => {
-      assert.equal(tasks.renderDoerPicker(aufgabe(), false, false), '',
+      assert.equal(markupOf(tasks.renderDoerPicker(aufgabe(), false, false)), '',
         'sie hakt für eine benannte Person ab - reine Handlung');
     });
   } finally {
@@ -279,10 +282,10 @@ test('Personenauswahl beim Abhaken verschwindet bei `tasks: read`', () => {
 
 test('Boardkarte mit `tasks: read`: kein Weiterschalt-Knopf', () => {
   withAccess({ tasks: 'write' }, () => {
-    assert.match(tasks.renderKanbanCard(aufgabe()), /data-next-status=/);
+    assert.match(markupOf(tasks.renderKanbanCard(aufgabe())), /data-next-status=/);
   });
   withAccess({ tasks: 'read' }, () => {
-    const html = tasks.renderKanbanCard(aufgabe());
+    const html = markupOf(tasks.renderKanbanCard(aufgabe()));
     assert.doesNotMatch(html, /data-next-status=/,
       'wo die Aufgabe steht, sagt ihre Spalte - der Knopf ist reine Handlung');
     assert.match(html, /kanban-card__title/, 'der Weg in die Details bleibt');
@@ -292,10 +295,10 @@ test('Boardkarte mit `tasks: read`: kein Weiterschalt-Knopf', () => {
 test('Leere Aufgabenliste mit `tasks: read`: kein Anlegen-CTA', () => {
   tasks.state.searchQuery = '';
   withAccess({ tasks: 'write' }, () => {
-    assert.match(tasks.renderTaskGroups([], 'category'), /empty-cta-tasks/);
+    assert.match(markupOf(tasks.renderTaskGroups([], 'category')), /empty-cta-tasks/);
   });
   withAccess({ tasks: 'read' }, () => {
-    const html = tasks.renderTaskGroups([], 'category');
+    const html = markupOf(tasks.renderTaskGroups([], 'category'));
     assert.doesNotMatch(html, /empty-cta-tasks/,
       'der CTA klickt den FAB, und den gibt es hier nicht mehr');
     assert.match(html, /tasks\.emptyTitle/, 'der erklärende Leerzustand bleibt');
@@ -639,14 +642,14 @@ function amTablett(fn, { people = [{ id: 5, display_name: 'Lea', can_redeem: 1 }
 
 test('am Tablett bleibt die Personenauswahl - die Modulregel darf sie nicht mitreissen', () => {
   amTablett(() => {
-    assert.notEqual(tasks.renderDoerPicker(aufgabe(), false, false), '',
+    assert.notEqual(markupOf(tasks.renderDoerPicker(aufgabe(), false, false)), '',
       'sie ist der EINE erlaubte Schreibweg des Geraets; ohne sie haette das Tablett keinen Zweck');
   });
   // Und derselbe Leserecht-Stand ohne Display-Konto nimmt sie sehr wohl weg.
   tasks.state.users = [{ id: 1, display_name: 'Ada' }, { id: 2, display_name: 'Linus' }];
   try {
     withAccess({ tasks: 'read' }, () => {
-      assert.equal(tasks.renderDoerPicker(aufgabe(), false, false), '');
+      assert.equal(markupOf(tasks.renderDoerPicker(aufgabe(), false, false)), '');
     });
   } finally {
     tasks.state.users = [];
@@ -655,7 +658,7 @@ test('am Tablett bleibt die Personenauswahl - die Modulregel darf sie nicht mitr
 
 test('am Tablett steht KEIN Statuszeichen neben dem Picker', () => {
   amTablett(() => {
-    const html = tasks.renderTaskCard(aufgabe());
+    const html = markupOf(tasks.renderTaskCard(aufgabe()));
     assert.doesNotMatch(html, /task-status-btn--static/,
       'die Personenauswahl tritt dort an diese Stelle und traegt denselben Ring - ein Zeichen davor waere ein zweiter Kreis in derselben Zeile');
     assert.doesNotMatch(html, /data-action="toggle-status"/);
@@ -663,7 +666,7 @@ test('am Tablett steht KEIN Statuszeichen neben dem Picker', () => {
   });
   // Ohne Display-Konto ist genau dieses Zeichen die Auskunft, die bleiben muss.
   withAccess({ tasks: 'read' }, () => {
-    assert.match(tasks.renderTaskCard(aufgabe()), /task-status-btn--static/);
+    assert.match(markupOf(tasks.renderTaskCard(aufgabe())), /task-status-btn--static/);
   });
 });
 
@@ -5383,8 +5386,8 @@ test('Aufgaben-Dokumente ohne Dokumentenrecht: keine Zahl, keine Zeile, kein Lin
   const verdeckt = aufgabe({ document_count: null, documents: null });
   const mitDokumenten = aufgabe({ document_count: 2, documents: [{ id: 5, name: 'Anleitung.pdf', mime_type: 'application/pdf' }] });
   withAccess({ tasks: 'write', documents: 'read' }, () => {
-    assert.doesNotMatch(tasks.renderTaskCard(verdeckt), /task-card__docs|null/, 'keine Klammer ohne Zahl');
-    assert.match(tasks.renderTaskCard(mitDokumenten), /task-card__docs/, 'Gegenfall: mit Zahl die Klammer');
+    assert.doesNotMatch(markupOf(tasks.renderTaskCard(verdeckt)), /task-card__docs|null/, 'keine Klammer ohne Zahl');
+    assert.match(markupOf(tasks.renderTaskCard(mitDokumenten)), /task-card__docs/, 'Gegenfall: mit Zahl die Klammer');
     assert.equal(detail.documentListNode(null), null, 'keine Zeile ohne Liste');
     assert.equal(detail.documentListNode([{ id: null, name: null }]), null, 'ein Eintrag ohne ID wird kein Link');
     const node = detail.documentListNode(mitDokumenten.documents);
@@ -5618,7 +5621,7 @@ test('Kanon R5: Haushaltshilfe nennt Aufgabe und Person an ihren Zeilenaktionen'
 
 test('Kanon R5: Aufgabenkarte nennt die Aufgabe an Bearbeiten, Ablegen und Teilaufgabe', () => {
   withAccess({ tasks: 'write' }, () => {
-    const html = tasks.renderTaskCard(aufgabe({ title: 'Muell rausbringen' }));
+    const html = markupOf(tasks.renderTaskCard(aufgabe({ title: 'Muell rausbringen' })));
     const titel = '\\{&quot;title&quot;:&quot;Muell rausbringen&quot;\\}';
     // Seit R18 (2026-10-07) traegt die Karte EINEN Mehr-Knopf; er nennt die
     // Aufgabe, die drei Handlungen sind seine Eintraege mit Wort.
@@ -5639,7 +5642,7 @@ test('Kanon R5: "Teilaufgabe hinzufuegen" traegt kein "+" im Text - beide Knoepf
     .filter((f) => /^\s*\+/.test(JSON.parse(readFileSync(new URL(f, dir), 'utf8')).tasks.subtaskAdd));
   assert.deepEqual(mitPlus, []);
   withAccess({ tasks: 'write' }, () => {
-    const html = tasks.renderTaskCard(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status: 'open' }] }));
+    const html = markupOf(tasks.renderTaskCard(aufgabe({ subtasks: [{ id: 8, title: 'Tonne', status: 'open' }] })));
     assert.match(html, /class="subtask-item__add"[^>]*>\s*<i data-lucide="plus"/, 'die Kartenliste bringt ihr Plus jetzt als Icon');
   });
 });

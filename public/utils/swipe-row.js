@@ -110,6 +110,9 @@ function noticeSwappedSides() {
  *                                                   Geste, und zwar andersherum. Nur sie
  *                                                   darf den Umlern-Hinweis auslösen.
  */
+/** The attribute of the <template> that holds a swipe panel's content until the first swipe. */
+export const REVEAL_ATTR = 'data-swipe-reveal';
+
 /**
  * DIE AUFDECK-FLAECHEN ENTSTEHEN ERST MIT DER GESTE (Critique R22, D22).
  *
@@ -123,8 +126,6 @@ function noticeSwappedSides() {
  * @param {string} html  Zeichen und Wort der Flaeche
  * @returns {string}
  */
-const REVEAL_ATTR = 'data-swipe-reveal';
-
 export function deferredRevealHtml(html) {
   return `<template ${REVEAL_ATTR}>${html}</template>`;
 }

@@ -26,6 +26,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { parseHtml, select } from './fake-dom.js';
+import { markupOf } from './lit-markup.js';
 import { readFile } from 'node:fs/promises';
 import { eachRule } from './css-rules.js';
 import { tasksSource } from './page-files.js';
@@ -55,7 +57,7 @@ function brett() {
   const cols = tasks.KANBAN_COLS();
   const grouped = {};
   cols.forEach((col, i) => { grouped[col.status] = [AUFGABE(i + 1, col.status)]; });
-  return tasks.kanbanBoardHtml(cols, grouped);
+  return markupOf(tasks.kanbanBoardHtml(cols, grouped));
 }
 
 /** Eine Spalte zuklappen und danach sauber zuruecklassen. */
@@ -236,20 +238,20 @@ test('eine gesperrte Aufgabe traegt ihr Schloss auch auf der Brettkarte', () => 
   const gesperrt = { ...AUFGABE(7, 'open'), locked: 1 };
   const schloss = (html) => /<span[^>]*>\s*<i data-lucide="lock"[^>]*><\/i>\s*<\/span>/.exec(html)?.[0] ?? null;
 
-  const inListe = schloss(tasks.renderTaskCard(gesperrt));
+  const inListe = schloss(markupOf(tasks.renderTaskCard(gesperrt)));
   assert.ok(inListe, 'die Listenzeile zeigt kein Schloss - die Sonde findet das Vorbild nicht');
   assert.match(inListe, /role="img"/);
   assert.match(inListe, /aria-label="tasks\.lockedBadge"/, 'das Zeichen nennt seinen Zustand');
 
-  const karte = tasks.renderKanbanCard(gesperrt);
+  const karte = markupOf(tasks.renderKanbanCard(gesperrt));
   assert.equal(schloss(karte), inListe, 'die Brettkarte zeigt nicht dasselbe Zeichen wie die Liste');
   const meta = /<div class="kanban-card__meta">([\s\S]*?)<\/div>/.exec(karte)?.[1] ?? '';
   assert.ok(schloss(meta), 'das Schloss steht nicht in der Metazeile der Karte');
 
   // Und die andere Richtung: ohne Sperre kein Schloss, in keiner Ansicht.
   const offen = AUFGABE(8, 'open');
-  assert.equal(schloss(tasks.renderKanbanCard(offen)), null);
-  assert.equal(schloss(tasks.renderTaskCard(offen)), null);
+  assert.equal(schloss(markupOf(tasks.renderKanbanCard(offen))), null);
+  assert.equal(schloss(markupOf(tasks.renderTaskCard(offen))), null);
 });
 
 // #1607: der Weiterschalt-Knopf ist ein Icon ohne Text. Sein Name war nur das
@@ -257,9 +259,11 @@ test('eine gesperrte Aufgabe traegt ihr Schloss auch auf der Brettkarte', () => 
 // derselbe Name, und ein Screenreader konnte die Knoepfe nicht auseinander-
 // halten. Der Name nennt jetzt die Aufgabe, der Tooltip bleibt beim Verb.
 test('der Weiterschalt-Knopf einer Brettkarte nennt seine Aufgabe', () => {
-  const knopf = (task) => /<button class="kanban-card__status-btn"[^>]*>/.exec(tasks.renderKanbanCard(task))?.[0] ?? '';
-  const name = (task) => /aria-label="([^"]*)"/.exec(knopf(task))?.[1] ?? null;
-  const tooltip = (task) => / title="([^"]*)"/.exec(knopf(task))?.[1] ?? null;
+  // Am gezeichneten Baum gelesen: ein Muster bis zum ersten `>` endete an
+  // einem `>` im Titel, den lit-html als Wert setzt.
+  const knopf = (task) => select(parseHtml(markupOf(tasks.renderKanbanCard(task))), 'button.kanban-card__status-btn')[0] ?? null;
+  const name = (task) => knopf(task)?.getAttribute('aria-label') ?? null;
+  const tooltip = (task) => knopf(task)?.getAttribute('title') ?? null;
 
   const a = { ...AUFGABE(1, 'open'), title: 'Waesche' };
   const b = { ...AUFGABE(2, 'open'), title: 'Einkauf' };
@@ -284,8 +288,14 @@ test('der Weiterschalt-Knopf einer Brettkarte nennt seine Aufgabe', () => {
 
   // Der Titel ist Nutzereingabe und steht in einem Attribut.
   const boese = { ...AUFGABE(5, 'open'), title: 'a"><img src=x onerror=1>' };
-  assert.doesNotMatch(tasks.renderKanbanCard(boese), /<img/, 'der Titel bricht aus dem Attribut aus');
-  assert.ok(name(boese).includes('&quot;'), 'der Name traegt den Titel maskiert');
+  // Gemessen am gezeichneten Baum: ein Attributwert darf `<img` als Text
+  // tragen (der Serialisierer maskiert dort nur `"` und `&`), ein Element
+  // ausserhalb der Werte darf es nicht geben.
+  const ohneWerte = markupOf(tasks.renderKanbanCard(boese)).replace(/="[^"]*"/g, '=""');
+  assert.doesNotMatch(ohneWerte, /<img/, 'der Titel bricht aus dem Attribut aus');
+  // Der Loader-Stub von t() haengt die Parameter als JSON an.
+  assert.equal(name(boese), `tasks.kanbanMoveToInProgressNamed${JSON.stringify({ title: boese.title })}`,
+    'der Name traegt den Titel als Wert, ganz');
 });
 
 /**
@@ -303,7 +313,7 @@ test('R22: eine Spalte zeigt hoechstens KANBAN_COL_CAP Karten, darunter "N weite
   for (const col of cols) grouped[col.status] = [];
   for (let i = 1; i <= cap + 12; i++) grouped.open.push(AUFGABE(i, 'open'));
   grouped.done.push(AUFGABE(900, 'done'));
-  const html = tasks.kanbanBoardHtml(cols, grouped);
+  const html = markupOf(tasks.kanbanBoardHtml(cols, grouped));
   const offen = html.match(/data-status="open"[\s\S]*?(?=<div class="kanban-col[ "])/)[0];
   assert.equal((offen.match(/class="kanban-card /g) ?? []).length, cap, 'mehr Karten als der Deckel');
   assert.match(offen, /<span class="kanban-col__count">62<\/span>/, 'der Spaltenkopf zaehlt alle Karten');
@@ -312,7 +322,7 @@ test('R22: eine Spalte zeigt hoechstens KANBAN_COL_CAP Karten, darunter "N weite
   assert.match(offen, /<button type="button" class="kanban-col__more" data-kanban-more="open">/, 'ohne Knopf bleibt der Rest unerreichbar');
   assert.doesNotMatch(html.replace(offen, ''), /kanban-col__more/, 'eine Spalte unter dem Deckel traegt keinen Knopf');
   tasks.showWholeKanbanCol('open');
-  const ganz = tasks.kanbanBoardHtml(cols, grouped);
+  const ganz = markupOf(tasks.kanbanBoardHtml(cols, grouped));
   assert.equal((ganz.match(/class="kanban-card /g) ?? []).length, cap + 13, 'nach dem Tipp steht die ganze Spalte');
   assert.doesNotMatch(ganz, /kanban-col__more/);
 });
@@ -335,12 +345,12 @@ test('R24: die leere Ablage ist nur ihr Kopf breit, die gefuellte eine volle Spa
   const grouped = {};
   for (const col of cols) grouped[col.status] = [];
   grouped.open.push(AUFGABE(1, 'open'));
-  const leer = tasks.kanbanBoardHtml(cols, grouped);
+  const leer = markupOf(tasks.kanbanBoardHtml(cols, grouped));
   assert.match(leer, /class="kanban-col kanban-col--vacant" data-status="archived"/, 'die leere Ablage traegt ihre Marke');
   assert.match(leer, /data-drop-zone="archived"/, 'und bleibt Ablageziel');
   assert.equal((leer.match(/kanban-col--vacant/g) ?? []).length, 1, 'nur die Ablage, keine leere Arbeitsspalte');
   grouped.archived.push({ ...AUFGABE(2, 'done'), archived_at: '2026-10-01T10:00:00Z' });
-  assert.doesNotMatch(tasks.kanbanBoardHtml(cols, grouped), /kanban-col--vacant/, 'mit Karte ist sie eine volle Spalte');
+  assert.doesNotMatch(markupOf(tasks.kanbanBoardHtml(cols, grouped)), /kanban-col--vacant/, 'mit Karte ist sie eine volle Spalte');
   const regel = [...eachRule(tasksCss)].find((r) => r.selector.trim() === '.kanban-board:has(> .kanban-col--vacant)');
   assert.ok(regel, 'Rasterregel fuer die leere Ablage fehlt');
   assert.ok(regel.at.some((a) => /min-width:\s*1024px/.test(a)), 'nur dort, wo alle Spalten nebeneinander stehen');
@@ -351,12 +361,12 @@ test('R24: die leere Ablage ist nur ihr Kopf breit, die gefuellte eine volle Spa
 // R24 (Critique G2-Aufgaben-P3-4): der Weiterschalt-Knopf war ein 24px-Kreis
 // mit wechselndem Zeichen; das Verb stand nur im Tooltip. Jetzt steht es da.
 test('R24: der Weiterschalt-Knopf traegt sein Verb sichtbar, der Name nennt weiter die Aufgabe', () => {
-  const verb = (task) => /<span class="kanban-card__status-verb">([^<]*)<\/span>/.exec(tasks.renderKanbanCard(task))?.[1];
+  const verb = (task) => /<span class="kanban-card__status-verb">([^<]*)<\/span>/.exec(markupOf(tasks.renderKanbanCard(task)))?.[1];
   assert.equal(verb(AUFGABE(1, 'open')), 'tasks.detailStart');
   assert.equal(verb(AUFGABE(1, 'in_progress')), 'tasks.detailFinish');
   assert.equal(verb(AUFGABE(1, 'done')), 'tasks.detailReopen');
   assert.equal(verb({ ...AUFGABE(1, 'done'), archived_at: '2026-10-01T10:00:00Z' }), 'tasks.kanbanRestore');
-  assert.match(tasks.renderKanbanCard(AUFGABE(1, 'open')), /aria-label="[^"]*kanbanMoveToInProgressNamed/,
+  assert.match(markupOf(tasks.renderKanbanCard(AUFGABE(1, 'open'))), /aria-label="[^"]*kanbanMoveToInProgressNamed/,
     'der Name nennt weiter Handlung UND Aufgabe (#1607)');
   // Mobil ist die Karte eine Zeile: dort bleibt der Kreis, das Verb geht.
   const mobil = [...eachRule(tasksCss)].find((r) => r.selector.trim() === '.kanban-card__status-verb'
