@@ -19,7 +19,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf, litDocument, nodesMarkup } from './lit-markup.js';
-import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -360,10 +359,4 @@ test('der Knopf "Automatisch sortieren" steht nur in einer Gruppe mit Handordnun
   assert.ok(!render([task({ id: 1, sort_order: 1 })], 'due').includes('data-group-reset'), 'nach Faelligkeit nie');
   assert.ok(!render([task({ id: 1, sort_order: 1 })], 'category', { bulkSelectMode: true }).includes('data-group-reset'),
     'im Auswahlmodus nie');
-});
-
-test('Quelltext: der Griff ist vom Long-Press der Personenauswahl ausgenommen', () => {
-  const src = tasksSource();
-  assert.match(src, /e\.target\.closest\?\.\('\.list-row__drag'\)\) return;\s*\n\s*const card = e\.target\.closest\?\.\('\.task-card'\)/,
-    'pointerdown am Griff startet keinen Long-Press');
 });

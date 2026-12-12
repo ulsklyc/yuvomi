@@ -1,0 +1,582 @@
+/**
+ * Tests: die Aufgaben-Seite als Programm - Haken, Wisch und Griff an der
+ *        gezeichneten Liste.
+ * Module: public/pages/tasks/ (render() und seine Teile)
+ *
+ * Die Faelle zeichnen die echte Seite (test/tasks-harness.js) und messen, was
+ * ein Tipp, ein Wisch oder ein Druck dort tut. Bis Aufgaben PR 3 hielten
+ * test-tasks-errors.js, test-task-series-feedback.js und
+ * test-tasks-reorder-ui.js dieselben Zusagen als Schreibweise des Quelltexts
+ * (tasksSource()).
+ *
+ * Ausfuehren: npm run test:tasks-page
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { withTasks, taskRow, settle, rowsDrawn } from './tasks-harness.js';
+import * as litMarkup from './lit-markup.js';
+import { pushOverlay, dropOverlay, whenHistorySettled } from '../public/utils/overlay-history.js';
+import { sheet, DESKTOP } from './css-cascade.js';
+
+/** @typedef {import('./fake-dom.js').FakeElement} FakeEl */
+
+/**
+ * Das erste Element, das `selector` in `root` trifft - Pflicht.
+ * @param {{ querySelector(sel: string): any }} root @param {string} selector
+ */
+function one(root, selector) {
+  const el = root.querySelector(selector);
+  assert.ok(el, `nichts gefunden: ${selector}`);
+  return el;
+}
+
+/** Ein Versprechen, das der Fall selbst einloest oder verwirft. */
+function deferred() {
+  /** @type {(value: unknown) => void} */
+  let resolve = () => {};
+  /** @type {(err: unknown) => void} */
+  let reject = () => {};
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+/**
+ * Wartet, bis `cond()` gilt (hoechstens 2 s) - statt fester Takte: die Seite
+ * wartet selbst auf Timer (whenHistorySettled, Haltezeiten).
+ * @param {() => boolean} cond
+ */
+async function until(cond) {
+  const end = Date.now() + 2000;
+  while (!cond() && Date.now() < end) await new Promise((resolve) => { setTimeout(resolve, 10); });
+}
+
+/** Ein Fehler, wie api.js ihn wirft. @param {number} status @param {string} [reason] */
+const failure = (status, reason) => Object.assign(new Error('x'), { status, data: { reason } });
+
+/**
+ * Die beiden Wege zum Statuswechsel an derselben Zeile: der Haken (Klick auf
+ * den Statusknopf) und der Wisch nach vorn (die Seite, die wireSwipeGestures
+ * verdrahtet).
+ * @type {Record<string, (page: Awaited<ReturnType<typeof import('./tasks-harness.js').renderTasks>>) => Promise<void>>}
+ */
+const WAYS = {
+  async Haken(page) {
+    one(page.container, '.task-card [data-action="toggle-status"]').click();
+  },
+  async Wisch(page) {
+    const options = /** @type {any} */ (page.tasks.wireSwipeGestures(/** @type {any} */ (page.container)));
+    const row = one(page.container, '[data-swipe-id="7"]');
+    void options.leading.run(row);
+  },
+};
+
+for (const [way, act] of Object.entries(WAYS)) {
+  test(`${way}: ein zurueckgerollter Statuswechsel sagt den Satz der App mit dem Namen der Aufgabe`, async () => {
+    await withTasks({ write: () => { throw failure(500); } }, async (page) => {
+      await act(page);
+      await settle(40);
+      assert.ok(page.asked.includes('PATCH /tasks/7/status'), 'der Wechsel ging an den Server');
+      const danger = page.toasts.filter((x) => x[1] === 'danger').map((x) => x[0]);
+      assert.deepEqual(danger, ['common.errorCheckRolledBack{"name":"Muell rausbringen"}'],
+        'der Satz aus toggleFailedSentence, nicht err.message');
+    });
+  });
+
+  test(`${way}: die Quittung steht vor der Antwort und bekommt die laufende Anfrage`, async () => {
+    const answer = deferred();
+    await withTasks({ write: () => answer.promise }, async (page) => {
+      await act(page);
+      await settle(4);
+      const quittung = page.toasts.find((x) => x[1] === 'default');
+      assert.ok(quittung, 'die Quittung steht, bevor der Server antwortet');
+      assert.match(String(quittung[0]), /^tasks\.checkedDone/, 'der Satz des Abhakens');
+      assert.equal(typeof quittung[3], 'function', 'mit Rueckgaengig');
+      // Rueckgaengig wartet auf DIESELBE Anfrage: vor der Antwort geht nichts raus.
+      const undo = /** @type {() => Promise<void>} */ (quittung[3]);
+      const undone = undo();
+      await settle(4);
+      assert.equal(page.asked.filter((x) => x === 'PATCH /tasks/7/status').length, 1, 'vor der Antwort kein zweiter Wechsel');
+      answer.resolve({ data: taskRow({ status: 'done' }) });
+      await undone;
+      await settle(20);
+      assert.equal(page.asked.filter((x) => x === 'PATCH /tasks/7/status').length, 2, 'nach der Antwort nimmt Rueckgaengig zurueck');
+    });
+  });
+}
+
+/**
+ * Haelt die Zeile `card` an `target` so lange, wie der Long-Press braucht,
+ * und laesst los. Gibt zurueck, ob die Personenauswahl aufging.
+ * @param {FakeEl} card @param {FakeEl} target
+ */
+async function holdAndRelease(card, target) {
+  const panel = one(card, '.popover-menu[id^="task-doer-"]');
+  let shown = 0;
+  Object.assign(panel, { showPopover: () => { shown += 1; }, matches: () => false });
+  const at = { pointerType: 'touch', button: 0, clientX: 20, clientY: 20 };
+  target.dispatchEvent(/** @type {any} */ ({ type: 'pointerdown', ...at }));
+  await new Promise((resolve) => { setTimeout(resolve, 560); });
+  target.dispatchEvent(/** @type {any} */ ({ type: 'pointerup', ...at }));
+  await new Promise((resolve) => { setTimeout(resolve, 10); });
+  return shown > 0;
+}
+
+test('Griff: ein Halten am Griff der Handordnung oeffnet keine Personenauswahl, an der Zeile schon', async () => {
+  const users = [{ id: 1, display_name: 'Linda' }, { id: 2, display_name: 'Tom' }];
+  await withTasks({ users, tasks: [taskRow({ sort_order: 1 })] }, async (page) => {
+    const card = one(page.container, '.task-card');
+    const grip = one(page.container, '.list-row__drag');
+    assert.equal(await holdAndRelease(card, one(card, '.task-card__title, .task-title, [data-action="open-task"]')), true,
+      'an der Zeile oeffnet das Halten die Personenauswahl - sonst maesse der Griff nichts');
+    assert.equal(await holdAndRelease(card, grip), false, 'am Griff beginnt das Umsortieren, kein Long-Press');
+  });
+});
+
+test('Sammelaktionen: nur im Auswahlmodus und mit Schreibrecht, ueber den Baustein Liste + Detail (D5, R19)', async () => {
+  for (const access of /** @type {const} */ (['write', 'read'])) {
+    await withTasks({ access, tasks: [taskRow(), taskRow({ id: 8, title: 'Fenster' })] }, async (page) => {
+      assert.equal(page.container.querySelector('#bulk-actions-bar'), null, 'keine eigene Sammelaktionsleiste ueber der Liste');
+      /** @type {unknown[]} */
+      const specs = [];
+      page.tasks.useTaskMd(/** @type {any} */ ({ setBulk: (/** @type {unknown} */ spec) => { specs.push(spec); }, isSplit: () => true, select() {}, destroy() {} }));
+      try {
+        page.state.bulkSelectMode = false;
+        page.tasks.updateBulkActionsBar(/** @type {any} */ (page.container));
+        assert.equal(specs.at(-1), null, `${access}: ausserhalb des Auswahlmodus steht keine Auswahl`);
+        page.state.bulkSelectMode = true;
+        page.state.selectedTaskIds.clear();
+        page.tasks.updateBulkActionsBar(/** @type {any} */ (page.container));
+        if (access === 'read') {
+          assert.equal(specs.at(-1), null, 'Nur-lesen: auch im Auswahlmodus keine Auswahl');
+          return;
+        }
+        const leer = /** @type {any} */ (specs.at(-1));
+        assert.equal(leer.label, 'tasks.bulkSelectedCount{"count":0}');
+        assert.deepEqual(leer.actions.map((/** @type {any} */ a) => a.label), ['tasks.bulkFinish'], 'ohne Auswahl nur Beenden');
+        page.state.selectedTaskIds.add(7);
+        page.tasks.updateBulkActionsBar(/** @type {any} */ (page.container));
+        const eine = /** @type {any} */ (specs.at(-1));
+        assert.equal(eine.label, 'tasks.bulkSelectedCount{"count":1}');
+        assert.deepEqual(eine.actions.map((/** @type {any} */ a) => a.label),
+          ['tasks.bulkMarkDone', 'tasks.bulkArchive', 'tasks.bulkDelete', 'tasks.bulkFinish'], 'mit Auswahl die Aktionen am Gegenstand');
+      } finally {
+        page.state.bulkSelectMode = false;
+        page.state.selectedTaskIds.clear();
+        page.tasks.useTaskMd(null);
+      }
+    });
+  }
+});
+
+test('Filter-Achsen halten Listen: Anfang, Abfrage je Wert, Zuruecksetzen (#671, R16)', async () => {
+  await withTasks({}, async (page) => {
+    const standard = { status: ['open'], priority: [], assigned_to: [], category: [], tags: [], creator: null };
+    assert.deepEqual(page.state.filters, standard, 'die Seite beginnt mit dem Standard: je Achse eine Liste');
+    assert.ok(page.asked.includes('/tasks?status=open'), 'und fragt mit genau diesem Standard');
+    Object.assign(page.state.filters, { status: ['open', 'in_progress'], priority: ['high', 'urgent'], assigned_to: [1, 2], category: ['household', 'garden'] });
+    const query = new URLSearchParams(page.tasks.taskQuery().slice(1));
+    for (const [axis, values] of [['status', ['open', 'in_progress']], ['priority', ['high', 'urgent']], ['assigned_to', ['1', '2']], ['category', ['household', 'garden']]]) {
+      assert.deepEqual(query.getAll(/** @type {string} */ (axis)), values, `${axis}: jeder Wert als eigener Parameter`);
+    }
+    await page.tasks.resetTaskFilters(/** @type {any} */ (page.container));
+    assert.deepEqual(page.state.filters, standard, '"Alle Filter loeschen" hinterlaesst Listen, keine leeren Strings');
+  });
+});
+
+/**
+ * Tippt eine Zeilenaktion der Karte 7 an, wie ihr Menue sie anbietet (das
+ * Menue legt seine Eintraege erst beim Oeffnen ins Dokument), und gibt die
+ * Leseansicht zurueck, die daraufhin aufgeht, samt ihren Knoten im Dokument.
+ * @param {Awaited<ReturnType<typeof import('./tasks-harness.js').renderTasks>>} page
+ * @param {string} action
+ */
+async function openFromRow(page, action) {
+  /** @type {any[]} */
+  const views = [];
+  let prompted = 0;
+  const g = /** @type {any} */ (globalThis);
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  g.__promptModal = () => { prompted += 1; return null; };
+  try {
+    one(page.container, '.task-card').insertAdjacentHTML('beforeend', `<button type="button" data-action="${action}" data-parent="7" data-id="7"></button>`);
+    one(page.container, `.task-card [data-action="${action}"]`).click();
+    await page.quiet();
+  } finally {
+    delete g.__openDetailView;
+    delete g.__promptModal;
+  }
+  assert.equal(views.length, 1, 'die Leseansicht geht auf');
+  const host = page.doc.createElement('div');
+  page.doc.body.appendChild(host);
+  for (const section of views[0].sections) if (section?.node?.tagName) host.appendChild(section.node);
+  await new Promise((resolve) => { setTimeout(resolve, 120); });
+  return { host, prompted };
+}
+
+test('Teilaufgabe aus der Liste: kein Dialog, die Leseansicht oeffnet mit offener Eingabezeile (A3 P1-1)', async () => {
+  await withTasks({ width: 500, answers: { '/tasks/7': { data: taskRow() } } }, async (page) => {
+    const { host, prompted } = await openFromRow(page, 'add-subtask');
+    assert.equal(prompted, 0, 'kein promptModal nach dem Titel');
+    const form = one(host, 'form.detail-subtask-compose');
+    assert.equal(form.hasAttribute('hidden'), false, 'die Eingabezeile steht offen');
+    assert.equal(one(host, '.detail-subtask--add').hasAttribute('hidden'), true, 'und ersetzt den Knopf');
+  });
+  // Gegenprobe: dieselbe Ansicht aus "Ansehen" haelt die Zeile zu.
+  await withTasks({ width: 500, answers: { '/tasks/7': { data: taskRow() } } }, async (page) => {
+    const { host } = await openFromRow(page, 'open-task');
+    assert.equal(one(host, 'form.detail-subtask-compose').hasAttribute('hidden'), true, 'ohne den Weg ueber die Zeile bleibt sie zu');
+  });
+});
+
+/**
+ * Zeichnet das Aufgabenformular (neu oder `task`) als Dialog ins Dokument und
+ * gibt das Formular zurueck, mit den Feldern unter ihrem Namen wie im Browser.
+ * @param {Awaited<ReturnType<typeof import('./tasks-harness.js').renderTasks>>} page
+ * @param {Record<string, string>} values
+ * @param {Record<string, unknown> | null} [task]
+ */
+function drawTaskForm(page, values, task = null) {
+  const { markupOf } = /** @type {typeof import('./lit-markup.js')} */ (litMarkup);
+  page.doc.body.insertAdjacentHTML('beforeend', `<div class="modal-overlay"><div class="modal-panel">${markupOf(page.tasks.renderModalContent(/** @type {any} */ ({ task, users: [], reminder: null })))}</div></div>`);
+  const form = one(page.doc, '#task-form');
+  for (const field of form.querySelectorAll('[name]')) {
+    const name = String(field.getAttribute('name'));
+    const value = name in values ? values[name] : (/** @type {any} */ (field).value ?? field.getAttribute('value') ?? '');
+    Object.assign(field, { value, focus() {} });
+    /** @type {any} */ (form)[name] = field;
+  }
+  return form;
+}
+
+/** Die Wiederholung eines Formulars ohne Serie, wie renderRRuleFields sie liest. */
+const RRULE_NONE = { is_recurring: 0, recurrence_rule: null, valid_until: true };
+
+test('Anlegen: die neue Zeile zieht erst ein, wenn der Dialog zu ist und die Liste neu steht (R17, R18)', async () => {
+  const created = taskRow({ id: 9, title: 'Fenster putzen' });
+  let list = [taskRow()];
+  await withTasks({
+    answers: { '/tasks': () => ({ data: structuredClone(list) }) },
+    write: (method, path) => (method === 'POST' && path === '/tasks' ? { data: created } : { data: {} }),
+  }, async (page) => {
+    /** @type {string[]} */
+    const order = [];
+    const closed = deferred();
+    const g = /** @type {any} */ (globalThis);
+    g.__whenModalClosed = () => closed.promise;
+    g.__rruleValues = RRULE_NONE;
+    g.__expandIn = (/** @type {FakeEl} */ el) => { order.push(`expand:${el.dataset.swipeId ?? el.getAttribute('data-swipe-id')}`); };
+    try {
+      const form = drawTaskForm(page, { title: 'Fenster putzen' });
+      await page.tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: form }), {
+        container: /** @type {any} */ (page.container),
+        onChanged: async () => {
+          order.push('changed');
+          list = [taskRow(), created];
+          page.state.tasks = structuredClone(list);
+          page.tasks.renderTaskList(/** @type {any} */ (page.container));
+          await rowsDrawn(page.container);
+        },
+      });
+      // So lange warten, wie der Einzug ohne den Dialog braeuchte: bis die
+      // History steht (overlay-history, bis zu 1s nach einem eigenen Schritt).
+      await whenHistorySettled();
+      await settle(20);
+      assert.ok(page.asked.includes('POST /tasks'), 'angelegt - sonst maesse der Rest nichts');
+      assert.deepEqual(order, ['changed'], 'solange der Dialog offen ist, zieht nichts ein');
+      closed.resolve(undefined);
+      await until(() => order.length > 1);
+      assert.deepEqual(order, ['changed', 'expand:9'], 'nach dem Schliessen zieht die neue Zeile ein, nach dem Neuzeichnen');
+    } finally {
+      delete g.__whenModalClosed;
+      delete g.__expandIn;
+      delete g.__rruleValues;
+    }
+  });
+});
+
+test('Bearbeiten: keine Ankunft, auch nach dem Schliessen (R17)', async () => {
+  await withTasks({ write: () => ({ data: taskRow() }) }, async (page) => {
+    /** @type {string[]} */
+    const order = [];
+    const g = /** @type {any} */ (globalThis);
+    g.__expandIn = () => { order.push('expand'); };
+    g.__rruleValues = RRULE_NONE;
+    try {
+      const form = drawTaskForm(page, { title: 'Muell raus' }, taskRow({ tags: [], documents: [], assigned_users: [] }));
+      await page.tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: form }), {
+        container: /** @type {any} */ (page.container), onChanged: async () => { order.push('changed'); },
+      });
+      await settle(40);
+      assert.ok(page.asked.includes('PUT /tasks/7'), 'gespeichert - sonst maesse der Rest nichts');
+      assert.deepEqual(order, ['changed'], 'eine bearbeitete Aufgabe zieht nicht neu ein');
+    } finally {
+      delete g.__expandIn;
+      delete g.__rruleValues;
+    }
+  });
+});
+
+test('R20: die Liste ersetzt ihre Zeichen in Sicht-Reihenfolge, nicht alle auf einmal', async () => {
+  /** @type {Array<[FakeEl, any]>} */
+  const drawn = [];
+  /** @type {unknown[]} */
+  const created = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__iconStub = (/** @type {FakeEl} */ el, /** @type {any} */ opts) => { drawn.push([el, opts]); };
+  try {
+    await withTasks({ yuvomi: {}, globals: {} }, async (page) => {
+      g.window.lucide = { createIcons: (/** @type {any} */ o) => { created.push(o?.el); } };
+      drawn.length = 0;
+      page.tasks.renderTaskList(/** @type {any} */ (page.container));
+      await rowsDrawn(page.container);
+      const listEl = one(page.container, '#task-list');
+      assert.ok(drawn.some(([el, opts]) => el === listEl && opts?.rowSelector === '.swipe-row'), 'die Liste zeichnet ueber drawIconsInSightOrder, Zeile fuer Zeile');
+      assert.ok(!created.includes(listEl), 'kein lucide.createIcons ueber die ganze Liste');
+    });
+  } finally {
+    delete g.__iconStub;
+  }
+});
+
+test('R20: ab der zweiten Gruppe rechnet eine Gruppe erst in Sicht, mit gemerkter Hoehe', async () => {
+  const css = sheet('tasks.css');
+  await withTasks({ tasks: [taskRow(), taskRow({ id: 8, category: 'garden' })] }, async (page) => {
+    const [first, second] = page.container.querySelectorAll('.task-group');
+    assert.ok(first && second, 'zwei Gruppen gezeichnet');
+    assert.notEqual(css.value(first, 'content-visibility', { env: DESKTOP }), 'auto', 'die erste Gruppe rechnet sofort');
+    assert.equal(css.value(second, 'content-visibility', { env: DESKTOP }), 'auto', 'die zweite erst in Sicht');
+    assert.match(css.value(second, 'contain-intrinsic-size', { env: DESKTOP }) ?? '', /^auto none auto \d+px$/, 'mit gemerkter Hoehe');
+    assert.notEqual(css.value(second, 'content-visibility', { env: { ...DESKTOP, supports: false } }), 'auto', 'nur unter @supports');
+  });
+});
+
+test('R24: Verlauf und Filterblatt fuehren die EINE Personenzeile (personChipsHtml), keinen Umschalter-Dialekt', async () => {
+  const { parseHtml, select } = await import('./fake-dom.js');
+  const users = [{ id: 1, display_name: 'Linda Johnson' }, { id: 2, display_name: 'Tom Johnson' }];
+  await withTasks({ users, local: [['yuvomi-tasks-view', 'history']], answers: { '/tasks/completions': { data: [], has_more: false, next_cursor: null } } }, async (page) => {
+    await page.quiet();
+    assert.equal(page.state.viewMode, 'history', 'der Verlauf steht - sonst maesse der Rest nichts');
+    const row = one(page.container, '[data-person-chips="history-user"]');
+    assert.ok(row.classList.contains('page-chip-row') && row.classList.contains('history-people'), 'die Personenzeile des Verlaufs');
+    assert.deepEqual(row.querySelectorAll('button[data-value]').map((/** @type {any} */ b) => b.getAttribute('data-value')), ['', '1', '2'], '"Alle" vorn, dann die Personen');
+    assert.equal(page.container.querySelectorAll('.group-toggle.history-people, .history-people__mark, [data-history-user]').length, 0, 'kein Umschalter-Dialekt');
+    const person = page.tasks.filterSheetGroups().find((/** @type {any} */ g) => g.heading === 'tasks.filterGroupPerson');
+    assert.ok(person, 'das Filterblatt hat die Gruppe Person');
+    assert.equal(select(parseHtml(String(person.html)), '[data-person-chips="assigned_to"] button[data-value="2"]').length, 1, 'mit derselben Personenzeile');
+  });
+});
+
+for (const [way, act] of Object.entries(WAYS)) {
+  test(`${way}: eine Elternaufgabe mit offenen Teilaufgaben quittiert mit Titel und "Alle abhaken" (R23 D6, N1)`, async () => {
+    const parent = taskRow({ subtasks: [{ id: 71, title: 'Tonne', status: 'open' }, { id: 72, title: 'Sack', status: 'done' }] });
+    let calls = 0;
+    const answer = deferred();
+    await withTasks({
+      // Nach dem Haken blendet der Filter die erledigte Aufgabe aus: die
+      // Quittung muss den Titel trotzdem nennen (Stand von vor dem Wechsel).
+      answers: { '/tasks': () => ({ data: calls++ === 0 ? [structuredClone(parent)] : [] }) },
+      write: (method, path) => (path === '/tasks/7/status' ? answer.promise : { data: {} }),
+    }, async (page) => {
+      await act(page);
+      await settle(4);
+      const [message, kind, , action] = /** @type {any[]} */ (page.toasts.find((x) => x[1] === 'default') ?? []);
+      assert.equal(message, 'tasks.doneSubtasksOpen{"title":"Muell rausbringen","count":1}', 'nennt Titel und die EINE offene Teilaufgabe');
+      assert.equal(kind, 'default');
+      assert.equal(action?.label, 'tasks.checkAllSubtasks', 'und bietet "Alle abhaken" an');
+      answer.resolve({ data: taskRow({ status: 'done' }) });
+      await page.quiet();
+      assert.equal(page.state.tasks.length, 0, 'die Liste ist ohne die Aufgabe neu geladen');
+      await action.onClick();
+      await page.quiet();
+      assert.ok(page.asked.includes('PATCH /tasks/71/status'), 'Alle abhaken hakt die offene Teilaufgabe ab');
+      assert.ok(!page.asked.includes('PATCH /tasks/72/status'), 'die erledigte nicht noch einmal');
+      assert.ok(page.toasts.some((x) => x[0] === 'tasks.subtasksAllDone{"title":"Muell rausbringen"}'), 'und sagt es mit dem Titel');
+    });
+  });
+}
+
+// ── Liste + Detail am Seiten-Signal ─────────────────────────────────────────
+
+test('Ladefehler: Wiederholen baut mit dem Seiten-Signal neu auf - nach dem Verlassen nichts mehr', async (t) => {
+  // Die Seite meldet den Ladefehler in der Konsole - hier gewollt, also leise.
+  t.mock.method(console, 'error', () => {});
+  for (const leave of [false, true]) {
+    const page = new AbortController();
+    let fail = true;
+    await withTasks({
+      signal: page.signal,
+      answers: { '/tasks': () => { if (fail) throw Object.assign(new Error('x'), { status: 500 }); return { data: [taskRow()] }; } },
+    }, async (p) => {
+      const retry = one(p.container, '#task-list button');
+      fail = false;
+      if (leave) page.abort();
+      const before = p.asked.length;
+      retry.click();
+      await p.quiet();
+      const again = p.asked.slice(before).filter((x) => x.startsWith('/tasks?'));
+      if (leave) {
+        assert.deepEqual(again, [], 'die Seite ist verlassen: kein Neuaufbau, keine Anfrage');
+        assert.ok(p.container.querySelector('#task-list button'), 'und der Fehlerzustand bleibt, wie er war');
+      } else {
+        assert.equal(again.length, 1, 'Wiederholen laedt neu');
+        one(p.container, '[data-swipe-id="7"]');
+      }
+    });
+  }
+});
+
+test('?open= ausserhalb der Liste: das Blatt laedt erst und geht nach dem Verlassen nicht mehr auf', async () => {
+  for (const leave of [false, true]) {
+    const page = new AbortController();
+    const held = deferred();
+    /** @type {any[]} */
+    const views = [];
+    const g = /** @type {any} */ (globalThis);
+    g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+    try {
+      await withTasks({
+        // Unter der Schwelle steht keine Spalte (tasks.css). Die Stage liest
+        // `65rem` als 65px - die Spalte faellt deshalb hier wie im Browser weg.
+        width: 500, search: '?open=99', signal: page.signal,
+        computed: (/** @type {any} */ el) => (el.classList?.contains('split-view__detail') ? { display: 'none' } : {}),
+        answers: { '/tasks/99': () => held.promise },
+      }, async (p) => {
+        assert.ok(p.asked.includes('/tasks/99'), 'der Rueckfall laedt die Aufgabe ausserhalb der Liste');
+        if (leave) page.abort();
+        held.resolve({ data: taskRow({ id: 99, title: 'Archiviert' }) });
+        await p.quiet();
+        assert.equal(views.length, leave ? 0 : 1, leave ? 'verlassen: kein Blatt ueber der Zielseite' : 'auf der Seite: das Blatt geht auf');
+        assert.equal(globalThis.location.search, '?open=99', 'solange das Blatt offen ist, behaelt die Adresse den Link');
+        // Das Blatt schliesst (das letzte Overlay geht): `?open=` geht mit ihm,
+        // aber nur, solange die Seite steht (R22, D2).
+        dropOverlay(pushOverlay(() => {}));
+        await settle();
+        assert.equal(globalThis.location.search, leave ? '?open=99' : '',
+          leave ? 'verlassen: die Adresse der Zielseite bleibt unberuehrt' : 'zu: der Link geht mit dem Blatt');
+      });
+    } finally {
+      delete g.__openDetailView;
+    }
+  }
+});
+
+test('unter der Schwelle: ein zweiter Klick ueberholt das Blatt, das noch laedt', async () => {
+  // Der Baustein bricht das Signal des ersten Oeffnens ab, sobald ein zweites
+  // kommt; die Seite reicht es an das Laden des Blatts weiter.
+  const held = { '7': deferred(), '8': deferred() };
+  /** @type {any[]} */
+  const views = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o.title); };
+  try {
+    await withTasks({
+      width: 500,
+      computed: (/** @type {any} */ el) => (el.classList?.contains('split-view__detail') ? { display: 'none' } : {}),
+      tasks: [taskRow(), taskRow({ id: 8, title: 'Tisch decken' })],
+      answers: { '/tasks/7': () => held['7'].promise, '/tasks/8': () => held['8'].promise },
+    }, async (p) => {
+      for (const id of ['7', '8']) {
+        const card = one(p.container, `[data-swipe-id="${id}"] .task-card`);
+        card.insertAdjacentHTML('beforeend', `<button type="button" data-action="open-task" data-id="${id}"></button>`);
+        one(card, '[data-action="open-task"]').click();
+        await settle();
+      }
+      held['7'].resolve({ data: taskRow() });
+      held['8'].resolve({ data: taskRow({ id: 8, title: 'Tisch decken' }) });
+      await p.quiet();
+      assert.deepEqual(views, ['Tisch decken'], 'nur das zuletzt gewollte Blatt geht auf');
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+test('Spalte: scheitert nach dem Erledigen das Nachladen, zeichnet die Seite das Detail neu', async () => {
+  // Der Weg zurueck (task-detail ruft onStale): frisch vom Server oder der
+  // Fehlerzustand mit Erneut versuchen - nie die alten Knoepfe.
+  /** @type {any[]} */
+  const views = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  let listFails = false;
+  try {
+    await withTasks({
+      search: '?open=7',
+      answers: {
+        '/tasks': () => { if (listFails) throw Object.assign(new Error('offline'), { status: 0 }); return { data: [taskRow()] }; },
+        '/tasks/7': { data: taskRow() },
+      },
+    }, async (p) => {
+      await until(() => views.some((v) => v.pane));
+      const pane = views.filter((v) => v.pane).at(-1);
+      const before = p.asked.filter((x) => x === '/tasks/7').length;
+      listFails = true;
+      await pane.actions.find((/** @type {any} */ a) => a.id === 'task-detail-finish')
+        .onClick({ button: { id: 'task-detail-finish' }, close: async () => {} });
+      await p.quiet();
+      assert.ok(p.asked.includes('PATCH /tasks/7/status'), 'erledigt wurde');
+      assert.equal(p.asked.filter((x) => x === '/tasks/7').length, before + 1,
+        'die Spalte laedt die Aufgabe neu, statt den alten Stand stehen zu lassen');
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+test('Verlauf mit ?open=: die Zeile steht, bevor der Baustein einhaengt - kein Blatt ueber der Spalte', async () => {
+  // Im Verlauf kommen die Zeilen aus einer eigenen Anfrage. Haengte render()
+  // den Baustein vorher ein, fehlte die Zeile zu `?open=`, und der Rueckfall
+  // fuer „Aufgabe ohne Zeile" oeffnete ein Blatt.
+  /** @type {any[]} */
+  const views = [];
+  const g = /** @type {any} */ (globalThis);
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  try {
+    await withTasks({
+      search: '?open=7',
+      local: [['yuvomi-tasks-view', 'history']],
+      answers: {
+        '/tasks/completions': () => new Promise((resolve) => {
+          setTimeout(() => resolve({
+            data: [{ id: 1, task_id: 7, title: 'Tisch decken', completed_at: '2026-09-30T08:00:00Z', user_id: 2, person_name: 'Linda' }],
+            has_more: false, next_cursor: null,
+          }), 20);
+        }),
+        '/tasks/7': { data: taskRow({ title: 'Tisch decken', status: 'done' }) },
+      },
+    }, async (p) => {
+      await p.quiet();
+      assert.equal(p.state.viewMode, 'history', 'der Verlauf steht - sonst maesse der Rest nichts');
+      one(p.container, '[data-md-id="7"]');
+      assert.deepEqual(views.filter((v) => !v.pane).map((v) => v.title), [], 'kein Blatt: die Zeile war da');
+      assert.equal(views.filter((v) => v.pane).length, 1, 'die Zeile ist in der Spalte gewaehlt');
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+test('R24 S13: im Brett auf der Spaltenflaeche scrollt die Liste selbst', async () => {
+  // Das Brett behaelt die Hoehenkette der Spaltenform (Liste -> Kanban ohne
+  // Shift). Ohne die Regel waechst die Liste ueber die Kette hinaus. Zwei
+  // Aufbauten: css-cascade merkt sich den Wert je Element.
+  const css = sheet('tasks.css');
+  for (const split of [false, true]) {
+    await withTasks({ local: [['yuvomi-tasks-view', 'kanban']] }, async (p) => {
+      assert.equal(p.state.viewMode, 'kanban', 'das Brett steht - sonst maesse der Rest nichts');
+      const page = one(p.container, '.tasks-page');
+      const list = one(p.container, '.split-view__list');
+      assert.ok(!page.classList.contains('app-page--list-detail'), 'das Brett ist Flaeche, nicht Liste + Detail');
+      // Die Stage hat kein Layout: syncSplitHeight sieht keine Breite. Die
+      // Klasse steht deshalb hier von Hand - gemessen wird das Blatt.
+      page.classList.toggle('tasks-page--split', split);
+      if (!split) {
+        assert.notEqual(css.value(list, 'overflow-y', { env: DESKTOP }), 'auto', 'ohne Kette scrollt die Seite');
+        return;
+      }
+      for (const [prop, want] of [['flex', '1 1 auto'], ['min-height', '0'], ['overflow-y', 'auto']]) {
+        assert.equal(css.value(list, prop, { env: DESKTOP }), want, `${prop} in der Kette`);
+      }
+    });
+  }
+});
