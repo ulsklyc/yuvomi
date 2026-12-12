@@ -37,13 +37,9 @@ test('ux.js: offerUndo ist der eine Baustein der Quittung mit Rueckweg', () => {
 // offene Teilaufgaben samt "Alle abhaken"): die Seite laeuft seit Aufgaben PR 3
 // in test-tasks-page.js.
 
-test('Belohnungen: Freigeben/Ablehnen fragen nicht, Rueckgaengig schickt reopen', () => {
-  const fn = body(pageSource('rewards'), 'async function decideRedemption(');
-  // Vor der Anfrage: keine Rueckfrage. Der Dialog im Fehlerweg (vergriffen) bleibt.
-  assert.doesNotMatch(fn.slice(0, fn.indexOf('try {')), /confirmModal\(/, 'keine Rueckfrage vor einer Entscheidung');
-  assert.match(fn, /action: 'reopen'/);
-  assert.match(fn, /decisionSentence\(row, action\)/);
-});
+// Belohnungen (Freigeben/Ablehnen ohne Rueckfrage, Quittung mit Praemie und
+// Person, Rueckgaengig schickt reopen): die Seite laeuft seit Praemien PR 3 in
+// test-rewards-page.js.
 
 // Haushaltshilfe (Ein-/Auschecken, Erledigen, Besuch loeschen, Bezahlen): die
 // Seite laeuft seit Haushaltshilfe PR 3 in test-housekeeping-page.js, dort
