@@ -100,5 +100,8 @@ export const spec = {
       actions: ['.note-card[data-id="102"] .note-card__open'],
     },
     'admin-categories': { role: 'admin', actions: ['.popover-menu__item[data-action="manage-categories"]'] },
+    // Not drawn (the cap of 15 states): the delete confirmation from a card's menu (the
+    // shared confirm dialog) and the address `/notes?open=<id>`, which opens the same
+    // dialog as a click on the card (admin-edit).
   },
 };
