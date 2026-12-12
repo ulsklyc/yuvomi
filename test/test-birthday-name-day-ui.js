@@ -17,6 +17,7 @@ import { getSupportedLocales } from '../public/i18n.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { globalHiddenRule } from './css-rules.js';
 import { pageSource } from './page-files.js';
+import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.js';
 
 const birthdays = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
@@ -62,6 +63,15 @@ test('badge counts nearby birthdays and name days as separate occurrences', () =
     { days_until: 10, name_day_days_until: 3 },
     { days_until: 20, name_day_days_until: null },
   ]), 3);
+});
+
+test('badge cutoff: a birthday exactly BIRTHDAY_BADGE_DAYS away still counts, one day later not', () => {
+  // The nav badge (data.ts, updateBirthdayBadge) and the /dashboard start count share this rule.
+  assert.equal(birthdays.countBirthdaysSoon([{ days_until: BIRTHDAY_BADGE_DAYS, name_day_days_until: null }]), 1);
+  assert.equal(birthdays.countBirthdaysSoon([{ days_until: null, name_day_days_until: BIRTHDAY_BADGE_DAYS }]), 1);
+  assert.equal(birthdays.countBirthdaysSoon([
+    { days_until: BIRTHDAY_BADGE_DAYS + 1, name_day_days_until: BIRTHDAY_BADGE_DAYS + 1 },
+  ]), 0);
 });
 
 test('person list renders the name-day countdown, date and label after the birthday', () => {
