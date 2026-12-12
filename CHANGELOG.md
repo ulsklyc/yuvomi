@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Show creator in task list"; the task list then names the creator next to each title and in
   the task's details, and a filter narrows the list to one creator. The household's own tasks
   are unaffected when the setting is off, and a one-person household never shows it.
+- **A recurring budget series can now have an end date.** The recurring-entry dialog
+  has a new "End on (optional)" date field. Once the end date passes, the series stops
+  generating new occurrences; occurrences already booked before that date are kept.
+  The end date is also accepted by `PUT /api/v1/budget/{id}/series` and
+  `POST /api/v1/budget` for new recurring entries. An empty string clears the date.
+  (Refs #1742)
 
 ### Fixed
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
