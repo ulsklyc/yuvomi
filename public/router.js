@@ -148,10 +148,10 @@ const ROUTES = [
   { path: '/documents', page: '/pages/documents/index.ts', requiresAuth: true, module: 'documents', titleKey: 'nav.documents' },
   { path: '/housekeeping', page: '/pages/housekeeping/index.ts', requiresAuth: true, module: 'housekeeping', titleKey: 'nav.housekeeping' },
   { path: '/waste', page: '/pages/waste/index.ts', requiresAuth: true, module: 'waste', titleKey: 'nav.waste' },
-  { path: '/rewards',  page: '/pages/rewards.js',    requiresAuth: true, module: 'rewards',   titleKey: 'nav.rewards' },
+  { path: '/rewards',  page: '/pages/rewards/index.ts',   requiresAuth: true, module: 'rewards',   titleKey: 'nav.rewards' },
   // Der Verlauf der Belohnungen ist ein Ort (R24 S8-F1): eigene Adresse, dieselbe
   // Seite, dasselbe Modul - Zurueck, Neuladen und Link landen im Verlauf.
-  { path: '/rewards/history', page: '/pages/rewards.js', requiresAuth: true, module: 'rewards', titleKey: 'nav.rewards' },
+  { path: '/rewards/history', page: '/pages/rewards/index.ts', requiresAuth: true, module: 'rewards', titleKey: 'nav.rewards' },
 ];
 
 // Settings ist eine Sektion mit einer Wurzel und je einer exakten Route pro

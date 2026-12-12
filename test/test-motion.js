@@ -1685,7 +1685,7 @@ test('Listenbewegung: Module, die ihre Zeilen neu bauen, nutzen list-motion bzw.
   // Belohnungen: das Skelett steht nur beim ersten Aufbau, nicht bei jedem Wechsel.
   const rewards = pageSource('rewards');
   const fn = rewards.slice(rewards.indexOf('async function renderCurrentTab('), rewards.indexOf('async function renderCurrentTab(') + 900);
-  assert.match(fn, /if \(first\) \{\s*el\.replaceChildren\(\);\s*el\.insertAdjacentHTML\('beforeend', renderSkeletonList/, 'Skelett nur unter `first`');
+  assert.match(fn, /if \(first\) \{\s*draw\(el, html`\$\{foreign\(renderSkeletonList/, 'Skelett nur unter `first`');
 });
 
 /* R21 (Critique 2026-10-21, D3): der Zaehler einer Gruppe zog erst nach dem

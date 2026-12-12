@@ -21138,7 +21138,7 @@ test('Familie: Mitglied und Einladung oeffnen einen Dialog, der Knopf bleibt Fok
  * 2026-09-26). Jede Glyphe der Karte hat deshalb eine Groesse, die das SVG
  * erreicht, und schrumpft nicht. */
 test('Praemienkarte: jede Glyphe ist bemessen und schrumpft nicht', () => {
-  const src = read('../public/pages/rewards.js');
+  const src = pageSource('rewards');
   const card = src.slice(src.indexOf('function renderRewardCard('), src.indexOf('function renderCatalog('));
   assert.ok(card.length > 100, 'renderRewardCard nicht gefunden');
   const rules = [...eachRule(read('../public/styles/rewards.css'))];
@@ -21253,12 +21253,12 @@ test('R16: der Abschnittstitel als Weg ist ein Baustein, kein Nachbau je Modul',
     const nachbau = rulesOf(read(`../public/styles/${file}`)).filter((rule) => selectorsOf(rule).some((sel) => sel.startsWith(cls)));
     assert.deepStrictEqual(nachbau.map((rule) => rule.selector.trim()), [], `${file} traegt keine eigene Fassung mehr`);
   }
-  assert.match(read('../public/pages/rewards.js'), /class="section-title-link rw-section__more"/);
+  assert.match(pageSource('rewards'), /class="section-title-link rw-section__more"/);
   assert.match(read('../public/pages/calendar.js'), /class="section-title-link day-rail__more"/);
 });
 
 test('R16: die Buchungszeile der Belohnungen ist eine `.list-row` im `.row-carrier`', () => {
-  const page = read('../public/pages/rewards.js');
+  const page = pageSource('rewards');
   assert.doesNotMatch(page, /<li class="rw-ledger-row/, 'keine Zeile ohne `.list-row`');
   assert.match(page, /<li class="list-row rw-ledger-row">[\s\S]*?class="list-row__main"[\s\S]*?class="list-row__name rw-ledger-row__reason"/);
   assert.match(page, /<ul class="rw-ledger row-carrier">/);
@@ -21748,7 +21748,11 @@ const ALIAS_PENDING = new Set([
   '../public/pages/tasks/dialogs/task-form.ts', '../public/pages/documents/dialogs/document-fields.ts',
   '../public/pages/documents/dialogs/document.ts', '../public/pages/documents/dialogs/folder-upload.ts',
   '../public/pages/documents/dialogs/folder.ts',
-  '../public/pages/rewards.js', '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
+  '../public/pages/rewards/dialogs/bonus.ts', '../public/pages/rewards/dialogs/redeem.ts',
+  '../public/pages/rewards/dialogs/reward.ts', '../public/pages/rewards/money/account.ts',
+  '../public/pages/rewards/money/book.ts', '../public/pages/rewards/money/format.ts',
+  '../public/pages/rewards/money/plan.ts', '../public/pages/rewards/money/request.ts',
+  '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
   '../public/pages/join.js', '../public/pages/login.js', '../public/pages/reset-password.js',
   '../public/pages/forgot-password.js', '../public/components/user-multi-select.js',
   '../public/components/tag-manager.js',
@@ -23156,7 +23160,7 @@ test('R20: sichtbare Etiketten stehen im Namen, und es gibt genau einen Hauptber
   assert.match(sync, /avatar\.dataset\.initials = initials\(displayName\)/, 'Initialen des Kontoknopfs als Zeichnung');
   assert.doesNotMatch(sync, /avatar\.textContent = initials/, 'kein Textknoten „LI" im Etikett');
   assert.match(read('../public/styles/layout.css'), /\.nav-sidebar__avatar\[data-initials\]::before \{\s*content: attr\(data-initials\);/);
-  const rewards = read('../public/pages/rewards.js');
+  const rewards = pageSource('rewards');
   assert.match(rewards, /class="rw-avatar rw-avatar--initials" aria-hidden="true" data-initials=/);
   assert.match(read('../public/styles/rewards.css'), /\.rw-avatar--initials::before \{ content: attr\(data-initials\); \}/);
 

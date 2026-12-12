@@ -20,12 +20,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 /** Die Klassenlisten aller Elemente in rewards.js, die das Panel tragen. */
 function panelClassLists() {
-  const js = read('public/pages/rewards.js');
+  const js = pageSource('rewards');
   return [...js.matchAll(/class="([^"$]*\brw-pending-panel\b[^"$]*)"/g)]
     .map((m) => m[1].trim().split(/\s+/));
 }
@@ -74,8 +75,8 @@ test('R16: Praemien mobil - kompakte Karte, kein doppelter Titel, drei letzte Bu
   assert.match(body('.rw-reward-card__foot'), /grid-column:\s*1 \/ -1/, 'Preis und Aktion ueber die ganze Breite');
   // Seit R16 Schritt 2 auf JEDER Breite: die Ueberschrift ist `.sr-only` im
   // Markup (sie wiederholt den Reiter), keine Mobil-Regel im Stylesheet mehr.
-  assert.match(readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8'),
-    /<h2 class="sr-only">\$\{esc\(t\('rewards\.tabCatalog'\)\)\}<\/h2>/, 'die Ueberschrift bleibt in der Gliederung');
+  assert.match(pageSource('rewards'),
+    /<h2 class="sr-only">\$\{t\('rewards\.tabCatalog'\)\}<\/h2>/, 'die Ueberschrift bleibt in der Gliederung');
   assert.match(body('.rw-recent .rw-ledger > :nth-child(n + 4)'), /display:\s*none/);
 });
 
@@ -85,7 +86,7 @@ test('R16: Praemien mobil - kompakte Karte, kein doppelter Titel, drei letzte Bu
 // und nirgends "Belohnungen". Er heisst "Punkte": das Wort des Moduls steht im
 // Bild, und kein Reiter heisst wie ein Ziel der Kapsel.
 test('Re-Kritik: der erste Belohnungen-Reiter heisst "Punkte", in keiner Sprache wie die Uebersicht der Kapsel', () => {
-  const src = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const src = pageSource('rewards');
   assert.match(src, /tabButton\('overview', t\('rewards\.tabPoints'\)\)/, 'der erste Reiter liest rewards.tabPoints');
   const localeDir = new URL('../public/locales/', import.meta.url);
   for (const file of readdirSync(localeDir).filter((f) => f.endsWith('.json'))) {

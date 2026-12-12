@@ -15,6 +15,7 @@ import {
   awardForCompletion, reverseTaskEarnings, syncTaskRewards, getBalance, isEnrolled,
 } from '../server/services/rewards.js';
 import { syncTaskCompletion } from '../server/services/task-completions.js';
+import { pageSource } from './page-files.js';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 const { default: rewardsRouter } = await import('../server/routes/rewards.js');
@@ -586,8 +587,7 @@ test('Admin löst stellvertretend ein; ein Mitglied nur für sich selbst (#655)'
 });
 
 test('Seite: der Kontext-FAB dockt am Desktop an (Aktions-Slot, Nomen je Tab, Nomen bleibt beim Ausblenden), Zeilenaktion nennt die Praemie', async () => {
-  const { readFileSync } = await import('node:fs');
-  const page = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
+  const page = pageSource('rewards');
   // Ohne Slot im Kopf dockt der Router (dockFabIntoToolbar) stumm nicht an.
   assert.match(page, /<h1 class="page-toolbar__title" id="rewards-title">[^\n]*\n\s*<div class="page-toolbar__actions"><\/div>/,
     'der Belohnungen-Kopf braucht den Aktions-Slot fuer die Kopf-Pille');
