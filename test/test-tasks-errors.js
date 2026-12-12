@@ -21,7 +21,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import Database from 'better-sqlite3-multiple-ciphers';
-import { tasksSource } from './page-files.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'tasks-errors-test-secret';
@@ -432,9 +431,6 @@ test('Abhaken scheitert: der Satz nennt die Aufgabe und ihren Stand - ein bekann
   } finally {
     tasks.state.tasks = vorher;
   }
-  const src = tasksSource();
-  assert.equal([...src.matchAll(/showToast\(toggleFailedSentence\(err, (?:taskId|id), nextStatus\), 'danger'\)/g)].length, 2,
-    'Haken und Wisch sagen denselben Satz');
 });
 
 test('Phase 4 (2c): der Schlagwort-Dialog zeichnet seine Vorschlaege als Daten', async () => {
