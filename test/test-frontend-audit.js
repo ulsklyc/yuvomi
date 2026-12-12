@@ -17617,7 +17617,9 @@ test('ein Teilschritt lässt sich korrigieren und entfernen, nicht nur abhaken (
   // korrigieren hieß: abhaken und neu tippen (#748).
   const tasksPage = read('../public/pages/tasks.js');
 
-  const row = /class="subtask-item [\s\S]*?<\/div>`\)\.join\(''\)/.exec(tasksPage);
+  // Seit Phase 4 (2c) ist die Zeile eine lit-Vorlage und endet ohne `.join('')`;
+  // das alte Ende griff danach nur noch zufaellig im Seitenrahmen (index.ts).
+  const row = /class="subtask-item [\s\S]*?<\/div>`\)\s*: nothing;/.exec(tasksPage);
   assert.ok(row, 'die Teilschritt-Zeile ist nicht mehr auffindbar');
   assert.match(row[0], /data-action="toggle-subtask"/, 'die Teilschritt-Zeile bietet "toggle-subtask" nicht an');
   // Seit R23 (D7) stehen Umbenennen und Loeschen im Zeilenmenue (rowMenuHtml),

@@ -28,6 +28,7 @@ import { syncViewChrome, setViewMode } from './views/chrome.ts';
 import { onPaneActionClosed, openTaskSheet, renderTaskPane, mountTaskSplit } from './master-detail.ts';
 import { wireSwipeGestures, wireDoerContextMenu } from './list-events.ts';
 import { renderTaskGroups, renderTaskList } from './views/list.ts';
+import { pageSkeletonHtml } from './views/skeleton.ts';
 
 // Testfläche: nur reine Funktionen, deren Vertrag außerhalb dieser Datei zählt.
 export const __test = {
@@ -36,6 +37,9 @@ export const __test = {
   toggleFailedSentence,
   // E13: am Desktop haengen die Filter als Popover am Knopf (utils/filter-sheet.js).
   openTaskFilters,
+  // Phase 4 (2c): der Seitenrahmen vor dem ersten Laden - er gilt nur bis dahin,
+  // danach zieht views/chrome.ts Ansicht und Spaltenform nach.
+  pageSkeletonHtml,
   // R17: die neue Aufgabe kommt an (Gruppe auf, Zeile zieht ein, rollt ins Bild, ausgewaehlt).
   revealCreatedTask, toggleGroup,
   // R20: nach dem Abhaken faellt nur die Zeile, die Liste bleibt stehen.

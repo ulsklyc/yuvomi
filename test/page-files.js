@@ -177,7 +177,7 @@ export const TASKS_PART_ORDER = [
   'dialogs/tag-editor.ts', 'dialogs/rotation.ts', 'dialogs/task-form.ts', 'filters-store.ts', 'data.ts', 'row-motion.ts',
   'status-toggle.ts', 'dialogs/reminder.ts', 'dialogs/task-modal.ts', 'dialogs/tags.ts', 'dialogs/task-save.ts',
   'views/kanban.ts', 'views/history.ts', 'views/filters.ts', 'list-events.ts', 'reorder.ts', 'views/chrome.ts', 'bulk.ts',
-  'master-detail.ts', 'pane-sync.ts', 'index.ts', 'test-hooks.ts', 'types.ts',
+  'master-detail.ts', 'pane-sync.ts', 'index.ts', 'views/skeleton.ts', 'test-hooks.ts', 'types.ts',
 ];
 
 /**
