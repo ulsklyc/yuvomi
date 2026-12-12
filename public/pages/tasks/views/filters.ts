@@ -12,7 +12,7 @@ import { PRIORITIES, FILTER_STATUSES, PRIORITY_LABELS, STATUS_LABELS } from '/ut
 import { taskHooks, DEFAULT_STATUS_FILTER, defaultFilters, state, SHOW_FUTURE_KEY } from '../state.ts';
 import { readOnly, actingAsDisplay } from '../access.ts';
 import { catLabel, canReorderTasks } from '../common.ts';
-import { setDueToday, writeDueTodayToUrl, activeCreatorFilter, setGroupMode, isAssignedToMe, hasTagFilter, toggleTagFilter, normalizeFilterSet, hasFilter, toggleValueFilter, getRecentFilters } from '../filters-store.ts';
+import { setDueToday, writeDueTodayToUrl, activeCreatorFilter, setGroupMode, isAssignedToMe, hasTagFilter, toggleTagFilter, normalizeFilterSet, hasFilter, toggleValueFilter, getRecentFilters, saveRecentFilter } from '../filters-store.ts';
 import { loadTasks } from '../data.ts';
 import type { TaskFilters } from '../types.ts';
 
@@ -467,6 +467,7 @@ export async function onFilterSheetClick(e: Event, container: HTMLElement) {
   if (chip.dataset.filter === 'creator') {
     const val = chip.dataset.value;
     state.filters.creator = val ? Number(val) : null;
+    if (state.filters.creator) saveRecentFilter(state.filters);
     renderFilters(container);
     taskHooks.renderTaskList!(container);
     return;
