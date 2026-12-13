@@ -1,0 +1,164 @@
+/**
+ * Modul: Geburtstage als Programm (Phase 4 Strang C, Geburtstage PR 3).
+ * Zweck: Die echte Seite laeuft ueber test/birthdays-harness.js (`withBirthdays`,
+ *        fake-dom, Loader-Stubs, der echte Baustein utils/master-detail.js).
+ *        Gemessen wird, was bis PR 3 als Schreibweise der Seite gelesen wurde
+ *        (`birthdaysSource()`): die Seitenwurzel ist der Container der
+ *        Schwelle und faltet ihren Kopf; die Lupe faltet nur mit Werkzeug;
+ *        Liste und Detailspalte; ein Tipp geht durch den Baustein (breit die
+ *        Spalte, schmal das Blatt), beide mit demselben Kopf und ohne
+ *        Farbstreifen; `?open=` loest unter der Schwelle die Seite ein, genau
+ *        einmal, und verlaesst die Adresse; nach Anlegen und Loeschen zeichnet die
+ *        Liste ueber utils/list-motion.js und erkennt ihre Zeilen am
+ *        `data-swipe-id` wieder.
+ * Ausfuehren: npm run test:birthdays-page
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { settle, withBirthdays } from './birthdays-harness.js';
+
+/** @param {any} el @returns {string[]} */
+const classesOf = (el) => String(el?.className ?? '').split(/\s+/).filter(Boolean);
+
+test('Seitenwurzel: Container der Schwelle, der Kopf faltet', async () => {
+  await withBirthdays({}, ({ container }) => {
+    const page = container.querySelector('.birthdays-page');
+    assert.ok(page, 'die Seite steht');
+    const classes = classesOf(page);
+    assert.ok(classes.includes('app-page--list-detail'), 'die Seitenwurzel ist der Container der Schwelle');
+    assert.ok(classes.includes('app-page--fold-head'), 'der Kopf darf falten');
+  });
+});
+
+test('Kopf: mit Werkzeug faltet die Lupe ins "...", ohne Werkzeug bleibt sie stehen (#2443)', async () => {
+  await withBirthdays({}, ({ container }) => {
+    const toolbar = container.querySelector('.birthdays-toolbar');
+    assert.ok(toolbar, 'der Kopf steht');
+    assert.ok(classesOf(toolbar).includes('page-toolbar--fold-search'), 'mit Import faltet die Lupe');
+    const fold = container.querySelector('[data-fold-search]');
+    assert.ok(fold, 'das Werkzeug fuehrt den Eintrag der Lupe');
+    assert.equal(fold.getAttribute('data-fold-search'), 'birthdays-search', 'der Eintrag gibt dem Suchfeld der Seite den Fokus');
+    assert.ok(container.querySelector('[data-action="import-contacts"]'), 'und den Import');
+  });
+  for (const modules of [{ calendar: 'write', contacts: 'none' }, { calendar: 'read', contacts: 'write' }]) {
+    await withBirthdays({ modules }, ({ container }) => {
+      const toolbar = container.querySelector('.birthdays-toolbar');
+      assert.ok(toolbar, 'der Kopf steht');
+      assert.ok(!classesOf(toolbar).includes('page-toolbar--fold-search'), `${JSON.stringify(modules)}: kein Werkzeug, also bleibt die Lupe`);
+      assert.equal(container.querySelector('[data-fold-search]'), null, `${JSON.stringify(modules)}: kein Eintrag der Lupe`);
+      assert.ok(container.querySelector('#birthdays-search'), 'das Suchfeld selbst bleibt');
+    });
+  }
+});
+
+test('Liste + Detail: die Liste steht in der Split-Ansicht, daneben die Spalte der Geburtstage', async () => {
+  await withBirthdays({}, ({ container }) => {
+    const split = container.querySelector('.split-view.birthdays-split');
+    assert.ok(split, 'die Split-Ansicht der Geburtstage');
+    assert.ok(split.querySelector('.split-view__list #birthdays-list'), 'links die Liste');
+    const detail = split.querySelector('.split-view__detail');
+    assert.ok(detail, 'rechts die Detailspalte');
+    assert.equal(detail.getAttribute('id'), 'birthdays-detail', 'die Spalte gehoert den Geburtstagen');
+    assert.equal(container.querySelectorAll('#birthdays-list [data-open]').length, 2, 'beide Geburtstage stehen in der Liste');
+  });
+});
+
+test('Tipp breit: der Baustein waehlt aus, die Spalte zeigt den Kopf des Geburtstags', async () => {
+  await withBirthdays({ split: true }, async (page) => {
+    assert.ok(page.state._md, 'der Baustein ist eingehaengt');
+    // Breit waehlt der Baustein beim Einhaengen den ersten Eintrag vor.
+    const before = page.sheets.length;
+    await page.tap('#birthdays-list [data-open="9"]');
+    assert.equal(page.opened.length, 0, 'kein Dialog');
+    assert.equal(page.sheets.length, before + 1, 'genau eine Detailansicht mehr');
+    const pane = page.sheets.at(-1);
+    assert.ok(pane.pane, 'in die Spalte, nicht als Blatt');
+    assert.equal(pane.title, 'Oma Erna');
+    assert.ok(pane.head?.media, 'die Spalte fuehrt den Kopf mit Bild oder Monogramm');
+    assert.ok(pane.head?.subtitle, 'und das Datum als Unterzeile');
+    assert.equal(pane.accentColor, undefined, 'kein frei stehender Farbstreifen');
+  });
+});
+
+test('Tipp schmal: das Leseblatt mit demselben Kopf wie die Spalte', async () => {
+  await withBirthdays({ split: false }, async (page) => {
+    await page.tap('#birthdays-list [data-open="9"]');
+    assert.equal(page.opened.length, 0, 'kein Dialog, das Formular kommt erst ueber Bearbeiten');
+    assert.equal(page.sheets.length, 1, 'genau ein Blatt');
+    const [sheet] = page.sheets;
+    assert.equal(sheet.pane, undefined, 'ein Blatt, keine Spalte');
+    assert.equal(sheet.title, 'Oma Erna');
+    assert.ok(sheet.head?.media, 'das Blatt fuehrt den Kopf mit Bild oder Monogramm');
+    assert.ok(sheet.head?.subtitle, 'und das Datum als Unterzeile');
+    assert.equal(sheet.accentColor, undefined, 'kein frei stehender Farbstreifen');
+  });
+});
+
+test('Spalte und Blatt fuehren denselben Kopf', async () => {
+  /** @param {boolean} split */
+  const headOf = (split) => withBirthdays({ split }, async (page) => {
+    await page.tap('#birthdays-list [data-open="9"]');
+    const { head, title } = page.sheets.at(-1);
+    assert.equal(title, 'Oma Erna');
+    return { subtitle: head.subtitle, facts: head.facts, media: Boolean(head.media) };
+  });
+  const pane = await headOf(true);
+  const sheet = await headOf(false);
+  assert.deepEqual(sheet, pane);
+  assert.equal(pane.facts.length, 2, 'wie alt, wann');
+});
+
+test('`?open=` schmal: die Seite oeffnet das Blatt genau einmal und verlaesst die Adresse', async () => {
+  await withBirthdays({ split: false, search: '?open=9' }, (page) => {
+    assert.equal(page.sheets.length, 1, 'genau ein Blatt - der Baustein loest schmal nicht selbst ein');
+    assert.equal(page.sheets[0].title, 'Oma Erna');
+    assert.equal(page.sheets[0].pane, undefined, 'ein Blatt, keine Spalte');
+    assert.doesNotMatch(String(globalThis.location.search ?? ''), /open=/, 'der Parameter ist aus der Adresse');
+  });
+  await withBirthdays({ split: false, search: '?open=404' }, (page) => {
+    assert.equal(page.sheets.length, 0, 'geloescht oder Unsinn: kein Blatt');
+    assert.doesNotMatch(String(globalThis.location.search ?? ''), /open=/, 'der tote Parameter geht trotzdem');
+  });
+});
+
+test('`?open=` breit: die Auswahl ist die Adresse, der Baustein zeigt die Spalte', async () => {
+  await withBirthdays({ split: true, search: '?open=9' }, (page) => {
+    assert.ok(page.sheets.length > 0 && page.sheets.every((s) => s.pane), 'kein Blatt, die Spalte');
+    assert.equal(page.sheets.at(-1).title, 'Oma Erna', 'die Spalte zeigt den verlinkten Geburtstag');
+  });
+});
+
+test('Loeschen: die Zeile klappt aus, dann zieht die Liste ueber list-motion nach (R17)', async () => {
+  await withBirthdays({}, async (page) => {
+    const rows = page.container.querySelectorAll('#birthdays-list .swipe-row[data-swipe-id]');
+    assert.equal(rows.length, 2, 'jede Zeile traegt das Attribut, an dem die Bewegung sie wiedererkennt');
+    const row = page.container.querySelector('#birthdays-list .swipe-row[data-swipe-id="9"]');
+    assert.ok(row, 'die Zeile des Geburtstags');
+    page.motion.length = 0;
+    page.birthdays.deleteBirthday(9);
+    await settle(10);
+    const names = page.motion.map(([name]) => name);
+    assert.deepEqual(names, ['collapseRow', 'redrawList'], 'erst klappt die Zeile aus, dann steht die Liste neu');
+    assert.equal(page.motion[0][1], row, 'es klappt genau die geloeschte Zeile aus');
+    const [, host, opts] = page.motion[1];
+    assert.equal(host?.getAttribute?.('id'), 'birthdays-list', 'die Liste zeichnet neu');
+    assert.deepEqual({ selector: opts.selector, keyAttr: opts.keyAttr }, { selector: '.swipe-row[data-swipe-id]', keyAttr: 'data-swipe-id' },
+      'und erkennt ihre Zeilen am data-swipe-id');
+    assert.equal(page.container.querySelector('#birthdays-list .swipe-row[data-swipe-id="9"]'), null, 'danach ist die Zeile weg');
+  });
+});
+
+test('Loeschen: ist die Seite inzwischen eine andere, zeichnet die alte Liste nicht nach', async () => {
+  await withBirthdays({}, async (page) => {
+    page.motion.length = 0;
+    page.birthdays.deleteBirthday(9);
+    // Die naechste Seite hat wieder eine Liste: zeichnete der alte Weg nach,
+    // landete der Bestand in ihr.
+    const next = page.doc.createElement('div');
+    next.insertAdjacentHTML('beforeend', '<div id="birthdays-list"></div>');
+    page.birthdays.setContainerForTest(/** @type {any} */ (next));
+    await settle(10);
+    assert.deepEqual(page.motion.map(([name]) => name), ['collapseRow'], 'nach dem Ausklappen kein Neuzeichnen in eine fremde Seite');
+    assert.equal(next.querySelectorAll('[data-swipe-id]').length, 0, 'die neue Seite bleibt, wie sie ist');
+  });
+});

@@ -16,6 +16,8 @@ import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import { globalHiddenRule } from './css-rules.js';
+import { birthdayEditor } from './birthdays-harness.js';
+import { select } from './fake-dom.js';
 import { pageSource } from './page-files.js';
 import { BIRTHDAY_BADGE_DAYS } from '../public/utils/nav-badges.js';
 
@@ -204,14 +206,23 @@ test('photo preview without a name shows the camera glyph, not a question mark',
   assert.match(preview('Anna Berg', 'data:image/png;base64,AAAA'), /<img /);
 });
 
-test('the remove-photo button exists only while there is a photo', () => {
-  const src = pageSource('birthdays');
-  const modal = src.slice(src.indexOf('function birthdayFormMarkup('), src.indexOf("const reminderOffset = panel.querySelector('#bd-reminder-offset')"));
-  assert.match(modal, /id="bd-remove-photo"[^>]*\?hidden=\$\{!photoData\}/, 'rendered hidden without photo');
-  const renderPreview = modal.slice(modal.indexOf('const renderPreview = () => {'), modal.indexOf('nameInput.addEventListener'));
-  assert.match(renderPreview, /removePhoto\.hidden = !photoData/, 'follows the photo state after crop and removal');
-  // Where focus goes after removing is behaviour, not text: test-module-readonly-ui.js,
-  // 'Bild entfernen: der Fokus geht an "Bild waehlen", nicht an BODY'.
+test('the remove-photo button exists only while there is a photo', async () => {
+  /** @param {Record<string, unknown> | null} birthday */
+  const removeButton = async (birthday) => {
+    const editor = await birthdayEditor(birthday ? { mode: 'edit', birthday } : { mode: 'create' });
+    assert.ok(editor, 'the editor opens');
+    const [button] = select(editor.root, '#bd-remove-photo');
+    assert.ok(button, 'the remove button is drawn');
+    return button;
+  };
+  assert.ok((await removeButton(null)).hasAttribute('hidden'), 'rendered hidden without photo');
+  const bd = { id: 9, name: 'Oma Erna', birth_date: '1950-04-03', photo_data: null };
+  assert.ok((await removeButton(bd)).hasAttribute('hidden'), 'an entry without photo: hidden too');
+  assert.ok(!(await removeButton({ ...bd, photo_data: 'data:image/png;base64,AAAA' })).hasAttribute('hidden'), 'with a photo it stands');
+  // That it follows the photo state after removal and while typing, and where focus goes
+  // after removing, is behaviour of the wired editor: test-module-readonly-ui.js,
+  // 'Bild entfernen: der Fokus geht an "Bild waehlen", nicht an BODY' and
+  // 'Bild entfernen: der Knopf folgt dem Bild, auch beim Tippen des Namens'.
   // display: inline-flex would beat the UA [hidden] - since R21 S9a the one
   // global rule in reset.css (D13) holds it, not one rule per class.
   assert.ok(globalHiddenRule(), 'display: inline-flex would beat the UA [hidden]');
@@ -259,20 +270,14 @@ test('Liste + Detail: die Spalte nennt wann und wie alt, Datum, Notiz - und fueh
       'ohne Geburtsjahr kein Alter; heute heisst heute');
     assert.ok(byLabel['birthdays.birthDateLabel'].value, 'Geburtsdatum');
     assert.equal(byLabel['birthdays.notesLabel'].value, 'Bruder in Hamburg');
-    const src = pageSource('birthdays');
-    assert.equal(src.match(/head: birthdayDetailHead\(birthday\),/g)?.length, 2, 'Spalte und Blatt fuehren denselben Kopf');
-    assert.doesNotMatch(src, /accentColor: 'var\(--module-birthdays\)'/, 'kein frei stehender Farbstreifen mehr');
+    // Dass Spalte und Blatt denselben Kopf fuehren und keinen Farbstreifen:
+    // test-birthdays-page.js ('Spalte und Blatt fuehren denselben Kopf').
   } finally { restore(); }
   assert.equal(birthdays.__test.renderBirthdayPane('999', null), false, 'unbekannte ID: Leerzustand (Rueckgabe-Vertrag)');
 });
 
-test('Liste + Detail: Seite, Markup, Klickweg und die klebende Spalte', () => {
-  const src = pageSource('birthdays');
-  assert.match(src, /className: 'birthdays-page app-page--list-detail(?: app-page--fold-head)?'/, 'die Seitenwurzel ist der Container der Schwelle');
-  assert.match(src, /<div class="split-view birthdays-split">/);
-  assert.match(src, /splitViewDetailHtml\(\{\s*id: 'birthdays'/);
-  assert.match(src, /if \(_md\) \{ _md\.open\(open\.dataset\.open, open\); return; \}/, 'der Tipp geht durch den Baustein');
-  assert.match(src, /mountBirthdaysDetail\(signal\);/);
+// Seite, Markup und Klickweg misst die gezeichnete Seite: test-birthdays-page.js.
+test('Liste + Detail: die klebende Spalte', () => {
   const css = readFileSync(new URL('../public/styles/birthdays.css', import.meta.url), 'utf8');
   const block = css.slice(css.indexOf('@container module-surface (min-width: 65rem)'));
   assert.ok(block.length > 0, 'die Spalte gilt ab der Schwelle aus tokens.css');
