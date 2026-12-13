@@ -15,7 +15,6 @@ import {
   awardForCompletion, reverseTaskEarnings, syncTaskRewards, getBalance, isEnrolled,
 } from '../server/services/rewards.js';
 import { syncTaskCompletion } from '../server/services/task-completions.js';
-import { pageSource } from './page-files.js';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 const { default: rewardsRouter } = await import('../server/routes/rewards.js');
@@ -584,22 +583,6 @@ test('Admin löst stellvertretend ein; ein Mitglied nur für sich selbst (#655)'
   assert.equal(spoofed.status, 201);
   assert.equal(getBalance(db, child1), c1, 'das fremde Konto bleibt unberührt');
   assert.equal(getBalance(db, child2), c2 - 100, 'abgebucht wird beim Aufrufer selbst');
-});
-
-test('Seite: der Kontext-FAB dockt am Desktop an (Aktions-Slot, Nomen je Tab, Nomen bleibt beim Ausblenden), Zeilenaktion nennt die Praemie', async () => {
-  const page = pageSource('rewards');
-  // Ohne Slot im Kopf dockt der Router (dockFabIntoToolbar) stumm nicht an.
-  assert.match(page, /<h1 class="page-toolbar__title" id="rewards-title">[^\n]*\n\s*<div class="page-toolbar__actions"><\/div>/,
-    'der Belohnungen-Kopf braucht den Aktions-Slot fuer die Kopf-Pille');
-  assert.match(page, /createPageFab\(\{[^}]*dockLabel: t\('newLabel\.rewards'\)/, 'createPageFab ohne Nomen dockt nie an');
-  const fn = page.match(/function updateRewardsFab\(\)[\s\S]*?\n}\n/)?.[0];
-  assert.ok(fn, 'updateRewardsFab() nicht gefunden');
-  const calls = fn.match(/setPageFabAction\(fab, \{[^\n]*\}\)/g) ?? [];
-  assert.ok(calls.length >= 4, `erwartet: Katalog, Buchungen und zwei Ausblend-Zweige, gefunden ${calls.length}`);
-  // Auch ausgeblendet: der Router dockt nur beim Seitenaufbau und nur mit Nomen an.
-  for (const call of calls) assert.match(call, /dockLabel:/, `ohne Nomen: ${call}`);
-  assert.match(page, /rowActionHtml\(\{ icon: 'pencil', label: t\('common\.editNamed', \{ name: item\.name \}\)/,
-    'Bearbeiten an der Praemienkarte: .row-action mit dem Namen der Praemie');
 });
 
 test.after(() => { server.close(); db.close(); });

@@ -742,11 +742,11 @@ test('personChipsHtml: Alle vorn als Text, je Person Scheibe + Vorname, der Nach
   }
 });
 
-test('R24: Belohnungen, Kalender und Notizen bauen ihre Personen mit personChipsHtml', async () => {
+test('R24: Kalender und Notizen bauen ihre Personen mit personChipsHtml', async () => {
   const { readFileSync } = await import('node:fs');
   const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
-  // Aufgaben-Verlauf und Filterblatt misst test:tasks-page an der gezeichneten Seite.
-  assert.match(pageSource('rewards'), /personChipsHtml\(\{\s*filter: 'ledger-member'/, 'Belohnungen');
+  // Aufgaben-Verlauf und Filterblatt misst test:tasks-page, den Verlauf der
+  // Belohnungen test:rewards-page an der gezeichneten Seite.
   assert.match(pageSource('calendar'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
   // S10 (G4-Notizen-P3-2): der Verfasserfilter der Notizen war die vierte
   // Form - Namen-Chips ohne Scheibe, von Hand gebaut.

@@ -442,7 +442,6 @@
  "test/test-dashboard-clarity.js\toxlint/max-lines": 1,
  "test/test-dashboard-fasting.js\toxlint/no-unused-vars": 1,
  "test/test-dashboard-permissions.js\toxlint/no-restricted-syntax/UTC-DAY-KEY": 1,
- "test/test-dashboard-rewards.js\toxlint/no-unused-vars": 1,
  "test/test-dashboard-today.js\toxlint/max-lines": 1,
  "test/test-dashboard.js\toxlint/max-lines": 1,
  "test/test-dashboard.js\toxlint/no-restricted-syntax/TX-MANUAL": 6,

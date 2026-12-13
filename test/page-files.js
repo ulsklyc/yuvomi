@@ -62,8 +62,6 @@ export function pagesInBothForms(dir = PAGES_DIR) {
 export function pageSource(module, dir = PAGES_DIR) {
   // TRANSITIONAL (tasks PR 3 removes it): the page as the text readers knew it.
   if (module === 'tasks' && dir === PAGES_DIR) return tasksSource();
-  // TRANSITIONAL (rewards PR 3 removes it): the page as the text readers knew it.
-  if (module === 'rewards' && dir === PAGES_DIR) return rewardsSource();
   // TRANSITIONAL (birthdays PR 3 removes it): the page as the text readers knew it.
   if (module === 'birthdays' && dir === PAGES_DIR) return birthdaysSource();
   const flat = join(dir, `${module}.js`);
@@ -210,40 +208,6 @@ export function tasksSource() {
 }
 
 /**
- * The parts of the rewards page in the order their code first stood in rewards.js before the
- * cut (phase 4 C, rewards PR 2). A part missing here throws in rewardsSource().
- */
-export const REWARDS_PART_ORDER = [
-  'route.ts', 'state.ts', 'common.ts', 'data.ts', 'shell.ts', 'views/overview.ts', 'views/catalog.ts', 'views/ledger.ts',
-  'dialogs/redeem.ts', 'dialogs/bonus.ts', 'dialogs/reward.ts', 'dialogs/participants.ts', 'dialogs/member-detail.ts',
-  'money/format.ts', 'money/section.ts', 'money/request.ts', 'money/book.ts', 'money/plan.ts', 'money/account.ts',
-  'money/detail.ts', 'index.ts', 'types.ts',
-];
-
-/**
- * TRANSITIONAL: the rewards page as the suites that read rewards.js as text knew it, before it
- * was cut into public/pages/rewards/ (phase 4 C, rewards PR 2). The parts in REWARDS_PART_ORDER,
- * typed code as Node runs it with the room of the types closed up (typesClosedUp, as
- * healthSource), the module lets read through `rewardsState.` and the call up through
- * `rewardsHooks.` written bare again, and the `export ` the cut put before a shared name
- * dropped. Goes with the rewards text readers (rewards PR 3).
- * @returns {string}
- */
-export function rewardsSource() {
-  const dir = join(PAGES_DIR, 'rewards');
-  const missing = pageSourceFiles(dir).filter((file) => !REWARDS_PART_ORDER.includes(file));
-  if (missing.length) throw new Error(`rewardsSource: parts without a place in REWARDS_PART_ORDER: ${missing.join(', ')}`);
-  return REWARDS_PART_ORDER.filter((file) => existsSync(join(dir, file)))
-    .map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
-    .join('\n')
-    .replace(/\brewards(State|Hooks)\.(?=[A-Za-z_$])/g, '')
-    .replace(/^export (?!async function (render|update)\b|const __test\b)/gm, '')
-    .replace(/^const state = \{/m, 'let state = {')
-    // The fields of rewardsState were the module lets of rewards.js.
-    .replace(/^const rewardsState = \{\n([\s\S]*?)^\};$/m, (block, body) => body.replace(/^ {2}([A-Za-z_$][\w$]*): (.*),$/gm, 'let $1 = $2;'));
-}
-
-/**
  * The parts of the birthdays page in the order their code first stood in birthdays.js before the
  * cut (phase 4 C, birthdays PR 2). A part missing here throws in birthdaysSource().
  */
@@ -298,7 +262,6 @@ function partHeadAndBody(src) {
 }
 
 /**
- * TRANSITIONAL (goes with healthSource, tasksSource and rewardsSource): the code as Node runs it, with the room the types
  * TRANSITIONAL (goes with healthSource, tasksSource and birthdaysSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`

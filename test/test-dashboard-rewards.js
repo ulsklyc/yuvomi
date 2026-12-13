@@ -23,8 +23,6 @@ import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
-import { eachRule } from './css-rules.js';
-import { pageSource } from './page-files.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'dashboard-rewards-test-secret';
@@ -271,8 +269,9 @@ test('Groessen: die Kachel entscheidet, wie viel davon steht', () => {
   assert.equal(fillRowsOf(kid('2x1')), 1, 'breit wartet die dritte');
   assert.equal(rowsOf(kid('1x2')), 3);
   assert.equal(fillRowsOf(kid('1x2')), 0, 'hoch steht alles, was geladen ist');
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /rewards-recent--fill/, 'keine eigene Fuell-Liste mehr neben der Mechanik aller Listen');
+  for (const size of ['1x1', '2x1', '1x2', '2x2']) {
+    assert.doesNotMatch(kid(size), /rewards-recent--fill/, `${size}: keine eigene Fuell-Liste mehr neben der Mechanik aller Listen`);
+  }
   assert.equal(progressValue(kid('1x1')), 75, 'der Balken bleibt auf jeder Groesse');
 
   const kids = ['Anna', 'Ben', 'Carla'].map((name, i) => ({ id: 20 + i, display_name: name, balance: 10 }));
@@ -348,12 +347,30 @@ test('Kennzahlkachel: offene Geld-Anfragen zaehlen mit - aber nur fuer den, der 
 });
 
 test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINER Regel', () => {
-  const dash = pageSource('dashboard');
-  assert.ok(/rewards:\s*\(size\)\s*=>\s*renderRewardsWidget\(data\.rewards \?\? \{\}, size\)/.test(dash),
-    'widgetById reicht die Kachelgroesse nicht an das Belohnungen-Widget durch');
-  const page = pageSource('rewards');
-  for (const [name, text] of [['dashboard.js', dash], ['rewards.js', page]]) {
-    assert.ok(/from '\/utils\/reward-goal\.js'/.test(text), `${name} rechnet das naechste Ziel selbst statt ueber utils/reward-goal.js`);
+  const data = { rewards: { view: 'self', me: 7, standings: [emma(45)], catalog: [KINO], recent: [1, 2, 3].map((n) => ({ delta: n, reason: `R${n}`, type: 'earn', created_at: '2026-09-01T08:00:00Z' })) } };
+  const tiles = __test.dashboardTileRenderers([], /** @type {any} */ (data), null, 'EUR');
+  for (const size of ['1x1', '1x2']) {
+    assert.equal(markupOf(tiles.rewards(size)), markupOf(__test.renderRewardsWidget(data.rewards, size)),
+      `${size}: widgetById reicht die Kachelgroesse an das Belohnungen-Widget durch`);
+  }
+  assert.notEqual(markupOf(tiles.rewards('1x1')), markupOf(tiles.rewards('1x2')), 'die Groesse aendert, was steht');
+  // Dieselbe Zielwahl auf Kachel und Seite (utils/reward-goal.js): die vergriffene
+  // guenstigere Praemie ist kein Ziel, die inaktive auch nicht - beide nennen den Kinoabend.
+  const VERGRIFFEN = { id: 3, name: 'Eis', cost: 50, remaining: 0 };
+  const INAKTIV = { id: 4, name: 'Pizza', cost: 55, is_active: 0, remaining: null };
+  const catalog = [VERGRIFFEN, INAKTIV, KINO];
+  const kachel = renderRewardsWidget({ view: 'self', me: 7, standings: [emma(45)], catalog }, '1x2');
+  assert.match(kachel, /rewards\.remainingToReward\{"points":"15","reward":"Kinoabend"\}/, 'die Kachel laeuft auf den Kinoabend zu');
+  const s = rewardsPage.state;
+  const vorher = { catalog: s.catalog, user: s.user };
+  try {
+    s.catalog = catalog;
+    s.user = { id: 7, role: 'member' };
+    const karte = markupOf(rewardsPage.renderOwnCard(emma(45))).replace(/&quot;/g, '"');
+    assert.match(karte, /rewards\.remainingToReward\{"points":"15","reward":"Kinoabend"\}/, 'die eigene Karte der Seite nennt dasselbe Ziel');
+    assert.match(karte, /rw-own__target-name">Kinoabend</);
+  } finally {
+    Object.assign(s, vorher);
   }
 });
 
@@ -409,27 +426,6 @@ test('Belohnungen: nur der Katalog ist ein breiter Abschnitt, Uebersicht und Ver
   } finally {
     Object.assign(s, vorher);
   }
-});
-
-// Critique R16 (2026-10-05): der Kopf folgte dem Reiter (`--wide` nur im
-// Katalog), die angedockte Pille sprang zwischen Katalog (1408) und Verlauf
-// (972) um 431px. Jetzt fuehrt die SEITE das breite Mass, und Uebersicht und
-// Verlauf fuellen es mit einer Seitenspalte.
-test('Belohnungen: eine Kante fuer alle Reiter - die Seite fuehrt das breite Mass, der Kopf schaltet nicht um', () => {
-  const page = pageSource('rewards');
-  const css = readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(page, /class="rewards-page app-page app-page--dashboard app-page--columns" data-composition="dashboard"/,
-    'die Seitenwurzel fuehrt das breite Mass und ist der Container der Spalten');
-  // R19: dazu `page-toolbar--tabs-title` (die Reiter stehen unter 1024px in
-  // der Titelzeile) - die Kante haengt weiter an --narrow.
-  assert.match(page, /<header class="page-toolbar page-toolbar--narrow\b[^"]*\brewards-toolbar">/,
-    '--narrow bleibt: der Kopf endet am Mass der Seite, in jedem Reiter am selben');
-  assert.equal(rewardsPage.syncToolbarMeasure, undefined, 'kein Umschalter am Kopf mehr');
-  assert.doesNotMatch(page, /rewards-toolbar--wide/, 'der Kopf-Modifier je Reiter ist weg');
-  assert.doesNotMatch(css, /rewards-toolbar--wide/, 'und seine Regeln auch');
-  assert.match(css, /\.rewards-page \.rw-section\s*\{[^}]*max-width:\s*var\(--page-measure/,
-    'jeder Abschnitt endet am Mass der Seite - auch das Katalograster');
 });
 
 test('Belohnungen: Uebersicht und Verlauf stehen im Spaltenraster, die Seitenspalte nimmt nur vorhandene Daten', () => {
@@ -557,27 +553,6 @@ test('Belohnungen: Verlaufs-Chips sind Kanon-Filterchips mit aria-pressed (Re-Cr
   } finally {
     Object.assign(s, vorher);
   }
-  const css = readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\.rw-chip\b/, 'rewards.css baut keinen eigenen Chip mehr');
-});
-
-// Re-Critique 2026-09-28 (P5, A3 P2-5): mobil fiel die Punktestandzeile auf
-// eine Spalte mit voller Einloesen-Kapsel - eine Person pro Bildschirm (Leo
-// 455-623, ca. 180px). Jetzt wie die Apple-Health-Zusammenfassung: Person und
-// Punkte links, Einloesen als kompakte Kapsel rechts, die duenne Leiste
-// darunter ueber die volle Zeile. Die offene Anfrage stapelt ihren Avatar
-// nicht mehr allein ueber dem Titel.
-test('Belohnungen mobil: Punktestand als Zeile mit Trailing-Kapsel, Anfrage mit Avatar in der Zeile', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8'))];
-  const mobil = (sel) => rules.filter((r) => r.selector.trim() === sel && r.at.some((a) => /max-width:\s*639px/.test(a)))
-    .map((r) => r.body).join(';');
-  assert.match(mobil('.rw-standing'), /grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/, 'Person | Kapsel');
-  assert.match(mobil('.rw-standing'), /grid-template-areas:\s*"id actions"\s*"progress progress"/);
-  assert.doesNotMatch(mobil('.rw-standing__actions .btn'), /flex:\s*1 1 auto/, 'keine volle Kapselbreite mehr');
-  assert.match(mobil('.rw-standing__progress'), /grid-area:\s*progress/);
-  assert.match(mobil('.rw-pending'), /grid-template-columns:\s*auto\s+minmax\(0,\s*1fr\)/, 'Avatar und Titel in einer Zeile');
-  assert.match(mobil('.rw-pending__actions'), /grid-column:\s*2/, 'die Knoepfe stehen unter dem Titel, nicht unter dem Avatar');
 });
 
 // --------------------------------------------------------
@@ -734,16 +709,17 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
 test('Kachel: die Kurzform bricht um, hoechstens zwei Zeilen (#1623)', async () => {
   // Zwei Mitglieder nebeneinander (Viewports um 500 und um 1000px) lassen dem
   // Satz nur 165-197px: einzeilig mit Ellipse schnitt de, fr und el ab.
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.trim() === '.rewards-goal__label--compact');
-  assert.ok(rule, 'die Regel gibt es');
-  assert.doesNotMatch(rule.body, /white-space:\s*nowrap/, 'kein Einzeiler');
-  assert.match(rule.body, /(?:^|[;\s])line-clamp:\s*2\b/, 'Standard-Eigenschaft');
-  assert.match(rule.body, /-webkit-line-clamp:\s*2\b/);
-  assert.match(rule.body, /display:\s*-webkit-box/);
-  assert.match(rule.body, /-webkit-box-orient:\s*vertical/);
-  assert.match(rule.body, /overflow:\s*hidden/, 'ohne overflow klemmt line-clamp nichts ab');
+  // Gerechnet am gezeichneten Element der flachen Kachel (Kaskade, test/css-cascade.js).
+  const { elementOf, sheet, DESKTOP } = await import('./css-cascade.js');
+  const html = markupOf(renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({ view: 'approver', me: 1, standings: [emma(-50), leo(15)], participantCount: 2, pending: 0, catalog: [KINO] }), '1x1'));
+  const label = elementOf(html, '.rewards-goal__label--compact');
+  const gilt = (/** @type {string} */ prop) => sheet('dashboard.css').value(label, prop, { env: DESKTOP, state: new Map() });
+  assert.notEqual(gilt('white-space'), 'nowrap', 'kein Einzeiler');
+  assert.equal(gilt('line-clamp'), '2', 'Standard-Eigenschaft');
+  assert.equal(gilt('-webkit-line-clamp'), '2');
+  assert.equal(gilt('display'), '-webkit-box');
+  assert.equal(gilt('-webkit-box-orient'), 'vertical');
+  assert.equal(gilt('overflow'), 'hidden', 'ohne overflow klemmt line-clamp nichts ab');
 });
 
 test('Genehmigungsliste: der Saldo kommt mit der Anfrage, nicht aus der Teilnehmerliste (#1623)', () => {
@@ -811,10 +787,6 @@ test('Uebersicht: der Bonus ist der FAB auf "Punkte", im Kopf der Punktestaende 
   } finally {
     Object.assign(s, vorher);
   }
-  const src = pageSource('rewards');
-  const fab = src.slice(src.indexOf('function updateRewardsFab()'), src.indexOf('function renderShell('));
-  assert.match(fab, /\(state\.tab === LEDGER \|\| \(state\.tab === 'overview' && balances\(\)\.length\)\) && isAdmin\(\)/,
-    'der FAB "Bonus" steht auf Punkte (mit Teilnehmenden) und im Verlauf');
 });
 
 test('Uebersicht ohne Teilnehmende: die offene Anfrage steht trotzdem da und ist entscheidbar (#1623)', async () => {
@@ -1018,20 +990,6 @@ test('Belohnungen: das Kind sieht seine eigene Karte "Deine Punkte -> naechste P
   }
 });
 
-// R22 S9 (Critique 2026-10-22, a2): bei 1280 mit Seitenspalte liessen drei
-// Spalten dem Ziel der eigenen Karte 220px - „Eine Stunde zocken" brach um,
-// rechts standen zwei Knoepfe. Unter 48rem Kartenbreite stehen sie darunter.
-test('R22: die eigene Punktekarte gibt dem Ziel die Breite, die Knoepfe ruecken unter Stand und Ziel', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8'))];
-  const own = rules.find((r) => r.selector.trim() === '.rw-section--own' && !r.at.length);
-  assert.match(own?.body ?? '', /container:\s*rw-own \/ inline-size/);
-  const narrow = rules.filter((r) => r.at.some((a) => /@container rw-own \(max-width: 48rem\)/.test(a)));
-  assert.match(narrow.find((r) => r.selector.trim() === '.rw-own')?.body ?? '', /grid-template-columns:\s*auto minmax\(0, 1fr\)/);
-  assert.match(narrow.find((r) => r.selector.trim() === '.rw-own__actions')?.body ?? '', /grid-column:\s*1 \/ -1/);
-});
-
 // --------------------------------------------------------
 // Critique R24 (2026-10-28): E8, G2-Belohnungen-P3-1, G2-Belohnungen-P3-3
 // --------------------------------------------------------
@@ -1047,10 +1005,6 @@ test('R24 E8: zwei Reiter Punkte | Praemien, der Verlauf ist eine Ebene unter "P
   } finally {
     s.tab = vorher;
   }
-  const src = pageSource('rewards');
-  const shell = src.slice(src.indexOf('function renderShell('), src.indexOf('function enterLedger('));
-  assert.equal((shell.match(/\$\{tabButton\(/g) ?? []).length, 2, 'die Leiste baut genau zwei Reiter');
-  assert.doesNotMatch(shell, /tabButton\('ledger'/);
 });
 
 test('R24 P3-1: der Bonus ist Gutschrift ODER Abzug mit positiver Zahl, der Knopf nennt die Handlung', () => {
@@ -1129,10 +1083,8 @@ test('R24 S8-F1: der Verlauf hat die Adresse /rewards/history, der Router fuehrt
     'eigene Route, dieselbe Seite, dasselbe Modul (Rechte- und Modul-Gates gelten wie fuer /rewards)');
   assert.match(router, /function topLevelSection\(path\) \{[\s\S]*?path === '\/rewards\/history'[\s\S]*?return '\/rewards'/,
     'ein aktives Nav-Ziel: der Verlauf markiert "Belohnungen"');
-  const rewards = pageSource('rewards');
-  assert.match(rewards, /export async function update\(/, 'die Seite tauscht per Soft-Navigation');
-  assert.match(rewards, /if \(isHistoryPath\(location\.pathname\)\) state\.tab = LEDGER;/,
-    'Neuladen und Direktaufruf beginnen im Verlauf');
+  // Dass die Seite per update() tauscht und /rewards/history im Verlauf beginnt,
+  // misst test-rewards-page.js an der gezeichneten Seite.
   assert.ok(rewardsPage.isHistoryPath('/rewards/history'));
   assert.equal(rewardsPage.isHistoryPath('/rewards'), false);
 });
