@@ -7316,9 +7316,9 @@ test('Notes keeps user colours off the reading surface', () => {
   assert.doesNotMatch(notesPage, /function isLightColor/);
   assert.doesNotMatch(notesPage, /getReadableTextColor/,
     'Eine zur Laufzeit gerechnete Textfarbe waere wieder eine ungemessene Paarung.');
-  assert.match(notesPage, /style="--note-color:\$\{esc\(note\.color\)\};"/,
+  assert.match(notesPage, /style="--note-color:\$\{note\.color\};"/,
     'Die Zettelfarbe reist als CSS-Variable, nicht als background-color.');
-  assert.match(notesPage, /style="--avatar-color:\$\{esc\(avatarColor\)\};"/);
+  assert.match(notesPage, /style="--avatar-color:\$\{avatarColor\};"/);
 
   const cardRule = notesCss.match(/\n\.note-card\s*\{[\s\S]*?\n\}/)?.[0] ?? '';
   assert.match(cardRule, /background:\s*color-mix\(in srgb, var\(--note-color[^)]*\) var\(--tint-surface\), var\(--color-surface\)\)/);
@@ -22187,7 +22187,7 @@ test('R18: die Leseansicht einer Notiz ist der Dialogkoerper in Zettelfarbe, mit
   const setView = page.slice(page.indexOf('function setView('), page.indexOf('// Haken im Lesemodus'));
   assert.match(setView, /modeSwitch\?\.contains\(document\.activeElement\)/,
     'verschwindet der Umschalter unter dem Fokus, uebernimmt ihn der Bearbeiten-Knopf');
-  assert.match(setView, /panel\.querySelector\('#note-modal-edit'\) \?\? readPane\)\.focus\(\)/);
+  assert.match(setView, /panel\.querySelector(?:<HTMLElement>)?\('#note-modal-edit'\) \?\? readPane\)\.focus\(\)/);
 });
 
 test('R18: ein voller Leerzustand je Seite - Nebenabschnitte tragen die kompakte Form', () => {

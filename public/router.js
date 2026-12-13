@@ -139,7 +139,7 @@ const ROUTES = [
   { path: '/meals',    page: '/pages/meals/index.ts', requiresAuth: true, module: 'meals',     titleKey: 'nav.meals' },
   { path: '/calendar', page: '/pages/calendar/index.ts', requiresAuth: true, module: 'calendar',  titleKey: 'nav.calendar' },
   { path: '/birthdays', page: '/pages/birthdays/index.ts', requiresAuth: true, module: 'birthdays', titleKey: 'nav.birthdays' },
-  { path: '/notes',    page: '/pages/notes.js',     requiresAuth: true, module: 'notes',     titleKey: 'nav.notes' },
+  { path: '/notes',    page: '/pages/notes/index.ts', requiresAuth: true, module: 'notes',     titleKey: 'nav.notes' },
   { path: '/recipes',  page: '/pages/recipes.js',   requiresAuth: true, module: 'recipes',   titleKey: 'nav.recipes' },
   { path: '/pantry',   page: '/pages/pantry.js',    requiresAuth: true, module: 'pantry',    titleKey: 'nav.pantry' },
   { path: '/inventory', page: '/pages/inventory/index.ts', requiresAuth: true, module: 'inventory', titleKey: 'nav.inventory' },

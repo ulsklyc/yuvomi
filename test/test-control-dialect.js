@@ -1297,6 +1297,10 @@ function importedSources(src, file, byFile) {
     else if (spec.startsWith('.')) target = join(file, '..', spec).split(sep).join('/');
     if (target && byFile.has(target)) out.push(byFile.get(target));
   }
+  // A folder page (public/pages/<module>/, phase 4 E1) is one page cut into parts: the listener in the
+  // shell and the markup in a view were one file before the cut, so the siblings count as imported.
+  const dir = /^public\/pages\/[^/]+\//.exec(file)?.[0];
+  if (dir) for (const [other, src2] of byFile) if (other !== file && other.startsWith(dir)) out.push(src2);
   return out;
 }
 
@@ -2356,8 +2360,8 @@ test('R22 D20: die Formular-Fuesse von Notizen, Kontakten und Geburtstagen trage
   // das `style="margin-inline-end:auto"` je Modul war ein Rest davon. Die
   // drei Module dieses Schritts sind frei; die uebrigen (Budget, Abos,
   // Gesundheit, Entsorgung, Schnelllinks) folgen in ihren Schritten.
-  // Geburtstage sind seit Phase 4 eine Ordnerseite: JS_PAGES fasst sie als einen Eintrag.
-  const PAGES = /pages\/notes\.js$|pages\/(birthdays|contacts)\/$/;
+  // Geburtstage, Kontakte und Notizen sind seit Phase 4 Ordnerseiten: JS_PAGES fasst sie je als einen Eintrag.
+  const PAGES = /pages\/(birthdays|contacts|notes)\/$/;
   const offenders = [];
   for (const { file, src } of JS_PAGES) {
     if (!PAGES.test(file)) continue;
@@ -2454,8 +2458,8 @@ test('R24 Loeschen: EINE Form app-weit - `btn--danger-outline` mit Wort, kein `d
     .flatMap((f) => [...eachRule(readFileSync(new URL(`../public/styles/${f}`, import.meta.url), 'utf8'))].map((r) => r.selector));
   assert.ok(!css.some((sel) => /\.btn--danger-ghost\b/.test(sel)), 'keine Regel fuer `.btn--danger-ghost`');
   // Der Notiz-Lesedialog schaltet das Gewicht nicht mehr um.
-  const notes = JS.find(({ file }) => file.endsWith('pages/notes.js')).src;
-  const sync = notes.slice(notes.indexOf('function syncFooter(view)'), notes.indexOf('function animatePane('));
+  const notes = JS.find(({ file }) => file === 'public/pages/notes/dialogs/note-editor.ts').src;
+  const sync = notes.slice(notes.indexOf('function syncFooter(view'), notes.indexOf('function animatePane('));
   assert.doesNotMatch(sync, /classList\.toggle\('btn--danger/);
   assert.match(notes, /<button type="button" class="btn btn--danger-outline" id="note-modal-delete">/);
 });
@@ -2955,7 +2959,7 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
   const uses = [
     ['public/pages/tasks/views/card.ts', /class="tag task-tag task-tag--filter"/],
     ['public/pages/shopping.js', /class="tag list-row__tag"/],
-    ['public/pages/notes.js', /class="tag note-category-badge/],
+    ['public/pages/notes/views/read.ts', /class="tag note-category-badge/],
     ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
     ['public/pages/health/views/meds.ts', /<span class="tag">/],
   ];
