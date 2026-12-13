@@ -3850,3 +3850,29 @@ test('R24 S12: Extra ohne Schichttyp meldet sich beim Absenden am Hinweis, statt
     __test.scheduleState().types = typesBefore;
   }
 });
+
+// #3130: die Feldzeile einer Schichtart passt auf schmalen Schirmen nicht in
+// eine Flex-Zeile (Griff + Name + Schalter + drei 48px-Knoepfe). Gemessen bei
+// 360px brach die erste Fassung (`flex: 1 1 100%` am Namen) in VIER Zeilen:
+// Griff allein, Name, Schalter + Pfeile, x allein. Jetzt zwei Zeilen: Griff +
+// Name, darunter Schalter + Pfeile + x - in DOM- und damit Fokusreihenfolge.
+// Ein komponenteninterner Umbruch ist eine Container-Query (DESIGN.md,
+// Breakpoints), kein neuer Viewport-Breakpoint.
+test('#3130: die Feldzeile bricht per Container-Query in zwei Zeilen, Griff + Name oben', async () => {
+  const { eachRule } = await import('./css-rules.js');
+  const rules = [...eachRule(readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8'))];
+  /** @param {string} sel */
+  const find = (sel, inContainer) => rules.filter((r) => r.selector.split(',').map((s) => s.trim()).includes(sel)
+    && (inContainer ? r.at.some((a) => /^@container\b/.test(a)) : r.at.length === 0));
+  const host = find('.schedule-type-fields-rows', false)[0];
+  assert.match(host?.body ?? '', /container:\s*schedule-type-fields\s*\/\s*inline-size/, 'die Liste ist der Container der Zeilen');
+  const row = find('.schedule-type-field-row', true)[0];
+  assert.ok(row, 'eine Container-Regel fuer .schedule-type-field-row');
+  assert.match(row.at.join(' '), /@container schedule-type-fields \(max-width:/);
+  assert.match(row.body, /display:\s*grid/);
+  assert.match(row.body, /grid-template-columns:\s*auto 1fr auto auto auto/, 'Spalten: Griff, Rest, drei Knoepfe');
+  assert.match(find('.schedule-type-field-row__name', true)[0]?.body ?? '', /grid-column:\s*2 \/ -1/, 'der Name nimmt die ganze erste Zeile neben dem Griff');
+  assert.match(find('.schedule-type-field-row__overlay', true)[0]?.body ?? '', /grid-column:\s*1 \/ 3/, 'der Schalter beginnt die zweite Zeile, die Knoepfe folgen');
+  const viewport = rules.filter((r) => r.at.some((a) => /^@media\b/.test(a)) && /\.schedule-type-field-row/.test(r.selector));
+  assert.deepEqual(viewport.map((r) => r.selector.trim()), [], 'kein Viewport-Breakpoint fuer die Feldzeile');
+});

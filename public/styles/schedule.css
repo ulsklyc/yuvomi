@@ -231,6 +231,8 @@
   flex-direction: column;
   gap: var(--space-1);
   margin-bottom: var(--space-2);
+  /* #3130: misst die Breite, an der die Feldzeile in zwei Zeilen bricht. */
+  container: schedule-type-fields / inline-size;
 }
 
 .schedule-type-field-row {
@@ -258,21 +260,31 @@
   font-size: var(--text-2xs);
 }
 
-/* #3130: auf schmalen Bildschirmen ist die Zeile eine einzeilige Flex-Zeile,
- * deren feste Breiten (Toggle + 3 Icon-Buttons + Griff) die Dialogbreite
- * uebersteigen und Feldname/Toggle/Label uebereinander schieben. Der Name
- * bekommt eine eigene Zeile, das Toggle-Label darf umbrechen. */
-@media (max-width: 639px) {
+/* #3130: AUF SCHMALEN SCHIRMEN ZWEI ZEILEN. Griff + Name + Schalter + drei
+ * 48px-Knoepfe brauchen rund 370px plus den Namen; im Dialog eines 360px-
+ * Telefons hat die Liste 302px, und alles schob sich ineinander. Darunter wird
+ * die Zeile ein Raster: oben Griff und Name ueber die volle Breite, darunter
+ * Schalter, Pfeile und x - in DOM- und damit Fokusreihenfolge. Gemessen bei
+ * 360px: zwei Zeilen, Name 262px breit. Die erste Fassung (`flex: 1 1 100%`
+ * am Namen) brach in vier Zeilen, der Griff stand allein.
+ * Ein komponenteninterner Umbruch ist eine Container-Query, kein neuer
+ * Viewport-Breakpoint (DESIGN.md, Breakpoints). Die Schwelle 30rem laesst den
+ * Desktop-Dialog (Liste 486px) einzeilig wie bisher. Der Container ist
+ * `.schedule-type-fields-rows` (oben). */
+@container schedule-type-fields (max-width: 30rem) {
   .schedule-type-field-row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto 1fr auto auto auto;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
   }
 
   .schedule-type-field-row__name {
-    flex: 1 1 100%;
+    grid-column: 2 / -1;
   }
 
   .schedule-type-field-row__overlay {
-    flex: 1 1 auto;
+    grid-column: 1 / 3;
     min-width: 0;
   }
 }
