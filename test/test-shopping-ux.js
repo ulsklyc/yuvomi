@@ -521,6 +521,15 @@ test('parseShoppingQuantity: die Schreibweisen aus dem Seed bleiben, wie sie war
 // R23 (D3): „2 Dosen" und „1 Packung" landeten bei Stück und legten im Vorrat
 // eine zweite Zeile neben die Dosen im Regal. Gelesen werden die Einheitennamen
 // der Sprache (dieselben Keys, die der Vorrat zeigt) und englische Kurzformen.
+test('parseShoppingQuantity: Tube, Rolle, Karton und Portion als englische Kurzform (#2607)', () => {
+  const p = __test.parseShoppingQuantity;
+  const words = __test.pantryUnitWords(['tube', 'roll', 'box', 'portion']);
+  assert.deepEqual(p('2 rolls', words), { quantity: 2, unit: 'roll' });
+  assert.deepEqual(p('1 tube', words), { quantity: 1, unit: 'tube' });
+  assert.deepEqual(p('3 boxes', words), { quantity: 3, unit: 'box' });
+  assert.deepEqual(p('4 portions', words), { quantity: 4, unit: 'portion' });
+});
+
 test('parseShoppingQuantity: Einheiten als Wort, mit und ohne Leerzeichen (R23, D3)', () => {
   const p = __test.parseShoppingQuantity;
   const de = new Map([['dose', 'can'], ['dosen', 'can'], ['packung', 'pkg'], ['packungen', 'pkg'], ['stück', 'pcs'], ['flaschen', 'bottle'], ['g', 'g'], ['l', 'l']]);

@@ -841,3 +841,15 @@ test('Lagerorte nennen "gibt es schon", "gibt es nicht mehr" und "letzter Ort" (
   const last = await call('DELETE', `/pantry/locations/${ids[0]}`);
   assert.deepEqual([last.status, last.body?.reason], [400, 'pantry_location_last']);
 });
+
+test('POST/PATCH /pantry: Tube, Rolle, Karton und Portion werden gespeichert, nicht zu Stueck (#2607)', async () => {
+  for (const unit of ['tube', 'roll', 'box', 'portion']) {
+    const made = await call('POST', '/pantry', { name: `Einheit ${unit}`, quantity: 2, unit });
+    assert.equal(made.status, 201, `${unit}: ${JSON.stringify(made.body)}`);
+    assert.equal(made.body.data.unit, unit);
+  }
+  const roll = await call('POST', '/pantry', { name: 'Klopapier 2607', quantity: 4, unit: 'pcs' });
+  const moved = await call('PATCH', `/pantry/${roll.body.data.id}`, { unit: 'roll' });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.data.unit, 'roll');
+});

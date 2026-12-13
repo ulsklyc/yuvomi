@@ -3226,6 +3226,10 @@ const UNIT_SHORTHANDS = Object.freeze({
   bottle: ['bottle', 'bottles', 'btl'],
   jar: ['jar', 'jars'],
   bag: ['bag', 'bags'],
+  tube: ['tube', 'tubes'],
+  roll: ['roll', 'rolls'],
+  box: ['box', 'boxes'],
+  portion: ['portion', 'portions'],
 });
 
 function pantryUnitWords(units) {
