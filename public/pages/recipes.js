@@ -4,12 +4,12 @@
  */
 
 import { api } from '/api.js';
-import { t, formatDateInput, parseDateInput, isDateInputValid } from '/i18n.js';
+import { t, getLocale, formatDateInput, parseDateInput, isDateInputValid } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
 import { esc, REQUIRED_MARK, externalHref } from '/utils/html.js';
 import { openModal as openSharedModal, closeModal as closeSharedModal, advancedSection, wireBlurValidation, reportFieldError, refocusAfterRender, captureModalContext, captureOpenContext, isModalContextCurrent, isOwnModalOpen } from '/components/modal.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
-import { renderKitchenTabsBar, mountKitchenSearchTrailing } from '/utils/kitchen-tabs.js';
+import { renderKitchenTabsBar, mountKitchenSearchTrailing, refreshKitchenBadges } from '/utils/kitchen-tabs.js';
 import { resolveShoppingTarget, announceTransfer, transferMessage, mayTransferRecipeToShopping } from '/utils/kitchen-transfer.js';
 import { popoverMenuHtml, installPopoverMenus } from '/utils/popover-menu.js';
 import { ingredientRowHTML } from '/utils/ingredient-row.js';
@@ -30,8 +30,10 @@ import { mountMasterDetail, splitViewDetailHtml, detailPaneHeaderEl, releaseAddr
 import { openDetailView, closeDetailView, detailFooterEl, withPrimaryEdit } from '/components/detail-view.js';
 import { mayWritePath } from '/utils/module-access.js';
 import { errorSentence, isGone, isAlreadyDeleted } from '/utils/friendly-error.js';
+import { showToast } from '/utils/toast-show.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 
+/** @type {any} */
 let _container = null;
 /** Laufende Nummer fuer die Label-IDs der Portionen-Stepper (Spalte + Blatt). */
 let _stepperSeq = 0;
@@ -636,6 +638,7 @@ const SPLIT_ACTIONS = {
   duplicate: (recipe) => duplicateRecipe(recipe),
   'to-shopping': (recipe, btn) => transferRecipe(recipe, btn),
   'add-to-meals': (recipe, btn) => planRecipe(recipe, btn),
+  'take-from-pantry': (/** @type {any} */ recipe, /** @type {any} */ btn) => takeRecipeFromPantry(recipe, btn),
 };
 
 // Mehrwege-Filter (Alle/Nativ/pro Provider) als Trigger + Popover-Menü im
@@ -1244,6 +1247,9 @@ function fillRecipeDetail(detail, recipe) {
 
   const addToShopping = shoppingTransferButton(recipe, ingredients);
   if (addToShopping) detailActions.appendChild(addToShopping);
+
+  const takeFromPantry = pantryTakeButton(recipe, ingredients);
+  if (takeFromPantry) detailActions.appendChild(takeFromPantry);
 
   const recipeHref = externalHref(recipe.recipe_url);
   if (recipeHref) {
@@ -2228,6 +2234,132 @@ function showChangedRecipe(fresh, owner) {
   if (idx < 0) return;
   state.recipes[idx] = fresh;
   renderRecipeList({ repaint: true });
+}
+
+/* AUS DEM VORRAT NEHMEN.
+ *
+ * Wer ein Rezept gekocht hat, zieht seine Zutaten in EINEM Schritt vom Vorrat
+ * ab, statt jede Zeile einzeln herunterzuzaehlen. Abgezogen wird nur, was der
+ * Haushalt zugeordnet hat (die Zuordnung oben) und was sich rechnen laesst:
+ * „250 g" von „1 kg Mehl" ja, „1 EL" von „500 g Zucker" nein - die Regel steht
+ * in server/services/pantry-take.js. Mit den gewaehlten Portionen, wie
+ * „Auf die Einkaufsliste".
+ *
+ * REICHT DER BESTAND NICHT, steht die Zeile danach auf 0, und der Toast sagt,
+ * welche (Warnung statt Erfolg) - ebenso, was sich nicht abbuchen liess.
+ * Rueckgaengig legt genau das Abgezogene wieder dazu (POST /pantry/take/undo).
+ */
+
+/**
+ * Darf dieses Konto abbuchen? ZWEI RIEGEL wie bei der Zuordnung
+ * (mayMatchIngredient): der Pfad gehoert `meals`, die Route verlangt dazu
+ * `pantry: write`.
+ * @param {number|string} recipeId
+ */
+function mayTakeFromPantry(recipeId) {
+  return pantryAccess() === 'write' && mayWritePath(`/recipes/${recipeId}/take-from-pantry`);
+}
+
+/**
+ * Der Knopf „Aus dem Vorrat nehmen" im Rezeptdetail - oder `null`, wenn er
+ * nichts ausloesen koennte: ohne Recht oder ohne eine einzige zugeordnete
+ * Zutat (dann fuehrt der Weg erst ueber „mit dem Vorrat verknuepfen").
+ * @param {{ id: number }} recipe
+ * @param {{ pantry_item_id?: number | null }[]} ingredients
+ */
+function pantryTakeButton(recipe, ingredients) {
+  if (!ingredients.some((ing) => ing.pantry_item_id)) return null;
+  if (!mayTakeFromPantry(recipe.id)) return null;
+  const btn = document.createElement('button');
+  btn.className = 'btn btn--secondary';
+  btn.type = 'button';
+  btn.dataset.action = 'take-from-pantry';
+  btn.dataset.id = String(recipe.id);
+  btn.textContent = t('recipes.takeFromPantry');
+  return btn;
+}
+
+/**
+ * Namen als Aufzaehlung der Oberflaechensprache („Mehl, Eier und Milch").
+ * @param {string[]} names
+ */
+function listOfNames(names) {
+  const unique = [...new Set(names)];
+  try {
+    return new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format(unique);
+  } catch {
+    return unique.join(', ');
+  }
+}
+
+/**
+ * @typedef {{ name: string, pantry_item_name: string, quantity_taken: number, short: boolean }} PantryTaken
+ * @typedef {{ name: string, reason: string }} PantrySkipped
+ */
+
+/**
+ * Was der Toast nach dem Abbuchen sagt - und ob er warnen muss.
+ * @param {{ taken?: PantryTaken[], skipped?: PantrySkipped[] }} result
+ */
+function takeFromPantryMessage({ taken = [], skipped = [] }) {
+  const done = taken.filter((entry) => entry.quantity_taken > 0 && !entry.short);
+  const short = taken.filter((entry) => entry.short);
+  // „Nicht zugeordnet" ist der Normalfall (pantryMatchEl) und braucht kein
+  // Wort; genannt wird nur, was zugeordnet ist und trotzdem stehen blieb.
+  const unclear = skipped.filter((entry) => entry.reason !== 'not_matched');
+  const parts = [];
+  if (done.length) parts.push(t('recipes.takeFromPantryDone', { items: listOfNames(done.map((e) => e.pantry_item_name)) }));
+  if (short.length) parts.push(t('recipes.takeFromPantryShort', { items: listOfNames(short.map((e) => e.pantry_item_name)) }));
+  if (unclear.length) parts.push(t('recipes.takeFromPantrySkipped', { items: listOfNames(unclear.map((e) => e.name)) }));
+  if (!done.length && !short.length) parts.unshift(t('recipes.takeFromPantryNone'));
+  return { message: parts.join(' '), warn: short.length > 0 || unclear.length > 0 };
+}
+
+/**
+ * @param {any} recipe
+ * @param {HTMLButtonElement | null} btn
+ */
+async function takeRecipeFromPantry(recipe, btn) {
+  // Zweite Linie hinter dem Markup (Regel 2 in utils/module-access.js).
+  if (!mayTakeFromPantry(recipe.id)) return;
+  if (btn) btn.disabled = true;
+  const owner = _container;
+  try {
+    // Die gewaehlten Portionen gehen mit, samt der Zeile je Menge - wie bei
+    // transferRecipe(), und aus demselben Grund (409 statt falscher Zutat).
+    const factor = chosenFactor(recipe);
+    /** @type {{ quantities?: (string | null)[], ingredientIds?: number[] }} */
+    const body = {};
+    if (factor !== 1) {
+      body.quantities = scaledIngredients(recipe.ingredients, factor).map((/** @type {any} */ ing) => ing.quantity);
+      body.ingredientIds = recipe.ingredients.map((/** @type {any} */ ing) => ing.id);
+    }
+    /** @type {any} */
+    const res = await api.post(`/recipes/${recipe.id}/take-from-pantry`, body);
+    const changes = res.data?.changes ?? [];
+    const { message, warn } = takeFromPantryMessage(res.data ?? {});
+    refreshKitchenBadges();
+
+    const undo = changes.length && mayWritePath('/pantry/take/undo')
+      ? async () => {
+          try {
+            await api.post('/pantry/take/undo', { changes });
+            refreshKitchenBadges();
+            showToast(t('recipes.takeFromPantryUndone'), 'info');
+          } catch (err) {
+            showToast(errorSentence(err), 'danger');
+          }
+        }
+      : null;
+    // Mit Hinweis laenger: wer liest, welche Zutaten fehlen, braucht mehr als
+    // die fuenf Sekunden einer Quittung.
+    showToast(message, warn ? 'warning' : (changes.length ? 'success' : 'info'), warn ? 10000 : 5000, undo);
+  } catch (/** @type {any} */ err) {
+    reportError(err, { owner, recipeId: recipe.id });
+    if (err?.data?.reason === 'recipes_ingredients_changed') showChangedRecipe(err.data.recipe, owner);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function removeRecipe(recipe) {

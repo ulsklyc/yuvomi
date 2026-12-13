@@ -2,7 +2,7 @@ import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.
 import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { OPTIONAL_DATE_PATTERN } from '../../utils/datetime-pattern.js';
 import { PANTRY_UNITS } from '../../../public/shared/pantry-units.js';
-import { MAX_ORDER_ROWS, MAX_SHOPPING_ITEMS } from '../array-limits.js';
+import { MAX_INGREDIENTS, MAX_ORDER_ROWS, MAX_SHOPPING_ITEMS } from '../array-limits.js';
 
 /**
  * `min_quantity` on a pantry item since #1448, step 3: the product's value,
@@ -87,8 +87,45 @@ const LOCATION_FIELDS = {
   icon: { type: ['string', 'null'], maxLength: MAX_SHORT, description: 'A Lucide icon name; `null` or `""` keeps the stored one (on create: `package`).' },
 };
 
+/**
+ * POST /pantry/take/undo: the way back from POST /recipes/{id}/take-from-pantry.
+ * Its own function, so pantryPaths() stays within the function length limit.
+ */
+function takeUndoPath() {
+  return {
+    post: withValidationRefusal(op({
+      summary: 'Undo taking recipe ingredients out of the pantry',
+      description: 'Body: `{ changes }`, the `changes` of one `POST /api/v1/recipes/{id}/take-from-pantry` response. Each pantry item gets back exactly the amount that was taken from it. '
+        + 'The amount is added, not written back, so a change someone made to the item in the meantime stays. Items that are gone, and entries without a positive `quantity_taken`, are skipped; `restored` reports how many items actually went back.',
+      tag: 'Pantry',
+      stateChanging: true,
+      requestBody: body({
+        type: 'object',
+        required: ['changes'],
+        properties: {
+          changes: {
+            type: 'array', maxItems: MAX_INGREDIENTS,
+            items: {
+              type: 'object',
+              required: ['pantry_item_id', 'quantity_taken'],
+              properties: {
+                pantry_item_id: { type: 'integer' },
+                quantity_taken: { type: 'number', minimum: 0 },
+              },
+            },
+          },
+        },
+      }),
+    })),
+  };
+}
+
 export function pantryPaths() {
-  return withCaseReasons('pantry', CASE_REASONS, {
+  return withCaseReasons('pantry', CASE_REASONS, { ...pantryPathItems(), '/api/v1/pantry/take/undo': takeUndoPath() });
+}
+
+function pantryPathItems() {
+  return {
     '/api/v1/pantry': {
       get: op({
         summary: 'List pantry items with storage locations and categories',
@@ -285,7 +322,7 @@ export function pantryPaths() {
         responses: answers(204, 'Pantry item deleted', { 404: apiError('No such pantry item') }),
       }),
     },
-  });
+  };
 }
 
 // #1909: was der Lagerort-Verwalter erreicht.

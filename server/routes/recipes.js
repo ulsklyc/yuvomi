@@ -16,6 +16,7 @@ import { getAdapter } from '../services/recipe-providers/index.js';
 import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { mayReadModule, mayWriteModule } from '../authorize/index.ts';
 import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer } from '../services/kitchen-handover.js';
+import { takeIngredientsFromPantry } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -615,6 +616,67 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
     return { transferred: addedIds.length, skipped, added_ids: addedIds };
   });
 
+  res.json({ data: result });
+});
+
+// --------------------------------------------------------
+// Integration: Rezept gekocht → Vorrat verringern
+// --------------------------------------------------------
+
+/**
+ * POST /api/v1/recipes/:id/take-from-pantry
+ * Zieht die Zutaten eines Rezepts vom Vorrat ab - ueber die bestaetigten
+ * Zuordnungen Zutat -> Vorratszeile (PUT /:id/ingredient-match).
+ * Body: { quantities?: (string|null)[], ingredientIds?: number[] }
+ * Response: { data: { taken, skipped, changes } }
+ *
+ * DIE MENGEN wie bei /:id/to-shopping-list: ohne `quantities` die
+ * gespeicherten, mit ihnen die im Browser umgerechneten (Portionen-Stepper) -
+ * und dann mit `ingredientIds`, damit keine Menge still bei einer anderen Zutat
+ * landet (409 `recipes_ingredients_changed`, wie dort).
+ *
+ * WAS ABGEZOGEN WIRD, sagt server/services/pantry-take.js: nur zugeordnete
+ * Zutaten mit rechenbarer Menge und passender Einheit; nie unter 0 - reicht der
+ * Bestand nicht, steht die Zeile auf 0 und die Zutat traegt `short: true`.
+ * `changes` traegt das Rueckgaengig (POST /pantry/take/undo).
+ *
+ * DAS RECHT wie bei der Zuordnung nebenan: der Pfad gehoert dem Scope-Modul
+ * `meals`, geschrieben wird der Vorrat - also dessen Schreibrecht auf beiden
+ * Achsen, vor validateRequest() und vor den 404ern (requirePantryWrite).
+ */
+router.post('/:id/take-from-pantry', requirePantryWrite, validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!id) return res.status(400).json({ error: 'Invalid recipe ID.', code: 400 });
+
+  const recipe = db.get().prepare('SELECT id FROM recipes WHERE id = ?').get(id);
+  if (!recipe) return res.status(404).json({ error: 'Recipe not found.', code: 404, reason: 'recipes_recipe_not_found' });
+
+  /** @type {{ id: number, name: string, quantity: string | null, pantry_item_id: number | null }[]} */
+  const ingredients = attachPantryMatches(req, db.get().prepare(
+    'SELECT id, recipe_id, name, quantity FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id ASC',
+  ).all(id));
+
+  // Dieselben Pruefungen wie bei /:id/to-shopping-list (Begruendung dort).
+  /** @type {{ quantities?: (string | null)[], ingredientIds?: number[] }} */
+  const { quantities, ingredientIds } = req.body ?? {};
+  if (quantities !== undefined) {
+    if (quantities.some((q) => q !== null && q.length > MAX_SHORT)) {
+      return res.status(400).json({ error: 'Quantities must be one text per ingredient.', code: 400 });
+    }
+    if (!Array.isArray(ingredientIds) || ingredientIds.length !== quantities.length
+      || ingredientIds.some((v) => !Number.isSafeInteger(v) || v < 1)) {
+      return res.status(400).json({ error: 'Quantities need the ingredientIds they belong to, one per quantity.', code: 400 });
+    }
+    if (ingredientIds.length !== ingredients.length || ingredients.some((ing, i) => ing.id !== ingredientIds[i])) {
+      return res.status(409).json({
+        error: 'The recipe ingredients changed since they were loaded.', code: 409,
+        reason: 'recipes_ingredients_changed', recipe: loadRecipeWithIngredients(req, id),
+      });
+    }
+    quantities.forEach((q, i) => { ingredients[i].quantity = q?.trim() || null; });
+  }
+
+  const result = withTx(db.get(), () => takeIngredientsFromPantry(db.get(), ingredients));
   res.json({ data: result });
 });
 

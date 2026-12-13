@@ -36,6 +36,7 @@ import { str, oneOf, date, id as idParam, collectErrors, MAX_TITLE, MAX_TEXT, MA
 import { normalizePantryUnit, normalizePantryQuantity, convertPantryQuantity } from '../../public/shared/pantry-units.js';
 import { syncPantryExpiryReminder, resolvePantryAccess } from '../services/pantry-reminders.js';
 import { assignPantryProduct, productKey, writeMinimumThrough } from '../services/pantry-products.js';
+import { restoreTakenFromPantry } from '../services/pantry-take.js';
 import { todayKey as householdToday } from '../utils/timezone.js';
 import { mayReadModule } from '../authorize/index.ts';
 import { validateRequest } from '../api/validate-request.ts';
@@ -550,6 +551,30 @@ router.post('/import-shopping/undo', validateRequest(), (req, res) => {
     return { removed, reduced };
   });
 
+  res.json({ data: result });
+});
+
+// --------------------------------------------------------
+// POST /api/v1/pantry/take/undo
+// Nimmt ein „Aus dem Vorrat nehmen" eines Rezepts zurueck
+// (POST /recipes/:id/take-from-pantry).
+// Body: { changes } - die `changes` aus dessen Antwort.
+// Response: { data: { restored } }
+//
+// Je Zeile kommt genau die abgezogene Menge wieder dazu - dazugelegt statt
+// zurueckgeschrieben, wie bei /import-shopping/undo: wer im Fenster des Toasts
+// selbst an der Zeile drehte, behaelt seine Aenderung. Was inzwischen weg ist,
+// wird still uebergangen. Schreibt nur in den Vorrat, also allein dessen
+// Schreibrecht (Pfad-Guard).
+// --------------------------------------------------------
+router.post('/take/undo', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  // Die Form sagt das Schema: `changes` ist Pflicht, je Eintrag eine ganze
+  // Zahl `pantry_item_id` und eine Zahl `quantity_taken` ab 0.
+  const changes = req.body.changes
+    .filter((/** @type {any} */ c) => c.pantry_item_id > 0 && Number.isFinite(c.quantity_taken) && c.quantity_taken > 0);
+  if (!changes.length) return res.json({ data: { restored: 0 } });
+
+  const result = withTx(db.get(), () => restoreTakenFromPantry(db.get(), changes));
   res.json({ data: result });
 });
 

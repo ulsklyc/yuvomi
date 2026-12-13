@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Take a cooked recipe's ingredients out of the pantry in one step.** The recipe detail
+  (opened from the meal plan's chef hat, or in Recipes) has a new "Take from pantry" button
+  next to "To shopping list". It reduces every ingredient that is linked to a pantry item by
+  the amount the recipe needs, for the number of servings chosen above the ingredients. Amounts
+  in a different but compatible unit are converted (g/kg, ml/l, and written forms such as
+  "Gramm", "Dosen" or "Stück"); an item never goes below 0. When there is not enough in stock
+  the item is set to 0 and the message names it; ingredients whose amount or unit cannot be
+  matched ("1 EL", "a pinch") are left alone and named too. "Undo" puts back exactly what was
+  taken. For API clients: `POST /api/v1/recipes/{id}/take-from-pantry` and
+  `POST /api/v1/pantry/take/undo`.
+
 ## [2.100.0] - 2026-12-13
 
 ### Added

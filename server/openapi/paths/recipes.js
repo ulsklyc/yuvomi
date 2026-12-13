@@ -175,6 +175,54 @@ export function recipesPaths() {
         },
       }),
     },
+    '/api/v1/recipes/{id}/take-from-pantry': {
+      post: op({
+        summary: 'Take recipe ingredients out of the pantry',
+        tag: 'Recipes',
+        description: 'Reduces the pantry by the ingredients of this recipe, for the household that has just cooked it. Only ingredients with a confirmed pantry match (`PUT /recipes/{id}/ingredient-match`) are touched - nothing is matched by name. '
+          + 'An ingredient is taken when its quantity starts with a number (decimal, fraction such as `1/2` or `1 1/2`, or `½`) and its written unit fits the unit of the matched pantry item: the same unit, one that converts (g/kg, ml/l, and `cl`/`dl` as ml), a common written form of one (`Gramm`, `Dosen`, `Stück`, `bottles` ...), or no unit at all for a counting unit (`pcs`, `pkg`, `can`, `bottle`, `jar`, `bag`). '
+          + 'A pantry item never goes below 0: when there is not enough, it is set to 0 and the ingredient is marked `short: true`. Several ingredients matched to the same item are taken one after the other. '
+          + 'The response lists `taken` (`name`, `pantry_item_id`, `pantry_item_name`, `quantity_taken` and `remaining` in the item\'s `unit`, `short`), `skipped` (`name`, `reason`: `not_matched`, `no_amount` or `unit_mismatch`) and `changes` (`pantry_item_id`, `quantity_taken` per item), which `POST /api/v1/pantry/take/undo` takes back. '
+          + 'An optional `quantities` array works as in `POST /recipes/{id}/to-shopping-list`: one text (or `null`) per ingredient replaces the stored quantities, so a recipe viewed for another number of servings takes the scaled amounts; `ingredientIds` is then required, and when it no longer matches the recipe nothing is taken and the answer is 409 `recipes_ingredients_changed` with the current recipe in `recipe`. '
+          + 'Writes the pantry, so it requires write access to the `pantry` module in addition to `meals` (which owns `/recipes`) - a credential without it is refused with 403, for any body. Then the body is checked against the schema, before the recipe is looked up.',
+        params: [idParam('id', RECIPE_ID)],
+        stateChanging: true,
+        requestBody: {
+          required: false,
+          description: 'JSON request body; left out, the stored quantities are taken.',
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  quantities: {
+                    type: 'array',
+                    maxItems: MAX_INGREDIENTS,
+                    items: { type: ['string', 'null'], maxLength: MAX_SHORT },
+                    description: `One text (at most ${MAX_SHORT} characters) or \`null\` per ingredient, in the order of \`ingredientIds\`.`,
+                  },
+                  ingredientIds: {
+                    type: 'array',
+                    maxItems: MAX_INGREDIENTS,
+                    items: { type: 'integer', minimum: 1 },
+                    description: 'The ingredient row ids the quantities belong to; required with `quantities`, ignored without.',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Successful response' },
+          400: { $ref: '#/components/responses/BadRequest' },
+          401: { $ref: '#/components/responses/Unauthorized' },
+          403: { $ref: '#/components/responses/Forbidden' },
+          404: { description: 'No such recipe' },
+          409: { description: 'The recipe\'s ingredients changed since `ingredientIds` were loaded; `recipe` carries the current recipe' },
+          500: { $ref: '#/components/responses/InternalServerError' },
+        },
+      }),
+    },
     '/api/v1/recipes/{id}/ingredient-match': {
       put: op({
         summary: 'Confirm which stock row a recipe ingredient means',
@@ -259,6 +307,9 @@ const CASE_REASONS = {
   '/api/v1/recipes/{id}': { put: `${RECIPE_GONE}, ${MIRRORED}`, delete: `${RECIPE_GONE}, ${MIRRORED}` },
   '/api/v1/recipes/{id}/to-shopping-list': {
     post: `${RECIPE_GONE}, \`shopping_list_not_found\` (404, the chosen shopping list does not exist), \`recipes_ingredients_changed\` (409, the ingredients changed since \`ingredientIds\` were loaded; \`recipe\` carries the current recipe), ${SHOPPING_WRITE_REQUIRED}`,
+  },
+  '/api/v1/recipes/{id}/take-from-pantry': {
+    post: `${RECIPE_GONE}, \`recipes_ingredients_changed\` (409, the ingredients changed since \`ingredientIds\` were loaded; \`recipe\` carries the current recipe), ${PANTRY_WRITE_REQUIRED}`,
   },
   '/api/v1/recipes/{id}/ingredient-match': {
     put: `${RECIPE_GONE}, \`recipes_ingredient_not_found\` (404, the recipe no longer has this ingredient), \`recipes_selected_pantry_item_not_found\` (404, the chosen pantry item does not exist), ${PANTRY_WRITE_REQUIRED}`,
