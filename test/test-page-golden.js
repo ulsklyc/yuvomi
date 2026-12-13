@@ -486,7 +486,7 @@ test('font: a machine with other default fonts draws the same master', { skip: U
 });
 
 test('font: a machine with other default fonts gives the same computed-style master', { skip: UPDATE }, async () => {
-  // The list leaves out what layout decides (width, height, grid tracks); a
+  // The list leaves out what layout decides (width, height, used track sizes); a
   // value that still follows the fonts would differ between macOS and Linux.
   const other = 'Verdana';
   for (const stateName of ['admin', 'admin-mobile']) {

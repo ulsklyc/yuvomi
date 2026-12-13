@@ -405,6 +405,8 @@ main#component-root
           flex-grow: 1
           align-items: start
           column-gap: 24px
+          grid-template-columns: clamp(480px, 40%, 520px) minmax(0px, 1fr)
+          grid-template-rows: minmax(0px, 1fr)
           div.birthdays-split__list.split-view__list
             box-sizing: border-box
             div#birthdays-list.birthdays-list.row-carrier

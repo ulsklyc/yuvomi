@@ -191,6 +191,7 @@ main#component-root
           align-items: start
           row-gap: 32px
           column-gap: 24px
+          grid-template-columns: minmax(0px, 720px) minmax(360px, 1fr)
           div.page-columns__main
             display: flex
             box-sizing: border-box

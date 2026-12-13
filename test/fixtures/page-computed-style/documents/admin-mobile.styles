@@ -1706,6 +1706,7 @@ main#component-root
       align-items: stretch
       row-gap: 16px
       column-gap: 16px
+      grid-template-columns: minmax(200px, 280px) minmax(0px, 1fr)
       aside.documents-folder-browser
         display: none
         box-sizing: border-box
@@ -1820,6 +1821,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(66, 88, 126)
               cursor: pointer
               ::after content: ""
@@ -1927,6 +1929,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(99, 97, 91)
               cursor: pointer
               ::after content: ""
@@ -2054,6 +2057,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(99, 97, 91)
               cursor: pointer
               ::after content: ""
@@ -2253,6 +2257,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(66, 88, 126)
               cursor: pointer
               ::after content: ""
@@ -2360,6 +2365,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(99, 97, 91)
               cursor: pointer
               ::after content: ""
@@ -2467,6 +2473,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(99, 97, 91)
               cursor: pointer
               ::after content: ""
@@ -2574,6 +2581,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(99, 97, 91)
               cursor: pointer
               ::after content: ""
@@ -2674,6 +2682,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -2886,6 +2895,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -3098,6 +3108,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -3310,6 +3321,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -3522,6 +3534,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -3734,6 +3747,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -3946,6 +3960,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -4158,6 +4173,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -4370,6 +4386,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -4582,6 +4599,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -4794,483 +4812,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
-            cursor: pointer
-            div.document-row__icon
-              display: flex
-              box-sizing: border-box
-              min-width: auto
-              min-height: auto
-              border-top-left-radius: 12px
-              border-top-right-radius: 12px
-              border-bottom-right-radius: 12px
-              border-bottom-left-radius: 12px
-              background-color: rgb(237, 234, 227)
-              flex-shrink: 0
-              justify-content: center
-              align-items: center
-              color: rgb(99, 97, 91)
-              i
-                display: block
-                box-sizing: border-box
-                min-width: auto
-                min-height: auto
-                font-style: italic
-            div.document-row__body.list-row__main
-              display: grid
-              box-sizing: border-box
-              min-height: auto
-              flex-grow: 1
-              align-content: center
-              row-gap: 2px
-              column-gap: 2px
-              h2.document-row__title.list-row__name
-                display: flow-root
-                box-sizing: border-box
-                min-height: auto
-                margin-top: 0px
-                margin-bottom: 0px
-                overflow-x: hidden
-                overflow-y: hidden
-                flex-grow: 1
-                font-weight: 500
-                line-height: 20.8px
-                overflow-wrap: anywhere
-                hyphens: auto
-              div.document-row__meta.list-row__meta
-                display: flex
-                box-sizing: border-box
-                min-height: auto
-                overflow-x: hidden
-                overflow-y: hidden
-                flex-wrap: wrap
-                align-items: center
-                row-gap: 8px
-                column-gap: 8px
-                color: rgb(107, 103, 95)
-                font-size: 13px
-                line-height: 19.11px
-                overflow-wrap: break-word
-                span.doc-badge.doc-badge--expiring
-                  display: block
-                  position: relative
-                  box-sizing: border-box
-                  min-width: auto
-                  max-width: 100%
-                  min-height: auto
-                  padding-top: 1px
-                  padding-right: 8px
-                  padding-bottom: 1px
-                  padding-left: 8px
-                  border-top-left-radius: 9999px
-                  border-top-right-radius: 9999px
-                  border-bottom-right-radius: 9999px
-                  border-bottom-left-radius: 9999px
-                  background-color: rgb(255, 240, 217)
-                  overflow-x: hidden
-                  overflow-y: hidden
-                  text-overflow: ellipsis
-                  align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  color: rgb(143, 79, 0)
-                  font-size: 12px
-                  font-weight: 500
-                  line-height: 16.8px
-                  white-space: nowrap
-                  i
-                    box-sizing: border-box
-                    font-style: italic
-                  span.doc-badge__full
-                    display: block
-                    position: absolute
-                    box-sizing: border-box
-                    overflow-x: hidden
-                    overflow-y: hidden
-                  span.doc-badge__short
-                    box-sizing: border-box
-                span.document-row__meta-stats
-                  display: flex
-                  box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
-                  align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  font-variant-numeric: tabular-nums
-                  white-space: nowrap
-                span
-                  display: flex
-                  box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
-                  align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  white-space: nowrap
-                  i
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    font-style: italic
-            div.document-row__stats
-              display: none
-              box-sizing: border-box
-              flex-shrink: 0
-              justify-content: flex-start
-              align-items: center
-              row-gap: 8px
-              column-gap: 8px
-              grid-column-start: 2
-              color: rgb(107, 103, 95)
-              font-size: 12px
-              font-variant-numeric: tabular-nums
-              line-height: 17.64px
-              white-space: nowrap
-              span.document-row__date
-                box-sizing: border-box
-              span.document-row__size
-                box-sizing: border-box
-            div.document-row__actions
-              display: flex
-              box-sizing: border-box
-              min-width: auto
-              min-height: auto
-              justify-content: flex-end
-              align-items: center
-              row-gap: 4px
-              column-gap: 4px
-              grid-column-start: 1
-              grid-column-end: -1
-              button.row-action
-                display: none
-                position: relative
-                z-index: 1
-                min-width: 48px
-                min-height: 48px
-                padding-top: 0px
-                padding-right: 0px
-                padding-bottom: 0px
-                padding-left: 0px
-                border-top-width: 0px
-                border-right-width: 0px
-                border-bottom-width: 0px
-                border-left-width: 0px
-                border-top-style: none
-                border-right-style: none
-                border-bottom-style: none
-                border-left-style: none
-                border-top-left-radius: 9999px
-                border-top-right-radius: 9999px
-                border-bottom-right-radius: 9999px
-                border-bottom-left-radius: 9999px
-                background-color: rgba(0, 0, 0, 0)
-                flex-shrink: 0
-                justify-content: center
-                align-items: center
-                color: rgb(107, 103, 95)
-                text-align: center
-                i
-                  box-sizing: border-box
-                  pointer-events: none
-                  font-style: italic
-              a.row-action
-                display: none
-                position: relative
-                box-sizing: border-box
-                z-index: 1
-                min-width: 48px
-                min-height: 48px
-                border-top-left-radius: 9999px
-                border-top-right-radius: 9999px
-                border-bottom-right-radius: 9999px
-                border-bottom-left-radius: 9999px
-                flex-shrink: 0
-                justify-content: center
-                align-items: center
-                color: rgb(107, 103, 95)
-                i
-                  box-sizing: border-box
-                  font-style: italic
-              button.row-action
-                display: flex
-                position: relative
-                z-index: 1
-                min-width: 48px
-                min-height: 48px
-                padding-top: 0px
-                padding-right: 0px
-                padding-bottom: 0px
-                padding-left: 0px
-                border-top-width: 0px
-                border-right-width: 0px
-                border-bottom-width: 0px
-                border-left-width: 0px
-                border-top-style: none
-                border-right-style: none
-                border-bottom-style: none
-                border-left-style: none
-                border-top-left-radius: 9999px
-                border-top-right-radius: 9999px
-                border-bottom-right-radius: 9999px
-                border-bottom-left-radius: 9999px
-                background-color: rgba(0, 0, 0, 0)
-                flex-shrink: 0
-                justify-content: center
-                align-items: center
-                color: rgb(107, 103, 95)
-                text-align: center
-                i
-                  display: block
-                  box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
-                  pointer-events: none
-                  font-style: italic
-          article.document-row.list-row
-            display: flex
-            position: relative
-            box-sizing: border-box
-            isolation: isolate
-            min-width: auto
-            min-height: 48px
-            padding-top: 8px
-            padding-right: 12px
-            padding-bottom: 8px
-            padding-left: 12px
-            border-top-width: 1px
-            border-top-style: solid
-            border-top-color: rgb(237, 234, 227)
-            align-items: center
-            row-gap: 12px
-            column-gap: 12px
-            cursor: pointer
-            div.document-row__icon
-              display: flex
-              box-sizing: border-box
-              min-width: auto
-              min-height: auto
-              border-top-left-radius: 12px
-              border-top-right-radius: 12px
-              border-bottom-right-radius: 12px
-              border-bottom-left-radius: 12px
-              background-color: rgb(237, 234, 227)
-              flex-shrink: 0
-              justify-content: center
-              align-items: center
-              color: rgb(99, 97, 91)
-              i
-                display: block
-                box-sizing: border-box
-                min-width: auto
-                min-height: auto
-                font-style: italic
-            div.document-row__body.list-row__main
-              display: grid
-              box-sizing: border-box
-              min-height: auto
-              flex-grow: 1
-              align-content: center
-              row-gap: 2px
-              column-gap: 2px
-              h2.document-row__title.list-row__name
-                display: flow-root
-                box-sizing: border-box
-                min-height: auto
-                margin-top: 0px
-                margin-bottom: 0px
-                overflow-x: hidden
-                overflow-y: hidden
-                flex-grow: 1
-                font-weight: 500
-                line-height: 20.8px
-                overflow-wrap: anywhere
-                hyphens: auto
-              div.document-row__meta.list-row__meta
-                display: flex
-                box-sizing: border-box
-                min-height: auto
-                overflow-x: hidden
-                overflow-y: hidden
-                flex-wrap: wrap
-                align-items: center
-                row-gap: 8px
-                column-gap: 8px
-                color: rgb(107, 103, 95)
-                font-size: 13px
-                line-height: 19.11px
-                overflow-wrap: break-word
-                span.document-row__meta-stats
-                  display: flex
-                  box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
-                  align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  font-variant-numeric: tabular-nums
-                  white-space: nowrap
-                span
-                  display: flex
-                  box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
-                  align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  white-space: nowrap
-                  i
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    font-style: italic
-                span
-                  display: flex
-                  box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
-                  align-items: center
-                  row-gap: 4px
-                  column-gap: 4px
-                  white-space: nowrap
-                  i
-                    display: block
-                    box-sizing: border-box
-                    min-width: auto
-                    min-height: auto
-                    font-style: italic
-            div.document-row__stats
-              display: none
-              box-sizing: border-box
-              flex-shrink: 0
-              justify-content: flex-start
-              align-items: center
-              row-gap: 8px
-              column-gap: 8px
-              grid-column-start: 2
-              color: rgb(107, 103, 95)
-              font-size: 12px
-              font-variant-numeric: tabular-nums
-              line-height: 17.64px
-              white-space: nowrap
-              span.document-row__date
-                box-sizing: border-box
-              span.document-row__size
-                box-sizing: border-box
-            div.document-row__actions
-              display: flex
-              box-sizing: border-box
-              min-width: auto
-              min-height: auto
-              justify-content: flex-end
-              align-items: center
-              row-gap: 4px
-              column-gap: 4px
-              grid-column-start: 1
-              grid-column-end: -1
-              button.row-action
-                display: none
-                position: relative
-                z-index: 1
-                min-width: 48px
-                min-height: 48px
-                padding-top: 0px
-                padding-right: 0px
-                padding-bottom: 0px
-                padding-left: 0px
-                border-top-width: 0px
-                border-right-width: 0px
-                border-bottom-width: 0px
-                border-left-width: 0px
-                border-top-style: none
-                border-right-style: none
-                border-bottom-style: none
-                border-left-style: none
-                border-top-left-radius: 9999px
-                border-top-right-radius: 9999px
-                border-bottom-right-radius: 9999px
-                border-bottom-left-radius: 9999px
-                background-color: rgba(0, 0, 0, 0)
-                flex-shrink: 0
-                justify-content: center
-                align-items: center
-                color: rgb(107, 103, 95)
-                text-align: center
-                i
-                  box-sizing: border-box
-                  pointer-events: none
-                  font-style: italic
-              a.row-action
-                display: none
-                position: relative
-                box-sizing: border-box
-                z-index: 1
-                min-width: 48px
-                min-height: 48px
-                border-top-left-radius: 9999px
-                border-top-right-radius: 9999px
-                border-bottom-right-radius: 9999px
-                border-bottom-left-radius: 9999px
-                flex-shrink: 0
-                justify-content: center
-                align-items: center
-                color: rgb(107, 103, 95)
-                i
-                  box-sizing: border-box
-                  font-style: italic
-              button.row-action
-                display: flex
-                position: relative
-                z-index: 1
-                min-width: 48px
-                min-height: 48px
-                padding-top: 0px
-                padding-right: 0px
-                padding-bottom: 0px
-                padding-left: 0px
-                border-top-width: 0px
-                border-right-width: 0px
-                border-bottom-width: 0px
-                border-left-width: 0px
-                border-top-style: none
-                border-right-style: none
-                border-bottom-style: none
-                border-left-style: none
-                border-top-left-radius: 9999px
-                border-top-right-radius: 9999px
-                border-bottom-right-radius: 9999px
-                border-bottom-left-radius: 9999px
-                background-color: rgba(0, 0, 0, 0)
-                flex-shrink: 0
-                justify-content: center
-                align-items: center
-                color: rgb(107, 103, 95)
-                text-align: center
-                i
-                  display: block
-                  box-sizing: border-box
-                  min-width: auto
-                  min-height: auto
-                  pointer-events: none
-                  font-style: italic
-          article.document-row.list-row
-            display: flex
-            position: relative
-            box-sizing: border-box
-            isolation: isolate
-            min-width: auto
-            min-height: 48px
-            padding-top: 8px
-            padding-right: 12px
-            padding-bottom: 8px
-            padding-left: 12px
-            border-top-width: 1px
-            border-top-style: solid
-            border-top-color: rgb(237, 234, 227)
-            align-items: center
-            row-gap: 12px
-            column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -5390,6 +4932,219 @@ main#component-root
                     min-width: auto
                     min-height: auto
                     font-style: italic
+            div.document-row__stats
+              display: none
+              box-sizing: border-box
+              flex-shrink: 0
+              justify-content: flex-start
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              grid-column-start: 2
+              color: rgb(107, 103, 95)
+              font-size: 12px
+              font-variant-numeric: tabular-nums
+              line-height: 17.64px
+              white-space: nowrap
+              span.document-row__date
+                box-sizing: border-box
+              span.document-row__size
+                box-sizing: border-box
+            div.document-row__actions
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              justify-content: flex-end
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              grid-column-start: 1
+              grid-column-end: -1
+              button.row-action
+                display: none
+                position: relative
+                z-index: 1
+                min-width: 48px
+                min-height: 48px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgba(0, 0, 0, 0)
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                color: rgb(107, 103, 95)
+                text-align: center
+                i
+                  box-sizing: border-box
+                  pointer-events: none
+                  font-style: italic
+              a.row-action
+                display: none
+                position: relative
+                box-sizing: border-box
+                z-index: 1
+                min-width: 48px
+                min-height: 48px
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                color: rgb(107, 103, 95)
+                i
+                  box-sizing: border-box
+                  font-style: italic
+              button.row-action
+                display: flex
+                position: relative
+                z-index: 1
+                min-width: 48px
+                min-height: 48px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgba(0, 0, 0, 0)
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                color: rgb(107, 103, 95)
+                text-align: center
+                i
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  pointer-events: none
+                  font-style: italic
+          article.document-row.list-row
+            display: flex
+            position: relative
+            box-sizing: border-box
+            isolation: isolate
+            min-width: auto
+            min-height: 48px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 1px
+            border-top-style: solid
+            border-top-color: rgb(237, 234, 227)
+            align-items: center
+            row-gap: 12px
+            column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
+            cursor: pointer
+            div.document-row__icon
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              border-top-left-radius: 12px
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(237, 234, 227)
+              flex-shrink: 0
+              justify-content: center
+              align-items: center
+              color: rgb(99, 97, 91)
+              i
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                font-style: italic
+            div.document-row__body.list-row__main
+              display: grid
+              box-sizing: border-box
+              min-height: auto
+              flex-grow: 1
+              align-content: center
+              row-gap: 2px
+              column-gap: 2px
+              h2.document-row__title.list-row__name
+                display: flow-root
+                box-sizing: border-box
+                min-height: auto
+                margin-top: 0px
+                margin-bottom: 0px
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-grow: 1
+                font-weight: 500
+                line-height: 20.8px
+                overflow-wrap: anywhere
+                hyphens: auto
+              div.document-row__meta.list-row__meta
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-wrap: wrap
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                color: rgb(107, 103, 95)
+                font-size: 13px
+                line-height: 19.11px
+                overflow-wrap: break-word
+                span.document-row__meta-stats
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  font-variant-numeric: tabular-nums
+                  white-space: nowrap
+                span
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  white-space: nowrap
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-style: italic
                 span
                   display: flex
                   box-sizing: border-box
@@ -5536,6 +5291,273 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
+            cursor: pointer
+            div.document-row__icon
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              border-top-left-radius: 12px
+              border-top-right-radius: 12px
+              border-bottom-right-radius: 12px
+              border-bottom-left-radius: 12px
+              background-color: rgb(237, 234, 227)
+              flex-shrink: 0
+              justify-content: center
+              align-items: center
+              color: rgb(99, 97, 91)
+              i
+                display: block
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                font-style: italic
+            div.document-row__body.list-row__main
+              display: grid
+              box-sizing: border-box
+              min-height: auto
+              flex-grow: 1
+              align-content: center
+              row-gap: 2px
+              column-gap: 2px
+              h2.document-row__title.list-row__name
+                display: flow-root
+                box-sizing: border-box
+                min-height: auto
+                margin-top: 0px
+                margin-bottom: 0px
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-grow: 1
+                font-weight: 500
+                line-height: 20.8px
+                overflow-wrap: anywhere
+                hyphens: auto
+              div.document-row__meta.list-row__meta
+                display: flex
+                box-sizing: border-box
+                min-height: auto
+                overflow-x: hidden
+                overflow-y: hidden
+                flex-wrap: wrap
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                color: rgb(107, 103, 95)
+                font-size: 13px
+                line-height: 19.11px
+                overflow-wrap: break-word
+                span.doc-badge.doc-badge--expiring
+                  display: block
+                  position: relative
+                  box-sizing: border-box
+                  min-width: auto
+                  max-width: 100%
+                  min-height: auto
+                  padding-top: 1px
+                  padding-right: 8px
+                  padding-bottom: 1px
+                  padding-left: 8px
+                  border-top-left-radius: 9999px
+                  border-top-right-radius: 9999px
+                  border-bottom-right-radius: 9999px
+                  border-bottom-left-radius: 9999px
+                  background-color: rgb(255, 240, 217)
+                  overflow-x: hidden
+                  overflow-y: hidden
+                  text-overflow: ellipsis
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  color: rgb(143, 79, 0)
+                  font-size: 12px
+                  font-weight: 500
+                  line-height: 16.8px
+                  white-space: nowrap
+                  i
+                    box-sizing: border-box
+                    font-style: italic
+                  span.doc-badge__full
+                    display: block
+                    position: absolute
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                  span.doc-badge__short
+                    box-sizing: border-box
+                span.document-row__meta-stats
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  font-variant-numeric: tabular-nums
+                  white-space: nowrap
+                span
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  white-space: nowrap
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-style: italic
+                span
+                  display: flex
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  align-items: center
+                  row-gap: 4px
+                  column-gap: 4px
+                  white-space: nowrap
+                  i
+                    display: block
+                    box-sizing: border-box
+                    min-width: auto
+                    min-height: auto
+                    font-style: italic
+            div.document-row__stats
+              display: none
+              box-sizing: border-box
+              flex-shrink: 0
+              justify-content: flex-start
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              grid-column-start: 2
+              color: rgb(107, 103, 95)
+              font-size: 12px
+              font-variant-numeric: tabular-nums
+              line-height: 17.64px
+              white-space: nowrap
+              span.document-row__date
+                box-sizing: border-box
+              span.document-row__size
+                box-sizing: border-box
+            div.document-row__actions
+              display: flex
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              justify-content: flex-end
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              grid-column-start: 1
+              grid-column-end: -1
+              button.row-action
+                display: none
+                position: relative
+                z-index: 1
+                min-width: 48px
+                min-height: 48px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgba(0, 0, 0, 0)
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                color: rgb(107, 103, 95)
+                text-align: center
+                i
+                  box-sizing: border-box
+                  pointer-events: none
+                  font-style: italic
+              a.row-action
+                display: none
+                position: relative
+                box-sizing: border-box
+                z-index: 1
+                min-width: 48px
+                min-height: 48px
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                color: rgb(107, 103, 95)
+                i
+                  box-sizing: border-box
+                  font-style: italic
+              button.row-action
+                display: flex
+                position: relative
+                z-index: 1
+                min-width: 48px
+                min-height: 48px
+                padding-top: 0px
+                padding-right: 0px
+                padding-bottom: 0px
+                padding-left: 0px
+                border-top-width: 0px
+                border-right-width: 0px
+                border-bottom-width: 0px
+                border-left-width: 0px
+                border-top-style: none
+                border-right-style: none
+                border-bottom-style: none
+                border-left-style: none
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                background-color: rgba(0, 0, 0, 0)
+                flex-shrink: 0
+                justify-content: center
+                align-items: center
+                color: rgb(107, 103, 95)
+                text-align: center
+                i
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  pointer-events: none
+                  font-style: italic
+          article.document-row.list-row
+            display: flex
+            position: relative
+            box-sizing: border-box
+            isolation: isolate
+            min-width: auto
+            min-height: 48px
+            padding-top: 8px
+            padding-right: 12px
+            padding-bottom: 8px
+            padding-left: 12px
+            border-top-width: 1px
+            border-top-style: solid
+            border-top-color: rgb(237, 234, 227)
+            align-items: center
+            row-gap: 12px
+            column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -5748,6 +5770,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -6048,6 +6071,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex
@@ -6290,6 +6314,7 @@ main#component-root
             align-items: center
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: auto minmax(0px, 1fr)
             cursor: pointer
             div.document-row__icon
               display: flex

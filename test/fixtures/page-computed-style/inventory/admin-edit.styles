@@ -661,6 +661,8 @@ main#component-root
       flex-grow: 1
       align-items: start
       column-gap: 24px
+      grid-template-columns: clamp(480px, 40%, 520px) minmax(0px, 1fr)
+      grid-template-rows: minmax(0px, 1fr)
       div#inventory-list.inventory-list.split-view__list
         display: grid
         box-sizing: border-box
@@ -2614,6 +2616,7 @@ main#component-root
                     flex-direction: column
                     row-gap: 12px
                     column-gap: 24px
+                    grid-template-columns: repeat(2, minmax(0px, 1fr))
                     div.detail-row.detail-row--text
                       display: flex
                       box-sizing: border-box
@@ -2951,6 +2954,7 @@ main#component-root
                     flex-direction: column
                     row-gap: 12px
                     column-gap: 24px
+                    grid-template-columns: repeat(2, minmax(0px, 1fr))
                     div.detail-row.detail-row--text
                       display: flex
                       box-sizing: border-box
@@ -3104,6 +3108,7 @@ main#component-root
                     flex-direction: column
                     row-gap: 12px
                     column-gap: 24px
+                    grid-template-columns: repeat(2, minmax(0px, 1fr))
                     div.detail-row.detail-row--text
                       display: flex
                       box-sizing: border-box
@@ -3627,6 +3632,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
         min-height: auto
         row-gap: 12px
         column-gap: 12px
+        grid-template-columns: repeat(auto-fit, minmax(176px, 1fr))
         user-select: text
         div.form-group
           display: flex
@@ -4074,6 +4080,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
             min-height: auto
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: repeat(auto-fit, minmax(176px, 1fr))
             user-select: text
             div.form-group
               display: flex
@@ -4331,6 +4338,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
             min-height: auto
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: repeat(auto-fit, minmax(176px, 1fr))
             user-select: text
             div.form-group
               display: flex
@@ -4431,6 +4439,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
             min-height: auto
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: repeat(auto-fit, minmax(176px, 1fr))
             user-select: text
             div.form-group
               display: flex
@@ -4587,6 +4596,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
             min-height: auto
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: repeat(auto-fit, minmax(176px, 1fr))
             user-select: text
             div.form-group
               display: flex
@@ -4740,6 +4750,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
             box-sizing: border-box
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: repeat(auto-fit, minmax(176px, 1fr))
             user-select: text
             div.form-group
               display: flex
@@ -4916,6 +4927,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: 1.2fr 1fr auto auto auto
                 user-select: text
                 input.form-input.js-tracked-date-label
                   display: block
