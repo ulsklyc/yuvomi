@@ -1,0 +1,147 @@
+/**
+ * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { openModal, closeModal, captureModalContext } from '/components/modal.js';
+import { addLocalDays, todayKey } from '/shared/date.js';
+import { mayImportMealPlan, announceTransfer, transferMessage } from '/utils/kitchen-transfer.js';
+import { errorSentence } from '/utils/friendly-error.js';
+import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { shopHooks, state } from '../state.ts';
+import { renderTabs } from '../views/tabs.ts';
+import { renderListContent } from '../views/list.ts';
+import { loadLists, loadItems } from '../data.ts';
+
+export function openMealPlanImport(container) {
+  if (!state.activeListId) return;
+  // Zweite Linie hinter dem Menue (Regel 2 in utils/module-access.js).
+  if (!mayImportMealPlan(state.activeListId)) return;
+  const today = todayKey();
+  const defaultTo = addLocalDays(today, 6);
+
+  openModal({
+    title: t('shopping.importMealsTitle'),
+    size: 'sm',
+    content: `
+      <form id="shopping-import-meals-form" class="shopping-import-meals-form" novalidate autocomplete="off">
+        <div class="form-group">
+          <label class="form-label" for="shopping-import-from">${t('calendar.fromLabel')}</label>
+          <yuvomi-datepicker type="date" id="shopping-import-from" value="${esc(today)}"></yuvomi-datepicker>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="shopping-import-to">${t('calendar.toLabel')}</label>
+          <yuvomi-datepicker type="date" id="shopping-import-to" value="${esc(defaultTo)}"></yuvomi-datepicker>
+        </div>
+        <p class="form-hint" id="shopping-import-preview" role="status" aria-live="polite"></p>
+        <div class="modal-panel__footer modal-panel__footer--plain">
+          <button type="button" class="btn btn--secondary" id="shopping-import-cancel">${t('common.cancel')}</button>
+          <!-- IMMER BEDIENBAR (R24, Dialogregel „primary-disabled"): bis R24 startete
+               der Knopf gesperrt und wartete auf die Vorschau (Critique 2026-07-30,
+               P2). Die Vorschau darueber sagt schon, was passiert; steht im Zeitraum
+               nichts, sagt das Absenden es an derselben Zeile, statt dass ein
+               grauer Knopf schweigt. -->
+          <button type="submit" class="btn btn--primary" id="shopping-import-submit">${t('common.apply')}</button>
+        </div>
+      </form>`,
+    onSave: (panel) => {
+      const form = panel.querySelector('#shopping-import-meals-form');
+      const cancelBtn = panel.querySelector('#shopping-import-cancel');
+      cancelBtn?.addEventListener('click', () => closeModal());
+
+      // Vorschau vor dem Import (Audit A1-22): dieselbe Route rechnet mit
+      // preview:true nur, statt zu schreiben - der Dialog sagt, was passiert.
+      const previewEl = panel.querySelector('#shopping-import-preview');
+      async function updatePreview() {
+        const from = panel.querySelector('#shopping-import-from')?.value || '';
+        const to = panel.querySelector('#shopping-import-to')?.value || '';
+        if (!from || !to || !previewEl) return;
+        // Die Rechte koennen sich aendern, waehrend der Dialog offen steht; die
+        // Vorschau verlangt serverseitig dieselben zwei wie der Import (#1290).
+        if (!mayImportMealPlan(state.activeListId)) return;
+        try {
+          const data = await api.post(`/shopping/${state.activeListId}/import-meal-plan`, { from, to, preview: true });
+          const transferred = Number(data.data?.transferred) || 0;
+          const added = Number(data.data?.added) || 0;
+          const skipped = Number(data.data?.skipped) || 0;
+          const meals = Number(data.data?.meals) || 0;
+          // Zwei Zahlachsen, eine Pluralmechanik: t() dekliniert nur über
+          // `count`. Die Mahlzeiten-Angabe kommt deshalb als eigener, selbst
+          // pluralisierter Teilstring herein (Audit A2-21: "aus 1 Mahlzeiten").
+          //
+          // Gezaehlt wird, was NEU auf die Liste kommt (R23, D2) - vorher die
+          // Zahl der Quellzutaten, die zusammengefasste und schon vorhandene
+          // mitzaehlte. Was schon darauf steht, sagt ein zweiter Satz.
+          const parts = [];
+          if (added) {
+            parts.push(t('shopping.importMealsPreview', {
+              count: added,
+              mealsText: t('shopping.importMealsPreviewMeals', { count: meals }),
+            }));
+          }
+          if (skipped) parts.push(t(added ? 'shopping.importMealsPreviewSkipped' : 'kitchen.transferAllPresent', { count: skipped }));
+          previewEl.textContent = transferred ? parts.join(' ') : t('shopping.importMealsEmpty');
+        } catch (err) {
+          // Ein Zeitraum mit mehr Zutaten, als ein Rueckgaengig fasst (#2810,
+          // Folge 5b): die Vorschau sagt es, bevor der Import es ablehnt.
+          previewEl.textContent = /** @type {any} */ (err)?.data?.reason === 'kitchen_transfer_too_large' ? errorSentence(err) : '';
+        }
+      }
+      updatePreview();
+      panel.querySelector('#shopping-import-from')?.addEventListener('change', updatePreview);
+      panel.querySelector('#shopping-import-to')?.addEventListener('change', updatePreview);
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const from = panel.querySelector('#shopping-import-from')?.value || '';
+        const to = panel.querySelector('#shopping-import-to')?.value || '';
+        if (!from || !to) return;
+        if (!mayImportMealPlan(state.activeListId)) return;
+        const modalContext = captureModalContext();
+        try {
+          const listId = state.activeListId;
+          const data = await api.post(`/shopping/${listId}/import-meal-plan`, { from, to });
+          if (!data.data?.transferred) {
+            // Die Antwort steht dort, wo die Vorschau sie schon sagte.
+            if (previewEl) previewEl.textContent = t('shopping.importMealsEmpty');
+            return;
+          }
+          if (!data.data.added) {
+            closeModal({ force: true, context: modalContext });
+            window.yuvomi.showToast(t('kitchen.transferAllPresent'), 'info');
+            return;
+          }
+          await reloadAfterSave(() => Promise.all([loadLists(), loadItems(state.activeListId)]));
+          renderTabs(container);
+          renderListContent(container);
+          shopHooks.wireListContentEvents(container);
+          // force: siehe openItemDetails - ein geänderter Zeitraum ist nach dem
+          // Import nichts, was noch zu verwerfen wäre.
+          closeModal({ force: true, context: modalContext });
+          // Derselbe Satz und dasselbe Rueckgaengig wie an Karte und Rezept
+          // (R23, D2). Bis dahin stand hier ein Toast ohne Ruecknahme, der die
+          // Quellzutaten zaehlte und den Listennamen als leeren Platzhalter
+          // trug ("3 Zutaten auf  übernommen.").
+          const listName = state.lists.find((l) => l.id === listId)?.name ?? '';
+          announceTransfer({
+            message: transferMessage('meals.transferSuccess', {
+              added: Number(data.data.added) || 0, skipped: Number(data.data.skipped) || 0, list: listName,
+            }),
+            addedIds: data.data.added_ids ?? [],
+            ingredientIds: data.data.ingredient_ids ?? [],
+            onUndone: async () => {
+              if (state.activeListId !== listId) return;
+              await Promise.all([loadLists(), loadItems(listId)]);
+              renderTabs(container);
+              renderListContent(container);
+              shopHooks.wireListContentEvents(container);
+            },
+          });
+        } catch (err) {
+          shopHooks.reportError(err, container);
+        }
+      });
+    },
+  });
+}

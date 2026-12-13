@@ -1,0 +1,82 @@
+/**
+ * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
+ */
+
+import { api } from '/api.js';
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { formSwitchRowHtml } from '/settings/components.js';
+import { openModal, closeModal, captureModalContext, reportFieldError, refocusAfterRender } from '/components/modal.js';
+import { shopHooks, state } from '../state.ts';
+import { checkedOf } from '../sync.ts';
+import { readOnly } from '../access.ts';
+import { switchList } from '../data.ts';
+
+/**
+ * Liste duplizieren (#1103) - "der Einkauf letzte Woche war gut, das meiste
+ * davon wieder", ohne die alte Liste anzutasten. Kategorie und Handsortierung
+ * werden serverseitig immer übernommen; nur Häkchen/Menge/Notiz sind Flags.
+ *
+ * Artikelzahlen für die neue Liste kommen aus den schon geladenen Artikeln der
+ * QUELL-Liste statt aus einem zweiten `GET /shopping` - genau die Zahlen, die
+ * gleich kopiert werden, sind bereits im Client, ein Neuladen der ganzen
+ * Listen-Übersicht dafür wäre eine Anfrage für eine Antwort, die schon da ist.
+ */
+export async function openDuplicateListDialog(container) {
+  if (readOnly()) return;
+  const source = state.activeList;
+  if (!source) return;
+
+  openModal({
+    title: t('shopping.duplicateListTitle', { name: source.name }),
+    content: `
+      <div class="form-group">
+        <label class="form-label" for="duplicate-list-name">${esc(t('shopping.duplicateListNameLabel'))}</label>
+        <input class="form-input" type="text" id="duplicate-list-name"
+               value="${esc(t('shopping.duplicateDefaultName', { name: source.name }))}" autocomplete="off">
+      </div>
+      <div class="form-group">
+        ${formSwitchRowHtml({ label: t('shopping.duplicateResetChecked'), checked: true, attrs: { id: 'duplicate-reset-checked' } })}
+      </div>
+      <div class="form-group">
+        ${formSwitchRowHtml({ label: t('shopping.duplicateKeepQuantities'), checked: true, attrs: { id: 'duplicate-keep-quantities' } })}
+      </div>
+      <div class="form-group">
+        ${formSwitchRowHtml({ label: t('shopping.duplicateKeepNotes'), checked: true, attrs: { id: 'duplicate-keep-notes' } })}
+      </div>
+      <div class="modal-panel__footer modal-panel__footer--plain">
+        <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
+        <button type="button" class="btn btn--primary" id="duplicate-list-confirm">${esc(t('shopping.duplicateSubmit'))}</button>
+      </div>`,
+    onSave(panel) {
+      panel.querySelector('#duplicate-list-confirm').addEventListener('click', async (event) => {
+        const btn = event.currentTarget;
+        const name = panel.querySelector('#duplicate-list-name').value.trim();
+        if (!name) {
+          reportFieldError(panel.querySelector('#duplicate-list-name'), t('common.nameRequired'));
+          return;
+        }
+        const resetChecked   = panel.querySelector('#duplicate-reset-checked').checked;
+        const keepQuantities = panel.querySelector('#duplicate-keep-quantities').checked;
+        const keepNotes      = panel.querySelector('#duplicate-keep-notes').checked;
+
+        const modalContext = captureModalContext();
+        btn.disabled = true;
+        try {
+          const data = await api.post(`/shopping/${source.id}/duplicate`, {
+            name, resetChecked, keepQuantities, keepNotes,
+          });
+          const itemTotal   = state.items.length;
+          const itemChecked = resetChecked ? 0 : state.items.filter(checkedOf).length;
+          state.lists.push({ ...data.data, item_total: itemTotal, item_checked: itemChecked });
+          closeModal({ force: true, context: modalContext });
+          await switchList(data.data.id, container);
+          refocusAfterRender();
+        } catch (err) {
+          shopHooks.reportError(err, container, 'shopping.duplicateError');
+          btn.disabled = false;
+        }
+      });
+    },
+  });
+}

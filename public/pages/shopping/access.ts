@@ -1,0 +1,48 @@
+/**
+ * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
+ */
+
+import { mayWritePath } from '/utils/module-access.js';
+
+// --------------------------------------------------------
+// Nur-lesen (#1265 P4)
+// --------------------------------------------------------
+
+/**
+ * Darf dieses Konto in den Einkauf schreiben? Regel 1 in utils/module-access.js:
+ * `!mayWritePath('/shopping')` ist dasselbe Urteil wie
+ * `isNavModuleReadOnly('shopping')`. Als Funktion, damit jedes Neuzeichnen neu
+ * fragt - ein Rechtewechsel kommt ohne Neuladen an.
+ *
+ * WAS BEI `read` BLEIBT: die Listen-Reiter, das Auf- und Zuklappen der
+ * Kategorien, der Haken als ZEICHEN (`.item-check--static`, gesetzt oder offen
+ * - beides ist ein Zustand des Datensatzes) und, wo der Artikel mehr traegt als
+ * die Zeile zeigt, eine Leseansicht (Regel 9). WAS GEHT: Quick-Add und FAB,
+ * neue Liste, das ganze Listenmenue, Griff, Loeschen, Bearbeiten und beide
+ * Wischgesten - die zwei letzten haben kein Markup und bleiben deshalb
+ * unverdrahtet (Regel 3).
+ *
+ * KEIN WANDTABLETT: ein Display fuehrt `shopping` nicht in seiner Scope-Liste
+ * (server/display-scopes.js) und erreicht diese Seite nicht; ein
+ * `actingAsDisplay()` davor braucht es hier nicht.
+ */
+export function readOnly() {
+  return !mayWritePath('/shopping');
+}
+
+/**
+ * Die `data-action`s dieser Seite, die NICHT schreiben - eine Positivliste wie
+ * in waste.js: eine morgen ergaenzte Schreib-Aktion ist bei `read` damit zu,
+ * bis sie hier ausdruecklich eingetragen wird. Das Klappen der Kategorien laeuft
+ * ueber `data-category-toggle`, nicht ueber `data-action`, und steht davor.
+ */
+export const READ_SAFE_ACTIONS = new Set(['switch-list', 'item-details']);
+
+/** Der Riegel im delegierten Handler: laesst bei `read` nur die Positivliste durch. */
+export function readOnlyBlocks(action) {
+  return readOnly() && !READ_SAFE_ACTIONS.has(action);
+}
+
+export function shouldIgnoreShoppingRowToggle(target) {
+  return Boolean(target?.closest?.('button, a, input, select, textarea, [data-no-row-toggle]'));
+}
