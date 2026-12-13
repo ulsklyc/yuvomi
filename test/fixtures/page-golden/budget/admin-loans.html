@@ -1,0 +1,527 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/accounts?include_archived=1 200
+# GET /api/v1/budget/loans 200
+# GET /api/v1/budget/meta 200
+# GET /api/v1/budget/summary?month=2026-02&scope=mine 200
+# GET /api/v1/budget/summary?month=2026-03&scope=mine 200
+# GET /api/v1/budget?month=2026-03&scope=mine 200
+# GET /api/v1/family/members 200
+# GET /api/v1/preferences 200
+<main class="budget-page--loans-active" data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--reading budget-page page-measure--narrow" data-composition="reading">
+    <div class="budget-nav page-toolbar page-toolbar--narrow page-toolbar--period page-toolbar--period-inline page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Budget
+      </h1>
+      <div class="budget-nav__month page-toolbar__center" data-period-keys="1">
+        <button aria-keyshortcuts="ArrowLeft" aria-label="Vorheriger Monat" class="btn btn--icon period-stepper__prev" hidden id="budget-prev" type="button">
+          <i aria-hidden="true" data-lucide="chevron-left">
+          </i>
+        </button>
+        <span aria-live="polite" class="budget-nav__label period-stepper__value" data-short="März 2026" hidden id="budget-label">
+          März 2026
+        </span>
+        <button aria-keyshortcuts="ArrowRight" aria-label="Nächster Monat" class="btn btn--icon period-stepper__next" hidden id="budget-next" type="button">
+          <i aria-hidden="true" data-lucide="chevron-right">
+          </i>
+        </button>
+        <button class="btn btn--secondary budget-nav__today is-current period-stepper__reset" hidden id="budget-today" inert type="button">
+          Aktuell
+        </button>
+        <span class="budget-nav__range" hidden id="budget-range-slot">
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Zeitraum: Monat" class="btn btn--secondary btn--sm budget-nav__range-trigger popover-menu__trigger" id="budget-range-trigger" popovertarget="budget-range-menu" type="button">
+            <span class="budget-range-value" id="budget-range-value">
+              Monat
+            </span>
+            <i aria-hidden="true" class="icon-sm" data-lucide="chevron-down">
+            </i>
+          </button>
+          <div aria-label="Zeitraum" class="budget-range-menu popover-menu" id="budget-range-menu" popover role="menu">
+            <button aria-checked="false" class="popover-menu__item" data-stats-range="week" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Woche
+              </span>
+            </button>
+            <button aria-checked="true" class="popover-menu__item" data-stats-range="month" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Monat
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-stats-range="year" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Jahr
+              </span>
+            </button>
+          </div>
+        </span>
+        <span class="budget-nav__note" id="budget-period-note">
+          Alle Darlehen
+        </span>
+      </div>
+      <div aria-label="Ansicht" class="budget-scope has-seg-indicator u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="mine" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Mein Budget
+          </span>
+        </button>
+        <button aria-selected="false" class="sub-tab" data-tab-id="household" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Haushalt
+          </span>
+        </button>
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <div aria-label="Budgetbereiche" class="budget-tabs has-seg-indicator page-toolbar__bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="budget" id="budget-tab-budget" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Übersicht
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="accounts" id="budget-tab-accounts" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Konten
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="plan" id="budget-tab-plan" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Plan
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="subscriptions" id="budget-tab-subscriptions" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Abonnements
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="loans" id="budget-tab-loans" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Darlehen
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="reports" id="budget-tab-reports" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Statistik
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="split-expenses" id="budget-tab-split-expenses" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Aufteilung
+          </span>
+        </button>
+      </div>
+    </div>
+    <div aria-labelledby="budget-tab-loans" id="budget-body" role="tabpanel" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;" tabindex="0">
+      <div class="budget-tab-panel budget-tab-panel--loans page-scrollport" data-scroll-port="budget">
+        <section class="budget-loans">
+          <div class="budget-glance budget-glance--everywhere budget-glance--lead row-carrier">
+            <div class="budget-glance__row budget-glance__row--static">
+              <span class="budget-glance__lead">
+                <span class="budget-glance__label">
+                  Offen
+                </span>
+                <span class="budget-glance__value budget-glance__value--neutral">
+                  2.100,00 €
+                </span>
+              </span>
+              <span class="budget-glance__flows">
+                <span class="budget-glance__flow">
+                  Steht dir noch zu
+                  <span class="budget-glance__amount">
+                    400,00 €
+                  </span>
+                </span>
+                <span class="budget-glance__flow">
+                  Bezahlt
+                  <span class="budget-glance__amount">
+                    300,00 €
+                  </span>
+                </span>
+              </span>
+            </div>
+          </div>
+          <div class="budget-loans__header section-toolbar">
+            <h2 class="sr-only" tabindex="-1">
+              Darlehen
+            </h2>
+            <div aria-label="Darlehensstatus filtern" class="budget-loans__filters has-seg-indicator segmented u-scroll-fade" role="radiogroup">
+              <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+              </span>
+              <button aria-checked="true" class="is-active segmented__item" data-seg-active data-tab-id="active" role="radio" tabindex="0" type="button">
+                Aktiv
+              </button>
+              <button aria-checked="false" class="segmented__item" data-tab-id="paid" role="radio" tabindex="-1" type="button">
+                Bezahlt
+              </button>
+              <button aria-checked="false" class="segmented__item" data-tab-id="all" role="radio" tabindex="-1" type="button">
+                Alle
+              </button>
+            </div>
+            <div class="panel-head__actions">
+              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary budget-loan-tools popover-menu__trigger" popovertarget="budget-loan-tools-menu" title="Weitere Aktionen" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                </i>
+              </button>
+              <div aria-label="Weitere Aktionen" class="budget-loan-tools-menu popover-menu" id="budget-loan-tools-menu" popover role="menu">
+                <div aria-labelledby="budget-loan-tools-sort-label" class="popover-menu__group" role="group">
+                  <div class="popover-menu__label" id="budget-loan-tools-sort-label">
+                    Sortierung
+                  </div>
+                  <button aria-checked="true" class="popover-menu__item" data-loan-sort="start" role="menuitemradio" type="button">
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+                    </i>
+                    <span>
+                      Nach Beginn
+                    </span>
+                  </button>
+                  <button aria-checked="false" class="popover-menu__item" data-loan-sort="rate" role="menuitemradio" type="button">
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                    </i>
+                    <span>
+                      Höchster Zinssatz zuerst
+                    </span>
+                  </button>
+                  <button aria-checked="false" class="popover-menu__item" data-loan-sort="balance" role="menuitemradio" type="button">
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                    </i>
+                    <span>
+                      Kleinste Restschuld zuerst
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="budget-loans__list">
+            <article class="budget-loan-card" data-loan-id="2">
+              <div class="budget-loan-card__main">
+                <div class="budget-loan-card__title-row">
+                  <button aria-haspopup="dialog" class="budget-loan-card__open" data-loan-id="2" type="button">
+                    <span class="budget-loan-card__title">
+                      golden.loan.car
+                    </span>
+                  </button>
+                </div>
+                <div class="budget-loan-card__meta">
+                  Aufgenommen · golden.lender · 3 von 24 Raten bezahlt
+                </div>
+              </div>
+              <div class="budget-loan-card__amounts">
+                <strong>
+                  2.100,00 €
+                </strong>
+                <span>
+                  von 2.400,00 €
+                </span>
+              </div>
+              <div aria-label="Tilgungsfortschritt" aria-valuemax="100" aria-valuemin="0" aria-valuenow="13" class="budget-loan-card__progress" role="progressbar">
+                <span data-bar-key="loan:2" style="--bar-scale: 0.13;">
+                </span>
+              </div>
+              <div class="budget-loan-card__footer">
+                <div class="budget-loan-card__dates">
+                  <span>
+                    Nächste: 15.03.
+                    <span class="budget-loan-card__end">
+                      · Ende voraussichtlich: November 2027
+                    </span>
+                  </span>
+                </div>
+                <div class="budget-loan-card__endzone">
+                  <div class="budget-loan-card__actions">
+                    <button class="btn btn--secondary btn--sm" data-action="loan-pay" data-id="2">
+                      Rate buchen
+                    </button>
+                  </div>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.loan.car" class="budget-loan-card__more popover-menu__trigger row-action row-action--more" popovertarget="budget-loan-menu-2" title="Weitere Aktionen für golden.loan.car" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="budget-loan-menu-2" popover role="menu">
+                    <button aria-checked="false" class="popover-menu__item" data-action="loan-filter" data-id="2" role="menuitemcheckbox" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="filter">
+                      </i>
+                      <span>
+                        Transaktionen dieses Darlehens anzeigen
+                      </span>
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
+            <article class="budget-loan-card" data-loan-id="1">
+              <div class="budget-loan-card__main">
+                <div class="budget-loan-card__title-row">
+                  <button aria-haspopup="dialog" class="budget-loan-card__open" data-loan-id="1" type="button">
+                    <span class="budget-loan-card__title">
+                      golden.loan.bike
+                    </span>
+                  </button>
+                </div>
+                <div class="budget-loan-card__meta">
+                  Verliehen · golden.borrower · 2 von 6 Raten bezahlt
+                </div>
+              </div>
+              <div class="budget-loan-card__amounts">
+                <strong>
+                  400,00 €
+                </strong>
+                <span>
+                  von 600,00 €
+                </span>
+              </div>
+              <div aria-label="Tilgungsfortschritt" aria-valuemax="100" aria-valuemin="0" aria-valuenow="33" class="budget-loan-card__progress" role="progressbar">
+                <span data-bar-key="loan:1" style="--bar-scale: 0.33;">
+                </span>
+              </div>
+              <div class="budget-loan-card__footer">
+                <div class="budget-loan-card__dates">
+                  <span>
+                    Nächste: März 2026
+                    <span class="budget-loan-card__end">
+                      · Ende voraussichtlich: Juni 2026
+                    </span>
+                  </span>
+                </div>
+                <div class="budget-loan-card__endzone">
+                  <div class="budget-loan-card__actions">
+                    <button class="btn btn--secondary btn--sm" data-action="loan-pay" data-id="1">
+                      Rückzahlung erhalten
+                    </button>
+                  </div>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.loan.bike" class="budget-loan-card__more popover-menu__trigger row-action row-action--more" popovertarget="budget-loan-menu-1" title="Weitere Aktionen für golden.loan.bike" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="budget-loan-menu-1" popover role="menu">
+                    <button aria-checked="false" class="popover-menu__item" data-action="loan-filter" data-id="1" role="menuitemcheckbox" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="filter">
+                      </i>
+                      <span>
+                        Transaktionen dieses Darlehens anzeigen
+                      </span>
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div class="budget-loan-transactions">
+            <h2 class="budget-loan-transactions__title u-section-title">
+              Darlehenstransaktionen
+            </h2>
+            <div class="budget-loan-transactions__list row-carrier" id="budget-loan-transactions-list">
+              <div class="budget-entry budget-entry--loan list-row" data-loan-id="1" data-loan-payment-id="2">
+                <div class="budget-entry__indicator budget-entry__indicator--income">
+                </div>
+                <div class="list-row__main">
+                  <div class="budget-entry__title list-row__name">
+                    golden.borrower
+                  </div>
+                  <div class="budget-entry__meta list-row__meta">
+                    <span class="budget-entry__date">
+                      27.02.
+                    </span>
+                    <span class="budget-entry__installment">
+                      <span aria-hidden="true" class="budget-entry__sep">
+                        ·
+                      </span>
+                      Rate 2 von 6
+                    </span>
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--income">
+                  +100,00 €
+                </div>
+                <div class="list-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.borrower · Rate 2 von 6" class="popover-menu__trigger row-action row-action--more" popovertarget="loan-payment-menu-2" title="Weitere Aktionen für golden.borrower · Rate 2 von 6" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="loan-payment-menu-2" popover role="menu">
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="loan-payment-delete" data-entry-id data-loan-id="1" data-payment-id="2" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="budget-entry budget-entry--loan list-row" data-loan-id="2" data-loan-payment-id="5">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses">
+                </div>
+                <div class="list-row__main">
+                  <div class="budget-entry__title list-row__name">
+                    golden.lender
+                  </div>
+                  <div class="budget-entry__meta list-row__meta">
+                    <span class="budget-entry__date">
+                      15.02.
+                    </span>
+                    <span class="budget-entry__installment">
+                      <span aria-hidden="true" class="budget-entry__sep">
+                        ·
+                      </span>
+                      Rate 3 von 24
+                    </span>
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -100,00 €
+                </div>
+                <div class="list-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.lender · Rate 3 von 24" class="popover-menu__trigger row-action row-action--more" popovertarget="loan-payment-menu-5" title="Weitere Aktionen für golden.lender · Rate 3 von 24" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="loan-payment-menu-5" popover role="menu">
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="loan-payment-delete" data-entry-id data-loan-id="2" data-payment-id="5" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="budget-entry budget-entry--loan list-row" data-loan-id="1" data-loan-payment-id="1">
+                <div class="budget-entry__indicator budget-entry__indicator--income">
+                </div>
+                <div class="list-row__main">
+                  <div class="budget-entry__title list-row__name">
+                    golden.borrower
+                  </div>
+                  <div class="budget-entry__meta list-row__meta">
+                    <span class="budget-entry__date">
+                      28.01.
+                    </span>
+                    <span class="budget-entry__installment">
+                      <span aria-hidden="true" class="budget-entry__sep">
+                        ·
+                      </span>
+                      Rate 1 von 6
+                    </span>
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--income">
+                  +100,00 €
+                </div>
+                <div class="list-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.borrower · Rate 1 von 6" class="popover-menu__trigger row-action row-action--more" popovertarget="loan-payment-menu-1" title="Weitere Aktionen für golden.borrower · Rate 1 von 6" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="loan-payment-menu-1" popover role="menu">
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="loan-payment-delete" data-entry-id data-loan-id="1" data-payment-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="budget-entry budget-entry--loan list-row" data-loan-id="2" data-loan-payment-id="4">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses">
+                </div>
+                <div class="list-row__main">
+                  <div class="budget-entry__title list-row__name">
+                    golden.lender
+                  </div>
+                  <div class="budget-entry__meta list-row__meta">
+                    <span class="budget-entry__date">
+                      15.01.
+                    </span>
+                    <span class="budget-entry__installment">
+                      <span aria-hidden="true" class="budget-entry__sep">
+                        ·
+                      </span>
+                      Rate 2 von 24
+                    </span>
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -100,00 €
+                </div>
+                <div class="list-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.lender · Rate 2 von 24" class="popover-menu__trigger row-action row-action--more" popovertarget="loan-payment-menu-4" title="Weitere Aktionen für golden.lender · Rate 2 von 24" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="loan-payment-menu-4" popover role="menu">
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="loan-payment-delete" data-entry-id data-loan-id="2" data-payment-id="4" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="budget-entry budget-entry--loan list-row" data-loan-id="2" data-loan-payment-id="3">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses">
+                </div>
+                <div class="list-row__main">
+                  <div class="budget-entry__title list-row__name">
+                    golden.lender
+                  </div>
+                  <div class="budget-entry__meta list-row__meta">
+                    <span class="budget-entry__date">
+                      15.12.2025
+                    </span>
+                    <span class="budget-entry__installment">
+                      <span aria-hidden="true" class="budget-entry__sep">
+                        ·
+                      </span>
+                      Rate 1 von 24
+                    </span>
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -100,00 €
+                </div>
+                <div class="list-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.lender · Rate 1 von 24" class="popover-menu__trigger row-action row-action--more" popovertarget="loan-payment-menu-3" title="Weitere Aktionen für golden.lender · Rate 1 von 24" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="loan-payment-menu-3" popover role="menu">
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="loan-payment-delete" data-entry-id data-loan-id="2" data-payment-id="3" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <button aria-label="Neues Darlehen" class="page-fab" data-dock-label="Darlehen" id="fab-new-budget">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
