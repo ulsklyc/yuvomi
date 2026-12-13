@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under Planned with the Expected badge and reported in the outstanding line under the summary cards,
   but stays out of every total and account balance until it is confirmed with an optional corrected
   amount and date; on a transfer pair, both legs wait and are confirmed together.
+- **Shopping: price estimation and cost calculator** (part 2 of #1003). Open items without a
+  typed price show an estimate based on the last purchase of an item with the same name. One
+  quiet line at the end of the list shows what is still to buy, what is in the cart and the
+  total, updates as items are ticked off or priced, and stays hidden while no item has a price.
 
 ## [2.100.0] - 2026-12-13
 

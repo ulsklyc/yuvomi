@@ -121,6 +121,7 @@ export const shoppingSchemas = {
       notes: { type: ['string', 'null'] },
       url: { type: ['string', 'null'] },
       price_cents: { type: ['integer', 'null'], description: 'What was paid, in whole cents.' },
+      estimated_price_cents: { type: ['integer', 'null'], description: 'Estimated price based on the most recent purchase of an item with the same name, in cents.' },
       store_id: { type: ['integer', 'null'] },
       sort_order: { type: 'integer', description: 'Rank within the category of this list.' },
       added_from_meal: { type: ['integer', 'null'], description: 'The meal the item was transferred from.' },

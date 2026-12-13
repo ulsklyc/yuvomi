@@ -1,0 +1,650 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/accounts?include_archived=1 200
+# GET /api/v1/budget/loans 200
+# GET /api/v1/budget/meta 200
+# GET /api/v1/budget/stats?range=month&anchor=2026-02-28&scope=mine 200
+# GET /api/v1/budget/stats?range=month&anchor=2026-03-11&scope=mine 200
+# GET /api/v1/budget/summary?month=2026-02&scope=mine 200
+# GET /api/v1/budget/summary?month=2026-03&scope=mine 200
+# GET /api/v1/budget?month=2026-03&scope=mine 200
+# GET /api/v1/family/members 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--reading budget-page page-measure--narrow" data-composition="reading">
+    <div class="budget-nav page-toolbar page-toolbar--narrow page-toolbar--period page-toolbar--period-inline page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Budget
+      </h1>
+      <div class="budget-nav__month page-toolbar__center" data-period-keys="1">
+        <button aria-keyshortcuts="ArrowLeft" aria-label="Vorheriger Monat" class="btn btn--icon period-stepper__prev" id="budget-prev" type="button">
+          <i aria-hidden="true" data-lucide="chevron-left">
+          </i>
+        </button>
+        <span aria-live="polite" class="budget-nav__label period-stepper__value" data-short="März 2026" id="budget-label">
+          März 2026
+        </span>
+        <button aria-keyshortcuts="ArrowRight" aria-label="Nächster Monat" class="btn btn--icon period-stepper__next" id="budget-next" type="button">
+          <i aria-hidden="true" data-lucide="chevron-right">
+          </i>
+        </button>
+        <button class="btn btn--secondary budget-nav__today is-current period-stepper__reset" id="budget-today" inert type="button">
+          Aktuell
+        </button>
+        <span class="budget-nav__range" id="budget-range-slot">
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Zeitraum: Monat" class="btn btn--secondary btn--sm budget-nav__range-trigger popover-menu__trigger" id="budget-range-trigger" popovertarget="budget-range-menu" type="button">
+            <span class="budget-range-value" id="budget-range-value">
+              Monat
+            </span>
+            <i aria-hidden="true" class="icon-sm" data-lucide="chevron-down">
+            </i>
+          </button>
+          <div aria-label="Zeitraum" class="budget-range-menu popover-menu" id="budget-range-menu" popover role="menu">
+            <button aria-checked="false" class="popover-menu__item" data-stats-range="week" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Woche
+              </span>
+            </button>
+            <button aria-checked="true" class="popover-menu__item" data-stats-range="month" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Monat
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-stats-range="year" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Jahr
+              </span>
+            </button>
+          </div>
+        </span>
+        <span class="budget-nav__note" hidden id="budget-period-note">
+        </span>
+      </div>
+      <div aria-label="Ansicht" class="budget-scope has-seg-indicator u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="mine" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Mein Budget
+          </span>
+        </button>
+        <button aria-selected="false" class="sub-tab" data-tab-id="household" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Haushalt
+          </span>
+        </button>
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <div aria-label="Budgetbereiche" class="budget-tabs has-seg-indicator page-toolbar__bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="budget" id="budget-tab-budget" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Übersicht
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="accounts" id="budget-tab-accounts" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Konten
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="plan" id="budget-tab-plan" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Plan
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="subscriptions" id="budget-tab-subscriptions" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Abonnements
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="loans" id="budget-tab-loans" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Darlehen
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="reports" id="budget-tab-reports" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Statistik
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="split-expenses" id="budget-tab-split-expenses" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Aufteilung
+          </span>
+        </button>
+      </div>
+    </div>
+    <div aria-labelledby="budget-tab-reports" id="budget-body" role="tabpanel" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;" tabindex="0">
+      <div class="budget-tab-panel budget-tab-panel--reports page-scrollport" data-scroll-port="budget" id="budget-reports-panel">
+        <div class="app-page app-page--reading budget-stats page-measure--narrow" data-composition="reading">
+          <div class="budget-stats__resolution">
+            <button aria-expanded="false" aria-haspopup="menu" aria-label="Zeitraum: Monat" class="btn btn--secondary btn--sm budget-nav__range-trigger budget-stats__resolution-trigger popover-menu__trigger" popovertarget="budget-range-menu" type="button">
+              <span class="budget-range-value">
+                Monat
+              </span>
+              <i aria-hidden="true" class="icon-sm" data-lucide="chevron-down">
+              </i>
+            </button>
+          </div>
+          <div id="budget-stats-body" tabindex="-1">
+            <div class="budget-stats__grid">
+              <div class="budget-stats__main" id="budget-stats-trend">
+                <div class="budget-chart-section">
+                  <h2 class="budget-chart-section__title">
+                    Verlauf, aufsummiert
+                  </h2>
+                  <p class="sr-only">
+                    Verlauf über 31 Zeitabschnitte · Einnahmen 250,00 € · Ausgaben 345,00 € · Höchstwert 345,00 €
+                  </p>
+                  <div class="budget-stats__card">
+                    <div class="budget-stats__trend-wrap">
+                      <div class="budget-stats__plot chart-host" style="--chart-label-width: measured;">
+                        <svg aria-hidden="true" class="budget-stats__trend chart" viewBox="0 0 600 200">
+                          <defs>
+                            <linearGradient id="budget-stats-area" x1="0" x2="0" y1="0" y2="1">
+                              <stop class="budget-stats__area-from" offset="0">
+                              </stop>
+                              <stop class="budget-stats__area-to" offset="1">
+                              </stop>
+                            </linearGradient>
+                          </defs>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="14.0" y2="14.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="14.0">
+                            400 €
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="94.0" y2="94.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="94.0">
+                            200 €
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="174.0" y2="174.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" dy="-0.6em" text-anchor="end" x="50" y="174.0">
+                            0 €
+                          </text>
+                          <text class="chart__axis" text-anchor="start" x="56.0" y="193">
+                            1.
+                          </text>
+                          <text class="chart__axis" text-anchor="middle" x="322.0" y="193">
+                            16.
+                          </text>
+                          <text class="chart__axis" text-anchor="end" x="588.0" y="193">
+                            31.
+                          </text>
+                          <line class="budget-stats__today" vector-effect="non-scaling-stroke" x1="233.3" x2="233.3" y1="14" y2="174">
+                          </line>
+                          <text class="budget-stats__today-label chart__axis" dy="-0.5em" text-anchor="middle" x="233.3" y="14">
+                            Heute
+                          </text>
+                          <g class="budget-stats__lines">
+                            <polygon class="budget-stats__area" fill="url(#budget-stats-area)" points="56.0,174.0 56.0,74.0 73.7,74.0 91.5,74.0 109.2,74.0 126.9,74.0 144.7,74.0 162.4,74.0 180.1,74.0 197.9,74.0 215.6,74.0 233.3,74.0 233.3,174.0">
+                            </polygon>
+                            <polyline class="budget-stats__line budget-stats__line--income" fill="none" points="56.0,74.0 73.7,74.0 91.5,74.0 109.2,74.0 126.9,74.0 144.7,74.0 162.4,74.0 180.1,74.0 197.9,74.0 215.6,74.0 233.3,74.0" stroke-width="2" vector-effect="non-scaling-stroke">
+                            </polyline>
+                            <polyline class="budget-stats__line budget-stats__line--expense" fill="none" points="56.0,168.0 73.7,158.0 91.5,144.0 109.2,126.0 126.9,104.0 144.7,78.0 162.4,48.0 180.1,48.0 197.9,48.0 215.6,48.0 233.3,36.0" stroke-width="2" vector-effect="non-scaling-stroke">
+                            </polyline>
+                            <polyline class="budget-stats__future budget-stats__line budget-stats__line--income" fill="none" points="233.3,74.0 251.1,74.0 268.8,74.0 286.5,74.0 304.3,74.0 322.0,74.0 339.7,74.0 357.5,74.0 375.2,74.0 392.9,74.0 410.7,74.0 428.4,74.0 446.1,74.0 463.9,74.0 481.6,74.0 499.3,74.0 517.1,74.0 534.8,74.0 552.5,74.0 570.3,74.0 588.0,74.0" stroke-width="2" vector-effect="non-scaling-stroke">
+                            </polyline>
+                            <polyline class="budget-stats__future budget-stats__line budget-stats__line--expense" fill="none" points="233.3,36.0 251.1,36.0 268.8,36.0 286.5,36.0 304.3,36.0 322.0,36.0 339.7,36.0 357.5,36.0 375.2,36.0 392.9,36.0 410.7,36.0 428.4,36.0 446.1,36.0 463.9,36.0 481.6,36.0 499.3,36.0 517.1,36.0 534.8,36.0 552.5,36.0 570.3,36.0 588.0,36.0" stroke-width="2" vector-effect="non-scaling-stroke">
+                            </polyline>
+                            <line class="budget-stats__mark-ring" vector-effect="non-scaling-stroke" x1="233.3" x2="233.3" y1="74.0" y2="74.0">
+                            </line>
+                            <line class="budget-stats__mark budget-stats__mark--income" vector-effect="non-scaling-stroke" x1="233.3" x2="233.3" y1="74.0" y2="74.0">
+                            </line>
+                            <text class="budget-stats__mark-value chart__axis" dx="0.7em" dy="1.4em" text-anchor="start" x="233.3" y="74.0">
+                              250 €
+                            </text>
+                            <line class="budget-stats__mark-ring" vector-effect="non-scaling-stroke" x1="233.3" x2="233.3" y1="36.0" y2="36.0">
+                            </line>
+                            <line class="budget-stats__mark budget-stats__mark--expenses" vector-effect="non-scaling-stroke" x1="233.3" x2="233.3" y1="36.0" y2="36.0">
+                            </line>
+                            <text class="budget-stats__mark-value chart__axis" dx="0.7em" dy="-0.6em" text-anchor="start" x="233.3" y="36.0">
+                              345 €
+                            </text>
+                          </g>
+                        </svg>
+                        <div aria-label="Werte der Trendkurve" class="budget-stats__points" role="group">
+                          <button aria-label="Bis 01.03.: Einnahmen 250,00 €, Ausgaben 15,00 €" class="budget-stats__point" data-index="0" style="--point-x: 0.0933; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 02.03.: Einnahmen 250,00 €, Ausgaben 40,00 €" class="budget-stats__point" data-index="1" style="--point-x: 0.1229; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 03.03.: Einnahmen 250,00 €, Ausgaben 75,00 €" class="budget-stats__point" data-index="2" style="--point-x: 0.1524; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 04.03.: Einnahmen 250,00 €, Ausgaben 120,00 €" class="budget-stats__point" data-index="3" style="--point-x: 0.1820; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 05.03.: Einnahmen 250,00 €, Ausgaben 175,00 €" class="budget-stats__point" data-index="4" style="--point-x: 0.2116; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 06.03.: Einnahmen 250,00 €, Ausgaben 240,00 €" class="budget-stats__point" data-index="5" style="--point-x: 0.2411; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 07.03.: Einnahmen 250,00 €, Ausgaben 315,00 €" class="budget-stats__point" data-index="6" style="--point-x: 0.2707; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 08.03.: Einnahmen 250,00 €, Ausgaben 315,00 €" class="budget-stats__point" data-index="7" style="--point-x: 0.3002; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 09.03.: Einnahmen 250,00 €, Ausgaben 315,00 €" class="budget-stats__point" data-index="8" style="--point-x: 0.3298; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 10.03.: Einnahmen 250,00 €, Ausgaben 315,00 €" class="budget-stats__point" data-index="9" style="--point-x: 0.3593; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 11.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="10" style="--point-x: 0.3889; --point-slots: 31;" tabindex="0" type="button">
+                          </button>
+                          <button aria-label="Bis 12.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="11" style="--point-x: 0.4184; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 13.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="12" style="--point-x: 0.4480; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 14.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="13" style="--point-x: 0.4776; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 15.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="14" style="--point-x: 0.5071; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 16.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="15" style="--point-x: 0.5367; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 17.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="16" style="--point-x: 0.5662; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 18.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="17" style="--point-x: 0.5958; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 19.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="18" style="--point-x: 0.6253; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 20.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="19" style="--point-x: 0.6549; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 21.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="20" style="--point-x: 0.6844; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 22.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="21" style="--point-x: 0.7140; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 23.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="22" style="--point-x: 0.7436; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 24.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="23" style="--point-x: 0.7731; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 25.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="24" style="--point-x: 0.8027; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 26.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="25" style="--point-x: 0.8322; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 27.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="26" style="--point-x: 0.8618; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 28.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="27" style="--point-x: 0.8913; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 29.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="28" style="--point-x: 0.9209; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 30.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="29" style="--point-x: 0.9504; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                          <button aria-label="Bis 31.03.: Einnahmen 250,00 €, Ausgaben 345,00 €" class="budget-stats__point" data-index="30" style="--point-x: 0.9800; --point-slots: 31;" tabindex="-1" type="button">
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <div aria-hidden="true" class="budget-stats__readout" id="budget-stats-readout">
+                      Bis 11.03.: Einnahmen 250,00 €, Ausgaben 345,00 €
+                    </div>
+                    <div class="budget-stats__legend">
+                      <span class="budget-stats__legend-item">
+                        <i class="budget-stats__swatch budget-stats__swatch--income">
+                        </i>
+                        Einnahmen · 250,00 €
+                        <span class="metric-card__trend metric-card__trend--neutral">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                          </i>
+                          -1.550,00 €
+                        </span>
+                      </span>
+                      <span class="budget-stats__legend-item">
+                        <i class="budget-stats__swatch budget-stats__swatch--expense">
+                        </i>
+                        Ausgaben · 345,00 €
+                        <span class="metric-card__trend metric-card__trend--neutral">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                          </i>
+                          +40,70 €
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="budget-stats__aside" id="budget-stats-donut">
+                <div class="budget-chart-section">
+                  <h2 class="budget-chart-section__title">
+                    Ausgaben-Anteile
+                  </h2>
+                  <p class="sr-only">
+                    7 Segmente · Größtes: Körperpflege / Gesundheit (22 %) · Gesamt 345,00 €
+                  </p>
+                  <div class="budget-stats__card budget-stats__donut-wrap">
+                    <svg aria-hidden="true" class="budget-stats__donut" viewBox="0 0 160 160">
+                      <defs>
+                        <pattern height="4" id="budget-donut-hatch" patternTransform="rotate(45)" patternUnits="userSpaceOnUse" width="4">
+                          <rect class="budget-stats__hatch-line" height="4" width="1.5">
+                          </rect>
+                        </pattern>
+                      </defs>
+                      <g class="budget-stats__donut-arcs">
+                        <circle cx="80" cy="80" fill="none" r="60" stroke="var(--chart-series-4)" stroke-dasharray="79.95 376.99" stroke-dashoffset="0.00" stroke-width="16" transform="rotate(-90 80 80)">
+                        </circle>
+                        <circle cx="80" cy="80" fill="none" r="60" stroke="var(--chart-series-6)" stroke-dasharray="69.03 376.99" stroke-dashoffset="-81.95" stroke-width="16" transform="rotate(-90 80 80)">
+                        </circle>
+                        <circle class="budget-stats__donut-texture" cx="80" cy="80" fill="none" r="60" stroke="url(#budget-donut-hatch)" stroke-dasharray="69.03 376.99" stroke-dashoffset="-81.95" stroke-width="16" transform="rotate(-90 80 80)">
+                        </circle>
+                        <circle cx="80" cy="80" fill="none" r="60" stroke="var(--chart-series-3)" stroke-dasharray="58.10 376.99" stroke-dashoffset="-152.98" stroke-width="16" transform="rotate(-90 80 80)">
+                        </circle>
+                        <circle cx="80" cy="80" fill="none" r="60" stroke="var(--chart-series-7)" stroke-dasharray="47.17 376.99" stroke-dashoffset="-213.08" stroke-width="16" transform="rotate(-90 80 80)">
+                        </circle>
+                        <circle class="budget-stats__donut-texture" cx="80" cy="80" fill="none" r="60" stroke="url(#budget-donut-hatch)" stroke-dasharray="47.17 376.99" stroke-dashoffset="-213.08" stroke-width="16" transform="rotate(-90 80 80)">
+                        </circle>
+                        <circle cx="80" cy="80" fill="none" r="60" stroke="var(--chart-series-5)" stroke-dasharray="36.25 376.99" stroke-dashoffset="-262.25" stroke-width="16" transform="rotate(-90 80 80)">
+                        </circle>
+                        <circle cx="80" cy="80" fill="none" r="60" stroke="var(--chart-series-1)" stroke-dasharray="30.78 376.99" stroke-dashoffset="-300.50" stroke-width="16" transform="rotate(-90 80 80)">
+                        </circle>
+                        <circle cx="80" cy="80" fill="none" r="60" stroke="var(--color-text-tertiary)" stroke-dasharray="41.71 376.99" stroke-dashoffset="-333.28" stroke-width="16" transform="rotate(-90 80 80)">
+                        </circle>
+                      </g>
+                      <text class="budget-stats__donut-total" text-anchor="middle" x="80" y="77">
+                        345 €
+                      </text>
+                      <text class="budget-stats__donut-label" dy="1.5em" text-anchor="middle" x="80" y="77">
+                        Ausgaben
+                      </text>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <div class="budget-stats__main budget-stats__main--wide" id="budget-stats-cat">
+                <div class="budget-chart-section">
+                  <h2 class="budget-chart-section__title">
+                    Nach Kategorie
+                  </h2>
+                  <p class="budget-stats__compare-note">
+                    Veränderung gegenüber Februar 2026
+                  </p>
+                  <div class="budget-chart">
+                    <section aria-labelledby="budget-stats-expenses-title" class="budget-chart-block budget-chart-block--expenses">
+                      <h3 class="budget-chart-block__title" id="budget-stats-expenses-title">
+                        <span>
+                          Ausgaben
+                        </span>
+                        <span class="budget-chart-block__total">
+                          345,00 €
+                        </span>
+                      </h3>
+                      <div class="budget-chart-block__rows">
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Körperpflege / Gesundheit">
+                            Körperpflege / Gesundheit
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-4);">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:personal_health" style="--bar-scale: 0.7500;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            75,00 €
+                            <span class="budget-bar-row__share">
+                              22 %
+                            </span>
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                              </i>
+                              +75,00 €
+                            </span>
+                          </div>
+                        </div>
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Einkäufe und Kleidung">
+                            Einkäufe und Kleidung
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-6);">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:shopping_clothing" data-texture="hatch" style="--bar-scale: 0.6500;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            65,00 €
+                            <span class="budget-bar-row__share">
+                              19 %
+                            </span>
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                              </i>
+                              +65,00 €
+                            </span>
+                          </div>
+                        </div>
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Transport">
+                            Transport
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-3);">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:transport" style="--bar-scale: 0.5500;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            55,00 €
+                            <span class="budget-bar-row__share">
+                              16 %
+                            </span>
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                              </i>
+                              +55,00 €
+                            </span>
+                          </div>
+                        </div>
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Bildung">
+                            Bildung
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-7);">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:education" data-texture="hatch" style="--bar-scale: 0.4500;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            45,00 €
+                            <span class="budget-bar-row__share">
+                              13 %
+                            </span>
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                              </i>
+                              +45,00 €
+                            </span>
+                          </div>
+                        </div>
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Freizeit und Unterhaltung">
+                            Freizeit und Unterhaltung
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-5);">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:leisure" style="--bar-scale: 0.3500;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            35,00 €
+                            <span class="budget-bar-row__share">
+                              10 %
+                            </span>
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                              </i>
+                              +35,00 €
+                            </span>
+                          </div>
+                        </div>
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Sonstiges">
+                            Sonstiges
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-1);">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:Sonstiges" style="--bar-scale: 0.3000;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            30,00 €
+                            <span class="budget-bar-row__share">
+                              9 %
+                            </span>
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                              </i>
+                              +30,00 €
+                            </span>
+                          </div>
+                        </div>
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Wohnen / Zuhause">
+                            Wohnen / Zuhause
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-2);">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:housing" style="--bar-scale: 0.2500;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            25,00 €
+                            <span class="budget-bar-row__share">
+                              7 %
+                            </span>
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                              </i>
+                              +25,00 €
+                            </span>
+                          </div>
+                        </div>
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Ernährung">
+                            Ernährung
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--color-text-tertiary);">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:food" style="--bar-scale: 0.1500;">
+                            </div>
+                            <div aria-hidden="true" class="budget-bar-row__target" style="--target-pos: 1.0000;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            15,00 €
+                            <span class="budget-bar-row__share">
+                              4 %
+                            </span>
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="budget-bar-row__of">
+                              <span aria-hidden="true">
+                                von 100,00 €
+                              </span>
+                              <span class="sr-only">
+                                Ziel 100,00 €, zu 15 % ausgeschöpft
+                              </span>
+                            </span>
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                              </i>
+                              -49,30 €
+                            </span>
+                          </div>
+                        </div>
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Finanzdienstleistungen und Sonstiges">
+                            Finanzdienstleistungen und Sonstiges
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 0;">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:financial_other" style="--bar-scale: 0.0000;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            0,00 €
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                              </i>
+                              -240,00 €
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                    <section aria-labelledby="budget-stats-income-title" class="budget-chart-block budget-chart-block--income">
+                      <h3 class="budget-chart-block__title" id="budget-stats-income-title">
+                        <span>
+                          Einnahmen
+                        </span>
+                        <span class="budget-chart-block__total">
+                          250,00 €
+                        </span>
+                      </h3>
+                      <div class="budget-chart-block__rows">
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Sonstiges">
+                            Sonstiges
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 1;">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--income" data-bar-key="income:Sonstiges" style="--bar-scale: 1.0000;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            250,00 €
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                              </i>
+                              +250,00 €
+                            </span>
+                          </div>
+                        </div>
+                        <div class="budget-bar-row budget-bar-row--compare">
+                          <div class="budget-bar-row__label" title="Erwerbseinkommen">
+                            Erwerbseinkommen
+                          </div>
+                          <div class="budget-bar-row__track" style="--bar-visible: 0;">
+                            <div class="budget-bar-row__fill budget-bar-row__fill--income" data-bar-key="income:Erwerbseinkommen" style="--bar-scale: 0.0000;">
+                            </div>
+                          </div>
+                          <div class="budget-bar-row__amount">
+                            0,00 €
+                          </div>
+                          <div class="budget-bar-row__delta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                              </i>
+                              -1.800,00 €
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="budget-stats__export">
+              <a class="btn btn--secondary" href="/api/v1/budget/export?from=2026-03-01&amp;to=2026-03-31&amp;scope=mine">
+                <i aria-hidden="true" class="icon-md" data-lucide="download">
+                </i>
+                CSV exportieren
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Neuer Eintrag" class="page-fab" data-dock-label="Eintrag" hidden id="fab-new-budget" style="display: none;">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

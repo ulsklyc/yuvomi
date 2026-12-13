@@ -1,0 +1,3863 @@
+main#component-root
+  box-sizing: border-box
+  color: rgb(29, 27, 23)
+  font-family: yuvomi-golden-pin
+  line-height: 23.52px
+  color-scheme: light
+  div.app-page.app-page--reading.budget-page.page-measure--narrow
+    display: flex
+    box-sizing: border-box
+    overflow-x: hidden
+    overflow-y: hidden
+    flex-direction: column
+    flex-grow: 1
+    flex-basis: 0%
+    div.budget-nav.page-toolbar.page-toolbar--narrow.page-toolbar--period.page-toolbar--period-inline.page-toolbar--wrap
+      display: flex
+      position: sticky
+      box-sizing: border-box
+      z-index: 10
+      min-width: auto
+      min-height: 69px
+      padding-top: 12px
+      padding-right: max(max(32px, 50% - 640px), 100% - 1124px - max(32px, 50% - 640px))
+      padding-bottom: 12px
+      padding-left: max(32px, 50% - 640px)
+      border-bottom-width: 1px
+      border-bottom-style: solid
+      border-bottom-color: rgb(228, 224, 215)
+      background-color: rgb(245, 243, 237)
+      flex-wrap: wrap
+      flex-shrink: 0
+      align-items: center
+      row-gap: 8px
+      column-gap: 8px
+      user-select: none
+      ::after content: ""
+        box-sizing: border-box
+        min-height: auto
+        margin-left: -8px
+        flex-shrink: 0
+        flex-basis: max(0px, 100% - 1124px)
+        user-select: none
+      h1.page-toolbar__title
+        box-sizing: border-box
+        min-height: auto
+        margin-top: 0px
+        margin-bottom: 0px
+        overflow-x: hidden
+        overflow-y: hidden
+        text-overflow: ellipsis
+        flex-shrink: 0
+        user-select: none
+        font-size: 22px
+        font-weight: 700
+        line-height: 26.62px
+        letter-spacing: -0.33px
+      div.budget-nav__month.page-toolbar__center
+        display: flex
+        box-sizing: border-box
+        min-height: 44px
+        margin-right: max(0px, 100% - 1124px)
+        flex-grow: 1
+        flex-basis: 0px
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+        button#budget-prev.btn.btn--icon.period-stepper__prev
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 8px
+          padding-bottom: 8px
+          padding-left: 8px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            pointer-events: none
+            user-select: none
+            font-style: italic
+        span#budget-label.budget-nav__label.period-stepper__value
+          display: block
+          box-sizing: border-box
+          min-width: 144px
+          min-height: auto
+          flex-shrink: 0
+          user-select: none
+          font-weight: 600
+          text-align: center
+        button#budget-next.btn.btn--icon.period-stepper__next
+          display: flex
+          min-width: 40px
+          min-height: 40px
+          padding-top: 8px
+          padding-right: 8px
+          padding-bottom: 8px
+          padding-left: 8px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          i
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            pointer-events: none
+            user-select: none
+            font-style: italic
+        button#budget-today.btn.btn--secondary.budget-nav__today.is-current.period-stepper__reset
+          display: flex
+          min-width: auto
+          min-height: 40px
+          padding-top: 4px
+          padding-right: 12px
+          padding-bottom: 4px
+          padding-left: 12px
+          border-top-width: 1px
+          border-right-width: 1px
+          border-bottom-width: 1px
+          border-left-width: 1px
+          border-top-style: solid
+          border-right-style: solid
+          border-bottom-style: solid
+          border-left-style: solid
+          border-top-color: rgb(228, 224, 215)
+          border-right-color: rgb(228, 224, 215)
+          border-bottom-color: rgb(228, 224, 215)
+          border-left-color: rgb(228, 224, 215)
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          user-select: none
+          color: rgb(108, 58, 237)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          visibility: hidden
+          cursor: pointer
+        span#budget-range-slot.budget-nav__range
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          margin-left: 8px
+          align-items: center
+          user-select: none
+          button#budget-range-trigger.btn.btn--secondary.btn--sm.budget-nav__range-trigger.popover-menu__trigger
+            display: flex
+            min-width: auto
+            min-height: 40px
+            padding-top: 4px
+            padding-right: 12px
+            padding-bottom: 4px
+            padding-left: 12px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 9999px
+            border-top-right-radius: 9999px
+            border-bottom-right-radius: 9999px
+            border-bottom-left-radius: 9999px
+            background-color: rgba(0, 0, 0, 0)
+            justify-content: center
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            user-select: none
+            color: rgb(108, 58, 237)
+            font-size: 14px
+            font-weight: 500
+            line-height: 20.58px
+            text-align: center
+            white-space: nowrap
+            cursor: pointer
+            span#budget-range-value.budget-range-value
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              user-select: none
+            i.icon-sm
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              flex-shrink: 0
+              pointer-events: none
+              user-select: none
+              font-style: italic
+          div#budget-range-menu.budget-range-menu.popover-menu
+            display: none
+            position: fixed
+            box-sizing: border-box
+            z-index: 50
+            min-width: 200px
+            padding-top: 4px
+            padding-right: 4px
+            padding-bottom: 4px
+            padding-left: 4px
+            border-top-width: 1px
+            border-right-width: 1px
+            border-bottom-width: 1px
+            border-left-width: 1px
+            border-top-style: solid
+            border-right-style: solid
+            border-bottom-style: solid
+            border-left-style: solid
+            border-top-color: rgb(228, 224, 215)
+            border-right-color: rgb(228, 224, 215)
+            border-bottom-color: rgb(228, 224, 215)
+            border-left-color: rgb(228, 224, 215)
+            border-top-left-radius: 18px
+            border-top-right-radius: 18px
+            border-bottom-right-radius: 18px
+            border-bottom-left-radius: 18px
+            background-color: rgb(255, 255, 255)
+            box-shadow: rgba(0, 0, 0, 0.08) 0px 2px 10px 0px, rgba(0, 0, 0, 0.04) 0px 1px 2px 0px
+            opacity: 0
+            overflow-x: auto
+            overflow-y: auto
+            flex-direction: column
+            align-items: stretch
+            row-gap: 2px
+            column-gap: 2px
+            pointer-events: none
+            user-select: none
+            color: rgb(0, 0, 0)
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+            button.popover-menu__item
+              display: flex
+              min-height: 40px
+              padding-top: 8px
+              padding-right: 12px
+              padding-bottom: 8px
+              padding-left: 12px
+              border-top-width: 0px
+              border-right-width: 0px
+              border-bottom-width: 0px
+              border-left-width: 0px
+              border-top-style: none
+              border-right-style: none
+              border-bottom-style: none
+              border-left-style: none
+              border-top-left-radius: 14px
+              border-top-right-radius: 14px
+              border-bottom-right-radius: 14px
+              border-bottom-left-radius: 14px
+              background-color: rgba(0, 0, 0, 0)
+              align-items: center
+              row-gap: 8px
+              column-gap: 8px
+              user-select: none
+              color: rgb(29, 27, 23)
+              font-size: 14px
+              line-height: 20.58px
+              cursor: pointer
+              i.icon-md.popover-menu__item-check.popover-menu__item-check--hidden
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                user-select: none
+                color: rgb(99, 97, 91)
+                font-style: italic
+                visibility: hidden
+              span
+                display: block
+                box-sizing: border-box
+                user-select: none
+        span#budget-period-note.budget-nav__note
+          display: none
+          box-sizing: border-box
+          flex-grow: 1
+          flex-basis: 0%
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          line-height: 20.58px
+      div.budget-scope.has-seg-indicator.u-scroll-fade
+        display: flex
+        position: relative
+        box-sizing: border-box
+        isolation: isolate
+        min-height: auto
+        overflow-x: auto
+        overflow-y: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        span.seg-indicator
+          display: block
+          position: absolute
+          box-sizing: border-box
+          z-index: -1
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+          pointer-events: none
+          user-select: none
+        button.sub-tab.sub-tab--active
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: color(srgb 0.330588 0.19098 0.677647)
+          font-size: 14px
+          font-weight: 600
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+      div.page-toolbar__actions
+        display: flex
+        box-sizing: border-box
+        min-height: auto
+        margin-left: auto
+        flex-shrink: 0
+        align-items: center
+        row-gap: 8px
+        column-gap: 8px
+        user-select: none
+      div.budget-tabs.has-seg-indicator.page-toolbar__bar.u-scroll-fade
+        display: flex
+        position: relative
+        box-sizing: border-box
+        isolation: isolate
+        min-height: auto
+        overflow-x: auto
+        overflow-y: auto
+        flex-basis: 100%
+        order: 4
+        align-items: center
+        row-gap: 4px
+        column-gap: 4px
+        user-select: none
+        span.seg-indicator
+          display: block
+          position: absolute
+          box-sizing: border-box
+          z-index: -1
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: color(srgb 0.423529 0.227451 0.929412 / 0.12)
+          pointer-events: none
+          user-select: none
+        button#budget-tab-budget.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button#budget-tab-accounts.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button#budget-tab-plan.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button#budget-tab-subscriptions.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button#budget-tab-loans.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button#budget-tab-reports.sub-tab.sub-tab--active
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: color(srgb 0.330588 0.19098 0.677647)
+          font-size: 14px
+          font-weight: 600
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+        button#budget-tab-split-expenses.sub-tab
+          display: flex
+          min-width: auto
+          min-height: auto
+          padding-top: 0px
+          padding-right: 12px
+          padding-bottom: 0px
+          padding-left: 12px
+          border-top-width: 0px
+          border-right-width: 0px
+          border-bottom-width: 0px
+          border-left-width: 0px
+          border-top-style: none
+          border-right-style: none
+          border-bottom-style: none
+          border-left-style: none
+          border-top-left-radius: 9999px
+          border-top-right-radius: 9999px
+          border-bottom-right-radius: 9999px
+          border-bottom-left-radius: 9999px
+          background-color: rgba(0, 0, 0, 0)
+          flex-shrink: 0
+          align-items: center
+          row-gap: 4px
+          column-gap: 4px
+          user-select: none
+          color: rgb(99, 97, 91)
+          font-size: 14px
+          font-weight: 500
+          line-height: 20.58px
+          text-align: center
+          white-space: nowrap
+          cursor: pointer
+          span.sub-tab__label
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            line-height: 16.94px
+    div#budget-body
+      display: flex
+      box-sizing: border-box
+      min-width: auto
+      min-height: auto
+      padding-right: max(32px, 50% - 640px)
+      padding-left: max(32px, 50% - 640px)
+      overflow-x: hidden
+      overflow-y: hidden
+      flex-direction: column
+      flex-grow: 1
+      flex-basis: 0%
+      div#budget-reports-panel.budget-tab-panel.budget-tab-panel--reports.page-scrollport
+        position: relative
+        box-sizing: border-box
+        min-width: auto
+        padding-top: 12px
+        overflow-x: auto
+        overflow-y: auto
+        flex-grow: 1
+        flex-basis: 0%
+        div.app-page.app-page--reading.budget-stats.page-measure--narrow
+          display: flex
+          box-sizing: border-box
+          max-width: 1124px
+          flex-direction: column
+          flex-grow: 1
+          flex-basis: 0%
+          div.budget-stats__resolution
+            display: none
+            box-sizing: border-box
+            button.btn.btn--secondary.btn--sm.budget-nav__range-trigger.budget-stats__resolution-trigger.popover-menu__trigger
+              display: inline-flex
+              min-height: 40px
+              padding-top: 4px
+              padding-right: 12px
+              padding-bottom: 4px
+              padding-left: 12px
+              border-top-width: 1px
+              border-right-width: 1px
+              border-bottom-width: 1px
+              border-left-width: 1px
+              border-top-style: solid
+              border-right-style: solid
+              border-bottom-style: solid
+              border-left-style: solid
+              border-top-color: rgb(228, 224, 215)
+              border-right-color: rgb(228, 224, 215)
+              border-bottom-color: rgb(228, 224, 215)
+              border-left-color: rgb(228, 224, 215)
+              border-top-left-radius: 9999px
+              border-top-right-radius: 9999px
+              border-bottom-right-radius: 9999px
+              border-bottom-left-radius: 9999px
+              background-color: rgba(0, 0, 0, 0)
+              justify-content: center
+              align-items: center
+              row-gap: 4px
+              column-gap: 4px
+              color: rgb(108, 58, 237)
+              font-size: 14px
+              font-weight: 500
+              line-height: 20.58px
+              text-align: center
+              white-space: nowrap
+              cursor: pointer
+              span.budget-range-value
+                display: block
+                box-sizing: border-box
+              i.icon-sm
+                display: block
+                box-sizing: border-box
+                flex-shrink: 0
+                pointer-events: none
+                font-style: italic
+          div#budget-stats-body
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            div.budget-stats__grid
+              display: grid
+              box-sizing: border-box
+              align-items: start
+              column-gap: 24px
+              grid-template-columns: minmax(0px, 720px) clamp(300px, 100% - 744px, 380px)
+              div#budget-stats-trend.budget-stats__main
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                grid-column-start: 1
+                div.budget-chart-section
+                  box-sizing: border-box
+                  max-width: 720px
+                  padding-bottom: 12px
+                  flex-shrink: 0
+                  h2.budget-chart-section__title
+                    box-sizing: border-box
+                    margin-top: 0px
+                    margin-bottom: 0px
+                    font-size: 20px
+                    font-weight: 600
+                    line-height: 26px
+                  p.sr-only
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                  div.budget-stats__card
+                    box-sizing: border-box
+                    margin-top: 8px
+                    padding-top: 16px
+                    padding-right: 16px
+                    padding-bottom: 16px
+                    padding-left: 16px
+                    border-top-left-radius: 16px
+                    border-top-right-radius: 16px
+                    border-bottom-right-radius: 16px
+                    border-bottom-left-radius: 16px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    div.budget-stats__trend-wrap
+                      position: relative
+                      box-sizing: border-box
+                      padding-top: 12px
+                      div.budget-stats__plot.chart-host
+                        position: relative
+                        box-sizing: border-box
+                        svg.budget-stats__trend.chart
+                          display: block
+                          max-width: 100%
+                          padding-left: max(0px, -10.2941% + 70.5882px, -9.09091% + 38.1818px)
+                          overflow-x: visible
+                          overflow-y: visible
+                          aspect-ratio: 600 / 200
+                          defs
+                            box-sizing: border-box
+                            linearGradient#budget-stats-area
+                              box-sizing: border-box
+                              stop.budget-stats__area-from
+                                box-sizing: border-box
+                              stop.budget-stats__area-to
+                                box-sizing: border-box
+                          line.chart__grid
+                            box-sizing: border-box
+                            stroke: rgb(228, 224, 215)
+                          text.chart__axis.chart__axis--y
+                            box-sizing: border-box
+                            font-size: 10.4651px
+                            line-height: 15.3837px
+                            white-space: nowrap
+                            fill: rgb(107, 103, 95)
+                          line.chart__grid
+                            box-sizing: border-box
+                            stroke: rgb(228, 224, 215)
+                          text.chart__axis.chart__axis--y
+                            box-sizing: border-box
+                            font-size: 10.4651px
+                            line-height: 15.3837px
+                            white-space: nowrap
+                            fill: rgb(107, 103, 95)
+                          line.chart__grid
+                            box-sizing: border-box
+                            stroke: rgb(228, 224, 215)
+                          text.chart__axis.chart__axis--y
+                            box-sizing: border-box
+                            font-size: 10.4651px
+                            line-height: 15.3837px
+                            white-space: nowrap
+                            fill: rgb(107, 103, 95)
+                          text.chart__axis
+                            box-sizing: border-box
+                            font-size: 10.4651px
+                            line-height: 15.3837px
+                            white-space: nowrap
+                            fill: rgb(99, 97, 91)
+                          text.chart__axis
+                            box-sizing: border-box
+                            font-size: 10.4651px
+                            line-height: 15.3837px
+                            white-space: nowrap
+                            fill: rgb(99, 97, 91)
+                          text.chart__axis
+                            box-sizing: border-box
+                            font-size: 10.4651px
+                            line-height: 15.3837px
+                            white-space: nowrap
+                            fill: rgb(99, 97, 91)
+                          line.budget-stats__today
+                            box-sizing: border-box
+                            stroke: rgb(207, 201, 188)
+                          text.budget-stats__today-label.chart__axis
+                            box-sizing: border-box
+                            font-size: 10.4651px
+                            line-height: 15.3837px
+                            white-space: nowrap
+                            fill: rgb(99, 97, 91)
+                          g.budget-stats__lines
+                            box-sizing: border-box
+                            polygon.budget-stats__area
+                              box-sizing: border-box
+                              fill: url("#budget-stats-area")
+                            polyline.budget-stats__line.budget-stats__line--income
+                              box-sizing: border-box
+                              fill: none
+                              stroke: rgb(30, 123, 53)
+                              stroke-width: 2px
+                            polyline.budget-stats__line.budget-stats__line--expense
+                              box-sizing: border-box
+                              fill: none
+                              stroke: rgb(99, 97, 91)
+                              stroke-width: 2px
+                            polyline.budget-stats__future.budget-stats__line.budget-stats__line--income
+                              box-sizing: border-box
+                              fill: none
+                              stroke: rgb(30, 123, 53)
+                              stroke-width: 2px
+                            polyline.budget-stats__future.budget-stats__line.budget-stats__line--expense
+                              box-sizing: border-box
+                              fill: none
+                              stroke: rgb(99, 97, 91)
+                              stroke-width: 2px
+                            line.budget-stats__mark-ring
+                              box-sizing: border-box
+                              stroke: rgb(255, 255, 255)
+                              stroke-width: 12px
+                            line.budget-stats__mark.budget-stats__mark--income
+                              box-sizing: border-box
+                              stroke: rgb(30, 123, 53)
+                              stroke-width: 8px
+                            text.budget-stats__mark-value.chart__axis
+                              box-sizing: border-box
+                              font-size: 10.4651px
+                              font-weight: 600
+                              font-variant-numeric: tabular-nums
+                              line-height: 15.3837px
+                              white-space: nowrap
+                              fill: rgb(29, 27, 23)
+                              stroke: rgb(255, 255, 255)
+                              stroke-width: 4px
+                            line.budget-stats__mark-ring
+                              box-sizing: border-box
+                              stroke: rgb(255, 255, 255)
+                              stroke-width: 12px
+                            line.budget-stats__mark.budget-stats__mark--expenses
+                              box-sizing: border-box
+                              stroke: rgb(99, 97, 91)
+                              stroke-width: 8px
+                            text.budget-stats__mark-value.chart__axis
+                              box-sizing: border-box
+                              font-size: 10.4651px
+                              font-weight: 600
+                              font-variant-numeric: tabular-nums
+                              line-height: 15.3837px
+                              white-space: nowrap
+                              fill: rgb(29, 27, 23)
+                              stroke: rgb(255, 255, 255)
+                              stroke-width: 4px
+                        div.budget-stats__points
+                          position: absolute
+                          box-sizing: border-box
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                          button.budget-stats__point
+                            display: block
+                            position: absolute
+                            padding-top: 0px
+                            padding-right: 0px
+                            padding-bottom: 0px
+                            padding-left: 0px
+                            border-top-width: 0px
+                            border-right-width: 0px
+                            border-bottom-width: 0px
+                            border-left-width: 0px
+                            border-top-style: none
+                            border-right-style: none
+                            border-bottom-style: none
+                            border-left-style: none
+                            background-color: rgba(0, 0, 0, 0)
+                            text-align: center
+                            cursor: pointer
+                            ::after content: ""
+                              display: block
+                              position: absolute
+                              padding-top: 0px
+                              padding-right: 0px
+                              padding-bottom: 0px
+                              padding-left: 0px
+                              border-top-width: 0px
+                              border-right-width: 0px
+                              border-bottom-width: 0px
+                              border-left-width: 0px
+                              border-top-style: none
+                              border-right-style: none
+                              border-bottom-style: none
+                              border-left-style: none
+                              background-color: rgb(107, 103, 95)
+                              opacity: 0
+                              appearance: none
+                    div#budget-stats-readout.budget-stats__readout
+                      box-sizing: border-box
+                      min-height: 19.5px
+                      margin-top: 8px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      font-variant-numeric: tabular-nums
+                      line-height: 19.11px
+                    div.budget-stats__legend
+                      display: flex
+                      box-sizing: border-box
+                      margin-top: 8px
+                      flex-wrap: wrap
+                      row-gap: 4px
+                      column-gap: 16px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      span.budget-stats__legend-item
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        font-variant-numeric: tabular-nums
+                        i.budget-stats__swatch.budget-stats__swatch--income
+                          display: inline-block
+                          box-sizing: border-box
+                          margin-right: 4px
+                          border-top-width: 2px
+                          border-top-style: solid
+                          border-top-color: rgb(30, 123, 53)
+                          vertical-align: middle
+                          font-style: italic
+                        span.metric-card__trend.metric-card__trend--neutral
+                          display: inline-flex
+                          position: relative
+                          box-sizing: border-box
+                          z-index: 1
+                          margin-left: 4px
+                          align-items: center
+                          row-gap: 4px
+                          column-gap: 4px
+                          i.icon-sm
+                            display: block
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-shrink: 0
+                            font-style: italic
+                      span.budget-stats__legend-item
+                        display: block
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        font-variant-numeric: tabular-nums
+                        i.budget-stats__swatch.budget-stats__swatch--expense
+                          display: inline-block
+                          box-sizing: border-box
+                          margin-right: 4px
+                          border-top-width: 2px
+                          border-top-style: solid
+                          vertical-align: middle
+                          font-style: italic
+                        span.metric-card__trend.metric-card__trend--neutral
+                          display: inline-flex
+                          position: relative
+                          box-sizing: border-box
+                          z-index: 1
+                          margin-left: 4px
+                          align-items: center
+                          row-gap: 4px
+                          column-gap: 4px
+                          i.icon-sm
+                            display: block
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-shrink: 0
+                            font-style: italic
+              div#budget-stats-donut.budget-stats__aside
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                grid-column-start: 2
+                grid-row-start: 1
+                div.budget-chart-section
+                  box-sizing: border-box
+                  max-width: 720px
+                  padding-bottom: 12px
+                  flex-shrink: 0
+                  h2.budget-chart-section__title
+                    box-sizing: border-box
+                    margin-top: 0px
+                    margin-bottom: 0px
+                    font-size: 20px
+                    font-weight: 600
+                    line-height: 26px
+                  p.sr-only
+                    position: absolute
+                    box-sizing: border-box
+                    margin-top: -1px
+                    margin-right: -1px
+                    margin-bottom: -1px
+                    margin-left: -1px
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    white-space: nowrap
+                  div.budget-stats__card.budget-stats__donut-wrap
+                    display: flex
+                    box-sizing: border-box
+                    margin-top: 8px
+                    padding-top: 16px
+                    padding-right: 16px
+                    padding-bottom: 16px
+                    padding-left: 16px
+                    border-top-left-radius: 16px
+                    border-top-right-radius: 16px
+                    border-bottom-right-radius: 16px
+                    border-bottom-left-radius: 16px
+                    background-color: rgb(255, 255, 255)
+                    box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                    justify-content: center
+                    svg.budget-stats__donut
+                      display: block
+                      box-sizing: border-box
+                      min-width: auto
+                      max-width: 100%
+                      min-height: auto
+                      flex-shrink: 0
+                      defs
+                        box-sizing: border-box
+                        pattern#budget-donut-hatch
+                          box-sizing: border-box
+                          rect.budget-stats__hatch-line
+                            box-sizing: border-box
+                            fill: color(srgb 1 1 1 / 0.55)
+                      g.budget-stats__donut-arcs
+                        box-sizing: border-box
+                        circle
+                          box-sizing: border-box
+                          fill: none
+                          stroke: rgb(2, 132, 199)
+                          stroke-width: 16px
+                        circle
+                          box-sizing: border-box
+                          fill: none
+                          stroke: rgb(219, 39, 119)
+                          stroke-width: 16px
+                        circle.budget-stats__donut-texture
+                          box-sizing: border-box
+                          fill: none
+                          stroke: url("#budget-donut-hatch")
+                          stroke-width: 16px
+                        circle
+                          box-sizing: border-box
+                          fill: none
+                          stroke: rgb(194, 65, 12)
+                          stroke-width: 16px
+                        circle
+                          box-sizing: border-box
+                          fill: none
+                          stroke: rgb(30, 123, 53)
+                          stroke-width: 16px
+                        circle.budget-stats__donut-texture
+                          box-sizing: border-box
+                          fill: none
+                          stroke: url("#budget-donut-hatch")
+                          stroke-width: 16px
+                        circle
+                          box-sizing: border-box
+                          fill: none
+                          stroke: rgb(113, 63, 18)
+                          stroke-width: 16px
+                        circle
+                          box-sizing: border-box
+                          fill: none
+                          stroke: rgb(79, 77, 201)
+                          stroke-width: 16px
+                        circle
+                          box-sizing: border-box
+                          fill: none
+                          stroke: rgb(107, 103, 95)
+                          stroke-width: 16px
+                      text.budget-stats__donut-total
+                        box-sizing: border-box
+                        font-size: 17px
+                        font-weight: 600
+                        font-variant-numeric: tabular-nums
+                        line-height: 24.99px
+                        white-space: nowrap
+                        fill: rgb(29, 27, 23)
+                      text.budget-stats__donut-label
+                        box-sizing: border-box
+                        font-size: 12px
+                        line-height: 17.64px
+                        white-space: nowrap
+                        fill: rgb(99, 97, 91)
+              div#budget-stats-cat.budget-stats__main.budget-stats__main--wide
+                box-sizing: border-box
+                min-width: auto
+                min-height: auto
+                grid-column-start: 1
+                grid-column-end: -1
+                div.budget-chart-section
+                  box-sizing: border-box
+                  padding-bottom: 12px
+                  flex-shrink: 0
+                  h2.budget-chart-section__title
+                    box-sizing: border-box
+                    margin-top: 0px
+                    margin-bottom: 0px
+                    font-size: 20px
+                    font-weight: 600
+                    line-height: 26px
+                  p.budget-stats__compare-note
+                    box-sizing: border-box
+                    margin-top: -4px
+                    margin-bottom: 12px
+                    color: rgb(99, 97, 91)
+                    font-size: 14px
+                    line-height: 20.58px
+                  div.budget-chart
+                    display: grid
+                    box-sizing: border-box
+                    flex-direction: column
+                    align-items: start
+                    row-gap: 12px
+                    column-gap: 24px
+                    grid-template-columns: repeat(2, minmax(0px, 1fr))
+                    section.budget-chart-block.budget-chart-block--expenses
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      h3#budget-stats-expenses-title.budget-chart-block__title
+                        display: flex
+                        box-sizing: border-box
+                        margin-top: 0px
+                        margin-bottom: 6px
+                        padding-right: 16px
+                        padding-left: 16px
+                        justify-content: space-between
+                        align-items: baseline
+                        row-gap: 8px
+                        column-gap: 8px
+                        color: rgb(99, 97, 91)
+                        font-size: 12px
+                        font-weight: 600
+                        line-height: 14.52px
+                        letter-spacing: 0.6px
+                        text-transform: uppercase
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                        span.budget-chart-block__total
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          font-variant-numeric: tabular-nums
+                          letter-spacing: normal
+                          text-transform: none
+                      div.budget-chart-block__rows
+                        display: grid
+                        box-sizing: border-box
+                        border-top-left-radius: 16px
+                        border-top-right-radius: 16px
+                        border-bottom-right-radius: 16px
+                        border-bottom-left-radius: 16px
+                        background-color: rgb(255, 255, 255)
+                        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        flex-direction: column
+                        column-gap: 8px
+                        grid-template-columns: 168px minmax(0px, 1fr) auto
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              min-width: 2px
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(2, 132, 199)
+                            div.budget-bar-row__fill.budget-bar-row__fill--expenses
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(2, 132, 199)
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                            span.budget-bar-row__share
+                              box-sizing: border-box
+                              margin-left: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-weight: 400
+                              line-height: 19.11px
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              min-width: 2px
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(219, 39, 119)
+                            div.budget-bar-row__fill.budget-bar-row__fill--expenses
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(219, 39, 119)
+                              background-image: linear-gradient(to right bottom, color(srgb 1 1 1 / 0.55) 25%, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0) 50%, color(srgb 1 1 1 / 0.55) 50%, color(srgb 1 1 1 / 0.55) 75%, rgba(0, 0, 0, 0) 75%)
+                              background-size: 12.3077px 8px
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                            span.budget-bar-row__share
+                              box-sizing: border-box
+                              margin-left: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-weight: 400
+                              line-height: 19.11px
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              min-width: 2px
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(194, 65, 12)
+                            div.budget-bar-row__fill.budget-bar-row__fill--expenses
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(194, 65, 12)
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                            span.budget-bar-row__share
+                              box-sizing: border-box
+                              margin-left: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-weight: 400
+                              line-height: 19.11px
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              min-width: 2px
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(30, 123, 53)
+                            div.budget-bar-row__fill.budget-bar-row__fill--expenses
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(30, 123, 53)
+                              background-image: linear-gradient(to right bottom, color(srgb 1 1 1 / 0.55) 25%, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0) 50%, color(srgb 1 1 1 / 0.55) 50%, color(srgb 1 1 1 / 0.55) 75%, rgba(0, 0, 0, 0) 75%)
+                              background-size: 17.7778px 8px
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                            span.budget-bar-row__share
+                              box-sizing: border-box
+                              margin-left: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-weight: 400
+                              line-height: 19.11px
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              min-width: 2px
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(113, 63, 18)
+                            div.budget-bar-row__fill.budget-bar-row__fill--expenses
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(113, 63, 18)
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                            span.budget-bar-row__share
+                              box-sizing: border-box
+                              margin-left: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-weight: 400
+                              line-height: 19.11px
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              min-width: 2px
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(79, 77, 201)
+                            div.budget-bar-row__fill.budget-bar-row__fill--expenses
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(79, 77, 201)
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                            span.budget-bar-row__share
+                              box-sizing: border-box
+                              margin-left: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-weight: 400
+                              line-height: 19.11px
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              min-width: 2px
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(41, 121, 137)
+                            div.budget-bar-row__fill.budget-bar-row__fill--expenses
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(41, 121, 137)
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                            span.budget-bar-row__share
+                              box-sizing: border-box
+                              margin-left: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-weight: 400
+                              line-height: 19.11px
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              min-width: 2px
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(107, 103, 95)
+                            div.budget-bar-row__fill.budget-bar-row__fill--expenses
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(107, 103, 95)
+                            div.budget-bar-row__target
+                              position: absolute
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(29, 27, 23)
+                              box-shadow: rgb(255, 255, 255) 0px 0px 0px 1px
+                              opacity: 0.75
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                            span.budget-bar-row__share
+                              box-sizing: border-box
+                              margin-left: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-weight: 400
+                              line-height: 19.11px
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.budget-bar-row__of
+                              display: block
+                              box-sizing: border-box
+                              min-width: auto
+                              min-height: auto
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              span
+                                box-sizing: border-box
+                              span.sr-only
+                                display: block
+                                position: absolute
+                                box-sizing: border-box
+                                margin-top: -1px
+                                margin-right: -1px
+                                margin-bottom: -1px
+                                margin-left: -1px
+                                overflow-x: hidden
+                                overflow-y: hidden
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(15, 118, 110)
+                            div.budget-bar-row__fill.budget-bar-row__fill--expenses
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(15, 118, 110)
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                    section.budget-chart-block.budget-chart-block--income
+                      box-sizing: border-box
+                      min-width: auto
+                      min-height: auto
+                      h3#budget-stats-income-title.budget-chart-block__title
+                        display: flex
+                        box-sizing: border-box
+                        margin-top: 0px
+                        margin-bottom: 6px
+                        padding-right: 16px
+                        padding-left: 16px
+                        justify-content: space-between
+                        align-items: baseline
+                        row-gap: 8px
+                        column-gap: 8px
+                        color: rgb(99, 97, 91)
+                        font-size: 12px
+                        font-weight: 600
+                        line-height: 14.52px
+                        letter-spacing: 0.6px
+                        text-transform: uppercase
+                        span
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                        span.budget-chart-block__total
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          font-variant-numeric: tabular-nums
+                          letter-spacing: normal
+                          text-transform: none
+                      div.budget-chart-block__rows
+                        display: grid
+                        box-sizing: border-box
+                        border-top-left-radius: 16px
+                        border-top-right-radius: 16px
+                        border-bottom-right-radius: 16px
+                        border-bottom-left-radius: 16px
+                        background-color: rgb(255, 255, 255)
+                        box-shadow: rgba(0, 0, 0, 0.04) 0px 1px 2px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
+                        overflow-x: hidden
+                        overflow-y: hidden
+                        flex-direction: column
+                        column-gap: 8px
+                        grid-template-columns: 168px minmax(0px, 1fr) auto
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              min-width: 2px
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(30, 123, 53)
+                            div.budget-bar-row__fill.budget-bar-row__fill--income
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(30, 123, 53)
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+                        div.budget-bar-row.budget-bar-row--compare
+                          display: grid
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          padding-top: 8px
+                          padding-right: 16px
+                          padding-bottom: 8px
+                          padding-left: 16px
+                          border-top-width: 1px
+                          border-top-style: solid
+                          border-top-color: rgb(237, 234, 227)
+                          align-items: center
+                          row-gap: 2px
+                          column-gap: 8px
+                          grid-template-columns: subgrid
+                          grid-column-start: 1
+                          grid-column-end: -1
+                          div.budget-bar-row__label
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 1
+                            grid-row-start: 1
+                            font-size: 15px
+                            line-height: 22.05px
+                            overflow-wrap: anywhere
+                            hyphens: auto
+                          div.budget-bar-row__track
+                            position: relative
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            border-top-left-radius: 9999px
+                            border-top-right-radius: 9999px
+                            border-bottom-right-radius: 9999px
+                            border-bottom-left-radius: 9999px
+                            background-color: rgb(237, 234, 227)
+                            overflow-x: hidden
+                            overflow-y: hidden
+                            grid-column-start: 2
+                            grid-row-start: 1
+                            ::after content: ""
+                              position: absolute
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(30, 123, 53)
+                            div.budget-bar-row__fill.budget-bar-row__fill--income
+                              box-sizing: border-box
+                              border-top-left-radius: 9999px
+                              border-top-right-radius: 9999px
+                              border-bottom-right-radius: 9999px
+                              border-bottom-left-radius: 9999px
+                              background-color: rgb(30, 123, 53)
+                          div.budget-bar-row__amount
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            grid-column-start: 3
+                            grid-row-start: 1
+                            font-size: 15px
+                            font-weight: 600
+                            font-variant-numeric: tabular-nums
+                            line-height: 22.05px
+                            text-align: right
+                          div.budget-bar-row__delta
+                            display: flex
+                            box-sizing: border-box
+                            min-width: auto
+                            min-height: auto
+                            flex-wrap: wrap
+                            justify-content: flex-end
+                            align-items: baseline
+                            justify-self: end
+                            column-gap: 8px
+                            grid-column-start: 3
+                            grid-row-start: 2
+                            span.metric-card__trend.metric-card__trend--neutral
+                              display: flex
+                              position: relative
+                              box-sizing: border-box
+                              z-index: 1
+                              min-width: auto
+                              min-height: auto
+                              align-items: center
+                              row-gap: 4px
+                              column-gap: 4px
+                              color: rgb(99, 97, 91)
+                              font-size: 13px
+                              font-variant-numeric: tabular-nums
+                              line-height: 19.11px
+                              white-space: nowrap
+                              i.icon-sm
+                                display: block
+                                box-sizing: border-box
+                                min-width: auto
+                                min-height: auto
+                                flex-shrink: 0
+                                font-style: italic
+            div.budget-stats__export
+              box-sizing: border-box
+              margin-top: 16px
+              a.btn.btn--secondary
+                display: inline-flex
+                box-sizing: border-box
+                min-height: 40px
+                padding-top: 8px
+                padding-right: 16px
+                padding-bottom: 8px
+                padding-left: 16px
+                border-top-width: 1px
+                border-right-width: 1px
+                border-bottom-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-right-style: solid
+                border-bottom-style: solid
+                border-left-style: solid
+                border-top-color: rgb(228, 224, 215)
+                border-right-color: rgb(228, 224, 215)
+                border-bottom-color: rgb(228, 224, 215)
+                border-left-color: rgb(228, 224, 215)
+                border-top-left-radius: 9999px
+                border-top-right-radius: 9999px
+                border-bottom-right-radius: 9999px
+                border-bottom-left-radius: 9999px
+                justify-content: center
+                align-items: center
+                row-gap: 8px
+                column-gap: 8px
+                color: rgb(108, 58, 237)
+                font-size: 14px
+                font-weight: 500
+                line-height: 20.58px
+                white-space: nowrap
+                cursor: pointer
+                i.icon-md
+                  display: block
+                  box-sizing: border-box
+                  min-width: auto
+                  min-height: auto
+                  flex-shrink: 0
+                  font-style: italic
+    button#fab-new-budget.page-fab
+      display: none
+      position: fixed
+      z-index: 99
+      padding-top: 0px
+      padding-right: 0px
+      padding-bottom: 0px
+      padding-left: 0px
+      border-top-width: 0px
+      border-right-width: 0px
+      border-bottom-width: 0px
+      border-left-width: 0px
+      border-top-style: none
+      border-right-style: none
+      border-bottom-style: none
+      border-left-style: none
+      border-top-left-radius: 9999px
+      border-top-right-radius: 9999px
+      border-bottom-right-radius: 9999px
+      border-bottom-left-radius: 9999px
+      background-color: color(srgb 0.423529 0.227451 0.929412 / 0.78)
+      box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px, rgba(255, 255, 255, 0.32) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.12) 0px -1px 0px 0px inset
+      backdrop-filter: blur(20px) saturate(2)
+      justify-content: center
+      align-items: center
+      color: rgb(255, 255, 255)
+      text-align: center
+      cursor: pointer
+      ::before content: ""
+        display: block
+        position: absolute
+        padding-top: 0px
+        padding-right: 0px
+        padding-bottom: 0px
+        padding-left: 0px
+        border-top-width: 0px
+        border-right-width: 0px
+        border-bottom-width: 0px
+        border-left-width: 0px
+        border-top-style: none
+        border-right-style: none
+        border-bottom-style: none
+        border-left-style: none
+        border-top-left-radius: 9999px
+        border-top-right-radius: 9999px
+        border-bottom-right-radius: 9999px
+        border-bottom-left-radius: 9999px
+        background-color: rgba(0, 0, 0, 0)
+        background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%)
+        appearance: none
+      i.icon-xl
+        box-sizing: border-box
+        flex-shrink: 0
+        pointer-events: none
+        font-style: italic
