@@ -29,7 +29,7 @@ import { toggleShoppingItem, deleteItemUndoable } from './item-actions.ts';
 import { wireListContentEvents } from './events.ts';
 import { openPantryTransfer } from './dialogs/pantry-transfer.ts';
 
-export const __test = {
+const testDoor = {
   itemPriceCents,
   renderItemDetailsMeta,
   renderShoppingSummary,
@@ -58,8 +58,8 @@ export const __test = {
   updateCheckedActions,
   resetPillMachine,
   getPillPhaseForTest: () => shopState.pillPhase,
-  setPillInteractingForTest: (value) => { shopState.pillInteracting = value; },
-  setBulkPillHoldMsForTest: (ms) => { shopState.BULK_PILL_HOLD_MS_OVERRIDE = ms; },
+  setPillInteractingForTest: (value: boolean) => { shopState.pillInteracting = value; },
+  setBulkPillHoldMsForTest: (ms: number | null) => { shopState.BULK_PILL_HOLD_MS_OVERRIDE = ms; },
   // Abhaken gegen ueberholende Auffrischung: nur als Verhaltenstest pruefbar,
   // weil der Fehler in der REIHENFOLGE zweier Rundlaeufe steckt und nicht im
   // Vorhandensein einer Wache. Beide Wege gehoeren dazu - der Merker wird beim
@@ -105,11 +105,11 @@ export const __test = {
   resetPlacementHold,
   settleItemPlacements,
   switchList,
-  setItemsListForTest: (listId) => { shopState._itemsListId = listId; },
+  setItemsListForTest: (listId: number) => { shopState._itemsListId = listId; },
   wireQuickAdd,
   wireAutocomplete,
   persistItemOrder,
-  setSettlePauseMsForTest: (ms) => { shopState.SETTLE_PAUSE_MS_OVERRIDE = ms; },
+  setSettlePauseMsForTest: (ms: number | null) => { shopState.SETTLE_PAUSE_MS_OVERRIDE = ms; },
   settlePauseMs,
   // Quick-Add-Kategorie-Rueckfall (#548, Review #1165): als eigene Funktion
   // exportiert, damit der Test das VERHALTEN treibt statt den Quelltext zu
@@ -159,5 +159,18 @@ export const __test = {
   goneReloadForTest: () => shopState._goneReloadRunning,
   resetGoneReloadForTest: () => { shopState._goneReloadRunning = null; shopState._goneReloadWanted = false; shopState._itemDialog = null; },
   READ_SAFE_ACTIONS,
-  get render() { return shopHooks.render; },
+  get render() { return shopHooks.render!; },
 };
+
+/**
+ * The suites hand the door stand-ins - fake containers, half items - as they
+ * did while the page was untyped. So the door takes any arguments but keeps
+ * what a function returns, and the fields of `state` stay open.
+ */
+type LooseState<T> = { [K in keyof T]: T[K] extends readonly unknown[] ? any[] : any };
+type LooseDoor<T> = {
+  [K in keyof T]: K extends 'state' ? LooseState<T[K]>
+    : T[K] extends (...args: any[]) => infer R ? (...args: any[]) => R : any;
+};
+
+export const __test: LooseDoor<typeof testDoor> = testDoor;

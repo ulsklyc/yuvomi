@@ -9,24 +9,24 @@ import { shopState, state } from './state.ts';
  * Die Optionen einer Auswahl ersetzen und die Wahl behalten, wenn es sie noch
  * gibt. Sonst gilt `fallback`, sonst die erste Option.
  */
-function setOptions(el, options, fallback) {
+function setOptions(el: HTMLSelectElement | HTMLDataListElement | null, options: { value: string | number; label?: string }[], fallback?: string | number | null) {
   if (!el?.replaceChildren) return;
-  const keep = el.value;
+  const keep = (el as HTMLSelectElement).value;
   el.replaceChildren(...options.map(({ value, label }) => {
     const option = document.createElement('option');
     option.value = String(value);
     if (label != null) option.textContent = label;
     return option;
   }));
-  const has = (v) => v != null && options.some((o) => String(o.value) === String(v));
-  if (has(keep)) el.value = keep;
-  else if (has(fallback)) el.value = String(fallback);
+  const has = (v: string | number | null | undefined) => v != null && options.some((o) => String(o.value) === String(v));
+  if (has(keep)) (el as HTMLSelectElement).value = keep;
+  else if (has(fallback)) (el as HTMLSelectElement).value = String(fallback);
 }
 
 const categoryOptions = () => state.categories.map((c) => ({ value: c.name, label: categoryLabel(c.name) }));
 
-export function refreshQuickAddChoices(container) {
-  const select = container?.querySelector?.('#item-cat-select');
+export function refreshQuickAddChoices(container: HTMLElement) {
+  const select = container?.querySelector?.<HTMLSelectElement>('#item-cat-select');
   if (!select) return;
   const before = select.value;
   setOptions(select, categoryOptions(), DEFAULT_CATEGORY_NAME);
@@ -35,16 +35,16 @@ export function refreshQuickAddChoices(container) {
   if (select.value !== before) shopState.quickAddCategoryChosen = false;
 }
 
-export function refreshItemDialogChoices(panel) {
+export function refreshItemDialogChoices(panel: HTMLElement) {
   if (!panel?.querySelector) return;
-  setOptions(panel.querySelector('#item-details-cat'), categoryOptions());
+  setOptions(panel.querySelector<HTMLSelectElement>('#item-details-cat'), categoryOptions());
   setOptions(
-    panel.querySelector('#item-details-list'),
+    panel.querySelector<HTMLSelectElement>('#item-details-list'),
     state.lists.map((l) => ({ value: l.id, label: l.name })),
     state.activeListId,
   );
   setOptions(
-    panel.querySelector('#item-details-store-options'),
+    panel.querySelector<HTMLDataListElement>('#item-details-store-options'),
     state.stores.map((st) => ({ value: st.name })),
   );
 }

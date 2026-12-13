@@ -22,7 +22,7 @@ import { switchList } from '../data.ts';
  * gleich kopiert werden, sind bereits im Client, ein Neuladen der ganzen
  * Listen-Übersicht dafür wäre eine Anfrage für eine Antwort, die schon da ist.
  */
-export async function openDuplicateListDialog(container) {
+export async function openDuplicateListDialog(container: HTMLElement) {
   if (readOnly()) return;
   const source = state.activeList;
   if (!source) return;
@@ -49,7 +49,7 @@ export async function openDuplicateListDialog(container) {
         <button type="button" class="btn btn--primary" id="duplicate-list-confirm">${esc(t('shopping.duplicateSubmit'))}</button>
       </div>`,
     onSave(panel) {
-      panel.querySelector('#duplicate-list-confirm').addEventListener('click', async (event) => {
+      panel.querySelector('#duplicate-list-confirm').addEventListener('click', async (event: any) => {
         const btn = event.currentTarget;
         const name = panel.querySelector('#duplicate-list-name').value.trim();
         if (!name) {
@@ -73,7 +73,7 @@ export async function openDuplicateListDialog(container) {
           await switchList(data.data.id, container);
           refocusAfterRender();
         } catch (err) {
-          shopHooks.reportError(err, container, 'shopping.duplicateError');
+          shopHooks.reportError!(err, container, 'shopping.duplicateError');
           btn.disabled = false;
         }
       });

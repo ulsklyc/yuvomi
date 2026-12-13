@@ -16,10 +16,11 @@ import { renderShoppingSummaryShell } from './summary.ts';
 import { renderItem } from './item-row.ts';
 import { wireSwipeGestures } from './reorder.ts';
 import { wireAutocomplete, syncQuickAddDisclosure, wireQuickAdd } from './quick-add.ts';
+import type { ShoppingItem } from '../types.ts';
 
 /** Klappt eine Kategorie in-place um (kein Listen-Rerender, siehe renderItems). */
-export function toggleCategoryCollapse(button) {
-  const key = button.dataset.categoryToggle;
+export function toggleCategoryCollapse(button: HTMLElement) {
+  const key = button.dataset.categoryToggle!;
   const nowCollapsed = !state.collapsedCategories.has(key);
 
   if (nowCollapsed) state.collapsedCategories.add(key);
@@ -34,9 +35,9 @@ export function toggleCategoryCollapse(button) {
  * Die Bewegung eines Gruppenkopfs, geteilt von Kategorie und „Abgehakt".
  * `stillCollapsed` fragt den ZUSTAND im Moment, in dem das Einklappen endet.
  */
-function foldGroup(button, nowCollapsed, stillCollapsed) {
-  const rowsEl = button.closest('.list-group')?.querySelector('.row-carrier');
-  const chevron = button.querySelector('.list-group__chevron');
+function foldGroup(button: HTMLElement, nowCollapsed: boolean, stillCollapsed: () => boolean) {
+  const rowsEl = button.closest<HTMLElement>('.list-group')?.querySelector<HTMLElement>('.row-carrier');
+  const chevron = button.querySelector<HTMLElement>('.list-group__chevron');
   button.setAttribute('aria-expanded', String(!nowCollapsed));
   chevron?.classList.toggle('list-group__chevron--collapsed', nowCollapsed);
   // Die Zeilen klappen, statt zu springen (Critique 2026-09-26, A3 P1-4), wie
@@ -61,14 +62,14 @@ function foldGroup(button, nowCollapsed, stillCollapsed) {
 }
 
 /** Klappt den Abschnitt „Abgehakt" um - an Ort und Stelle, wie eine Kategorie. */
-export function toggleTickedSection(button) {
+export function toggleTickedSection(button: HTMLElement) {
   state.tickedOpen = !state.tickedOpen;
   foldGroup(button, !state.tickedOpen, () => !state.tickedOpen);
   saveTickedOpen(state.currentUserId, state.activeListId, state.tickedOpen);
 }
 
-export function renderListContent(container) {
-  const content = container.querySelector('#list-content');
+export function renderListContent(container: HTMLElement) {
+  const content = container.querySelector<HTMLElement>('#list-content');
   if (!content) return;
   content.removeAttribute('aria-busy');
 
@@ -85,7 +86,7 @@ export function renderListContent(container) {
       retryLabel: t('common.retry'),
       // Das Router-Signal reist mit: ein Aufbau aus dem Retry-Knopf gehoert
       // zur selben Route und muss mit ihr fallen (#976).
-      onRetry: () => shopHooks.render(container, { user: { id: state.currentUserId }, signal: shopState._routeSignal }),
+      onRetry: () => shopHooks.render!(container, { user: { id: state.currentUserId }, signal: shopState._routeSignal }),
     });
     return;
   }
@@ -111,7 +112,7 @@ export function renderListContent(container) {
         tone: 'secondary',
         label: t('shopping.newListButton'),
         icon: 'plus',
-        onClick: () => container.querySelector('[data-action="new-list"]')?.click(),
+        onClick: () => container.querySelector<HTMLElement>('[data-action="new-list"]')?.click(),
       },
     });
     return;
@@ -170,7 +171,7 @@ export function renderListContent(container) {
   // lief nur im Nachlade-Pfad, also erst, wenn die Liste ein ZWEITES Mal gebaut
   // wurde - beim ersten Öffnen der Seite antwortete keine Zeile auf die Geste.
   // Der Aufruf stand seit dem Tag falsch, an dem die Geste eingeführt wurde.
-  shopHooks.updateItemsList(container);
+  shopHooks.updateItemsList!(container);
 
   // Für den ganzen Inhalt, nicht nur die Liste: Quick-Add und Kopfzeile tragen
   // eigene Icons. Die Zeilen zeichnet updateItemsList in Sicht-Reihenfolge
@@ -192,7 +193,7 @@ export function renderListContent(container) {
  * einziger im Modul ein handgezeichnetes Inline-SVG statt eines Lucide-Icons -
  * dieselbe Warenkorb-Form, nur mit eigener Strichstärke (Critique 2026-07-29).
  */
-export function mountItems(listEl, container) {
+export function mountItems(listEl: HTMLElement, container: HTMLElement) {
   if (!listEl) return;
 
   // Artikel nicht ladbar: eigener Fehler mit eigener Wiederholung. Die Liste
@@ -205,8 +206,8 @@ export function mountItems(listEl, container) {
       error: state.itemsError,
       retryLabel: t('common.retry'),
       onRetry: container
-        ? () => shopHooks.switchList(state.activeListId, container)
-        : undefined,
+        ? () => shopHooks.switchList!(state.activeListId!, container)
+        : undefined!,
     });
     return;
   }
@@ -221,7 +222,7 @@ export function mountItems(listEl, container) {
       icon: 'shopping-cart',
       title: t('shopping.emptyList'),
       description: ro ? undefined : t('shopping.emptyListDescription'),
-      hint: ro || !shopHooks.pantryTransferOffered() ? undefined : t('emptyHint.shopping'),
+      hint: ro || !shopHooks.pantryTransferOffered!() ? undefined : t('emptyHint.shopping'),
       // KEIN KNOPF (R23 D14, Critique G3 P2): er klickte nur den FAB, und
       // ueber der leeren Liste steht die Schnelleingabe - zwei Wege genuegen.
     });
@@ -243,7 +244,7 @@ export function mountItems(listEl, container) {
   // DIE SPALTEN SCHIEBEN AUF, WAS NICHT IN SICHT IST - erst nachdem jede
   // Kategorie einmal ganz gelegt ist und sich ihre Hoehe gemerkt hat
   // (shopping.css, `.items-lanes.is-sized`; Critique R22-F F2.2).
-  const lanes = listEl.querySelector('.items-lanes');
+  const lanes = listEl.querySelector<HTMLElement>('.items-lanes');
   applyLaneFreeze(lanes);
   afterNextPaint().then(() => {
     if (!lanes?.isConnected) return;
@@ -260,16 +261,16 @@ export function mountItems(listEl, container) {
 }
 
 /** Schluessel einer Gruppe fuer den Spaltenumbruch: Kategorie oder „Abgehakt". */
-function laneKey(groupEl) {
+function laneKey(groupEl: HTMLElement) {
   return groupEl.classList.contains('item-ticked') ? '\u0000ticked' : (groupEl.dataset.category ?? '');
 }
 
-function laneGroups(lanes) {
-  return Array.from(lanes?.children ?? []).filter((el) => el.classList?.contains('list-group'));
+function laneGroups(lanes: HTMLElement) {
+  return Array.from<HTMLElement>((lanes?.children ?? []) as HTMLCollectionOf<HTMLElement>).filter((el) => el.classList?.contains('list-group'));
 }
 
 /** Setzt den gemerkten Umbruch auf die Gruppe mit diesem Schluessel (oder die naechste sichtbare). */
-export function applyLaneFreeze(lanes) {
+export function applyLaneFreeze(lanes: HTMLElement | null) {
   if (!lanes || shopState.laneBreak.listId !== state.activeListId || shopState.laneBreak.key == null) return;
   const groups = laneGroups(lanes);
   let target = groups.find((g) => laneKey(g) === shopState.laneBreak.key) ?? null;
@@ -279,7 +280,7 @@ export function applyLaneFreeze(lanes) {
 }
 
 /** Liest nach dem ersten Bild, wo die zweite Spalte beginnt - nur einmal je Liste. */
-function freezeLanes(lanes) {
+function freezeLanes(lanes: HTMLElement) {
   if (shopState.laneBreak.listId === state.activeListId && shopState.laneBreak.key != null) return;
   if (getComputedStyle(lanes).columnCount !== '2') return;
   const box = lanes.getBoundingClientRect();
@@ -300,7 +301,7 @@ function freezeLanes(lanes) {
  *   baut die Zeilen einer Kategorie - der erste Aufbau setzt dort Platzhalter
  *   (utils/row-fill.js)
  */
-export function renderItems(rowsHtml = (items, render) => items.map(render).join('')) {
+export function renderItems(rowsHtml = (items: ShoppingItem[], render: (item: ShoppingItem) => string) => items.map(render).join('')) {
   const { groups, ticked } = listSections(state.items);
   pruneCollapsedCategories(groups);
   // Geteilte Gruppen-Grammatik (styles/list-row.css): .list-group ordnet,
@@ -348,7 +349,7 @@ export function renderItems(rowsHtml = (items, render) => items.map(render).join
  * Steht auch leer im DOM (`hidden`): der erste abgehakte Artikel braucht
  * seinen Traeger, ohne dass die Liste neu gebaut wird.
  */
-function renderTickedSection(ticked) {
+function renderTickedSection(ticked: ShoppingItem[]) {
   const open = state.tickedOpen;
   return `
     <div class="list-group item-ticked" ${ticked.length ? '' : 'hidden'}>

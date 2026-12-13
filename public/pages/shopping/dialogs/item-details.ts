@@ -19,6 +19,7 @@ import { renderShoppingSummary } from '../views/summary.ts';
 import { storeName } from '../views/item-row.ts';
 import { updateItemRow, refreshItemName, updateItemsList } from '../views/placement.ts';
 import { itemMovedAway } from '../data.ts';
+import type { ShoppingItem } from '../types.ts';
 
 /**
  * Der Artikel bei `shopping: read`: Leseansicht, sonst nichts (Regel 9,
@@ -27,7 +28,7 @@ import { itemMovedAway } from '../data.ts';
  * Eingabe; der Name steht im Titel. Kein Fusszeilen-Knopf, das X schliesst.
  * Der Link bleibt ein Link: ihn zu oeffnen ist Lesen.
  */
-export function itemReadHtml(item) {
+export function itemReadHtml(item: ShoppingItem) {
   const url = String(item.url ?? '').trim();
   const link = /^https?:\/\//i.test(url)
     ? `<a class="item-details__link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`
@@ -46,7 +47,7 @@ export function itemReadHtml(item) {
     </div>`;
 }
 
-function openItemReadModal(item) {
+function openItemReadModal(item: ShoppingItem) {
   openModal({
     title: item.name,
     size: 'md',
@@ -77,7 +78,7 @@ function openItemReadModal(item) {
  * Die Nebenfelder des Artikel-Dialogs (Preis, Laden, Link, Notiz) - der Inhalt
  * von „Weitere Angaben" (R24, G3-Quer-P2-1).
  */
-function itemMoreDetailsHtml(item, linkPreview) {
+function itemMoreDetailsHtml(item: ShoppingItem, linkPreview: any) {
   return `
         ${/* PREIS UND LADEN (#1003).
             *
@@ -133,7 +134,7 @@ function itemMoreDetailsHtml(item, linkPreview) {
 `;
 }
 
-export function openItemDetails(itemId, container) {
+export function openItemDetails(itemId: number, container: HTMLElement) {
   const item = state.items.find((i) => i.id === itemId);
   if (!item) return;
   // Der Riegel steht VOR jeder Vorbereitung: bei `read` geht die Leseansicht auf.
@@ -142,7 +143,7 @@ export function openItemDetails(itemId, container) {
     return;
   }
 
-  const linkPreview = (value) => {
+  const linkPreview = (value: string) => {
     const v = String(value ?? '').trim();
     if (!/^https?:\/\//i.test(v)) return '';
     return `
@@ -265,7 +266,7 @@ export function openItemDetails(itemId, container) {
         // force: getippte, ungespeicherte Aenderungen gehen mit dem Artikel -
         // eine Rueckfrage "Verwerfen?" vor dem Loeschen fragte das Falsche.
         closeModal({ force: true });
-        shopHooks.deleteItemUndoable(item.id, container);
+        shopHooks.deleteItemUndoable!(item.id, container);
       });
 
       urlEl?.addEventListener('input', () => {
@@ -277,7 +278,7 @@ export function openItemDetails(itemId, container) {
         }
       });
 
-      form?.addEventListener('submit', async (e) => {
+      form?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         // Der Dialog kann vor einem Rechtewechsel aufgegangen sein.
         if (readOnly()) return;
@@ -319,7 +320,7 @@ export function openItemDetails(itemId, container) {
               storeId = angelegt.data.id;
             }
           }
-          const payload = {
+          const payload: Record<string, unknown> = {
             name,
             quantity: qtyEl.value.trim() || null,
             category: catEl.value,
@@ -333,11 +334,11 @@ export function openItemDetails(itemId, container) {
           const targetListId = Number(panel.querySelector('#item-details-list')?.value) || fromListId;
           if (targetListId !== fromListId) payload.list_id = targetListId;
           const data = await api.patch(`/shopping/items/${item.id}`, payload);
-          shopHooks.acknowledgeOwnChange(data);
+          shopHooks.acknowledgeOwnChange!(data);
           // Umgezogen ist er, wenn die Antwort die erbetene Liste traegt.
           if (payload.list_id !== undefined && data.data.list_id === payload.list_id) {
             closeModal({ force: true, context: modalContext });
-            itemMovedAway(container, data.data, fromListId);
+            itemMovedAway(container, data.data, fromListId!);
             return;
           }
           // DER ARTIKEL WIRD BEIM SPEICHERN NACHGESCHLAGEN, nicht beim Oeffnen
@@ -373,7 +374,7 @@ export function openItemDetails(itemId, container) {
             refreshItemName(container, aktuell);
           }
         } catch (err) {
-          shopHooks.reportError(err, container);
+          shopHooks.reportError!(err, container);
         }
       });
     },

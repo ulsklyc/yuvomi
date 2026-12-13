@@ -12,6 +12,7 @@ import { updateCheckedActions } from './bulk.ts';
 import { renderListContent } from './views/list.ts';
 import { placeOrHold, updateItemRow, updateItemsList } from './views/placement.ts';
 import { loadLists, loadItems, switchList } from './data.ts';
+import type { ShoppingItem } from './types.ts';
 
 // --------------------------------------------------------
 // Live-Aktualisierung
@@ -35,7 +36,7 @@ const LIVE_POLL_MS = 10_000;
  * umsonst nach - das waeren sonst zwei Anfragen je Tab und Haken, auch fuer
  * den Tab, der den Haken gesetzt hat.
  */
-export function acknowledgeOwnChange(response) {
+export function acknowledgeOwnChange(response: any) {
   shopState._liveFeed?.acknowledge(response?.list_change);
 }
 
@@ -60,8 +61,8 @@ export function acknowledgeOwnChange(response) {
  * Seite haelt beides ohnehin deckungsgleich, und `updateItemRow` zeichnet die
  * Ueberlagerung mit der eigenen Absicht selbst (`checkedOf`).
  */
-export function liveRefreshPlan(previous, fresh) {
-  const shape = (i) => JSON.stringify([
+export function liveRefreshPlan(previous: ShoppingItem[], fresh: ShoppingItem[]) {
+  const shape = (i: ShoppingItem) => JSON.stringify([
     i.id, i.category, i.name, i.quantity ?? '', i.notes ? 1 : 0, i.url ? 1 : 0,
     i.price_cents ?? '', i.store_id ?? '', i.tags ?? [], i.sort_order ?? '',
   ]);
@@ -90,7 +91,7 @@ export function liveRefreshPlan(previous, fresh) {
  * sie traegt (`settleIntents`). Deshalb darf der Feed auch die eigene
  * Aenderung melden - die Antwort darauf ist genau die, die die Absicht erfuellt.
  */
-export async function refreshFromFeed(container, listId, signal) {
+export async function refreshFromFeed(container: HTMLElement, listId: number | null, signal: Pick<AbortSignal, 'aborted'>) {
   if (state.listsError) return;
   // Ohne aktive Liste (Leerzustand) gibt es keine Artikel nachzuladen - das
   // Nachladen nach "gibt es nicht mehr" kommt auch von dort.
@@ -177,14 +178,14 @@ export async function refreshFromFeed(container, listId, signal) {
  * Meldungen laufen durch EINE Warteschlange: zwei Listen in einer Antwort
  * ergeben ein Nachladen nach dem anderen, nicht zwei, die sich ueberholen.
  */
-export function wireLiveUpdates(container, routeSignal) {
+export function wireLiveUpdates(container: HTMLElement, routeSignal: AbortSignal | null) {
   shopState._liveController?.abort();
   const controller = createPageController(routeSignal);
   shopState._liveController = controller;
   const { signal } = controller;
   if (signal.aborted) return;
 
-  const queue = new Set();
+  const queue = new Set<number>();
   let draining = false;
   const drain = async () => {
     if (draining) return;
@@ -199,7 +200,7 @@ export function wireLiveUpdates(container, routeSignal) {
       draining = false;
     }
   };
-  const request = (listId) => {
+  const request = (listId: number) => {
     if (signal.aborted || listId == null) return;
     queue.add(listId);
     drain();

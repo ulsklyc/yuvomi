@@ -16,11 +16,11 @@ import { state } from './state.ts';
 
 const TICKED_OPEN_VERSION = 1;
 
-export function tickedOpenStorageKey(userId, listId) {
+export function tickedOpenStorageKey(userId: number | null, listId: number | null) {
   return `yuvomi:shopping:tickedOpen:v${TICKED_OPEN_VERSION}:${userId ?? 'anon'}:${listId}`;
 }
 
-export function loadTickedOpen(userId, listId) {
+export function loadTickedOpen(userId: number | null, listId: number | null) {
   try {
     return localStorage.getItem(tickedOpenStorageKey(userId, listId)) === '1';
   } catch {
@@ -28,7 +28,7 @@ export function loadTickedOpen(userId, listId) {
   }
 }
 
-export function saveTickedOpen(userId, listId, open) {
+export function saveTickedOpen(userId: number | null, listId: number | null, open: boolean) {
   try {
     if (open) localStorage.setItem(tickedOpenStorageKey(userId, listId), '1');
     else localStorage.removeItem(tickedOpenStorageKey(userId, listId));
@@ -53,23 +53,23 @@ export function saveTickedOpen(userId, listId, open) {
 
 const COLLAPSED_CATEGORIES_VERSION = 1;
 
-export function collapsedCategoriesStorageKey(userId, listId) {
+export function collapsedCategoriesStorageKey(userId: number | null, listId: number | null) {
   return `yuvomi:shopping:collapsedCategories:v${COLLAPSED_CATEGORIES_VERSION}:${userId ?? 'anon'}:${listId}`;
 }
 
 /** Stabiler Speicherschluessel einer Kategorie: ID wenn bekannt, sonst normalisierter Name. */
-export function categoryStorageKey(name) {
+export function categoryStorageKey(name: string) {
   const known = state.categories.find((c) => c.name === name);
   return known ? `id:${known.id}` : `name:${String(name ?? '').trim().toLowerCase()}`;
 }
 
-export function loadCollapsedCategories(userId, listId) {
+export function loadCollapsedCategories(userId: number | null, listId: number | null): Set<string> {
   try {
     const raw = JSON.parse(localStorage.getItem(collapsedCategoriesStorageKey(userId, listId)) ?? 'null');
     if (!raw || raw.version !== COLLAPSED_CATEGORIES_VERSION || !Array.isArray(raw.collapsed)) {
-      return new Set();
+      return new Set<string>();
     }
-    return new Set(raw.collapsed.filter((key) => typeof key === 'string'));
+    return new Set<string>(raw.collapsed.filter((key: string) => typeof key === 'string'));
   } catch {
     // Privatmodus/kaputtes JSON/Quota: die Gruppen starten dann offen, statt
     // die Seite an einem defekten Speicherwert scheitern zu lassen.
@@ -77,7 +77,7 @@ export function loadCollapsedCategories(userId, listId) {
   }
 }
 
-export function saveCollapsedCategories(userId, listId, collapsedSet) {
+export function saveCollapsedCategories(userId: number | null, listId: number | null, collapsedSet: Set<string>) {
   try {
     localStorage.setItem(
       collapsedCategoriesStorageKey(userId, listId),
@@ -93,7 +93,7 @@ export function saveCollapsedCategories(userId, listId, collapsedSet) {
  * vollstaendig geladen sind - vorher liesse sich „gehoert nicht mehr dazu"
  * nicht von „ist nur noch nicht geladen" unterscheiden.
  */
-export function pruneCollapsedCategories(groups) {
+export function pruneCollapsedCategories(groups: [string, ...unknown[]][]) {
   const validKeys = new Set(groups.map(([cat]) => categoryStorageKey(cat)));
   let changed = false;
   for (const key of [...state.collapsedCategories]) {

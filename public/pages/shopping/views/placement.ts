@@ -16,6 +16,7 @@ import { renderItemMeta, renderItemTags, itemStateLabel, renderItemDetailsMeta }
 import { destroyItemSortables, refreshHandleLabels, wireItemReorder, wireSwipeGestures } from './reorder.ts';
 import { updateCheckedActions } from '../bulk.ts';
 import { toggleCategoryCollapse, toggleTickedSection, mountItems, applyLaneFreeze } from './list.ts';
+import type { ShoppingItem } from '../types.ts';
 
 // --------------------------------------------------------
 // DOM-Updates (ohne komplettes Re-Render)
@@ -47,7 +48,7 @@ export function settlePauseMs() {
 }
 
 /** Eine Zeile wartet auf die Pause, und die Uhr beginnt fuer alle neu. */
-export function holdPlacement(container, id, shownTicked) {
+export function holdPlacement(container: HTMLElement, id: number, shownTicked: boolean) {
   if (!heldRows.has(id)) heldRows.set(id, shownTicked);
   clearTimeout(shopState.settleTimer);
   shopState.settleContainer = container;
@@ -59,11 +60,11 @@ export function holdPlacement(container, id, shownTicked) {
  * abgelehnter Schreibvorgang): sofort, solange hier niemand tippt - sonst
  * reiht er sich in die laufende Pause ein, OHNE sie zu verlaengern.
  */
-export function placeOrHold(container, id) {
+export function placeOrHold(container: HTMLElement, id: number) {
   if (shopState.settleTimer == null) { settleItemPlacements(container, [id]); return; }
   if (heldRows.has(id)) return;
-  const row = container?.querySelector?.('#items-list')?.querySelector?.(`.swipe-row[data-swipe-id="${id}"]`);
-  if (row) heldRows.set(id, Boolean(row.closest('.item-ticked')));
+  const row = container?.querySelector?.<HTMLElement>('#items-list')?.querySelector?.<HTMLElement>(`.swipe-row[data-swipe-id="${id}"]`);
+  if (row) heldRows.set(id, Boolean(row.closest<HTMLElement>('.item-ticked')));
 }
 
 /** Die Pause ist um: alles, was gewartet hat, zieht zusammen um. */
@@ -85,15 +86,15 @@ export function resetPlacementHold() {
 }
 
 /** Zaehlstaende und Sichtbarkeit der Gruppen nach einem Umzug fortschreiben. */
-function syncGroupChrome(listEl) {
-  listEl.querySelectorAll('.list-group').forEach((groupEl) => {
-    const count = groupEl.querySelectorAll('.row-carrier > .swipe-row').length;
-    const countEl = groupEl.querySelector('.list-group__count');
+function syncGroupChrome(listEl: HTMLElement) {
+  listEl.querySelectorAll<HTMLElement>('.list-group').forEach((groupEl: HTMLElement) => {
+    const count = groupEl.querySelectorAll<HTMLElement>('.row-carrier > .swipe-row').length;
+    const countEl = groupEl.querySelector<HTMLElement>('.list-group__count');
     if (countEl) countEl.textContent = String(count);
     groupEl.hidden = count === 0;
   });
   // Der Spaltenumbruch folgt einer geleerten Kategorie auf die naechste.
-  applyLaneFreeze(listEl.querySelector('.items-lanes'));
+  applyLaneFreeze(listEl.querySelector<HTMLElement>('.items-lanes'));
 }
 
 /**
@@ -104,12 +105,12 @@ function syncGroupChrome(listEl) {
  * ankommt. Nur die Zahl - ob eine Gruppe verschwindet, entscheidet weiter
  * `syncGroupChrome` nach dem Umzug.
  */
-function previewGroupCounts(listEl, moves) {
+function previewGroupCounts(listEl: HTMLElement, moves: { row: HTMLElement; to: HTMLElement | null }[]) {
   const leaving = new Set(moves.map((m) => m.row));
-  listEl.querySelectorAll('.list-group').forEach((groupEl) => {
-    const countEl = groupEl.querySelector('.list-group__count');
+  listEl.querySelectorAll<HTMLElement>('.list-group').forEach((groupEl: HTMLElement) => {
+    const countEl = groupEl.querySelector<HTMLElement>('.list-group__count');
     if (!countEl) return;
-    const stay = Array.from(groupEl.querySelectorAll('.row-carrier > .swipe-row')).filter((r) => !leaving.has(r)).length;
+    const stay = Array.from(groupEl.querySelectorAll<HTMLElement>('.row-carrier > .swipe-row')).filter((r) => !leaving.has(r)).length;
     const arrive = moves.filter((m) => groupEl.contains(m.to)).length;
     const text = String(stay + arrive);
     if (countEl.textContent !== text) countEl.textContent = text;
@@ -117,8 +118,8 @@ function previewGroupCounts(listEl, moves) {
 }
 
 /** Steht das Element im Bild - weder selbst noch ueber einen Vorfahren `hidden`? */
-export function shown(el) {
-  return Boolean(el) && !el.closest('[hidden]');
+export function shown(el: HTMLElement | null | undefined) {
+  return Boolean(el) && !el!.closest<HTMLElement>('[hidden]');
 }
 
 /**
@@ -129,14 +130,14 @@ export function shown(el) {
  * Listenende. Die Zone des Abschnitts „Abgehakt" sind seine Zeilen. Zeilen, die
  * im selben Zug mit umziehen, zaehlen nicht.
  */
-function focusSuccessor(listEl, row, moving) {
-  const zone = row.closest('.item-ticked')
-    ? Array.from(row.parentElement.querySelectorAll(':scope > .swipe-row'))
-    : Array.from(listEl.querySelectorAll('.item-category:not([hidden]) > .row-carrier:not([hidden]) > .swipe-row'));
+function focusSuccessor(listEl: HTMLElement, row: HTMLElement, moving: Set<Element>) {
+  const zone = row.closest<HTMLElement>('.item-ticked')
+    ? Array.from(row.parentElement!.querySelectorAll<HTMLElement>(':scope > .swipe-row'))
+    : Array.from(listEl.querySelectorAll<HTMLElement>('.item-category:not([hidden]) > .row-carrier:not([hidden]) > .swipe-row'));
   const idx = zone.indexOf(row);
-  const stays = (r) => !moving.has(r);
+  const stays = (r: HTMLElement) => !moving.has(r);
   const next = zone.slice(idx + 1).find(stays) ?? zone.slice(0, Math.max(idx, 0)).reverse().find(stays);
-  return next?.querySelector('button.item-check') ?? null;
+  return next?.querySelector<HTMLElement>('button.item-check') ?? null;
 }
 
 /**
@@ -145,10 +146,10 @@ function focusSuccessor(listEl, row, moving) {
  * Gruppe. Der Fokus faellt nie auf `body` - ein verschobener Knoten verliert
  * ihn, und ein Kopf, der mit der letzten Zeile verschwindet, ist kein Ziel.
  */
-function focusFallback(row) {
-  const own = row.querySelector('button.item-check');
+function focusFallback(row: HTMLElement) {
+  const own = row.querySelector<HTMLElement>('button.item-check');
   if (shown(own)) return own;
-  const head = row.closest('.list-group')?.querySelector('.list-group__toggle');
+  const head = row.closest<HTMLElement>('.list-group')?.querySelector<HTMLElement>('.list-group__toggle');
   return shown(head) ? head : null;
 }
 
@@ -173,19 +174,19 @@ function focusFallback(row) {
  *
  * DER FOKUS BLEIBT IN DER LISTE, siehe `focusSuccessor` und `focusFallback`.
  */
-export function settleItemPlacements(container, ids, { animate = true } = {}) {
-  const listEl = container?.querySelector?.('#items-list');
+export function settleItemPlacements(container: HTMLElement, ids: number[], { animate = true } = {}) {
+  const listEl = container?.querySelector?.<HTMLElement>('#items-list');
   if (!listEl?.querySelector) return;
-  const locate = (id) => {
-    const row  = listEl.querySelector(`.swipe-row[data-swipe-id="${id}"]`);
+  const locate = (id: number) => {
+    const row  = listEl.querySelector<HTMLElement>(`.swipe-row[data-swipe-id="${id}"]`);
     const plan = placementOf(state.items, id);
     if (!row || !plan) return null;
     const groupEl = plan.ticked
-      ? listEl.querySelector('.item-ticked')
-      : Array.from(listEl.querySelectorAll('.item-category')).find((g) => g.dataset.category === plan.category);
-    return { row, plan, to: groupEl?.querySelector('.row-carrier') ?? null };
+      ? listEl.querySelector<HTMLElement>('.item-ticked')
+      : Array.from(listEl.querySelectorAll<HTMLElement>('.item-category')).find((g) => g.dataset.category === plan.category);
+    return { row, plan, to: groupEl?.querySelector<HTMLElement>('.row-carrier') ?? null };
   };
-  const due = () => ids.map(locate).filter((m) => m && m.to !== m.row.parentElement);
+  const due = () => ids.map(locate).filter((m) => m && m.to !== m.row.parentElement) as NonNullable<ReturnType<typeof locate>>[];
 
   const first = due();
   if (!first.length) return;
@@ -208,27 +209,27 @@ export function settleItemPlacements(container, ids, { animate = true } = {}) {
     // VOR dem Umzug gelesen: danach steht die Zeile in einer anderen Zone.
     const successor = focused ? focusSuccessor(listEl, focused, moving) : null;
 
-    const carriers = new Set();
+    const carriers = new Set<HTMLElement | null>();
     for (const { row, plan, to } of moves) {
       carriers.add(row.parentElement).add(to);
       const before = plan.following
-        .map((nextId) => to.querySelector(`:scope > .swipe-row[data-swipe-id="${nextId}"]`))
+        .map((nextId: number) => to!.querySelector<HTMLElement>(`:scope > .swipe-row[data-swipe-id="${nextId}"]`))
         .find(Boolean) ?? null;
-      to.insertBefore(row, before);
+      to!.insertBefore(row, before);
     }
 
     syncGroupChrome(listEl);
     carriers.forEach((carrier) => refreshHandleLabels(carrier));
 
     if (focused) (shown(successor) ? successor : focusFallback(focused))?.focus({ preventScroll: true });
-    if (animate) for (const { row, to } of moves) if (!to.hidden) expandIn(row);
+    if (animate) for (const { row, to } of moves) if (!to!.hidden) expandIn(row);
   };
 
   // Aus einem zugeklappten Traeger gibt es nichts zusammenzuklappen.
-  const closingRows = animate ? leaving.filter((row) => !row.parentElement.hidden) : [];
+  const closingRows = animate ? leaving.filter((row: HTMLElement) => !row.parentElement!.hidden) : [];
   // Die Zaehler wechseln im Moment des Austritts, nicht nach ihm (D3).
   if (closingRows.length) previewGroupCounts(listEl, first);
-  const closing = closingRows.map((row) => collapseOut(row));
+  const closing = closingRows.map((row: HTMLElement) => collapseOut(row));
   if (closing.length) Promise.all(closing).then(move);
   else move();
 }
@@ -239,17 +240,17 @@ export function settleItemPlacements(container, ids, { animate = true } = {}) {
  * Listen-Containers erhalten (Issue #276). Wohin die Zeile danach gehoert,
  * entscheidet `settleItemPlacements`.
  */
-export function updateItemRow(container, item) {
-  const row = container.querySelector(`.swipe-row[data-swipe-id="${item.id}"]`);
+export function updateItemRow(container: HTMLElement, item: ShoppingItem) {
+  const row = container.querySelector<HTMLElement>(`.swipe-row[data-swipe-id="${item.id}"]`);
   if (!row) return;
   const isDone = Boolean(checkedOf(item));
 
   row.dataset.swipeChecked = String(checkedOf(item));
   renderShoppingSummary(container);
 
-  row.querySelector('.shopping-item')?.classList.toggle('shopping-item--checked', isDone);
+  row.querySelector<HTMLElement>('.shopping-item')?.classList.toggle('shopping-item--checked', isDone);
 
-  const checkBtn = row.querySelector('.item-check');
+  const checkBtn = row.querySelector<HTMLElement>('.item-check');
   if (checkBtn) {
     checkBtn.classList.toggle('item-check--checked', isDone);
     // Das Zeichen bei `read` nennt den ZUSTAND; eine Live-Auffrischung (jemand
@@ -267,10 +268,10 @@ export function updateItemRow(container, item) {
 
   // Der Sortiergriff hängt am Erledigt-Zustand (#678): abgehaktes sortiert sich
   // nicht, und die Positionsangaben der Gruppe verschieben sich mit.
-  refreshHandleLabels(row.closest('.row-carrier'));
+  refreshHandleLabels(row.closest<HTMLElement>('.row-carrier'));
 
   // Swipe-Affordance (links) spiegelt den neuen Status
-  const reveal = row.querySelector('.swipe-reveal--done');
+  const reveal = row.querySelector<HTMLElement>('.swipe-reveal--done');
   // Bleibt aufgeschoben, wie die Zeile sie gebaut hat (`deferredRevealHtml`):
   // erst die naechste Geste haengt sie ein.
   if (reveal) {
@@ -291,9 +292,9 @@ export function updateItemRow(container, item) {
  * mitziehen - und die Menge kann von „vorhanden" auf „leer" wechseln, also muss
  * das Meta-Element auch verschwinden können.
  */
-export function refreshItemName(container, item) {
-  const card = container.querySelector(`.shopping-item[data-item-id="${item.id}"]`);
-  const nameEl = card?.querySelector('.list-row__name');
+export function refreshItemName(container: HTMLElement, item: ShoppingItem) {
+  const card = container.querySelector<HTMLElement>(`.shopping-item[data-item-id="${item.id}"]`);
+  const nameEl = card?.querySelector<HTMLElement>('.list-row__name');
   if (!nameEl) return;
 
   nameEl.replaceChildren(document.createTextNode(item.name));
@@ -307,8 +308,8 @@ export function refreshItemName(container, item) {
    * `metaEl.textContent = …` hätte die Etiketten dabei mitgelöscht - deshalb
    * greift die Menge ihren eigenen Knoten. Die Zeile selbst verschwindet nur,
    * wenn beides fehlt. */
-  const main = card.querySelector('.list-row__main');
-  const metaEl = main?.querySelector('.list-row__meta');
+  const main = card!.querySelector<HTMLElement>('.list-row__main');
+  const metaEl = main?.querySelector<HTMLElement>('.list-row__meta');
   const detailsMetaHtml = renderItemDetailsMeta(item);
   const tagsHtml = renderItemTags(item.tags);
 
@@ -330,8 +331,8 @@ export function refreshItemName(container, item) {
  * glitte sie aus der Fensterecke herein. Ohne Vorher-Lage erscheint sie wie
  * eine neue Zeile.
  */
-function dropHiddenRows(listEl, before) {
-  for (const row of listEl.querySelectorAll?.('.row-carrier[hidden] > .swipe-row[data-swipe-id]') ?? []) {
+function dropHiddenRows(listEl: HTMLElement, before: any) {
+  for (const row of listEl.querySelectorAll?.<HTMLElement>('.row-carrier[hidden] > .swipe-row[data-swipe-id]') ?? []) {
     before.delete(row.dataset.swipeId);
   }
 }
@@ -346,12 +347,12 @@ export const ICON_ROWS_NOW = 30;
  * 259 Artikeln ersetzte `createIcons` rund 800 davon im Frame des Wechsels
  * (100 ms bei 4x CPU am Laptop).
  */
-export function drawItemIcons(listEl) {
-  drawIconsInSightOrder(listEl, { rowSelector: '.swipe-row', rowsNow: ICON_ROWS_NOW });
+export function drawItemIcons(listEl: HTMLElement) {
+  drawIconsInSightOrder(listEl, { rowSelector: '.swipe-row', rowsNow: ICON_ROWS_NOW } as { rowsNow?: number });
 }
 
-export function updateItemsList(container) {
-  const listEl = container.querySelector('#items-list');
+export function updateItemsList(container: HTMLElement) {
+  const listEl = container.querySelector<HTMLElement>('#items-list');
   if (listEl) {
     // FLIP (Re-Critique 2026-09-28, A4 P2-8): ein abgehakter Artikel sprang
     // beim Neubau ans Gruppenende. Die Lage wird VOR dem Neubau gemessen und
@@ -364,7 +365,7 @@ export function updateItemsList(container) {
     mountItems(listEl, container);
     flipPlay(listEl, '.swipe-row[data-swipe-id]', 'data-swipe-id', before);
     drawItemIcons(listEl);
-    stagger(listEl.querySelectorAll('.shopping-item'), { host: listEl });
+    stagger(listEl.querySelectorAll<HTMLElement>('.shopping-item'), { host: listEl });
     // Regel 3 in utils/module-access.js: Wischen und Ziehen haben kein Markup,
     // das man wegnehmen koennte - bei `read` bleibt die VERDRAHTUNG aus. Ein
     // Riegel im Ende-Handler kaeme zu spaet, die Zeile waere schon weggewischt.
@@ -400,17 +401,17 @@ export function updateItemsList(container) {
  * Bild - gemessen bei 390 px: der Treffer lag hinter der Navigationsleiste.
  * Beim Ankommen ueber einen Link sieht dem Aufklappen ohnehin niemand zu.
  */
-export function revealHighlightedItem(container, id) {
+export function revealHighlightedItem(container: HTMLElement, id: number) {
   // Die angesteuerte Zeile muss stehen, auch wenn sie im ersten Aufbau erst
   // spaeter gekommen waere (utils/row-fill.js).
-  flushRowFill(container.querySelector?.('#items-list') ?? null);
-  const el = container.querySelector(`.shopping-item[data-item-id="${id}"]`);
+  flushRowFill(container.querySelector?.<HTMLElement>('#items-list') ?? null);
+  const el = container.querySelector<HTMLElement>(`.shopping-item[data-item-id="${id}"]`);
   if (!el) return;
-  const rowsEl = el.closest('.row-carrier');
+  const rowsEl = el.closest<HTMLElement>('.row-carrier');
   if (rowsEl?.hidden) {
-    const group = rowsEl.closest('.list-group');
-    const toggleBtn = group?.querySelector('[data-category-toggle]');
-    const tickedBtn = group?.querySelector('[data-ticked-toggle]');
+    const group = rowsEl.closest<HTMLElement>('.list-group');
+    const toggleBtn = group?.querySelector<HTMLElement>('[data-category-toggle]');
+    const tickedBtn = group?.querySelector<HTMLElement>('[data-ticked-toggle]');
     if (toggleBtn) toggleCategoryCollapse(toggleBtn);
     else if (tickedBtn) toggleTickedSection(tickedBtn);
     rowsEl.getAnimations?.().forEach((anim) => anim.finish());

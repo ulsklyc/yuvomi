@@ -37,7 +37,7 @@ export function listToolsItems() {
   const checkedGroup = checkedCount ? [{
     group: t('shopping.checkedHint', { count: checkedCount }),
     items: [
-      ...(shopHooks.pantryTransferOffered()
+      ...(shopHooks.pantryTransferOffered!()
         ? [{ action: 'checked-to-pantry', label: t('shopping.toPantry'), icon: 'archive' }]
         : []),
       { action: 'clear-checked', label: t('shopping.clearChecked', { count: checkedCount }), icon: 'list-x', danger: true },
@@ -66,8 +66,8 @@ export function listToolsItems() {
   ];
 }
 
-export function renderTabs(container) {
-  const bar = container.querySelector('#list-tabs-bar');
+export function renderTabs(container: HTMLElement) {
+  const bar = container.querySelector<HTMLElement>('#list-tabs-bar');
   if (!bar) return;
   // DIE LEISTE SAGT, DASS SIE WEITERGEHT (R23, D13; Critique G3 "Listen-Chips:
   // + Neue Liste unter ..."). Mit zwei Listen lief sie am Telefon ueber, und
@@ -141,7 +141,7 @@ export function renderTabs(container) {
   // Daumen, der sie gerade quer geschoben hat, soll sie dort finden.
   if (bar.dataset && bar.dataset.activeList !== String(state.activeListId)) {
     bar.dataset.activeList = String(state.activeListId);
-    const active = bar.querySelector('.list-tab--active');
+    const active = bar.querySelector<HTMLElement>('.list-tab--active');
     if (active && bar.scrollWidth > bar.clientWidth) {
       const a = active.getBoundingClientRect();
       const b = bar.getBoundingClientRect();
@@ -155,7 +155,7 @@ export function renderTabs(container) {
   // Eigener Traeger im Slot, weil der Router am Desktop den Primaerknopf in
   // denselben Slot dockt: ein replaceChildren() am Slot warfe ihn hinaus
   // (dieselbe Lehre wie #recipes-source-filter, test:hidden-cascade).
-  const tools = container.querySelector('#shopping-tools');
+  const tools = container.querySelector<HTMLElement>('#shopping-tools');
   if (tools) {
     tools.replaceChildren();
     tools.insertAdjacentHTML('beforeend', actionsHtml);
@@ -167,13 +167,13 @@ export function renderTabs(container) {
 // Event-Verdrahtung
 // --------------------------------------------------------
 
-export function wireTabBar(container) {
-  container.querySelector('#list-tabs-bar')?.addEventListener('click', async (e) => {
-    const target = e.target.closest('[data-action]');
+export function wireTabBar(container: HTMLElement) {
+  container.querySelector<HTMLElement>('#list-tabs-bar')?.addEventListener('click', async (e) => {
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
     if (!target) return;
 
     if (target.dataset.action === 'switch-list') {
-      await shopHooks.switchList(Number(target.dataset.id), container);
+      await shopHooks.switchList!(Number(target.dataset.id), container);
     }
 
     // Derselbe Riegel wie im Inhalt: nur die Positivliste kommt durch.
@@ -185,10 +185,10 @@ export function wireTabBar(container) {
       try {
         const data = await api.post('/shopping', { name });
         state.lists.push({ ...data.data, item_total: 0, item_checked: 0 });
-        await shopHooks.switchList(data.data.id, container);
+        await shopHooks.switchList!(data.data.id, container);
         refocusAfterRender();
       } catch (err) {
-        shopHooks.reportError(err, container);
+        shopHooks.reportError!(err, container);
       }
     }
   });

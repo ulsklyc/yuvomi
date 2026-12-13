@@ -26,8 +26,8 @@ export function destroyItemSortables() {
 }
 
 /** Ziehbare (= nicht abgehakte) Zeilen einer Gruppe in DOM-Reihenfolge. */
-function movableRows(rowsEl) {
-  return Array.from(rowsEl.querySelectorAll(':scope > .swipe-row:not([data-swipe-checked="1"])'));
+function movableRows(rowsEl: HTMLElement) {
+  return Array.from(rowsEl.querySelectorAll<HTMLElement>(':scope > .swipe-row:not([data-swipe-checked="1"])'));
 }
 
 /**
@@ -38,12 +38,12 @@ function movableRows(rowsEl) {
  * Artikel jetzt steht. Ein statisches „Reihenfolge ändern" ließe Screenreader-
  * Nutzer nach dem Tastendruck ohne Bestätigung zurück.
  */
-export function refreshHandleLabels(rowsEl) {
+export function refreshHandleLabels(rowsEl: HTMLElement | null) {
   if (!rowsEl) return;
   const rows = movableRows(rowsEl);
   rows.forEach((row, idx) => {
-    const handle = row.querySelector('.list-row__drag');
-    const name   = row.querySelector('.list-row__name')?.textContent?.trim() ?? '';
+    const handle = row.querySelector<HTMLElement>('.list-row__drag');
+    const name   = row.querySelector<HTMLElement>('.list-row__name')?.textContent?.trim() ?? '';
     if (!handle) return;
     handle.removeAttribute('disabled');
     handle.setAttribute('aria-label', `${t('shopping.reorderHandle', { name })}, ${
@@ -57,7 +57,7 @@ export function refreshHandleLabels(rowsEl) {
   // Beide Richtungen in EINER Funktion: das Zurückholen eines Artikels ist so
   // alltäglich wie das Abhaken, und ein nur gesetztes `disabled` hätte den Griff
   // bis zum nächsten Voll-Render tot gelassen.
-  rowsEl.querySelectorAll(':scope > [data-swipe-checked="1"] .list-row__drag')
+  rowsEl.querySelectorAll<HTMLElement>(':scope > [data-swipe-checked="1"] .list-row__drag')
     .forEach((handle) => handle.setAttribute('disabled', ''));
 }
 
@@ -67,14 +67,14 @@ export function refreshHandleLabels(rowsEl) {
  * eine zweite Fassung derselben Aussage wäre 24 Übersetzungen, die
  * auseinanderlaufen können.
  */
-function announceItemMove(container, row) {
-  const el = container?.querySelector('#items-reorder-announce');
+function announceItemMove(container: HTMLElement, row: HTMLElement) {
+  const el = container?.querySelector<HTMLElement>('#items-reorder-announce');
   if (!el || !row) return;
-  const rows = movableRows(row.parentElement);
+  const rows = movableRows(row.parentElement!);
   const idx  = rows.indexOf(row);
   if (idx === -1) return;
   el.textContent = t('category.reorderAnnounce', {
-    name:     row.querySelector('.list-row__name')?.textContent?.trim() ?? '',
+    name:     row.querySelector<HTMLElement>('.list-row__name')?.textContent?.trim() ?? '',
     position: idx + 1,
     total:    rows.length,
   });
@@ -98,8 +98,8 @@ const tickedTails = new Map();
  * Liste zu schicken, quittiert die Route zu Recht mit 400 - gemeint war der Zug
  * in der alten Liste, und dorthin gehört er auch gesichert.
  */
-async function sendItemOrder(groupEl, container, listId) {
-  const rowsEl   = groupEl.querySelector('.row-carrier');
+async function sendItemOrder(groupEl: HTMLElement, container: HTMLElement, listId: number | null) {
+  const rowsEl   = groupEl.querySelector<HTMLElement>('.row-carrier');
   const category = groupEl.dataset.category;
   if (!rowsEl) return true;
 
@@ -108,7 +108,7 @@ async function sendItemOrder(groupEl, container, listId) {
   // Die abgehakten stehen seit #1816 nicht mehr in diesem Träger, sondern im
   // Abschnitt am Listenende - sie kommen aus dem Bestand dazu und hinten an,
   // wo der Server sie ohnehin einordnet (is_checked vor sort_order).
-  const order = Array.from(rowsEl.querySelectorAll(':scope > .swipe-row'))
+  const order = Array.from(rowsEl.querySelectorAll<HTMLElement>(':scope > .swipe-row'))
     .map((row) => Number(row.dataset.swipeId));
   if (!order.length) return true;
   const inCarrier = new Set(order);
@@ -116,7 +116,7 @@ async function sendItemOrder(groupEl, container, listId) {
 
   try {
     const data = await api.patch(`/shopping/${listId}/items/reorder`, { category, order });
-    shopHooks.acknowledgeOwnChange(data);
+    shopHooks.acknowledgeOwnChange!(data);
     // Nur den State nachziehen, nicht neu zeichnen: das DOM steht bereits
     // richtig, und ein Re-Render würde den Fokus vom Griff nehmen - mitten in
     // einer Tastaturbedienung wäre das das Ende der Bedienkette.
@@ -130,8 +130,8 @@ async function sendItemOrder(groupEl, container, listId) {
     // Fehler einer Liste, die gar nicht mehr offen ist, nicht dem Nutzer
     // vorlegen und erst recht nicht die sichtbare Liste dafür neu bauen.
     if (listId !== state.activeListId) return false;
-    shopHooks.reportError(err, container);
-    shopHooks.updateItemsList(container);
+    shopHooks.reportError!(err, container);
+    shopHooks.updateItemsList!(container);
     return false;
   }
 }
@@ -154,11 +154,11 @@ async function sendItemOrder(groupEl, container, listId) {
  *
  * @param {HTMLElement} [movedRow] - die bewegte Zeile, für die Ansage
  */
-export function persistItemOrder(groupEl, container, movedRow) {
+export function persistItemOrder(groupEl: HTMLElement, container: HTMLElement, movedRow: HTMLElement) {
   const category = groupEl?.dataset.category;
   if (!groupEl || !category) return;
 
-  refreshHandleLabels(groupEl.querySelector('.row-carrier'));
+  refreshHandleLabels(groupEl.querySelector<HTMLElement>('.row-carrier'));
   announceItemMove(container, movedRow);
 
   // Die Kategorie wird JETZT gelesen, beim Zug, solange der Bestand zu dieser
@@ -191,8 +191,8 @@ export function persistItemOrder(groupEl, container, movedRow) {
  * @param {HTMLElement} row
  * @param {-1|1} delta
  */
-function moveItemRow(row, delta, container) {
-  const rowsEl = row.parentElement;
+function moveItemRow(row: HTMLElement, delta: -1|1, container: HTMLElement) {
+  const rowsEl = row.parentElement!;
   const rows   = movableRows(rowsEl);
   const idx    = rows.indexOf(row);
   const target = idx + delta;
@@ -202,8 +202,8 @@ function moveItemRow(row, delta, container) {
   else           rowsEl.insertBefore(row, rows[target].nextSibling);
 
   vibrate(15);
-  row.querySelector('.list-row__drag')?.focus();
-  persistItemOrder(rowsEl.closest('.list-group'), container, row);
+  row.querySelector<HTMLElement>('.list-row__drag')?.focus();
+  persistItemOrder(rowsEl.closest<HTMLElement>('.list-group')!, container, row);
 }
 
 /**
@@ -213,13 +213,13 @@ function moveItemRow(row, delta, container) {
  * nach „Backwaren" wäre ein Kategoriewechsel, keine Umsortierung - dafür gibt es
  * den Detail-Dialog, und die Ränge gelten ohnehin je Kategorie.
  */
-export function wireItemReorder(container) {
-  const listEl = container.querySelector('#items-list');
+export function wireItemReorder(container: HTMLElement) {
+  const listEl = container.querySelector<HTMLElement>('#items-list');
   if (!listEl) return;
   destroyItemSortables();
 
-  listEl.querySelectorAll('.list-group').forEach((groupEl) => {
-    const rowsEl = groupEl.querySelector('.row-carrier');
+  listEl.querySelectorAll<HTMLElement>('.list-group').forEach((groupEl: HTMLElement) => {
+    const rowsEl = groupEl.querySelector<HTMLElement>('.row-carrier');
     if (!rowsEl) return;
     refreshHandleLabels(rowsEl);
     // „Abgehakt" sortiert sich nicht: der Abschnitt mischt Kategorien, und die
@@ -232,8 +232,8 @@ export function wireItemReorder(container) {
       // Abgehaktes bleibt liegen: es steht am Ende der Kategorie, und ein Zug
       // daran würde beim nächsten Laden zurückspringen.
       filter: '[data-swipe-checked="1"]',
-      onEnd: (evt) => persistItemOrder(groupEl, container, evt?.item),
-    }).then((inst) => { if (inst) shopState.itemSortables.push(inst); })
+      onEnd: (evt: { item: HTMLElement }) => persistItemOrder(groupEl, container, evt?.item),
+    } as any).then((inst) => { if (inst) shopState.itemSortables.push(inst); })
       .catch(() => { /* ohne SortableJS bleibt der Tastaturpfad */ });
   });
 
@@ -244,10 +244,10 @@ export function wireItemReorder(container) {
   listEl.dataset.reorderWired = '1';
   listEl.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    const handle = e.target.closest?.('.list-row__drag');
+    const handle = (e.target as HTMLElement).closest?.<HTMLButtonElement>('.list-row__drag');
     if (!handle || handle.disabled) return;
     e.preventDefault();
-    moveItemRow(handle.closest('.swipe-row'), e.key === 'ArrowUp' ? -1 : 1, container);
+    moveItemRow(handle.closest<HTMLElement>('.swipe-row')!, e.key === 'ArrowUp' ? -1 : 1, container);
   });
 }
 
@@ -255,8 +255,8 @@ export function wireItemReorder(container) {
 // Swipe-Gesten
 // --------------------------------------------------------
 
-export function wireSwipeGestures(container) {
-  const listEl = container.querySelector('#items-list');
+export function wireSwipeGestures(container: HTMLElement) {
+  const listEl = container.querySelector<HTMLElement>('#items-list');
   if (!listEl) return;
 
   wireSwipeRows(listEl, {
@@ -274,7 +274,7 @@ export function wireSwipeGestures(container) {
     leading: {
       reveal: '.swipe-reveal--done',
       flyOut: true,
-      run: (row) => shopHooks.toggleShoppingItem(
+      run: (row) => shopHooks.toggleShoppingItem!(
         Number(row.dataset.swipeId),
         Number(row.dataset.swipeChecked),
         container,
@@ -287,7 +287,7 @@ export function wireSwipeGestures(container) {
     // offen steht.
     trailing: {
       reveal: '.swipe-reveal--delete',
-      run: (row) => shopHooks.deleteItemUndoable(Number(row.dataset.swipeId), container),
+      run: (row) => shopHooks.deleteItemUndoable!(Number(row.dataset.swipeId), container),
     },
   });
 }

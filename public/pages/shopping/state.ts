@@ -2,12 +2,17 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
+import type { ShoppingPageState, ShopModuleState, ShopHooks } from './types.ts';
+
+
+
+
 
 // --------------------------------------------------------
 // State
 // --------------------------------------------------------
 
-export const state = {
+export const state: ShoppingPageState = {
   lists:         [],
   activeListId:  null,
   items:         [],
@@ -42,7 +47,7 @@ export const state = {
 // --------------------------------------------------------
 
 /** Die frueheren Modul-`let`s von shopping.js, als Felder EINES Objekts: ein Import ist nur lesbar. */
-export const shopState = {
+export const shopState: ShopModuleState = {
   BULK_PILL_HOLD_MS_OVERRIDE: null, // nur fuer Tests, siehe __test unten
   pillTimer: null,
   pillPhase: 'idle', // 'idle' | 'visible' | 'deferred' | 'suppressed'
@@ -116,7 +121,7 @@ export const shopState = {
 };
 
 /** Die Aufrufe eines tieferen Teils nach oben; index.ts setzt sie. */
-export const shopHooks = {
+export const shopHooks: ShopHooks = {
   acknowledgeOwnChange: null,
   deleteItemUndoable: null,
   openPantryTransfer: null,

@@ -46,7 +46,7 @@ function clearPillTimer() {
   if (shopState.pillTimer) { clearTimeout(shopState.pillTimer); shopState.pillTimer = null; }
 }
 
-function schedulePillHide(container) {
+function schedulePillHide(container: HTMLElement) {
   clearPillTimer();
   shopState.pillTimer = setTimeout(() => {
     shopState.pillTimer = null;
@@ -88,7 +88,7 @@ function wirePillInteractionGuards() {
   };
   layer.addEventListener('mouseleave', endInteraction);
   layer.addEventListener('focusout', (e) => {
-    if (layer.contains(e.relatedTarget)) return; // Fokus bleibt innerhalb der Pille
+    if (layer.contains(e.relatedTarget as Node | null)) return; // Fokus bleibt innerhalb der Pille
     endInteraction();
   });
 }
@@ -124,7 +124,7 @@ export function resetPillMachine() {
  * Rueckgaengig) aktualisiert eine bereits sichtbare Pille hoechstens, zeigt
  * aber nie von sich aus eine neue.
  */
-export function updateCheckedActions(container, { userChecked = false } = {}) {
+export function updateCheckedActions(container: HTMLElement, { userChecked = false } = {}) {
   const checkedCount = state.items.filter((i) => checkedOf(i)).length;
   if (!checkedCount) {
     clearPillTimer();
@@ -145,10 +145,10 @@ export function updateCheckedActions(container, { userChecked = false } = {}) {
   const actions = [];
   // „In den Vorrat" schreibt in den VORRAT: abgeschaltet ODER ohne
   // Schreibrecht dort endete die Kapsel im Leeren bzw. im 403 (#1265).
-  if (shopHooks.pantryTransferOffered()) {
+  if (shopHooks.pantryTransferOffered!()) {
     actions.push({
       label: t('shopping.toPantry'),
-      onClick: () => shopHooks.openPantryTransfer(container),
+      onClick: () => shopHooks.openPantryTransfer!(container),
     });
   }
   // Nur das Verb, nicht „Abgehakt löschen": das Label links nennt den Bezug,
@@ -213,7 +213,7 @@ export const CHECKED_DELETE_BATCH = 1000;
  * delegierten Klick-Handler von `container`; die Pille lebt seitdem in der
  * Shell und ist von dort aus nicht mehr erreichbar - sie ruft direkt.
  */
-export function clearCheckedUndoable(container, { message = null, onUndo = null } = {}) {
+export function clearCheckedUndoable(container: HTMLElement, { message = null, onUndo = null }: { message?: string | null; onUndo?: (() => unknown) | null } = {}) {
   if (readOnly()) return;
   const checked = state.items.filter((i) => checkedOf(i));
   const count   = checked.length;
@@ -231,8 +231,8 @@ export function clearCheckedUndoable(container, { message = null, onUndo = null 
   // Live-Auffrischung im Undo-Fenster die Zeilen nicht zurueckbringt.
   for (const item of checked) pendingRemovals.set(item.id, { listId, checked: true, removedAt: null });
   state.items = state.items.filter((i) => !checkedOf(i));
-  shopHooks.updateItemsList(container);
-  shopHooks.updateListCounter(listId, -count, -count);
+  shopHooks.updateItemsList!(container);
+  shopHooks.updateListCounter!(listId, -count, -count);
   renderTabs(container);
 
   scheduleUndoableDelete({
@@ -281,7 +281,7 @@ export function clearCheckedUndoable(container, { message = null, onUndo = null 
       if (deleted === count) {
         [...responses]
           .sort((a, b) => (a?.list_change?.before ?? 0) - (b?.list_change?.before ?? 0))
-          .forEach(shopHooks.acknowledgeOwnChange);
+          .forEach(shopHooks.acknowledgeOwnChange!);
       }
       confirmRemovals(checked.map((item) => item.id));
     },
@@ -292,11 +292,11 @@ export function clearCheckedUndoable(container, { message = null, onUndo = null 
         const vorhanden = new Set(state.items.map((i) => i.id));
         snapshot.forEach((item) => { if (!vorhanden.has(item.id)) state.items.push(item); });
         state.items.sort((a, b) => a.id - b.id);
-        shopHooks.updateItemsList(container);
+        shopHooks.updateItemsList!(container);
       }
-      shopHooks.updateListCounter(listId, count, count);
+      shopHooks.updateListCounter!(listId, count, count);
       renderTabs(container);
-      if (err) shopHooks.reportError(err, container);
+      if (err) shopHooks.reportError!(err, container);
       // Nur das Rueckgaengig nimmt auch den Vorrat zurueck - ein gescheitertes
       // Abraeumen laesst die gelungene Uebernahme stehen.
       else onUndo?.();

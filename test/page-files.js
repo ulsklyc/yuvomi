@@ -246,7 +246,7 @@ const HEALTH_PART_ORDER = [
  * finds them in this order. A part that is missing here throws in shoppingSource().
  */
 export const SHOPPING_PART_ORDER = [
-  'model.ts', 'state.ts', 'storage.ts', 'views/list.ts', 'access.ts', 'bulk.ts', 'sync.ts', 'item-actions.ts',
+  'model.ts', 'state.ts', 'types.ts', 'storage.ts', 'views/list.ts', 'access.ts', 'bulk.ts', 'sync.ts', 'item-actions.ts',
   'views/tabs.ts', 'dialogs/send.ts', 'dialogs/duplicate.ts', 'views/item-row.ts', 'views/quick-add.ts',
   'views/reorder.ts', 'views/placement.ts', 'prices.ts', 'views/summary.ts', 'dialogs/item-details.ts',
   'quantity.ts', 'dialogs/pantry-transfer.ts', 'data.ts', 'dialogs/meal-import.ts', 'live.ts', 'errors.ts',
@@ -274,11 +274,14 @@ export function shoppingSource() {
     .replace(/^export const shopHooks = \{\n[\s\S]*?^\};\n/m, '')
     .replace(/^shopHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
     .replace(/^ {2}get render\(\) \{ return shopHooks\.render; \},$/m, '  render,')
+    // The door was the exported object itself before it got its loose type.
+    .replace(/^const testDoor = \{$/m, 'export const __test = {')
+    .replace(/^export const __test = testDoor;\n/m, '')
     .replace(/\bshop(State|Hooks)\.(?=[A-Za-z_$])/g, '')
     .replace(/^export (?!async function render\b|const __test\b)/gm, '')
     // The fields of shopState were the module lets of shopping.js.
     .replace(/^const shopState = \{\n([\s\S]*?)^\};$/m, (block, body) => body
-      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( \/\/ .*)?$/gm, (line, name, init, comment = '') => `let ${name} = ${init};${comment}`)
+      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( \/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => `let ${name} = ${init};${comment}`)
       .replace(/^ {2}/gm, ''));
 }
 

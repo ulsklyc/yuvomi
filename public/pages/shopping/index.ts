@@ -28,7 +28,7 @@ import { openPantryTransfer, pantryTransferOffered } from './dialogs/pantry-tran
 // --------------------------------------------------------
 
 
-export async function render(container, { user, signal: routeSignal = null } = {}) {
+export async function render(container: HTMLElement, { user, signal: routeSignal = null }: { user?: { id?: number | null } | null; signal?: AbortSignal | null } = {}) {
   state.currentUserId = user?.id ?? null;
   shopState._routeSignal = routeSignal;
   // Beim Verlassen gehen die Zieh-Instanzen mit (R20): SortableJS fuehrt sie in
@@ -124,16 +124,16 @@ export async function render(container, { user, signal: routeSignal = null } = {
 
   findPageFab('fab-new-item')?.addEventListener('click', (e) => {
     if (readOnly()) return;
-    const input = container.querySelector('#item-name-input');
+    const input = container.querySelector<HTMLElement>('#item-name-input');
     if (!input) {
       // Keine Liste aktiv → neue Liste erstellen
-      container.querySelector('[data-action="new-list"]')?.click();
+      container.querySelector<HTMLElement>('[data-action="new-list"]')?.click();
       return;
     }
 
     // Auf Touch ist das Quick-Add eingeklappt: der FAB schaltet es um, statt nur
     // ein sichtbares Feld zu fokussieren (siehe syncQuickAddDisclosure).
-    if (e.currentTarget.getAttribute('aria-expanded') === 'true') {
+    if ((e.currentTarget as HTMLElement).getAttribute('aria-expanded') === 'true') {
       syncQuickAddDisclosure(container, false);
       return;
     }
@@ -148,7 +148,7 @@ export async function render(container, { user, signal: routeSignal = null } = {
   });
 
   // Deep-Link: ?highlight=<id> scrollt zum Artikel
-  const highlightId = parseInt(new URLSearchParams(window.location.search).get('highlight'), 10) || null;
+  const highlightId = parseInt(new URLSearchParams(window.location.search).get('highlight')!, 10) || null;
   if (highlightId) revealHighlightedItem(container, highlightId);
 
   // Deep-Link: ?manage=categories öffnet den Kategorie-Manager sofort. Bei

@@ -15,10 +15,10 @@ import { renderTabs } from '../views/tabs.ts';
 import { renderListContent } from '../views/list.ts';
 import { loadLists, loadItems } from '../data.ts';
 
-export function openMealPlanImport(container) {
+export function openMealPlanImport(container: HTMLElement) {
   if (!state.activeListId) return;
   // Zweite Linie hinter dem Menue (Regel 2 in utils/module-access.js).
-  if (!mayImportMealPlan(state.activeListId)) return;
+  if (!mayImportMealPlan(state.activeListId!)) return;
   const today = todayKey();
   const defaultTo = addLocalDays(today, 6);
 
@@ -60,7 +60,7 @@ export function openMealPlanImport(container) {
         if (!from || !to || !previewEl) return;
         // Die Rechte koennen sich aendern, waehrend der Dialog offen steht; die
         // Vorschau verlangt serverseitig dieselben zwei wie der Import (#1290).
-        if (!mayImportMealPlan(state.activeListId)) return;
+        if (!mayImportMealPlan(state.activeListId!)) return;
         try {
           const data = await api.post(`/shopping/${state.activeListId}/import-meal-plan`, { from, to, preview: true });
           const transferred = Number(data.data?.transferred) || 0;
@@ -86,18 +86,18 @@ export function openMealPlanImport(container) {
         } catch (err) {
           // Ein Zeitraum mit mehr Zutaten, als ein Rueckgaengig fasst (#2810,
           // Folge 5b): die Vorschau sagt es, bevor der Import es ablehnt.
-          previewEl.textContent = /** @type {any} */ (err)?.data?.reason === 'kitchen_transfer_too_large' ? errorSentence(err) : '';
+          previewEl.textContent = /** @type {any} */ ((err as any))?.data?.reason === 'kitchen_transfer_too_large' ? errorSentence(err) : '';
         }
       }
       updatePreview();
       panel.querySelector('#shopping-import-from')?.addEventListener('change', updatePreview);
       panel.querySelector('#shopping-import-to')?.addEventListener('change', updatePreview);
-      form?.addEventListener('submit', async (e) => {
+      form?.addEventListener('submit', async (e: Event) => {
         e.preventDefault();
         const from = panel.querySelector('#shopping-import-from')?.value || '';
         const to = panel.querySelector('#shopping-import-to')?.value || '';
         if (!from || !to) return;
-        if (!mayImportMealPlan(state.activeListId)) return;
+        if (!mayImportMealPlan(state.activeListId!)) return;
         const modalContext = captureModalContext();
         try {
           const listId = state.activeListId;
@@ -115,7 +115,7 @@ export function openMealPlanImport(container) {
           await reloadAfterSave(() => Promise.all([loadLists(), loadItems(state.activeListId)]));
           renderTabs(container);
           renderListContent(container);
-          shopHooks.wireListContentEvents(container);
+          shopHooks.wireListContentEvents!(container);
           // force: siehe openItemDetails - ein geänderter Zeitraum ist nach dem
           // Import nichts, was noch zu verwerfen wäre.
           closeModal({ force: true, context: modalContext });
@@ -135,11 +135,11 @@ export function openMealPlanImport(container) {
               await Promise.all([loadLists(), loadItems(listId)]);
               renderTabs(container);
               renderListContent(container);
-              shopHooks.wireListContentEvents(container);
+              shopHooks.wireListContentEvents!(container);
             },
           });
         } catch (err) {
-          shopHooks.reportError(err, container);
+          shopHooks.reportError!(err, container);
         }
       });
     },

@@ -33,7 +33,7 @@ import { reportError } from '../errors.ts';
 /** Wert des Platzhalters der Sammelwahl („Ort waehlen ...") - kein Ort. */
 const PICK_PLACE = '__pick';
 
-export async function openPantryTransfer(container) {
+export async function openPantryTransfer(container: HTMLElement) {
   // Der Uebertrag schreibt in den VORRAT (Pfad-Guard `pantry`) - die Frage
   // gehoert dem fremden Modul, nicht dieser Seite (Regel 1).
   if (!mayTransferShoppingToPantry()) return;
@@ -44,7 +44,7 @@ export async function openPantryTransfer(container) {
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
   const context = captureOpenContext();
   // Bestand UND Orte in einem Aufruf: die Vorbelegung braucht beides.
-  let pantry;
+  let pantry: { items: any[]; locations: { id: number | string; name: string }[] };
   try {
     const res = await api.get('/pantry');
     pantry = { items: res.data ?? [], locations: res.locations ?? [] };
@@ -60,10 +60,10 @@ export async function openPantryTransfer(container) {
   const fallbackLocationId = locations.length ? String(locations[0].id) : '';
   const unitWords = pantryUnitWords(PANTRY_UNITS);
 
-  const unitOptions = (selected) => PANTRY_UNITS
+  const unitOptions = (selected: string) => PANTRY_UNITS
     .map((u) => `<option value="${esc(u)}" ${u === selected ? 'selected' : ''}>${esc(t(`pantry.units.${u}`))}</option>`)
     .join('');
-  const locationOptions = (selected) => [
+  const locationOptions = (selected: string | number | null) => [
     `<option value="" ${selected === '' ? 'selected' : ''}>${esc(t('pantry.unlocated'))}</option>`,
     ...locations.map((loc) => `<option value="${loc.id}" ${String(loc.id) === selected ? 'selected' : ''}>${esc(locationLabel(loc.name))}</option>`),
   ].join('');
@@ -119,13 +119,13 @@ export async function openPantryTransfer(container) {
       // „Alle nach …" gilt fuer ALLE Zeilen, auch die vorbelegten: es ist die
       // ausdrueckliche Sammelwahl, und eine Zeile laesst sich danach einzeln
       // zuruecksetzen.
-      panel.querySelector('#pantry-transfer-location')?.addEventListener('change', (e) => {
-        const value = e.currentTarget.value;
+      panel.querySelector('#pantry-transfer-location')?.addEventListener('change', (e: Event) => {
+        const value = (e.currentTarget as HTMLSelectElement).value;
         if (value === PICK_PLACE) return;
         for (const select of panel.querySelectorAll('.pantry-transfer__loc')) select.value = value;
       });
 
-      panel.querySelector('#pantry-transfer-confirm').addEventListener('click', async (e) => {
+      panel.querySelector('#pantry-transfer-confirm').addEventListener('click', async (e: any) => {
         const btn = e.currentTarget;
         // Beim Absenden neu gefragt: die Rechte koennen sich geaendert haben,
         // waehrend der Dialog offen stand.

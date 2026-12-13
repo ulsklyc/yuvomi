@@ -3,6 +3,7 @@
  */
 
 import { shopState, state } from './state.ts';
+import type { ShoppingItem } from './types.ts';
 
 /**
  * DIE ABSICHT, NICHT DER STAND.
@@ -40,7 +41,7 @@ import { shopState, state } from './state.ts';
  * Buchungsquittung des Zaehlers: was beim Setzen gebucht wurde, damit das
  * Zuruecknehmen exakt dasselbe abzieht.
  */
-export const intents = new Map();
+export const intents = new Map<number, { value: boolean | number; seq: number; listId: number | null; delta: number }>();
 /**
  * Artikel, die lokal schon weg sind, deren Loeschung der Server aber noch nicht
  * in jeder Antwort widerspiegelt: Id -> { listId, checked, removedAt } fuer das
@@ -80,7 +81,7 @@ export const intents = new Map();
  * DELETE raeumen dagegen sofort: der Server hat den Artikel, `restore` bringt
  * ihn zurueck, und jede Antwort darf ihn wieder tragen.
  */
-export const pendingRemovals = new Map();
+export const pendingRemovals = new Map<number, { listId: number | null; checked: boolean; removedAt: number | null }>();
 /**
  * Wann der Server einen Artikel zuletzt BESTAETIGT hat: id -> Ladenummer.
  *
@@ -91,7 +92,7 @@ export const pendingRemovals = new Map();
  * Kategorien derselben Antwort landen ganz normal - deshalb je Artikel und
  * nicht als Wache ueber die ganze Antwort.
  */
-export const settledAt = new Map();
+export const settledAt = new Map<number, number>();
 
 /**
  * Die Ladeordnung: eine Nummer je BEGONNENEM Ladevorgang, und je Liste die
@@ -109,8 +110,8 @@ export const settledAt = new Map();
  * eine Antwort unterwegs ist, die einen geloeschten Artikel tragen koennte.
  */
 
-export const _appliedLoad = new Map();
-export const _loadsInFlight = new Set();
+export const _appliedLoad = new Map<number, number>();
+export const _loadsInFlight = new Set<number>();
 
 /** Einen Ladevorgang beginnen: Nummer ziehen und als offen vermerken. */
 export function beginLoad() {
@@ -120,7 +121,7 @@ export function beginLoad() {
 }
 
 /** Einen Ladevorgang abschliessen - angewandt, verworfen oder gescheitert. */
-export function endLoad(startedAt) {
+export function endLoad(startedAt: number) {
   _loadsInFlight.delete(startedAt);
   pruneSettledRemovals();
 }
@@ -130,7 +131,7 @@ export function endLoad(startedAt) {
  * Artikel noch tragen darf: im Undo-Fenster immer (der Server hat ihn), nach
  * dem DELETE nur, wenn sie vor der Bestaetigung losgeschickt wurde.
  */
-export function removalHides(entry, startedAt) {
+export function removalHides(entry: { removedAt: number | null }, startedAt: number) {
   return entry.removedAt == null || entry.removedAt >= startedAt;
 }
 
@@ -138,7 +139,7 @@ export function removalHides(entry, startedAt) {
  * Den Erfolg eines DELETE vermerken: ab jetzt filtert die Schwebe nur noch
  * Antworten, die vor diesem Moment begonnen haben.
  */
-export function confirmRemovals(ids) {
+export function confirmRemovals(ids: number[]) {
   for (const id of ids) {
     const entry = pendingRemovals.get(id);
     if (entry) entry.removedAt = shopState._loadSeq;
@@ -173,7 +174,7 @@ export function clearItems() {
 }
 
 /** Was die Zeile ZEIGT: die Absicht, sonst der Serverstand. */
-export function checkedOf(item) {
+export function checkedOf(item: ShoppingItem) {
   const intent = intents.get(item?.id);
   return intent ? intent.value : (item?.is_checked ?? 0);
 }
@@ -188,7 +189,7 @@ export function checkedOf(item) {
  * dem Offline-Cache kommen oder von einer fremden Aenderung erzaehlen. In
  * allen drei Faellen ist Warten richtig.
  */
-export function settleIntents(items, listId, { fromCache = false, startedAt = 0 } = {}) {
+export function settleIntents(items: ShoppingItem[], listId: number, { fromCache = false, startedAt = 0 } = {}) {
   // Eine Antwort aus dem Offline-Cache beweist nichts: sie kann beliebig alt
   // sein, und traegt sie den gewollten Wert zufaellig doch (zweimal antippen
   // fuehrt zum Ausgangswert zurueck), waere die Absicht faelschlich erfuellt.
@@ -212,4 +213,4 @@ export function settleIntents(items, listId, { fromCache = false, startedAt = 0 
  * Neuaufbau der Liste (jemand fuegt einen Artikel hinzu) sie nicht vorzeitig
  * umstellt.
  */
-export const heldRows = new Map();
+export const heldRows = new Map<number, boolean>();

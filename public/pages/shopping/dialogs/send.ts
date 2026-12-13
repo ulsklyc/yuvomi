@@ -24,7 +24,7 @@ import { reportError } from '../errors.ts';
  * Route lehnt denselben Fall ohnehin ab, aber sie ist die zweite Verteidigung,
  * nicht die erste.
  */
-export async function openSendListDialog(container) {
+export async function openSendListDialog(container: HTMLElement) {
   // Der Versand ist am Server ein POST und zaehlt dort als Schreiben.
   if (readOnly()) return;
   const listId = state.activeListId;
@@ -37,7 +37,7 @@ export async function openSendListDialog(container) {
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
   const context = captureOpenContext();
-  let members = [];
+  let members: { id: number; display_name: string }[] = [];
   try {
     // Nicht `/family/members`: der zeigt dieselben Haushaltsmitglieder, prueft
     // aber nicht, ob jemand genau EINE gueltige Adresse hat. Dieser Endpunkt
@@ -84,7 +84,7 @@ export async function openSendListDialog(container) {
         <button type="button" class="btn btn--primary" id="send-list-confirm">${esc(t('shopping.sendListSubmit'))}</button>
       </div>`,
     onSave(panel) {
-      panel.querySelector('#send-list-confirm').addEventListener('click', async (event) => {
+      panel.querySelector('#send-list-confirm').addEventListener('click', async (event: any) => {
         const btn = event.currentTarget;
         const select = panel.querySelector('#send-list-recipient');
         const userId = Number(select.value);
@@ -108,11 +108,11 @@ export async function openSendListDialog(container) {
           // Absagen hier in der Sprache der Oberflaeche stehen koennen. Alles
           // Unerwartete bekommt den allgemeinen Satz des Versands, nie den
           // Meldungstext des Servers (#1909).
-          const byReason = {
+          const byReason = ({
             recipient_no_email: 'shopping.sendListRecipientNoEmail',
             smtp_unconfigured: 'shopping.sendListSmtpMissing',
             nothing_open: 'shopping.sendListEmpty',
-          }[err.data?.reason];
+          } as Record<string, string>)[(err as any).data?.reason];
           if (byReason) window.yuvomi.showToast(t(byReason), 'danger');
           else reportError(err, container, 'shopping.sendListError');
           btn.disabled = false;

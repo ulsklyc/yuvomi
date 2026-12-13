@@ -4,6 +4,7 @@
 
 import { formatMoney, currencyFractionDigits } from '/utils/money.js';
 import { state } from './state.ts';
+import type { ShoppingPriceItem } from './types.ts';
 
 /**
  * Artikel bearbeiten.
@@ -27,7 +28,7 @@ import { state } from './state.ts';
  * Fehlerquelle, kein Gewinn.
  */
 /** Der Preis als Betrag in der Haushaltswaehrung, in deren kleinster Einheit gespeichert. */
-export function priceReadText(cents) {
+export function priceReadText(cents: number | string | null | undefined) {
   if (cents == null) return '';
   return formatMoney(Number(cents) / 10 ** currencyFractionDigits(state.currency), state.currency);
 }
@@ -44,7 +45,7 @@ export function priceReadText(cents) {
  * der tatsächliche Preis oder der Schätzpreis aus vorherigen Käufen, wie er ist.
  * @param {ShoppingPriceItem} item
  */
-export function itemPriceCents(item) {
+export function itemPriceCents(item: ShoppingPriceItem) {
   const price = item.price_cents ?? item.estimated_price_cents;
   if (price == null) return null;
   const cents = Number(price);

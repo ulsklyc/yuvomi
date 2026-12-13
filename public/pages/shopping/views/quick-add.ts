@@ -12,6 +12,7 @@ import { shopState, shopHooks, state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { byRank } from '../model.ts';
 import { renderTabs } from './tabs.ts';
+import type { ShoppingItem } from '../types.ts';
 
 // --------------------------------------------------------
 // Autocomplete
@@ -19,7 +20,7 @@ import { renderTabs } from './tabs.ts';
 
 
 /** Gleicher Name, Gross-/Kleinschreibung egal - wie der Vorschlag selbst sucht (COLLATE NOCASE). */
-function sameName(a, b) {
+function sameName(a: unknown, b: unknown) {
   return String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 }
 
@@ -32,7 +33,7 @@ function sameName(a, b) {
  * zurueck, den niemand mehr ansieht, und auf dem offenen entstuende nichts.
  * Dann gilt der Name als neu und wird auf der offenen Liste angelegt.
  */
-export function tickedItemNamed(name) {
+export function tickedItemNamed(name: string | null | undefined) {
   if (!String(name ?? '').trim()) return undefined;
   if (shopState._itemsListId !== state.activeListId) return undefined;
   return state.items
@@ -54,9 +55,9 @@ export function tickedItemNamed(name) {
  *
  * @returns {Promise<boolean>} ob die Zeile wieder offen ist
  */
-export async function reviveTickedItem(container, item, { quantity, category }) {
+export async function reviveTickedItem(container: HTMLElement, item: ShoppingItem, { quantity, category }: { quantity?: string | null; category?: string }) {
   const id = item.id;
-  const changes = {};
+  const changes: { quantity?: string; category?: string } = {};
   if (quantity && quantity !== (item.quantity ?? null)) changes.quantity = quantity;
   if (category && category !== item.category) changes.category = category;
   const hatAenderung = Object.keys(changes).length > 0;
@@ -65,7 +66,7 @@ export async function reviveTickedItem(container, item, { quantity, category }) 
   // Haken fiel, das Schreiben der Menge scheiterte, und das Formular meldete
   // trotzdem "ist wieder auf der Liste" und leerte sich - die getippte Menge
   // war weg und die Fehlermeldung von der Erfolgsmeldung ueberschrieben.
-  const antwort = await shopHooks.toggleShoppingItem(id, 1, container, {
+  const antwort = await shopHooks.toggleShoppingItem!(id, 1, container, {
     settleNow: true, extra: hatAenderung ? changes : null,
   });
 
@@ -76,8 +77,8 @@ export async function reviveTickedItem(container, item, { quantity, category }) 
     // Den Haken traegt die Absicht bzw. die Bestaetigung von eben - die
     // Antwort hier kann ihn nicht besser kennen.
     Object.assign(current, antwort.data, { is_checked: current.is_checked });
-    if ('category' in changes) shopHooks.updateItemsList(container);
-    else shopHooks.refreshItemName(container, current);
+    if ('category' in changes) shopHooks.updateItemsList!(container);
+    else shopHooks.refreshItemName!(container, current);
   }
   return true;
 }
@@ -89,10 +90,10 @@ export async function reviveTickedItem(container, item, { quantity, category }) 
  * bleibt beim aktuellen Stand des Feldes stehen, statt eine ungültige Option
  * zu erzwingen - `<select>` würde sie ohnehin nur stillschweigend ignorieren.
  */
-export function applyAutocompleteSuggestion(container, el) {
-  const nameInput = container.querySelector('#item-name-input');
-  const qtyInput  = container.querySelector('#item-qty-input');
-  const catSelect = container.querySelector('#item-cat-select');
+export function applyAutocompleteSuggestion(container: HTMLElement, el: HTMLElement) {
+  const nameInput = container.querySelector<HTMLInputElement>('#item-name-input');
+  const qtyInput  = container.querySelector<HTMLInputElement>('#item-qty-input');
+  const catSelect = container.querySelector<HTMLSelectElement>('#item-cat-select');
   if (!nameInput) return;
 
   // Was hier ins Kategoriefeld kommt, hat niemand gewaehlt (siehe reviveTickedItem).
@@ -123,9 +124,9 @@ export function applyAutocompleteSuggestion(container, el) {
   }
 }
 
-export function wireAutocomplete(container) {
-  const input    = container.querySelector('#item-name-input');
-  const dropdown = container.querySelector('#autocomplete-dropdown');
+export function wireAutocomplete(container: HTMLElement) {
+  const input    = container.querySelector<HTMLInputElement>('#item-name-input');
+  const dropdown = container.querySelector<HTMLElement>('#autocomplete-dropdown');
   if (!input || !dropdown) return;
 
   let activeIdx = -1;
@@ -146,7 +147,7 @@ export function wireAutocomplete(container) {
         // data-Attribute mit und füllen beim Wählen die übrigen Felder (#1103).
         // Ein Name, der abgehakt auf dieser Liste steht, sagt es (#1816): die
         // Wahl holt dann die Zeile zurueck, statt eine zweite anzulegen.
-        dropdown.insertAdjacentHTML('beforeend', suggestions.map((s, i) =>
+        dropdown.insertAdjacentHTML('beforeend', suggestions.map((s: { name: string; category?: string | null; quantity?: string | null }, i: number) =>
           `<div class="autocomplete-item" data-idx="${i}" data-name="${esc(s.name)}"
                 data-category="${esc(s.category ?? '')}" data-quantity="${esc(s.quantity ?? '')}"><span>${esc(s.name)}</span>${
             tickedItemNamed(s.name) ? `<span class="autocomplete-item__state">${esc(t('shopping.itemStateChecked'))}</span>` : ''}</div>`
@@ -154,7 +155,7 @@ export function wireAutocomplete(container) {
         dropdown.hidden = false;
         activeIdx = -1;
 
-        dropdown.querySelectorAll('.autocomplete-item').forEach((el) => {
+        dropdown.querySelectorAll<HTMLElement>('.autocomplete-item').forEach((el: HTMLElement) => {
           el.addEventListener('mousedown', (e) => {
             e.preventDefault();
             applyAutocompleteSuggestion(container, el);
@@ -169,17 +170,17 @@ export function wireAutocomplete(container) {
 
   input.addEventListener('keydown', (e) => {
     if (dropdown.hidden) return;
-    const items = dropdown.querySelectorAll('.autocomplete-item');
+    const items = dropdown.querySelectorAll<HTMLElement>('.autocomplete-item');
     if (!items.length) return;
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       activeIdx = Math.min(activeIdx + 1, items.length - 1);
-      items.forEach((el, i) => el.classList.toggle('autocomplete-item--active', i === activeIdx));
+      items.forEach((el: HTMLElement, i) => el.classList.toggle('autocomplete-item--active', i === activeIdx));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       activeIdx = Math.max(activeIdx - 1, 0);
-      items.forEach((el, i) => el.classList.toggle('autocomplete-item--active', i === activeIdx));
+      items.forEach((el: HTMLElement, i) => el.classList.toggle('autocomplete-item--active', i === activeIdx));
     } else if (e.key === 'Enter' && activeIdx >= 0 && !isImeComposing(e)) {
       e.preventDefault();
       applyAutocompleteSuggestion(container, items[activeIdx]);
@@ -203,7 +204,7 @@ export function wireAutocomplete(container) {
  * Verwendet DOM-API statt innerHTML um XSS-Risiken zu vermeiden.
  * @param {HTMLButtonElement|null} btn
  */
-function _flashAddBtn(btn) {
+function _flashAddBtn(btn: HTMLButtonElement|null) {
   if (!btn) return;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('width', '16');
@@ -257,8 +258,8 @@ function _flashAddBtn(btn) {
  * @param {boolean} open
  */
 
-export function syncQuickAddDisclosure(container, open) {
-  const page = container.querySelector('.shopping-page');
+export function syncQuickAddDisclosure(container: HTMLElement, open: boolean) {
+  const page = container.querySelector<HTMLElement>('.shopping-page');
   const fab = findPageFab('fab-new-item');
   if (!page || !fab) return;
 
@@ -271,7 +272,7 @@ export function syncQuickAddDisclosure(container, open) {
   // bei 390). Der ZUSTAND bleibt die Klasse; die Bewegung liegt davor bzw.
   // dahinter, und wo nichts animiert (kein `animate`, reduzierte Bewegung -
   // dann loest collapseOut sofort auf), faellt sie im selben Takt wie bisher.
-  const quick = page.querySelector?.('.quick-add') ?? null;
+  const quick = page.querySelector?.<HTMLElement>('.quick-add') ?? null;
   const canAnimate = typeof quick?.animate === 'function';
   if (wasOpen && !nowOpen && canAnimate) {
     collapseOut(quick).then(() => {
@@ -321,7 +322,7 @@ export function syncQuickAddDisclosure(container, open) {
  *
  * @param {HTMLSelectElement} catSelect
  */
-export function resetQuickAddCategory(catSelect) {
+export function resetQuickAddCategory(catSelect: HTMLSelectElement) {
   shopState.quickAddCategoryChosen = false;
   if ([...catSelect.options].some((o) => o.value === DEFAULT_CATEGORY_NAME)) {
     catSelect.value = DEFAULT_CATEGORY_NAME;
@@ -336,14 +337,14 @@ export function resetQuickAddCategory(catSelect) {
  * Bilds, nennt ein Toast Artikel und Kategorie; steht sie im Bild, ist sie
  * selbst die Rueckmeldung (kein Toast je Artikel beim schnellen Erfassen).
  */
-function announceAddedOutOfSight(container, item) {
+function announceAddedOutOfSight(container: HTMLElement, item: ShoppingItem) {
   if (!item?.id) return;
-  const row = container.querySelector(`#items-list .swipe-row[data-swipe-id="${item.id}"]`);
-  const port = container.querySelector('#items-list');
+  const row = container.querySelector<HTMLElement>(`#items-list .swipe-row[data-swipe-id="${item.id}"]`);
+  const port = container.querySelector<HTMLElement>('#items-list');
   // Ohne Zeile und Traeger laesst sich nichts sagen (kein Toast auf Verdacht).
   if (!row || !port || typeof row.getBoundingClientRect !== 'function') return;
   let inSight = false;
-  if (shopHooks.shown(row)) {
+  if (shopHooks.shown!(row)) {
     const r = row.getBoundingClientRect();
     const p = port.getBoundingClientRect();
     const vv = window.visualViewport;
@@ -356,22 +357,22 @@ function announceAddedOutOfSight(container, item) {
   }), 'info');
 }
 
-export function wireQuickAdd(container) {
-  const form = container.querySelector('#quick-add-form');
+export function wireQuickAdd(container: HTMLElement) {
+  const form = container.querySelector<HTMLElement>('#quick-add-form');
   if (!form) return;
 
   // Esc klappt zu und gibt den Fokus an den FAB zurück - dieselbe Zusage wie im
   // Modal, wo Esc schließt und den Auslöser wieder fokussiert.
   form.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    const page = container.querySelector('.shopping-page');
+    const page = container.querySelector<HTMLElement>('.shopping-page');
     if (!page?.classList.contains('shopping-page--adding')) return;
     e.stopPropagation();
     syncQuickAddDisclosure(container, false);
     findPageFab('fab-new-item')?.focus();
   });
 
-  container.querySelector('#item-cat-select')?.addEventListener?.('change', () => { shopState.quickAddCategoryChosen = true; });
+  container.querySelector<HTMLElement>('#item-cat-select')?.addEventListener?.('change', () => { shopState.quickAddCategoryChosen = true; });
 
   // EIN ABSENDEN ZUR ZEIT. Enter zweimal schnell hintereinander schickte sonst
   // zweimal: das erste holt die abgehakte Zeile zurueck, das zweite findet sie
@@ -381,15 +382,15 @@ export function wireQuickAdd(container) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (submitting) return;
-    const nameInput = container.querySelector('#item-name-input');
-    const qtyInput  = container.querySelector('#item-qty-input');
-    const catSelect = container.querySelector('#item-cat-select');
+    const nameInput = container.querySelector<HTMLInputElement>('#item-name-input');
+    const qtyInput  = container.querySelector<HTMLInputElement>('#item-qty-input');
+    const catSelect = container.querySelector<HTMLSelectElement>('#item-cat-select');
 
-    const name     = nameInput.value.trim();
-    const quantity = qtyInput.value.trim() || null;
-    const category = catSelect.value;
+    const name     = nameInput!.value.trim();
+    const quantity = qtyInput!.value.trim() || null;
+    const category = catSelect!.value;
 
-    if (!name) { nameInput.focus(); return; }
+    if (!name) { nameInput!.focus(); return; }
 
     submitting = true;
     // Die Quittung des Zurueckholens kommt nach der Anfrage - nie im
@@ -410,24 +411,24 @@ export function wireQuickAdd(container) {
         window.yuvomi.showToast(t('shopping.itemBackToast', { name: revive.name }), 'info', 3000, null, { scope });
       } else {
         const data = await api.post(`/shopping/${state.activeListId}/items`, { name, quantity, category });
-        shopHooks.acknowledgeOwnChange(data);
+        shopHooks.acknowledgeOwnChange!(data);
         state.items.push(data.data);
         // Einfügen in DOM ohne komplettes Re-Render
-        shopHooks.updateItemsList(container);
-        shopHooks.updateListCounter(state.activeListId, 1, 0);
+        shopHooks.updateItemsList!(container);
+        shopHooks.updateListCounter!(state.activeListId, 1, 0);
         renderTabs(container);
         announceAddedOutOfSight(container, data.data);
       }
-      nameInput.value = '';
-      qtyInput.value  = '';
-      resetQuickAddCategory(catSelect);
+      nameInput!.value = '';
+      qtyInput!.value  = '';
+      resetQuickAddCategory(catSelect!);
       // Erfolgs-Feedback auf dem +-Button (DOM-API, kein innerHTML)
-      _flashAddBtn(form.querySelector('.quick-add__btn'));
-      nameInput.focus();
-      nameInput.classList.add('quick-add__input--flash');
-      nameInput.addEventListener('animationend', () => nameInput.classList.remove('quick-add__input--flash'), { once: true });
+      _flashAddBtn(form.querySelector<HTMLButtonElement>('.quick-add__btn'));
+      nameInput!.focus();
+      nameInput!.classList.add('quick-add__input--flash');
+      nameInput!.addEventListener('animationend', () => nameInput!.classList.remove('quick-add__input--flash'), { once: true });
     } catch (err) {
-      shopHooks.reportError(err, container);
+      shopHooks.reportError!(err, container);
     } finally {
       submitting = false;
     }

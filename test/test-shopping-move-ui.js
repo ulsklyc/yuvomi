@@ -400,3 +400,15 @@ test('Scheitert das Nachlesen, bleiben die Reiter mit der eigenen Buchung stehen
   assert.equal(shopping.state.listsError, null, 'kein Fehlerbild fuer ein stilles Nachlesen');
   assert.deepEqual(shopping.state.lists.map((l) => l.item_total), [1, 5]);
 });
+
+// ── Die Ordnerseite haelt zusammen (pages/shopping/) ──────────────────────
+
+test('index.ts setzt jeden Aufruf nach oben (shopHooks), keiner bleibt null', async () => {
+  // Die Teile unter index.ts rufen Laden, Zeichnen und die Dialoge ueber
+  // shopHooks; ein vergessener Eintrag fiele erst beim Klick als TypeError.
+  const { shopHooks } = await import('../public/pages/shopping/state.ts');
+  const entries = Object.entries(shopHooks);
+  assert.ok(entries.length > 0, 'shopHooks hat Eintraege');
+  const fehlend = entries.filter(([, fn]) => typeof fn !== 'function').map(([name]) => name);
+  assert.deepEqual(fehlend, [], `nicht gesetzt: ${fehlend.join(', ')}`);
+});

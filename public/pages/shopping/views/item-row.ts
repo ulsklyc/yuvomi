@@ -12,13 +12,14 @@ import { checkedOf } from '../sync.ts';
 import { priceReadText, itemPriceCents } from '../prices.ts';
 import { readOnly } from '../access.ts';
 import { estimatedPriceHtml } from './summary.ts';
+import type { ShoppingPriceItem, ShoppingItem } from '../types.ts';
 
 /**
  * Dezente Inline-Indikatoren (Progressive Disclosure): zeigen an, dass ein
  * Artikel zusätzliche Details (Link/Notiz) trägt, ohne die Zeile zu überladen.
  * Rein visuell (aria-hidden) — der Zugang läuft über den beschrifteten Details-Button.
  */
-export function renderItemMeta(item) {
+export function renderItemMeta(item: ShoppingItem) {
   const bits = [];
   if (item.url)   bits.push('<i data-lucide="link" class="item-meta__icon" aria-hidden="true"></i>');
   if (item.notes) bits.push('<i data-lucide="sticky-note" class="item-meta__icon" aria-hidden="true"></i>');
@@ -38,11 +39,11 @@ const ITEM_TAGS_VISIBLE = 1;
  * verwaltet sie hier nicht und schreibt sie auch nicht zurück. Deshalb <span>
  * statt Button - anders als in den Aufgaben, wo ein Klick danach filtert.
  */
-export function renderItemTags(tags) {
+export function renderItemTags(tags: string[] | null | undefined) {
   if (!tags?.length) return '';
   const shown = tags.slice(0, ITEM_TAGS_VISIBLE);
   const rest  = tags.length - shown.length;
-  const chips = shown.map((tag) => `<span class="tag list-row__tag">${esc(tag)}</span>`);
+  const chips = shown.map((tag: string) => `<span class="tag list-row__tag">${esc(tag)}</span>`);
   if (rest > 0) {
     chips.push(`<span class="tag list-row__tag list-row__tag--more"
                       title="${esc(tags.slice(ITEM_TAGS_VISIBLE).join(', '))}">+${rest}</span>`);
@@ -62,12 +63,12 @@ export function renderItemTags(tags) {
  * DATENSATZ (Regel 2), ein Knopf ohne neuen Inhalt sagte nichts, was die Zeile
  * nicht schon sagt.
  */
-function hasReadDetails(item) {
+function hasReadDetails(item: ShoppingItem) {
   return item.price_cents != null || Boolean(storeName(item)) || Boolean(item.url) || Boolean(item.notes);
 }
 
 /** Name des Ladens eines Artikels, leer, wenn keiner (mehr) gesetzt ist. */
-export function storeName(item) {
+export function storeName(item: ShoppingItem) {
   if (item?.store_id == null) return '';
   return state.stores.find((st) => st.id === item.store_id)?.name ?? '';
 }
@@ -78,11 +79,11 @@ export function storeName(item) {
  * deaktivierten Knopfs, der „abhaken" verspraeche. Kein `data-action`: der
  * Zeilenklick sucht den Knopf ueber genau dieses Attribut und findet so nichts.
  */
-export function itemStateLabel(item) {
+export function itemStateLabel(item: ShoppingItem) {
   return `${item.name}: ${t(checkedOf(item) ? 'shopping.itemStateChecked' : 'shopping.itemStateOpen')}`;
 }
 
-function renderItemCheck(item, isDone) {
+function renderItemCheck(item: ShoppingItem, isDone: boolean) {
   if (readOnly()) {
     return `
         <span class="item-check item-check--static ${isDone ? 'item-check--checked' : ''}"
@@ -103,7 +104,7 @@ function renderItemCheck(item, isDone) {
  * wenn es dort etwas zu lesen gibt. Der Container bleibt auch leer stehen,
  * damit die Zeile ihre Form behaelt.
  */
-function renderReadActions(item) {
+function renderReadActions(item: ShoppingItem) {
   if (!hasReadDetails(item)) return '';
   return `
           <button class="row-action" data-action="item-details" data-id="${item.id}"
@@ -112,7 +113,7 @@ function renderReadActions(item) {
           </button>`;
 }
 
-export function renderItem(item) {
+export function renderItem(item: ShoppingItem) {
   const isDone = Boolean(checkedOf(item));
   const ro = readOnly();
   return `
@@ -179,7 +180,7 @@ export function renderItem(item) {
  * z.B. "3 · 30,00 €" in einheitlicher Typografie.
  * @param {ShoppingPriceItem} item
  */
-export function renderItemDetailsMeta(item) {
+export function renderItemDetailsMeta(item: ShoppingPriceItem) {
   const qtyText = String(item.quantity ?? '').trim();
   const price = itemPriceCents(item);
   let priceHtml = '';

@@ -36,9 +36,9 @@ import { refreshFromFeed } from './live.ts';
  * @param {string} [fallbackKey] - der allgemeine Satz dieser Stelle
  * @param {Record<string, unknown>} [params] - Werte fuer diesen Satz
  */
-export function reportError(err, container, fallbackKey, params) {
+export function reportError(err: unknown, container: Element | null, fallbackKey?: string, params?: Record<string, unknown>) {
   window.yuvomi.showToast(errorSentence(err, fallbackKey, params), 'danger');
-  if (isGone(err)) reloadAfterGone(container);
+  if (isGone(err)) reloadAfterGone(container as HTMLElement);
 }
 const NEVER_ABORTED = Object.freeze({ aborted: false });
 
@@ -57,7 +57,7 @@ const NEVER_ABORTED = Object.freeze({ aborted: false });
  *   schwebenden Loeschungen. Auch der Fall "die aktive Liste ist weg" wird
  *   dort entschieden: erste verbliebene Liste oder Leerzustand.
  */
-export function reloadAfterGone(container) {
+export function reloadAfterGone(container: HTMLElement) {
   shopState._goneReloadWanted = true;
   if (shopState._goneReloadRunning) return shopState._goneReloadRunning;
   const run = (async () => {
@@ -77,7 +77,7 @@ export function reloadAfterGone(container) {
   return run;
 }
 
-async function reloadAfterGoneOnce(container) {
+async function reloadAfterGoneOnce(container: HTMLElement) {
   const signal = shopState._liveController?.signal ?? NEVER_ABORTED;
   const listBefore = state.activeListId;
   // Der Dialog, der offen war, als das Nachladen begann: nur ihn darf es am
@@ -103,10 +103,10 @@ async function reloadAfterGoneOnce(container) {
   const dialog = shopState._itemDialog;
   const listGone = listBefore != null && state.activeListId !== listBefore;
   const itemGone = Boolean(dialog) && shopState._itemsListId === state.activeListId
-    && !state.items.some((i) => i.id === dialog.id);
+    && !state.items.some((i) => i.id === dialog!.id);
   if (listGone || itemGone) {
     shopState._itemDialog = null;
-    await closeModal({ force: true, context: itemGone ? dialog.context : modalContext });
+    await closeModal({ force: true, context: itemGone ? dialog!.context : modalContext });
   } else if (dialog) {
     refreshItemDialogChoices(dialog.panel);
   }

@@ -15,7 +15,7 @@ import { priceReadText, itemPriceCents } from '../prices.ts';
  * "Tilde 3,00 €". Darum stehen Anzeige und Wortlaut getrennt.
  * @param {string} formatted
  */
-export function estimatedPriceHtml(formatted) {
+export function estimatedPriceHtml(formatted: string) {
   return `<span aria-hidden="true">${esc(t('shopping.estimatedPrice', { price: formatted }))}</span>`
     + `<span class="sr-only">${esc(t('shopping.estimatedPriceAria', { price: formatted }))}</span>`;
 }
@@ -27,7 +27,7 @@ export function estimatedPriceHtml(formatted) {
  */
 export function renderShoppingSummaryShell() {
   /** @param {string} key @param {string} part */
-  const item = (key, part) => `
+  const item = (key: string, part: string) => `
       <span class="shopping-price-summary__item">
         <span class="shopping-price-summary__label">${esc(t(key))}</span>
         <span class="shopping-price-summary__value" data-summary="${part}"><span class="shopping-price-summary__shown" aria-hidden="true"></span><span class="sr-only"></span></span>
@@ -45,11 +45,11 @@ export function renderShoppingSummaryShell() {
  * @param {number} cents
  * @param {boolean} estimated
  */
-function setSummaryValue(el, cents, estimated) {
+function setSummaryValue(el: Element|null, cents: number, estimated: boolean) {
   if (!el) return;
   const formatted = priceReadText(cents);
-  const shown = el.querySelector('.shopping-price-summary__shown');
-  const spoken = el.querySelector('.sr-only');
+  const shown = el.querySelector<HTMLElement>('.shopping-price-summary__shown');
+  const spoken = el.querySelector<HTMLElement>('.sr-only');
   if (shown) shown.textContent = estimated ? t('shopping.estimatedPrice', { price: formatted }) : formatted;
   if (spoken) spoken.textContent = estimated ? t('shopping.estimatedPriceAria', { price: formatted }) : formatted;
 }
@@ -62,8 +62,8 @@ function setSummaryValue(el, cents, estimated) {
  * der Kasse ansteht, und die Summe sprang sonst beim Abhaken nach unten.
  * @param {Element} container
  */
-export function renderShoppingSummary(container) {
-  const root = /** @type {HTMLElement|null} */ (container.querySelector('#shopping-price-summary'));
+export function renderShoppingSummary(container: Element) {
+  const root = /** @type {HTMLElement|null} */ (container.querySelector<HTMLElement>('#shopping-price-summary'));
   if (!root) return;
   let pending = 0;
   let purchased = 0;
@@ -88,7 +88,7 @@ export function renderShoppingSummary(container) {
     return;
   }
   root.hidden = false;
-  setSummaryValue(root.querySelector('[data-summary="pending"]'), pending, pendingEstimated);
-  setSummaryValue(root.querySelector('[data-summary="purchased"]'), purchased, purchasedEstimated);
-  setSummaryValue(root.querySelector('[data-summary="total"]'), pending + purchased, pendingEstimated || purchasedEstimated);
+  setSummaryValue(root.querySelector<HTMLElement>('[data-summary="pending"]'), pending, pendingEstimated);
+  setSummaryValue(root.querySelector<HTMLElement>('[data-summary="purchased"]'), purchased, purchasedEstimated);
+  setSummaryValue(root.querySelector<HTMLElement>('[data-summary="total"]'), pending + purchased, pendingEstimated || purchasedEstimated);
 }

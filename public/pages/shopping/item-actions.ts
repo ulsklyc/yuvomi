@@ -17,8 +17,8 @@ import { acknowledgeOwnChange } from './live.ts';
 import { reportError, reloadAfterGone } from './errors.ts';
 
 /** Der Haken einer Artikelzeile - das Element, das die Quittung traegt. */
-function checkOf(container, id) {
-  return container.querySelector(`.swipe-row[data-swipe-id="${id}"] .item-check`);
+function checkOf(container: HTMLElement, id: number) {
+  return container.querySelector<HTMLElement>(`.swipe-row[data-swipe-id="${id}"] .item-check`);
 }
 
 /**
@@ -31,7 +31,7 @@ function checkOf(container, id) {
  * @returns {Promise<object|undefined>} die Antwort des Servers; undefined, wenn
  *   nichts geschrieben wurde oder der Schreibvorgang scheiterte
  */
-export async function toggleShoppingItem(id, checked, container, { settleNow = false, extra = null } = {}) {
+export async function toggleShoppingItem(id: number, checked: boolean | number, container: HTMLElement, { settleNow = false, extra = null }: { settleNow?: boolean; extra?: Record<string, unknown> | null } = {}) {
   // Dritte Linie hinter Markup und Handler-Riegel: auch ein Aufruf, den ein
   // Rechtewechsel ueberholt hat, schickt nichts.
   if (readOnly()) return;
@@ -167,7 +167,7 @@ export async function toggleShoppingItem(id, checked, container, { settleNow = f
  * eine Geste unwiderruflich Daten entfernt - wer sie in Aufgaben und
  * Geburtstagen als harmlos gelernt hat, verlor hier ohne Rückweg.
  */
-export function deleteItemUndoable(id, container) {
+export function deleteItemUndoable(id: number, container: HTMLElement) {
   if (readOnly()) return;
   const item     = state.items.find((i) => i.id === id);
   const snapshot = item ? { ...item } : null;

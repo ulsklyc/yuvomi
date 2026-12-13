@@ -36,13 +36,13 @@ export function readOnly() {
  * bis sie hier ausdruecklich eingetragen wird. Das Klappen der Kategorien laeuft
  * ueber `data-category-toggle`, nicht ueber `data-action`, und steht davor.
  */
-export const READ_SAFE_ACTIONS = new Set(['switch-list', 'item-details']);
+export const READ_SAFE_ACTIONS = new Set<string | undefined>(['switch-list', 'item-details']);
 
 /** Der Riegel im delegierten Handler: laesst bei `read` nur die Positivliste durch. */
-export function readOnlyBlocks(action) {
+export function readOnlyBlocks(action: string | undefined) {
   return readOnly() && !READ_SAFE_ACTIONS.has(action);
 }
 
-export function shouldIgnoreShoppingRowToggle(target) {
-  return Boolean(target?.closest?.('button, a, input, select, textarea, [data-no-row-toggle]'));
+export function shouldIgnoreShoppingRowToggle(target: EventTarget | null) {
+  return Boolean((target as Element | null)?.closest?.<HTMLElement>('button, a, input, select, textarea, [data-no-row-toggle]'));
 }

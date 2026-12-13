@@ -6,6 +6,7 @@ import { t } from '/i18n.js';
 import { toDecimalString, breaksOffAtSeparator } from '/utils/money.js';
 import { PANTRY_UNITS } from '/shared/pantry-units.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
+import type { ShoppingItem } from './types.ts';
 
 /**
  * Die Einheiten des Vorrats, wie man sie in eine Einkaufsmenge schreibt.
@@ -29,9 +30,9 @@ const UNIT_SHORTHANDS = Object.freeze({
   bag: ['bag', 'bags'],
 });
 
-export function pantryUnitWords(units) {
-  const words = new Map();
-  const add = (word, unit) => {
+export function pantryUnitWords(units: readonly string[]) {
+  const words = new Map<string, string>();
+  const add = (word: string, unit: string) => {
     const key = String(word ?? '').trim().toLocaleLowerCase().replace(/\.$/, '');
     if (key && !words.has(key)) words.set(key, unit);
   };
@@ -42,7 +43,7 @@ export function pantryUnitWords(units) {
       const label = t(base, count === undefined ? undefined : { count });
       if (label !== base) add(label, unit);
     }
-    for (const word of UNIT_SHORTHANDS[unit] ?? []) add(word, unit);
+    for (const word of (UNIT_SHORTHANDS as Record<string, readonly string[]>)[unit] ?? []) add(word, unit);
   }
   return words;
 }
@@ -57,7 +58,7 @@ export function pantryUnitWords(units) {
  * @param {string} raw
  * @param {Map<string,string>} [unitWords]  Wort -> Einheit; Standard: die Einheiten in der aktuellen Sprache
  */
-export function parseShoppingQuantity(raw, unitWords = pantryUnitWords(PANTRY_UNITS)) {
+export function parseShoppingQuantity(raw: string | null | undefined, unitWords = pantryUnitWords(PANTRY_UNITS)) {
   const fallback = { quantity: 1, unit: 'pcs' };
   const text = String(raw ?? '').trim();
   if (!text) return fallback;
@@ -128,12 +129,12 @@ export function parseShoppingQuantity(raw, unitWords = pantryUnitWords(PANTRY_UN
  *
  * @returns {{ quantity: number, unit: string, locationId: string, source: 'stock'|'category'|'default' }}
  */
-export function pantryTransferPreset(item, pantry, unitWords, fallbackLocationId) {
+export function pantryTransferPreset(item: ShoppingItem, pantry: { items: any[] }, unitWords: Map<string, string>, fallbackLocationId: number | string | null) {
   const parsed = parseShoppingQuantity(item.quantity, unitWords);
   const key = ingredientMatchKey(item.name);
-  const stock = pantry.items.filter((p) => key && ingredientMatchKey(p.name) === key);
+  const stock = pantry.items.filter((p: any) => key && ingredientMatchKey(p.name) === key);
   if (stock.length) {
-    const same = stock.find((p) => p.unit === parsed.unit) ?? stock[0];
+    const same = stock.find((p: any) => p.unit === parsed.unit) ?? stock[0];
     return {
       quantity: parsed.quantity,
       unit: parsed.unit === 'pcs' ? same.unit : parsed.unit,

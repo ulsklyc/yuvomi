@@ -24,14 +24,14 @@ import { reportError, reloadAfterGone } from './errors.ts';
 import { openSendListDialog } from './dialogs/send.ts';
 import { toggleShoppingItem, deleteItemUndoable } from './item-actions.ts';
 
-export function wireListContentEvents(container) {
+export function wireListContentEvents(container: HTMLElement) {
   // Delegations-Wurzel ist der Modul-Root, nicht #list-content: die Aktionen der
   // Liste (rename-list, import-meals, manage-categories, delete-list) stehen im
   // Überlaufmenü der Chip-Leiste und liegen damit außerhalb des Inhalts.
   // .shopping-page ist der nächste gemeinsame Vorfahre und wird - genau wie
   // #list-content vorher - pro render() genau einmal erzeugt, womit die
   // Einmal-Bindung unten weiter gilt.
-  const root = container.querySelector('.shopping-page');
+  const root = container.querySelector<HTMLElement>('.shopping-page');
   if (!root) return;
 
   // Die Klick-Delegation nur EINMAL anhängen. renderListContent ersetzt lediglich
@@ -50,27 +50,27 @@ export function wireListContentEvents(container) {
     // Eigener, frueher Zweig statt eines weiteren [data-action]-Falls: die
     // uebrigen Aktionen loesen serverseitige Aenderungen aus, dieser hier
     // toggelt nur lokal sichtbares DOM - kein `await`, kein try/catch noetig.
-    const catToggle = e.target.closest('[data-category-toggle]');
+    const catToggle = (e.target as HTMLElement).closest<HTMLElement>('[data-category-toggle]');
     if (catToggle) {
       toggleCategoryCollapse(catToggle);
       return;
     }
     // ---- Abschnitt „Abgehakt" auf-/zuklappen (#1816): ebenso nur lokal, und
     // deshalb auch bei `read` offen.
-    const tickedToggle = e.target.closest('[data-ticked-toggle]');
+    const tickedToggle = (e.target as HTMLElement).closest<HTMLElement>('[data-ticked-toggle]');
     if (tickedToggle) {
       toggleTickedSection(tickedToggle);
       return;
     }
 
-    const target = e.target.closest('[data-action]');
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
     if (!target) {
       // Der Zeilenklick hakt ab - bei `read` gibt es nichts abzuhaken.
       if (readOnly()) return;
       if (shouldIgnoreShoppingRowToggle(e.target)) return;
-      const row = e.target.closest('.shopping-item');
+      const row = (e.target as HTMLElement).closest<HTMLElement>('.shopping-item');
       if (!row) return;
-      const toggle = row.querySelector('[data-action="toggle-item"]');
+      const toggle = row.querySelector<HTMLElement>('[data-action="toggle-item"]');
       if (!toggle) return;
       await toggleShoppingItem(Number(row.dataset.itemId), Number(toggle.dataset.checked), container);
       return;
@@ -112,7 +112,7 @@ export function wireListContentEvents(container) {
     // ---- Sortiermodus am Finger (R23, D13) ----
     if (action === 'sort-mode') {
       shopState.sortingMode = !shopState.sortingMode;
-      container.querySelector('.shopping-page')?.classList.toggle('is-sorting', shopState.sortingMode);
+      container.querySelector<HTMLElement>('.shopping-page')?.classList.toggle('is-sorting', shopState.sortingMode);
       renderTabs(container);
     }
 
@@ -125,7 +125,7 @@ export function wireListContentEvents(container) {
     // (Critique 2026-08-13, P0) - hier als Dialog, weil ein Menue keine
     // zweite Stufe in sich traegt.
     if (action === 'checked-to-pantry') {
-      if (shopHooks.pantryTransferOffered()) await shopHooks.openPantryTransfer(container);
+      if (shopHooks.pantryTransferOffered!()) await shopHooks.openPantryTransfer!(container);
     }
 
     if (action === 'clear-checked') {

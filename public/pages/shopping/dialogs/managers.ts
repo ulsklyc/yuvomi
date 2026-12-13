@@ -11,6 +11,7 @@ import { readOnly } from '../access.ts';
 import { renderListContent } from '../views/list.ts';
 import { updateItemsList } from '../views/placement.ts';
 import { loadCategories, loadStores, loadItems } from '../data.ts';
+import type { ShoppingItem } from '../types.ts';
 
 // Hier stand `wireRenameKeydown`: eine Bindung, die „Enter" auf dem Listen-Titel
 // in einen Klick übersetzte. Sie war nötig, weil der Titel ein `<span
@@ -44,7 +45,7 @@ import { loadCategories, loadStores, loadItems } from '../data.ts';
  * umbenannt und geloescht hier.
  * @param {Element} container Seiten-Container
  */
-export function openStoreManager(container) {
+export function openStoreManager(container: HTMLElement) {
   if (readOnly()) return;
   // Die Arbeit haengt am Ereignis, nicht am Schliessen: `confirmOverModal`
   // raeumt beim Loeschen das Modal darunter gleich mit ab, das
@@ -102,7 +103,7 @@ export function openStoreManager(container) {
   });
 }
 
-export async function openCategoryManager(container, { fromDeepLink = false } = {}) {
+export async function openCategoryManager(container: HTMLElement, { fromDeepLink = false } = {}) {
   // Regel 7: der Aufrufer versteckt den Ausloeser, die Komponente fragt nicht.
   if (readOnly()) return;
   // Kein `await import('/components/modal.js')` mehr: das Modul ist oben schon
@@ -160,7 +161,7 @@ export async function openCategoryManager(container, { fromDeepLink = false } = 
     }
     if (state.activeList) {
       renderListContent(container);
-      shopHooks.wireListContentEvents(container);
+      shopHooks.wireListContentEvents!(container);
     }
     refocusAfterRender();
   };
@@ -176,7 +177,7 @@ export async function openCategoryManager(container, { fromDeepLink = false } = 
         basePath: '/shopping/categories',
         // Die Reihenfolge als Zahlen (#2810), wie Vorrat und Inventar.
         numericKeys: true,
-        labelResolver: (item) => categoryLabel(item.name),
+        labelResolver: (item: ShoppingItem) => categoryLabel(item.name),
         titleKey: 'shopping.manageCategories',
         hintKey: 'settings.shoppingCategoriesHint',
         // Anders als Budget/Tasks/Kontakte loescht der Einkauf auch belegte

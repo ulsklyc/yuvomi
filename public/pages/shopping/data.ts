@@ -12,8 +12,9 @@ import { renderTabs } from './views/tabs.ts';
 import { resetPillMachine } from './bulk.ts';
 import { renderListContent } from './views/list.ts';
 import { resetPlacementHold, updateItemsList } from './views/placement.ts';
+import type { ShoppingItem } from './types.ts';
 
-export function updateListCounter(listId, totalDelta, checkedDelta) {
+export function updateListCounter(listId: number | null | undefined, totalDelta: number, checkedDelta: number) {
   const list = state.lists.find((l) => l.id === listId);
   if (list) {
     list.item_total   = (list.item_total   || 0) + totalDelta;
@@ -31,7 +32,7 @@ export function updateListCounter(listId, totalDelta, checkedDelta) {
  * Liste. Der Zaehler der Herkunft zieht ab, was die Zeile GEZEIGT hat - eine
  * noch offene Abhak-Absicht ist damit abgegolten, wie beim Loeschen.
  */
-export function itemMovedAway(container, moved, fromListId) {
+export function itemMovedAway(container: HTMLElement, moved: ShoppingItem, fromListId: number) {
   const before = state.items.find((i) => i.id === moved.id);
   const shownChecked = before ? Boolean(checkedOf(before)) : Boolean(moved.is_checked);
   // DIE ABSICHT GEHT MIT DEM ARTIKEL. Sie haengt an der Liste, von der er kam
@@ -68,7 +69,7 @@ export function itemMovedAway(container, moved, fromListId) {
  * Die Zaehler der Reiter vom Server nachlesen, still: scheitert es, bleibt der
  * letzte Stand stehen (dieselbe Regel wie `refreshFromFeed`).
  */
-async function refreshListCounters(container) {
+async function refreshListCounters(container: HTMLElement) {
   const previous = state.lists;
   await loadLists();
   if (state.listsError) {
@@ -166,26 +167,26 @@ export async function loadStores({ keepOnError = false } = {}) {
  */
 const FIRST_LIST_VERSION = 1;
 
-export function firstListStorageKey(userId) {
+export function firstListStorageKey(userId: number | null) {
   return `yuvomi:shopping:firstList:v${FIRST_LIST_VERSION}:${userId ?? 'anon'}`;
 }
 
-function rememberedFirstList(userId) {
+function rememberedFirstList(userId: number | null) {
   try {
-    return parseInt(localStorage.getItem(firstListStorageKey(userId)), 10) || null;
+    return parseInt(localStorage.getItem(firstListStorageKey(userId))!, 10) || null;
   } catch {
     return null;
   }
 }
 
-function rememberFirstList(userId, listId) {
+function rememberFirstList(userId: number | null, listId: number) {
   try {
     if (listId) localStorage.setItem(firstListStorageKey(userId), String(listId));
     else localStorage.removeItem(firstListStorageKey(userId));
   } catch { /* Privatmodus: dann eben eine Runde mehr */ }
 }
 
-function prefetchItems(listId) {
+function prefetchItems(listId: number) {
   if (!listId) return null;
   const startedAt = beginLoad();
   const response = api.getWithSource(`/shopping/${listId}/items`);
@@ -194,13 +195,13 @@ function prefetchItems(listId) {
   return { listId, startedAt, response };
 }
 
-function dropItemsPrefetch(prefetched) {
+function dropItemsPrefetch(prefetched: any) {
   if (!prefetched) return;
   const done = () => endLoad(prefetched.startedAt);
   prefetched.response.then(done, done);
 }
 
-export async function loadItems(listId, { prefetched = null } = {}) {
+export async function loadItems(listId: number | null, { prefetched = null }: { prefetched?: ReturnType<typeof prefetchItems> } = {}) {
   const own = prefetched?.listId === listId ? prefetched : null;
   const startedAt = own ? own.startedAt : beginLoad();
   // try/finally um den ganzen Rundlauf: die Ladeordnung schliesst ihn ab, ob
@@ -225,7 +226,7 @@ export async function loadItems(listId, { prefetched = null } = {}) {
     // Die Wache darueber deckt das nicht ab: dieselbe Liste, zwei Rundlaeufe.
     // Nur eine netzfrische Antwort setzt die Marke - bei wackligem Netz scheitert
     // die spaeter begonnene Anfrage oft zuerst und wird aus dem Cache bedient.
-    if (startedAt < (_appliedLoad.get(listId) ?? 0)) return;
+    if (startedAt < (_appliedLoad.get(listId!) ?? 0)) return;
     // EINE GECACHTE ANTWORT ERSETZT KEINEN FRISCHEREN STAND. Sie ist beliebig
     // alt; steht fuer diese Liste schon etwas Netzfrisches, waere sie ein
     // Rueckschritt - offline gehoert der zuletzt bekannte Stand auf den Schirm,
@@ -234,8 +235,8 @@ export async function loadItems(listId, { prefetched = null } = {}) {
     // ... aber nur, wenn `state.items` diese Liste ueberhaupt zeigt. Gehoert der
     // Bestand einer anderen, ist die gecachte Antwort das Beste, was es gibt -
     // und allemal besser als die Artikel der falschen Liste.
-    if (fromCache && _appliedLoad.has(listId) && shopState._itemsListId === listId) return;
-    if (!fromCache) _appliedLoad.set(listId, startedAt);
+    if (fromCache && _appliedLoad.has(listId!) && shopState._itemsListId === listId) return;
+    if (!fromCache) _appliedLoad.set(listId!, startedAt);
 
     // `state.items` traegt NUR den Serverstand - die Absichten liegen daneben und
     // ueberlagern beim Zeichnen. Deshalb wird hier nichts aufgetragen; es faellt
@@ -251,7 +252,7 @@ export async function loadItems(listId, { prefetched = null } = {}) {
     // schwebenden Loeschungen" - und die Quittung des spaeteren DELETE stimmt.
     // Und auch nicht aus einer Antwort, die VOR dem DELETE losging und erst
     // danach eintrifft: sie hat den Server gelesen, als er den Artikel noch hatte.
-    const frisch = (data.data ?? []).filter((i) => {
+    const frisch = (data.data ?? []).filter((i: ShoppingItem) => {
       const entry = pendingRemovals.get(i.id);
       return !entry || !removalHides(entry, startedAt);
     });
@@ -264,7 +265,7 @@ export async function loadItems(listId, { prefetched = null } = {}) {
     }
     state.items = frisch;
     shopState._itemsListId = listId;
-    settleIntents(state.items, listId, { fromCache, startedAt });
+    settleIntents(state.items, listId!, { fromCache, startedAt });
     state.activeList = data.list ?? null;
     // Dem Feed sagen, welchen Stand die Seite jetzt haelt: die Antwort traegt
     // die Laufnummer, zu der ihre Artikel gehoeren. Auch eine gecachte - sie
@@ -278,7 +279,7 @@ export async function loadItems(listId, { prefetched = null } = {}) {
   }
 }
 
-export async function switchList(listId, container) {
+export async function switchList(listId: number, container: HTMLElement) {
   // Die Pille gehoert zur Teilmenge EINER Liste (dieselbe Regel wie beim
   // Seitenwechsel in router.js) - eine laufende Frist der alten Liste darf die
   // neue nicht treffen (#1039).
@@ -294,7 +295,7 @@ export async function switchList(listId, container) {
   renderTabs(container);
   // Lade-Feedback beim Listenwechsel: dimmt den alten Inhalt (CSS), meldet
   // Screenreadern „busy" — bis renderListContent den neuen Inhalt setzt.
-  container.querySelector('#list-content')?.setAttribute('aria-busy', 'true');
+  container.querySelector<HTMLElement>('#list-content')?.setAttribute('aria-busy', 'true');
   try {
     await loadItems(listId);
     state.itemsError = null;
@@ -305,7 +306,7 @@ export async function switchList(listId, container) {
     state.itemsError = err;
   }
   renderListContent(container);
-  shopHooks.wireListContentEvents(container);
+  shopHooks.wireListContentEvents!(container);
 }
 /**
  * Die Daten des Seitenaufbaus: Kategorien, Laeden samt Waehrung und Listen
@@ -320,7 +321,7 @@ export async function loadPageData() {
     // loadCategories() und loadLists() fangen selbst; der äußere catch ist das
     // Netz für alles Unerwartete und bildet es auf denselben Fehlerzustand ab,
     // statt die Ausnahme in den globalen Fehlerbildschirm laufen zu lassen.
-    const listParam = parseInt(new URLSearchParams(window.location.search).get('list'), 10) || null;
+    const listParam = parseInt(new URLSearchParams(window.location.search).get('list')!, 10) || null;
     const prefetched = prefetchItems(listParam ?? state.lists[0]?.id ?? rememberedFirstList(state.currentUserId));
     await Promise.all([loadCategories(), loadStores(), loadLists()]);
     if (!state.listsError) rememberFirstList(state.currentUserId, state.lists[0]?.id);
