@@ -1,0 +1,151 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/rewards/catalog?all=1 200
+# GET /api/v1/rewards/ledger?limit=6 200
+# GET /api/v1/rewards/money 200
+# GET /api/v1/rewards/overview 200
+# GET /api/v1/rewards/redemptions?status=pending&kind=all 200
+<main id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard rewards-page" data-composition="dashboard">
+    <header class="page-toolbar page-toolbar--narrow page-toolbar--tabs-title rewards-toolbar">
+      <h1 class="page-toolbar__title" id="rewards-title">
+        Belohnungen
+      </h1>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Belohnungen" class="has-seg-indicator page-toolbar__bar rewards-tabs u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="rewards-content" aria-selected="false" class="rw-tab sub-tab" data-tab-id="overview" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Punkte
+          </span>
+        </button>
+        <button aria-controls="rewards-content" aria-current="page" aria-selected="true" class="rw-tab sub-tab sub-tab--active" data-seg-active data-tab-id="catalog" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Prämien
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="rewards-content" data-popover-menus="true" id="rewards-content">
+      <div class="rewards-content__inner">
+        <section class="rw-section rw-section--wide">
+          <h2 class="sr-only">
+            Prämien
+          </h2>
+          <div class="rw-reward-grid">
+            <article class="rw-reward-card">
+              <div aria-hidden="true" class="rw-reward-card__icon">
+                ice-cream
+              </div>
+              <div class="rw-reward-card__body">
+                <p class="rw-reward-card__name">
+                  golden.reward.ice-cream
+                </p>
+                <p class="rw-reward-card__desc">
+                  golden reward
+                </p>
+              </div>
+              <div class="rw-reward-card__foot">
+                <span class="rw-cost">
+                  <i aria-hidden="true" class="icon-md" data-lucide="coins">
+                  </i>
+                  30 Punkte
+                </span>
+                <div class="rw-reward-card__actions">
+                  <button aria-label="golden.reward.ice-cream bearbeiten" class="row-action" data-edit="1" type="button">
+                    <i aria-hidden="true" data-lucide="pencil">
+                    </i>
+                  </button>
+                  <button class="btn btn--secondary btn--sm" data-redeem-item="1" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="gift">
+                    </i>
+                    Einlösen
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </div>
+    <button aria-label="Prämie hinzufügen" class="page-fab" data-dock-label="Prämie" id="rewards-fab" style type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Prämie hinzufügen
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <form id="rw-reward-form" novalidate>
+        <div class="modal-grid modal-grid--2">
+          <div class="form-group" style="flex: 0 0 88px;">
+            <label class="label" for="rw-reward-icon">
+              Symbol
+            </label>
+            <input :value class="input rw-emoji-input" id="rw-reward-icon" maxlength="4" placeholder="🎁">
+          </div>
+          <div class="form-group">
+            <label class="label" for="rw-reward-name">
+              Name
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </label>
+            <input :value class="input" id="rw-reward-name" maxlength="120" placeholder="z. B. Kinoabend" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="label" for="rw-reward-cost">
+            Kosten (Punkte)
+            <span aria-hidden="true" class="required-marker">
+              *
+            </span>
+          </label>
+          <input :value class="input" id="rw-reward-cost" inputmode="numeric" min="1" placeholder="100" required step="1" type="number">
+        </div>
+        <div class="form-group">
+          <label class="label" for="rw-reward-quantity">
+            Stückzahl
+          </label>
+          <input :value class="input" id="rw-reward-quantity" inputmode="numeric" min="1" step="1" type="number">
+          <p class="rw-hint">
+            Leer lassen für unbegrenzt. Die Anzahl gilt für den ganzen Haushalt.
+          </p>
+        </div>
+        <div class="form-group">
+          <label class="label" for="rw-reward-desc">
+            Beschreibung
+          </label>
+          <textarea :value class="input" id="rw-reward-desc" maxlength="500" placeholder="Optionale Details" rows="2">
+          </textarea>
+        </div>
+        <div class="form-error" hidden id="rw-reward-error" role="alert">
+        </div>
+      </form>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button class="btn btn--secondary" data-action="close-modal" form="rw-reward-form" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="rw-reward-form" id="rw-reward-submit" type="submit">
+        Hinzufügen
+      </button>
+    </div>
+  </div>
+</dialog>

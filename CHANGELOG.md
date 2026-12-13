@@ -7,11 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- **Tasks can show who created them (#2451).** Administrators turn on Settings > Tasks >
-  "Show creator in task list"; the task list then names the creator next to each title and in
-  the task's details, and a filter narrows the list to one creator. The household's own tasks
-  are unaffected when the setting is off, and a one-person household never shows it.
+### Changed
 - **Recipes: a confirmed pantry link holds for the whole household** (part 4 of #1448). Linking
   "chopped tomatoes" to your tomatoes once now links it in every recipe that names the ingredient
   the same way, and removing the link removes it everywhere; the dialog says so. The link names
@@ -40,7 +36,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
   `pantryProductId` instead.
 
+## [2.100.0] - 2026-12-13
+
+### Added
+- **Tasks can show who created them (#2451).** Administrators turn on Settings > Tasks >
+  "Show creator in task list"; the task list then names the creator next to each title and in
+  the task's details, and a filter narrows the list to one creator. The household's own tasks
+  are unaffected when the setting is off, and a one-person household never shows it.
+  For API clients, task responses gain three optional fields, `created_by_name`,
+  `created_by_color` and `created_by_avatar`.
+
 ### Fixed
+- **The server no longer crashes when a calendar or address book server closes a large
+  response early.** The image runs on Node.js 24.24.0, whose bundled HTTP client fixes a check
+  that stopped the whole process when a server closed the connection while a large response
+  was still being read (GHSA-h5rf-4xrf-76mc). Reported on Home Assistant with a Radicale
+  server: opening Calendar or Tasks crashed Yuvomi (#3244).
+- **Removing a birthday photo no longer loses keyboard focus.** In the birthday editor,
+  "Remove photo" disappears once the photo is gone; focus now moves to the photo picker next to
+  it instead of falling back to the start of the page.
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
   you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
   an answer that the document or folder no longer exists left the dialog open after Cancel, still

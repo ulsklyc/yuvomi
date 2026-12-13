@@ -50,7 +50,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-expect-error express 5 ships no type declarations (TS7016)
 import express from 'express';
-import { splitExpensesSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 
 const dbmod = await import('../server/db.js');
 const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
@@ -776,7 +776,7 @@ test('the own caller: the expense PUT of the page sends every required field of 
   const spec = /** @type {any} */ (buildOpenApiSpec(null, '0.0.0-test'));
   const required = /** @type {string[]} */ (spec.paths['/api/v1/split-expenses/expenses/{id}'].put.requestBody.content['application/json'].schema.required);
   assert.ok(Array.isArray(required) && required.length > 2, JSON.stringify(required));
-  const calls = putCalls(splitExpensesSource(), '/split-expenses/expenses/');
+  const calls = putCalls(pageSource('split-expenses'), '/split-expenses/expenses/');
   assert.equal(calls.length, 1, `the expense PUTs found ${JSON.stringify(calls)}`);
   for (const put of calls) {
     assert.ok(put.keys, `the body of ${put.path} is an object literal`);

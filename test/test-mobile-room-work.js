@@ -20,8 +20,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { stylesheet, elementOf, token, DESKTOP, PHONE } from './css-cascade.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -36,10 +38,39 @@ globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const css = (file) => readFileSync(new URL(`../public/styles/${file}`, import.meta.url), 'utf8');
-const tasksCss = css('tasks.css');
+// Die Aufgabenseite als Kaskade in Ladereihenfolge: die eine Titelregel
+// (typography.css) vor dem Seitenblatt - gemessen wird, was am gezeichneten
+// Element gilt, am Telefon (390px, unter 640) und am Desktop.
+const AUFGABEN = stylesheet('../public/styles/tasks.css', `${css('typography.css')}\n${css('tasks.css')}`);
+const gilt = (/** @type {any} */ el, /** @type {string} */ prop, env = PHONE, opts = {}) => AUFGABEN.value(el, prop, { env, ...opts });
+const LEUTE = [{ id: 1, display_name: 'Ana', avatar_color: '#336699' }, { id: 2, display_name: 'Ben', avatar_color: '#993366' }];
+/** Eine Aufgabenzeile mit allem, was die Metazeile tragen kann (je Aufruf frisch: die Kaskade merkt sich Werte je Element). */
+function zeile() {
+  const vorher = tasks.state.users;
+  tasks.state.users = LEUTE;
+  // Der Loader stellt den Stapel stumm (user-multi-select hat eigene Suiten);
+  // hier zaehlt nur, wo die Zeile ihn hinstellt.
+  /** @type {any} */ (globalThis).__renderAvatarStack = () => '<div class="avatar-stack"></div>';
+  try {
+    return markupOf(tasks.renderTaskCard({
+      id: 3, title: 'Zahnarzt', status: 'open', priority: 'high', visibility: 'all', due_date: '2026-09-01',
+      subtasks: [], assigned_users: LEUTE, tags: ['Arzt'], document_count: 1,
+    }));
+  } finally {
+    tasks.state.users = vorher;
+    delete /** @type {any} */ (globalThis).__renderAvatarStack;
+  }
+}
+/** Das Brett mit je einer Karte in der ersten Spalte, samt Reitern. */
+function brettMitReitern() {
+  const cols = tasks.KANBAN_COLS();
+  const grouped = /** @type {Record<string, any[]>} */ (Object.fromEntries(cols.map((c) => [c.status, []])));
+  grouped.open.push({ id: 1, title: 'Waesche', status: 'open', visibility: 'all', subtasks: [], assigned_users: LEUTE });
+  return `<div>${markupOf(tasks.kanbanPager(cols, grouped))}${markupOf(tasks.kanbanBoard(cols, grouped))}</div>`;
+}
 
 /** Alle Deklarationen eines Selektors, getrennt nach Kontext. */
 function declarations(source, selector, { media = null } = {}) {
@@ -61,13 +92,13 @@ const MOBILE = 'max-width: 639px';
 // --------------------------------------------------------------------------
 
 test('M1: mobil spannt der Aufgabentitel ueber Text- und Personenspalte', () => {
-  const row = declarations(tasksCss, '.task-card__main', { media: MOBILE });
-  assert.equal(row.display, 'grid', 'die Zeile wird mobil ein Raster, damit der Titel ueber den Stapel reicht');
-  assert.equal(declarations(tasksCss, '.task-card__main > .task-card__body', { media: MOBILE }).display, 'contents',
+  assert.equal(gilt(elementOf(zeile(), '.task-card__main'), 'display'), 'grid', 'die Zeile wird mobil ein Raster, damit der Titel ueber den Stapel reicht');
+  assert.notEqual(gilt(elementOf(zeile(), '.task-card__main'), 'display', DESKTOP), 'grid', 'nur mobil');
+  assert.equal(gilt(elementOf(zeile(), '.task-card__main > .task-card__body'), 'display'), 'contents',
     'Titel und Metazeile werden selbst Rasterzellen');
-  assert.equal(declarations(tasksCss, '.task-card__main .task-card__title', { media: MOBILE })['grid-column'], '2 / -1',
+  assert.equal(gilt(elementOf(zeile(), '.task-card__main .task-card__title'), 'grid-column'), '2 / -1',
     'der Titel reicht bis ans Zeilenende - Ziel >= 280 von 358px (gemessen 282)');
-  assert.equal(declarations(tasksCss, '.task-card__main > .avatar-stack', { media: MOBILE })['grid-row'], '2',
+  assert.equal(gilt(elementOf(zeile(), '.task-card__main > .avatar-stack'), 'grid-row'), '2',
     'der Personenstapel steht in der Metazeile, nicht neben dem Titel');
 });
 
@@ -76,19 +107,23 @@ test('M1: mobil spannt der Aufgabentitel ueber Text- und Personenspalte', () => 
 // ist erst NACH dem Erledigen eine Frage. Die Regel gilt jetzt auf jeder
 // Breite; der Weg bleibt Detail-Fuss, Kontextmenue und Long-Press.
 test('M1/P8: auf keiner Breite nimmt die Personenwahl der Zeile Platz, bleibt aber Anker ihres Menues', () => {
-  const doer = declarations(tasksCss, '.task-card__main > .task-doer-btn');
-  assert.equal(doer.position, 'absolute', 'aus dem Fluss - der Titel bekommt ihre 44px');
-  assert.equal(doer.visibility, 'hidden', 'unsichtbar und aus der Tab-Folge; der Tastaturweg ist das Detail');
-  assert.notEqual(doer.display, 'none',
-    'nicht display:none - das Menue richtet sich am Ausloeser aus und ginge sonst an der Fensterecke auf');
+  for (const [name, env] of /** @type {const} */ ([['Telefon', PHONE], ['Desktop', DESKTOP]])) {
+    const doer = elementOf(zeile(), '.task-card__main > .task-doer-btn');
+    assert.equal(gilt(doer, 'position', env), 'absolute', `${name}: aus dem Fluss - der Titel bekommt ihre 44px`);
+    assert.equal(gilt(doer, 'visibility', env), 'hidden', `${name}: unsichtbar und aus der Tab-Folge; der Tastaturweg ist das Detail`);
+    assert.notEqual(gilt(doer, 'display', env), 'none',
+      `${name}: nicht display:none - das Menue richtet sich am Ausloeser aus und ginge sonst an der Fensterecke auf`);
+  }
 });
 
 test('M1: der Statuskreis wird mobil schmaler, trifft aber weiter voll', () => {
-  const btn = declarations(tasksCss, '.task-card__main > .task-status-btn', { media: MOBILE });
-  assert.match(btn.width ?? '', /var\(--space-5\)/, 'die Box schrumpft auf Ring plus Luft');
-  const hit = declarations(tasksCss, '.task-card__main > .task-status-btn::before', { media: MOBILE });
-  assert.match(hit['inset-inline-start'] ?? '', /var\(--target-base\)/,
-    'die Trefflaeche bleibt --target-base und steht zentriert ueber dem Ring');
+  const btn = elementOf(zeile(), '.task-card__main > .task-status-btn');
+  const breite = gilt(btn, 'width') ?? '';
+  assert.ok(breite.startsWith(`calc(${token('--space-5')} `), `die Box schrumpft auf Ring plus Luft: ${breite}`);
+  assert.notEqual(gilt(elementOf(zeile(), '.task-card__main > .task-status-btn'), 'width', DESKTOP), breite, 'nur mobil');
+  const start = gilt(btn, 'inset-inline-start', PHONE, { pseudo: 'before' }) ?? '';
+  assert.ok(start.includes(token('--target-base')),
+    `die Trefflaeche bleibt --target-base und steht zentriert ueber dem Ring: ${start}`);
 });
 
 // Integration R9 (Sonde 4 der Dokument-Guards, mobil): der Titel mass 267x20
@@ -99,37 +134,36 @@ test('M1: der Statuskreis wird mobil schmaler, trifft aber weiter voll', () => {
 // der Text bleibt, wo er ist, die Box reicht bis an die Zeilenkante.
 test('M1: mobil reicht die Trefferflaeche des Titels ins Zeilenpolster, trotz Ellipse', () => {
   // Seit R19 setzt die EINE Titelregel in typography.css die Kappung
-  // (hoechstens zwei Zeilen, `overflow: hidden`), nicht mehr tasks.css - die
-  // Voraussetzung liest deshalb dort. Sie gilt unveraendert: was kappt, klippt
-  // auch ein ::before.
-  const base = declarations(css('typography.css'), '.task-card__title');
-  assert.equal(base.overflow, 'hidden', 'Voraussetzung: die Ellipse beschneidet ein ::before');
-  const title = declarations(tasksCss, '.task-card__main .task-card__title', { media: MOBILE });
-  const pad = title['padding-block-start'];
-  assert.match(pad ?? '', /var\(--list-row-pad/, 'die Box waechst um das Zeilenpolster nach oben');
-  assert.equal(title['margin-block-start'], `calc(-1 * ${pad})`, 'und der Rand nimmt es wieder zurueck - der Text bleibt stehen');
-  assert.equal(title['padding-block-end'], 'var(--space-0h)', 'unten bis an die Metazeile, keinen Pixel weiter');
-  assert.equal(title['margin-block-end'], '0');
+  // (hoechstens zwei Zeilen, `overflow: hidden`) - sie steht deshalb in der
+  // Kaskade vor dem Seitenblatt. Was kappt, klippt auch ein ::before.
+  const title = elementOf(zeile(), '.task-card__main .task-card__title');
+  assert.equal(gilt(title, 'overflow'), 'hidden', 'Voraussetzung: die Ellipse beschneidet ein ::before');
+  const pad = gilt(title, 'padding-block-start') ?? '';
+  assert.equal(pad, AUFGABEN.resolve('var(--list-row-pad, var(--space-3))', title, { env: PHONE }), 'die Box waechst um das Zeilenpolster nach oben');
+  assert.equal(gilt(title, 'margin-block-start'), `calc(-1 * ${pad})`, 'und der Rand nimmt es wieder zurueck - der Text bleibt stehen');
+  assert.equal(gilt(title, 'padding-block-end'), token('--space-0h'), 'unten bis an die Metazeile, keinen Pixel weiter');
+  assert.equal(gilt(title, 'margin-block-end'), '0');
 });
 
 test('M1: die Metazeile endet mit Ellipse statt mit einem Schnitt', () => {
-  const card = tasks.renderTaskCard({
+  const card = markupOf(tasks.renderTaskCard({
     id: 3, title: 'Zahnarzt', status: 'open', priority: 'high', visibility: 'all',
     due_date: '2026-09-01', subtasks: [], assigned_users: [],
-  });
+  }));
   assert.match(card, /<span class="due-date__label">/, 'das Faelligkeitslabel hat einen eigenen Traeger');
-  const label = declarations(tasksCss, '.due-date__label');
-  assert.equal(label['text-overflow'], 'ellipsis');
-  assert.equal(label['white-space'], 'nowrap');
-  const due = declarations(tasksCss, '.task-card__meta > .due-date');
-  assert.equal(due['min-width'], '0', 'ohne min-width 0 schrumpft der Flex-Chip nie und die Zeile klippt');
-  // Summe der Schrumpffaktoren unter 1 verteilt nur diesen Bruchteil des
-  // Ueberlaufs: mit 0.01 nahm die Faelligkeit allein 1 % auf, der Rest schnitt
-  // die Bueroklammer ab (R22-Sichtpruefung, 184px Inhalt in 178px).
-  assert.ok(Number(due['flex-shrink']) >= 1, `die Faelligkeit muss den Ueberlauf allein aufnehmen koennen (flex-shrink ${due['flex-shrink']})`);
-  assert.equal(declarations(tasksCss, '.task-card__meta > .task-card__docs')['flex-shrink'], '0', 'die Bueroklammer schrumpft nie');
-  const tagShrink = Number(declarations(tasksCss, '.task-card__meta > .task-tag').flex?.split(/\s+/)[1]);
-  assert.ok(tagShrink > Number(due['flex-shrink']), 'das Etikett gibt zuerst nach, dann die Faelligkeit');
+  for (const env of [PHONE, DESKTOP]) {
+    const baum = zeile();
+    const label = elementOf(baum, '.due-date__label');
+    assert.equal(gilt(label, 'text-overflow', env), 'ellipsis');
+    assert.equal(gilt(label, 'white-space', env), 'nowrap');
+    const due = elementOf(baum, '.task-card__meta > .due-date:not(.task-card__docs)');
+    assert.equal(gilt(due, 'min-width', env), '0', 'ohne min-width 0 schrumpft der Flex-Chip nie und die Zeile klippt');
+    const dueShrink = Number(gilt(due, 'flex-shrink', env));
+    assert.ok(dueShrink >= 1, `die Faelligkeit muss den Ueberlauf allein aufnehmen koennen (flex-shrink ${dueShrink})`);
+    assert.equal(gilt(elementOf(baum, '.task-card__meta > .task-card__docs'), 'flex-shrink', env), '0', 'die Bueroklammer schrumpft nie');
+    const tagShrink = Number(gilt(elementOf(baum, '.task-card__meta > .task-tag'), 'flex-shrink', env));
+    assert.ok(tagShrink > dueShrink, `das Etikett gibt zuerst nach, dann die Faelligkeit (${tagShrink} > ${dueShrink})`);
+  }
 });
 
 // --------------------------------------------------------------------------
@@ -137,29 +171,27 @@ test('M1: die Metazeile endet mit Ellipse statt mit einem Schnitt', () => {
 // --------------------------------------------------------------------------
 
 test('M2: mobil blaettert das Brett spaltenweise mit Scroll-Snap', () => {
-  const board = declarations(tasksCss, '.kanban-board', { media: MOBILE });
-  assert.equal(board['grid-auto-flow'], 'column', 'die Spalten stehen nebeneinander, nicht untereinander');
-  assert.equal(board['grid-auto-columns'], '100%', 'eine Spalte je Seite');
-  assert.equal(board['scroll-snap-type'], 'x mandatory');
-  assert.equal(board['overflow-x'], 'auto');
-  assert.equal(declarations(tasksCss, '.kanban-col', { media: MOBILE })['scroll-snap-align'], 'start');
-  assert.equal(declarations(tasksCss, '.kanban-pager').display, 'none', 'ab 640px keine Punkte');
-  assert.equal(declarations(tasksCss, '.kanban-pager', { media: MOBILE }).display, 'flex');
+  const board = elementOf(brettMitReitern(), '.kanban-board');
+  assert.equal(gilt(board, 'grid-auto-flow'), 'column', 'die Spalten stehen nebeneinander, nicht untereinander');
+  assert.equal(gilt(board, 'grid-auto-columns'), '100%', 'eine Spalte je Seite');
+  assert.equal(gilt(board, 'scroll-snap-type'), 'x mandatory');
+  assert.equal(gilt(board, 'overflow-x'), 'auto');
+  assert.equal(gilt(elementOf(brettMitReitern(), '.kanban-col'), 'scroll-snap-align'), 'start');
+  assert.equal(gilt(elementOf(brettMitReitern(), '.kanban-pager'), 'display', DESKTOP), 'none', 'ab 640px keine Punkte');
+  assert.equal(gilt(elementOf(brettMitReitern(), '.kanban-pager'), 'display'), 'flex');
 });
 
 test('M2: die Karte ist mobil so flach wie eine Zeile - Avatar und Status in derselben Zeile', () => {
-  assert.equal(declarations(tasksCss, '.kanban-card', { media: MOBILE }).display, 'grid');
-  assert.equal(declarations(tasksCss, '.kanban-card__footer', { media: MOBILE }).display, 'contents',
+  assert.equal(gilt(elementOf(brettMitReitern(), '.kanban-card'), 'display'), 'grid');
+  assert.equal(gilt(elementOf(brettMitReitern(), '.kanban-card__footer'), 'display'), 'contents',
     'die Fusszeile loest sich auf - Avatar und Knopf werden Rasterzellen neben dem Titel');
-  assert.equal(declarations(tasksCss, '.kanban-card__status-btn', { media: MOBILE })['grid-row'], '1 / span 2');
+  assert.equal(gilt(elementOf(brettMitReitern(), '.kanban-card__status-btn'), 'grid-row'), '1 / span 2');
 });
 
-// R24 (G2-Aufgaben-P3-4): aus den Punkten sind Text-Reiter geworden - der
-// Name der Spalte steht SICHTBAR da, mit ihrer Zahl, nicht nur im aria-label.
 test('M2: je Spalte ein Reiter mit sichtbarem Namen und Zahl, der erste ist aktuell', () => {
   const cols = tasks.KANBAN_COLS();
   const grouped = { open: [1, 2, 3], in_progress: [4], done: [], archived: [] };
-  const html = tasks.kanbanPagerHtml(cols, grouped);
+  const html = markupOf(tasks.kanbanPager(cols, grouped));
   const tabs = [...html.matchAll(/<button[^>]*class="kanban-pager__tab"[^>]*data-kanban-page="([\w_]+)"([^>]*)>\s*<span>([^<]*)<\/span><span class="kanban-pager__count">(\d+)<\/span>/g)];
   assert.deepEqual(tabs.map((m) => m[1]), cols.map((c) => c.status), 'ein Reiter je Spalte, in Brettreihenfolge');
   assert.deepEqual(tabs.map((m) => m[3]), cols.map((c) => c.label), 'jeder Reiter nennt seine Spalte sichtbar');
@@ -203,7 +235,7 @@ test('M2: ein Tipp auf einen Reiter blaettert zu dessen Spalte und markiert ihn'
   const vorher = globalThis.window;
   globalThis.window = { ...(vorher ?? {}), matchMedia: () => ({ matches: true }) };
   try {
-    tasks.wireKanbanPager(container);
+    tasks.wireKanbanPager(/** @type {any} */ (container));
     const done = dots[cols.findIndex((c) => c.status === 'done')];
     listeners.click({ target: done });
     assert.deepEqual(scrolled.at(-1), { left: 740, behavior: 'auto' },

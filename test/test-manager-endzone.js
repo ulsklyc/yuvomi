@@ -17,6 +17,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = globalThis.CustomEvent ?? class CustomEvent extends Event {
@@ -40,7 +41,8 @@ await import('../public/components/category-manager.js');
 await import('../public/components/tag-manager.js');
 const CategoryManager = defined.get('yuvomi-category-manager');
 const TagManager = defined.get('yuvomi-tag-manager');
-const { __test: subscriptions } = await import('../public/pages/subscriptions.js');
+// The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: subscriptions } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
 // The quick-links manager renders with lit-html since Phase 3, P2: lit-html needs a real DOM
 // (TreeWalker, <template>) and does not load on test/mini-dom.js. Its cases here moved to the
 // browser (test:quick-links-browser, test:component-harness) - see each former case below.
@@ -309,7 +311,7 @@ test('Tags: Escape im Umbenennen bricht nur die Zeile ab, nicht den Dialog', () 
 test('Abos: Zeile endet [Mehr][Griff], Bearbeiten/Auf/Ab/Loeschen im Menue, Loeschen danger', () => {
   const cats = [{ id: 1, name: 'Streaming', color: '#123456' }, { id: 2, name: 'Software', color: '#654321' }];
   for (const [items, kind] of [[cats, 'categories'], [[{ id: 7, name: 'Karte' }, { id: 8, name: 'Konto' }], 'methods']]) {
-    const rows = rowsOf(subscriptions.metadataRows(items, kind).replace(/<li data-id/g, '<li class="meta" data-id'), 'meta');
+    const rows = rowsOf(markupOf(subscriptions.metadataRows(items, kind)).replace(/<li data-id/g, '<li class="meta" data-id'), 'meta');
     assert.equal(rows.length, 2);
     rows.forEach((row, i) => {
       const zone = endzone(row.split('subscriptions-metadata-row__edit')[0]);
@@ -330,7 +332,7 @@ test('Abos: Zeile endet [Mehr][Griff], Bearbeiten/Auf/Ab/Loeschen im Menue, Loes
 });
 
 test('Abos: eine einzelne Zeile hat weder Griff noch Auf/Ab', () => {
-  const [row] = rowsOf(subscriptions.metadataRows([{ id: 1, name: 'Streaming', color: '#123456' }], 'categories').replace(/<li data-id/g, '<li class="meta" data-id'), 'meta');
+  const [row] = rowsOf(markupOf(subscriptions.metadataRows([{ id: 1, name: 'Streaming', color: '#123456' }], 'categories')).replace(/<li data-id/g, '<li class="meta" data-id'), 'meta');
   assert.deepEqual(endzone(row), ['more']);
   assert.deepEqual(menuItems(row).map((x) => x.action), ['meta-edit', 'meta-delete']);
 });
@@ -420,6 +422,7 @@ test('sortableSet: clear() gibt alle frei, eine nach dem Schliessen fertige Inst
 });
 
 test('Abos: der Verwalten-Dialog gibt seine Sortable-Instanzen beim Schliessen und Neuaufbau frei', async () => {
+  /** @type {any[]} */
   const opened = [];
   globalThis.__openModal = (opts) => { opened.push(opts); };
   globalThis.__apiStub = { get: async () => ({ data: [] }) };
@@ -431,18 +434,56 @@ test('Abos: der Verwalten-Dialog gibt seine Sortable-Instanzen beim Schliessen u
   }
   assert.equal(opened.length, 1, 'der Dialog geht auf');
   for (const opts of opened) assert.equal(typeof opts.onClose, 'function', `${opts.title}: kein onClose, die Instanzen verwaisen`);
-  const { readFileSync } = await import('node:fs');
   // The quick-links manager is held by behaviour since Phase 3, P1 (test:quick-links-browser,
   // "sortable: a rebuilt manager frees the instance of the old list ..."), and since P2 it
-  // does not load here at all (lit-html needs a real DOM); the source reader
-  // stays for the subscriptions page until it moves.
-  for (const [file, name] of [['../public/pages/subscriptions.js', 'metaSortables']]) {
-    const src = readFileSync(new URL(file, import.meta.url), 'utf8');
-    assert.match(src, new RegExp(`onClose: \\(\\) => ${name}\\.clear\\(\\)`), `${file}: onClose gibt frei`);
-    assert.match(src, new RegExp(`${name}\\.clear\\(\\);\\n\\s*(?:for |${name}\\.add)`), `${file}: der Neuaufbau gibt erst frei`);
-    assert.doesNotMatch(src, /\bmakeSortable\(/, `${file}: keine Instanz am Merker vorbei`);
+  // does not load here at all (lit-html needs a real DOM). The subscriptions manager is held
+  // by behaviour since subscriptions PR 3: the loader's sortableSet writes 'add' and 'clear'
+  // in their order (globalThis.__sortableSetLog), makeSortable writes each instance it makes
+  // (globalThis.__sortableCalls).
+  const [{ onClose, onSave }] = opened;
+  /** @type {string[]} */
+  const log = [];
+  /** @type {{ el: { id: string } }[]} */
+  const made = [];
+  const hooks = /** @type {any} */ (globalThis);
+  hooks.__sortableSetLog = log;
+  hooks.__sortableCalls = made;
+  try {
+    onClose();
+    assert.deepEqual(log, ['clear'], 'onClose gibt die Instanzen frei');
+    log.length = 0;
+    // Two drawn rebuilds: each frees the instances of the one before it, before it adds.
+    onSave(metadataPanel());
+    onSave(metadataPanel());
+    assert.deepEqual(log, ['clear', 'add', 'add', 'clear', 'add', 'add'], 'der Neuaufbau gibt erst frei, dann legt er an');
+    await new Promise((resolve) => setTimeout(resolve, 0)); // a lazy instance past the set shows up too
+    assert.equal(made.length, 4, 'jede Instanz geht durch den Merker, keine an ihm vorbei');
+    assert.deepEqual(made.map(({ el }) => el.id),
+      ['subscription-category-list', 'subscription-method-list', 'subscription-category-list', 'subscription-method-list']);
+  } finally {
+    delete hooks.__sortableSetLog;
+    delete hooks.__sortableCalls;
   }
 });
+
+/**
+ * The panel of the subscriptions manager as onSave() wires it: an element for every selector,
+ * and the two lists with two rows each, so both get a sortable instance (fewer than two rows
+ * get none). lit-html does not draw on test/mini-dom.js, so the panel is a stand-in.
+ */
+function metadataPanel() {
+  /** @param {string} [id] @returns {any} */
+  const element = (id = '') => ({
+    id, value: '', hidden: false, dataset: {}, children: [], isConnected: true,
+    addEventListener() {}, removeEventListener() {},
+    querySelector: () => element(), querySelectorAll: () => [], closest: () => element(),
+  });
+  const lists = ['subscription-category-list', 'subscription-method-list'].map((id) => ({ ...element(id), children: [element(), element()] }));
+  return {
+    ...element('panel'),
+    querySelectorAll: (/** @type {string} */ selector) => (selector === '#subscription-category-list, #subscription-method-list' ? lists : []),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Ein Zug, der nicht gespeichert werden kann, nimmt sich zurueck (Codex an #2177)

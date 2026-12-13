@@ -1,4 +1,4 @@
-@layer legacy {
+@layer pages {
 .waste-page {
   --module-accent: var(--module-waste);
   min-height: 100%;
@@ -742,4 +742,4 @@ span.waste-unscheduled__name {
 .waste-page {
   --page-columns-gap: var(--space-3);
 }
-} /* @layer legacy */
+} /* @layer pages */

@@ -156,6 +156,8 @@ main#component-root
       flex-direction: column
       flex-grow: 1
       column-gap: 24px
+      grid-template-columns: 320px minmax(0px, 1fr)
+      grid-template-rows: minmax(0px, 1fr)
       div.health-browse.page-scrollport.split-view__list
         display: flex
         position: relative

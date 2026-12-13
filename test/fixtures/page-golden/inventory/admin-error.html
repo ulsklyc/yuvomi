@@ -1,0 +1,76 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/inventory/categories 200
+# GET /api/v1/inventory/items 500
+# GET /api/v1/inventory/locations 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--list-detail app-page--reading inventory-page" data-composition="reading" style="--inventory-head-block: measured; --inventory-detail-top: measured;">
+    <div class="inventory-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Inventar
+      </h1>
+      <label class="inventory-search page-search page-toolbar__center" for="inventory-search">
+        <span class="page-search__label sr-only">
+          Inventar durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="inventory-search" placeholder="Inventar durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="inventory-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="inventory-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="manage-locations" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="map-pin">
+            </i>
+            <span>
+              Lagerorte verwalten
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Kategorien verwalten
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div aria-label="Filtern" class="inventory-filters u-scroll-fade" data-pending id="inventory-filters" role="group">
+    </div>
+    <div class="split-view">
+      <div class="inventory-list split-view__list" id="inventory-list">
+      </div>
+      <section aria-label="Gegenstandsdetails" class="split-view__detail" id="inventory-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="package">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Gegenstand
+            </h2>
+            <p class="empty-state__description">
+              Angaben, Fristen und Verlauf erscheinen hier.
+            </p>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body hidden>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Gegenstand hinzufügen" class="page-fab" data-dock-label="Gegenstand" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

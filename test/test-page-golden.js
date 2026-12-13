@@ -37,6 +37,11 @@
  * (`{ embedded: true }`); a state may override them, to keep the standalone
  * branch drawn as well.
  *
+ * A page that draws a view of its own from the address it opens at (the rewards
+ * history at /rewards/history) names that address in `path`: the address bar
+ * shows it before `render()` runs, as after a reload or a link. Without `path`
+ * the page opens at the harness address, as every state did before.
+ *
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
  * (STYLE_PROPS in test/page-golden.js) go to
@@ -50,8 +55,8 @@
  * not touched any more, so two pages can get their masters in parallel PRs
  * (test/page-golden-pages.js says how the files are collected).
  *
- * Run: npm run test:page-golden (builds the test layout first). Runs in CI in
- * the browser job next to test:fasting-browser and in test:document-guards.
+ * Run: npm run test:page-golden (builds the test layout first). Runs in CI as
+ * its own job "Page golden master" and in test:document-guards.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -203,6 +208,8 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
       const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js']);
+      const path = ${JSON.stringify(state.path ?? null)};
+      if (path !== null) history.replaceState(history.state, '', path);
       const mod = await import(${JSON.stringify(spec.module)});
       const root = document.getElementById('component-root');
       const controller = new AbortController();
@@ -479,7 +486,7 @@ test('font: a machine with other default fonts draws the same master', { skip: U
 });
 
 test('font: a machine with other default fonts gives the same computed-style master', { skip: UPDATE }, async () => {
-  // The list leaves out what layout decides (width, height, grid tracks); a
+  // The list leaves out what layout decides (width, height, used track sizes); a
   // value that still follows the fonts would differ between macOS and Linux.
   const other = 'Verdana';
   for (const stateName of ['admin', 'admin-mobile']) {

@@ -19,7 +19,7 @@ import {
 } from './dialog-grammar.js';
 import { lateModalCalls } from './late-modal-close.js';
 import { reloadsAfterWrite } from './reload-after-write.js';
-import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, mealsSource, healthSource, splitExpensesSource } from './page-files.js';
+import { pageEntries, pageSourceFiles, pageSource, overviewBuildSource, healthSource } from './page-files.js';
 
 // A page cut into a folder (`public/pages/<module>/`, phase 4 C) still answers to its old
 // name: `read('../public/pages/<module>.js')` returns the whole folder as one text.
@@ -30,7 +30,19 @@ const folderPage = (path) => {
 };
 const read = (path) => {
   const page = folderPage(path);
-  return (page === 'dashboard' ? overviewBuildSource() : page === 'split-expenses' ? splitExpensesSource() : page === 'meals' ? mealsSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+  return (page === 'dashboard' ? overviewBuildSource() : page ? pageSource(page) : readFileSync(new URL(path, import.meta.url), 'utf8')).replace(/\r/g, '');
+};
+/**
+ * One top-level function of a page folder read as a whole: from its signature to the next
+ * top-level function. The parts of a cut page stand in file order, not in the order the old
+ * single file had, so a slice between two named functions can run backwards.
+ * @param {string} src @param {string} signature
+ */
+const topFunction = (src, signature) => {
+  const start = src.indexOf(signature);
+  assert.ok(start > -1, `${signature} not found`);
+  const next = src.slice(start + signature.length).search(/\n(?:export )?(?:async )?function /);
+  return src.slice(start, next < 0 ? undefined : start + signature.length + next);
 };
 /** @param {string} name */
 const pageExists = (name) => existsSync(new URL(`../public/pages/${name}`, import.meta.url)) || folderPage(`../public/pages/${name}`) !== null;
@@ -6009,9 +6021,9 @@ test('die Rückfrage der Pille bricht um, statt zu kappen', () => {
 test('ein Etikett verschwindet, wenn es heisst wie die eigene Prioritaet', () => {
   const src = read('../public/pages/tasks.js');
 
-  const fn = src.match(/function renderTagBadges\([^)]*\)\s*\{[\s\S]*?\n\}/);
+  const fn = src.match(/function renderTagBadges\([^)]*\)(?::\s*\w+)?\s*\{[\s\S]*?\n\}/);
   assert.ok(fn, 'renderTagBadges nicht gefunden');
-  assert.match(fn[0], /priority\s*=\s*null/,
+  assert.match(fn[0], /priority(?::[^=,)]*)?\s*=\s*null/,
     'die Etiketten-Funktion muss die Prioritaet kennen, sonst kann sie sie nicht vergleichen');
   // DER RUMPF, NICHT DIE SIGNATUR. Eine erste Fassung prueft nur, dass die
   // Bestandteile irgendwo im Rumpf vorkommen - und blieb gruen, als die
@@ -6032,7 +6044,7 @@ test('ein Etikett verschwindet, wenn es heisst wie die eigene Prioritaet', () =>
 
   // BEIDE Aufrufstellen, sonst greift der Fix nur in einer Ansicht.
   const aufrufe = [...src.matchAll(/renderTagBadges\(([^)]*)\)/g)]
-    .map((m) => m[1]).filter((args) => !args.includes('limit ='));
+    .map((m) => m[1]).filter((args) => !/\blimit\b[^,]*=/.test(args));
   assert.ok(aufrufe.length >= 2, `erwartet mindestens zwei Aufrufstellen, gefunden ${aufrufe.length}`);
   for (const args of aufrufe) {
     assert.match(args, /task\.priority/,
@@ -7326,8 +7338,8 @@ test('phase 3 Tasks bulk actions appear only in select mode, in the shell pill (
   // R19: die Sammelaktionen gehen ueber den Baustein Liste + Detail - in der
   // Spalte „N ausgewaehlt", im Brett und unter der Schwelle weiter die Pille
   // (setSelectionBulk, test:master-detail).
-  assert.match(tasksPage, /if \(!state\.bulkSelectMode \|\| readOnly\(\)\) \{ setSelectionBulk\(taskMd, null\); return; \}/);
-  assert.match(tasksPage, /setSelectionBulk\(taskMd, \{ label: t\('tasks\.bulkSelectedCount'/);
+  assert.match(tasksPage, /if \(!state\.bulkSelectMode \|\| readOnly\(\)\) \{ setSelectionBulk\((?:taskState\.)?taskMd, null\); return; \}/);
+  assert.match(tasksPage, /setSelectionBulk\((?:taskState\.)?taskMd, \{ label: t\('tasks\.bulkSelectedCount'/);
   assert.doesNotMatch(tasksPage, /bulk-actions-bar/, 'keine eigene Leiste ueber der Liste mehr');
   // Der Schalter steht im Werkzeugmenue und meldet seinen Zustand als Haken
   // (menuitemcheckbox), nicht mehr als aria-pressed eines Kopfknopfs.
@@ -9429,7 +9441,8 @@ test('keine spezifischere Regel ueberschreibt eine zurueckgenommene Zustandsrege
       if (entry.name === 'vendor' || entry.name === 'styles') continue;
       const url = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
       if (entry.isDirectory()) walk(url);
-      else if (entry.name.endsWith('.js')) templateSources.push(readFileSync(url, 'utf8'));
+      // .ts dazu: die Ordnerseiten aus Phase 4 tragen ihre Vorlagen dort.
+      else if (/\.(js|ts)$/.test(entry.name)) templateSources.push(readFileSync(url, 'utf8'));
     }
   };
   walk(new URL('../public/', import.meta.url));
@@ -10185,7 +10198,7 @@ test('budget chart exposes a screen-reader summary (audit 1.7)', () => {
 
 test('Budget places Subscriptions between Budget and Loans with secure rendering', () => {
   const budget = read('../public/pages/budget.js');
-  const subscriptions = read('../public/pages/subscriptions.js');
+  const subscriptions = pageSource('subscriptions');
   // Tab-Reihenfolge liegt in der Definitionsliste (data-tab-id wird daraus
   // generiert): Abonnements müssen zwischen Budget und Darlehen stehen.
   const budgetTab = budget.indexOf("['budget',");
@@ -10194,9 +10207,10 @@ test('Budget places Subscriptions between Budget and Loans with secure rendering
 
   assert.ok(budgetTab >= 0 && subscriptionsTab > budgetTab && loansTab > subscriptionsTab);
   assert.match(budget, /renderSubscriptions/);
-  assert.doesNotMatch(subscriptions, /\.innerHTML\s*=/);
-  assert.match(subscriptions, /replaceChildren\(\)/);
-  assert.match(subscriptions, /insertAdjacentHTML\(/);
+  assert.doesNotMatch(subscriptions, /\.innerHTML\s*=|insertAdjacentHTML\(|\besc\(/);
+  // Since PR 2 the page draws with lit-html: fresh nodes through draw() (utils/lit-draw.ts).
+  assert.match(subscriptions, /import \{ ElementAttributes, draw \} from '\/utils\/lit-draw\.ts';/);
+  assert.match(subscriptions, /\bdraw\(element, markup\);/);
 });
 
 test('search fields keep visible labels after users enter a query', () => {
@@ -10530,10 +10544,11 @@ test('audited profile, birthday, navigation, and budget controls meet mobile tou
     assert.match(menu, new RegExp(`'${attr}'`), `der Mehr-Knopf traegt ${attr}`);
   }
   // Ab der Signatur gelesen: functionBody() saehe nur das Destrukturierungsmuster der Optionen.
-  const row = housekeepingPage.slice(housekeepingPage.indexOf('function visitRowHtml('), housekeepingPage.indexOf('function visitMenuHtml('));
+  const row = housekeepingPage.slice(housekeepingPage.indexOf('function visitRow('), housekeepingPage.indexOf('function visitMenuHtml('));
   assert.match(row, /class="list-row__main list-row__main--interactive" data-open-visit=/, 'der Zeilenkoerper oeffnet den Bericht');
-  assert.match(row, /\$\{visitMenuHtml\(visit, visitDate\)\}/, 'jede Besuchszeile traegt den Mehr-Knopf');
-  assert.ok((housekeepingPage.match(/visitRowHtml\(visit, \{/g) || []).length >= 3,
+  // Seit Phase 4 zeichnet die Zeile mit lit-html; das Menue bleibt ein Baustein-String hinter foreign().
+  assert.match(row, /\$\{foreign\(visitMenuHtml\(visit, visitDate\)\)\}/, 'jede Besuchszeile traegt den Mehr-Knopf');
+  assert.ok((housekeepingPage.match(/visitRow\(visit, \{/g) || []).length >= 3,
     'Uebersicht, Berichte und Protokoll bauen dieselbe Zeile');
 });
 
@@ -10645,7 +10660,7 @@ test('contacts bulk selection is opt-in and hidden by default', () => {
 });
 
 test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche als Slot, Chips im Port', () => {
-  const inventoryPage = read('../public/pages/inventory.js');
+  const inventoryPage = pageSource('inventory');
   const contactsPage = read('../public/pages/contacts.js');
   const contactsCss = read('../public/styles/contacts.css');
 
@@ -11027,7 +11042,10 @@ test('page-inline-pad contract holds across every stylesheet (#577)', () => {
         .flatMap((r) => r.selectors),
     );
     const pageFile = `../public/pages/${mod}.js`;
-    const pageSrc = existsSync(new URL(pageFile, import.meta.url)) ? read(pageFile) : '';
+    // Eine Ordnerseite (Phase 4) liest read() unter ihrem frueheren Dateinamen als ganze Seite.
+    const pageExists = existsSync(new URL(pageFile, import.meta.url))
+      || existsSync(new URL(`../public/pages/${mod}/index.ts`, import.meta.url));
+    const pageSrc = pageExists ? read(pageFile) : '';
     const usesCompositionBody = /app-page|renderAppPage/.test(pageSrc) && compositionBodyOwnsPad;
     assert.ok(carriers.size > 0 || usesCompositionBody,
       `${mod}: kein Träger der Content-Spalte (--page-inline-pad) gefunden (#577)`);
@@ -13022,9 +13040,10 @@ test('kein Nutzer des Category-Managers verschluckt den Fehler seiner Auffrischu
     while ((treffer = re.exec(src)) !== null) {
       // Die umschliessende Funktion: rueckwaerts bis zur naechsten Deklaration
       // auf Spaltenposition 0, vorwaerts bis zu ihrer schliessenden Klammer.
-      const kopf = src.lastIndexOf('\nfunction ', treffer.index);
-      const akopf = src.lastIndexOf('\nasync function ', treffer.index);
-      const von = Math.max(kopf, akopf);
+      // A part of a folder page exports what another part imports (phase 4 C).
+      const at = treffer.index;
+      const von = Math.max(...['\nfunction ', '\nasync function ', '\nexport function ', '\nexport async function ']
+        .map((head) => src.lastIndexOf(head, at)));
       assert.notEqual(von, -1, `${label}: umschliessende Funktion nicht gefunden`);
       const bis = src.indexOf('\n}', treffer.index);
       const fn = src.slice(von, bis);
@@ -13085,8 +13104,10 @@ test('Tag-Chips auf Karten sind Filter-Buttons, keine Beschriftungen', () => {
 
   assert.match(fn, /<button type="button" class="tag task-tag task-tag--filter"/,
     'Ein Tag anzuklicken und danach zu filtern ist die erwartete Geste - als <span> gibt es sie nicht');
-  assert.match(fn, /data-tag-filter="\$\{esc\(tag\)\}"/, 'Der Wert muss escaped am Chip haengen');
-  assert.match(fn, /aria-label="\$\{esc\(t\('tasks\.tagFilterBy'/,
+  // Seit Phase 4 (2c) zeichnet lit-html die Chips: der Wert ist gebunden,
+  // nicht maskiert (LIT-ESC hielte ein esc() darin rot).
+  assert.match(fn, /data-tag-filter="\$\{tag\}"/, 'Der Wert muss gebunden am Chip haengen');
+  assert.match(fn, /aria-label="\$\{t\('tasks\.tagFilterBy'/,
     'Der Button braucht eine Beschriftung, die seine Wirkung nennt');
 
   // Die Zusammenfassung ab dem vierten Tag darf kein Button sein: sie benennt
@@ -13552,7 +13573,9 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
   // Bestätigungstaste ist das, was den Rückweg für den Nutzer erkennbar macht.
   const guardsDestructively = (body) => /confirmModal\s*\(/.test(body) && /danger:\s*true/.test(body);
 
-  for (const file of pageSourceFiles()) {
+  // Folder pages whole (read() joins the parts): the reveal and the function it calls can stand
+  // in two parts of the page.
+  for (const file of flatJsWithFolderPages('../public/pages/', new URL('../public/pages/', import.meta.url))) {
     const source = read(`../public/pages/${file}`);
 
     const actions = [];
@@ -13567,12 +13590,14 @@ test('Eine Wischgeste, die löscht, hat einen Rückgängig-Weg', () => {
     assert.equal(source.includes('swipe-reveal--delete') && actions.length === 0, false,
       `${file} rendert ein Lösch-Reveal, aber keine Wischrichtung verweist darauf.`);
 
+    // A part of a folder page calls a function another part of the same page defines.
+    const page = file.includes('/') ? pageSource(file.split('/')[0]) : source;
     for (const body of actions) {
       seen.push(file);
       const hasWayBack = (text) => /scheduleUndoableDelete/.test(text) || guardsDestructively(text);
       const direct = hasWayBack(body);
       const viaCall = [...body.matchAll(/([A-Za-z_$][\w$]*)\s*\(/g)]
-        .some(([, name]) => hasWayBack(functionBody(source, name) ?? ''));
+        .some(([, name]) => hasWayBack(functionBody(page, name) ?? ''));
 
       assert.ok(direct || viaCall,
         `${file}: der Löschwisch braucht einen Rückweg - scheduleUndoableDelete, wenn die Tat `
@@ -16539,8 +16564,9 @@ test('ein versteckter Datei-Input ohne <label for> ist benannt und ausser Tab-Fo
       seen += 1;
       const id = tag.match(/\bid="([^"]+)"/)?.[1];
       if (id && labelledFor(src, id)) continue;
-      // Ein leerer Name ist keiner: `aria-label=""` zaehlt nicht.
-      const named = /\baria-label(?:ledby)?="[^"]*[^"\s][^"]*"/.test(tag);
+      // Ein leerer Name ist keiner: `aria-label=""` zaehlt nicht. Eine lit-html-Vorlage
+      // bindet den Namen ohne Anfuehrung (`aria-label=${t('...')}`).
+      const named = /\baria-label(?:ledby)?=(?:"[^"]*[^"\s][^"]*"|\$\{[^}]*\S[^}]*\})/.test(tag);
       const untabbable = /\btabindex="-1"/.test(tag);
       if (!named || !untabbable) {
         offenders.push(`${rel}: ${id ?? tag.slice(0, 60)}${named ? '' : ' ohne Namen'}${untabbable ? '' : ' in der Tab-Folge'}`);
@@ -17607,7 +17633,9 @@ test('ein Teilschritt lässt sich korrigieren und entfernen, nicht nur abhaken (
   // korrigieren hieß: abhaken und neu tippen (#748).
   const tasksPage = read('../public/pages/tasks.js');
 
-  const row = /class="subtask-item [\s\S]*?<\/div>`\)\.join\(''\)/.exec(tasksPage);
+  // Seit Phase 4 (2c) ist die Zeile eine lit-Vorlage und endet ohne `.join('')`;
+  // das alte Ende griff danach nur noch zufaellig im Seitenrahmen (index.ts).
+  const row = /class="subtask-item [\s\S]*?<\/div>`\)\s*: nothing;/.exec(tasksPage);
   assert.ok(row, 'die Teilschritt-Zeile ist nicht mehr auffindbar');
   assert.match(row[0], /data-action="toggle-subtask"/, 'die Teilschritt-Zeile bietet "toggle-subtask" nicht an');
   // Seit R23 (D7) stehen Umbenennen und Loeschen im Zeilenmenue (rowMenuHtml),
@@ -17625,7 +17653,7 @@ test('ein Teilschritt lässt sich korrigieren und entfernen, nicht nur abhaken (
 
   // Seit R23 (D6, S11) loescht sie mit Rueckweg statt Rueckfrage: keine
   // Kaskade, also keine Frage - wie die Aufgabe selbst.
-  const del = tasksPage.slice(tasksPage.indexOf('function handleDeleteSubtask('), tasksPage.indexOf('// Kanban-Ansicht'));
+  const del = topFunction(tasksPage, 'function handleDeleteSubtask(');
   assert.doesNotMatch(del, /confirmModal/, 'keine Rueckfrage mehr');
   assert.match(del, /scheduleUndoableDelete\(\{[\s\S]*common\.deletedNamed/, 'Toast "„Titel“ geloescht." mit Rueckgaengig');
   assert.match(del, /\[data-subtask-id=/, 'jede Darstellung der Zeile tritt sofort ab');
@@ -18215,7 +18243,11 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
   //    den Eintraegen von `rowMenuHtml`. Gelesen wird der ganze Aufruf.
   const menuStart = page.indexOf('rowMenuHtml({\n          id: `task-menu-${task.id}`');
   assert.ok(menuStart > -1, 'der Mehr-Knopf der Aufgabenzeile (rowMenuHtml, task-menu-) ist nicht mehr auffindbar');
-  const menu = page.slice(menuStart, page.indexOf('}) : \'\'}', menuStart));
+  // Das Ende des Aufrufs: seit Phase 4 (2c) steht der String-Helfer in
+  // foreign(), und der leere Zweig ist `nothing` (lit-html).
+  const menuEnd = page.indexOf('})) : nothing}', menuStart);
+  assert.ok(menuEnd > menuStart, 'das Ende des Mehr-Knopf-Aufrufs ist nicht mehr auffindbar');
+  const menu = page.slice(menuStart, menuEnd);
   assert.match(menu, /className: 'task-card__inline-action'/,
     'der Mehr-Knopf traegt die Klasse, an der Schritt 1 das Ausblenden sucht - sonst prueft er nichts');
   const actions = new Set(
@@ -18246,11 +18278,7 @@ test('der Mehr-Knopf der Aufgabenzeile steht auf jedem Geraet, und das Detail tr
     + 'der Guard misst sonst die falsche Datei-Haelfte');
   // Das Bearbeiten-Formular gehoert dem Modul und wird der Ansicht gereicht
   // (#918); der Mount-Block ist deshalb Teil desselben Wegs.
-  const mountStart = page.indexOf('function openTaskView(');
-  const mountEnd   = page.indexOf('export async function openTaskById(');
-  assert.ok(mountStart > -1 && mountEnd > mountStart,
-    'der Mount-Block des Bearbeiten-Formulars ist nicht mehr auffindbar');
-  const detailPath = detail.slice(detailStart, detailEnd) + page.slice(mountStart, mountEnd);
+  const detailPath = detail.slice(detailStart, detailEnd) + topFunction(page, 'function openTaskView(');
 
   for (const action of actions) {
     const call = TOUCH_PATH[action];
@@ -19258,7 +19286,8 @@ test('PAGE-020: eine Aussenkante je Modul - kein Reiter schaltet das Mass oder d
   let users = 0;
   for (const name of pagesBehindAppShell()) {
     const src = withoutBlockComments(withoutHtmlComments(read(`../public/pages/${name}`)));
-    if (!/renderPageColumns\(/.test(src)) continue;
+    // pageColumnsFrame(): der lit-html-Zwilling der Entsorgung (waste/shell.ts).
+    if (!/renderPageColumns\(|pageColumnsFrame\(/.test(src)) continue;
     users += 1;
     assert.match(src, /app-page--columns/,
       `PAGE-020 ${name}: nutzt renderPageColumns() ohne app-page--columns an der Wurzel - die Spalten haben keinen Container`);
@@ -19769,8 +19798,8 @@ const ERGEBNIS_DIALOGE = ['promptModal', 'confirmModal', 'selectModal', 'confirm
 function schliessNamen(lines) {
   const namen = new Set(['closeModal', ...SCHLIESS_FASSADEN, ...ERGEBNIS_DIALOGE]);
   const quelle = lines.join('\n');
-  const block = quelle.match(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/);
-  if (block) {
+  // Every import of modal.js: a folder page read as one text (pageSource) imports it once per part.
+  for (const block of quelle.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*'\/components\/modal\.js'/g)) {
     for (const m of block[1].matchAll(/closeModal\s+as\s+([A-Za-z_]\w*)/g)) namen.add(m[1]);
   }
   // DAS `close` EINER DETAILANSICHT-AKTION (#1083). detail-view.js reicht jeder
@@ -21121,7 +21150,7 @@ test('Familie: Mitglied und Einladung oeffnen einen Dialog, der Knopf bleibt Fok
  * 2026-09-26). Jede Glyphe der Karte hat deshalb eine Groesse, die das SVG
  * erreicht, und schrumpft nicht. */
 test('Praemienkarte: jede Glyphe ist bemessen und schrumpft nicht', () => {
-  const src = read('../public/pages/rewards.js');
+  const src = pageSource('rewards');
   const card = src.slice(src.indexOf('function renderRewardCard('), src.indexOf('function renderCatalog('));
   assert.ok(card.length > 100, 'renderRewardCard nicht gefunden');
   const rules = [...eachRule(read('../public/styles/rewards.css'))];
@@ -21208,8 +21237,8 @@ test('R16: der Abhakkreis steht einmal - eine Groesse, eine Tonregel', () => {
 
 test('R16: die Aufgabenzeile der Haushaltshilfe fuehrt keine Zeilenaktion - Loeschen steht im Dialog, mit Rueckweg', () => {
   const page = read('../public/pages/housekeeping.js');
-  const row = functionBody(page, 'taskRowHtml');
-  assert.ok(row, 'taskRowHtml() gefunden');
+  const row = functionBody(page, 'taskRow');
+  assert.ok(row, 'taskRow() gefunden');
   assert.doesNotMatch(row, /row-action|list-row__actions/, 'Stift und Papierkorb stehen nicht mehr in der Zeile');
   assert.equal((row.match(/data-edit-task=/g) || []).length, 1, 'ein Ziel oeffnet den Dialog, nicht zwei');
   assert.match(row, /swipe-reveal--done swipe-reveal--leading[\s\S]*swipe-reveal--delete swipe-reveal--trailing/,
@@ -21224,7 +21253,7 @@ test('R16: die Aufgabenzeile der Haushaltshilfe fuehrt keine Zeilenaktion - Loes
   assert.match(del, /scheduleUndoableDelete\(/, 'in einem Satz zuruecknehmbar - Undo-Toast statt Rueckfrage');
   assert.doesNotMatch(del, /confirmModal/);
   assert.match(del, /pendingTaskDeletes\.add/, 'ein Neuladen im Rueckgaengig-Fenster bringt die Zeile nicht zurueck');
-  assert.match(page, /filter\(\(it\) => !pendingTaskDeletes\.has\(String\(it\.id\)\)\)/);
+  assert.match(page, /filter\(\(it(?:: \w+)?\) => !housekeepingState\.pendingTaskDeletes\.has\(String\(it\.id\)\)\)/);
 });
 
 test('R16: der Abschnittstitel als Weg ist ein Baustein, kein Nachbau je Modul', () => {
@@ -21236,12 +21265,12 @@ test('R16: der Abschnittstitel als Weg ist ein Baustein, kein Nachbau je Modul',
     const nachbau = rulesOf(read(`../public/styles/${file}`)).filter((rule) => selectorsOf(rule).some((sel) => sel.startsWith(cls)));
     assert.deepStrictEqual(nachbau.map((rule) => rule.selector.trim()), [], `${file} traegt keine eigene Fassung mehr`);
   }
-  assert.match(read('../public/pages/rewards.js'), /class="section-title-link rw-section__more"/);
+  assert.match(pageSource('rewards'), /class="section-title-link rw-section__more"/);
   assert.match(read('../public/pages/calendar.js'), /class="section-title-link day-rail__more"/);
 });
 
 test('R16: die Buchungszeile der Belohnungen ist eine `.list-row` im `.row-carrier`', () => {
-  const page = read('../public/pages/rewards.js');
+  const page = pageSource('rewards');
   assert.doesNotMatch(page, /<li class="rw-ledger-row/, 'keine Zeile ohne `.list-row`');
   assert.match(page, /<li class="list-row rw-ledger-row">[\s\S]*?class="list-row__main"[\s\S]*?class="list-row__name rw-ledger-row__reason"/);
   assert.match(page, /<ul class="rw-ledger row-carrier">/);
@@ -21313,14 +21342,14 @@ test('R16/R24 E2: Konten, Darlehen und Abos fuehren EINE Kurzzeile in jeder Brei
   const loans = budget.slice(budget.indexOf('function renderLoansDashboard('), budget.indexOf('function filteredLoans('));
   assert.match(loans, /metricGlanceHtml\(\{[\s\S]*?everywhere: true,/);
   assert.doesNotMatch(loans, /controls:|class="metric-grid/, 'Darlehen ohne Kennzahlturm');
-  const subs = read('../public/pages/subscriptions.js');
+  const subs = pageSource('subscriptions');
   const summary = subs.slice(subs.indexOf('function renderSummary('), subs.indexOf('function showMostExpensive('));
   assert.match(summary, /metricGlanceHtml\(\{[\s\S]*?everywhere: true,/);
   assert.doesNotMatch(summary, /controls:|class="metric-grid|metric-card/, 'Abos ohne Kennzahlturm');
 });
 
 test('R16: im Budget steht jeder Abschnittstitel auf der Buehne, die Zeilen liegen im Traeger', () => {
-  const subs = read('../public/pages/subscriptions.js');
+  const subs = pageSource('subscriptions');
   const split = read('../public/pages/split-expenses.js');
   // Abos: Listenkopf und die drei Diagrammtitel.
   assert.match(subs, /<h2 class="u-section-title" id="subscriptions-list-title"/);
@@ -21387,7 +21416,7 @@ test('R16: die Abschnittstitel der Haushaltshilfe stehen auf der Buehne, ueber d
   // Reiter wiederholt, verbietet test-typography.js. Sie bleibt als `.sr-only`
   // in der Gliederung - vor der Flaeche wie die anderen.
   assert.equal(koepfe.length, 3, 'Letzte Besuche, Zahlungen, Protokoll: Titel VOR der Flaeche');
-  const liste = page.match(/<section class="housekeeping-section">\s*<h2 class="sr-only">\$\{esc\(t\('housekeeping\.staffTitle'\)\)\}<\/h2>\s*<div class="housekeeping-card">/g) ?? [];
+  const liste = page.match(/<section class="housekeeping-section">\s*<h2 class="sr-only">\$\{t\('housekeeping\.staffTitle'\)\}<\/h2>\s*<div class="housekeeping-card">/g) ?? [];
   assert.equal(liste.length, 1, 'die Liste der Haushaltshilfen traegt ihre Ueberschrift unsichtbar, vor der Flaeche');
   for (const kopf of koepfe) {
     assert.ok(kopf.indexOf('u-section-title') < kopf.indexOf('class="housekeeping-card"'));
@@ -21424,7 +21453,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   }
   // Die 13 Felder, deren Text den Stern verloren hat, tragen ihn als Element.
   const mit = (file, re) => assert.match(read(`../public/pages/${file}`), re, `${file}: ${re}`);
-  mit('inventory.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
+  mit('inventory.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   // Mahlzeiten zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   mit('meals.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('pantry.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
@@ -21435,8 +21464,9 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   }
   assert.equal((read('../public/pages/budget.js').match(/t\('budget\.dateLabel'\)\}\$\{REQUIRED_MARK\}/g) ?? []).length, 2);
   mit('budget.js', /<span id="lm-borrower-label">[\s\S]{0,120}<\/span>\$\{REQUIRED_MARK\}<\/label>/);
+  // Die Abos zeichnen mit lit-html (PR 2): der Stern geht als fremdes Markup hinein.
   for (const key of ['nameLabel', 'amountLabel', 'nextPaymentLabel']) {
-    mit('subscriptions.js', new RegExp(`t\\('subscriptions\\.${key}'\\)\\}\\$\\{REQUIRED_MARK\\}`));
+    mit('subscriptions.js', new RegExp(`t\\('subscriptions\\.${key}'\\)\\}\\$\\{foreign\\(REQUIRED_MARK\\)\\}`));
   }
   // Seit R24 ist die Waehrung die Wahl im Suffix des Betrags (amountFieldHtml)
   // - eine Wahl ohne leere Option, also ohne eigenen Stern.
@@ -21522,7 +21552,7 @@ test('R16: das Textfeld der Notiz ist die Flaeche des Editors, nicht eine Zeile 
 // daneben nicht mehr. Schmal steht er deshalb unter dem Betrag, zu dem er
 // gehoert ("12,99 EUR / Monatlich"), und weicht aus der Metazeile.
 test('R16: in der schmalen Abo-Liste steht der Turnus unter dem Betrag, nicht in der Metazeile', () => {
-  const page = read('../public/pages/subscriptions.js');
+  const page = pageSource('subscriptions');
   assert.match(page, /<span class="subscription-card__meta-cycle">\$\{cycleLabel\(subscription\)\}<\/span>/);
   assert.match(page, /<span class="subscription-card__cost-cycle">\$\{cycleLabel\(subscription\)\}<\/span>/);
 
@@ -21725,10 +21755,16 @@ test('R17 E6: die Zwei-Felder-Zeile steht einmal in layout.css, kein Modulblatt 
 // die uebrigen Dateien stehen als Arbeitsvorrat in ALIAS_PENDING, und die
 // Liste darf nur schrumpfen.
 const ALIAS_PENDING = new Set([
-  '../public/pages/tasks.js', '../public/pages/documents/dialogs/document-fields.ts',
+  '../public/pages/tasks/dialogs/reminder.ts', '../public/pages/tasks/dialogs/rotation.ts',
+  '../public/pages/tasks/dialogs/sync-target.ts', '../public/pages/tasks/dialogs/tags.ts',
+  '../public/pages/tasks/dialogs/task-form.ts', '../public/pages/documents/dialogs/document-fields.ts',
   '../public/pages/documents/dialogs/document.ts', '../public/pages/documents/dialogs/folder-upload.ts',
   '../public/pages/documents/dialogs/folder.ts',
-  '../public/pages/rewards.js', '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
+  '../public/pages/rewards/dialogs/bonus.ts', '../public/pages/rewards/dialogs/redeem.ts',
+  '../public/pages/rewards/dialogs/reward.ts', '../public/pages/rewards/money/account.ts',
+  '../public/pages/rewards/money/book.ts', '../public/pages/rewards/money/format.ts',
+  '../public/pages/rewards/money/plan.ts', '../public/pages/rewards/money/request.ts',
+  '../public/pages/calendar/event-form.ts', '../public/pages/setup.js',
   '../public/pages/join.js', '../public/pages/login.js', '../public/pages/reset-password.js',
   '../public/pages/forgot-password.js', '../public/components/user-multi-select.js',
   '../public/components/tag-manager.js',
@@ -23136,7 +23172,7 @@ test('R20: sichtbare Etiketten stehen im Namen, und es gibt genau einen Hauptber
   assert.match(sync, /avatar\.dataset\.initials = initials\(displayName\)/, 'Initialen des Kontoknopfs als Zeichnung');
   assert.doesNotMatch(sync, /avatar\.textContent = initials/, 'kein Textknoten „LI" im Etikett');
   assert.match(read('../public/styles/layout.css'), /\.nav-sidebar__avatar\[data-initials\]::before \{\s*content: attr\(data-initials\);/);
-  const rewards = read('../public/pages/rewards.js');
+  const rewards = pageSource('rewards');
   assert.match(rewards, /class="rw-avatar rw-avatar--initials" aria-hidden="true" data-initials=/);
   assert.match(read('../public/styles/rewards.css'), /\.rw-avatar--initials::before \{ content: attr\(data-initials\); \}/);
 
@@ -23302,7 +23338,7 @@ test('Zugangsdaten fremder Dienste bekommen kein Anmelde-Autofill', () => {
  * ein unveraendertes sofort.
  */
 test('Esc in Combobox und Logo-Picker des Abo-Formulars schliesst nur das Widget', () => {
-  const lines = read('../public/pages/subscriptions.js').split('\n');
+  const lines = pageSource('subscriptions').split('\n');
   const offenders = [];
   lines.forEach((line, i) => {
     if (!/event\.key === 'Escape'/.test(line)) return;
@@ -23407,7 +23443,7 @@ test('Dashboard: der Kachelname steht im Markup nur als Bindung einer lit-Vorlag
  * wenn er im Picker stand - auf jedem Weg (Esc, X, Auswahl, Zurueck-Geste).
  */
 test('der Logo-Picker gibt den Fokus beim Schliessen an seinen Oeffner zurueck', () => {
-  const src = read('../public/pages/subscriptions.js');
+  const src = pageSource('subscriptions');
   const start = src.indexOf('function openLogoPickerModal(');
   assert.ok(start > 0, 'openLogoPickerModal gefunden');
   const body = src.slice(start, src.indexOf('\n}\n', start));
@@ -23528,7 +23564,7 @@ test('a starred label marks a required field, and a required field in a mixed fo
     'public/settings/pages/personal-account.js #two-factor-confirm-code', // nur der Code
     'public/settings/pages/admin-displays.js #display-name', // das Koppelformular hat nur den Namen
     'public/pages/pair-display.js #pair-code', // /pair fragt nur den Code (R24: der Stern dort war der einzige auf einer Zugangsseite)
-    'public/pages/waste.js #wmm-date', // Abholung verschieben: nur das neue Datum
+    'public/pages/waste/occurrence-actions.ts #wmm-date', // Abholung verschieben: nur das neue Datum
   ]);
   const files = walkJsFiles('../public/').filter((f) => !f.includes('/vendor/') && !AUTH.test(f));
   // Das Objekt-Literal um eine Stelle: `{ label, labelFor, labelExtra, control }`
@@ -23807,9 +23843,12 @@ test('R22 D4: zeilenweise erst ab Zeile 20, Platzhalter = Content-Box der Zeile'
  */
 test('R22-F F2.1: Aufgaben und Einkauf bauen ihre Zeilen ueber row-fill, Platzhalter = Content-Box', () => {
   const tasks = read('../public/pages/tasks.js');
-  const list = tasks.slice(tasks.indexOf('function renderTaskList('), tasks.indexOf('function activeFilterCount('));
+  const list = topFunction(tasks, 'function renderTaskList(');
   assert.match(list, /const fill = beginRowFill\(listEl, \{ group: '\.task-group' \}\);/, 'Aufgaben: der Aufbau der Liste beginnt keine Fuellung');
-  assert.match(list, /renderTaskGroups\(filteredTasks\(\), state\.groupMode, fill\.rows\)/, 'Aufgaben: die Zeilen kommen nicht ueber fill.rows');
+  // Seit Phase 4 (2c) reicht filledRows() die Zeilen als lit-Vorlagen weiter
+  // und nur den ersten Aufbau (fill.lazy) ueber fill.rows.
+  assert.match(list, /renderTaskGroups\(filteredTasks\(\), state\.groupMode, filledRows\(fill, listEl\.ownerDocument\)\)/, 'Aufgaben: die Zeilen kommen nicht ueber fill.rows');
+  assert.match(tasks, /fill\.lazy\s*\?\s*html`\$\{foreign\(fill\.rows\(items, /, 'Aufgaben: der erste Aufbau setzt die Platzhalter von fill.rows');
   assert.match(list, /fill\.start\(\{ onRows: \(rows\) => \{ drawRowIcons\(rows\); wireSwipeGestures\(container\); \} \}\)/,
     'Aufgaben: nachgekommene Zeilen brauchen Zeichen und Wischgeste');
   assert.match(tasks, /if \(initial\) flushRowFill\(container\.querySelector\('#task-list'\)\);/, 'Aufgaben: ein Deep-Link findet seine Zeile nicht');

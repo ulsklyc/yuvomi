@@ -255,7 +255,6 @@ img, svg, video {
 
   /* Auswahl, die nur an der Tonung hing. */
   :root .search-result[aria-selected="true"],
-  :root .tasks-page .task-card--selected > .task-card__main,
   :root .contact-item--selected,
   :root .budget-bar-row.is-category-selected {
     background-color: var(--color-accent-subtle);
@@ -449,7 +448,7 @@ h1, h2, h3, h4, h5, h6 {
 } /* @layer legacy */
 
 /* DIE RUECKFAELLE DER SEITENBLAETTER IN `@layer pages` (Phase 4, Dokumente PR 2b,
- * Geteilte Ausgaben PR 2).
+ * Geteilte Ausgaben PR 2, Aufgaben PR 2b).
  * Ein Rueckfall schlaegt seine Quelle ueber die Spezifitaet (`:root` davor) - das
  * geht nur in derselben Schicht: steht das Seitenblatt in `pages`, gewaenne seine
  * Regel gegen jeden Rueckfall aus `legacy`, und `color-mix()` mit `var()` fiele
@@ -474,6 +473,10 @@ h1, h2, h3, h4, h5, h6 {
 
   :root .document-viewer__pdf-indicator {
     background: var(--color-surface-2);
+  }
+
+  :root .tasks-page .task-card--selected > .task-card__main {
+    background-color: var(--color-accent-subtle);
   }
 
   :root .document-row.is-selected {
