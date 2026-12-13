@@ -399,8 +399,10 @@
                       golden.item.list-1
                     </div>
                     <div class="list-row__meta">
-                      <span class="shopping-item__quantity">
-                        1
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          1
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -452,6 +454,47 @@
             <div class="row-carrier" hidden id="shopping-ticked-rows">
             </div>
           </div>
+        </div>
+        <div class="shopping-price-summary" hidden id="shopping-price-summary">
+          <span class="shopping-price-summary__item">
+            <span class="shopping-price-summary__label">
+              Noch zu kaufen
+            </span>
+            <span class="shopping-price-summary__value" data-summary="pending">
+              <span aria-hidden="true" class="shopping-price-summary__shown">
+              </span>
+              <span class="sr-only">
+              </span>
+            </span>
+          </span>
+          <span aria-hidden="true" class="shopping-price-summary__dot">
+            ·
+          </span>
+          <span class="shopping-price-summary__item">
+            <span class="shopping-price-summary__label">
+              Im Einkaufswagen
+            </span>
+            <span class="shopping-price-summary__value" data-summary="purchased">
+              <span aria-hidden="true" class="shopping-price-summary__shown">
+              </span>
+              <span class="sr-only">
+              </span>
+            </span>
+          </span>
+          <span aria-hidden="true" class="shopping-price-summary__dot">
+            ·
+          </span>
+          <span class="shopping-price-summary__item">
+            <span class="shopping-price-summary__label">
+              Summe
+            </span>
+            <span class="shopping-price-summary__value" data-summary="total">
+              <span aria-hidden="true" class="shopping-price-summary__shown">
+              </span>
+              <span class="sr-only">
+              </span>
+            </span>
+          </span>
         </div>
       </div>
       <div aria-live="polite" class="sr-only" id="items-reorder-announce" role="status">
