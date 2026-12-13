@@ -322,6 +322,7 @@ function diffSchritt({ diff = '', diffFehler = '', dateien = [], geaendert = dat
       "api -H Accept: application/vnd.github.raw repos/o/r/contents/"*)
         # Ein gh, das stdin liest, darf der Schleife ihre Dateiliste nicht nehmen.
         cat > /dev/null
+        echo x >> "$RUNNER_TEMP/inhalt-abrufe"
         local rest="\${4#repos/o/r/contents/}"
         local datei="$RUNNER_TEMP/inhalt/\${rest##*?ref=}/\${rest%%\\?ref=*}"
         if [ -f "$datei" ]; then cat "$datei"; else echo "HTTP 404" >&2; return 1; fi ;;
@@ -338,7 +339,7 @@ function diffSchritt({ diff = '', diffFehler = '', dateien = [], geaendert = dat
     ok = false;
   }
   const lies = (/** @type {string} */ name) => { try { return readFileSync(join(dir, name), 'utf8'); } catch { return ''; } };
-  return { ok, patch: lies('diff.patch'), teil: lies('teil.txt'), out: lies('out') };
+  return { ok, patch: lies('diff.patch'), teil: lies('teil.txt'), out: lies('out'), abrufe: lies('inhalt-abrufe').split('\n').filter(Boolean).length };
 }
 
 const PATCH_SRC = '@@ -1 +1 @@\n-a\n+b';
@@ -399,6 +400,14 @@ test('ein Diff ueber 20000 Zeilen wird aus der Dateiliste gebaut, ohne test/fixt
   assert.doesNotMatch(ohnePatch.patch, /logo\.png|weg\.js/);
   assert.match(ohnePatch.teil, /2 Datei\(en\) ohne Patch der API aus den Dateiinhalten verglichen/);
   assert.match(ohnePatch.teil, /ohne Patch, nicht im Diff: public\/logo\.png, server\/weg\.js/);
+
+  // Die Grenze zaehlt Versuche, nicht Erfolge: 60 Dateien, deren Inhalt die
+  // API nicht liefert, kosten hoechstens 50 Abrufe und stehen alle in der Liste.
+  const viele = Array.from({ length: 60 }, (_, i) => ({ filename: `public/b${i}.png`, status: 'modified' }));
+  const gekappteAbrufe = diffSchritt({ diffFehler: ZU_GROSS, dateien: viele });
+  assert.equal(gekappteAbrufe.ok, true);
+  assert.ok(gekappteAbrufe.abrufe <= 50, `${gekappteAbrufe.abrufe} Inhaltsabrufe fuer 60 Dateien ohne Inhalt`);
+  assert.match(gekappteAbrufe.teil, /public\/b0\.png, .*public\/b59\.png/);
 
   // Die Dateiliste der API endet bei 3000 Dateien: was fehlt, wird genannt.
   const gekappt = diffSchritt({ diffFehler: ZU_GROSS, dateien: [{ filename: 'a.js', patch: PATCH_SRC }], geaendert: 3500 });

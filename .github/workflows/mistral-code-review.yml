@@ -75,7 +75,7 @@ jobs:
               "$RUNNER_TEMP/dateien.jsonl" > "$RUNNER_TEMP/diff.patch"
             # OHNE PATCH: Bei grossen PRs laesst die API den Patch gerade bei
             # den Code-Dateien weg (gemessen an #3102: page-golden.js,
-            # test-page-golden.js, golden-server.js). Bis zu 50 davon entstehen
+            # test-page-golden.js, golden-server.js). Bis zu 50 Versuche davon entstehen
             # aus den Dateiinhalten (Merge-Basis gegen Head, Contents-API, kein
             # Checkout); Binaerdateien und der Rest bleiben genannt.
             jq -rs '.[] | select((.filename | startswith("test/fixtures/") | not) and (.patch == null))
@@ -83,6 +83,7 @@ jobs:
               "$RUNNER_TEMP/dateien.jsonl" > "$RUNNER_TEMP/ohne-patch.tsv"
             : > "$RUNNER_TEMP/ohne-patch.txt"
             nachgezogen=0
+            versucht=0
             if [ -s "$RUNNER_TEMP/ohne-patch.tsv" ]; then
               kopf_sha=$(jq -r '.headRefOid' "$RUNNER_TEMP/pr.json")
               basis_sha=$(gh api "repos/$REPO/compare/$(jq -r '.baseRefOid' "$RUNNER_TEMP/pr.json")...$kopf_sha" --jq '.merge_base_commit.sha')
@@ -92,7 +93,10 @@ jobs:
                   "repos/$REPO/contents/$(jq -rn --arg p "$1" '$p | split("/") | map(@uri) | join("/")')?ref=$2" < /dev/null
               }
               while IFS=$'\t' read -r status alt neu; do
-                if [ "$nachgezogen" -ge 50 ]; then echo "$neu" >> "$RUNNER_TEMP/ohne-patch.txt"; continue; fi
+                # Die Grenze zaehlt Versuche: auch Binaerdateien und Inhalte,
+                # die die API nicht liefert, kosten Abrufe und Job-Zeit.
+                if [ "$versucht" -ge 50 ]; then echo "$neu" >> "$RUNNER_TEMP/ohne-patch.txt"; continue; fi
+                versucht=$((versucht + 1))
                 : > "$RUNNER_TEMP/vorher" ; : > "$RUNNER_TEMP/nachher"
                 if { [ "$status" = added ] || inhalt "$alt" "$basis_sha" > "$RUNNER_TEMP/vorher"; } \
                   && { [ "$status" = removed ] || inhalt "$neu" "$kopf_sha" > "$RUNNER_TEMP/nachher"; }; then
