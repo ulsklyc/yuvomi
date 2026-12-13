@@ -17,8 +17,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
-const { reminderToSave } = await import('../public/pages/birthdays.js');
+const { reminderToSave } = await import('../public/pages/birthdays/index.ts');
 
 const custom = (amount) => ({
   reminder_offset: 'custom', reminder_custom_amount: amount, reminder_custom_unit: 'days',
@@ -47,7 +48,7 @@ test('Vorgabe gewaehlt: eine gueltige verborgene Anzahl bleibt, wie sie ist', ()
 });
 
 test('der Speichern-Weg des Editors fragt reminderToSave() und meldet ueber t()', () => {
-  const source = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
+  const source = pageSource('birthdays');
   const save = source.slice(source.indexOf("panel.querySelector('#bd-save').addEventListener"));
   assert.match(save, /reminderToSave\(readReminder\(\)\)/, 'der Editor liest die Erinnerung ueber den Pruefer');
   assert.match(save, /t\('birthdays\.reminderAmountInvalid'/, 'der Hinweis kommt aus t(), nicht vom Server');

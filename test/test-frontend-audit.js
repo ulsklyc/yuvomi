@@ -9429,7 +9429,8 @@ test('keine spezifischere Regel ueberschreibt eine zurueckgenommene Zustandsrege
       if (entry.name === 'vendor' || entry.name === 'styles') continue;
       const url = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
       if (entry.isDirectory()) walk(url);
-      else if (entry.name.endsWith('.js')) templateSources.push(readFileSync(url, 'utf8'));
+      // .ts dazu: die Ordnerseiten aus Phase 4 tragen ihre Vorlagen dort.
+      else if (/\.(js|ts)$/.test(entry.name)) templateSources.push(readFileSync(url, 'utf8'));
     }
   };
   walk(new URL('../public/', import.meta.url));
@@ -11029,7 +11030,10 @@ test('page-inline-pad contract holds across every stylesheet (#577)', () => {
         .flatMap((r) => r.selectors),
     );
     const pageFile = `../public/pages/${mod}.js`;
-    const pageSrc = existsSync(new URL(pageFile, import.meta.url)) ? read(pageFile) : '';
+    // Eine Ordnerseite (Phase 4) liest read() unter ihrem frueheren Dateinamen als ganze Seite.
+    const pageExists = existsSync(new URL(pageFile, import.meta.url))
+      || existsSync(new URL(`../public/pages/${mod}/index.ts`, import.meta.url));
+    const pageSrc = pageExists ? read(pageFile) : '';
     const usesCompositionBody = /app-page|renderAppPage/.test(pageSrc) && compositionBodyOwnsPad;
     assert.ok(carriers.size > 0 || usesCompositionBody,
       `${mod}: kein Träger der Content-Spalte (--page-inline-pad) gefunden (#577)`);

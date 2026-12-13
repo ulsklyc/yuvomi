@@ -90,7 +90,7 @@ const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
 const { __test: notes } = await import('../public/pages/notes.js');
 const { __test: contacts } = await import('../public/pages/contacts.js');
-const { __test: birthdays } = await import('../public/pages/birthdays.js');
+const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 // #1265 P2: Gesundheit (acht Tabs).
 const { __test: health } = await import('../public/pages/health/index.ts');
 const { prnListMarkup } = await import('../public/pages/health/views/meds-doses.ts');
@@ -1986,7 +1986,9 @@ test('Leere Pinnwand mit `notes: read`: kein Anlegen-CTA, der den FAB klickt', (
 function modalOptionen(fn) {
   const vorher = globalThis.__openModal;
   let letzte = null;
-  globalThis.__openModal = (opts) => { letzte = opts; };
+  // Ein Dialog, der mit `mount` zeichnet (lit-html), liefert sein Markup als
+  // `content` mit - so lesen die Faelle beide Bauarten gleich.
+  globalThis.__openModal = (opts) => { letzte = typeof opts?.mount === 'function' ? { ...opts, content: mountedMarkup(opts) } : opts; };
   try { fn(); } finally {
     if (vorher === undefined) delete globalThis.__openModal;
     else globalThis.__openModal = vorher;
@@ -2082,8 +2084,7 @@ test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblat
   // Die Seite ruft es nach dem Einhaengen, als eigene Anweisung, und laesst
   // den Baustein unter der Schwelle NICHT selbst einloesen (sonst ginge das
   // Blatt zweimal auf und der Parameter bliebe stehen).
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
+  const src = pageSource('birthdays');
   const mount = src.slice(src.indexOf('function mountBirthdaysDetail(signal) {'));
   const body = mount.slice(0, mount.indexOf('\n}\n'));
   const mounted = body.indexOf('_md = mountMasterDetail({');
@@ -2292,6 +2293,16 @@ test('Leere Kontaktliste mit `contacts: read`: kein Anlegen-CTA, Filter-Reset bl
 });
 
 /** Faengt die Optionen ab, mit denen eine Seite `openDetailView` ruft. */
+/** Wer den Geburtstagskopf zeichnet (draw, lit-html), braucht dessen Dokument statt des Suiten-`document`. */
+function mitLitDokument(fn) {
+  const eigenes = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try { return fn(); } finally {
+    if (eigenes) Object.defineProperty(globalThis, 'document', eigenes);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
+}
+
 function detailOptionen(fn) {
   const vorher = globalThis.__openDetailView;
   let letzte = null;
@@ -2466,7 +2477,7 @@ test('Geburtstage fragen `calendar`, nicht `birthdays` - sonst faellt die Frage 
 
 test('Geburtstagszeile mit Schreibrecht: zwei Knoepfe und zwei Wischflaechen', () => {
   withAccess({ calendar: 'write' }, () => {
-    const html = birthdays.birthdayItemHtml(geburtstag());
+    const html = markupOf(birthdays.birthdayItemHtml(geburtstag()));
     assert.match(html, /data-action="edit"/);
     assert.match(html, /data-action="delete"/);
     assert.match(html, /swipe-reveal--edit/);
@@ -2477,7 +2488,7 @@ test('Geburtstagszeile mit Schreibrecht: zwei Knoepfe und zwei Wischflaechen', (
 
 test('Geburtstagszeile mit `calendar: read`: beide Handlungen weg, die Auskunft bleibt', () => {
   withAccess({ calendar: 'read' }, () => {
-    const html = birthdays.birthdayItemHtml(geburtstag());
+    const html = markupOf(birthdays.birthdayItemHtml(geburtstag()));
     assert.doesNotMatch(html, /data-action="edit"/);
     assert.doesNotMatch(html, /data-action="delete"/);
     assert.doesNotMatch(html, /swipe-reveal/,
@@ -2607,10 +2618,10 @@ test('Leere Geburtstagsliste mit `calendar: read`: kein Anlegen-CTA', () => {
   birthdays.state.query = '';
   try {
     withAccess({ calendar: 'write' }, () => {
-      assert.match(birthdays.emptyStateHtml(), /id="birthdays-empty-cta"/);
+      assert.match(markupOf(birthdays.emptyStateHtml()), /id="birthdays-empty-cta"/);
     });
     withAccess({ calendar: 'read' }, () => {
-      const html = birthdays.emptyStateHtml();
+      const html = markupOf(birthdays.emptyStateHtml());
       assert.doesNotMatch(html, /birthdays-empty-cta/);
       assert.match(html, /birthdays\.emptyTitle/);
     });
@@ -2642,23 +2653,24 @@ function mitGeburtstagen(liste, fn) {
 
 test('Geburtstagszeile: die Textspalte ist fuer Lesende UND Schreibende der Weg zum Eintrag (H8)', () => {
   withAccess({ calendar: 'write' }, () => {
-    const html = birthdays.birthdayItemHtml(geburtstag());
+    const html = markupOf(birthdays.birthdayItemHtml(geburtstag()));
     // Bis R8 blieb die Spalte mit Schreibrecht ein `div`: ein Tipp auf die
     // Zeile tat nichts, waehrend der Wisch-Chevron Navigation versprach.
     // `data-md-focus` (R10): im Split landet der Pfeiltasten-Fokus auf diesem
     // Knopf - weitere Attribute aendern nichts an der Regel.
-    assert.match(html, /<button type="button" class="list-row__main list-row__main--interactive" data-open="9"[^>]*>/,
+    // Reihenfolgefrei: lit-html setzt gebundene Attribute (data-open) hinter die festen.
+    assert.match(html, /<button (?=[^>]*\btype="button")(?=[^>]*\bclass="list-row__main list-row__main--interactive")(?=[^>]*\bdata-open="9")[^>]*>/,
       'mit Schreibrecht ist die Hauptspalte ein Knopf, der den Editor oeffnet');
     assert.doesNotMatch(html, /<div class="list-row__main">/);
     assert.doesNotMatch(html, /swipe-row--static/, 'Schreibende behalten die Geste und ihren Chevron');
   });
   withAccess({ calendar: 'read' }, () => {
-    assert.match(birthdays.birthdayItemHtml(geburtstag()), /class="swipe-row swipe-row--static"/,
+    assert.match(markupOf(birthdays.birthdayItemHtml(geburtstag())), /class="swipe-row swipe-row--static"/,
       'Nur-Lesende sehen keinen Chevron, der eine Geste verspricht');
   });
   withAccess({ calendar: 'read' }, () => {
-    const html = birthdays.birthdayItemHtml(geburtstag());
-    const knopf = /<button type="button" class="list-row__main list-row__main--interactive" data-open="9"[^>]*>([\s\S]*?)<\/button>/.exec(html);
+    const html = markupOf(birthdays.birthdayItemHtml(geburtstag()));
+    const knopf = /<button (?=[^>]*\btype="button")(?=[^>]*\bclass="list-row__main list-row__main--interactive")(?=[^>]*\bdata-open="9")[^>]*>([\s\S]*?)<\/button>/.exec(html);
     assert.ok(knopf, 'ohne diesen Knopf oeffnet bei `read` gar nichts - und die Notiz ist auf dem Telefon ausgeblendet');
     assert.match(knopf[1], /Oma Erna/, 'der Knopf traegt die Zeile selbst, nicht eine leere Flaeche');
     assert.doesNotMatch(knopf[1], /<div/, 'in einem `button` steht nur Phrasing-Inhalt');
@@ -2671,7 +2683,7 @@ test('R17 E7: ein Tipp auf die Geburtstagszeile oeffnet das Leseblatt, Bearbeite
   const eintrag = geburtstag();
   let blatt = null;
   const editor = mitGeburtstagen([eintrag], () => withAccess({ calendar: 'write' }, () => modalOptionen(() => {
-    blatt = detailOptionen(() => birthdays.onListClick(klickAuf({ '[data-open]': { dataset: { open: '9' } } })));
+    blatt = detailOptionen(() => mitLitDokument(() => birthdays.onListClick(klickAuf({ '[data-open]': { dataset: { open: '9' } } }))));
   })));
   assert.ok(blatt, 'der Tipp oeffnet die geteilte Leseansicht (openDetailView)');
   assert.equal(editor, null, 'und NICHT den Editor - kein Formular, keine Tastatur');
@@ -2687,7 +2699,7 @@ test('R17 E7: ein Tipp auf die Geburtstagszeile oeffnet das Leseblatt, Bearbeite
   const geschlossen = [];
   let offen = null;
   const vorher = globalThis.__openModal;
-  globalThis.__openModal = (opts) => { offen = opts; };
+  globalThis.__openModal = (opts) => { offen = { ...opts, content: mountedMarkup(opts) }; };
   try {
     await blatt.actions[1].onClick({ close: async (o) => { geschlossen.push(o); } });
   } finally {
@@ -2778,8 +2790,9 @@ function leseErinnerung(html) {
 function auswahlAusMarkup(html, id) {
   const block = new RegExp(`<select[^>]*id="${id}"[^>]*>([\\s\\S]*?)</select>`).exec(html);
   assert.ok(block, `keine Auswahl #${id} im Markup`);
-  const optionen = [...block[1].matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)<\/option>/g)]
-    .map(([, value, attrs, label]) => ({ value, selected: /\bselected\b/.test(attrs), label }));
+  // fake-dom schreibt ein leeres Attribut nackt (`<option value>`, lit-html).
+  const optionen = [...block[1].matchAll(/<option value(?:="([^"]*)")?([^>]*)>([^<]*)<\/option>/g)]
+    .map(([, value = '', attrs, label]) => ({ value, selected: /\bselected\b/.test(attrs), label }));
   assert.ok(optionen.length, `#${id} ohne Optionen - der Leser passt nicht mehr zum Markup`);
   return { optionen, gewaehlt: optionen.find((o) => o.selected) ?? optionen[0] };
 }
@@ -2897,7 +2910,8 @@ test('Bild entfernen: der Fokus geht an "Bild waehlen", nicht an BODY', async ()
     bedienen: /** @type {any} */ (/** @param {Record<string, any>} el */ async (el) => {
       el['#birthday-preview'].focus = () => { fokus = '#birthday-preview'; };
       el['#bd-remove-photo'].focus = () => { fokus = '#bd-remove-photo'; };
-      await el['#bd-remove-photo'].feuern('click');
+      // Die Vorschau zeichnet mit lit-html (draw): dafuer gilt dessen Dokument.
+      await mitLitDokument(() => el['#bd-remove-photo'].feuern('click'));
       assert.equal(el['#bd-remove-photo'].hidden, true, 'ohne Bild verschwindet der Knopf');
     }),
   });
@@ -3036,22 +3050,15 @@ test('Editor und Leseansicht nennen fuer jeden gespeicherten Wert dieselbe Erinn
 });
 
 test('„Weitere Einstellungen" klappt fuer `null` auf wie fuer \'0\' - beide heissen „Am Tag selbst"', () => {
-  // Die Entscheidung trifft der Aufrufer; der Loader-Stub reicht die Optionen
-  // von `advancedSection()` nur mit diesem Haken heraus.
+  // Die Entscheidung trifft der Aufrufer; die Falte (`advancedSectionMarkup`,
+  // utils/fold-markup.ts) traegt sie als `open` am <details>.
   const aufgeklappt = (over) => {
-    let optionen = null;
-    const vorher = globalThis.__advancedSection;
-    globalThis.__advancedSection = (inner, opts) => { optionen = opts; return String(inner); };
-    try {
-      withAccess({ calendar: 'write' }, () => modalOptionen(() => birthdays.openBirthdayModal({
-        mode: 'edit', birthday: geburtstag({ notes: null, name_day: null, ...over }),
-      })));
-    } finally {
-      if (vorher === undefined) delete globalThis.__advancedSection;
-      else globalThis.__advancedSection = vorher;
-    }
-    assert.ok(optionen, 'der Editor baut „Weitere Einstellungen" ueber advancedSection()');
-    return optionen.open;
+    const html = withAccess({ calendar: 'write' }, () => modalOptionen(() => birthdays.openBirthdayModal({
+      mode: 'edit', birthday: geburtstag({ notes: null, name_day: null, ...over }),
+    }))).content;
+    const falte = /<details class="form-advanced"[^>]*>/.exec(html)?.[0];
+    assert.ok(falte, 'der Editor baut „Weitere Einstellungen" als Falte');
+    return /\bopen\b/.test(falte);
   };
 
   assert.equal(aufgeklappt({ reminder_offset: '0' }), true, '„Am Tag selbst" weicht von der Vorgabe ab');
@@ -3158,10 +3165,14 @@ test('Ein Wert, den der Editor nicht anbietet, steht als eigene Option da, wie e
   assert.equal(auswahlAusMarkup(geburtstagsEditor(geburtstag({ reminder_offset: 'abc' })), 'bd-reminder-offset').gewaehlt.value, '0');
 
   // Der gespeicherte Wert steht jetzt im Markup, und die API nimmt jeden Text:
-  // er geht durch esc() wie jeder Nutzerwert.
-  const roh = geburtstagsEditor(geburtstag({ reminder_offset: '5"><img src=x onerror=alert(1)>' }));
-  assert.doesNotMatch(roh, /<img src=x/);
-  assert.match(roh, /value="5&quot;&gt;&lt;img/);
+  // lit-html bindet ihn als Attribut (setAttribute), er wird nie Markup. Der
+  // Serialisierer maskiert im Attribut nur `&` und `"` - deshalb der Baum.
+  const angriff = '5"><img src=x onerror=alert(1)>';
+  const roh = geburtstagsEditor(geburtstag({ reminder_offset: angriff }));
+  const baum = parseHtml(roh);
+  assert.equal(select(baum, 'img').length, 0, 'kein eingeschleustes Element');
+  assert.ok(select(baum, '#bd-reminder-offset option').some((o) => o.getAttribute('value') === angriff),
+    'der Wert steht unveraendert als Attribut der Option');
 });
 
 test('Ein unbekannter Wert bleibt beim Speichern ohne Wahl stehen, „Keine" schaltet ihn ab', async () => {
@@ -3253,7 +3264,7 @@ test('Leerzustaende bei `read`: kein Satz, der zu einem fehlenden Knopf schickt'
   const seiten = [
     ['contacts', 'calendar', () => contacts.contactsEmptyStateHtml(false), 'contacts'],
     ['notes', 'calendar', () => notes.notesEmptyStateHtml(false), 'notes'],
-    ['calendar', 'contacts', () => birthdays.emptyStateHtml(), 'birthdays'],
+    ['calendar', 'contacts', () => markupOf(birthdays.emptyStateHtml()), 'birthdays'],
   ];
   try {
     for (const [modul, anderes, leer, ns] of seiten) {
@@ -5604,10 +5615,10 @@ test('Kanon R5: Kontaktzeile nennt die Person an Anrufen und am Mehr-Menue', () 
 
 test('Kanon R5: Geburtstagszeile nennt die Person an Bearbeiten und Loeschen', () => {
   withAccess({ calendar: 'write' }, () => {
-    const html = birthdays.birthdayItemHtml({
+    const html = markupOf(birthdays.birthdayItemHtml({
       id: 5, name: 'Oma Ingrid', birth_date: '1955-03-01', next_birthday: '2027-03-01',
       days_until: 156, age_next: 72,
-    });
+    }));
     // Seit R18 (2026-10-07) traegt die Zeile EINEN Mehr-Knopf; er nennt die
     // Person, Bearbeiten und Loeschen sind seine Eintraege mit Wort.
     assert.match(html, /class="row-action row-action--more popover-menu__trigger"[^>]*aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Oma Ingrid&quot;\}"/);
@@ -5887,8 +5898,8 @@ test('D7: der Dialog verknuepft nur mit Kontakte-Sicht und nie einen Mitglieder-
   withAccess({ calendar: 'write', contacts: 'none' }, () => {
     assert.equal(birthdays.mayLinkContacts({ id: 1 }), false, 'ohne Kontakte nur "Keiner" und ein 403');
   });
-  const html = birthdays.contactLinkFieldHtml({ id: 1, contact_id: 7, contact_name: 'Mike <M>' });
-  assert.match(html, /<option value="7" selected>Mike &lt;M&gt;<\/option>/, 'der verknuepfte steht sofort, mit esc()');
+  const html = markupOf(birthdays.contactLinkFieldHtml({ id: 1, contact_id: 7, contact_name: 'Mike <M>' }));
+  assert.match(html, /<option (?=[^>]*\bvalue="7")(?=[^>]*\bselected\b)[^>]*>Mike &lt;M&gt;<\/option>/, 'der verknuepfte steht sofort, maskiert');
   assert.match(html, /aria-describedby="bd-contact-hint"/);
 });
 
@@ -5906,14 +5917,14 @@ test('D7: der Hinweis "Ein Kontakt heisst genauso" nur mit Schreibrecht und nur 
 });
 
 test('D7/a3 Klein: das Datum im Detailkopf traegt sein Etikett', () => {
-  const head = birthdays.birthdayDetailHead({ id: 1, name: 'Mike', next_birthday: '2026-11-02', next_age: 41, days_until: 10 });
+  const head = mitLitDokument(() => birthdays.birthdayDetailHead({ id: 1, name: 'Mike', next_birthday: '2026-11-02', next_age: 41, days_until: 10 }));
   assert.match(head.subtitle, /^birthdays\.nextBirthdayOn/, 'zwei Daten untereinander, eins davon ohne Namen');
 });
 
 // R23 S10 (Critique G1 P3): "Weitere Angaben" im Geburtstag nennt seinen
 // Inhalt, und der Import aus den Kontakten traegt das Zeichen der Kontakte.
 test('R23: Geburtstag - der Aufklapper sagt, was drin ist; der Import zeigt das Kontakte-Zeichen', () => {
-  const src = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
+  const src = pageSource('birthdays');
   assert.match(src, /hint: birthdayAdvancedTopics\(mayLinkContacts\(birthday\)\)/);
   const fn = src.slice(src.indexOf('function birthdayAdvancedTopics('), src.indexOf('function birthdayPreviewHtml('));
   for (const key of ['newLabel.contacts', 'birthdays.nameDayLabel', 'birthdays.notesLabel', 'reminders.sectionTitle']) assert.ok(fn.includes(`t('${key}')`), key);
@@ -5926,8 +5937,8 @@ test('R23: Geburtstag - der Aufklapper sagt, was drin ist; der Import zeigt das 
 // an. Die Zeile fragt jetzt "Mit X verknuepfen?" und hat keinen Haken.
 test('R23 G5-P2: Importzeile mit Vorschlag fragt "Mit X verknuepfen?" statt anzulegen', () => {
   const plain = { id: 4, name: 'Tante Ingrid', birthday: '1961-09-17', birthday_year_unknown: false, already_imported: false };
-  assert.match(birthdays.importCandidateRowHtml(plain), /type="checkbox" value="4"/, 'ohne Vorschlag: der Haken');
-  const html = birthdays.importCandidateRowHtml({ ...plain, suggested_birthday_id: 31, suggested_birthday_name: 'Ingrid <b>' });
+  assert.match(markupOf(birthdays.importCandidateRowHtml(plain)), /type="checkbox" value="4"/, 'ohne Vorschlag: der Haken');
+  const html = markupOf(birthdays.importCandidateRowHtml({ ...plain, suggested_birthday_id: 31, suggested_birthday_name: 'Ingrid <b>' }));
   assert.doesNotMatch(html, /type="checkbox"/, 'kein Haken, der eine zweite Zeile anlegt');
   assert.match(html, /data-import-link="31" data-contact-id="4"/);
   assert.match(html, /birthdays\.importLinkSuggest/);

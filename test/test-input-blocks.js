@@ -116,7 +116,7 @@ test('Schichtart: Beginn und Ende in EINER Zeile, das Symbol ohne durchgestriche
 // automatisch zum Kalender ... hinzugefuegt" stand unter dem Aufklapper ueber
 // dem Fuss - nach dem Ausfuellen. Jetzt ist er der Hinweis des Datumsfelds.
 test('Geburtstag: der Kalender-Hinweis steht am Datum, nicht ueber dem Fuss', () => {
-  const bd = read('pages/birthdays.js');
+  const bd = pageSource('birthdays');
   const field = bd.slice(bd.indexOf("id: 'bd-birth-date',"), bd.indexOf('})}', bd.indexOf("id: 'bd-birth-date',")));
   assert.match(field, /hint: t\('birthdays\.calendarHint'\)/, 'der Hinweis des Datumsfelds');
   assert.doesNotMatch(bd, /birthday-modal__hint/, 'kein zweiter Ort ueber dem Fuss');
@@ -125,11 +125,11 @@ test('Geburtstag: der Kalender-Hinweis steht am Datum, nicht ueber dem Fuss', ()
 test('Bild: das Vorschaubild ist der EINE Knopf, das Abzeichen sagt "aenderbar", Entfernen nur als Text mit Bild', async () => {
   const { mediaPickerBadgeHtml } = await import('../public/utils/media-picker.js');
   assert.equal(mediaPickerBadgeHtml(), '<span class="media-picker__badge" aria-hidden="true"><i data-lucide="pencil"></i></span>');
-  const bd = read('pages/birthdays.js');
+  const bd = pageSource('birthdays');
   const editor = bd.slice(bd.indexOf('<div class="birthday-modal__photo-wrap">'), bd.indexOf('<div class="birthday-modal__fields">'));
-  assert.match(editor, /<span class="media-picker">\s*<button type="button" class="birthday-avatar-editor" id="birthday-preview"[\s\S]*?<\/button>\s*\$\{mediaPickerBadgeHtml\(\)\}\s*<\/span>/);
+  assert.match(editor, /<span class="media-picker">\s*<button type="button" class="birthday-avatar-editor" id="birthday-preview"[\s\S]*?<\/button>\s*\$\{foreign\(mediaPickerBadgeHtml\(\)\)\}\s*<\/span>/);
   assert.doesNotMatch(bd, /bd-photo-edit|birthday-modal__photo-action/, 'kein zweiter Knopf mit demselben Stift');
-  assert.match(editor, /class="btn btn--ghost btn--sm media-picker__remove" id="bd-remove-photo"\$\{photoData \? '' : ' hidden'\}>\$\{t\('birthdays\.removePhoto'\)\}<\/button>/);
+  assert.match(editor, /class="btn btn--ghost btn--sm media-picker__remove" id="bd-remove-photo" \?hidden=\$\{!photoData\}>\$\{t\('birthdays\.removePhoto'\)\}<\/button>/);
   const { eachRule } = await import('./css-rules.js');
   const layout = [...eachRule(readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8'))].filter((r) => !r.at.length);
   const badge = layout.find((r) => r.selector.trim() === '.media-picker__badge');

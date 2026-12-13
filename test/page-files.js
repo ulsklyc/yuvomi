@@ -64,6 +64,8 @@ export function pageSource(module, dir = PAGES_DIR) {
   if (module === 'tasks' && dir === PAGES_DIR) return tasksSource();
   // TRANSITIONAL (rewards PR 3 removes it): the page as the text readers knew it.
   if (module === 'rewards' && dir === PAGES_DIR) return rewardsSource();
+  // TRANSITIONAL (birthdays PR 3 removes it): the page as the text readers knew it.
+  if (module === 'birthdays' && dir === PAGES_DIR) return birthdaysSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -242,6 +244,37 @@ export function rewardsSource() {
 }
 
 /**
+ * The parts of the birthdays page in the order their code first stood in birthdays.js before the
+ * cut (phase 4 C, birthdays PR 2). A part missing here throws in birthdaysSource().
+ */
+export const BIRTHDAYS_PART_ORDER = [
+  'state.ts', 'common.ts', 'reminders.ts', 'name-day.ts', 'data.ts', 'views/list.ts', 'shell.ts',
+  'dialogs/form-parts.ts', 'dialogs/birthday-form.ts', 'dialogs/read.ts', 'dialogs/contact-link.ts', 'dialogs/import.ts', 'delete.ts',
+  'views/detail.ts', 'master-detail.ts', 'deep-link.ts', 'index.ts', 'types.ts',
+];
+
+/**
+ * TRANSITIONAL: the birthdays page as the suites that read birthdays.js as text knew it, before
+ * it was cut into public/pages/birthdays/ (phase 4 C, birthdays PR 2). The parts in
+ * BIRTHDAYS_PART_ORDER, typed code as Node runs it with the room of the types closed up
+ * (typesClosedUp, as healthSource), the module lets read through `state._` and the calls up
+ * through `birthdaysHooks.` written bare again, and the `export ` the cut put before a shared
+ * name dropped. Goes with the birthdays text readers (birthdays PR 3).
+ * @returns {string}
+ */
+export function birthdaysSource() {
+  const dir = join(PAGES_DIR, 'birthdays');
+  const missing = pageSourceFiles(dir).filter((file) => !BIRTHDAYS_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`birthdaysSource: parts without a place in BIRTHDAYS_PART_ORDER: ${missing.join(', ')}`);
+  return BIRTHDAYS_PART_ORDER.filter((file) => existsSync(join(dir, file)))
+    .map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
+    .join('\n')
+    .replace(/\bstate\.(_(?:container|md|search))\b/g, '$1')
+    .replace(/\bbirthdaysHooks\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!(async )?function (render|reminderToSave|daysInNameDayMonth|normalizeNameDaySelection|renderNameDayField|ageMeta|countBirthdaysSoon|birthdayItemHtml)\b|const __test\b)/gm, '');
+}
+
+/**
  * TRANSITIONAL (goes with tasksSource): a part split into its head (the leading comment, the
  * imports and re-exports) and the code after it.
  * @param {string} src
@@ -266,6 +299,7 @@ function partHeadAndBody(src) {
 
 /**
  * TRANSITIONAL (goes with healthSource, tasksSource and rewardsSource): the code as Node runs it, with the room the types
+ * TRANSITIONAL (goes with healthSource, tasksSource and birthdaysSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and

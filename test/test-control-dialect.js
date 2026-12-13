@@ -2343,15 +2343,17 @@ test('R22 D20: die Formular-Fuesse von Notizen, Kontakten und Geburtstagen trage
   // das `style="margin-inline-end:auto"` je Modul war ein Rest davon. Die
   // drei Module dieses Schritts sind frei; die uebrigen (Budget, Abos,
   // Gesundheit, Entsorgung, Schnelllinks) folgen in ihren Schritten.
+  // Geburtstage sind seit Phase 4 eine Ordnerseite: JS_PAGES fasst sie als einen Eintrag.
+  const PAGES = /pages\/(notes|contacts)\.js$|pages\/birthdays\/$/;
   const offenders = [];
-  for (const { file, src } of JS) {
-    if (!/pages\/(notes|contacts|birthdays)\.js$/.test(file)) continue;
+  for (const { file, src } of JS_PAGES) {
+    if (!PAGES.test(file)) continue;
     src.split('\n').forEach((line, i) => {
       if (/<button[^>]*(?:modal-delete|cm-delete|bd-delete)[^>]*style="/.test(line)
         || /btn--danger-outline"[^>]*style="/.test(line)) offenders.push(`${file}:${i + 1}`);
     });
   }
-  assert.equal(JS.filter(({ file }) => /pages\/(notes|contacts|birthdays)\.js$/.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
+  assert.equal(JS_PAGES.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
   assert.deepEqual(offenders, []);
 });
 
