@@ -150,8 +150,9 @@ from the `test` script itself, so a new suite is still registered there
 and nowhere else. Because suites run side by side, a suite takes a free port
 (`listen(0, '127.0.0.1')`) and a temp path of its own (`freshTestDbPath()`, `mkdtemp`), never a
 fixed one. CI runs the same runner with `--jobs 4` in the `Tests` job and uploads the step logs
-as an artifact when a step is red; next to it runs one browser suite, `test:fasting-browser`, as a
-job of its own.
+as an artifact when a step is red; next to it run the browser suites (`test:fasting-browser` and
+the renderer probes) as a job of their own, and the page golden master (`test:page-golden`) as
+another.
 
 On Windows, check the repository out with LF line endings: Git for Windows turns them
 into CRLF by default, and the guards that read docs and locale files byte for byte then

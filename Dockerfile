@@ -1,7 +1,8 @@
-# Digest des Multi-Arch-Index von node:24.22.1-slim (bookworm), Stand 26.10.2026.
+# Digest des Multi-Arch-Index von node:24.24.0-slim (bookworm), Stand 12.12.2026
+# (Security-Release mit undici 7.30.4, GHSA-h5rf-4xrf-76mc, #3244).
 # Ein Tag allein ist eine Behauptung, der Digest ist das Image, das gebaut wurde;
 # Dependabot (docker) hebt ihn mit dem Tag. Beide FROM-Zeilen tragen denselben.
-FROM node:24-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c AS build
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
 
 # Toolchain als Notnagel für native Module. Seit v13 ist
 # better-sqlite3-multiple-ciphers auf Node-API gebaut und liefert die Binaries
@@ -46,7 +47,7 @@ COPY scripts/check-runtime-deps.mjs ./scripts/
 RUN node scripts/check-runtime-deps.mjs
 
 # ---- Runtime stage ----
-FROM node:24-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c
+FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 
 # Der Entrypoint wechselt mit setpriv (util-linux, im Basis-Image enthalten) zum
 # node-User. Kein eigenes Paket mehr wie früher gosu - aber falls ein neues

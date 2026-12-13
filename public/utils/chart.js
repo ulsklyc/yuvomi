@@ -44,6 +44,9 @@ import { esc } from '/utils/html.js';
  * `vector-effect="non-scaling-stroke"` konstant, die Achsenschrift die Klasse
  * `.chart` am SVG (panel.css) - jedes SVG dieser Geometrie traegt sie.
  */
+/** @typedef {{ W: number, H: number, PAD_L: number, PAD_R: number, PAD_T: number, PAD_B: number }} ChartGeometry */
+
+/** @type {Readonly<ChartGeometry>} */
 export const CHART = Object.freeze({ W: 600, H: 200, PAD_L: 56, PAD_R: 12, PAD_T: 14, PAD_B: 26 });
 
 /** Abstand zwischen dem rechten Ende eines Y-Werts und der Plotkante, in

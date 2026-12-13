@@ -4,11 +4,10 @@
  *          same setTimeout+setInterval+.unref() shape as push-scheduler.js/
  *          medication-scheduler.js/recipe-provider-sync.js - no explicit stop
  *          function, the unref'd timers simply don't hold the process open.
- * Dependencies: server/services/waste-url-source.js, server/db.js
+ * Dependencies: server/services/waste-url-source.js, server/utils/db-job.ts
  */
-import { runExternalJob } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
-import * as db from '../db.js';
 import { listDueUrlSources, WasteConflictError } from './waste-store.js';
 import { refreshUrlSource } from './waste-url-source.js';
 import { wasteDisabled } from './waste-reminders.js';
@@ -34,7 +33,7 @@ let scanRunning = false;
  * #1431, siehe server/utils/restore-state.js).
  */
 export function runDueWasteSourceRefreshes() {
-  return runExternalJob(() => runDueWasteSourceRefreshesUntracked(db.get()));
+  return runDbJob(runDueWasteSourceRefreshesUntracked);
 }
 
 /**

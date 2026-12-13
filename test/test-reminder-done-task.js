@@ -76,8 +76,7 @@ const reopenTask = (id) => db.prepare("UPDATE tasks SET status = 'open', archive
 async function deliver() {
   /** @type {string[]} */
   const tags = [];
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     channelStore: createNotificationChannelStore({ db }),
     pushService: /** @type {any} */ ({
       sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ _userId, /** @type {{ tag?: string }} */ payload) => {

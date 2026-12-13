@@ -7,21 +7,23 @@
 import { createLogger } from '../../logger.js';
 import { google } from 'googleapis';
 import crypto from 'node:crypto';
-import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { decodeHtmlEntities } from '../../utils/html-entities.js';
 import { assigneeFields, readAllDefaultAssignees } from '../default-assignees.js';
 import { countSourceEvents, deleteSourceEvents } from '../calendar-prune.js';
 import { readSyncOutcome } from '../sync-outcome.js';
 
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
+
 const log = createLogger('Google');
 
 export const GOOGLE_COLOR = '#4285F4';
 
-export function upsertExternalCalendar(source, externalId, name, color) {
+/** @param {Connection} conn */
+export function upsertExternalCalendar(conn, source, externalId, name, color) {
   // Provider-Namen können HTML-entity-encoded sein (Google liefert das z. B. für
   // Import-Kalender) — zu Klartext normalisieren, sonst escaped die UI doppelt.
-  const row = db.get().prepare(`
+  const row = conn.prepare(`
     INSERT INTO external_calendars (source, external_id, name, color)
     VALUES (?, ?, ?, ?)
     ON CONFLICT(source, external_id) DO UPDATE SET
@@ -53,13 +55,15 @@ function createClient() {
 // sync_config Helfer
 // --------------------------------------------------------
 
-function cfgGet(key) {
-  const row = db.get().prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
+/** @param {Connection} conn */
+function cfgGet(conn, key) {
+  const row = conn.prepare('SELECT value FROM sync_config WHERE key = ?').get(key);
   return row ? row.value : null;
 }
 
-export function cfgSet(key, value) {
-  db.get().prepare(`
+/** @param {Connection} conn */
+export function cfgSet(conn, key, value) {
+  conn.prepare(`
     INSERT INTO sync_config (key, value)
     VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value,
@@ -67,19 +71,22 @@ export function cfgSet(key, value) {
   `).run(key, value);
 }
 
-function cfgDel(key) {
-  db.get().prepare('DELETE FROM sync_config WHERE key = ?').run(key);
+/** @param {Connection} conn */
+function cfgDel(conn, key) {
+  conn.prepare('DELETE FROM sync_config WHERE key = ?').run(key);
 }
 
-export function isReadonly() {
-  return cfgGet('google_readonly') === '1';
+/** @param {Connection} conn */
+export function isReadonly(conn) {
+  return cfgGet(conn, 'google_readonly') === '1';
 }
 
-export function setReadonly(enabled) {
+/** @param {Connection} conn */
+export function setReadonly(conn, enabled) {
   if (enabled) {
-    cfgSet('google_readonly', '1');
+    cfgSet(conn, 'google_readonly', '1');
   } else {
-    cfgDel('google_readonly');
+    cfgDel(conn, 'google_readonly');
   }
 }
 
@@ -88,9 +95,12 @@ export function isWritableRole(role) {
   return role === 'owner' || role === 'writer';
 }
 
-/** Ist überhaupt ein Google-Konto verbunden? (Refresh-Token = dauerhafte Verbindung) */
-export function isConnected() {
-  return !!cfgGet('google_refresh_token');
+/**
+ * Ist überhaupt ein Google-Konto verbunden? (Refresh-Token = dauerhafte Verbindung)
+ * @param {Connection} conn
+ */
+export function isConnected(conn) {
+  return !!cfgGet(conn, 'google_refresh_token');
 }
 
 // --------------------------------------------------------
@@ -114,8 +124,9 @@ export function isInvalidGrant(err) {
   return err?.response?.data?.error === 'invalid_grant' || err?.message === 'invalid_grant';
 }
 
-export function needsReauth() {
-  return cfgGet('google_needs_reauth') === '1';
+/** @param {Connection} conn */
+export function needsReauth(conn) {
+  return cfgGet(conn, 'google_needs_reauth') === '1';
 }
 
 /**
@@ -125,9 +136,10 @@ export function needsReauth() {
  * Trennen, ein neues OAuth oder eine Rotation nebenan ein anderes Token
  * gespeichert, gehört das Ergebnis zu einer abgelösten Verbindung. Aufrufer
  * prüfen und schreiben synchron, ohne await dazwischen.
+ * @param {Connection} conn
  */
-function isCurrentRefreshToken(token) {
-  return token != null && cfgGet('google_refresh_token') === token;
+function isCurrentRefreshToken(conn, token) {
+  return token != null && cfgGet(conn, 'google_refresh_token') === token;
 }
 
 /**
@@ -173,15 +185,16 @@ const GUARDED_RESOURCES = new Set(['events', 'calendarList', 'colors']);
  *
  * Das Token des Clients zieht der `tokens`-Listener bei einer Rotation mit; eine
  * Attrappe ohne Auth-Client (Suiten) gilt mit dem Token beim Start.
+ * @param {Connection} conn
  * @returns {{ calendar: object, assertCurrent: () => void }}
  */
-export function bindToConnection(calendar) {
-  const startToken = cfgGet('google_refresh_token');
+export function bindToConnection(conn, calendar) {
+  const startToken = cfgGet(conn, 'google_refresh_token');
   // Gleichheit statt isCurrentRefreshToken: eine Attrappe, die ohne gespeichertes
   // Token startet (Suiten), bleibt bei "kein Token" gültig. Ein echter Client
   // entsteht nie ohne (loadAuthorizedClient wirft).
   const assertCurrent = () => {
-    if (cfgGet('google_refresh_token') !== (refreshTokenOf(calendar) ?? startToken)) {
+    if (cfgGet(conn, 'google_refresh_token') !== (refreshTokenOf(calendar) ?? startToken)) {
       throw new GoogleConnectionReplacedError();
     }
   };
@@ -240,9 +253,10 @@ function refreshTokenOf(clientOrCalendar) {
  * Token gespeichert, betrifft die Ablehnung ein abgelöstes Token, und die
  * Verbindung bleibt stehen. Vergleich und Schreiben laufen in einer
  * Transaktion, ohne await dazwischen.
+ * @param {Connection} conn
  */
-export async function withReauthGuard(run) {
-  const startToken = cfgGet('google_refresh_token');
+export async function withReauthGuard(conn, run) {
+  const startToken = cfgGet(conn, 'google_refresh_token');
   let source = null;
   const track = (clientOrCalendar) => { source = clientOrCalendar; return clientOrCalendar; };
   try {
@@ -250,9 +264,9 @@ export async function withReauthGuard(run) {
   } catch (err) {
     if (!isInvalidGrant(err)) throw err;
     const usedToken = refreshTokenOf(source) ?? startToken;
-    const marked = withTx(db.get(), () => {
-      if (!isCurrentRefreshToken(usedToken)) return false;
-      cfgSet('google_needs_reauth', '1');
+    const marked = withTx(conn, () => {
+      if (!isCurrentRefreshToken(conn, usedToken)) return false;
+      cfgSet(conn, 'google_needs_reauth', '1');
       return true;
     });
     if (!marked) {
@@ -279,10 +293,11 @@ export async function ensureAccessToken(calendar) {
  * Kalender-Metadaten (Rolle, Zeitzone, Name, Farbe) einmal je Sync-Lauf holen.
  * Inbound braucht Name/Farbe, Outbound Rolle/Zeitzone - beides steckt in
  * derselben calendarList.get-Antwort.
+ * @param {Connection} conn
  * @returns {Promise<{role:string|null,timeZone:string|null,name:string,color:string,refId:number}|null>}
  *          null, wenn der Abruf gescheitert ist - warum, sagt metaFailure().
  */
-export async function loadCalendarMeta(calendar, calendarId, cache) {
+export async function loadCalendarMeta(conn, calendar, calendarId, cache) {
   if (cache.has(calendarId)) return cache.get(calendarId);
   let info = null;
   try {
@@ -294,7 +309,7 @@ export async function loadCalendarMeta(calendar, calendarId, cache) {
       timeZone: meta.data.timeZone || null,
       name,
       color,
-      refId:    upsertExternalCalendar('google', calendarId, name, color),
+      refId:    upsertExternalCalendar(conn, 'google', calendarId, name, color),
     };
   } catch (err) {
     passOnRefusal(err);
@@ -321,16 +336,22 @@ export function metaFailure(cache, calendarId) {
 // Kalenderauswahl (Mehrkalender, Issue #237)
 // --------------------------------------------------------
 
-/** Alle bekannten Kalenderauswahl-Zeilen. */
-export function listSelection() {
-  return db.get().prepare(
+/**
+ * Alle bekannten Kalenderauswahl-Zeilen.
+ * @param {Connection} conn
+ */
+export function listSelection(conn) {
+  return conn.prepare(
     'SELECT calendar_id, name, color, enabled, sync_token, last_sync FROM google_calendar_selection'
   ).all();
 }
 
-/** IDs der aktuell aktivierten Kalender. */
-export function enabledCalendarIds() {
-  return db.get().prepare(
+/**
+ * IDs der aktuell aktivierten Kalender.
+ * @param {Connection} conn
+ */
+export function enabledCalendarIds(conn) {
+  return conn.prepare(
     'SELECT calendar_id FROM google_calendar_selection WHERE enabled = 1'
   ).all().map((r) => r.calendar_id);
 }
@@ -340,18 +361,19 @@ export function enabledCalendarIds() {
  * (sofern übergeben) als Metadaten gespeichert. Beim Deaktivieren werden die
  * importierten Events dieses Kalenders entfernt und der Sync-Token zurückgesetzt,
  * damit ein erneutes Aktivieren sauber von Grund auf neu liest.
+ * @param {Connection} conn
  * @param {string} calendarId
  * @param {boolean} enabled
  * @param {{name?:string,color?:string}} [meta]
  */
-export function setCalendarEnabled(calendarId, enabled, meta = {}) {
+export function setCalendarEnabled(conn, calendarId, enabled, meta = {}) {
   if (typeof calendarId !== 'string' || calendarId.trim().length === 0) {
     throw new Error('[Google] calendarId fehlt oder ist ungültig.');
   }
   const id = calendarId.trim();
   const flag = enabled ? 1 : 0;
 
-  db.get().prepare(`
+  conn.prepare(`
     INSERT INTO google_calendar_selection (calendar_id, name, color, enabled)
     VALUES (?, ?, ?, ?)
     ON CONFLICT(calendar_id) DO UPDATE SET
@@ -361,29 +383,33 @@ export function setCalendarEnabled(calendarId, enabled, meta = {}) {
   `).run(id, meta.name || id, meta.color || null, flag);
 
   if (!enabled) {
-    db.get().prepare(`
+    conn.prepare(`
       DELETE FROM calendar_events
       WHERE external_source = 'google' AND calendar_ref_id IN (
         SELECT id FROM external_calendars WHERE source = 'google' AND external_id = ?
       )
     `).run(id);
-    db.get().prepare(
+    conn.prepare(
       'UPDATE google_calendar_selection SET sync_token = NULL, last_sync = NULL WHERE calendar_id = ?'
     ).run(id);
   }
 }
 
-/** Per-Kalender-Sync-Token + last_sync nach erfolgreichem Inbound speichern. */
-export function recordSyncToken(calendarId, token) {
-  db.get().prepare(`
+/**
+ * Per-Kalender-Sync-Token + last_sync nach erfolgreichem Inbound speichern.
+ * @param {Connection} conn
+ */
+export function recordSyncToken(conn, calendarId, token) {
+  conn.prepare(`
     UPDATE google_calendar_selection
     SET sync_token = ?, last_sync = strftime('%Y-%m-%dT%H:%M:%SZ','now')
     WHERE calendar_id = ?
   `).run(token, calendarId);
 }
 
-export function getSyncToken(calendarId) {
-  const row = db.get().prepare(
+/** @param {Connection} conn */
+export function getSyncToken(conn, calendarId) {
+  const row = conn.prepare(
     'SELECT sync_token FROM google_calendar_selection WHERE calendar_id = ?'
   ).get(calendarId);
   return row ? row.sync_token : null;
@@ -391,25 +417,27 @@ export function getSyncToken(calendarId) {
 
 /**
  * Listet die für den verbundenen Account verfügbaren Google-Kalender.
+ * @param {Connection} conn
  * @returns {Promise<Array<{id,summary,primary,backgroundColor,enabled,accessRole,writable}>>}
  */
-export async function listCalendars() {
+export async function listCalendars(conn) {
   // Abgelehntes Token (#2019): keine aussichtslose Anfrage an Google, egal wer
   // fragt - Terminformular (sync-targets), Kalenderauswahl. Die Karte sagt
   // "neu verbinden"; Ziele gibt es bis dahin keine.
-  if (needsReauth()) return [];
-  return withReauthGuard((track) => listCalendarsWith(track));
+  if (needsReauth(conn)) return [];
+  return withReauthGuard(conn, (track) => listCalendarsWith(conn, track));
 }
 
-async function listCalendarsWith(track = (client) => client) {
-  const client   = track(loadAuthorizedClient());
+/** @param {Connection} conn */
+async function listCalendarsWith(conn, track = (client) => client) {
+  const client   = track(loadAuthorizedClient(conn));
   const calendar = google.calendar({ version: 'v3', auth: client });
-  const enabledSet = new Set(enabledCalendarIds());
+  const enabledSet = new Set(enabledCalendarIds(conn));
   // Standard-Personen je Kalender (#459, #1897) aus der geteilten
   // external_calendars-Tabelle und ihrer Join-Tabelle.
-  const sets = readAllDefaultAssignees(db.get(), 'calendar');
+  const sets = readAllDefaultAssignees(conn, 'calendar');
   const assigneeMap = new Map(
-    db.get().prepare(`SELECT id, external_id FROM external_calendars WHERE source = 'google'`)
+    conn.prepare(`SELECT id, external_id FROM external_calendars WHERE source = 'google'`)
       .all().map((r) => [r.external_id, sets.get(Number(r.id)) ?? []])
   );
 
@@ -440,9 +468,10 @@ async function listCalendarsWith(track = (client) => client) {
 // Client mit gespeicherten Tokens laden
 // --------------------------------------------------------
 
-export function loadAuthorizedClient() {
-  const accessToken  = cfgGet('google_access_token');
-  const refreshToken = cfgGet('google_refresh_token');
+/** @param {Connection} conn */
+export function loadAuthorizedClient(conn) {
+  const accessToken  = cfgGet(conn, 'google_access_token');
+  const refreshToken = cfgGet(conn, 'google_refresh_token');
 
   if (!accessToken || !refreshToken) {
     // `code`: the route answers this own case with its sentence (Phase 0 H).
@@ -453,7 +482,7 @@ export function loadAuthorizedClient() {
   client.setCredentials({
     access_token:  accessToken,
     refresh_token: refreshToken,
-    expiry_date:   cfgGet('google_token_expiry') ? parseInt(cfgGet('google_token_expiry'), 10) : undefined,
+    expiry_date:   cfgGet(conn, 'google_token_expiry') ? parseInt(cfgGet(conn, 'google_token_expiry'), 10) : undefined,
   });
 
   // Token-Refresh automatisch speichern. Liefert Google beim Refresh ein neues
@@ -469,20 +498,20 @@ export function loadAuthorizedClient() {
   // `client.credentials` steht - ohne diese Zeile das alte, und der nächste
   // Refresh im selben Lauf schickte ein abgelöstes Token (#2019).
   client.on('tokens', (tokens) => {
-    withTx(db.get(), () => {
-      if (!isCurrentRefreshToken(client.credentials?.refresh_token)) {
+    withTx(conn, () => {
+      if (!isCurrentRefreshToken(conn, client.credentials?.refresh_token)) {
         log.debug('Refreshed Google token belongs to a replaced connection, not stored.');
         return;
       }
-      if (tokens.access_token)  cfgSet('google_access_token', tokens.access_token);
+      if (tokens.access_token)  cfgSet(conn, 'google_access_token', tokens.access_token);
       if (tokens.refresh_token) {
-        cfgSet('google_refresh_token', tokens.refresh_token);
+        cfgSet(conn, 'google_refresh_token', tokens.refresh_token);
         client.credentials.refresh_token = tokens.refresh_token;
       }
-      if (tokens.expiry_date)   cfgSet('google_token_expiry', String(tokens.expiry_date));
+      if (tokens.expiry_date)   cfgSet(conn, 'google_token_expiry', String(tokens.expiry_date));
       // Ein Refresh der aktuellen Generation ist gelungen: das Token gilt. Ein
       // Marker aus einer überholten Ablehnung fällt im selben Schritt.
-      cfgDel('google_needs_reauth');
+      cfgDel(conn, 'google_needs_reauth');
     });
   });
 
@@ -527,9 +556,10 @@ function shareRefreshes(client) {
  * bauen ihn per Vorgabe selbst; eine Suite reicht stattdessen eine Attrappe
  * herein, damit sie die Sperre an genau diesen beiden Einstiegen treiben kann
  * (#593) statt nur an server/utils/sync-lock.js für sich.
+ * @param {Connection} conn
  */
-export function authorizedCalendar() {
-  return google.calendar({ version: 'v3', auth: loadAuthorizedClient() });
+export function authorizedCalendar(conn) {
+  return google.calendar({ version: 'v3', auth: loadAuthorizedClient(conn) });
 }
 
 // --------------------------------------------------------
@@ -560,9 +590,10 @@ export function getAuthUrl(session) {
 
 /**
  * OAuth-Callback: tauscht Code gegen Tokens, speichert in sync_config.
+ * @param {Connection} conn
  * @param {string} code - Code aus dem OAuth-Callback-Query-Parameter
  */
-export async function handleCallback(code) {
+export async function handleCallback(conn, code) {
   const client = createClient();
   const { tokens } = await client.getToken(code);
 
@@ -573,15 +604,15 @@ export async function handleCallback(code) {
   // Neu verbinden ohne Trennen (#2019, Knopf "Neu verbinden"): Auswahl und
   // syncTokens stehen noch. Gelesen nach dem await, im selben Schritt wie das
   // Schreiben der Tokens.
-  const reconnect = isConnected();
-  cfgSet('google_access_token',  tokens.access_token);
-  cfgSet('google_refresh_token', tokens.refresh_token);
-  if (tokens.expiry_date) cfgSet('google_token_expiry', String(tokens.expiry_date));
+  const reconnect = isConnected(conn);
+  cfgSet(conn, 'google_access_token',  tokens.access_token);
+  cfgSet(conn, 'google_refresh_token', tokens.refresh_token);
+  if (tokens.expiry_date) cfgSet(conn, 'google_token_expiry', String(tokens.expiry_date));
   // Das neue Token gilt wieder: der Sync darf Google erneut ansprechen (#2019).
-  cfgDel('google_needs_reauth');
+  cfgDel(conn, 'google_needs_reauth');
 
   log.info('OAuth successful - tokens saved.');
-  if (reconnect) await dropUnreachableSelection();
+  if (reconnect) await dropUnreachableSelection(conn);
 }
 
 /**
@@ -591,12 +622,13 @@ export async function handleCallback(code) {
  * abwählen ginge nicht. Was das verbundene Konto nicht anbietet, fällt deshalb
  * aus der Auswahl; gespiegelte Termine bleiben wie beim Trennen liegen.
  * Scheitert der Abruf, bleibt die Auswahl, wie sie ist.
+ * @param {Connection} conn
  */
-async function dropUnreachableSelection() {
+async function dropUnreachableSelection(conn) {
   let client = null;
   let offered;
   try {
-    offered = new Set((await listCalendarsWith((c) => { client = c; return c; })).map((cal) => cal.id));
+    offered = new Set((await listCalendarsWith(conn, (c) => { client = c; return c; })).map((cal) => cal.id));
   } catch (err) {
     log.warn('Calendar list after reconnecting is not available, selection kept:', err.message);
     return;
@@ -604,10 +636,10 @@ async function dropUnreachableSelection() {
   // Während der Abfrage erneut verbunden oder getrennt (#2035): die Liste gehört
   // zu einem abgelösten Konto und sagt über die aktuelle Auswahl nichts.
   // Prüfen und Löschen in einer Transaktion, ohne await dazwischen.
-  const gone = withTx(db.get(), () => {
-    if (!isCurrentRefreshToken(refreshTokenOf(client))) return null;
-    const del = db.get().prepare('DELETE FROM google_calendar_selection WHERE calendar_id = ?');
-    const ids = listSelection().map((row) => row.calendar_id).filter((id) => !offered.has(id));
+  const gone = withTx(conn, () => {
+    if (!isCurrentRefreshToken(conn, refreshTokenOf(client))) return null;
+    const del = conn.prepare('DELETE FROM google_calendar_selection WHERE calendar_id = ?');
+    const ids = listSelection(conn).map((row) => row.calendar_id).filter((id) => !offered.has(id));
     for (const id of ids) del.run(id);
     return ids;
   });
@@ -628,13 +660,14 @@ const GOOGLE_ENV_KEYS = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_RED
  * Einstellungen machten aus "Nicht konfiguriert" bis #2221 eine Sackgasse, ohne
  * zu sagen, was fehlt. `redirectUri` ist die eingetragene Rueckrufadresse - eine
  * oeffentliche URL, die Google ohnehin im Browser sieht, kein Geheimnis.
+ * @param {Connection} conn
  * @returns {{ configured: boolean, connected: boolean, lastSync: string|null, missingEnv: string[], redirectUri: string|null }}
  */
-export function getStatus() {
+export function getStatus(conn) {
   const missingEnv = GOOGLE_ENV_KEYS.filter((key) => !process.env[key]);
   const configured = missingEnv.length === 0;
-  const connected  = !!(cfgGet('google_access_token') && cfgGet('google_refresh_token'));
-  const lastSync   = cfgGet('google_last_sync');
+  const connected  = !!(cfgGet(conn, 'google_access_token') && cfgGet(conn, 'google_refresh_token'));
+  const lastSync   = cfgGet(conn, 'google_last_sync');
   return {
     configured,
     connected,
@@ -642,49 +675,51 @@ export function getStatus() {
     missingEnv,
     redirectUri: process.env.GOOGLE_REDIRECT_URI || null,
     // Tokens stehen noch, aber Google nimmt sie nicht mehr an (#2019).
-    needsReauth: connected && needsReauth(),
-    selectedCount: enabledCalendarIds().length,
-    readonly: isReadonly(),
+    needsReauth: connected && needsReauth(conn),
+    selectedCount: enabledCalendarIds(conn).length,
+    readonly: isReadonly(conn),
     // Reist mit dem Status, damit die Rückfrage vor dem Löschen die Zahl sofort
     // nennen kann - und damit die Einstellungen den Rückstand auch dann noch
     // zeigen, wenn längst getrennt wurde (#820).
-    mirroredEvents: countSourceEvents(db.get(), 'google'),
+    mirroredEvents: countSourceEvents(conn, 'google'),
     // Ein still gescheiterter Lauf sah bisher aus wie ein Kalender, der einfach
     // aufhoert zu aktualisieren - der Fehler stand nur im Serverlog (#820).
-    ...readSyncOutcome(db.get(), 'google'),
+    ...readSyncOutcome(conn, 'google'),
   };
 }
 
 /**
  * Entfernt die lokal gespiegelten Google-Termine (#820). Ohne Wirkung nach außen:
  * der Google-Kalender bleibt unberührt, geräumt wird nur die Kopie.
+ * @param {Connection} conn
  * @returns {number} Anzahl gelöschter Termine
  */
-export function clearMirroredEvents() {
-  return deleteSourceEvents(db.get(), 'google');
+export function clearMirroredEvents(conn) {
+  return deleteSourceEvents(conn, 'google');
 }
 
 /**
  * Tokens und Sync-State löschen (Verbindung trennen).
+ * @param {Connection} conn
  * @param {object} [opts]
  * @param {boolean} [opts.deleteEvents] Gespiegelte Termine mitnehmen (#820).
  * @returns {{ removed: number }}
  */
-export function disconnect({ deleteEvents = false } = {}) {
+export function disconnect(conn, { deleteEvents = false } = {}) {
   // Vor dem Trennen: danach ist die Kalenderauswahl fort, und ein Aufräumen nach
   // Kalender wäre nicht mehr möglich. Beides in einer Transaktion, damit nicht die
   // Termine fallen und die Verbindung stehen bleibt (oder umgekehrt).
-  return withTx(db.get(), () => {
-    const removed = deleteEvents ? clearMirroredEvents() : 0;
+  return withTx(conn, () => {
+    const removed = deleteEvents ? clearMirroredEvents(conn) : 0;
     ['google_access_token', 'google_refresh_token', 'google_token_expiry',
      'google_last_sync', 'google_readonly', 'google_needs_reauth',
      // Der Fehlerstand gehoert zur Verbindung: bliebe er stehen, meldete die
      // Karte nach dem Trennen einen Ausfall, den es nicht mehr gibt (#820).
-     'google_last_error', 'google_last_error_at'].forEach(cfgDel);
-    db.get().prepare('DELETE FROM google_calendar_selection').run();
+     'google_last_error', 'google_last_error_at'].forEach((key) => cfgDel(conn, key));
+    conn.prepare('DELETE FROM google_calendar_selection').run();
     // Offene Löschungen verfallen mit der Verbindung: ohne Token gibt es niemanden
     // mehr, bei dem gelöscht werden könnte (#593).
-    db.get().prepare(`DELETE FROM calendar_pending_deletions WHERE source = 'google'`).run();
+    conn.prepare(`DELETE FROM calendar_pending_deletions WHERE source = 'google'`).run();
     log.info('Disconnected.' + (removed ? ` ${removed} mirrored event(s) removed.` : ''));
     return { removed };
   });

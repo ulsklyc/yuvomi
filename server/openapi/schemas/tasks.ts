@@ -11,6 +11,7 @@ import {
 } from '../../services/task-fields.js';
 import {
   calendarOccurrenceMutationProperties, isoDay, utcStamp, taskPriority, taskVisibility, taskProperties, taskRequired,
+  HAS_REMINDER_FIELD,
 } from './helpers.ts';
 
 const DOCUMENT_COUNT_FIELD = {
@@ -117,6 +118,10 @@ export const tasksSchemas = {
       subtask_done: { type: 'integer', minimum: 0 },
       subtasks: { type: 'array', items: { $ref: '#/components/schemas/TaskSubtaskSummary' } },
       document_count: DOCUMENT_COUNT_FIELD,
+      has_reminder: {
+        ...HAS_REMINDER_FIELD,
+        description: `${HAS_REMINDER_FIELD.description} False on a done or archived task: it is not meant to remind, and reopening it brings the value back.`,
+      },
     },
   },
   TaskLinkedDocument: {

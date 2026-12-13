@@ -1,16 +1,17 @@
+import { html, nothing } from 'lit-html';
 import { navModuleAccess } from '/permissions.js';
 import { t } from '/i18n.js';
 import { AVATAR_FALLBACK_COLOR, getReadableTextColor } from '/utils/color.js';
 import { sortMembers } from '/utils/member-order.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { initials } from '/utils/initials.js';
 import { todayKey as householdToday, addLocalDays } from '/shared/date.js';
 import { zonedDateKey } from '/shared/timezone.js';
 import { nextRewardGoal } from '/utils/reward-goal.js';
 import { formatPoints } from '../format.ts';
-import { TILE_PARTS, fillMoreAttrs, fillRowAttr, fillRows, tileSpanAttrs } from '../tile-grid.ts';
-import { emptyRouteAction, widgetEmptyHtml, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { TILE_PARTS, fillMore, fillRows, tileSpan } from '../tile-grid.ts';
+import { emptyRouteAction, widgetEmpty, widgetHeader, widgetRows } from '../tile-parts.ts';
+import { lazyImage } from '../markup.ts';
 import type { Member } from './family.ts';
 
 interface RewardCatalogItem {
@@ -94,24 +95,25 @@ export function rewardGoalLabel(balance: number, catalog: RewardCatalogItem[] | 
 function rewardGoalHTML(balance: number, catalog: RewardCatalogItem[] | undefined, who = '', { compact = false }: { compact?: boolean } = {}) {
   const goal = (nextRewardGoal as NextRewardGoal)(balance, catalog);
   const label = rewardGoalLabel(balance, catalog, goal);
-  if (!goal) return `<p class="rewards-goal__label rewards-goal__label--muted">${esc(label)}</p>`;
+  if (!goal) return html`<p class="rewards-goal__label rewards-goal__label--muted">${label}</p>`;
   const name = who ? `${t('rewards.progressLabel')}: ${who}` : t('rewards.progressLabel');
-  const compactHint = compact && Number(balance) < 0
-    ? `<p class="rewards-goal__label rewards-goal__label--compact" aria-hidden="true">${esc(t('rewards.balanceBelowZeroShort'))}</p>`
-    : '';
-  return `
-    <div class="rewards-goal__track${compactHint ? ' sr-only' : ''}" role="progressbar" aria-label="${esc(name)}"
+  const belowZero = compact && Number(balance) < 0;
+  const compactHint = belowZero
+    ? html`<p class="rewards-goal__label rewards-goal__label--compact" aria-hidden="true">${t('rewards.balanceBelowZeroShort')}</p>`
+    : nothing;
+  return html`
+    <div class="rewards-goal__track${belowZero ? ' sr-only' : ''}" role="progressbar" aria-label="${name}"
          aria-valuenow="${goal.pct}" aria-valuemin="0" aria-valuemax="100"
-         aria-valuetext="${esc(label)}"><span class="rewards-goal__fill" style="--rewards-progress:${goal.pct / 100}"></span></div>
-    ${compact ? compactHint : `<p class="rewards-goal__label" aria-hidden="true">${esc(label)}</p>`}`;
+         aria-valuetext="${label}"><span class="rewards-goal__fill" style="--rewards-progress:${goal.pct / 100}"></span></div>
+    ${compact ? compactHint : html`<p class="rewards-goal__label" aria-hidden="true">${label}</p>`}`;
 }
 
 function rewardAvatarHTML(m: Member) {
   const color = m.avatar_color || AVATAR_FALLBACK_COLOR;
   const inner = m.avatar_data
-    ? `<img src="${esc(m.avatar_data)}" alt="" loading="lazy">`
-    : esc(initials(m.display_name));
-  return `<span class="list-row__lead rewards-member__avatar" aria-hidden="true" style="background:${esc(color)};color:${getReadableTextColor(color)}">${inner}</span>`;
+    ? lazyImage(m.avatar_data)
+    : initials(m.display_name);
+  return html`<span class="list-row__lead rewards-member__avatar" aria-hidden="true" style="background:${color};color:${getReadableTextColor(color)}">${inner}</span>`;
 }
 
 /* DIE FREIGABE IST EINE ZEILE, KEINE KAPSEL (DW-P3-6). "2 zu bestaetigen"
@@ -122,9 +124,9 @@ function rewardAvatarHTML(m: Member) {
  * der Kachel: Zeichen vorn, der Satz als Titel, der Druck auf der ganzen
  * Zeile, der Pfeil sagt "fuehrt weiter". */
 function rewardsFooterHTML(text: string) {
-  return `<a class="list-row rewards-widget__footer" href="/rewards" data-route="/rewards">
+  return html`<a class="list-row rewards-widget__footer" href="/rewards" data-route="/rewards">
       <span class="list-row__lead rewards-widget__footer-icon" aria-hidden="true"><i data-lucide="clock"></i></span>
-      <span class="list-row__main"><span class="list-row__name">${esc(text)}</span></span>
+      <span class="list-row__main"><span class="list-row__name">${text}</span></span>
       <i data-lucide="chevron-right" class="rewards-widget__footer-chevron" aria-hidden="true"></i>
     </a>`;
 }
@@ -167,31 +169,31 @@ function renderRewardsSelf(me: RewardMember, rewards: RewardsData, spans: TileSp
   // in der kleinen Kachel samt Ueberschrift, die dann mit der ersten Zeile kommt.
   const recentCap = rewardsRecentCap(spans);
   const recent = (Array.isArray(rewards.recent) ? rewards.recent : []).slice(0, recentCap + fill);
-  const recentHTML = recent.length ? `
-      <div class="rewards-self__recent"${recentCap === 0 ? ' data-fill-group' : ''}>
-        <p class="rewards-self__recent-title" aria-hidden="true">${esc(t('dashboard.rewardsRecent'))}</p>
-        <ul class="rewards-recent" aria-label="${esc(t('dashboard.rewardsRecent'))}">
-          ${recent.map((row, index) => `
-            <li class="rewards-recent__row"${fillRowAttr(index, recentCap)}>
-              <span class="rewards-recent__delta">+${esc(formatPoints(row.delta))}</span>
-              <span class="rewards-recent__reason">${esc(row.reason || t(`rewards.ledgerType.${row.type}`))}</span>
-              <span class="rewards-recent__when">${esc(earnedWhenLabel(row.created_at))}</span>
-            </li>`).join('')}
+  const recentHTML = recent.length ? html`
+      <div class="rewards-self__recent" ?data-fill-group=${recentCap === 0}>
+        <p class="rewards-self__recent-title" aria-hidden="true">${t('dashboard.rewardsRecent')}</p>
+        <ul class="rewards-recent" aria-label="${t('dashboard.rewardsRecent')}">
+          ${recent.map((row, index) => html`
+            <li class="rewards-recent__row" ?data-fill-row=${index >= recentCap}>
+              <span class="rewards-recent__delta">+${formatPoints(row.delta)}</span>
+              <span class="rewards-recent__reason">${row.reason || t(`rewards.ledgerType.${row.type}`)}</span>
+              <span class="rewards-recent__when">${earnedWhenLabel(row.created_at)}</span>
+            </li>`)}
         </ul>
-      </div>` : '';
+      </div>` : nothing;
   // Praemien- und Geld-Anfragen (#1734) zusammen: der Server fuehrt sie
   // getrennt, die Kachel sagt, wie viele warten.
   const pending = (Number(rewards.pending) || 0) + (Number(rewards.moneyPending) || 0);
-  return `
+  return html`
     <div class="widget__body rewards-widget rewards-widget--self">
       <div class="rewards-self">
         <div class="rewards-self__goal">
-          <p class="rewards-self__points">${esc(t('dashboard.metricPoints', { count: Number(me.balance) || 0 }))}</p>
+          <p class="rewards-self__points">${t('dashboard.metricPoints', { count: Number(me.balance) || 0 })}</p>
           ${rewardGoalHTML(me.balance, rewards.catalog)}
         </div>
         ${recentHTML}
       </div>
-      ${pending > 0 ? rewardsFooterHTML(t('dashboard.rewardsOwnPending', { count: pending })) : ''}
+      ${pending > 0 ? rewardsFooterHTML(t('dashboard.rewardsOwnPending', { count: pending })) : nothing}
     </div>`;
 }
 
@@ -203,22 +205,22 @@ function renderRewardsFamily(members: RewardMember[], rewards: RewardsData, span
   const sorted = sortMembers(members);
   const cap = spans.rows >= 2 ? REWARD_MEMBERS_TALL : REWARD_MEMBERS_SHORT;
   const shown = sorted.slice(0, cap + fill);
-  const rows = shown.map((m: RewardMember, index) => `
-      <li class="list-row rewards-member"${fillRowAttr(index, cap)}>
+  const rows = shown.map((m: RewardMember, index) => html`
+      <li class="list-row rewards-member" ?data-fill-row=${index >= cap}>
         ${rewardAvatarHTML(m)}
         <span class="list-row__main rewards-member__body">
-          <span class="list-row__name rewards-member__name">${esc(m.display_name)}</span>
+          <span class="list-row__name rewards-member__name">${m.display_name}</span>
           ${rewardGoalHTML(m.balance, rewards.catalog, m.display_name, { compact: spans.rows < 2 })}
         </span>
-        <span class="list-row__end rewards-member__points">${esc(t('dashboard.metricPoints', { count: Number(m.balance) || 0 }))}</span>
-      </li>`).join('');
+        <span class="list-row__end rewards-member__points">${t('dashboard.metricPoints', { count: Number(m.balance) || 0 })}</span>
+      </li>`);
   const more = sorted.length - Math.min(shown.length, cap);
   const pending = rewards.view === 'approver' ? (Number(rewards.pending) || 0) + (Number(rewards.moneyPending) || 0) : 0;
-  return `
+  return html`
     <div class="widget__body widget__body--rows rewards-widget">
       ${widgetRows(rows, { tag: 'ul', className: 'rewards-widget__members' })}
-      ${more > 0 ? `<p class="rewards-widget__more"${fillMoreAttrs(fill, more, 'dashboard.shoppingMore')}>${esc(t('dashboard.shoppingMore', { count: more }))}</p>` : ''}
-      ${pending > 0 ? rewardsFooterHTML(t('dashboard.rewardsPending', { count: pending })) : ''}
+      ${more > 0 ? html`<p class="rewards-widget__more" ${fillMore(fill, more, 'dashboard.shoppingMore')}>${t('dashboard.shoppingMore', { count: more })}</p>` : nothing}
+      ${pending > 0 ? rewardsFooterHTML(t('dashboard.rewardsPending', { count: pending })) : nothing}
     </div>`;
 }
 
@@ -230,7 +232,7 @@ export function renderRewardsWidget(rewards: RewardsData | null | undefined, siz
   const members = r.view === 'self' ? (own ? [own] : []) : standings;
   const header = widgetHeader('rewards', t('nav.rewards'), null, '/rewards');
   const fill = rewardsFillRows(r, own, members, sizeSpans(size));
-  const span = tileSpanAttrs((sz: string, k = 0) => rewardsTileModel(r, own, members, sizeSpans(sz), k), size, fill);
+  const span = tileSpan((sz: string, k = 0) => rewardsTileModel(r, own, members, sizeSpans(sz), k), size, fill);
 
   if (!members.length) {
     // Praemien anlegen ist Elternsache: einem Kind einen Knopf zu zeigen, der
@@ -238,9 +240,9 @@ export function renderRewardsWidget(rewards: RewardsData | null | undefined, siz
     // Zusage aus #700.
     const cta = r.view === 'approver' && navModuleAccess('rewards') === 'write'
       ? emptyRouteAction('/rewards', t('common.add')) : null;
-    return `<div class="widget widget--rewards"${span}>
+    return html`<div class="widget widget--rewards" ${span}>
       ${header}
-      ${widgetEmptyHtml(t('dashboard.noRewards'), cta, 'rewards')}
+      ${widgetEmpty(t('dashboard.noRewards'), cta, 'rewards')}
     </div>`;
   }
 
@@ -251,7 +253,7 @@ export function renderRewardsWidget(rewards: RewardsData | null | undefined, siz
   const body = own && members.length === 1
     ? renderRewardsSelf(own, r, spans, fill)
     : renderRewardsFamily(members, r, spans, fill);
-  return `<div class="widget widget--rewards"${span}>
+  return html`<div class="widget widget--rewards" ${span}>
     ${header}
     ${body}
   </div>`;

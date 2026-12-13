@@ -13,11 +13,92 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   quiet line at the end of the list shows what is still to buy, what is in the cart and the
   total, updates as items are ticked off or priced, and stays hidden while no item has a price.
 
+## [2.100.0] - 2026-12-13
+
+### Added
+- **Tasks can show who created them (#2451).** Administrators turn on Settings > Tasks >
+  "Show creator in task list"; the task list then names the creator next to each title and in
+  the task's details, and a filter narrows the list to one creator. The household's own tasks
+  are unaffected when the setting is off, and a one-person household never shows it.
+  For API clients, task responses gain three optional fields, `created_by_name`,
+  `created_by_color` and `created_by_avatar`.
+
 ### Fixed
+- **The server no longer crashes when a calendar or address book server closes a large
+  response early.** The image runs on Node.js 24.24.0, whose bundled HTTP client fixes a check
+  that stopped the whole process when a server closed the connection while a large response
+  was still being read (GHSA-h5rf-4xrf-76mc). Reported on Home Assistant with a Radicale
+  server: opening Calendar or Tasks crashed Yuvomi (#3244).
+- **Removing a birthday photo no longer loses keyboard focus.** In the birthday editor,
+  "Remove photo" disappears once the photo is gone; focus now moves to the photo picker next to
+  it instead of falling back to the start of the page.
+- **A document dialog whose item disappeared closes even when a question lay on top of it.** If
+  you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
+  an answer that the document or folder no longer exists left the dialog open after Cancel, still
+  showing the item that was gone. The dialog now closes as soon as it comes back, as it already
+  did after a successful save.
+- **Going to another page while the current one still loads keeps the new address.** With a
+  dialog open on a page that was still loading, tapping another page closed the dialog, and
+  the browser's step back for that dialog landed after the new page's address: the new page was
+  drawn under the old address, and Back led somewhere unexpected. The new page now waits for
+  that step before it writes its address (#3161).
+- **A reminders sync that cannot read its waiting local deletions and edits stops instead of
+  undoing them.** When the list of tasks and shopping items deleted or edited here but not yet
+  sent to the CalDAV server could not be read, the sync treated it as empty: it could bring a
+  deleted task back or overwrite a local edit with the server's copy. That account's sync now
+  stops before it writes anything for the list, logs the error, and tries again on the next
+  run (#3154).
+
+### Security
+- **The household's own meal names show as text in the week plan.** Any member can rename the
+  four meals for the whole household. In the week plan the name sat unescaped in the row label
+  and in the label of every slot, so a name containing HTML was drawn as markup for everyone in
+  the household. The name is now escaped there, as it already was in the meal dialog, the
+  recipes page, the dashboard and the settings.
+
+## [2.99.0] - 2026-12-07
+
+### Added
+- **Calendar and task lists show a bell when a reminder of yours will notify for an entry**
+  (#2687). Until now a reminder only showed at the bottom of the edit form and in the detail
+  view, so a list did not tell which appointments and tasks would notify you. The bell stands
+  before the title in the agenda, in the day list under the month, in search results and in the
+  day view, and next to the recurrence mark on task rows and Kanban cards. The month and week
+  grids leave it out, because every mark there costs the title characters. It shows your own
+  reminders only. On a series it marks the one occurrence the reminder belongs to, the first
+  that starts at or after it, and the detail view of the other occurrences no longer lists a
+  reminder that stays silent there. Done and archived tasks carry no bell. API answers for
+  tasks and events carry the same information as `has_reminder`.
+- **Deleting a calendar asks whether its events go with it or move** (#2570). The confirmation
+  now names the number of events and offers a choice: delete them too, or move them to another
+  calendar (the default calendar preselected). With no events, it stays the plain confirmation
+  it was before. Moving never pushes a synced event anywhere - a local calendar move isn't a
+  change to what the event looks like at Google, CalDAV or iCloud - and only deleting the events,
+  or moving them to a calendar other than the default, stops the "also uploads to iCloud" note
+  from applying. Deleting takes only the events you could delete one by one; another member's
+  private event, or one you may not edit, moves to the default calendar instead. Existing API
+  callers that send no body keep today's behavior unchanged.
+- **Serbian dinar (RSD) as a currency.** A household in Serbia can now keep its budget, accounts,
+  subscriptions and split expenses in RSD instead of converting every amount by hand (D#3136).
+
+### Fixed
+- **A hidden birthday layer hides every birthday of a day.** With the birthday layer switched
+  off, a day with two or more birthdays still showed all of them except the first in the month,
+  week and day views. Now none of them shows until the layer is switched on again.
+- **Switching off a reminder list no longer empties it in Yuvomi.** With a second list
+  of the same account still syncing into Tasks or Shopping, the next sync deleted every task or
+  item of a list that was switched off or had disappeared from the server. A sync now removes
+  only entries of the lists it has just read; a list that is switched off keeps its entries,
+  as it already did when it was the only list.
 - **A newer iOS app keeps working against an older server.** The API description no longer
   marks `familyStatuses` in the dashboard response as required; the server still sends it.
   A field added to a response the app uses now always stays optional, so an app built against
   a newer server version does not fail to read an older server's dashboard.
+
+### Security
+- **The container image runs Node.js 24.23.0.** The image was still pinned to Node.js 24.22.2,
+  which misses the HTTP/2 and TLS fixes of Node.js 24.22.3 (#2859). Both stages of the
+  `Dockerfile` now pin the current `node:24-slim` digest.
 
 ## [2.98.0] - 2026-12-02
 

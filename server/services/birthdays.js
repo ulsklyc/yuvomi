@@ -221,12 +221,12 @@ function nameDayEventDescription(name, locale) {
  *
  * Die Connection wird durchgereicht: `syncBirthdayArtifacts` läuft auch mit einer
  * eigenen (processDueNotifications gibt seine weiter, test-dashboard.js nutzt
- * das). Über `db.get()` geschrieben landete die Vormerkung sonst in einer anderen
- * Datenbank als der Termin, auf den sie sich bezieht.
+ * das). Die Vormerkung geht über dieselbe Connection wie der Termin, auf den sie
+ * sich bezieht.
  */
 function deleteCalendarEvent(database, eventId) {
   const event = database.prepare('SELECT * FROM calendar_events WHERE id = ?').get(eventId);
-  if (event) queueEventDeletion(event, database);
+  if (event) queueEventDeletion(database, event);
   database.prepare('DELETE FROM calendar_events WHERE id = ?').run(eventId);
 }
 
@@ -467,8 +467,7 @@ function deleteBirthdayArtifacts(database, birthday) {
  * der Apple-Sync jedes lokale Event ohne Kalenderzuordnung hochlädt und die
  * Zeile danach auf `external_source = 'apple'` stellt.
  *
- * Der Marker wird bewusst inline gesetzt statt über markOutbound(): das schreibt
- * über db.get() und würde die übergebene Connection umgehen.
+ * Der Marker geht über markInlineOutbound mit der übergebenen Connection.
  *
  * @param {object} database
  * @returns {number} Zahl der tatsächlich geänderten Termine

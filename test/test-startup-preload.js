@@ -244,7 +244,8 @@ test('wer Klassen eines nachgeladenen Blatts rendert, stellt das Blatt sicher', 
     for (const entry of readdirSync(new URL(dir, PUBLIC), { withFileTypes: true })) {
       const rel = `${dir}${entry.name}`;
       if (entry.isDirectory()) { if (!['vendor/', 'locales/'].some((v) => `${rel}/`.endsWith(v))) walk(`${rel}/`); continue; }
-      if (/\.js$/.test(entry.name) && !/\.min\.js$/.test(entry.name)) sources.push(`/${rel}`);
+      // `.ts` too: the folder pages (pages/calendar/, pages/dashboard/) are TypeScript parts.
+      if (/\.(js|ts)$/.test(entry.name) && !/\.min\.js$/.test(entry.name)) sources.push(`/${rel}`);
     }
   };
   walk('');
@@ -475,7 +476,7 @@ test('lendPageStyle: am Ende von <head>, einmal je Blatt, geht mit dem Signal de
 });
 
 test('lendPageStyle: Termin und Notiz leihen ihr Seitenblatt, bevor ihr Formular ueber einer fremden Seite aufgeht', () => {
-  for (const [file, fn, href] of [['pages/calendar.js', 'openNewEvent', '/styles/calendar.css'], ['pages/notes.js', 'openNewNote', '/styles/notes.css']]) {
+  for (const [file, fn, href] of [['pages/calendar/detail.ts', 'openNewEvent', '/styles/calendar.css'], ['pages/notes.js', 'openNewNote', '/styles/notes.css']]) {
     const src = read(file);
     const at = src.indexOf(`export async function ${fn}(`);
     assert.ok(at >= 0, `${file} exportiert ${fn} nicht`);

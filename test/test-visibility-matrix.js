@@ -704,8 +704,7 @@ async function measureMedicationDelivery() {
   for (const row of seed.rows.medications) insertSchedule.run(row.id);
   /** @type {Array<{ userId: number, tag: string }>} */
   const pushes = [];
-  const run = processDueMedications({
-    database: db,
+  const run = processDueMedications(db, {
     pushService: { sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ userId, /** @type {any} */ payload) => { pushes.push({ userId, tag: payload.tag }); return 0; } },
     channelStore: { listEnabledChannelsForUser: () => [] },
     providers: {},

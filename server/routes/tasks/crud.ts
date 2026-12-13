@@ -34,6 +34,7 @@ import * as v from '../../api/formats.ts';
 import { validateRequest } from '../../api/validate-request.ts';
 import { ARCHIVE_STATUS, MAX_ROTATION_POOL } from '../../services/task-fields.js';
 import { personAvatarUrlSql } from '../../services/person-avatar.js';
+import { ownReminderIds } from '../../services/reminder-flags.js';
 import {
   pushToCalDAV,
   pathId,
@@ -162,6 +163,27 @@ function attachDocumentCounts(tasks: any[], viewer: any) {
   `).all({ me: viewer.userId });
   const map = new Map(counts.map((r: any) => [r.id, r.n]));
   for (const task of tasks) task.document_count = map.get(task.id) ?? 0;
+  return tasks;
+}
+
+/**
+ * Die Glocke in der Liste: `has_reminder`, wenn sich an der Aufgabe eine eigene,
+ * nicht verworfene Erinnerung des Betrachters meldet (services/reminder-flags.js).
+ * Eine Abfrage für die ganze Liste, aus demselben Grund wie attachDocumentCounts.
+ *
+ * NICHT AN ERLEDIGTEN UND ABGELEGTEN AUFGABEN (#2687): sie sollen nicht mehr
+ * erinnern, also verspricht die Liste es auch nicht. Die Zeile bleibt stehen,
+ * und Wiederöffnen bringt die Glocke zurück - dieselbe Bedingung wie
+ * OPEN_TASK_REMINDER_SQL in routes/reminders.js.
+ * @param userId Wer liest (`taskReader(req).userId`); der Wandmodus hat niemanden.
+ */
+function attachReminderFlags(tasks: any[], userId: unknown) {
+  if (!tasks.length) return tasks;
+  const viewer = typeof userId === 'number' ? userId : null;
+  const ids = ownReminderIds(db.get(), 'task', tasks.map((t: any) => t.id), viewer);
+  for (const task of tasks) {
+    task.has_reminder = task.status !== 'done' && task.archived_at == null && ids.has(Number(task.id));
+  }
   return tasks;
 }
 
@@ -307,9 +329,12 @@ function loadSubtasks(taskId: number, reader: ReturnType<typeof taskReader>) {
   // Mit den Tags käme deren Freitext dazu.
   const rows = db.get().prepare(`
     SELECT t.*, u.display_name AS assigned_name, u.avatar_color AS assigned_color,
-      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL}
+      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL},
+      cu.display_name AS created_by_name, cu.avatar_color AS created_by_color,
+      ${personAvatarUrlSql('cu')} AS created_by_avatar
     FROM tasks t
     LEFT JOIN users u ON t.assigned_to = u.id
+    LEFT JOIN users cu ON t.created_by = cu.id
     WHERE t.parent_task_id = ?
       AND ${taskVisibleWhere(reader, 't')}
     ORDER BY t.created_at ASC
@@ -413,6 +438,9 @@ export function registerTaskReadRoutes(router: any) {
       u.avatar_color AS assigned_color,
       ${personAvatarUrlSql('u')} AS assigned_avatar,
       ${ASSIGNED_USERS_SQL},
+      cu.display_name AS created_by_name,
+      cu.avatar_color AS created_by_color,
+      ${personAvatarUrlSql('cu')} AS created_by_avatar,
       -- Unteraufgaben tragen eine EIGENE Sichtbarkeit, und diese Liste hing nie
       -- an ihr: unter einer geteilten Elternaufgabe lief eine private
       -- Unteraufgabe samt Titel mit, und Zähler wie Fortschrittsbalken zählten
@@ -429,6 +457,7 @@ export function registerTaskReadRoutes(router: any) {
                ORDER BY s.created_at ASC) s) AS subtasks
     FROM tasks t
     LEFT JOIN users u ON t.assigned_to = u.id
+    LEFT JOIN users cu ON t.created_by = cu.id
     WHERE ${taskScopeWhere('t', { includeFuture: !!include_future })}
   `;
     const params = [];
@@ -530,7 +559,7 @@ export function registerTaskReadRoutes(router: any) {
   `;
 
     const rows = db.get().prepare(sql).all(...params, { me: reader.userId }).map((task: any) => ({ ...task, subtasks: JSON.parse(task.subtasks || '[]') })).map(addAssignedUsers);
-    res.json({ data: attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))) });
+    res.json({ data: attachReminderFlags(attachRotation(attachTags(attachDocumentCounts(rows, documentViewer(req)))), reader.userId) });
   });
 
   // --------------------------------------------------------
@@ -543,9 +572,12 @@ export function registerTaskReadRoutes(router: any) {
     const reader = taskReader(req);
     const task = db.get().prepare(`
     SELECT t.*, u.display_name AS assigned_name, u.avatar_color AS assigned_color,
-      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL}
+      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL},
+      cu.display_name AS created_by_name, cu.avatar_color AS created_by_color,
+      ${personAvatarUrlSql('cu')} AS created_by_avatar
     FROM tasks t
     LEFT JOIN users u ON t.assigned_to = u.id
+    LEFT JOIN users cu ON t.created_by = cu.id
     WHERE t.id = ? AND t.parent_task_id IS NULL
       AND ${taskVisibleWhere(reader, 't')}
   `).get(pathId(req), { me: reader.userId });
@@ -733,8 +765,11 @@ export function registerTaskCreateRoute(router: any) {
 
     const task = db.get().prepare(`
     SELECT t.*, u.display_name AS assigned_name, u.avatar_color AS assigned_color,
-      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL}
+      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL},
+      cu.display_name AS created_by_name, cu.avatar_color AS created_by_color,
+      ${personAvatarUrlSql('cu')} AS created_by_avatar
     FROM tasks t LEFT JOIN users u ON t.assigned_to = u.id
+    LEFT JOIN users cu ON t.created_by = cu.id
     WHERE t.id = ?
   `).get(taskId);
 
@@ -996,8 +1031,11 @@ export function registerTaskUpdateRoute(router: any) {
       // nicht über Lesearbeit gehalten wird.
       updated = db.get().prepare(`
       SELECT t.*, u.display_name AS assigned_name, u.avatar_color AS assigned_color,
-        ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL}
+        ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL},
+        cu.display_name AS created_by_name, cu.avatar_color AS created_by_color,
+        ${personAvatarUrlSql('cu')} AS created_by_avatar
       FROM tasks t LEFT JOIN users u ON t.assigned_to = u.id
+      LEFT JOIN users cu ON t.created_by = cu.id
       WHERE t.id = ?
     `).get(pathId(req));
       attachTags([updated]);

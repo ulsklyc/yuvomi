@@ -10,11 +10,12 @@
 // --------------------------------------------------------
 
 import { createLogger } from '../../logger.js';
-import * as db from '../../db.js';
 import { isAccountWideRefusal } from '../../utils/caldav-client.js';
 import {
   MAX_OUTBOUND_ATTEMPTS, OUTBOUND_SOURCES, mirroredFieldsChanged, outboundFailureAction, sameCalendarUrl,
 } from './policy.js';
+
+/** @typedef {ReturnType<typeof import('../../db.js').get>} Connection */
 
 const log = createLogger('CalendarOutbound');
 
@@ -70,9 +71,10 @@ function accountCountFilter(source, accountId) {
  * (`queueEventDeletion`). Umgekehrt bekommt ein bestehender Auftrag
  * nachträglich keine - Adresse und ETag benennen zusammen EIN Objekt, und die
  * Adresse des bestehenden bleibt.
+ * @param {Connection} conn
  * @returns {boolean} true, wenn eine Löschung vorgemerkt ist
  */
-export function queueDeletion({ source, calendarExternalId, eventExternalId, objectUrl = null, accountId = null, etag = null }, database = null) {
+export function queueDeletion(conn, { source, calendarExternalId, eventExternalId, objectUrl = null, accountId = null, etag = null }) {
   if (!source || !eventExternalId) return false;
   if (!calendarExternalId && !objectUrl) return false;
   const state = objectUrl && etag ? String(etag) : null;
@@ -88,7 +90,7 @@ export function queueDeletion({ source, calendarExternalId, eventExternalId, obj
     // und der neue füllt nur, was dort noch fehlt - nie die Adresse des einen
     // mit dem Konto des anderen paaren. Fehlt die Adresse, findet der Lauf das
     // Objekt über seinen Abruf (`processPendingDeletions`).
-    (database || db.get()).prepare(`
+    conn.prepare(`
       INSERT INTO calendar_pending_deletions
         (source, calendar_external_id, event_external_id, object_url, caldav_account_id, etag)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -102,7 +104,7 @@ export function queueDeletion({ source, calendarExternalId, eventExternalId, obj
 
   // Hier gewinnt die neue Adresse, also auch ihr Stand; ohne neue Adresse ist
   // der neue Auftrag unbedingt, und die Bedingung fällt.
-  (database || db.get()).prepare(`
+  conn.prepare(`
     INSERT INTO calendar_pending_deletions (source, calendar_external_id, event_external_id, object_url, etag)
     VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(source, calendar_external_id, event_external_id)
@@ -112,11 +114,14 @@ export function queueDeletion({ source, calendarExternalId, eventExternalId, obj
   return true;
 }
 
-/** @param {{accountId?: number|null}} [scope] für 'caldav' Pflicht */
-export function pendingDeletions(source, { accountId = null } = {}) {
+/**
+ * @param {Connection} conn
+ * @param {{accountId?: number|null}} [scope] für 'caldav' Pflicht
+ */
+export function pendingDeletions(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingDeletions');
   if (!filter) return [];
-  return db.get().prepare(`
+  return conn.prepare(`
     SELECT id, calendar_external_id, event_external_id, object_url, attempts, etag
     FROM calendar_pending_deletions
     WHERE source = ?${filter.sql}
@@ -124,18 +129,22 @@ export function pendingDeletions(source, { accountId = null } = {}) {
   `).all(source, ...filter.args);
 }
 
-export function pendingDeletionCount(source, { accountId = null } = {}) {
+/** @param {Connection} conn */
+export function pendingDeletionCount(conn, source, { accountId = null } = {}) {
   const filter = accountCountFilter(source, accountId);
-  return db.get().prepare(
+  return conn.prepare(
     `SELECT COUNT(*) AS c FROM calendar_pending_deletions WHERE source = ?${filter.sql}`
   ).get(source, ...filter.args).c;
 }
 
-/** Ist für diese externe Event-ID eine Löschung offen? Schützt den Inbound. */
-export function hasPendingDeletion(source, eventExternalId, { accountId = null } = {}) {
+/**
+ * Ist für diese externe Event-ID eine Löschung offen? Schützt den Inbound.
+ * @param {Connection} conn
+ */
+export function hasPendingDeletion(conn, source, eventExternalId, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'hasPendingDeletion');
   if (!filter) return false;
-  return !!db.get().prepare(
+  return !!conn.prepare(
     `SELECT 1 FROM calendar_pending_deletions WHERE source = ? AND event_external_id = ?${filter.sql}`
   ).get(source, eventExternalId, ...filter.args);
 }
@@ -147,13 +156,14 @@ export function hasPendingDeletion(source, eventExternalId, { accountId = null }
  * Termin, den ein anderes unter derselben UID führt.
  * Fehlt die Tabelle (gedriftete Datenbank), gilt "keine offenen Löschungen":
  * ein Inbound-Lauf darf daran nicht scheitern.
+ * @param {Connection} conn
  */
-export function pendingDeletionUids(source, { accountId = null } = {}) {
+export function pendingDeletionUids(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingDeletionUids');
   if (!filter) return new Set();
   try {
     return new Set(
-      db.get().prepare(
+      conn.prepare(
         `SELECT event_external_id FROM calendar_pending_deletions WHERE source = ?${filter.sql}`
       ).all(source, ...filter.args).map((r) => r.event_external_id)
     );
@@ -186,14 +196,15 @@ export function pendingDeletionUids(source, { accountId = null } = {}) {
  * Liefert der Server zu dem Objekt keinen ETag, bleibt es verdeckt; dann
  * entscheidet die Vorbedingung am DELETE.
  *
+ * @param {Connection} conn
  * @returns {(uid: string, calendarUrl: string, objectUrl?: string|null, etag?: string|null) => boolean}
  */
-export function pendingDeletionGuard(source, { accountId = null } = {}) {
+export function pendingDeletionGuard(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingDeletionGuard');
   if (!filter) return () => false;
   let rows;
   try {
-    rows = db.get().prepare(`
+    rows = conn.prepare(`
       SELECT event_external_id, calendar_external_id, object_url, etag
       FROM calendar_pending_deletions WHERE source = ?${filter.sql}
     `).all(source, ...filter.args);
@@ -247,22 +258,23 @@ export function isConditionalDeletion(row) {
  * `target.etag` (#1883): der Stand des Objekts, an das das abgelehnte DELETE
  * ging. Mit ihm wartet der Auftrag nur auf dieses Objekt in diesem Stand.
  *
+ * @param {Connection} conn
  * @returns {boolean} true, wenn die Absage an einem Auftrag dieses Kontos vermerkt ist
  */
-export function queueRefusedDeletion(target, err) {
+export function queueRefusedDeletion(conn, target, err) {
   const forCaldav = target.source === 'caldav';
   const key = [target.source, target.calendarExternalId || '', target.eventExternalId];
   if (forCaldav) {
     // Lesen und Schreiben ohne await dazwischen.
-    const existing = db.get().prepare(`
+    const existing = conn.prepare(`
       SELECT caldav_account_id FROM calendar_pending_deletions
       WHERE source = ? AND calendar_external_id = ? AND event_external_id = ?
     `).get(...key);
     if (existing && existing.caldav_account_id != null && existing.caldav_account_id !== target.accountId) return false;
   }
-  if (!queueDeletion(target)) return false;
+  if (!queueDeletion(conn, target)) return false;
   const counts = isAccountWideRefusal(err) ? 0 : 1;
-  db.get().prepare(`
+  conn.prepare(`
     UPDATE calendar_pending_deletions SET attempts = attempts + ?, last_error = ?
     WHERE source = ? AND calendar_external_id = ? AND event_external_id = ?${forCaldav ? ' AND caldav_account_id = ?' : ''}
   `).run(counts, String(err?.message || err).slice(0, 500), ...key, ...(forCaldav ? [target.accountId] : []));
@@ -275,12 +287,13 @@ export function queueRefusedDeletion(target, err) {
  * gewollt. Ohne das träfe ein Auftrag aus einem früheren Umzug in die
  * Gegenrichtung genau dieses Objekt, und der Termin wäre überall fort.
  * Für 'caldav' nur der Auftrag des Kontos, das umgezogen hat.
+ * @param {Connection} conn
  */
-export function dropDeletionsIn({ source, calendarExternalId, eventExternalId, accountId = null }) {
+export function dropDeletionsIn(conn, { source, calendarExternalId, eventExternalId, accountId = null }) {
   if (!source || !calendarExternalId || !eventExternalId) return 0;
   const filter = accountFilter(source, accountId, 'dropDeletionsIn');
   if (!filter) return 0;
-  return Number(db.get().prepare(`
+  return Number(conn.prepare(`
     DELETE FROM calendar_pending_deletions
     WHERE source = ? AND calendar_external_id = ? AND event_external_id = ?${filter.sql}
   `).run(source, calendarExternalId, eventExternalId, ...filter.args).changes) || 0;
@@ -291,12 +304,13 @@ export function dropDeletionsIn({ source, calendarExternalId, eventExternalId, a
  * den Migration 238 nicht sicher zuordnen konnte. Es gibt kein Konto, über das
  * sie gesendet werden dürften, und ohne dieses Abräumen blieben sie für immer
  * liegen. Der Termin kann danach einmal zurückkommen.
+ * @param {Connection} conn
  * @returns {number} Zahl der abgeräumten Aufträge
  */
-export function dropDeletionsWithoutAccount() {
+export function dropDeletionsWithoutAccount(conn) {
   let removed = 0;
   try {
-    removed = Number(db.get().prepare(
+    removed = Number(conn.prepare(
       "DELETE FROM calendar_pending_deletions WHERE source = 'caldav' AND caldav_account_id IS NULL"
     ).run().changes) || 0;
   } catch (err) {
@@ -325,18 +339,19 @@ export function dropDeletionsWithoutAccount() {
  * Ohne Anfrage an den Server. Taucht der Kalender doch wieder auf (die
  * Auflistung war unvollständig), kann der gelöschte Termin einmal zurückkommen.
  *
+ * @param {Connection} conn
  * @param {string} source 'caldav' | 'apple'
  * @param {object} p
  * @param {number} [p.accountId]  bei CalDAV das Konto, dessen Auflistung das ist
  * @param {Iterable<string>} p.listedUrls  jede Collection, die der Server nennt
  * @returns {number} abgeräumte Aufträge
  */
-export function dropDeletionsOfMissingCalendars(source, { accountId = null, listedUrls }) {
+export function dropDeletionsOfMissingCalendars(conn, source, { accountId = null, listedUrls }) {
   const listed = [...(listedUrls || [])];
   if (listed.length === 0) return 0;
   let rows;
   try {
-    rows = pendingDeletions(source, { accountId });
+    rows = pendingDeletions(conn, source, { accountId });
   } catch (err) {
     log.warn(`Pending deletions are not readable (${err.message}); nothing was cleared.`);
     return 0;
@@ -345,7 +360,7 @@ export function dropDeletionsOfMissingCalendars(source, { accountId = null, list
   for (const row of rows) {
     const calendarUrl = row.calendar_external_id;
     if (!calendarUrl || listed.some((url) => sameCalendarUrl(url, calendarUrl))) continue;
-    dropDeletion(row.id);
+    dropDeletion(conn, row.id);
     gone.set(calendarUrl, (gone.get(calendarUrl) || 0) + 1);
   }
   let dropped = 0;
@@ -359,19 +374,22 @@ export function dropDeletionsOfMissingCalendars(source, { accountId = null, list
 /**
  * Wie viele Löschaufträge dieses Kontos warten, weil ihr Kalender abgewählt
  * ist (#1884)? Für die Meldung des Laufs.
+ * @param {Connection} conn
  * @param {(calendarUrl: string) => boolean} isSelected
  */
-export function deletionsWaitingForSelection(source, { accountId = null, isSelected }) {
-  return pendingDeletions(source, { accountId })
+export function deletionsWaitingForSelection(conn, source, { accountId = null, isSelected }) {
+  return pendingDeletions(conn, source, { accountId })
     .filter((row) => row.calendar_external_id && !isSelected(row.calendar_external_id)).length;
 }
 
-export function dropDeletion(id) {
-  db.get().prepare('DELETE FROM calendar_pending_deletions WHERE id = ?').run(id);
+/** @param {Connection} conn */
+export function dropDeletion(conn, id) {
+  conn.prepare('DELETE FROM calendar_pending_deletions WHERE id = ?').run(id);
 }
 
-export function failDeletion(id, err, { counts = true } = {}) {
-  db.get().prepare(
+/** @param {Connection} conn */
+export function failDeletion(conn, id, err, { counts = true } = {}) {
+  conn.prepare(
     'UPDATE calendar_pending_deletions SET attempts = attempts + ?, last_error = ? WHERE id = ?'
   ).run(counts ? 1 : 0, String(err?.message || err).slice(0, 500), id);
 }
@@ -381,25 +399,26 @@ export function failDeletion(id, err, { counts = true } = {}) {
  * Die Wege über CalDAV geben `davFailureAction` mit, Google
  * `googleFailureAction`, und mit `onWait`, was eine kontoweite Absage anhält
  * (#1863, #2136).
+ * @param {Connection} conn
  * @returns {boolean} true, wenn der Tombstone erledigt (oder aufgegeben) ist
  */
-export function handleDeletionError(err, row, provider, { failureAction = outboundFailureAction, onWait = null } = {}) {
+export function handleDeletionError(conn, err, row, provider, { failureAction = outboundFailureAction, onWait = null } = {}) {
   const action = failureAction(err, row.attempts);
   if (action === 'settled') {
-    dropDeletion(row.id);
+    dropDeletion(conn, row.id);
     return true;
   }
   if (action === 'wait') {
     onWait?.(err);
-    failDeletion(row.id, err, { counts: false });
+    failDeletion(conn, row.id, err, { counts: false });
     log.warn(`[${provider}] Remote deletion of ${row.event_external_id} was refused for the whole account, it waits without using up an attempt:`, err.message);
     return false;
   }
   const attempts = row.attempts + 1;
-  failDeletion(row.id, err);
+  failDeletion(conn, row.id, err);
   if (action === 'give-up') {
     log.error(`[${provider}] Giving up on remote deletion of ${row.event_external_id} after ${attempts} attempt(s):`, err.message);
-    dropDeletion(row.id);
+    dropDeletion(conn, row.id);
     return true;
   }
   log.warn(`[${provider}] Remote deletion failed for ${row.event_external_id} (attempt ${attempts}):`, err.message);
@@ -428,10 +447,10 @@ export function handleDeletionError(err, row, provider, { failureAction = outbou
 /**
  * Der Inline-Marker fuer gespiegelte Termine, deren Zeile schon in der Hand
  * ist und die ueber EINE uebergebene Verbindung geschrieben werden muss
- * (housekeeping.js, birthdays.js). Anders als `markEventOutbound` laeuft er
- * nicht ueber `db.get()` und lehnt keinen schreibgeschuetzten Provider ab: der
- * Marker ist auch der Schutz davor, dass der Inbound die lokale Aenderung
- * ueberschreibt (`if (existing?.outbound_dirty) continue`).
+ * (housekeeping.js, birthdays.js). Anders als `markEventOutbound` lehnt er
+ * keinen schreibgeschuetzten Provider ab: der Marker ist auch der Schutz
+ * davor, dass der Inbound die lokale Aenderung ueberschreibt
+ * (`if (existing?.outbound_dirty) continue`).
  *
  * Nimmt ein gespiegelter CalDAV-Termin OHNE Konto (#1860) teil, wird nichts
  * vorgemerkt: er wird nie gesendet, und der Marker hielte die Zeile sonst von
@@ -452,9 +471,10 @@ export function markInlineOutbound(database, event) {
   return true;
 }
 
-export function markOutbound(eventId, { dirty = false, moveTo = null, cancelMove = false } = {}) {
+/** @param {Connection} conn */
+export function markOutbound(conn, eventId, { dirty = false, moveTo = null, cancelMove = false } = {}) {
   if (!dirty && !moveTo && !cancelMove) return false;
-  const row = db.get().prepare(`
+  const row = conn.prepare(`
     UPDATE calendar_events
     SET outbound_dirty    = CASE WHEN ? THEN 1 ELSE outbound_dirty END,
         outbound_move_to  = CASE WHEN ? THEN NULL ELSE COALESCE(?, outbound_move_to) END,
@@ -465,11 +485,14 @@ export function markOutbound(eventId, { dirty = false, moveTo = null, cancelMove
   return !!(row && (row.outbound_dirty || row.outbound_move_to));
 }
 
-/** @param {{accountId?: number|null}} [scope] für 'caldav' Pflicht */
-export function pendingUpdates(source, { accountId = null } = {}) {
+/**
+ * @param {Connection} conn
+ * @param {{accountId?: number|null}} [scope] für 'caldav' Pflicht
+ */
+export function pendingUpdates(conn, source, { accountId = null } = {}) {
   const filter = accountFilter(source, accountId, 'pendingUpdates');
   if (!filter) return [];
-  return db.get().prepare(`
+  return conn.prepare(`
     SELECT * FROM calendar_events
     WHERE (outbound_dirty = 1 OR outbound_move_to IS NOT NULL)
       AND external_source = ? AND external_calendar_id IS NOT NULL${filter.sql}
@@ -477,9 +500,10 @@ export function pendingUpdates(source, { accountId = null } = {}) {
   `).all(source, ...filter.args);
 }
 
-export function pendingUpdateCount(source, { accountId = null } = {}) {
+/** @param {Connection} conn */
+export function pendingUpdateCount(conn, source, { accountId = null } = {}) {
   const filter = accountCountFilter(source, accountId);
-  return db.get().prepare(`
+  return conn.prepare(`
     SELECT COUNT(*) AS c FROM calendar_events
     WHERE (outbound_dirty = 1 OR outbound_move_to IS NOT NULL)
       AND external_source = ? AND external_calendar_id IS NOT NULL${filter.sql}
@@ -498,12 +522,13 @@ export function pendingUpdateCount(source, { accountId = null } = {}) {
  * einmal und gibt nach MAX_OUTBOUND_ATTEMPTS auf. Danach ist die Zeile sauber,
  * und das nächste Konto, das ihre UID liefert, übernimmt sie mit dem Stand des
  * Servers.
+ * @param {Connection} conn
  * @returns {number} Zahl der Zeilen, an denen noch etwas wartet
  */
-export function ageUpdatesWithoutAccount() {
+export function ageUpdatesWithoutAccount(conn) {
   let rows;
   try {
-    rows = db.get().prepare(`
+    rows = conn.prepare(`
       SELECT id, outbound_attempts FROM calendar_events
       WHERE external_source = 'caldav' AND caldav_account_id IS NULL
         AND (outbound_dirty = 1 OR outbound_move_to IS NOT NULL)
@@ -517,9 +542,9 @@ export function ageUpdatesWithoutAccount() {
   for (const row of rows) {
     if (row.outbound_attempts + 1 >= MAX_OUTBOUND_ATTEMPTS) {
       log.error(`Giving up on the local change of event ${row.id} after ${row.outbound_attempts + 1} run(s): it belongs to no CalDAV account.`);
-      clearOutbound(row.id);
+      clearOutbound(conn, row.id);
     } else {
-      failOutbound(row.id);
+      failOutbound(conn, row.id);
       waiting++;
     }
   }
@@ -529,9 +554,12 @@ export function ageUpdatesWithoutAccount() {
   return waiting;
 }
 
-/** Alles erledigt: Push und Umzug. */
-export function clearOutbound(eventId) {
-  db.get().prepare(`
+/**
+ * Alles erledigt: Push und Umzug.
+ * @param {Connection} conn
+ */
+export function clearOutbound(conn, eventId) {
+  conn.prepare(`
     UPDATE calendar_events
     SET outbound_dirty = 0, outbound_move_to = NULL, outbound_attempts = 0
     WHERE id = ?
@@ -546,19 +574,21 @@ export function clearOutbound(eventId) {
  * (#2944): zwischen der Entscheidung und hier liegt oft ein await, in dem der
  * Nutzer ein anderes Ziel gewählt haben kann - das ist ein neuer Umzug.
  *
+ * @param {Connection} conn
  * @param {number} eventId
  * @param {string} [handled] das Ziel, über das entschieden wurde
  */
-export function clearOutboundMove(eventId, handled) {
+export function clearOutboundMove(conn, eventId, handled) {
   const any = handled === undefined;
-  db.get().prepare(`
+  conn.prepare(`
     UPDATE calendar_events SET outbound_move_to = NULL, outbound_attempts = 0
     WHERE id = ? AND (? = 1 OR outbound_move_to IS ?)
   `).run(eventId, any ? 1 : 0, any ? null : handled);
 }
 
-export function failOutbound(eventId) {
-  db.get().prepare(
+/** @param {Connection} conn */
+export function failOutbound(conn, eventId) {
+  conn.prepare(
     'UPDATE calendar_events SET outbound_attempts = outbound_attempts + 1 WHERE id = ?'
   ).run(eventId);
 }
@@ -570,12 +600,13 @@ export function failOutbound(eventId) {
  * Die Wege über CalDAV geben `davFailureAction` mit, Google
  * `googleFailureAction`, und mit `onWait`, was eine kontoweite Absage anhält
  * (#1863, #2136).
+ * @param {Connection} conn
  */
-export function handleUpdateError(err, event, what, provider, giveUp = clearOutbound, { failureAction = outboundFailureAction, onWait = null } = {}) {
+export function handleUpdateError(conn, err, event, what, provider, giveUp = (/** @type {number} */ id) => clearOutbound(conn, id), { failureAction = outboundFailureAction, onWait = null } = {}) {
   const action = failureAction(err, event.outbound_attempts);
   if (action === 'settled') {
     log.warn(`[${provider}] Event ${event.external_calendar_id} no longer exists at the provider, dropping outbound ${what}.`);
-    clearOutbound(event.id);
+    clearOutbound(conn, event.id);
     return;
   }
   if (action === 'wait') {
@@ -590,7 +621,7 @@ export function handleUpdateError(err, event, what, provider, giveUp = clearOutb
     return;
   }
   const attempts = event.outbound_attempts + 1;
-  failOutbound(event.id);
+  failOutbound(conn, event.id);
   log.warn(`[${provider}] Outbound ${what} failed for event ${event.id} (attempt ${attempts}):`, err.message);
 }
 
@@ -605,16 +636,22 @@ function targetFieldFor(source) {
   return null;
 }
 
-/** Externe Kennung des Kalenders, in dem der Termin laut calendar_ref_id liegt. */
-function currentCalendarId(event) {
+/**
+ * Externe Kennung des Kalenders, in dem der Termin laut calendar_ref_id liegt.
+ * @param {Connection} conn
+ */
+function currentCalendarId(conn, event) {
   if (!event.calendar_ref_id) return null;
-  return db.get().prepare('SELECT external_id FROM external_calendars WHERE id = ? AND source = ?')
+  return conn.prepare('SELECT external_id FROM external_calendars WHERE id = ? AND source = ?')
     .get(event.calendar_ref_id, event.external_source)?.external_id ?? null;
 }
 
-/** Der Event-Stand unmittelbar vor dem Provider-Aufruf; null, wenn parallel gelöscht. */
-export function reloadEvent(eventId) {
-  return db.get().prepare('SELECT * FROM calendar_events WHERE id = ?').get(eventId) ?? null;
+/**
+ * Der Event-Stand unmittelbar vor dem Provider-Aufruf; null, wenn parallel gelöscht.
+ * @param {Connection} conn
+ */
+export function reloadEvent(conn, eventId) {
+  return conn.prepare('SELECT * FROM calendar_events WHERE id = ?').get(eventId) ?? null;
 }
 
 /**
@@ -628,6 +665,7 @@ export function reloadEvent(eventId) {
  * deshalb nur, was hinausging - verglichen an den gespiegelten Feldern und an dem
  * Umzug, den dieser Aufruf ausgeführt hat.
  *
+ * @param {Connection} conn
  * @param {object}      sent           die Zeile, aus der der Aufruf gebaut wurde
  * @param {string|null} handledMoveTo  der Umzug, den dieser Aufruf erledigt hat
  * @param {object}      requested      die Zeile, auf deren Ziel der Umzug beruhte.
@@ -638,8 +676,8 @@ export function reloadEvent(eventId) {
  *   Schreibvorgang gebucht. Fehlt er (ein Umzug ohne gesendete Felder), bleibt
  *   die Spalte, wie sie ist.
  */
-export function settleOutbound(sent, handledMoveTo = null, requested = sent, { snapshot } = {}) {
-  const now = reloadEvent(sent.id);
+export function settleOutbound(conn, sent, handledMoveTo = null, requested = sent, { snapshot } = {}) {
+  const now = reloadEvent(conn, sent.id);
   if (!now) return;
   const edited = mirroredFieldsChanged(sent, now);
   let nextMove = (now.outbound_move_to ?? null) !== handledMoveTo ? now.outbound_move_to : null;
@@ -656,15 +694,15 @@ export function settleOutbound(sent, handledMoveTo = null, requested = sent, { s
   const retargeted  = handledMoveTo && now[targetField] !== requested[targetField];
   if (targetField && (nextMove || retargeted)) {
     const target  = now[targetField] || null;
-    const current = currentCalendarId(now) ?? handledMoveTo;
+    const current = currentCalendarId(conn, now) ?? handledMoveTo;
     nextMove = target && target !== current ? target : null;
   }
   const withSnapshot = snapshot !== undefined;
   if (!edited && !nextMove && !withSnapshot) {
-    clearOutbound(sent.id);
+    clearOutbound(conn, sent.id);
     return;
   }
-  db.get().prepare(`
+  conn.prepare(`
     UPDATE calendar_events
     SET outbound_dirty = ?, outbound_move_to = ?, outbound_attempts = 0,
         outbound_snapshot = CASE WHEN ? = 1 THEN ? ELSE outbound_snapshot END
@@ -672,23 +710,28 @@ export function settleOutbound(sent, handledMoveTo = null, requested = sent, { s
   `).run(edited ? 1 : 0, nextMove, withSnapshot ? 1 : 0, withSnapshot ? snapshot : null, sent.id);
 }
 
-export function recordObjectUrl(eventId, objectUrl) {
+/** @param {Connection} conn */
+export function recordObjectUrl(conn, eventId, objectUrl) {
   if (!objectUrl) return;
-  db.get().prepare('UPDATE calendar_events SET external_object_url = ? WHERE id = ?').run(objectUrl, eventId);
+  conn.prepare('UPDATE calendar_events SET external_object_url = ? WHERE id = ?').run(objectUrl, eventId);
 }
 
 // --------------------------------------------------------
 // Fassade für die Route
 // --------------------------------------------------------
 
-function cfg(key) {
-  return db.get().prepare('SELECT value FROM sync_config WHERE key = ?').get(key)?.value ?? null;
+/** @param {Connection} conn */
+function cfg(conn, key) {
+  return conn.prepare('SELECT value FROM sync_config WHERE key = ?').get(key)?.value ?? null;
 }
 
-/** Externe Kalender-Kennung, in der das Event beim Provider liegt. */
-export function calendarExternalId(event, database = null) {
+/**
+ * Externe Kalender-Kennung, in der das Event beim Provider liegt.
+ * @param {Connection} conn
+ */
+export function calendarExternalId(conn, event) {
   if (event.calendar_ref_id) {
-    const row = (database || db.get()).prepare(
+    const row = conn.prepare(
       'SELECT external_id FROM external_calendars WHERE id = ? AND source = ?'
     ).get(event.calendar_ref_id, event.external_source);
     if (row?.external_id) return row.external_id;
@@ -706,16 +749,17 @@ export function calendarExternalId(event, database = null) {
  * Für CalDAV entscheidet die Zeile, nicht "irgendein Konto existiert" (#1860):
  * gesendet wird nur über das Konto, dem der Termin gehört. Eine Zeile ohne
  * Konto hat keinen Server, an den sie dürfte.
+ * @param {Connection} conn
  */
-function acceptsOutbound(event) {
+function acceptsOutbound(conn, event) {
   const source = event.external_source;
-  if (source === 'google') return !!cfg('google_refresh_token') && cfg('google_readonly') !== '1';
+  if (source === 'google') return !!cfg(conn, 'google_refresh_token') && cfg(conn, 'google_readonly') !== '1';
   if (source === 'caldav') {
     if (event.caldav_account_id == null) return false;
-    return !!db.get().prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(event.caldav_account_id);
+    return !!conn.prepare('SELECT 1 FROM caldav_accounts WHERE id = ?').get(event.caldav_account_id);
   }
   if (source === 'apple') {
-    return !!(cfg('apple_caldav_url') || process.env.APPLE_CALDAV_URL);
+    return !!(cfg(conn, 'apple_caldav_url') || process.env.APPLE_CALDAV_URL);
   }
   return false;
 }
@@ -723,9 +767,10 @@ function acceptsOutbound(event) {
 /**
  * Merkt ein gerade lokal gelöschtes Event für die Löschung beim Provider vor.
  * Muss VOR dem lokalen DELETE mit der noch vorhandenen Zeile aufgerufen werden.
+ * @param {Connection} conn
  * @returns {boolean} true, wenn ein Tombstone entstanden ist
  */
-export function queueEventDeletion(event, database = null) {
+export function queueEventDeletion(conn, event) {
   if (!event || !OUTBOUND_SOURCES.includes(event.external_source)) return false;
   if (!event.external_calendar_id) return false;
   // Lokal wird gelöscht, beim Anbieter nicht: ohne Konto gibt es keinen Weg
@@ -735,9 +780,9 @@ export function queueEventDeletion(event, database = null) {
     log.warn(`Event ${event.id} belongs to no CalDAV account, deletion at the provider skipped.`);
     return false;
   }
-  if (!acceptsOutbound(event)) return false;
+  if (!acceptsOutbound(conn, event)) return false;
 
-  const calId = calendarExternalId(event, database);
+  const calId = calendarExternalId(conn, event);
   // Ohne Kalender und ohne Objekt-URL gibt es keinen Weg zum entfernten Objekt.
   if (!calId && !event.external_object_url) {
     log.warn(`No remote calendar known for event ${event.id}, deletion at the provider skipped.`);
@@ -745,13 +790,13 @@ export function queueEventDeletion(event, database = null) {
   }
 
   const accountId = event.external_source === 'caldav' ? event.caldav_account_id : null;
-  const queued = queueDeletion({
+  const queued = queueDeletion(conn, {
     source:             event.external_source,
     calendarExternalId: calId,
     eventExternalId:    event.external_calendar_id,
     objectUrl:          event.external_object_url || null,
     accountId,
-  }, database);
+  });
   // Wartet für diesen Termin noch der Rest eines Umzugs in einem ANDEREN
   // Kalender (#1883), gilt für ihn ab jetzt dasselbe wie für die Zeile: der
   // Nutzer will den Termin fort haben, gleich in welchem Stand. Bliebe der
@@ -759,7 +804,7 @@ export function queueEventDeletion(event, database = null) {
   // Termin käme von dort zurück. Der Schlüssel der Tabelle nennt den
   // Kalender, das ON CONFLICT oben erreicht diesen Auftrag also nicht.
   if (queued) {
-    (database || db.get()).prepare(`
+    conn.prepare(`
       UPDATE calendar_pending_deletions SET etag = NULL
       WHERE source = ? AND event_external_id = ? AND etag IS NOT NULL
         AND caldav_account_id IS ?
@@ -777,9 +822,10 @@ export function queueEventDeletion(event, database = null) {
  * (die target_*-Felder waren für gespiegelte Termine folgenlos setzbar), und das
  * darf nicht nachträglich als Umzugswunsch gelesen werden. Aus demselben Grund
  * nimmt nur eine Zielwahl im Request einen vorgemerkten Umzug zurück.
+ * @param {Connection} conn
  * @returns {boolean} true, wenn etwas aussteht
  */
-export function markEventOutbound(before, after) {
+export function markEventOutbound(conn, before, after) {
   if (!after || !OUTBOUND_SOURCES.includes(after.external_source)) return false;
   if (!after.external_calendar_id) return false;
 
@@ -792,7 +838,7 @@ export function markEventOutbound(before, after) {
   if (targetField) {
     const target   = after[targetField] || null;
     const previous = before?.[targetField] || null;
-    const current  = currentCalendarId(after);
+    const current  = currentCalendarId(conn, after);
     if (target && target !== previous && current) {
       // Zurück auf den Kalender, in dem der Termin liegt: ein noch nicht
       // ausgeführter Umzug ist damit widerrufen und muss fallen. Ohne das bliebe
@@ -808,13 +854,13 @@ export function markEventOutbound(before, after) {
   // muss sie durchkommen - sonst steht nach dem Abschalten des Nur-Lesen-Modus
   // noch ein Umzug an, den der Nutzer längst widerrufen hat. Ein Sofortversuch
   // lohnt dann trotzdem nicht, deshalb false.
-  if (!acceptsOutbound(after)) {
-    if (cancelMove) markOutbound(after.id, { cancelMove });
+  if (!acceptsOutbound(conn, after)) {
+    if (cancelMove) markOutbound(conn, after.id, { cancelMove });
     return false;
   }
 
   if (!dirty && !moveTo && !cancelMove) return false;
-  return markOutbound(after.id, { dirty, moveTo, cancelMove });
+  return markOutbound(conn, after.id, { dirty, moveTo, cancelMove });
 }
 
 /**

@@ -13,17 +13,17 @@
  *        abgelaufener Token oder eine leere Antwort dürfen den lokalen Spiegel nie
  *        leeren (gleicher Leer-Guard wie calendar-prune.js für CalDAV/Apple).
  *
- * Dependencies: server/db.js, ./recipe-providers/index.js, ./household-modules.js
+ * Dependencies: server/utils/db-job.ts, ./recipe-providers/index.js, ./household-modules.js
  */
-import { runExternalJob, SKIPPED_FOR_RESTORE } from '../utils/restore-state.js';
+import { SKIPPED_FOR_RESTORE } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
 import { runSerialized } from '../utils/sync-lock.js';
 import { createLogger } from '../logger.js';
-import * as dbModule from '../db.js';
 
 /**
  * Die Verbindung, die `db.get()` am Einstieg eines Laufs ausgibt (S-E3): derselbe
  * Typ wie vor dem Durchreichen, die Zeilen bleiben so getypt wie bisher.
- * @typedef {ReturnType<typeof dbModule.get>} Connection
+ * @typedef {ReturnType<typeof import('../db.js').get>} Connection
  */
 import { withTx } from '../db/tx.ts';
 import { getAdapter } from './recipe-providers/index.js';
@@ -369,7 +369,7 @@ function parseErrorParams(value) {
  * in #1431, siehe server/utils/restore-state.js).
  */
 export function sync() {
-  return runExternalJob(() => syncUntracked(dbModule.get()));
+  return runDbJob(syncUntracked);
 }
 
 /**
@@ -391,8 +391,7 @@ export function sync() {
  * ist die Verbindung zu.
  */
 export function scheduledSync() {
-  return runExternalJob(() => {
-    const database = dbModule.get();
+  return runDbJob((database) => {
     if (householdDisabledModules(database).has('recipes')) {
       log.debug('Recipes are switched off for the household - scheduled provider sync skipped.');
       return { success: true, syncedAccounts: 0, imported: 0, updated: 0, deleted: 0 };
@@ -433,7 +432,7 @@ async function syncUntracked(db) {
 
 /** Manueller Sync eines einzelnen Accounts (Settings-Seite "Sync now"). */
 export function syncOne(accountId) {
-  return runExternalJob(() => syncOneUntracked(dbModule.get(), accountId));
+  return runDbJob((database) => syncOneUntracked(database, accountId));
 }
 
 /**

@@ -29,7 +29,7 @@ import assert from 'node:assert/strict';
 
 const dbmod = await import('../server/db.js');
 const { createCalendarApp } = await import('./calendar-app.js');
-const { __test: cal } = await import('../public/pages/calendar.js');
+const { __test: cal } = await import('../public/pages/calendar/index.ts');
 const db = dbmod.get();
 
 db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')").run();

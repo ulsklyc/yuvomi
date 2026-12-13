@@ -426,7 +426,7 @@ function registerEventCreateRoute(router: any) {
       // Scheitert der Versuch, wartet der Termin weiter auf den Lauf. Die
       // iCloud-Einzelkonto-Verbindung lädt jeden lokalen Termin hoch, daher die
       // zweite Bedingung.
-      if (waitsForUpload(event) || uploadsLocalEvents()) {
+      if (waitsForUpload(event) || uploadsLocalEvents(db.get())) {
         flushOutbound()
           .catch((e) => log.warn('Neuer Termin angelegt, Sofortversuch fehlgeschlagen:', e.message));
       }
@@ -1177,6 +1177,7 @@ function registerEventUpdateRoute(router: any) {
       // anstehenden Umzug, und ohne ihn filterte die Seite den Termin bis zum
       // nächsten Laden weiter als Teil des alten Kalenders (#1064).
       const pending = markEventOutbound(
+        db.get(),
         rowBeforeWrite ?? event,
         db.get().prepare('SELECT * FROM calendar_events WHERE id = ?').get(id),
       );

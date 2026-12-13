@@ -27,8 +27,8 @@ import { wirePeriodSwipe } from '/utils/period-swipe.js';
 import { redrawList, collapseRow } from '/utils/list-motion.js';
 import { errorSentence, loadErrorSentence } from '/utils/friendly-error.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
-import { render as renderSplitExpenses, prefillSplitExpense, canAddSplitExpense, openNewSplitExpense } from '/pages/split-expenses.js';
-import { openSubscriptionModal, clearSubscriptionFilters, render as renderSubscriptions } from '/pages/subscriptions.js';
+import { render as renderSplitExpenses, prefillSplitExpense, canAddSplitExpense, openNewSplitExpense } from '/pages/split-expenses/index.ts';
+import { openSubscriptionModal, clearSubscriptionFilters, render as renderSubscriptions } from '/pages/subscriptions/index.ts';
 import { renderStats } from '/pages/budget-stats.js';
 import { renderPlans, openAddPlan } from '/pages/budget-plans.js';
 import { toLocalDateKey, parseLocalDateKey, addLocalDays,
@@ -3635,7 +3635,7 @@ const LOAN_SORT_LABELS = {
 
 /**
  * Das Werkzeug-Menue der Darlehen (#1706; Muster: toolsMenuHtml der Abos,
- * documentsToolsMenuHtml): die Sortierung als Einfachauswahl mit Haken. Sie
+ * documentsToolsMenuMarkup): die Sortierung als Einfachauswahl mit Haken. Sie
  * ordnet nur und schreibt nichts - bei `budget: read` bleibt sie stehen.
  *
  * KEIN RAT: die Eintraege nennen, wonach geordnet wird, nicht was zu tun ist.

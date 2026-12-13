@@ -105,7 +105,7 @@ export async function createCalDAVClient(account) {
  * @param {string} a
  * @param {string} b
  */
-function sameDavPath(a, b) {
+export function sameDavPath(a, b) {
   try {
     const x = new URL(a);
     const y = new URL(b);

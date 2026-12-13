@@ -69,7 +69,7 @@ function makeFetch(handler) {
 
 describe('rruleToGraphRecurrence', () => {
   it('DAILY mit INTERVAL und offenem Ende', () => {
-    const r = rruleToGraphRecurrence('FREQ=DAILY;INTERVAL=2', '2026-06-10');
+    const r = rruleToGraphRecurrence('FREQ=DAILY;INTERVAL=2', '2026-06-10', HOUSEHOLD_TZ);
     assert.deepEqual(r.pattern, { type: 'daily', interval: 2 });
     assert.equal(r.range.type, 'noEnd');
     assert.equal(r.range.startDate, '2026-06-10');
@@ -77,7 +77,7 @@ describe('rruleToGraphRecurrence', () => {
   });
 
   it('WEEKLY mit BYDAY und COUNT', () => {
-    const r = rruleToGraphRecurrence('FREQ=WEEKLY;BYDAY=MO,TH;COUNT=10', '2026-06-10');
+    const r = rruleToGraphRecurrence('FREQ=WEEKLY;BYDAY=MO,TH;COUNT=10', '2026-06-10', HOUSEHOLD_TZ);
     assert.equal(r.pattern.type, 'weekly');
     assert.deepEqual(r.pattern.daysOfWeek, ['monday', 'thursday']);
     assert.equal(r.pattern.firstDayOfWeek, 'monday');
@@ -89,31 +89,31 @@ describe('rruleToGraphRecurrence', () => {
 
   it('WEEKLY ohne BYDAY fällt auf den Start-Wochentag zurück', () => {
     // 2026-06-10 ist ein Mittwoch.
-    const r = rruleToGraphRecurrence('FREQ=WEEKLY', '2026-06-10');
+    const r = rruleToGraphRecurrence('FREQ=WEEKLY', '2026-06-10', HOUSEHOLD_TZ);
     assert.deepEqual(r.pattern.daysOfWeek, ['wednesday']);
   });
 
   it('MONTHLY mit UNTIL wird absoluteMonthly mit endDate', () => {
-    const r = rruleToGraphRecurrence('FREQ=MONTHLY;UNTIL=20261231', '2026-06-15');
+    const r = rruleToGraphRecurrence('FREQ=MONTHLY;UNTIL=20261231', '2026-06-15', HOUSEHOLD_TZ);
     assert.deepEqual(r.pattern, { type: 'absoluteMonthly', interval: 1, dayOfMonth: 15 });
     assert.equal(r.range.type, 'endDate');
     assert.equal(r.range.endDate, '2026-12-31');
   });
 
   it('YEARLY trägt Monat und Tag aus dem Startdatum', () => {
-    const r = rruleToGraphRecurrence('FREQ=YEARLY', '2026-03-07');
+    const r = rruleToGraphRecurrence('FREQ=YEARLY', '2026-03-07', HOUSEHOLD_TZ);
     assert.deepEqual(r.pattern, { type: 'absoluteYearly', interval: 1, dayOfMonth: 7, month: 3 });
   });
 
   it('akzeptiert das RRULE:-Präfix', () => {
-    const r = rruleToGraphRecurrence('RRULE:FREQ=DAILY', '2026-06-10');
+    const r = rruleToGraphRecurrence('RRULE:FREQ=DAILY', '2026-06-10', HOUSEHOLD_TZ);
     assert.equal(r.pattern.type, 'daily');
   });
 
   it('liefert null für nicht unterstützte/ungültige Regeln', () => {
-    assert.equal(rruleToGraphRecurrence('FREQ=HOURLY', '2026-06-10'), null);
-    assert.equal(rruleToGraphRecurrence('', '2026-06-10'), null);
-    assert.equal(rruleToGraphRecurrence('FREQ=DAILY', ''), null);
+    assert.equal(rruleToGraphRecurrence('FREQ=HOURLY', '2026-06-10', HOUSEHOLD_TZ), null);
+    assert.equal(rruleToGraphRecurrence('', '2026-06-10', HOUSEHOLD_TZ), null);
+    assert.equal(rruleToGraphRecurrence('FREQ=DAILY', '', HOUSEHOLD_TZ), null);
   });
 
   it('"am letzten Tag des Monats" wird gar nicht gepusht statt falsch (#960)', () => {
@@ -123,11 +123,11 @@ describe('rruleToGraphRecurrence', () => {
     // mehreren daysOfWeek den ersten passenden Tag. Zurueck ueber ICS kaeme ein
     // BYSETPOS-Muster, das diese Engine nicht liest. Ein Einzeltermin ist
     // sichtbar unvollstaendig, eine Serie am falschen Tag nicht.
-    assert.equal(rruleToGraphRecurrence('FREQ=MONTHLY;BYMONTHDAY=-1', '2026-01-15'), null);
+    assert.equal(rruleToGraphRecurrence('FREQ=MONTHLY;BYMONTHDAY=-1', '2026-01-15', HOUSEHOLD_TZ), null);
   });
 
   it('ohne die Angabe bleibt es beim Starttag', () => {
-    const r = rruleToGraphRecurrence('FREQ=MONTHLY', '2026-01-15');
+    const r = rruleToGraphRecurrence('FREQ=MONTHLY', '2026-01-15', HOUSEHOLD_TZ);
     assert.equal(r.pattern.type, 'absoluteMonthly');
     assert.equal(r.pattern.dayOfMonth, 15);
   });
@@ -139,7 +139,7 @@ describe('rruleToGraphRecurrence', () => {
     const payload = localEventToGraph({
       title: 'Zaehlerstand', start_datetime: '2026-01-15T09:00:00', end_datetime: '2026-01-15T09:30:00',
       recurrence_rule: 'FREQ=MONTHLY;BYMONTHDAY=-1',
-    });
+    }, [], HOUSEHOLD_TZ);
     assert.ok('recurrence' in payload, 'das Feld muss im Payload STEHEN');
     assert.equal(payload.recurrence, null, 'und ausdruecklich null sein');
   });
@@ -157,7 +157,7 @@ describe('Datums- und Payload-Konvertierung', () => {
   });
 
   it('toGraphDateTime ergänzt Sekunden bei naiver Lokalzeit', () => {
-    assert.deepEqual(toGraphDateTime('2026-06-10T10:00'),
+    assert.deepEqual(toGraphDateTime('2026-06-10T10:00', HOUSEHOLD_TZ),
       { dateTime: '2026-06-10T10:00:00', timeZone: HOUSEHOLD_TZ });
   });
 
@@ -165,11 +165,11 @@ describe('Datums- und Payload-Konvertierung', () => {
     // Der Gegenbeweis zum Festwert: ein Haushalt in Toronto schickte seine
     // Termine sechs Stunden verschoben zu Outlook, und installation.md fuehrte
     // das als Einschraenkung ("folgt NICHT deinem TZ-Setting").
-    assert.notEqual(toGraphDateTime('2026-06-10T10:00').timeZone, 'Europe/Berlin');
+    assert.notEqual(toGraphDateTime('2026-06-10T10:00', HOUSEHOLD_TZ).timeZone, 'Europe/Berlin');
   });
 
   it('toGraphDateTime normalisiert Z-Zeiten nach UTC', () => {
-    assert.deepEqual(toGraphDateTime('2026-06-10T10:00:00Z'),
+    assert.deepEqual(toGraphDateTime('2026-06-10T10:00:00Z', HOUSEHOLD_TZ),
       { dateTime: '2026-06-10T10:00:00', timeZone: 'UTC' });
   });
 
@@ -177,7 +177,7 @@ describe('Datums- und Payload-Konvertierung', () => {
     const p = localEventToGraph({
       title: 'Zahnarzt', description: 'Kontrolle', location: 'Praxis',
       all_day: 0, start_datetime: '2026-06-10T10:00', end_datetime: '2026-06-10T11:00',
-    });
+    }, [], HOUSEHOLD_TZ);
     assert.equal(p.subject, 'Zahnarzt');
     assert.deepEqual(p.body, { contentType: 'text', content: 'Kontrolle' });
     assert.deepEqual(p.location, { displayName: 'Praxis' });
@@ -190,7 +190,7 @@ describe('Datums- und Payload-Konvertierung', () => {
     const p = localEventToGraph({
       title: 'Urlaub', all_day: 1,
       start_datetime: '2026-01-01', end_datetime: '2026-01-02',
-    });
+    }, [], HOUSEHOLD_TZ);
     assert.equal(p.isAllDay, true);
     assert.equal(p.start.dateTime, '2026-01-01T00:00:00');
     assert.equal(p.end.dateTime, '2026-01-03T00:00:00');
@@ -201,7 +201,7 @@ describe('Datums- und Payload-Konvertierung', () => {
       title: 'Sport', all_day: 0,
       start_datetime: '2026-06-10T18:00', end_datetime: '2026-06-10T19:00',
       recurrence_rule: 'FREQ=WEEKLY;BYDAY=WE',
-    });
+    }, [], HOUSEHOLD_TZ);
     assert.equal(p.recurrence.pattern.type, 'weekly');
     assert.equal(p.recurrence.range.startDate, '2026-06-10');
   });
@@ -295,6 +295,8 @@ describe('Outlook one-way push', () => {
     assert.equal(link.outlook_change_key, 'ck-1');
     assert.ok(link.content_hash);
     assert.equal(accountRow().last_error, null);
+    // #829: der Lauf schickt die Haushaltszone aus der Verbindung, die er hat.
+    assert.equal(fetchImpl.calls[0].body.start.timeZone, HOUSEHOLD_TZ);
   });
 
   it('unverändertes Event kostet nur das eine Drift-Listing pro Kalender', async () => {
@@ -527,27 +529,27 @@ describe('Outlook auto-sync', () => {
        VALUES (?, 'extra-cal', 'Extra', 1, 0)`
     ).run(accountA);
 
-    outlook.updateAccount(accountA, { autoSyncCalendarId: 'extra-cal' });
+    outlook.updateAccount(db, accountA, { autoSyncCalendarId: 'extra-cal' });
     const row = db.prepare(
       'SELECT enabled FROM outlook_calendar_selection WHERE account_id = ? AND calendar_id = ?'
     ).get(accountA, 'extra-cal');
     assert.equal(row.enabled, 1, 'Auto-Sync-Kalender muss implizit aktiviert werden');
 
-    assert.throws(() => outlook.updateAccount(accountA, { autoSyncCalendarId: 'does-not-exist' }));
+    assert.throws(() => outlook.updateAccount(db, accountA, { autoSyncCalendarId: 'does-not-exist' }));
 
     db.prepare(
       `INSERT INTO outlook_calendar_selection (account_id, calendar_id, calendar_name, can_edit, enabled)
        VALUES (?, 'ro-cal', 'ReadOnly', 0, 1)`
     ).run(accountA);
-    assert.throws(() => outlook.updateAccount(accountA, { autoSyncCalendarId: 'ro-cal' }));
+    assert.throws(() => outlook.updateAccount(db, accountA, { autoSyncCalendarId: 'ro-cal' }));
 
     // Zurück auf den eigentlichen Auto-Kalender.
-    outlook.updateAccount(accountA, { autoSyncCalendarId: 'yuvomi-cal-A' });
+    outlook.updateAccount(db, accountA, { autoSyncCalendarId: 'yuvomi-cal-A' });
   });
 
   it('updateAccount participates in an existing transaction', () => {
     db.transaction(() => {
-      outlook.updateAccount(accountA, { ownerUserId: anna });
+      outlook.updateAccount(db, accountA, { ownerUserId: anna });
     })();
     assert.equal(
       db.prepare('SELECT owner_user_id FROM outlook_accounts WHERE id = ?').get(accountA).owner_user_id,
@@ -576,7 +578,7 @@ describe('Outlook auto-sync', () => {
     `).run(masterId, childId);
 
     assert.throws(
-      () => outlook.updateAccount(accountId, { autoSyncCalendarId: 'guard-cal' }),
+      () => outlook.updateAccount(db, accountId, { autoSyncCalendarId: 'guard-cal' }),
       (err) => err.code === 'outlook_auto_sync_overrides' && err.linkedOverrideCount === 1
     );
     assert.equal(db.prepare(
@@ -627,7 +629,7 @@ describe('Outlook auto-sync', () => {
       throw new Error(`Unexpected request: ${call.method} ${call.url}`);
     });
 
-    await outlook.handleCallback('reauth-code', fetchImpl);
+    await outlook.handleCallback(db, 'reauth-code', fetchImpl);
     const stored = db.prepare(`
       SELECT needs_reauth, access_token, refresh_token FROM outlook_accounts WHERE id = ?
     `).get(accountId);
@@ -739,7 +741,7 @@ describe('Outlook auto-sync', () => {
   });
 
   it('Auto-Sync-Deaktivierung räumt alle Remote-Events des Kontos ab', async () => {
-    outlook.updateAccount(accountB, { autoSyncCalendarId: null });
+    outlook.updateAccount(db, accountB, { autoSyncCalendarId: null });
 
     const fetchImpl = makeFetch((call) => {
       const drift = answerDriftList(call);
@@ -766,7 +768,7 @@ describe('Outlook auto-sync', () => {
       }
       throw new Error(`Unexpected request: ${call.method} ${call.url}`);
     });
-    await outlook.__test.refreshCalendarSelection(account.id, 'tok', fetchImpl);
+    await outlook.__test.refreshCalendarSelection(db, account.id, 'tok', fetchImpl);
 
     const rows = Object.fromEntries(
       db.prepare('SELECT calendar_id, enabled FROM outlook_calendar_selection WHERE account_id = ?')
@@ -828,7 +830,7 @@ describe('Outlook occurrence override target guards', () => {
         db.prepare("UPDATE outlook_calendar_selection SET can_edit = ?, enabled = ? WHERE calendar_id = 'explicit'")
           .run(target.canEdit, target.enabled);
       }
-      outlook.updateAccount(accountId, { autoSyncCalendarId: 'auto' });
+      outlook.updateAccount(db, accountId, { autoSyncCalendarId: 'auto' });
       assert.equal(db.prepare('SELECT auto_sync_calendar_id FROM outlook_accounts WHERE id = ?').get(accountId).auto_sync_calendar_id, 'auto');
       assert.equal(db.prepare("SELECT enabled FROM outlook_calendar_selection WHERE calendar_id = 'auto'").get().enabled, 1);
       const ordinaryId = db.prepare(`
@@ -851,9 +853,9 @@ describe('Outlook occurrence override target guards', () => {
 
   it('allows an owner change while the effective auto calendar is disabled, then rejects enabling it', () => {
     db.prepare("UPDATE outlook_accounts SET auto_sync_calendar_id = 'auto', owner_user_id = NULL WHERE id = ?").run(accountId);
-    outlook.updateAccount(accountId, { ownerUserId: owner });
+    outlook.updateAccount(db, accountId, { ownerUserId: owner });
     assert.equal(db.prepare('SELECT owner_user_id FROM outlook_accounts WHERE id = ?').get(accountId).owner_user_id, Number(owner));
-    assert.throws(() => outlook.setCalendarEnabled(accountId, 'auto', true),
+    assert.throws(() => outlook.setCalendarEnabled(db, accountId, 'auto', true),
       (err) => err.status === 409 && err.linkedOverrideCount === 1);
     assert.equal(db.prepare("SELECT enabled FROM outlook_calendar_selection WHERE calendar_id = 'auto'").get().enabled, 0);
   });
@@ -861,15 +863,15 @@ describe('Outlook occurrence override target guards', () => {
   it('rejects enabling an explicit writable target even with auto-sync disabled', () => {
     db.prepare("UPDATE calendar_events SET target_outlook_account_id = ?, target_outlook_calendar_id = 'explicit' WHERE id = ?")
       .run(accountId, masterId);
-    assert.throws(() => outlook.setCalendarEnabled(accountId, 'explicit', true),
+    assert.throws(() => outlook.setCalendarEnabled(db, accountId, 'explicit', true),
       (err) => err.status === 409 && err.linkedOverrideCount === 1);
     assert.equal(db.prepare("SELECT enabled FROM outlook_calendar_selection WHERE calendar_id = 'explicit'").get().enabled, 0);
   });
 
   it('rejects changing the owner when a private series becomes a writable auto-sync candidate', () => {
     db.prepare("UPDATE calendar_events SET visibility = 'private' WHERE id = ?").run(masterId);
-    outlook.updateAccount(accountId, { autoSyncCalendarId: 'auto', ownerUserId: otherOwner });
-    assert.throws(() => outlook.updateAccount(accountId, { ownerUserId: owner }),
+    outlook.updateAccount(db, accountId, { autoSyncCalendarId: 'auto', ownerUserId: otherOwner });
+    assert.throws(() => outlook.updateAccount(db, accountId, { ownerUserId: owner }),
       (err) => err.status === 409 && err.linkedOverrideCount === 1);
     assert.equal(db.prepare('SELECT owner_user_id FROM outlook_accounts WHERE id = ?').get(accountId).owner_user_id, Number(otherOwner));
   });
@@ -884,7 +886,7 @@ describe('Outlook occurrence override target guards', () => {
       if (call.method === 'POST') return jsonRes(201, { id: 'incorrect-master-push', changeKey: 'ck' });
       throw new Error(`Unexpected request: ${call.method} ${call.url}`);
     });
-    await outlook.__test.refreshCalendarSelection(accountId, 'tok', fetchImpl);
+    await outlook.__test.refreshCalendarSelection(db, accountId, 'tok', fetchImpl);
     const result = await outlook.sync({ fetchImpl });
     assert.equal(result.pushed, 0, 'linked series must not be pushed without its occurrence overrides');
     assert.equal(fetchImpl.calls.filter((call) => call.method !== 'GET').length, 0);
@@ -1048,7 +1050,7 @@ describe('Outlook: a run decides with what holds at the write (#2943)', () => {
     const run = outlook.sync({ fetchImpl });
     await turn();
     assert.equal(posts, 1, 'the run waits on the create of the first event');
-    outlook.updateAccount(accountId, { autoSyncCalendarId: null });
+    outlook.updateAccount(db, accountId, { autoSyncCalendarId: null });
     gate.resolve();
     await run;
 
@@ -1089,7 +1091,7 @@ describe('Outlook: an account deleted during a write keeps no copy behind (#2943
       const run = outlook.sync({ fetchImpl });
       await turn();
       assert.equal(fetchImpl.calls.filter((c) => c.method === 'POST').length, 1, 'the run waits on the create');
-      outlook.deleteAccount(accountId);
+      outlook.deleteAccount(db, accountId);
       gate.resolve();
       const result = await run;
       return { fetchImpl, errors, result };
@@ -1150,7 +1152,7 @@ describe('Outlook: an account deleted during a write keeps no copy behind (#2943
       const run = outlook.sync({ fetchImpl });
       await turn();
       assert.equal(fetchImpl.calls.filter((c) => c.method === 'PATCH').length, 1, 'the run waits on the PATCH');
-      outlook.deleteAccount(accountId);
+      outlook.deleteAccount(db, accountId);
       gate.resolve();
       result = await run;
     } finally {
@@ -1175,5 +1177,57 @@ describe('assertConfigured', () => {
 
   it('ist mit gesetzter Konfiguration ein No-Op', () => {
     assert.doesNotThrow(() => outlook.assertConfigured());
+  });
+});
+
+// --------------------------------------------------------
+// Verbindung je Lauf (Strang 4S, S-E3)
+// --------------------------------------------------------
+
+describe('Outlook-Sync nach dem Wechsel der Datenbank', () => {
+  // Ein Restore tauscht die Datenbank hinter db.get(). Der naechste Lauf muss
+  // die neue lesen; ein Dienst, der die erste Verbindung behielte, schriebe in
+  // die geschlossene alte (oder hier: in die Datenbank der uebrigen Tests).
+  it('der naechste Lauf schreibt seinen Link in die neue Datenbank', async () => {
+    const dbModule = await import('../server/db.js');
+    // Dieselbe Treiberklasse wie die laufende Verbindung, ohne zweiten Import.
+    const Database = /** @type {any} */ (dbModule.get()).constructor;
+    const swapped = new Database(':memory:');
+    swapped.pragma('foreign_keys = ON');
+    dbModule.migrate(swapped);
+    try {
+      const user = swapped.prepare(
+        "INSERT INTO users (username, display_name, password_hash, role) VALUES ('swap', 'Swap', 'x', 'admin')"
+      ).run().lastInsertRowid;
+      const account = swapped.prepare(
+        `INSERT INTO outlook_accounts (name, ms_user_id, access_token, refresh_token, token_expiry)
+         VALUES ('Neu', 'ms-swap', 'tok', 'ref', ?)`
+      ).run(new Date(Date.now() + 3600 * 1000).toISOString()).lastInsertRowid;
+      swapped.prepare(
+        `INSERT INTO outlook_calendar_selection (account_id, calendar_id, calendar_name, can_edit, enabled)
+         VALUES (?, 'swap-cal', 'Neu', 1, 1)`
+      ).run(account);
+      const event = swapped.prepare(
+        `INSERT INTO calendar_events (title, start_datetime, end_datetime, color, created_by,
+           target_outlook_account_id, target_outlook_calendar_id)
+         VALUES ('Nach dem Restore', '2026-06-10T10:00', '2026-06-10T11:00', '#007AFF', ?, ?, 'swap-cal')`
+      ).run(user, account).lastInsertRowid;
+
+      dbModule._setTestDatabase(swapped);
+      const fetchImpl = makeFetch((/** @type {any} */ call) => {
+        if (call.method === 'POST' && call.url.includes('/me/calendars/swap-cal/events')) {
+          return jsonRes(201, { id: 'graph-swap', changeKey: 'ck-swap' });
+        }
+        // Konten der alten Datenbank kommen im neuen Lauf nicht vor.
+        throw new Error(`Unexpected request: ${call.method} ${call.url}`);
+      });
+      const result = await outlook.sync({ fetchImpl });
+      assert.equal(result.pushed, 1, JSON.stringify(result));
+      const link = swapped.prepare('SELECT outlook_event_id FROM outlook_event_links WHERE event_id = ?').get(event);
+      assert.equal(link?.outlook_event_id, 'graph-swap', 'der Link steht in der neuen Datenbank');
+    } finally {
+      dbModule._resetTestDatabase();
+      swapped.close();
+    }
   });
 });

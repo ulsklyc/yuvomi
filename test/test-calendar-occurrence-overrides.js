@@ -1122,7 +1122,9 @@ test('bulk serialization query count follows distinct masters instead of expande
 
   const oneMasterQueries = countFor(hundred);
   const twoMasterQueries = countFor(twoHundred);
-  assert.ok(oneMasterQueries <= 10, `one master used ${oneMasterQueries} statements`);
+  // 11 since the bell in the lists: `has_reminder` asks one statement per list
+  // (services/reminder-flags.js), not one per master or occurrence.
+  assert.ok(oneMasterQueries <= 11, `one master used ${oneMasterQueries} statements`);
   assert.ok(twoMasterQueries <= oneMasterQueries + 3,
     `a second master grew statements from ${oneMasterQueries} to ${twoMasterQueries}`);
 });
@@ -3679,7 +3681,7 @@ test('occurrence assignment changes own only the effective reminder recipients',
     `).run(seriesId, seriesId);
     // 06:00 UTC ist 08:00 in Europe/Berlin und damit die Stunde vor dem Beginn -
     // so schreibt der Dialog die Erinnerung des ganzen Termins (naiv-UTC,
-    // public/pages/calendar.js#reminderTimesFromOffsets). Stuende hier die
+    // public/pages/calendar/reminders.ts#reminderTimesFromOffsets). Stuende hier die
     // Wanduhrzeit, traefe die geerbte Zeile den neu gerechneten Vorlauf nicht
     // mehr und verloere ihr `dismissed` (#1291).
     database.prepare(`

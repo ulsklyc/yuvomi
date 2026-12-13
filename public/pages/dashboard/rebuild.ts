@@ -6,6 +6,8 @@ import { renderWidgetSizeMenu } from './customize/controls.ts';
 import { renderSizeMiniGridCells } from './customize/options-data.ts';
 import { FOCUS_IDENTITY_ATTRS } from './customize/overview.ts';
 import type { WidgetConfig } from './widgets.ts';
+import { draw, elementsOf, sameMarkup } from './markup.ts';
+import type { Markup } from './markup.ts';
 
 /** Ein Inhaltszeilen-Schluessel: Selektor, Stelle unter den Treffern, ohne Scrollen (rowFocusKeyOf). */
 interface RowFocusKey {
@@ -128,12 +130,12 @@ const ROWS_ARRIVING_MAX = 3;
  * @param {string} nextHtml   ihr Markup aus dem neuen Stand
  * @returns {Element[]}
  */
-export function rowsLeaving(shell: Element | null | undefined, nextHtml: string, doc: Document | null = typeof document === 'undefined' ? null : document) {
+export function rowsLeaving(shell: Element | null | undefined, nextHtml: Markup, doc: Document | null = typeof document === 'undefined' ? null : document) {
   if (!shell?.querySelectorAll || typeof doc?.implementation?.createHTMLDocument !== 'function') return [];
   const rows = shownObjectRows(shell);
   if (!rows.length) return [];
   const next = doc.implementation.createHTMLDocument('');
-  next.body.insertAdjacentHTML('afterbegin', nextHtml);
+  draw(next.body, nextHtml, 'afterbegin');
   return rows.filter((row) => {
     const key = rowFocusKeyOf(row);
     return Boolean(key) && !next.querySelector(key!.selector);
@@ -425,14 +427,6 @@ export function nearestScrollDelta(rect: { top: number; bottom: number }, view: 
   return 0;
 }
 
-/** Elemente aus Markup, im Dokument der Seite geparst (nicht im Dokument eines <template>). */
-export function elementsFromHtml(html: string) {
-  const holder = document.createElement('div');
-  holder.insertAdjacentHTML('afterbegin', html);
-  // Markup der Kacheln und Leisten ist HTML, kein SVG-Wurzelknoten.
-  return [...holder.children] as HTMLElement[];
-}
-
 /** Was eine Kachel neu zeichnen laesst: Groesse und Optionen. */
 export function tileDrawKey(w: WidgetConfig | null | undefined) {
   return `${w?.size}|${JSON.stringify(w?.options ?? null)}`;
@@ -444,8 +438,8 @@ export function tileDrawKey(w: WidgetConfig | null | undefined) {
  * Markups sah darum nie eine Aenderung, und die Kachel zeigte nach einer
  * Geste im Anpassen-Modus den alten Inhalt in der neuen Groesse. Gerufen nur,
  * wenn sich Groesse oder Optionen geaendert haben (`tileDrawKey`). */
-export function tileBodyChanged(w: { id?: string } | null | undefined, body: string, drawn: string | undefined) {
-  return body !== drawn || isExtensionWidget(w?.id);
+export function tileBodyChanged(w: { id?: string } | null | undefined, body: Markup, drawn: Markup | undefined) {
+  return !sameMarkup(body, drawn) || isExtensionWidget(w?.id);
 }
 
 /**
@@ -487,7 +481,7 @@ export function syncCustomizeControls(wrapper: HTMLElement, w: WidgetConfig, ind
   if (!menu) return null;
   const items = [...menu.querySelectorAll<HTMLElement>('[data-widget-size-preset]')];
   if (!items.some((item) => item.dataset.widgetSizePreset === active)) {
-    const [next] = elementsFromHtml(renderWidgetSizeMenu(w.id, active));
+    const [next] = elementsOf(renderWidgetSizeMenu(w.id, active));
     menu.replaceWith(next);
     return next;
   }
@@ -499,8 +493,7 @@ export function syncCustomizeControls(wrapper: HTMLElement, w: WidgetConfig, ind
   }
   const mini = menu.querySelector<HTMLElement>('.widget-edit-controls__size-trigger > .widget-size-mini');
   if (mini && mini.dataset.size !== active) {
-    mini.replaceChildren();
-    mini.insertAdjacentHTML('afterbegin', renderSizeMiniGridCells(active));
+    draw(mini, renderSizeMiniGridCells(active));
     mini.dataset.size = active;
   }
   return null;

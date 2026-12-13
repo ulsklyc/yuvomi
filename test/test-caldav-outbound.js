@@ -64,9 +64,9 @@ function reset() {
 /** Der Durchgang des einen Kontos; Apple kennt keines. */
 const scopeOf = (source) => (source === 'caldav' ? { accountId } : {});
 const processPendingDeletions = (client, source, index, ownCalendarUrls = null) =>
-  caldavOutbound.processPendingDeletions(client, source, index, ownCalendarUrls, scopeOf(source));
+  caldavOutbound.processPendingDeletions(db, client, source, index, ownCalendarUrls, scopeOf(source));
 const processPendingUpdates = (client, source, index, /** @type {Map<string, any>|null} */ calendarsByUrl = null) =>
-  caldavOutbound.processPendingUpdates(client, source, index, calendarsByUrl, scopeOf(source));
+  caldavOutbound.processPendingUpdates(db, client, source, index, calendarsByUrl, scopeOf(source));
 
 function upsertCalendar(url, name = 'Familie') {
   return db.prepare(`
@@ -484,7 +484,7 @@ test('kein Farbname stammt aus CSS Color Level 4 - RFC 7986 kennt nur Level 3', 
 });
 
 test('jede Farbe der Yuvomi-Palette findet einen Namen, den der eigene Parser zurueckliest', () => {
-  // Die Palette aus public/pages/calendar.js. Sie steht hier als Kopie, weil der
+  // Die Palette aus public/pages/calendar/constants.ts. Sie steht hier als Kopie, weil der
   // Server die Frontend-Palette nicht importieren darf (Schichtgrenze). Driftet sie,
   // meldet dieser Test nur den Fall, auf den es ankommt: eine Farbe, die keinen Namen
   // findet - und damit farblos hinausginge.
@@ -546,7 +546,7 @@ test('beide ICS-Builder geben einem frisch hochgeladenen Termin seine Farbe mit'
     all_day: 0, recurrence_rule: null,
   };
   for (const [label, build] of [['CalDAV', caldavSyncTest.buildCalDAVICS], ['Apple', appleSyncTest.buildICS]]) {
-    assert.match(build(event), /^COLOR:indianred$/m, label);
+    assert.match(build(db, event), /^COLOR:indianred$/m, label);
   }
 });
 
@@ -557,7 +557,7 @@ test('ohne Eigenfarbe schreiben die Builder gar keine COLOR-Zeile', () => {
     all_day: 0, recurrence_rule: null,
   };
   for (const [label, build] of [['CalDAV', caldavSyncTest.buildCalDAVICS], ['Apple', appleSyncTest.buildICS]]) {
-    assert.doesNotMatch(build(event), /^COLOR:/m, label);
+    assert.doesNotMatch(build(db, event), /^COLOR:/m, label);
   }
 });
 
@@ -590,7 +590,7 @@ test('#938: kein Builder gibt einen getimten Termin ohne Zonenangabe hinaus', ()
     all_day: 0, recurrence_rule: null, tzid: null,
   };
   for (const [label, build] of BOTH_BUILDERS()) {
-    const dtstart = /^DTSTART.*$/m.exec(veventOf(build(event, 'Europe/Berlin')))?.[0];
+    const dtstart = /^DTSTART.*$/m.exec(veventOf(build(db, event, 'Europe/Berlin')))?.[0];
     // Der Befund im Wortlaut: DTSTART ohne TZID, ohne Z, ohne VTIMEZONE.
     assert.notEqual(dtstart, 'DTSTART:20260830T100000', `${label}: floating time`);
     assert.ok(/;TZID=|Z$/.test(dtstart), `${label}: ${dtstart} nennt keine Zone`);
@@ -607,7 +607,7 @@ test('#938: zu jedem TZID steht sein VTIMEZONE im selben VCALENDAR', () => {
     all_day: 0, recurrence_rule: null, tzid: null,
   };
   for (const [label, build] of BOTH_BUILDERS()) {
-    const ics = unfoldICS(build(event, 'Europe/Berlin'));
+    const ics = unfoldICS(build(db, event, 'Europe/Berlin'));
     assert.match(ics, /^BEGIN:VTIMEZONE$/m, `${label}: VTIMEZONE fehlt`);
     assert.match(ics, /^TZID:Europe\/Berlin$/m, label);
     assert.match(ics, /^BEGIN:DAYLIGHT$/m, `${label}: ohne DST-Regel ist der Block wertlos`);
@@ -623,7 +623,7 @@ test('#938: ein ganztaegiger Termin bekommt kein VTIMEZONE angehaengt', () => {
     all_day: 1, recurrence_rule: null, tzid: null,
   };
   for (const [label, build] of BOTH_BUILDERS()) {
-    const ics = unfoldICS(build(event, 'Europe/Berlin'));
+    const ics = unfoldICS(build(db, event, 'Europe/Berlin'));
     assert.doesNotMatch(ics, /BEGIN:VTIMEZONE/, `${label}: ein Datum hat keine Zone`);
     assert.match(veventOf(ics), /^DTSTART;VALUE=DATE:20260830$/m, label);
     assert.match(veventOf(ics), /^DTEND;VALUE=DATE:20260902$/m, `${label}: DTEND ist exklusiv`);
@@ -770,7 +770,7 @@ test('ein gelöschter CalDAV-Termin wird mit Kalender und Objekt-URL vorgemerkt'
   const calRefId = upsertCalendar(CAL_URL);
   const event = insertSyncedEvent({ uid: 'del@t', calRefId, objectUrl: `${CAL_URL}del.ics` });
 
-  assert.equal(outbound.queueEventDeletion(event), true);
+  assert.equal(outbound.queueEventDeletion(db, event), true);
 
   const [row] = tombstones();
   assert.equal(row.source, 'caldav');
@@ -784,7 +784,7 @@ test('auch ohne gespeicherte Objekt-URL entsteht ein Tombstone', () => {
   const calRefId = upsertCalendar(CAL_URL);
   const event = insertSyncedEvent({ uid: 'nourl@t', calRefId });
 
-  assert.equal(outbound.queueEventDeletion(event), true);
+  assert.equal(outbound.queueEventDeletion(db, event), true);
   assert.equal(tombstones()[0].object_url, null, 'die URL löst der nächste Sync auf');
 });
 
@@ -796,7 +796,7 @@ test('ohne konfiguriertes CalDAV-Konto entsteht kein Tombstone', () => {
   const event = reload(id);
   assert.equal(event.caldav_account_id, null);
 
-  assert.equal(outbound.queueEventDeletion(event), false);
+  assert.equal(outbound.queueEventDeletion(db, event), false);
   assert.equal(tombstones().length, 0);
 });
 
@@ -805,7 +805,7 @@ test('eine Bearbeitung markiert den Termin für den Push', () => {
   const before = insertSyncedEvent({ uid: 'edit@t', calRefId: upsertCalendar(CAL_URL) });
   db.prepare("UPDATE calendar_events SET title = 'Neuer Titel' WHERE id = ?").run(before.id);
 
-  assert.equal(outbound.markEventOutbound(before, reload(before.id)), true);
+  assert.equal(outbound.markEventOutbound(db, before, reload(before.id)), true);
   assert.equal(reload(before.id).outbound_dirty, 1);
 });
 
@@ -815,7 +815,7 @@ test('ein gewechselter CalDAV-Zielkalender wird als Umzug vorgemerkt', () => {
   const before = insertSyncedEvent({ uid: 'move@t', calRefId, target: CAL_URL });
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL2_URL, before.id);
 
-  assert.equal(outbound.markEventOutbound(before, reload(before.id)), true);
+  assert.equal(outbound.markEventOutbound(db, before, reload(before.id)), true);
   assert.equal(reload(before.id).outbound_move_to, CAL2_URL);
 });
 
@@ -829,7 +829,7 @@ test('Apple kennt keinen Zielkalender und damit keinen Umzug', () => {
   const before = insertSyncedEvent({ uid: 'apple@t', calRefId, source: 'apple' });
   db.prepare("UPDATE calendar_events SET title = 'Anders' WHERE id = ?").run(before.id);
 
-  assert.equal(outbound.markEventOutbound(before, reload(before.id)), true);
+  assert.equal(outbound.markEventOutbound(db, before, reload(before.id)), true);
   const row = reload(before.id);
   assert.equal(row.outbound_dirty, 1);
   assert.equal(row.outbound_move_to, null);
@@ -842,7 +842,7 @@ test('löscht das Kalenderobjekt über die gespeicherte URL', async () => {
   reset();
   const calRefId = upsertCalendar(CAL_URL);
   const event = insertSyncedEvent({ uid: 'x1@t', calRefId, objectUrl: `${CAL_URL}x1.ics` });
-  outbound.queueEventDeletion(event);
+  outbound.queueEventDeletion(db, event);
 
   // Der Abruf nennt das Objekt nicht (leere oder unvollständige Antwort): die
   // Löschung geht trotzdem an die gespeicherte Adresse, statt zu verfallen.
@@ -858,7 +858,7 @@ test('der Lauf löscht an der Adresse, die sein Abruf nennt, nicht an der gespei
   reset();
   const calRefId = upsertCalendar(CAL_URL);
   const stored = 'https://elsewhere.example/cal/family/x1b.ics';
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: 'x1b@t', calRefId, objectUrl: stored }));
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: 'x1b@t', calRefId, objectUrl: stored }));
 
   const client = fakeClient();
   const index = indexFor('x1b@t', { url: `${CAL_URL}x1b.ics`, etag: '"e1"' });
@@ -871,13 +871,13 @@ test('der Lauf löscht an der Adresse, die sein Abruf nennt, nicht an der gespei
 test('an der gespeicherten Adresse liegt inzwischen ein anderer Termin: der Auftrag fällt ohne DELETE', async () => {
   reset();
   const calRefId = upsertCalendar(CAL_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: 'x1d@t', calRefId, objectUrl: `${CAL_URL}reused.ics` }));
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: 'x1d@t', calRefId, objectUrl: `${CAL_URL}reused.ics` }));
 
   const client = fakeClient();
   const index = indexFor('someone-else@t', { url: `${CAL_URL}reused.ics` });
   const outcome = { sent: 0 };
   assert.equal(await caldavOutbound.processPendingDeletions(
-    client, 'caldav', index, new Set([CAL_URL]), { accountId, outcome }
+    db, client, 'caldav', index, new Set([CAL_URL]), { accountId, outcome }
   ), 1);
 
   assert.deepEqual(client.deletes, [], 'ein fremder Termin an der alten Adresse wurde gelöscht');
@@ -888,14 +888,14 @@ test('an der gespeicherten Adresse liegt inzwischen ein anderer Termin: der Auft
 test('gezählt wird als gelöscht nur, was der Server gelöscht hat', async () => {
   reset();
   const calRefId = upsertCalendar(CAL_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: 'cnt1@t', calRefId, objectUrl: `${CAL_URL}cnt1.ics` }));
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: 'cnt2@t', calRefId }));                                   // ohne Adresse, nicht im Abruf: verfällt
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: 'cnt3@t', calRefId, objectUrl: `${CAL_URL}cnt3.ics` })); // 404: schon fort
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: 'cnt1@t', calRefId, objectUrl: `${CAL_URL}cnt1.ics` }));
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: 'cnt2@t', calRefId }));                                   // ohne Adresse, nicht im Abruf: verfällt
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: 'cnt3@t', calRefId, objectUrl: `${CAL_URL}cnt3.ics` })); // 404: schon fort
 
   const client = fakeClient({ onDelete: (p) => { if (p.calendarObject.url.endsWith('cnt3.ics')) throw httpError(404); } });
   const outcome = { sent: 0 };
   assert.equal(await caldavOutbound.processPendingDeletions(
-    client, 'caldav', new Map(), new Set([CAL_URL]), { accountId, outcome }
+    db, client, 'caldav', new Map(), new Set([CAL_URL]), { accountId, outcome }
   ), 3, 'alle drei Aufträge sind erledigt');
   assert.equal(outcome.sent, 1, 'nur eine Löschung ist beim Server wirklich geschehen');
   assert.equal(tombstones().length, 0);
@@ -904,7 +904,7 @@ test('gezählt wird als gelöscht nur, was der Server gelöscht hat', async () =
 test('zwei Objekte derselben UID im Konto: gelöscht wird das im Kalender des Auftrags', async () => {
   reset();
   const calRefId = upsertCalendar(CAL2_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: 'x1c@t', calRefId }));
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: 'x1c@t', calRefId }));
 
   // Die Map allein behielte nur das zuletzt gesehene Objekt (hier: das in CAL_URL).
   const index = new caldavOutbound.ObjectIndex();
@@ -921,7 +921,7 @@ test('findet die URL eines Bestandstermins über den laufenden Abruf', async () 
   const calRefId = upsertCalendar(CAL_URL);
   // Altbestand: vor Migration v106 synchronisiert, daher ohne gespeicherte URL.
   const event = insertSyncedEvent({ uid: 'x2@t', calRefId });
-  outbound.queueEventDeletion(event);
+  outbound.queueEventDeletion(db, event);
 
   const client = fakeClient();
   const index = indexFor('x2@t', { url: `${CAL_URL}found.ics`, etag: '"e2"' });
@@ -934,7 +934,7 @@ test('findet die URL eines Bestandstermins über den laufenden Abruf', async () 
 test('ein Termin, den der Server nicht mehr führt, gilt als erledigt', async () => {
   reset();
   const calRefId = upsertCalendar(CAL_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: 'gone@t', calRefId }));
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: 'gone@t', calRefId }));
 
   const client = fakeClient();
   assert.equal(await processPendingDeletions(client, 'caldav', new Map(), new Set([CAL_URL])), 1);
@@ -945,7 +945,7 @@ test('ein Termin, den der Server nicht mehr führt, gilt als erledigt', async ()
 test('ein fremder Account lässt die Vormerkung eines anderen in Ruhe', async () => {
   reset();
   const calRefId = upsertCalendar(CAL_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: 'other@t', calRefId }));
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: 'other@t', calRefId }));
 
   const client = fakeClient();
   // Lauf eines Accounts, der diesen Kalender gar nicht kennt.
@@ -959,7 +959,7 @@ test('ein Serverfehler lässt die Löschung für den nächsten Lauf stehen', asy
   reset();
   const calRefId = upsertCalendar(CAL_URL);
   const event = insertSyncedEvent({ uid: 'err@t', calRefId, objectUrl: `${CAL_URL}err.ics` });
-  outbound.queueEventDeletion(event);
+  outbound.queueEventDeletion(db, event);
 
   const client = fakeClient({ onDelete: () => { throw httpError(503); } });
   assert.equal(await processPendingDeletions(client, 'caldav', new Map(), new Set([CAL_URL])), 0);
@@ -974,7 +974,7 @@ test('ein Serverfehler lässt die Löschung für den nächsten Lauf stehen', asy
 test('ein 404 zählt als erledigt, nicht als Fehlversuch', async () => {
   reset();
   const calRefId = upsertCalendar(CAL_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: '404@t', calRefId, objectUrl: `${CAL_URL}a.ics` }));
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: '404@t', calRefId, objectUrl: `${CAL_URL}a.ics` }));
 
   const client = fakeClient({ onDelete: () => { throw httpError(404); } });
   assert.equal(await processPendingDeletions(client, 'caldav', new Map(), new Set([CAL_URL])), 1);
@@ -991,7 +991,7 @@ function seedDirty(uid, fields = {}, { objectUrl = `${CAL_URL}${uid}.ics` } = {}
     const sets = Object.keys(fields).map((f) => `${f} = @${f}`).join(', ');
     db.prepare(`UPDATE calendar_events SET ${sets} WHERE id = @id`).run({ ...fields, id: before.id });
   }
-  outbound.markEventOutbound(before, reload(before.id));
+  outbound.markEventOutbound(db, before, reload(before.id));
   return reload(before.id);
 }
 
@@ -1130,7 +1130,7 @@ test('ein Kalenderwechsel legt im Ziel an und löscht danach in der Quelle', asy
     uid: 'mv@t', calRefId, objectUrl: `${CAL_URL}mv@t.ics`, target: CAL_URL,
   });
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL2_URL, before.id);
-  outbound.markEventOutbound(before, reload(before.id));
+  outbound.markEventOutbound(db, before, reload(before.id));
 
   const client = fakeClient();
   const calendars = new Map([[CAL2_URL, { url: CAL2_URL, displayName: 'Arbeit' }]]);
@@ -1150,7 +1150,7 @@ test('scheitert das Anlegen im Ziel, wird in der Quelle nichts gelöscht', async
     uid: 'mv2@t', calRefId, objectUrl: `${CAL_URL}mv2@t.ics`, target: CAL_URL,
   });
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL2_URL, before.id);
-  outbound.markEventOutbound(before, reload(before.id));
+  outbound.markEventOutbound(db, before, reload(before.id));
 
   const client = fakeClient({ onCreate: () => { throw httpError(507); } });
   const calendars = new Map([[CAL2_URL, { url: CAL2_URL, displayName: 'Arbeit' }]]);
@@ -1173,7 +1173,7 @@ function seedMoved(uid) {
   const calRefId = upsertCalendar(CAL_URL);
   const before = insertSyncedEvent({ uid, calRefId, objectUrl: `${CAL_URL}${uid}.ics`, target: CAL_URL });
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL2_URL, before.id);
-  outbound.markEventOutbound(before, reload(before.id));
+  outbound.markEventOutbound(db, before, reload(before.id));
   return reload(before.id);
 }
 
@@ -1203,7 +1203,7 @@ test('ein Löschen direkt nach dem Umzug trifft das Objekt im Zielkalender', asy
   const event = seedMoved('mv5@t');
   await runMove('mv5@t');
 
-  assert.equal(outbound.queueEventDeletion(reload(event.id)), true);
+  assert.equal(outbound.queueEventDeletion(db, reload(event.id)), true);
   const [row] = tombstones();
   assert.equal(row.calendar_external_id, CAL2_URL, 'der Tombstone gehört zum Zielkalender');
   assert.equal(row.object_url, `${CAL2_URL}mv5@t.ics`);
@@ -1220,7 +1220,7 @@ test('eine Bearbeitung nach dem Umzug geht an das Objekt im Zielkalender', async
   await runMove('mv6@t');
 
   db.prepare("UPDATE calendar_events SET title = 'Nach dem Umzug' WHERE id = ?").run(event.id);
-  outbound.markOutbound(event.id, { dirty: true });
+  outbound.markOutbound(db, event.id, { dirty: true });
 
   // Der volle Lauf findet das Objekt nur noch im Ziel. Der Inbound überspringt
   // einen Termin mit ausstehendem Push, korrigiert die Spalten also nicht vorher.
@@ -1238,7 +1238,7 @@ test('ein Wechsel zurück in den Ausgangskalender wird als Umzug erkannt', async
 
   const before = reload(event.id);
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL_URL, event.id);
-  assert.equal(outbound.markEventOutbound(before, reload(event.id)), true,
+  assert.equal(outbound.markEventOutbound(db, before, reload(event.id)), true,
     'zeigte calendar_ref_id noch auf die Quelle, sähe das Ziel wie der aktuelle Kalender aus');
   assert.equal(reload(event.id).outbound_move_to, CAL_URL);
 });
@@ -1272,7 +1272,7 @@ test('eine Ziel-URL ohne Schrägstrich am Ende wird als Collection behandelt', a
   const calRefId = upsertCalendar(CAL_URL);
   const before = insertSyncedEvent({ uid: 'mv10@t', calRefId, objectUrl: `${CAL_URL}mv10@t.ics`, target: CAL_URL });
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(bare, before.id);
-  outbound.markEventOutbound(before, reload(before.id));
+  outbound.markEventOutbound(db, before, reload(before.id));
 
   const client = fakeClient();
   const calendars = new Map([[bare, { url: bare, displayName: 'Arbeit' }]]);
@@ -1294,7 +1294,7 @@ test('wird der Termin während des Umzugs gelöscht, wird auch die Kopie im Ziel
 
   const client = fakeClient({
     onCreate: () => {
-      outbound.queueEventDeletion(reload(event.id));
+      outbound.queueEventDeletion(db, reload(event.id));
       db.prepare('DELETE FROM calendar_events WHERE id = ?').run(event.id);
     },
   });
@@ -1305,7 +1305,7 @@ test('wird der Termin während des Umzugs gelöscht, wird auch die Kopie im Ziel
   assert.ok(target, 'für die Kopie im Ziel steht ein Tombstone');
   assert.equal(target.event_external_id, 'mv11@t');
   assert.equal(target.object_url, `${CAL2_URL}mv11@t.ics`);
-  assert.ok(outbound.hasPendingDeletion('caldav', 'mv11@t', { accountId }), 'der Inbound importiert die UID nicht neu');
+  assert.ok(outbound.hasPendingDeletion(db, 'caldav', 'mv11@t', { accountId }), 'der Inbound importiert die UID nicht neu');
 
   const cleanup = fakeClient();
   await processPendingDeletions(cleanup, 'caldav', new Map(), new Set([CAL_URL, CAL2_URL]));
@@ -1332,7 +1332,7 @@ test('nach einem gescheiterten Umzug nimmt die Rückkehr zum aktuellen Kalender 
 
   const before = reload(event.id);
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL_URL, event.id);
-  assert.equal(outbound.markEventOutbound(before, reload(event.id)), false, 'es bleibt nichts auszuführen');
+  assert.equal(outbound.markEventOutbound(db, before, reload(event.id)), false, 'es bleibt nichts auszuführen');
   assert.equal(reload(event.id).outbound_move_to, null);
 
   const client = fakeClient();
@@ -1347,7 +1347,7 @@ test('ein drittes Ziel ersetzt den wartenden Umzug', () => {
   const before = reload(event.id);
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL3_URL, event.id);
 
-  assert.equal(outbound.markEventOutbound(before, reload(event.id)), true);
+  assert.equal(outbound.markEventOutbound(db, before, reload(event.id)), true);
   assert.equal(reload(event.id).outbound_move_to, CAL3_URL, 'der letzte Wunsch gilt');
 });
 
@@ -1360,7 +1360,7 @@ test('eine Feldänderung ohne Zielwahl lässt den wartenden Umzug stehen', () =>
   const before = reload(event.id);
   db.prepare("UPDATE calendar_events SET title = 'Anders' WHERE id = ?").run(event.id);
 
-  assert.equal(outbound.markEventOutbound(before, reload(event.id)), true);
+  assert.equal(outbound.markEventOutbound(db, before, reload(event.id)), true);
   const row = reload(event.id);
   assert.equal(row.outbound_move_to, CAL2_URL);
   assert.equal(row.outbound_dirty, 1);
@@ -1374,13 +1374,13 @@ test('ein noch offener Push macht die Rücknahme zum Sofortversuch wert', () => 
   const event   = seedMoved('mv21@t');
   const renamed = reload(event.id);
   db.prepare("UPDATE calendar_events SET title = 'Anders' WHERE id = ?").run(event.id);
-  outbound.markEventOutbound(renamed, reload(event.id));
+  outbound.markEventOutbound(db, renamed, reload(event.id));
   assert.equal(reload(event.id).outbound_dirty, 1, 'Vorbedingung: ein Push steht an');
 
   const before = reload(event.id);
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL_URL, event.id);
 
-  assert.equal(outbound.markEventOutbound(before, reload(event.id)), true);
+  assert.equal(outbound.markEventOutbound(db, before, reload(event.id)), true);
   const row = reload(event.id);
   assert.equal(row.outbound_move_to, null);
   assert.equal(row.outbound_dirty, 1, 'der Push bleibt, nur der Umzug fällt');
@@ -1395,7 +1395,7 @@ test('auch ohne CalDAV-Konto wird ein wartender Umzug zurückgenommen', () => {
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL_URL, event.id);
 
   db.prepare('DELETE FROM caldav_accounts').run();
-  assert.equal(outbound.markEventOutbound(before, reload(event.id)), false, 'kein Sofortversuch, es geht nichts hinaus');
+  assert.equal(outbound.markEventOutbound(db, before, reload(event.id)), false, 'kein Sofortversuch, es geht nichts hinaus');
 
   assert.equal(reload(event.id).outbound_move_to, null);
 });
@@ -1408,7 +1408,7 @@ test('ohne CalDAV-Konto entsteht dagegen kein neuer Umzug', () => {
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL2_URL, before.id);
 
   db.prepare('DELETE FROM caldav_accounts').run();
-  assert.equal(outbound.markEventOutbound(before, reload(before.id)), false);
+  assert.equal(outbound.markEventOutbound(db, before, reload(before.id)), false);
 
   assert.equal(reload(before.id).outbound_move_to, null);
 });
@@ -1427,7 +1427,7 @@ test('eine Bearbeitung während des Umzugs bleibt für den nächsten Push vorgem
     onCreate: () => {
       const before = reload(event.id);
       db.prepare("UPDATE calendar_events SET title = 'Während des Umzugs' WHERE id = ?").run(event.id);
-      outbound.markEventOutbound(before, reload(event.id));
+      outbound.markEventOutbound(db, before, reload(event.id));
     },
   });
   const calendars = new Map([[CAL2_URL, { url: CAL2_URL, displayName: 'Arbeit' }]]);
@@ -1449,7 +1449,7 @@ test('eine Bearbeitung während des PUT bleibt für den nächsten Push vorgemerk
     onUpdate: () => {
       const before = reload(event.id);
       db.prepare("UPDATE calendar_events SET title = 'Zweite Fassung' WHERE id = ?").run(event.id);
-      outbound.markEventOutbound(before, reload(event.id));
+      outbound.markEventOutbound(db, before, reload(event.id));
     },
   });
   assert.equal(await processPendingUpdates(client, 'caldav', indexFor('u7@t')), 1);
@@ -1466,7 +1466,7 @@ test('ein während des PUT vorgemerkter Umzug bleibt stehen', async () => {
     onUpdate: () => {
       const before = reload(event.id);
       db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL2_URL, event.id);
-      outbound.markEventOutbound(before, reload(event.id));
+      outbound.markEventOutbound(db, before, reload(event.id));
     },
   });
   await processPendingUpdates(client, 'caldav', indexFor('u8@t'));
@@ -1495,7 +1495,7 @@ function indexForAll(...uids) {
 function retarget(eventId, url) {
   const before = reload(eventId);
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(url, eventId);
-  outbound.markEventOutbound(before, reload(eventId));
+  outbound.markEventOutbound(db, before, reload(eventId));
 }
 
 test('#2944: ein während des Laufs zurückgenommener Umzug läuft nicht mehr los', async () => {
@@ -1547,7 +1547,7 @@ test('#2944: eine während des Laufs eingetroffene Bearbeitung geht im selben La
       if (!p.calendarObject.url.includes('race3a@t')) return;
       const before = reload(event.id);
       db.prepare("UPDATE calendar_events SET title = 'Während des Laufs' WHERE id = ?").run(event.id);
-      outbound.markEventOutbound(before, reload(event.id));
+      outbound.markEventOutbound(db, before, reload(event.id));
     },
   });
   await processPendingUpdates(client, 'caldav', indexForAll('race3a@t', 'race3b@t'), new Map());
@@ -1629,7 +1629,7 @@ test('ein Tombstone derselben UID in einem fremden Kalender gilt nicht als Lösc
   const { deleteMirroredEvents } = await import('../server/services/calendar-prune.js');
   const CAL3_URL = 'https://dav.example/cal/school/';
   const event = seedMoved('mv16@t');
-  outbound.queueDeletion({
+  outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: CAL3_URL, eventExternalId: 'mv16@t', objectUrl: `${CAL3_URL}mv16@t.ics`,
   });
 
@@ -1648,11 +1648,11 @@ test('auch Altbestand ohne gespeicherte URL erkennt das Löschen während des Um
   const calRefId = upsertCalendar(CAL_URL);
   const before = insertSyncedEvent({ uid: 'mv17@t', calRefId, target: CAL_URL });
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL2_URL, before.id);
-  outbound.markEventOutbound(before, reload(before.id));
+  outbound.markEventOutbound(db, before, reload(before.id));
 
   const client = fakeClient({
     onCreate: () => {
-      outbound.queueEventDeletion(reload(before.id));
+      outbound.queueEventDeletion(db, reload(before.id));
       db.prepare('DELETE FROM calendar_events WHERE id = ?').run(before.id);
     },
   });
@@ -1676,7 +1676,7 @@ test('ein Rückweg in die Quelle während des Umzugs wird als neuer Umzug vorgem
     onCreate: () => {
       const before = reload(event.id);
       db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL_URL, event.id);
-      outbound.markEventOutbound(before, reload(event.id));
+      outbound.markEventOutbound(db, before, reload(event.id));
     },
   });
   const calendars = new Map([[CAL2_URL, { url: CAL2_URL, displayName: 'Arbeit' }]]);
@@ -1716,7 +1716,7 @@ test('ein während des PUT gewählter und wieder verworfener Umzug verfällt', a
   const retarget = (url) => {
     const before = reload(event.id);
     db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(url, event.id);
-    outbound.markEventOutbound(before, reload(event.id));
+    outbound.markEventOutbound(db, before, reload(event.id));
   };
   const client = fakeClient({
     onUpdate: () => {
@@ -1774,7 +1774,7 @@ test('der Sofortversuch löscht ohne jeden Kalenderabruf', async () => {
   seedAccountCalendar();
   const calRefId = upsertCalendar(CAL_URL);
   const event = insertSyncedEvent({ uid: 'now@t', calRefId, objectUrl: `${CAL_URL}now@t.ics` });
-  outbound.queueEventDeletion(event);
+  outbound.queueEventDeletion(db, event);
 
   const client = fakeImmediateClient();
   const { flushOutbound } = await import('../server/services/caldav-sync.js');
@@ -1810,7 +1810,7 @@ test('ohne bekannte Objekt-URL bleibt alles für den Sync liegen', async () => {
   seedAccountCalendar();
   const calRefId = upsertCalendar(CAL_URL);
   // Altbestand vor Migration v106: URL unbekannt.
-  outbound.queueEventDeletion(insertSyncedEvent({ uid: 'old@t', calRefId }));
+  outbound.queueEventDeletion(db, insertSyncedEvent({ uid: 'old@t', calRefId }));
 
   const client = fakeImmediateClient();
   const { flushOutbound } = await import('../server/services/caldav-sync.js');
@@ -1828,10 +1828,10 @@ test('der Sofortversuch fasst einen fremden Account nicht an', async () => {
   // eigene Arbeit, für die sein Client gebaut wird.
   seedAccountCalendar();
   const own = insertSyncedEvent({ uid: 'own@t', calRefId: upsertCalendar(CAL_URL), objectUrl: `${CAL_URL}own.ics` });
-  outbound.queueEventDeletion(own);
+  outbound.queueEventDeletion(db, own);
   db.prepare('DELETE FROM calendar_events WHERE id = ?').run(own.id);
   const calRefId = upsertCalendar(CAL2_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({
+  outbound.queueEventDeletion(db, insertSyncedEvent({
     uid: 'foreign@t', calRefId, objectUrl: `${CAL2_URL}foreign.ics`,
   }));
 
@@ -1856,7 +1856,7 @@ test('der Sofortversuch läuft mit dem Client des Kontos, dem der Auftrag gehör
   const calRefId = upsertCalendar(CAL_URL);
   const event = insertSyncedEvent({ uid: 'foreign@t', calRefId, objectUrl: `${CAL_URL}foreign.ics` });
   db.prepare('UPDATE calendar_events SET caldav_account_id = ? WHERE id = ?').run(second, event.id);
-  outbound.queueEventDeletion(reload(event.id));
+  outbound.queueEventDeletion(db, reload(event.id));
 
   const clients = { [first]: fakeImmediateClient(), [second]: fakeImmediateClient() };
   const built = [];
@@ -1875,7 +1875,7 @@ test('ein nicht erreichbarer Server lässt die Vormerkung unangetastet', async (
   db.prepare('DELETE FROM caldav_calendar_selection').run();
   seedAccountCalendar();
   const calRefId = upsertCalendar(CAL_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({
+  outbound.queueEventDeletion(db, insertSyncedEvent({
     uid: 'down@t', calRefId, objectUrl: `${CAL_URL}down.ics`,
   }));
 
@@ -1906,7 +1906,7 @@ test('ein unbekannter Zielkalender lässt den Termin, wo er ist', async () => {
     uid: 'mv3@t', calRefId, objectUrl: `${CAL_URL}mv3@t.ics`, target: CAL_URL,
   });
   db.prepare('UPDATE calendar_events SET target_caldav_calendar_url = ? WHERE id = ?').run(CAL2_URL, before.id);
-  outbound.markEventOutbound(before, reload(before.id));
+  outbound.markEventOutbound(db, before, reload(before.id));
 
   const client = fakeClient();
   await processPendingUpdates(client, 'caldav', indexFor('mv3@t'), new Map());
@@ -1975,7 +1975,7 @@ test('ein zweiter Sofortversuch räumt den Tombstone eines laufenden Umzugs nich
     objects: { [`${CAL_URL}race1@t.ics`]: serverObject('race1@t') },
     onCreate: async () => {
       // DELETE-Route: Tombstone der Quelle, lokales Löschen, Sofortversuch.
-      outbound.queueEventDeletion(reload(event.id));
+      outbound.queueEventDeletion(db, reload(event.id));
       db.prepare('DELETE FROM calendar_events WHERE id = ?').run(event.id);
       second.started = true;
       second.promise = flushOutbound({ createClient: async () => second.client });
@@ -2006,7 +2006,7 @@ test('ein Sofortversuch wartet auf einen laufenden Sync-Lauf', async () => {
   db.prepare('DELETE FROM caldav_calendar_selection').run();
   seedAccountCalendar(CAL_URL);
   const calRefId = upsertCalendar(CAL_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({
+  outbound.queueEventDeletion(db, insertSyncedEvent({
     uid: 'race2@t', calRefId, objectUrl: `${CAL_URL}race2@t.ics`,
   }));
 
@@ -2041,7 +2041,7 @@ test('mehrere Bearbeitungen während eines Laufs ergeben einen Nachlauf, nicht d
   db.prepare('DELETE FROM caldav_calendar_selection').run();
   seedAccountCalendar(CAL_URL);
   const calRefId = upsertCalendar(CAL_URL);
-  outbound.queueEventDeletion(insertSyncedEvent({
+  outbound.queueEventDeletion(db, insertSyncedEvent({
     uid: 'race3@t', calRefId, objectUrl: `${CAL_URL}race3@t.ics`,
   }));
 
@@ -2058,7 +2058,7 @@ test('mehrere Bearbeitungen während eines Laufs ergeben einen Nachlauf, nicht d
         onDelete: async () => {
           // Drei weitere Löschungen, während dieser Durchgang noch hängt.
           for (const uid of ['race4@t', 'race5@t', 'race6@t']) {
-            outbound.queueEventDeletion(insertSyncedEvent({
+            outbound.queueEventDeletion(db, insertSyncedEvent({
               uid, calRefId, objectUrl: `${CAL_URL}${uid}.ics`,
             }));
             waiting.push(flushOutbound({ createClient: makeClient }));
@@ -2093,7 +2093,7 @@ test('auch der Apple-Legacy-Sync serialisiert seine Sofortversuche', async () =>
     ON CONFLICT(source, external_id) DO UPDATE SET name = excluded.name
     RETURNING id
   `).get(CAL_URL).id;
-  outbound.queueEventDeletion(insertSyncedEvent({
+  outbound.queueEventDeletion(db, insertSyncedEvent({
     uid: 'apple-race@t', calRefId, source: 'apple', objectUrl: `${CAL_URL}apple-race@t.ics`,
   }));
 
