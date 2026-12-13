@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.100.0] - 2026-12-13
+
 ### Added
 - **Tasks can show who created them (#2451).** Administrators turn on Settings > Tasks >
   "Show creator in task list"; the task list then names the creator next to each title and in
   the task's details, and a filter narrows the list to one creator. The household's own tasks
   are unaffected when the setting is off, and a one-person household never shows it.
+  For API clients, task responses gain three optional fields, `created_by_name`,
+  `created_by_color` and `created_by_avatar`.
 
 ### Fixed
 - **The server no longer crashes when a calendar or address book server closes a large
