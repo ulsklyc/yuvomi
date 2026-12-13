@@ -7,6 +7,10 @@ import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { setSelectionBulk } from '/utils/master-detail.js';
 import { showToast } from '/utils/toast-show.js';
+import { pageToolsMenuHtml } from '/utils/popover-menu.js';
+import { html, nothing } from 'lit-html';
+import { foreign } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
 import { byName, readOnly } from './common.ts';
 import { filterContacts, renderList } from './views/list.ts';
@@ -58,6 +62,49 @@ export function exitSelectMode() {
   if (refocus) state._container!.querySelector<HTMLElement>('.contacts-toolbar .page-tools-btn')?.focus();
   setSelectionBulk(state._md, null);
   renderList();
+}
+
+/**
+ * Die Kopf-Aktionen der Seite - als eigene Funktion, damit sich messen laesst,
+ * WAS bei `contacts: read` uebrig bleibt.
+ *
+ * DREI VON VIER SCHREIBEN NUR, UND KEINE DAVON HING AN EINER CSS-REGEL. Der
+ * Kategorie-Verwalter legt an und loescht, der Auswahlmodus hat als einzige
+ * Aktion „Loeschen" (seine Pille zeigt sonst nur „Alle auswaehlen"), und der
+ * Import legt Kontakte an. Die Primaeraktion steht hier NICHT: sie ist der FAB
+ * (#fab-new-contact), den die Shell am Zeigergeraet in diesen Slot dockt
+ * (Re-Critique 2026-09-27, D3), und `html[data-module-readonly]` blendet ihn
+ * aus (layout.css).
+ *
+ * DIE DREI STEHEN IM EINEN WERKZEUGMENUE (Kopfregel mobil, DESIGN.md,
+ * 2026-09-26). Als Kategorien-Icon, „Auswaehlen" (130px) und „Import" (103px)
+ * fuellten sie mobil eine eigene Kopfzeile (A5 P2-4); im Menue tragen sie Icon
+ * UND Text. Bei `contacts: read` bliebe das Menue leer - dann gibt es gar
+ * keinen Knopf, nicht einen, der ins Leere oeffnet.
+ *
+ * Steht hier beim Auswahlmodus, der den Abbrechen-Knopf und den Menue-Eintrag
+ * fuehrt (syncSelectChrome): Binder und Markup in einem Teil (action-hook).
+ *
+ * Der AUSSTIEG aus dem Auswahlmodus bleibt sichtbar: „Abbrechen" steht,
+ * solange ausgewaehlt wird, im Kopf (wie in den Dokumenten und in Apples
+ * Fotos) - ein Modus, den man nur ueber ein Menue verlassen kann, waere eine
+ * Falle. Die Datei-Auswahl des Imports bleibt ein verstecktes `<input>`; der
+ * Menue-Eintrag loest es aus.
+ */
+export function toolbarActionsHtml(): Markup {
+  return readOnly() ? nothing : html`
+          <button type="button" class="btn btn--secondary" id="contacts-select-cancel" hidden>${t('common.cancel')}</button>
+          ${foreign(pageToolsMenuHtml({
+            id: 'contacts-tools-menu',
+            label: t('common.moreActions'),
+            items: [
+              { action: 'select-mode', label: t('contacts.selectButton'), icon: 'list-checks' },
+              { action: 'import-vcard', label: t('contacts.importTooltip'), icon: 'upload' },
+              { separator: true },
+              { action: 'manage-categories', label: t('contacts.manageCategories'), icon: 'tags' },
+            ],
+          }))}
+          <input type="file" id="contacts-import-input" accept=".vcf,text/vcard" hidden>`;
 }
 
 /**

@@ -7,62 +7,22 @@ import { wireScrollFade } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
-import { pageToolsMenuHtml, pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
+import { pageToolsActionEl, installPopoverMenus } from '/utils/popover-menu.js';
 import { splitViewDetailHtml } from '/utils/master-detail.js';
 import { findPageFab } from '/utils/fab.js';
 import { openFilterSheet, filterChipHtml } from '/utils/filter-sheet.js';
-import { html, nothing } from 'lit-html';
+import { html } from 'lit-html';
 import { draw, foreign, elementsOf } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
 import { catLabel, contactById, readOnly } from './common.ts';
 import { filterCategoryKeys, wireWheelToRow } from './views/filters.ts';
 import { renderList, runContactMenuAction } from './views/list.ts';
 import { deleteContact } from './delete.ts';
-import { enterSelectMode, exitSelectMode, toggleContactSelection } from './select-mode.ts';
+import { enterSelectMode, exitSelectMode, toggleContactSelection, toolbarActionsHtml } from './select-mode.ts';
 import { openContactModal } from './dialogs/contact-form.ts';
 import { openContactById } from './views/detail.ts';
 import { openContactCategoryManager } from './dialogs/category-manager.ts';
 import { onImportFile } from './dialogs/import.ts';
-
-/**
- * Die Kopf-Aktionen der Seite - als eigene Funktion, damit sich messen laesst,
- * WAS bei `contacts: read` uebrig bleibt.
- *
- * DREI VON VIER SCHREIBEN NUR, UND KEINE DAVON HING AN EINER CSS-REGEL. Der
- * Kategorie-Verwalter legt an und loescht, der Auswahlmodus hat als einzige
- * Aktion „Loeschen" (seine Pille zeigt sonst nur „Alle auswaehlen"), und der
- * Import legt Kontakte an. Die Primaeraktion steht hier NICHT: sie ist der FAB
- * (#fab-new-contact), den die Shell am Zeigergeraet in diesen Slot dockt
- * (Re-Critique 2026-09-27, D3), und `html[data-module-readonly]` blendet ihn
- * aus (layout.css).
- *
- * DIE DREI STEHEN IM EINEN WERKZEUGMENUE (Kopfregel mobil, DESIGN.md,
- * 2026-09-26). Als Kategorien-Icon, „Auswaehlen" (130px) und „Import" (103px)
- * fuellten sie mobil eine eigene Kopfzeile (A5 P2-4); im Menue tragen sie Icon
- * UND Text. Bei `contacts: read` bliebe das Menue leer - dann gibt es gar
- * keinen Knopf, nicht einen, der ins Leere oeffnet.
- *
- * Der AUSSTIEG aus dem Auswahlmodus bleibt sichtbar: „Abbrechen" steht,
- * solange ausgewaehlt wird, im Kopf (wie in den Dokumenten und in Apples
- * Fotos) - ein Modus, den man nur ueber ein Menue verlassen kann, waere eine
- * Falle. Die Datei-Auswahl des Imports bleibt ein verstecktes `<input>`; der
- * Menue-Eintrag loest es aus.
- */
-export function toolbarActionsHtml(): Markup {
-  return readOnly() ? nothing : html`
-          <button type="button" class="btn btn--secondary" id="contacts-select-cancel" hidden>${t('common.cancel')}</button>
-          ${foreign(pageToolsMenuHtml({
-            id: 'contacts-tools-menu',
-            label: t('common.moreActions'),
-            items: [
-              { action: 'select-mode', label: t('contacts.selectButton'), icon: 'list-checks' },
-              { action: 'import-vcard', label: t('contacts.importTooltip'), icon: 'upload' },
-              { separator: true },
-              { action: 'manage-categories', label: t('contacts.manageCategories'), icon: 'tags' },
-            ],
-          }))}
-          <input type="file" id="contacts-import-input" accept=".vcf,text/vcard" hidden>`;
-}
 
 /**
  * A lit template as the markup string `openFilterSheet` takes for a group
@@ -142,7 +102,7 @@ export function renderPage(container: HTMLElement): void {
       <div id="contacts-status" class="sr-only" role="status" aria-live="polite"></div>
       <div class="split-view contacts-split">
         <div id="contacts-list" class="contacts-list page-scrollport split-view__list" data-scroll-port="contacts" aria-busy="true">
-          <div class="contacts-filters page-chip-row" id="contacts-filters" role="group" aria-label=${t('contacts.categoryLabel')} data-pending></div>
+          <div class="contacts-filters page-chip-row" id="contacts-filters" role="group" aria-label="${t('contacts.categoryLabel')}" data-pending></div>
           <div id="contacts-rows" class="contacts-rows">${foreign(renderSkeletonList({ rows: 6, lines: 2 }))}</div>
         </div>
         ${foreign(splitViewDetailHtml({
@@ -151,7 +111,7 @@ export function renderPage(container: HTMLElement): void {
           empty: { icon: 'contact-round', title: t('contacts.pickOne'), hint: t('contacts.pickOneHint') },
         }))}
       </div>
-      <button class="page-fab" id="fab-new-contact" aria-label=${t('contacts.newContactLabel')} data-dock-label=${t('newLabel.contacts')}>
+      <button class="page-fab" id="fab-new-contact" aria-label="${t('contacts.newContactLabel')}" data-dock-label="${t('newLabel.contacts')}">
         <i data-lucide="plus" class="icon-xl" aria-hidden="true"></i>
       </button>
     </div>

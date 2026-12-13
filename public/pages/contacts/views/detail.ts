@@ -17,7 +17,11 @@ import { deleteContact } from '../delete.ts';
 import { buildContactForm, fetchFullContact, openContactModal } from '../dialogs/contact-form.ts';
 
 interface DetailView { update: (sections: unknown[]) => boolean; isOpen: () => boolean }
-type DetailAction = Record<string, unknown>;
+/** An action of the footer; detail-view.js hands every onClick its `close`. */
+interface DetailAction {
+  onClick?: (ctx: { close: (opts?: { force?: boolean }) => Promise<unknown> }) => unknown;
+  [field: string]: unknown;
+}
 
 /** Der bisherige Weg unter der Schwelle: die Leseansicht als Sheet/Modal. */
 export function openContactById(id: string | number | null | undefined): void {
@@ -52,15 +56,15 @@ function contactLinksNode(entries: LinkEntry[]): HTMLElement | null {
     // Ohne sicheres Ziel (eine Website ohne http(s), etwa aus einer vCard)
     // steht der Wert als Text da statt als Link.
     const a = document.createElement(href ? 'a' : 'span');
-    if (href && a instanceof HTMLAnchorElement) {
+    if (href) {
       a.className = 'contact-detail__link';
-      a.href = href;
+      (a as HTMLAnchorElement).href = href;
     }
     a.textContent = text;
     // enhancePhones() ersetzt danach nur den Anzeigetext; der Rohwert im href
     // und im data-Attribut bleibt unberührt.
     if (phoneRaw) a.dataset.phoneRaw = phoneRaw;
-    if (external && href && a instanceof HTMLAnchorElement) { a.target = '_blank'; a.rel = 'noopener'; }
+    if (external && href) { (a as HTMLAnchorElement).target = '_blank'; (a as HTMLAnchorElement).rel = 'noopener'; }
     line.appendChild(a);
 
     if (sub) {
@@ -259,7 +263,7 @@ export function openContactDetail(contact: Contact, { inPane = null }: { inPane?
       // force + await wie überall in dieser Grammatik: Löschen entscheidet über
       // die Eingaben mit, und das Formular bleibt beim Zurückwechseln versteckt
       // im DOM stehen, zählt also weiter in den Dirty-Check.
-      onClick: async ({ close }: { close: (opts?: { force?: boolean }) => Promise<unknown> }) => {
+      onClick: async ({ close }) => {
         await close({ force: true });
         // In der Spalte rueckt die Auswahl auf den Nachbarn, wie in Mail und
         // in Apples Kontakten - sonst fiele der Fokus mit dem Knopf auf <body>.

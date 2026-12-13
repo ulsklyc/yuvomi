@@ -19,12 +19,12 @@ import { addContactToBirthdays, birthdayHref, linkContactToBirthday, openBirthda
 import { filterCategoryKeys, renderCategoryFilters, wireWheelToRow } from './views/filters.ts';
 import { contactsEmptyStateHtml, renderContactItem, renderList, runContactMenuAction } from './views/list.ts';
 import { deleteContact } from './delete.ts';
-import { deleteSelected, toggleContactSelection } from './select-mode.ts';
+import { deleteSelected, toggleContactSelection, toolbarActionsHtml } from './select-mode.ts';
 import { buildContactForm, openContactModal } from './dialogs/contact-form.ts';
 import { contactCardEl, mountContactCard, openContactDetail, renderContactDetail } from './views/detail.ts';
 import { CONTACT_IMPORT_BYTES, importParsedContacts, openImportSelectionModal, showImportResult } from './dialogs/import.ts';
 import { mountContactsDetail } from './master-detail.ts';
-import { bindChrome, bindListEvents, dropFiltersForDeepLink, renderPage, toolbarActionsHtml } from './shell.ts';
+import { bindChrome, bindListEvents, dropFiltersForDeepLink, renderPage } from './shell.ts';
 
 export async function render(
   container: HTMLElement,
