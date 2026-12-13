@@ -1,0 +1,832 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/contacts 200
+# GET /api/v1/contacts/101 200
+# GET /api/v1/contacts/categories 200
+# GET /api/v1/contacts/meta 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--list-detail app-page--reading contacts-page page-measure--narrow" data-composition="reading">
+    <div class="contacts-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Kontakte
+      </h1>
+      <label class="contacts-toolbar__search page-search page-toolbar__center" for="contacts-search">
+        <span class="page-search__label sr-only">
+          Name, Telefon oder E-Mail suchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="contacts-search" placeholder="Name, Telefon oder E-Mail suchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button class="btn btn--secondary" hidden id="contacts-select-cancel" type="button">
+          Abbrechen
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="contacts-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="contacts-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="select-mode" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list-checks">
+            </i>
+            <span>
+              Auswählen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="import-vcard" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="upload">
+            </i>
+            <span>
+              vCard importieren
+            </span>
+          </button>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Kategorien verwalten
+            </span>
+          </button>
+        </div>
+        <input accept=".vcf,text/vcard" hidden id="contacts-import-input" type="file">
+      </div>
+    </div>
+    <div aria-live="polite" class="sr-only" id="contacts-status" role="status">
+      5 Kontakte
+    </div>
+    <div class="contacts-split split-view">
+      <div class="contacts-list page-scrollport split-view__list" data-scroll-port="contacts" id="contacts-list">
+        <div aria-label="Kategorie" class="contacts-filters contacts-filters--button page-chip-row u-scroll-fade" data-chips="button:doctor,school,insurance,emergency,misc" id="contacts-filters" role="group">
+          <button aria-haspopup="dialog" aria-label="Filter öffnen" class="btn btn--secondary page-filter-btn page-filter-btn--labeled" id="contacts-category-filter" title="Filter" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+            </i>
+            <span class="page-filter-btn__label">
+              Filter
+            </span>
+            <span aria-hidden="true" class="page-filter-btn__count" hidden>
+            </span>
+          </button>
+        </div>
+        <div class="contacts-rows" id="contacts-rows">
+          <div class="contact-group" style="--cat: var(--color-success); --cat-ink: var(--color-ink-on-vivid);">
+            <h2 class="contact-group__header list-group__title">
+              Arzt
+            </h2>
+            <div class="contact-group__list row-carrier">
+              <div class="contact-item is-selected list-row list-row--tight" data-id="101" data-md-id="101">
+                <button aria-current="true" class="contact-item__open list-row__main--interactive" data-md-focus data-open="101" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    G
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      golden.contact.doctor
+                    </span>
+                    <span class="contact-item__meta">
+                      <span class="contact-item__meta-phone" data-phone-raw="+49 30 1234567" dir="ltr">
+                        +49 30 1234567
+                      </span>
+                      <span aria-hidden="true" class="contact-item__meta-sep">
+                        ·
+                      </span>
+                      <span class="contact-item__meta-email">
+                        doctor@example.test
+                      </span>
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <a aria-label="golden.contact.doctor anrufen" class="row-action" data-phone-raw="+49 30 1234567" href="tel:+49301234567">
+                    <i aria-hidden="true" data-lucide="phone">
+                    </i>
+                  </a>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.contact.doctor" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-101" title="Weitere Aktionen für golden.contact.doctor" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-101" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-email" data-id="101" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="mail">
+                      </i>
+                      <span>
+                        E-Mail
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="contact-maps" data-id="101" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="map-pin">
+                      </i>
+                      <span>
+                        In Maps öffnen
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="contact-export" data-id="101" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="101" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="contact-group" style="--cat: var(--color-warning); --cat-ink: var(--color-ink-on-vivid);">
+            <h2 class="contact-group__header list-group__title">
+              Schule/Kita
+            </h2>
+            <div class="contact-group__list row-carrier">
+              <div class="contact-item list-row list-row--tight" data-id="102" data-md-id="102">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="102" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    G
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      golden.contact.school
+                    </span>
+                    <span class="contact-item__meta">
+                      <span class="contact-item__meta-phone" data-phone-raw="+49 30 7654321" dir="ltr">
+                        +49 30 7654321
+                      </span>
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <a aria-label="golden.contact.school anrufen" class="row-action" data-phone-raw="+49 30 7654321" href="tel:+49307654321">
+                    <i aria-hidden="true" data-lucide="phone">
+                    </i>
+                  </a>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.contact.school" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-102" title="Weitere Aktionen für golden.contact.school" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-102" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="102" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="102" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="contact-group" style="--cat: var(--module-budget); --cat-ink: var(--color-ink-on-vivid);">
+            <h2 class="contact-group__header list-group__title">
+              Versicherung
+            </h2>
+            <div class="contact-group__list row-carrier">
+              <div class="contact-item list-row list-row--tight" data-id="104" data-md-id="104">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="104" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    G
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      golden.contact.insurance
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.contact.insurance" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-104" title="Weitere Aktionen für golden.contact.insurance" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-104" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="104" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="104" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="contact-group" style="--cat: var(--color-danger); --cat-ink: var(--color-ink-on-vivid);">
+            <h2 class="contact-group__header list-group__title">
+              Notfall
+            </h2>
+            <div class="contact-group__list row-carrier">
+              <div class="contact-item list-row list-row--tight" data-id="103" data-md-id="103">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="103" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    G
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      golden.contact.emergency
+                    </span>
+                    <span class="contact-item__meta">
+                      <span class="contact-item__meta-email">
+                        help@example.test
+                      </span>
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.contact.emergency" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-103" title="Weitere Aktionen für golden.contact.emergency" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-103" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-email" data-id="103" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="mail">
+                      </i>
+                      <span>
+                        E-Mail
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="contact-export" data-id="103" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="103" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="contact-group" style="--cat: var(--color-text-secondary); --cat-ink: var(--color-ink-on-vivid);">
+            <h2 class="contact-group__header list-group__title">
+              Sonstiges
+            </h2>
+            <div class="contact-group__list row-carrier">
+              <div class="contact-item list-row list-row--tight" data-id="2" data-md-id="2">
+                <button class="contact-item__open list-row__main--interactive" data-md-focus data-open="2" type="button">
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                    ME
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      member
+                    </span>
+                    <span class="contact-item__meta">
+                      <span class="contact-item__meta-phone" data-phone-raw="+49 151 2345678" dir="ltr">
+                        +49 1512345678
+                      </span>
+                    </span>
+                  </span>
+                </button>
+                <div class="contact-item__actions row-actions">
+                  <a aria-label="member anrufen" class="row-action" data-phone-raw="+49 151 2345678" href="tel:+491512345678">
+                    <i aria-hidden="true" data-lucide="phone">
+                    </i>
+                  </a>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für member" class="contact-more-menu__trigger popover-menu__trigger row-action" popovertarget="contact-more-2" title="Weitere Aktionen für member" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="contact-more-2" popover role="menu">
+                    <button class="popover-menu__item" data-action="contact-export" data-id="2" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="download">
+                      </i>
+                      <span>
+                        Als vCard exportieren
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section aria-label="Kontaktdetails" class="split-view__detail" id="contacts-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty hidden>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="contact-round">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Kontakt
+            </h2>
+            <p class="empty-state__description">
+              Nummern, Adressen und Notizen erscheinen dann hier.
+            </p>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body>
+          <div class="detail-view--in-pane detail-view__pane">
+            <header class="split-view__detail-head">
+              <h2 class="split-view__detail-title">
+                golden.contact.doctor
+              </h2>
+            </header>
+            <div class="contact-card" style="--cat: var(--color-success); --cat-ink: var(--color-ink-on-vivid);">
+              <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                G
+              </span>
+              <p class="contact-card__sub">
+                golden.org · golden.job
+              </p>
+              <div class="contact-card__actions">
+                <a class="contact-card__action" data-phone-raw="+49 30 1234567" href="tel:+49301234567">
+                  <i aria-hidden="true" class="contact-card__action-icon" data-lucide="phone">
+                  </i>
+                  <span>
+                    Anrufen
+                  </span>
+                </a>
+                <a class="contact-card__action" href="mailto:doctor@example.test">
+                  <i aria-hidden="true" class="contact-card__action-icon" data-lucide="mail">
+                  </i>
+                  <span>
+                    E-Mail
+                  </span>
+                </a>
+                <a class="contact-card__action" href="https://www.openstreetmap.org/search?query=golden.street%201%2C%2010115%20golden.city%2C%20DE" rel="noopener" target="_blank">
+                  <i aria-hidden="true" class="contact-card__action-icon" data-lucide="map-pin">
+                  </i>
+                  <span>
+                    In Maps öffnen
+                  </span>
+                </a>
+              </div>
+            </div>
+            <div class="detail-view">
+              <div class="detail-view__rows">
+                <div class="detail-row">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="phone">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Telefon
+                    </span>
+                    <div class="contact-detail__values detail-row__value">
+                      <div class="contact-detail__value">
+                        <a class="contact-detail__link" data-phone-raw="+49 30 1234567" dir="ltr" href="tel:+49301234567">
+                          +49 30 1234567
+                        </a>
+                        <span class="contact-detail__sub">
+                          work
+                        </span>
+                      </div>
+                      <div class="contact-detail__value">
+                        <a class="contact-detail__link" data-phone-raw="+49 170 1234567" dir="ltr" href="tel:+491701234567">
+                          +49 170 1234567
+                        </a>
+                        <span class="contact-detail__sub">
+                          mobile
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="detail-row">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="mail">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      E-Mail
+                    </span>
+                    <div class="contact-detail__values detail-row__value">
+                      <div class="contact-detail__value">
+                        <a class="contact-detail__link" href="mailto:doctor@example.test">
+                          doctor@example.test
+                        </a>
+                        <span class="contact-detail__sub">
+                          work
+                        </span>
+                      </div>
+                      <div class="contact-detail__value">
+                        <a class="contact-detail__link" href="mailto:private@example.test">
+                          private@example.test
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="detail-row">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="map-pin">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Adresse
+                    </span>
+                    <div class="contact-detail__values detail-row__value">
+                      <div class="contact-detail__value">
+                        <a class="contact-detail__link" href="https://www.openstreetmap.org/search?query=golden.street%201%2C%2010115%20golden.city%2C%20DE" rel="noopener" target="_blank">
+                          golden.street 1, 10115 golden.city, DE
+                        </a>
+                        <span class="contact-detail__sub">
+                          work
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="cake">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Geburtstag
+                    </span>
+                    <span class="detail-row__value">
+                      14.05.1980
+                    </span>
+                  </div>
+                  <button class="btn btn--ghost btn--sm detail-row__action" id="contact-detail-birthday" type="button">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="cake">
+                    </i>
+                    In Geburtstagen anzeigen
+                  </button>
+                </div>
+                <div class="detail-row">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="globe">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Website
+                    </span>
+                    <div class="contact-detail__values detail-row__value">
+                      <div class="contact-detail__value">
+                        <a class="contact-detail__link" href="https://example.test" rel="noopener" target="_blank">
+                          https://example.test
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="quote">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Spitzname
+                    </span>
+                    <span class="detail-row__value">
+                      golden.nick
+                    </span>
+                  </div>
+                </div>
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="folder">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Kategorie
+                    </span>
+                    <span class="detail-row__value">
+                      Arzt
+                    </span>
+                  </div>
+                </div>
+                <div class="detail-row detail-row--multiline detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="align-left">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Notizen
+                    </span>
+                    <span class="detail-row__value">
+                      golden.notes
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="detail-view__footer split-view__detail-footer" data-popover-menus="true">
+              <button class="btn btn--danger-outline detail-view__action--start" id="contact-detail-delete" title="Löschen" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                </i>
+                <span class="btn__label">
+                  Löschen
+                </span>
+              </button>
+              <div class="detail-view__more">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--ghost btn--icon detail-view__more-btn popover-menu__trigger" popovertarget="detail-view-more-cx4dcpk" title="Weitere Aktionen" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="detail-view-more-cx4dcpk" popover role="menu">
+                  <button class="popover-menu__item" id="contact-detail-export" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="download">
+                    </i>
+                    <span>
+                      Als vCard exportieren
+                    </span>
+                  </button>
+                </div>
+              </div>
+              <button class="btn btn--primary" id="detail-pane-edit" title="Bearbeiten" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                </i>
+                <span class="btn__label">
+                  Bearbeiten
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Neuer Kontakt" class="page-fab" data-dock-label="Kontakt" id="fab-new-contact">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay modal-overlay--docked" id="shared-modal-overlay" open style="--dock-top: measured; --dock-left: measured; --dock-width: measured; --dock-height: measured;">
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Kontakt bearbeiten
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <fieldset class="contact-modal__name-group">
+        <legend class="form-label">
+          Name
+          <span aria-hidden="true" class="required-marker">
+            *
+          </span>
+        </legend>
+        <div class="contact-modal__name-grid modal-grid modal-grid--2">
+          <div class="form-group">
+            <label class="form-label" for="cm-first-name">
+              Vorname
+            </label>
+            <input :value="golden.contact" autocomplete="given-name" class="form-input" id="cm-first-name" placeholder="z. B. Anna" type="text">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="cm-last-name">
+              Nachname
+            </label>
+            <input :value="doctor" autocomplete="family-name" class="form-input" id="cm-last-name" placeholder="z. B. Müller" type="text">
+          </div>
+        </div>
+      </fieldset>
+      <div class="form-group">
+        <label class="form-label" for="cm-category">
+          Kategorie
+        </label>
+        <div class="contacts-cat-select">
+          <span aria-hidden="true" class="contacts-cat-select__icon vivid-mark" id="cm-cat-icon">
+            <i aria-hidden="true" class="contact-cat-icon icon-lg" data-lucide="stethoscope">
+            </i>
+          </span>
+          <select class="form-input" id="cm-category">
+            <option :selected value="doctor">
+              Arzt
+            </option>
+            <option value="school">
+              Schule/Kita
+            </option>
+            <option value="authority">
+              Behörde
+            </option>
+            <option value="insurance">
+              Versicherung
+            </option>
+            <option value="craftsman">
+              Handwerker
+            </option>
+            <option value="emergency">
+              Notfall
+            </option>
+            <option value="misc">
+              Sonstiges
+            </option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" data-mv-group="phone">
+        <label class="form-label" for="cm-phone">
+          Telefon
+        </label>
+        <div class="contact-mv-list" data-mv-list>
+          <div class="contact-mv-row" data-mv-row>
+            <input :value="+49 30 1234567" autocomplete="tel" class="form-input" data-mv-value id="cm-phone" maxlength="100" placeholder="+49 …" type="tel">
+            <input :value="work" aria-label="Label" class="contact-mv-row__label form-input" data-mv-label maxlength="50" placeholder="Label (z. B. Arbeit)" type="text">
+            <button aria-label="Telefon entfernen" class="row-action row-action--danger" data-mv-remove hidden type="button">
+              <i aria-hidden="true" class="icon-sm" data-lucide="x">
+              </i>
+            </button>
+          </div>
+          <div class="contact-mv-row" data-mv-row>
+            <input :value="+49 170 1234567" autocomplete="tel" class="form-input" data-mv-value maxlength="100" placeholder="+49 …" type="tel">
+            <input :value="mobile" aria-label="Label" class="contact-mv-row__label form-input" data-mv-label maxlength="50" placeholder="Label (z. B. Arbeit)" type="text">
+            <button aria-label="Telefon entfernen" class="row-action row-action--danger" data-mv-remove type="button">
+              <i aria-hidden="true" class="icon-sm" data-lucide="x">
+              </i>
+            </button>
+          </div>
+        </div>
+        <button class="btn btn--ghost btn--sm contact-mv-add" data-mv-add type="button">
+          <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+          </i>
+          Telefonnummer hinzufügen
+        </button>
+        <p class="contact-phone-hint form-hint" data-mv-hint id="cm-phone-hint">
+          <span class="contact-phone-hint__preview" data-mv-preview>
+          </span>
+          <span aria-live="polite" class="contact-phone-hint__warn" data-mv-warn>
+          </span>
+        </p>
+      </div>
+      <div class="form-group" data-mv-group="email">
+        <label class="form-label" for="cm-email">
+          E-Mail
+        </label>
+        <div class="contact-mv-list" data-mv-list>
+          <div class="contact-mv-row" data-mv-row>
+            <input :value="doctor@example.test" autocomplete="email" class="form-input" data-mv-value id="cm-email" placeholder="name@beispiel.de" type="email">
+            <input :value="work" aria-label="Label" class="contact-mv-row__label form-input" data-mv-label maxlength="50" placeholder="Label (z. B. Arbeit)" type="text">
+            <button aria-label="E-Mail entfernen" class="row-action row-action--danger" data-mv-remove hidden type="button">
+              <i aria-hidden="true" class="icon-sm" data-lucide="x">
+              </i>
+            </button>
+          </div>
+          <div class="contact-mv-row" data-mv-row>
+            <input :value="private@example.test" autocomplete="email" class="form-input" data-mv-value placeholder="name@beispiel.de" type="email">
+            <input :value aria-label="Label" class="contact-mv-row__label form-input" data-mv-label maxlength="50" placeholder="Label (z. B. Arbeit)" type="text">
+            <button aria-label="E-Mail entfernen" class="row-action row-action--danger" data-mv-remove type="button">
+              <i aria-hidden="true" class="icon-sm" data-lucide="x">
+              </i>
+            </button>
+          </div>
+        </div>
+        <button class="btn btn--ghost btn--sm contact-mv-add" data-mv-add type="button">
+          <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+          </i>
+          E-Mail-Adresse hinzufügen
+        </button>
+      </div>
+      <details class="form-advanced" open>
+        <summary class="form-advanced__summary">
+          <span class="form-advanced__label">
+            <span>
+              Weitere Angaben
+            </span>
+            <span class="form-advanced__hint">
+              Adresse, Geburtstag, Notizen
+            </span>
+          </span>
+          <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+          </i>
+        </summary>
+        <div class="form-advanced__body">
+          <div class="form-group">
+            <label class="form-label" for="cm-address">
+              Adresse
+            </label>
+            <input :value="golden.street 1, 10115 golden.city" autocomplete="street-address" class="form-input" id="cm-address" placeholder="Straße, PLZ Ort" type="text">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="cm-birthday" id="cm-birthday-label">
+              Geburtstag
+            </label>
+            <div class="birth-date-field" data-birth-date-field="cm-birthday">
+              <yuvomi-datepicker id="cm-birthday" type="date" value="1980-05-14">
+              </yuvomi-datepicker>
+              <div aria-labelledby="cm-birthday-label" class="birth-date-field__yearless" hidden id="cm-birthday-yearless" role="group">
+                <select aria-label="Monat des Geburtstags" class="birth-date-field__select form-input" id="cm-birthday-month">
+                  <option :selected value>
+                    Monat
+                  </option>
+                  <option value="01">
+                    Januar
+                  </option>
+                  <option value="02">
+                    Februar
+                  </option>
+                  <option value="03">
+                    März
+                  </option>
+                  <option value="04">
+                    April
+                  </option>
+                  <option value="05">
+                    Mai
+                  </option>
+                  <option value="06">
+                    Juni
+                  </option>
+                  <option value="07">
+                    Juli
+                  </option>
+                  <option value="08">
+                    August
+                  </option>
+                  <option value="09">
+                    September
+                  </option>
+                  <option value="10">
+                    Oktober
+                  </option>
+                  <option value="11">
+                    November
+                  </option>
+                  <option value="12">
+                    Dezember
+                  </option>
+                </select>
+                <select aria-label="Tag des Geburtstags" class="birth-date-field__select form-input" disabled id="cm-birthday-day">
+                  <option :selected value>
+                    Tag
+                  </option>
+                </select>
+              </div>
+              <label class="birth-date-field__toggle toggle">
+                <input id="cm-birthday-year-unknown" role="switch" type="checkbox">
+                <span aria-hidden="true" class="toggle__track">
+                </span>
+                <span>
+                  Jahr unbekannt
+                </span>
+              </label>
+            </div>
+            <p class="form-hint">
+              Erscheint über den Geburtstags-Import auch im Kalender.
+            </p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="cm-notes">
+              Notizen
+            </label>
+            <textarea :value="golden.notes" class="form-input" id="cm-notes" placeholder="Optional…" rows="2">
+            </textarea>
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="contact-modal__footer modal-panel__footer modal-panel__footer--has-delete modal-panel__footer--one-row">
+      <button aria-label="golden.contact löschen" class="btn btn--danger-outline modal-panel__delete" id="cm-delete" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+        </i>
+        <span class="modal-panel__delete-label">
+          Löschen
+        </span>
+      </button>
+      <div class="contact-modal__footer-actions">
+        <button class="btn btn--secondary" data-action="close-modal" id="cm-cancel" type="button">
+          Abbrechen
+        </button>
+        <button class="btn btn--primary" id="cm-save">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>
