@@ -12719,7 +12719,7 @@ function collectDialogCalls() {
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const child = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
     if (entry.isDirectory()) return walk(child);
-    return entry.name.endsWith('.js') ? [child] : [];
+    return /\.(js|ts)$/.test(entry.name) ? [child] : [];
   });
 
   const calls = [];
@@ -12852,7 +12852,7 @@ test('jeder Nutzer des Category-Managers liefert seinen eigenen Folgentext', () 
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const child = new URL(`${entry.name}${entry.isDirectory() ? '/' : ''}`, dir);
     if (entry.isDirectory()) return walk(child);
-    return entry.name.endsWith('.js') ? [child] : [];
+    return /\.(js|ts)$/.test(entry.name) ? [child] : [];
   });
 
   const de = JSON.parse(read('../public/locales/de.json'));
