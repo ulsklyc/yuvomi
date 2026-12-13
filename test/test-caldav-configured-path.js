@@ -73,13 +73,13 @@ test('ein Konto auf die Collection zeigt: Auswahl, Abgleich und Termin laufen ü
   const family = dav.addCollectionAt(PUBLIC_PATH, { name: 'Familienkalender' });
   dav.putObject(family, 'familie.ics', vevent('familie@test', 'Familientermin'));
 
-  const { accountId } = await caldavSync.addAccount('Öffentlich', family, 'u', 'p');
+  const { accountId } = await caldavSync.addAccount(dbmod.get(), 'Öffentlich', family, 'u', 'p');
   const chosen = db.prepare(
     'SELECT enabled FROM caldav_calendar_selection WHERE account_id = ? AND calendar_url = ?'
   ).get(accountId, family);
   assert.ok(chosen, 'die eingetragene Collection steht nicht in der Auswahl');
 
-  caldavSync.updateCalendarSelection(accountId, family, true);
+  caldavSync.updateCalendarSelection(dbmod.get(), accountId, family, true);
   const result = await caldavSync.sync();
   assert.equal(result.success, true);
 
@@ -132,9 +132,9 @@ test('Eine leere Auflistung laesst jeden eingeschalteten Kalender eingeschaltet'
   const work = dav.addCollection('work', { name: 'Work' });
   // Das Konto zeigt auf eine Collection IM Home-Ordner, wie es eine
   // eingefügte Kalenderadresse üblicherweise tut.
-  const { accountId } = await caldavSync.addAccount('CfgEmpty', personal, 'cfg-empty', 'secret');
-  caldavSync.updateCalendarSelection(accountId, personal, true);
-  caldavSync.updateCalendarSelection(accountId, work, true);
+  const { accountId } = await caldavSync.addAccount(dbmod.get(), 'CfgEmpty', personal, 'cfg-empty', 'secret');
+  caldavSync.updateCalendarSelection(dbmod.get(), accountId, personal, true);
+  caldavSync.updateCalendarSelection(dbmod.get(), accountId, work, true);
   // Der Server antwortet gueltig, aber leer: der Multistatus nennt nur
   // die Home-Collection selbst, keinen Kalender (#508).
   dav.refuse({

@@ -249,16 +249,15 @@
  * `100%` liest den Platz, statt ihn zu erraten - die Kette .app-content →
  * .page-transition → Seite reicht ihn durch. Jede künftige Änderung an der
  * Shell wirkt damit automatisch hier. */
-.has-kitchen-tabs .meals-page,
 .has-kitchen-tabs .recipes-page,
 .has-kitchen-tabs .shopping-page,
 .has-kitchen-tabs .pantry-page {
+  /* `.meals-page` steht seit Mahlzeiten PR 2 in meals.css (`@layer pages`). */
   height: calc(100% - var(--kitchen-tabs-height));
 }
 
 /* Mahlzeiten + Rezepte + Einkauf: Viewport-Höhe (Desktop) */
 @media (min-width: 1024px) {
-  .has-kitchen-tabs .meals-page,
   .has-kitchen-tabs .recipes-page,
   .has-kitchen-tabs .shopping-page,
   .has-kitchen-tabs .pantry-page {

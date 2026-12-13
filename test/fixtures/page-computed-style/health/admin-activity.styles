@@ -613,6 +613,8 @@ main#component-root
       flex-direction: column
       flex-grow: 1
       column-gap: 24px
+      grid-template-columns: 320px minmax(0px, 1fr)
+      grid-template-rows: minmax(0px, 1fr)
       div.health-browse.page-scrollport.split-view__list
         display: flex
         position: relative
@@ -2506,6 +2508,7 @@ main#component-root
                         box-sizing: border-box
                         row-gap: 12px
                         column-gap: 12px
+                        grid-template-columns: repeat(2, minmax(0px, 1fr))
                         div.health-overview__stat
                           display: flex
                           box-sizing: border-box
@@ -2631,6 +2634,7 @@ main#component-root
                         box-sizing: border-box
                         row-gap: 8px
                         column-gap: 8px
+                        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))
                         button.metric-card.metric-card--inset.metric-card--select
                           display: grid
                           position: relative
@@ -2659,6 +2663,8 @@ main#component-root
                           align-content: start
                           row-gap: 2px
                           column-gap: 2px
+                          grid-template-columns: minmax(0px, 1fr)
+                          grid-template-rows: subgrid
                           grid-row-start: span 4
                           cursor: pointer
                           span.metric-card__head
@@ -2803,6 +2809,8 @@ main#component-root
                           align-content: start
                           row-gap: 2px
                           column-gap: 2px
+                          grid-template-columns: minmax(0px, 1fr)
+                          grid-template-rows: subgrid
                           grid-row-start: span 4
                           cursor: pointer
                           span.metric-card__head
@@ -2907,6 +2915,8 @@ main#component-root
                           align-content: start
                           row-gap: 2px
                           column-gap: 2px
+                          grid-template-columns: minmax(0px, 1fr)
+                          grid-template-rows: subgrid
                           grid-row-start: span 4
                           cursor: pointer
                           span.metric-card__head
@@ -3467,6 +3477,7 @@ main#component-root
                   min-height: auto
                   row-gap: 12px
                   column-gap: 12px
+                  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))
                   div.metric-card
                     display: flex
                     position: relative

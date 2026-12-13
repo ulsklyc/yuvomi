@@ -29,6 +29,7 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'dashboard-week-test-secret';
 
 import test from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { register } from 'node:module';
@@ -227,7 +228,7 @@ function todayKeyInHousehold() {
 }
 
 test('2x1 zeigt den Wochenstreifen: sieben Tage, heute markiert, jeder Tag fuehrt in die Tagesansicht', () => {
-  const html = withHouseholdZone(() => dash.renderCalendarWidget({ upcomingEvents: [], weekEvents: [] }, '2x1'));
+  const html = withHouseholdZone(() => markupOf(dash.renderCalendarWidget({ upcomingEvents: [], weekEvents: [] }, '2x1')));
   const days = [...html.matchAll(/<a [^>]*class="week-strip__day[^"]*"[^>]*>/g)].map((m) => m[0]);
   assert.equal(days.length, 7, `sieben Tage erwartet, erhalten ${days.length}`);
   assert.equal(days.filter((d) => /aria-current="date"/.test(d)).length, 1, 'genau ein Tag ist heute');
@@ -240,7 +241,7 @@ test('2x1 zeigt den Wochenstreifen: sieben Tage, heute markiert, jeder Tag fuehr
 test('die anderen Groessen bleiben die Terminliste', () => {
   const events = [{ id: 1, title: 'Zahnarzt', start_datetime: `${todayKeyInHousehold()}T14:00` }];
   for (const size of ['1x1', '1x2', '2x2']) {
-    const html = withHouseholdZone(() => dash.renderCalendarWidget({ upcomingEvents: events, weekEvents: events }, size));
+    const html = withHouseholdZone(() => markupOf(dash.renderCalendarWidget({ upcomingEvents: events, weekEvents: events }, size)));
     assert.match(html, /event-item/, `${size}: Liste erwartet`);
     assert.doesNotMatch(html, /week-strip/, `${size}: kein Streifen`);
   }
@@ -248,22 +249,24 @@ test('die anderen Groessen bleiben die Terminliste', () => {
 
 test('ein Termin erscheint als Punkt an seinem Tag und nennt sich im Tagesnamen', () => {
   const today = todayKeyInHousehold();
-  const html = withHouseholdZone(() => dash.renderCalendarWidget({
+  const html = withHouseholdZone(() => markupOf(dash.renderCalendarWidget({
     upcomingEvents: [],
     weekEvents: [
       /** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ id: 1, title: 'Zahnarzt <b>', start_datetime: `${today}T14:00`, color: '#112233' }),
       /** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ id: 2, title: 'Ferien', all_day: 1, start_datetime: today, end_datetime: today }),
     ],
-  }, '2x1'));
+  }, '2x1')));
   assert.match(html, /class="week-strip__dot"[^>]*style="--dot-color:#112233"/);
   assert.match(html, /class="week-strip__band[^"]*"/);
-  assert.doesNotMatch(html, /Zahnarzt <b>/, 'Titel laufen durch esc()');
+  // Der Titel ist ein gebundener Wert: er steht als Attributtext da, nie als Element.
+  assert.match(html, /title="Zahnarzt <b>, Ferien"/);
+  assert.doesNotMatch(html.replace(/="[^"]*"/g, '=""'), /<b>/, 'Titel werden gebunden, nie als Markup gelesen');
   // Die Anzahl steht im zugaenglichen Namen des Tages (Stub-t liefert Schluessel + Werte).
   assert.match(html, /dashboard\.weekDayEvents\{&quot;count&quot;:2\}/);
 });
 
 test('ohne Wochendaten (gesperrtes Modul, alte Antwort) bleibt der Streifen stehen, nur leer', () => {
-  const html = withHouseholdZone(() => dash.renderCalendarWidget({ upcomingEvents: [] }, '2x1'));
+  const html = withHouseholdZone(() => markupOf(dash.renderCalendarWidget({ upcomingEvents: [] }, '2x1')));
   assert.equal((html.match(/class="week-strip__day/g) ?? []).length, 7);
   assert.doesNotMatch(html, /week-strip__dot"/);
 });

@@ -1121,6 +1121,7 @@ function openInPane(opts, token) {
  * @param {HTMLElement|null} [opts.anchor] - Auslöser; ab 768px wird daran verankert
  * @param {HTMLElement} [opts.pane]      - Koerper der Detailspalte (Liste + Detail); hat Vorrang
  * @param {Array}  [opts.sections]       - Metazeilen, siehe detailRowEl
+ * @param {'stacked'|'inline'} [opts.rowLayout] - schmal Label und Wert einer Zeile nebeneinander (R19), siehe detailBodyEl
  * @param {Array}  [opts.actions]        - Objektaktionen in der Fußzeile
  * @param {Object} [opts.edit]           - { label?, title?, ready?, mount(panel, pane), standalone() }
  * @param {boolean} [opts.keepPrimary]  - der eigene Primaerknopf der Aktionen bleibt, Bearbeiten

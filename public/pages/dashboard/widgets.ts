@@ -192,11 +192,6 @@ export function isWidgetModuleEnabled(id: string) {
   return true;
 }
 
-export function setHtml(element: Element, html: string) {
-  element.replaceChildren();
-  element.insertAdjacentHTML('afterbegin', html);
-}
-
 export function widgetLabel(id: string) {
   const ext = getExtensionWidgetMeta(id);
   if (ext) return widgetDisplayLabel(ext);

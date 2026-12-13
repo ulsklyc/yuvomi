@@ -911,6 +911,9 @@
       "response 200.data[].visibility"
     ],
     "optional": [
+      "response 200.data[].created_by_avatar",
+      "response 200.data[].created_by_color",
+      "response 200.data[].created_by_name",
       "response 200.data[].external_account_id",
       "response 200.data[].external_object_url",
       "response 200.data[].external_rrule",
@@ -1000,6 +1003,9 @@
       "response 201.data.visibility"
     ],
     "optional": [
+      "response 201.data.created_by_avatar",
+      "response 201.data.created_by_color",
+      "response 201.data.created_by_name",
       "response 201.data.external_account_id",
       "response 201.data.external_object_url",
       "response 201.data.external_rrule",
@@ -1162,6 +1168,9 @@
       "response 200.data.visibility"
     ],
     "optional": [
+      "response 200.data.created_by_avatar",
+      "response 200.data.created_by_color",
+      "response 200.data.created_by_name",
       "response 200.data.external_account_id",
       "response 200.data.external_object_url",
       "response 200.data.external_rrule",
@@ -1175,6 +1184,9 @@
       "response 200.data.rotation_pool",
       "response 200.data.seen_on_server",
       "response 200.data.sort_order",
+      "response 200.data.subtasks[].created_by_avatar",
+      "response 200.data.subtasks[].created_by_color",
+      "response 200.data.subtasks[].created_by_name",
       "response 200.data.subtasks[].external_account_id",
       "response 200.data.subtasks[].external_object_url",
       "response 200.data.subtasks[].external_rrule",
@@ -1325,6 +1337,9 @@
       "response 200.data.visibility"
     ],
     "optional": [
+      "response 200.data.created_by_avatar",
+      "response 200.data.created_by_color",
+      "response 200.data.created_by_name",
       "response 200.data.external_account_id",
       "response 200.data.external_object_url",
       "response 200.data.external_rrule",
@@ -1338,6 +1353,9 @@
       "response 200.data.rotation_pool",
       "response 200.data.seen_on_server",
       "response 200.data.sort_order",
+      "response 200.data.subtasks[].created_by_avatar",
+      "response 200.data.subtasks[].created_by_color",
+      "response 200.data.subtasks[].created_by_name",
       "response 200.data.subtasks[].external_account_id",
       "response 200.data.subtasks[].external_object_url",
       "response 200.data.subtasks[].external_rrule",

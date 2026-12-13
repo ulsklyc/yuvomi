@@ -5,7 +5,7 @@ import express from 'express';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { fileURLToPath } from 'node:url';
-import { serveTs } from './serve-public.js';
+import { serveTs, LIT_IMPORT_MAP } from './serve-public.js';
 import { readFileSync } from 'node:fs';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
@@ -48,7 +48,7 @@ before(async () => {
   app.use('/api/v1/budget', budgetRouter, createErrorHandler({ warn: () => {}, error: () => {} }));
   app.use('/api/v1', (_req, res) => res.json({ data: [] }));
   app.get('/__budget-probe.html', (_req, res) => res.type('html').send(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/styles/tokens.css">
+<html lang="en"><head><meta charset="utf-8">${LIT_IMPORT_MAP}<link rel="stylesheet" href="/styles/tokens.css">
 ${['layout', 'typography', 'list-row', 'panel', 'budget'].map(name => `<link rel="stylesheet" href="/styles/${name}.css">`).join('')}</head>
 <body><main id="c"></main><script type="module">
   import { initI18n } from '/i18n.js';

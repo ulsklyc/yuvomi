@@ -64,9 +64,9 @@ function reset() {
 /** Der Durchgang des einen Kontos; Apple kennt keines. */
 const scopeOf = (source) => (source === 'caldav' ? { accountId } : {});
 const processPendingDeletions = (client, source, index, ownCalendarUrls = null) =>
-  caldavOutbound.processPendingDeletions(client, source, index, ownCalendarUrls, scopeOf(source));
+  caldavOutbound.processPendingDeletions(db, client, source, index, ownCalendarUrls, scopeOf(source));
 const processPendingUpdates = (client, source, index, /** @type {Map<string, any>|null} */ calendarsByUrl = null) =>
-  caldavOutbound.processPendingUpdates(client, source, index, calendarsByUrl, scopeOf(source));
+  caldavOutbound.processPendingUpdates(db, client, source, index, calendarsByUrl, scopeOf(source));
 
 function upsertCalendar(url, name = 'Familie') {
   return db.prepare(`
@@ -877,7 +877,7 @@ test('an der gespeicherten Adresse liegt inzwischen ein anderer Termin: der Auft
   const index = indexFor('someone-else@t', { url: `${CAL_URL}reused.ics` });
   const outcome = { sent: 0 };
   assert.equal(await caldavOutbound.processPendingDeletions(
-    client, 'caldav', index, new Set([CAL_URL]), { accountId, outcome }
+    db, client, 'caldav', index, new Set([CAL_URL]), { accountId, outcome }
   ), 1);
 
   assert.deepEqual(client.deletes, [], 'ein fremder Termin an der alten Adresse wurde gelöscht');
@@ -895,7 +895,7 @@ test('gezählt wird als gelöscht nur, was der Server gelöscht hat', async () =
   const client = fakeClient({ onDelete: (p) => { if (p.calendarObject.url.endsWith('cnt3.ics')) throw httpError(404); } });
   const outcome = { sent: 0 };
   assert.equal(await caldavOutbound.processPendingDeletions(
-    client, 'caldav', new Map(), new Set([CAL_URL]), { accountId, outcome }
+    db, client, 'caldav', new Map(), new Set([CAL_URL]), { accountId, outcome }
   ), 3, 'alle drei Aufträge sind erledigt');
   assert.equal(outcome.sent, 1, 'nur eine Löschung ist beim Server wirklich geschehen');
   assert.equal(tombstones().length, 0);

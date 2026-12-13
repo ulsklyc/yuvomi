@@ -1,0 +1,34 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/housekeeping/dashboard?timezone=Europe%2FBerlin 500
+# GET /api/v1/housekeeping/decay-tasks 200
+# GET /api/v1/housekeeping/task-templates 200
+# GET /api/v1/housekeeping/visits 200
+# GET /api/v1/housekeeping/workers?timezone=Europe%2FBerlin 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <section class="app-page app-page--columns app-page--dashboard housekeeping-page" data-composition="dashboard">
+    <div class="empty-state" role="alert">
+      <i aria-hidden="true" class="empty-state__icon" data-lucide="triangle-alert">
+      </i>
+      <h2 class="empty-state__title">
+        Haushaltshilfe konnte nicht geladen werden.
+      </h2>
+      <p class="empty-state__description">
+        Serverfehler. Bitte versuche es später erneut.
+      </p>
+      <details class="empty-state__details">
+        <summary>
+          Technische Details
+        </summary>
+        <pre>
+          HTTP 500
+        </pre>
+      </details>
+      <button class="btn btn--primary empty-state__cta" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="refresh-cw">
+        </i>
+        Erneut versuchen
+      </button>
+    </div>
+  </section>
+</main>

@@ -17,6 +17,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
+import { pageEntries } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -125,8 +126,12 @@ test('der gebaute Worker cacht das Stylesheet jedes Kitchen-Moduls', () => {
 });
 
 test('der gebaute Worker cacht die Seite jedes Kitchen-Moduls', () => {
+  // Der Einstieg, den der Router laedt: `<id>.js` oder seit Phase 4 `<id>/index.ts`.
+  const entries = pageEntries();
   for (const id of KITCHEN_CHILD_IDS) {
-    assert.ok(isPrecachedSource(`/pages/${id}.js`), `/pages/${id}.js liegt in keinem precachten Chunk`);
+    const entry = entries.find((file) => file === `${id}.js` || file === `${id}/index.ts`);
+    assert.ok(entry, `${id}: keine Seite unter public/pages/`);
+    assert.ok(isPrecachedSource(`/pages/${entry}`), `/pages/${entry} liegt in keinem precachten Chunk`);
   }
 });
 

@@ -13,6 +13,9 @@ function fastingSubjectParams(view) {
   return params;
 }
 
+/**
+ * @param {string | null} [cursor]
+ */
 export function fastingHistoryQuery(view, cursor = null) {
   const params = fastingSubjectParams(view);
   if (view.from) params.set('from', view.from);

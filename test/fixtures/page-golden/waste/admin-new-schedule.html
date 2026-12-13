@@ -1,0 +1,1236 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/waste/occurrences?from=2026-03-11&to=2026-06-09 200
+# GET /api/v1/waste/schedules 200
+# GET /api/v1/waste/sources 200
+# GET /api/v1/waste/types?include_archived=1 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard waste-page" data-composition="dashboard">
+    <div class="page-toolbar page-toolbar--narrow page-toolbar--title-tools">
+      <h1 class="page-toolbar__title">
+        Entsorgung
+      </h1>
+      <div class="page-toolbar__actions">
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="waste-page-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="waste-page-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="add-type" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="plus">
+            </i>
+            <span>
+              Abfallart hinzufügen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="add-pickup" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-plus">
+            </i>
+            <span>
+              Neue Einzelabholung
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-import" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="upload">
+            </i>
+            <span>
+              Datei importieren
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-url-source" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="link">
+            </i>
+            <span>
+              URL-Quelle hinzufügen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-reminder-settings" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+            </i>
+            <span>
+              Erinnerungen
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="app-page__body">
+      <div class="page-columns">
+        <div class="page-columns__main">
+          <section class="page-measure page-section page-section--list waste-upcoming-section">
+            <h2 class="u-section-title waste-section-title">
+              Nächste Abholungen
+            </h2>
+            <div class="row-carrier" id="waste-upcoming-list">
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-03-11" data-key="1:2026-03-11" data-type-id="1">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      goldkiwi bin a
+                    </span>
+                    <span class="list-row__meta">
+                      <span class="tag waste-today-tag">
+                        Heute rausstellen
+                      </span>
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi bin a, 11.03." class="row-action" popovertarget="waste-occ-menu-1-2026-03-11" type="button">
+                    <i aria-hidden="true" data-lucide="more-horizontal">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-1-2026-03-11" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit-pickup" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="pencil">
+                      </i>
+                      Bearbeiten
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete-pickup" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="trash-2">
+                      </i>
+                      Löschen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-14" data-key="11:2026-04-14" data-type-id="11">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.residual
+                    </span>
+                    <span class="list-row__meta">
+                      Di, 14.04. · in 5 Wochen
+                      <span class="waste-badge waste-badge--coalesced" title="Hat an diesem Tag auch eine manuelle Abholung">
+                        Hat an diesem Tag auch eine manuelle Abholung
+                      </span>
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual, 14.04." class="row-action" popovertarget="waste-occ-menu-11-2026-04-14" type="button">
+                    <i aria-hidden="true" data-lucide="more-horizontal">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-11-2026-04-14" popover role="menu">
+                    <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="calendar-clock">
+                      </i>
+                      Verschieben
+                    </button>
+                    <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="skip-forward">
+                      </i>
+                      Ausfallen lassen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-16" data-key="15:2026-04-16" data-type-id="15">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="package" style="color: rgb(234, 179, 8);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.packaging
+                    </span>
+                    <span class="list-row__meta">
+                      Do, 16.04. · in 5 Wochen
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-20" data-key="12:2026-04-20" data-type-id="12">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="newspaper" style="color: rgb(59, 130, 246);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.paper
+                    </span>
+                    <span class="list-row__meta">
+                      Mo, 20.04. · in 6 Wochen
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.paper, 20.04." class="row-action" popovertarget="waste-occ-menu-12-2026-04-20" type="button">
+                    <i aria-hidden="true" data-lucide="more-horizontal">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-12-2026-04-20" popover role="menu">
+                    <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="calendar-clock">
+                      </i>
+                      Verschieben
+                    </button>
+                    <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="skip-forward">
+                      </i>
+                      Ausfallen lassen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-24" data-key="13:2026-04-24" data-type-id="13">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="leaf" style="color: rgb(139, 90, 43);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.organic
+                    </span>
+                    <span class="list-row__meta">
+                      Fr, 24.04. · in 6 Wochen
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.organic, 24.04." class="row-action" popovertarget="waste-occ-menu-13-2026-04-24" type="button">
+                    <i aria-hidden="true" data-lucide="more-horizontal">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-13-2026-04-24" popover role="menu">
+                    <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="calendar-clock">
+                      </i>
+                      Verschieben
+                    </button>
+                    <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="skip-forward">
+                      </i>
+                      Ausfallen lassen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-05" data-key="14:2026-05-05" data-type-id="14">
+                <div class="list-row__main">
+                  <i aria-hidden="true" data-lucide="wine" style="color: rgb(16, 185, 129);">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.glass
+                    </span>
+                    <span class="list-row__meta">
+                      Di, 05.05. · in 8 Wochen
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.glass, 05.05." class="row-action" popovertarget="waste-occ-menu-14-2026-05-05" type="button">
+                    <i aria-hidden="true" data-lucide="more-horizontal">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="waste-occ-menu-14-2026-05-05" popover role="menu">
+                    <button class="popover-menu__item" data-action="edit-pickup" data-id="2" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="pencil">
+                      </i>
+                      Bearbeiten
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete-pickup" data-id="2" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="trash-2">
+                      </i>
+                      Löschen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <button aria-controls="waste-upcoming-rest" aria-expanded="false" class="waste-upcoming-toggle" data-action="toggle-upcoming-rest" type="button">
+                <i aria-hidden="true" class="waste-upcoming-toggle__icon" data-lucide="chevron-down">
+                </i>
+                <span>
+                  7 weitere anzeigen
+                </span>
+              </button>
+              <div class="row-divided" hidden id="waste-upcoming-rest">
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-29" data-key="11:2026-04-29" data-type-id="11">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                      <span class="list-row__meta">
+                        Mi, 29.04. · in 7 Wochen
+                        <span class="waste-badge waste-badge--moved">
+                          Verschoben von 28.04.
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual, 29.04." class="row-action" popovertarget="waste-occ-menu-11-2026-04-29" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-11-2026-04-29" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="calendar-clock">
+                        </i>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="skip-forward">
+                        </i>
+                        Ausfallen lassen
+                      </button>
+                      <button class="popover-menu__item" data-action="restore-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="rotate-ccw">
+                        </i>
+                        Zurücksetzen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-04-30" data-key="15:2026-04-30" data-type-id="15">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="package" style="color: rgb(234, 179, 8);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.packaging
+                      </span>
+                      <span class="list-row__meta">
+                        Do, 30.04. · in 7 Wochen
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-14" data-key="15:2026-05-14" data-type-id="15">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="package" style="color: rgb(234, 179, 8);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.packaging
+                      </span>
+                      <span class="list-row__meta">
+                        Do, 14.05. · in 2 Monaten
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-20" data-key="12:2026-05-20" data-type-id="12">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="newspaper" style="color: rgb(59, 130, 246);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.paper
+                      </span>
+                      <span class="list-row__meta">
+                        Mi, 20.05. · in 2 Monaten
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.paper, 20.05." class="row-action" popovertarget="waste-occ-menu-12-2026-05-20" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-12-2026-05-20" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="calendar-clock">
+                        </i>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="skip-forward">
+                        </i>
+                        Ausfallen lassen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-26" data-key="11:2026-05-26" data-type-id="11">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                      <span class="list-row__meta">
+                        Di, 26.05. · in 2 Monaten
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual, 26.05." class="row-action" popovertarget="waste-occ-menu-11-2026-05-26" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-11-2026-05-26" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="calendar-clock">
+                        </i>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="skip-forward">
+                        </i>
+                        Ausfallen lassen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-05-29" data-key="13:2026-05-29" data-type-id="13">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="leaf" style="color: rgb(139, 90, 43);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.organic
+                      </span>
+                      <span class="list-row__meta">
+                        Fr, 29.05. · in 3 Monaten
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.organic, 29.05." class="row-action" popovertarget="waste-occ-menu-13-2026-05-29" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-13-2026-05-29" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="calendar-clock">
+                        </i>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="skip-forward">
+                        </i>
+                        Ausfallen lassen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="list-row waste-occurrence-row waste-row" data-date="2026-06-09" data-key="11:2026-06-09" data-type-id="11">
+                  <div class="list-row__main">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                      <span class="list-row__meta">
+                        Di, 09.06. · in 3 Monaten
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual, 09.06." class="row-action" popovertarget="waste-occ-menu-11-2026-06-09" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-occ-menu-11-2026-06-09" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="calendar-clock">
+                        </i>
+                        Verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="skip-occurrence" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="skip-forward">
+                        </i>
+                        Ausfallen lassen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="page-columns__rail">
+          <section class="page-measure page-section page-section--list waste-types-section">
+            <h2 class="u-section-title waste-section-title">
+              Abfallarten &amp; Termine
+            </h2>
+            <div id="waste-types-list">
+              <div class="waste-type-card waste-type-card--archived" data-type-id="8">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="8" role="button" tabindex="0">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        goldkiwi bin 0
+                        <span class="waste-badge">
+                          Archiviert
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi bin 0" class="row-action" popovertarget="waste-type-menu-8" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-8" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="8" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-down">
+                        </i>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="8" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="plus">
+                        </i>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Noch kein Termin für diese Abfallart.
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="1">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="1" role="button" tabindex="0">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        goldkiwi bin a
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für goldkiwi bin a" class="row-action" popovertarget="waste-type-menu-1" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-1" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="1" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-up">
+                        </i>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="1" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-down">
+                        </i>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="1" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="plus">
+                        </i>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Nächste Abholung: Heute
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="11">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="11" role="button" tabindex="0">
+                    <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.residual
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.residual" class="row-action" popovertarget="waste-type-menu-11" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-11" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="11" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-up">
+                        </i>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="11" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-down">
+                        </i>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="11" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="plus">
+                        </i>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <div class="list-row waste-row waste-schedule-row" data-id="1">
+                    <div aria-label="golden.waste.residual, Alle 2 Wochen (Di) bearbeiten" class="list-row__main list-row__main--interactive" data-action="edit-schedule" data-id="1" role="button" tabindex="0">
+                      <i aria-hidden="true" data-lucide="repeat">
+                      </i>
+                      <span class="list-row__body">
+                        <span class="list-row__name">
+                          Alle 2 Wochen (Di)
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="12">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="12" role="button" tabindex="0">
+                    <i aria-hidden="true" data-lucide="newspaper" style="color: rgb(59, 130, 246);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.paper
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.paper" class="row-action" popovertarget="waste-type-menu-12" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-12" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="12" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-up">
+                        </i>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="12" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-down">
+                        </i>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="12" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="plus">
+                        </i>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <div class="list-row waste-row waste-schedule-row" data-id="2">
+                    <div aria-label="golden.waste.paper, Monatlich, Tag 20 bearbeiten" class="list-row__main list-row__main--interactive" data-action="edit-schedule" data-id="2" role="button" tabindex="0">
+                      <i aria-hidden="true" data-lucide="repeat">
+                      </i>
+                      <span class="list-row__body">
+                        <span class="list-row__name">
+                          Monatlich, Tag 20
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="13">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="13" role="button" tabindex="0">
+                    <i aria-hidden="true" data-lucide="leaf" style="color: rgb(139, 90, 43);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.organic
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.organic" class="row-action" popovertarget="waste-type-menu-13" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-13" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="13" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-up">
+                        </i>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="13" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-down">
+                        </i>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="13" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="plus">
+                        </i>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <div class="list-row waste-row waste-schedule-row" data-id="3">
+                    <div aria-label="golden.waste.organic, Monatlich, Letzter Fr bearbeiten" class="list-row__main list-row__main--interactive" data-action="edit-schedule" data-id="3" role="button" tabindex="0">
+                      <i aria-hidden="true" data-lucide="repeat">
+                      </i>
+                      <span class="list-row__body">
+                        <span class="list-row__name">
+                          Monatlich, Letzter Fr
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="14">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="14" role="button" tabindex="0">
+                    <i aria-hidden="true" data-lucide="wine" style="color: rgb(16, 185, 129);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.glass
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.glass" class="row-action" popovertarget="waste-type-menu-14" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-14" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="14" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-up">
+                        </i>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="14" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-down">
+                        </i>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="14" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="plus">
+                        </i>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Nächste Abholung: Di, 05.05. · in 8 Wochen
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card" data-type-id="15">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="15" role="button" tabindex="0">
+                    <i aria-hidden="true" data-lucide="package" style="color: rgb(234, 179, 8);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.packaging
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.packaging" class="row-action" popovertarget="waste-type-menu-15" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-15" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="15" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-up">
+                        </i>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="move-type-down" data-id="15" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-down">
+                        </i>
+                        Nach unten verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="15" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="plus">
+                        </i>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Nächste Abholung: Do, 16.04. · in 5 Wochen
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card waste-type-card--archived" data-type-id="17">
+                <div class="list-row waste-row waste-type-row">
+                  <div class="list-row__main list-row__main--interactive" data-action="edit-type" data-id="17" role="button" tabindex="0">
+                    <i aria-hidden="true" data-lucide="trash" style="color: rgb(239, 68, 68);">
+                    </i>
+                    <span class="list-row__body">
+                      <span class="list-row__name">
+                        golden.waste.old
+                        <span class="waste-badge">
+                          Archiviert
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                  <div class="row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.old" class="row-action" popovertarget="waste-type-menu-17" type="button">
+                      <i aria-hidden="true" data-lucide="more-horizontal">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="waste-type-menu-17" popover role="menu">
+                      <button class="popover-menu__item" data-action="move-type-up" data-id="17" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="chevron-up">
+                        </i>
+                        Nach oben verschieben
+                      </button>
+                      <button class="popover-menu__item" data-action="add-schedule" data-type-id="17" role="menuitem" type="button">
+                        <i aria-hidden="true" data-lucide="plus">
+                        </i>
+                        Termin hinzufügen
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="waste-schedule-list">
+                  <p class="waste-schedule-list__empty">
+                    Noch kein Termin für diese Abfallart.
+                  </p>
+                </div>
+              </div>
+              <div class="waste-type-card waste-type-card--unscheduled">
+                <div class="waste-unscheduled">
+                  <div class="waste-unscheduled__text">
+                    <span class="waste-unscheduled__label">
+                      Ohne Termin
+                    </span>
+                    <span class="waste-unscheduled__names">
+                      <button aria-label="goldkiwi bin z bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="9" type="button">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin z
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin b bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="2" type="button">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin b
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin c bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="3" type="button">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin c
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin d bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="4" type="button">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin d
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin e bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="5" type="button">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin e
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin f bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="6" type="button">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin f
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin g bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="7" type="button">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin g
+                        </span>
+                      </button>
+                      <button aria-label="goldkiwi bin 1 bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="10" type="button">
+                        <i aria-hidden="true" data-lucide="trash-2" style="color: rgb(107, 114, 128);">
+                        </i>
+                        <span>
+                          goldkiwi bin 1
+                        </span>
+                      </button>
+                      <button aria-label="golden.waste.bulky bearbeiten" class="waste-unscheduled__name" data-action="edit-type" data-id="16" type="button">
+                        <i aria-hidden="true" data-lucide="sofa" style="color: rgb(168, 85, 247);">
+                        </i>
+                        <span>
+                          golden.waste.bulky
+                        </span>
+                      </button>
+                    </span>
+                  </div>
+                  <button class="btn btn--secondary btn--sm" data-action="add-schedule" type="button">
+                    <i aria-hidden="true" data-lucide="plus">
+                    </i>
+                    Termin hinzufügen
+                  </button>
+                </div>
+              </div>
+              <div aria-label="Mit einer Vorlage starten" class="waste-type-presets-more" role="group">
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="general" style="--waste-type-color: #78808C;" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Restmüll
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="recycling" style="--waste-type-color: #3B82F6;" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="recycle">
+                  </i>
+                  <span>
+                    Wertstoff
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="organic" style="--waste-type-color: #16A34A;" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="leaf">
+                  </i>
+                  <span>
+                    Bioabfall
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="paper" style="--waste-type-color: #D97706;" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="newspaper">
+                  </i>
+                  <span>
+                    Papier
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="glass" style="--waste-type-color: #059669;" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="wine">
+                  </i>
+                  <span>
+                    Glas
+                  </span>
+                </button>
+                <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="bulky" style="--waste-type-color: #D946EF;" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="armchair">
+                  </i>
+                  <span>
+                    Sperrmüll
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+          <section class="page-measure page-section page-section--list waste-sources-section">
+            <h2 class="u-section-title waste-section-title">
+              Importquellen
+            </h2>
+            <div class="row-carrier" id="waste-sources-list">
+              <div class="list-row waste-row waste-source-row" data-source-id="1">
+                <div class="list-row__main list-row__main--interactive" data-action="open-source" data-id="1" role="button" tabindex="0">
+                  <i aria-hidden="true" data-lucide="file-text">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.source.file
+                    </span>
+                    <span class="list-row__meta">
+                      01.04. - 31.12.
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.source.file" class="row-action" popovertarget="waste-source-menu-1" type="button">
+                    <i aria-hidden="true" data-lucide="more-horizontal">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="waste-source-menu-1" popover role="menu">
+                    <button class="popover-menu__item" data-action="reimport-source" data-id="1" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="refresh-cw">
+                      </i>
+                      Erneut importieren
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div class="list-row waste-row waste-source-row" data-source-id="2">
+                <div class="list-row__main list-row__main--interactive" data-action="open-source" data-id="2" role="button" tabindex="0">
+                  <i aria-hidden="true" data-lucide="link">
+                  </i>
+                  <span class="list-row__body">
+                    <span class="list-row__name">
+                      golden.waste.source.url
+                      <span class="waste-badge waste-badge--error">
+                        Fehler
+                      </span>
+                    </span>
+                    <span class="list-row__meta">
+                      Noch keine Abholungen übernommen
+                    </span>
+                  </span>
+                </div>
+                <div class="row-actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.waste.source.url" class="row-action" popovertarget="waste-source-menu-2" type="button">
+                    <i aria-hidden="true" data-lucide="more-horizontal">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="waste-source-menu-2" popover role="menu">
+                    <button class="popover-menu__item" data-action="refresh-source" data-id="2" role="menuitem" type="button">
+                      <i aria-hidden="true" data-lucide="refresh-cw">
+                      </i>
+                      Jetzt prüfen
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Termin hinzufügen" class="page-fab" data-dock-label="Termin" id="waste-fab-new-pickup">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--sm">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Neuer Termin
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="form-group">
+        <label class="form-label" for="wsm-type">
+          Abfallart
+        </label>
+        <select class="form-input" id="wsm-type">
+          <option :selected value="9">
+            goldkiwi bin z
+          </option>
+          <option value="1">
+            goldkiwi bin a
+          </option>
+          <option value="2">
+            goldkiwi bin b
+          </option>
+          <option value="3">
+            goldkiwi bin c
+          </option>
+          <option value="4">
+            goldkiwi bin d
+          </option>
+          <option value="5">
+            goldkiwi bin e
+          </option>
+          <option value="6">
+            goldkiwi bin f
+          </option>
+          <option value="7">
+            goldkiwi bin g
+          </option>
+          <option value="10">
+            goldkiwi bin 1
+          </option>
+          <option value="11">
+            golden.waste.residual
+          </option>
+          <option value="12">
+            golden.waste.paper
+          </option>
+          <option value="13">
+            golden.waste.organic
+          </option>
+          <option value="14">
+            golden.waste.glass
+          </option>
+          <option value="15">
+            golden.waste.packaging
+          </option>
+          <option value="16">
+            golden.waste.bulky
+          </option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wsm-kind">
+          Wiederholt sich
+        </label>
+        <select class="form-input" id="wsm-kind">
+          <option :selected value="weekly">
+            Wöchentlich
+          </option>
+          <option value="monthly_fixed_day">
+            Monatlich, fester Tag
+          </option>
+          <option value="monthly_ordinal_weekday">
+            Monatlich, n-ter Wochentag
+          </option>
+        </select>
+      </div>
+      <div class="form-field form-group" id="wsm-weekly-fields">
+        <span class="form-label" id="wsm-weekdays-label">
+          An diesen Tagen
+        </span>
+        <div aria-labelledby="wsm-weekdays-label" class="waste-weekday-picker" role="group">
+          <button aria-pressed="false" class="filter-chip" data-weekday="MO" type="button">
+            Mo
+          </button>
+          <button aria-pressed="false" class="filter-chip" data-weekday="TU" type="button">
+            Di
+          </button>
+          <button aria-pressed="true" class="filter-chip filter-chip--active" data-weekday="WE" type="button">
+            Mi
+          </button>
+          <button aria-pressed="false" class="filter-chip" data-weekday="TH" type="button">
+            Do
+          </button>
+          <button aria-pressed="false" class="filter-chip" data-weekday="FR" type="button">
+            Fr
+          </button>
+          <button aria-pressed="false" class="filter-chip" data-weekday="SA" type="button">
+            Sa
+          </button>
+          <button aria-pressed="false" class="filter-chip" data-weekday="SU" type="button">
+            So
+          </button>
+          <input name="weekdays" type="hidden" value="WE">
+        </div>
+      </div>
+      <div class="form-group" hidden id="wsm-monthly-fields">
+        <label class="form-label" for="wsm-month-day">
+          Tag im Monat
+        </label>
+        <input :value="1" class="form-input" id="wsm-month-day" max="31" min="1" type="number">
+        <div class="form-switch">
+          <label class="toggle-row toggle-row--switch">
+            <span class="toggle-row__label">
+              Letzter Tag des Monats
+            </span>
+            <span class="toggle">
+              <input id="wsm-last-day" role="switch" type="checkbox">
+              <span aria-hidden="true" class="toggle__track">
+              </span>
+            </span>
+          </label>
+        </div>
+      </div>
+      <div class="form-group" hidden id="wsm-ordinal-fields">
+        <label class="form-label" for="wsm-ordinal-position">
+          Vorkommen
+        </label>
+        <select class="form-input" id="wsm-ordinal-position">
+          <option :selected value="1">
+            Erster
+          </option>
+          <option value="2">
+            Zweiter
+          </option>
+          <option value="3">
+            Dritter
+          </option>
+          <option value="4">
+            Vierter
+          </option>
+          <option value="-1">
+            Letzter
+          </option>
+        </select>
+        <label class="form-label" for="wsm-ordinal-weekday">
+          Wochentag
+        </label>
+        <select class="form-input" id="wsm-ordinal-weekday">
+          <option :selected value="MO">
+            Mo
+          </option>
+          <option value="TU">
+            Di
+          </option>
+          <option value="WE">
+            Mi
+          </option>
+          <option value="TH">
+            Do
+          </option>
+          <option value="FR">
+            Fr
+          </option>
+          <option value="SA">
+            Sa
+          </option>
+          <option value="SU">
+            So
+          </option>
+        </select>
+      </div>
+      <div class="form-group">
+        <span class="form-label" id="wsm-interval-label">
+          Abstand
+        </span>
+        <div aria-labelledby="wsm-interval-label" class="interval-sentence wsm-interval-sentence" data-interval-key="common.everyNWeeks" role="group">
+          <span class="interval-sentence__word" data-interval-part="before">
+            Alle
+          </span>
+          <div class="waste-interval-stepper">
+            <button aria-controls="wsm-interval" aria-label="Abstand verringern" class="btn btn--icon btn--secondary" data-interval-step="-1" disabled type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="minus">
+              </i>
+            </button>
+            <input :value="1" aria-labelledby="wsm-interval-label" class="form-input waste-interval-stepper__input" id="wsm-interval" inputmode="numeric" max="52" min="1" step="1" type="number">
+            <button aria-controls="wsm-interval" aria-label="Abstand erhöhen" class="btn btn--icon btn--secondary" data-interval-step="1" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <span class="interval-sentence__word" data-interval-part="after">
+            Woche
+          </span>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wsm-anchor">
+          Erste Abholung
+          <span aria-hidden="true" class="required-marker">
+            *
+          </span>
+        </label>
+        <yuvomi-datepicker id="wsm-anchor" name="anchor_date" required type="date" value="2026-03-11">
+        </yuvomi-datepicker>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wsm-valid-until">
+          Endet am
+        </label>
+        <yuvomi-datepicker id="wsm-valid-until" name="valid_until" type="date" value>
+        </yuvomi-datepicker>
+      </div>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <div class="modal-panel__footer-group">
+        <button class="btn btn--secondary" id="wsm-cancel" type="button">
+          Abbrechen
+        </button>
+        <button class="btn btn--primary" id="wsm-save" type="button">
+          Hinzufügen
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>

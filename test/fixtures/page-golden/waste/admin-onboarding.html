@@ -1,0 +1,174 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/waste/occurrences?from=2026-03-11&to=2026-06-09 200
+# GET /api/v1/waste/schedules 200
+# GET /api/v1/waste/sources 200
+# GET /api/v1/waste/types?include_archived=1 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard waste-page waste-page--no-active-type waste-page--onboarding" data-composition="dashboard">
+    <div class="page-toolbar page-toolbar--narrow page-toolbar--title-tools">
+      <h1 class="page-toolbar__title">
+        Entsorgung
+      </h1>
+      <div class="page-toolbar__actions">
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="waste-page-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="waste-page-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="add-type" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="plus">
+            </i>
+            <span>
+              Abfallart hinzufügen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="add-pickup" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="calendar-plus">
+            </i>
+            <span>
+              Neue Einzelabholung
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-import" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="upload">
+            </i>
+            <span>
+              Datei importieren
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-url-source" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="link">
+            </i>
+            <span>
+              URL-Quelle hinzufügen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="open-reminder-settings" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="bell">
+            </i>
+            <span>
+              Erinnerungen
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="app-page__body">
+      <div class="page-columns">
+        <div class="page-columns__main">
+          <section class="page-measure page-section page-section--list waste-upcoming-section">
+            <h2 class="u-section-title waste-section-title">
+              Nächste Abholungen
+            </h2>
+            <div class="row-carrier" id="waste-upcoming-list">
+              <div class="empty-state">
+                <i aria-hidden="true" class="empty-state__icon" data-lucide="inbox">
+                </i>
+                <h2 class="empty-state__title">
+                  Noch nichts geplant
+                </h2>
+                <p class="empty-state__description">
+                  Lege für eine Abfallart einen Termin an, dann stehen hier die nächsten Abholungen.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="page-columns__rail">
+          <section class="page-measure page-section page-section--list waste-types-section">
+            <h2 class="u-section-title waste-section-title">
+              Abfallarten &amp; Termine
+            </h2>
+            <div id="waste-types-list">
+              <div class="waste-onboarding">
+                <div class="empty-state">
+                  <i aria-hidden="true" class="empty-state__icon" data-lucide="trash-2">
+                  </i>
+                  <h2 class="empty-state__title">
+                    Noch keine Abfallarten
+                  </h2>
+                  <p class="empty-state__description">
+                    Tippe auf eine Vorlage oder importiere den Abfallkalender deiner Gemeinde.
+                  </p>
+                </div>
+                <div aria-label="Mit einer Vorlage starten" class="waste-onboarding__presets" role="group">
+                  <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="general" style="--waste-type-color: #78808C;" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Restmüll
+                    </span>
+                  </button>
+                  <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="recycling" style="--waste-type-color: #3B82F6;" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="recycle">
+                    </i>
+                    <span>
+                      Wertstoff
+                    </span>
+                  </button>
+                  <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="organic" style="--waste-type-color: #16A34A;" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="leaf">
+                    </i>
+                    <span>
+                      Bioabfall
+                    </span>
+                  </button>
+                  <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="paper" style="--waste-type-color: #D97706;" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="newspaper">
+                    </i>
+                    <span>
+                      Papier
+                    </span>
+                  </button>
+                  <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="glass" style="--waste-type-color: #059669;" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="wine">
+                    </i>
+                    <span>
+                      Glas
+                    </span>
+                  </button>
+                  <button class="btn btn--secondary btn--sm waste-onboarding__preset" data-action="create-preset-type" data-preset="bulky" style="--waste-type-color: #D946EF;" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="armchair">
+                    </i>
+                    <span>
+                      Sperrmüll
+                    </span>
+                  </button>
+                </div>
+                <button class="btn btn--ghost waste-onboarding__import" data-action="open-import" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="upload">
+                  </i>
+                  <span>
+                    Datei importieren
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+          <section class="page-measure page-section page-section--list waste-sources-section">
+            <h2 class="u-section-title waste-section-title">
+              Importquellen
+            </h2>
+            <div class="row-carrier" id="waste-sources-list">
+              <div class="empty-state empty-state--compact">
+                <p class="empty-state__description">
+                  Importiere eine ICS-Datei deiner Gemeinde, um Abholtermine automatisch zu übernehmen.
+                </p>
+                <button class="btn btn--secondary empty-state__cta" id="waste-empty-add-source" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="upload">
+                  </i>
+                  Datei importieren
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Abfallart hinzufügen" class="page-fab" data-dock-label="Abfallart" id="waste-fab-new-pickup">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

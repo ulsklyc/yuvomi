@@ -72,7 +72,7 @@ function reset() {
     'caldav_calendar_selection', 'caldav_todo_pending_deletions', 'tasks', 'shopping_items',
     'shopping_lists', 'caldav_reminder_selection', 'caldav_accounts',
   ]) db.prepare(`DELETE FROM ${table}`).run();
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
   accountId = Number(db.prepare(`
     INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Fake', ?, 'u', 'p')
@@ -126,14 +126,14 @@ test('Termine: die Auswahl merkt sich die Rechte, die Zielauswahl bietet nur bes
   const rw = dav.addCollection('family', { name: 'Familie', privileges: RW });
   const ro = dav.addCollection('shared', { name: 'Geteilt', privileges: RO });
   const silent = dav.addCollection('old', { name: 'Alt' });
-  await caldavSync.getCalendars(accountId, { refresh: true });
+  await caldavSync.getCalendars(dbmod.get(), accountId, { refresh: true });
   assert.equal(selection(rw).writable, 1);
   assert.equal(selection(ro).writable, 0);
   assert.equal(selection(silent).writable, null);
   db.prepare('UPDATE caldav_calendar_selection SET enabled = 1').run();
 
   // Lesen bleibt: der nur lesbare Kalender ist in der Auswahl und abrufbar.
-  const listed = await caldavSync.getCalendars(accountId);
+  const listed = await caldavSync.getCalendars(dbmod.get(), accountId);
   assert.deepEqual(listed.map((cal) => [cal.calendarName, cal.writable]).sort(),
     [['Alt', null], ['Familie', true], ['Geteilt', false]]);
 
@@ -146,7 +146,7 @@ test('Termine: ein nur lesbarer Kalender wird als neues Ziel abgewiesen, ein ges
   reset();
   const rw = dav.addCollection('family', { privileges: RW });
   const ro = dav.addCollection('shared', { privileges: RO });
-  await caldavSync.getCalendars(accountId, { refresh: true });
+  await caldavSync.getCalendars(dbmod.get(), accountId, { refresh: true });
   db.prepare('UPDATE caldav_calendar_selection SET enabled = 1').run();
 
   const refused = await api('POST', '/calendar', {
@@ -175,7 +175,7 @@ test('Termine: der Lauf schickt nichts an einen nur lesbaren Kalender, das Ziel 
   reset();
   const ro = dav.addCollection('shared', { name: 'Geteilt', privileges: RO });
   const rw = dav.addCollection('family', { name: 'Familie', privileges: RW });
-  await caldavSync.getCalendars(accountId, { refresh: true });
+  await caldavSync.getCalendars(dbmod.get(), accountId, { refresh: true });
   db.prepare('UPDATE caldav_calendar_selection SET enabled = 1').run();
   const stuck = localEvent(ro, 'Wartet');
   const goes = localEvent(rw, 'Geht hinauf');
@@ -188,7 +188,7 @@ test('Termine: der Lauf schickt nichts an einen nur lesbaren Kalender, das Ziel 
   assert.equal(row.external_source, 'local');
   assert.equal(row.target_caldav_calendar_url, ro, 'das Ziel wird nicht still geleert');
 
-  const listed = await caldavSync.getCalendars(accountId);
+  const listed = await caldavSync.getCalendars(dbmod.get(), accountId);
   const shared = listed.find((cal) => cal.calendarUrl === ro);
   assert.equal(shared.writable, false);
   assert.equal(shared.waitingUploads, 1);
@@ -197,7 +197,7 @@ test('Termine: der Lauf schickt nichts an einen nur lesbaren Kalender, das Ziel 
 test('Termine: jeder Lauf frischt die Rechte auf', async () => {
   reset();
   const cal = dav.addCollection('family', { privileges: RW });
-  await caldavSync.getCalendars(accountId, { refresh: true });
+  await caldavSync.getCalendars(dbmod.get(), accountId, { refresh: true });
   db.prepare('UPDATE caldav_calendar_selection SET enabled = 1').run();
   assert.equal(selection(cal).writable, 1);
   dav.reset();
@@ -212,7 +212,7 @@ test('Aufgaben: nur beschreibbare Listen sind Ziel, der Lauf laesst nur lesbare 
   reset();
   const rw = dav.addCollection('todo', { name: 'Erinnerungen', components: ['VTODO'], privileges: RW });
   const ro = dav.addCollection('shared-todo', { name: 'Geteilt', components: ['VTODO'], privileges: RO });
-  await remindersSync.getReminderLists(accountId, { refresh: true });
+  await remindersSync.getReminderLists(db, accountId, { refresh: true });
   assert.equal(listSelection(rw).writable, 1);
   assert.equal(listSelection(ro).writable, 0);
   db.prepare("UPDATE caldav_reminder_selection SET enabled = 1, target_module = 'tasks'").run();
@@ -239,7 +239,7 @@ test('Aufgaben: nur beschreibbare Listen sind Ziel, der Lauf laesst nur lesbare 
   assert.equal(task.external_source, 'local');
   assert.equal(task.target_caldav_list_url, ro, 'das Ziel wird nicht still geleert');
 
-  const lists = await remindersSync.getReminderLists(accountId);
+  const lists = await remindersSync.getReminderLists(db, accountId);
   const shared = lists.find((l) => l.listUrl === ro);
   assert.equal(shared.writable, false);
   assert.equal(shared.waitingUploads, 1);
@@ -249,7 +249,7 @@ test('Aufgaben: jeder Lauf frischt die Rechte der Listen auf (#1840)', async () 
   reset();
   const fake = /** @type {any} */ (dav);
   const list = fake.addCollection('todo', { name: 'Erinnerungen', components: ['VTODO'], privileges: RW });
-  await remindersSync.getReminderLists(accountId, { refresh: true });
+  await remindersSync.getReminderLists(db, accountId, { refresh: true });
   db.prepare("UPDATE caldav_reminder_selection SET enabled = 1, target_module = 'tasks'").run();
   assert.equal(listSelection(list).writable, 1);
   fake.reset();
@@ -261,14 +261,14 @@ test('Aufgaben: jeder Lauf frischt die Rechte der Listen auf (#1840)', async () 
 test('Einkauf: eine nur lesbare Liste wird gelesen, neue Artikel warten lokal', async () => {
   reset();
   const ro = dav.addCollection('shop', { name: 'Einkauf', components: ['VTODO'], privileges: RO });
-  await remindersSync.getReminderLists(accountId, { refresh: true });
+  await remindersSync.getReminderLists(db, accountId, { refresh: true });
   const listId = db.prepare("INSERT INTO shopping_lists (name, created_by) VALUES ('Einkauf', ?) RETURNING id").get(userId).id;
   db.prepare(`UPDATE caldav_reminder_selection SET enabled = 1, target_module = 'shopping', target_list_id = ?`).run(listId);
   db.prepare("INSERT INTO shopping_items (list_id, name) VALUES (?, 'Milch')").run(listId);
 
   await remindersSync.sync();
   assert.equal(puts().length, 0, 'kein PUT in die nur lesbare Liste');
-  const lists = await remindersSync.getReminderLists(accountId);
+  const lists = await remindersSync.getReminderLists(db, accountId);
   assert.equal(lists[0].writable, false);
   assert.equal(lists[0].waitingUploads, 1);
 });
@@ -280,7 +280,7 @@ test('iCloud: lokale Termine gehen in den ersten beschreibbaren Terminkalender',
   dav.addCollection('a-shared', { name: 'Geteilt', privileges: RO });
   dav.addCollection('b-reminders', { name: 'Erinnerungen', components: ['VTODO'], privileges: RW });
   const home = dav.addCollection('c-home', { name: 'Zuhause', privileges: RW });
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   const id = Number(db.prepare(`
     INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, created_by, external_source)
     VALUES ('Lokal', '2035-03-10T09:00', '2035-03-10T10:00', 0, ?, 'local')
@@ -299,7 +299,7 @@ test('iCloud: lokale Termine gehen in den ersten beschreibbaren Terminkalender',
 test('iCloud: ohne beschreibbaren Terminkalender bleibt der Termin lokal', async () => {
   reset();
   dav.addCollection('a-shared', { name: 'Geteilt', privileges: RO });
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   const id = Number(db.prepare(`
     INSERT INTO calendar_events (title, start_datetime, end_datetime, all_day, created_by, external_source)
     VALUES ('Lokal', '2035-03-10T09:00', '2035-03-10T10:00', 0, ?, 'local')

@@ -1,6 +1,6 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html } from 'lit-html';
 import { WIDGET_SIZE_OPTIONS } from '/utils/dashboard-widgets.js';
 
 /** Eine waehlbare Kategorie: Aufgaben-Kategorie (`key`) oder Notiz-Kategorie (`id`). */
@@ -36,7 +36,7 @@ export function widgetSizeClass(size: string) {
 
 export function renderSizeMiniGrid(size: string) {
   // `data-size`: woran syncCustomizeControls erkennt, ob die Form noch stimmt.
-  return `<span class="widget-size-mini" aria-hidden="true" data-size="${esc(size)}">${renderSizeMiniGridCells(size)}</span>`;
+  return html`<span class="widget-size-mini" aria-hidden="true" data-size=${size}>${renderSizeMiniGridCells(size)}</span>`;
 }
 
 export function renderSizeMiniGridCells(size: string) {
@@ -44,11 +44,12 @@ export function renderSizeMiniGridCells(size: string) {
   // Breite/Höhe 1 vs. 2 - auf 16 winzigen Zellen war das kaum ablesbar und
   // die Buttons wirkten identisch (Audit A1-17).
   const [cols, rows] = size.split('x').map(Number);
-  return Array.from({ length: 4 }, (_, i) => {
+  const cells = Array.from({ length: 4 }, (_, i) => {
     const col = (i % 2) + 1;
     const row = Math.floor(i / 2) + 1;
-    return `<span class="${col <= Math.min(cols, 2) && row <= Math.min(rows, 2) ? 'is-active' : ''}"></span>`;
-  }).join('');
+    return html`<span class=${col <= Math.min(cols, 2) && row <= Math.min(rows, 2) ? 'is-active' : ''}></span>`;
+  });
+  return html`${cells}`;
 }
 
 /* WIDGET-OPTIONEN (#814) - was ein Widget zeigt, nicht nur ob und wie gross.

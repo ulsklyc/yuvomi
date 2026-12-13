@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
@@ -78,6 +79,7 @@ import {
 import {
   parseGraceDaysInput,
 } from '../public/settings/pages/modules-countdowns.js';
+import { healthSource } from './page-files.js';
 
 const member = { role: 'member' };
 const admin = { role: 'admin' };
@@ -2937,20 +2939,20 @@ test('Aufgaben-Standardwerte: Aenderung der Sperre speichert per PUT /preference
 test('Aufgaben-Standardwerte: neue Aufgabe belegt Sichtbarkeit und Sperre aus den Einstellungen vor (#2125)', async () => {
   globalThis.HTMLElement    ??= class {};
   globalThis.customElements ??= { define() {}, get() {} };
-  const { __test: tasks } = await import('../public/pages/tasks.js');
+  const { __test: tasks } = await import('../public/pages/tasks/index.ts');
   const prevVisibility = tasks.state.defaultVisibility;
   const prevLocked    = tasks.state.defaultLocked;
   try {
     // Neue Aufgabe: gespeicherte Einstellungen vorbelegen.
     tasks.state.defaultVisibility = 'private';
     tasks.state.defaultLocked     = true;
-    const htmlNew = tasks.renderModalContent({ task: null, users: [], reminder: null });
+    const htmlNew = markupOf(tasks.renderModalContent({ task: null, users: [], reminder: null }));
     assert.match(htmlNew, /value="private"\s+selected/, 'neue Aufgabe: gespeicherte Sichtbarkeit "private" ist nicht vorbelegt');
     assert.match(htmlNew, /id="task-locked"[^>]*checked/, 'neue Aufgabe: gespeicherter Sperr-Wert ist nicht angehakt');
 
     // Bestehende Aufgabe: eigener Wert der Aufgabe, nicht die Einstellung.
     const task = { id: 1, title: 'T', visibility: 'assignees', locked: 0 };
-    const htmlEdit = tasks.renderModalContent({ task, users: [], reminder: null });
+    const htmlEdit = markupOf(tasks.renderModalContent({ task: /** @type {any} */ (task), users: [], reminder: null }));
     assert.match(htmlEdit, /value="assignees"\s+selected/, 'bearbeitete Aufgabe: Sichtbarkeit aus der Aufgabe, nicht aus der Einstellung');
     assert.doesNotMatch(htmlEdit, /id="task-locked"[^>]*checked/, 'bearbeitete Aufgabe: locked=0 darf kein checked setzen');
   } finally {
@@ -4363,7 +4365,7 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   // Re-Kritik 2026-10-17: in der Gesundheit sprach nur der Messwert-Dialog
   // Zeilen; Aktivitaet und Naehrwerte stapelten Felder in Rastern, die
   // Medikamente trugen native Haken fuer zwei Einstellungen.
-  const health = await readFile(new URL('../public/pages/health.js', import.meta.url), 'utf8');
+  const health = healthSource();
   const fnBody = (src, name) => {
     const at = src.indexOf(`function ${name}(`);
     assert.ok(at > 0, `Vorbedingung: ${name} existiert`);
@@ -4371,7 +4373,9 @@ test('R19: umgestellte Blaetter sprechen den Zeilen-Dialekt', async () => {
   };
   for (const name of ['openActivityModal', 'openNutritionModal', 'nutrientFieldsMarkup']) {
     const body = fnBody(health, name);
-    assert.match(body, /formRowsHtml\(/, `Gesundheit ${name}: Zeilen im Dialog-Traeger`);
+    // Seit 2c-6 zeichnen die Gesundheitsdialoge mit dem Zwilling formRowsTemplate
+    // (health/form-rows.ts, Paritaetstest in test-health-nav-areas.js).
+    assert.match(body, /formRows(?:Html|Template)\(/, `Gesundheit ${name}: Zeilen im Dialog-Traeger`);
     assert.doesNotMatch(body, /modal-grid/, `Gesundheit ${name}: kein Raster gestapelter Felder`);
     // Nur die freie Notiz bleibt ein Feld unter ihrem Etikett.
     assert.ok((body.match(/class="form-field"/g) ?? []).length <= 1, `Gesundheit ${name}: hoechstens die Notiz als Feld`);

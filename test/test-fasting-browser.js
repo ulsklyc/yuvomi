@@ -46,7 +46,7 @@ test('overlapping fasting renders discard stale responses and keep one timer', a
     const page = await openPage(harness, { device: 'desktop', locale: 'cs' });
     await gotoRoute(page, '/health/fasting');
     const count = await page.evaluate(async () => {
-      const { mountFasting } = await import('/pages/health-fasting.js');
+      const { mountFasting } = await import('/pages/health/views/fasting.js');
       const { api } = await import('/api.js');
       const get = api.get, set = window.setInterval, clear = window.clearInterval;
       const live = new Set();

@@ -131,8 +131,16 @@ export function stage({ width = 1280, height = 900, media = {}, local = [], sess
     display: 'block', gridTemplateColumns: 'none', borderTopLeftRadius: '0px', getPropertyValue: () => '', ...computed?.(el),
   }), { get: (t, k) => (typeof k === 'string' && k in t ? t[k] : '') });
   const location = { pathname: '/', search: '', hash: '', href: 'http://localhost/', origin: 'http://localhost' };
-  /** @type {{ state: unknown, pushState(state: unknown): void, replaceState(state: unknown): void, back(): void, go(): void }} */
-  const history = { state: null, pushState(state) { this.state = state; }, replaceState(state) { this.state = state; }, back() {}, go() {} };
+  // Wie im Browser setzen pushState/replaceState mit einer URL auch die
+  // Adresse: eine Seite, die erst umschreibt und dann `location` liest, sieht
+  // die neue.
+  const follow = (/** @type {unknown} */ url) => {
+    if (url == null) return;
+    const next = new URL(String(url), location.href);
+    Object.assign(location, { pathname: next.pathname, search: next.search, hash: next.hash, href: next.href });
+  };
+  /** @type {{ state: unknown, pushState(state: unknown, title?: string, url?: string): void, replaceState(state: unknown, title?: string, url?: string): void, back(): void, go(): void }} */
+  const history = { state: null, pushState(state, _title, url) { this.state = state; follow(url); }, replaceState(state, _title, url) { this.state = state; follow(url); }, back() {}, go() {} };
   const localStore = memoryStore(local);
   const sessionStore = memoryStore(session);
   const win = element({

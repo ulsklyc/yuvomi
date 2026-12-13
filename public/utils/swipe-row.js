@@ -110,6 +110,9 @@ function noticeSwappedSides() {
  *                                                   Geste, und zwar andersherum. Nur sie
  *                                                   darf den Umlern-Hinweis auslösen.
  */
+/** The attribute of the <template> that holds a swipe panel's content until the first swipe. */
+export const REVEAL_ATTR = 'data-swipe-reveal';
+
 /**
  * DIE AUFDECK-FLAECHEN ENTSTEHEN ERST MIT DER GESTE (Critique R22, D22).
  *
@@ -123,8 +126,6 @@ function noticeSwappedSides() {
  * @param {string} html  Zeichen und Wort der Flaeche
  * @returns {string}
  */
-const REVEAL_ATTR = 'data-swipe-reveal';
-
 export function deferredRevealHtml(html) {
   return `<template ${REVEAL_ATTR}>${html}</template>`;
 }
@@ -146,6 +147,13 @@ export function expandSwipeReveals(row) {
  */
 const wiredRows = new WeakSet();
 
+/**
+ * The options of wireSwipeRows (described above deferredRevealHtml): each side a reveal panel
+ * and what a swipe to it runs.
+ * @typedef {{ reveal: string, flyOut?: boolean, run: (row: HTMLElement) => unknown }} SwipeSide
+ * @param {*} listEl
+ * @param {{ card?: string, ignore?: string | null, leading?: SwipeSide | null, trailing?: SwipeSide | null, sidesSwapped?: boolean }} [opts]
+ */
 export function wireSwipeRows(listEl, {
   card, ignore = null, leading = null, trailing = null, sidesSwapped = false,
 } = {}) {

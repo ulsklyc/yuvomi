@@ -131,6 +131,11 @@ function scrollTabIntoView(container, btn) {
   container.scrollLeft = sign * Math.max(0, target);
 }
 
+/**
+ * The options are described in the comment above scrollTabIntoView().
+ * @param container - the bar (role="tablist"|"radiogroup")
+ * @param {{ activeId?: string | number, onChange?(id: string, info: { direction?: number }): void, activeClass?: string, mode?: 'tabs' | 'select', manualActivation?: boolean }} [opts]
+ */
 export function wireTablist(container, { activeId, onChange, activeClass = 'sub-tab--active', mode = 'tabs', manualActivation = false } = {}) {
   if (!container) return { setActive() {} };
   let current = activeId;

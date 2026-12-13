@@ -1,0 +1,109 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/family/members 200
+# GET /api/v1/kitchen/summary?today=2026-03-11 200
+# GET /api/v1/meals?week=2026-03-09 403
+# GET /api/v1/preferences 200
+# GET /api/v1/recipes 403
+# GET /api/v1/shopping 403
+# GET /api/v1/shopping/categories 403
+<main class="has-kitchen-tabs" id="component-root">
+  <nav aria-label="Küche" class="has-seg-indicator kitchen-tabs-bar sub-tabs-bar u-scroll-fade">
+    <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+    </span>
+    <span aria-hidden="true" class="module-seal module-seal--head">
+      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+        <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+        </path>
+        <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+        </path>
+        <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+        </path>
+      </svg>
+    </span>
+    <span aria-hidden="true" class="sub-tabs-bar__title">
+      Küche
+    </span>
+    <a aria-current="page" class="sub-tab sub-tab--active" data-seg-active data-tab-id="/meals" href="/meals" id="sub-tabs-1-tab-meals">
+      <span class="sub-tab__label">
+        Mahlzeiten
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/recipes" href="/recipes" id="sub-tabs-1-tab-recipes">
+      <span class="sub-tab__label">
+        Rezepte
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/shopping" href="/shopping" id="sub-tabs-1-tab-shopping">
+      <span class="sub-tab__label">
+        Einkauf
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/pantry" href="/pantry" id="sub-tabs-1-tab-pantry">
+      <span class="sub-tab__label">
+        Vorrat
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <div class="kitchen-tabs-bar__trailing">
+    </div>
+  </nav>
+  <div class="meals-page">
+    <h1 class="sr-only">
+      Mahlzeiten
+    </h1>
+    <div class="meals-toolbar page-toolbar page-toolbar--in-group" data-popover-menus="true">
+      <div class="page-toolbar__center week-nav" data-period-keys="1">
+        <button aria-keyshortcuts="ArrowLeft" aria-label="Vorherige Woche" class="btn btn--icon period-stepper__prev" id="week-prev" type="button">
+          <i aria-hidden="true" data-lucide="chevron-left">
+          </i>
+        </button>
+        <span class="period-stepper__value week-nav__label" id="week-label">
+          09.03. - 15.03.
+        </span>
+        <button aria-keyshortcuts="ArrowRight" aria-label="Nächste Woche" class="btn btn--icon period-stepper__next" id="week-next" type="button">
+          <i aria-hidden="true" data-lucide="chevron-right">
+          </i>
+        </button>
+        <button aria-label="Heute" class="btn btn--secondary is-current period-stepper__reset week-nav__today" id="week-today" inert title="Heute" type="button">
+          Heute
+        </button>
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+    </div>
+    <div class="meals-layout meals-layout--rail-hidden">
+      <div class="page-scrollport week-grid" data-scroll-port="meals" id="week-grid">
+        <div class="empty-state" role="alert">
+          <i aria-hidden="true" class="empty-state__icon" data-lucide="triangle-alert">
+          </i>
+          <h2 class="empty-state__title">
+            Essensplan konnte nicht geladen werden.
+          </h2>
+          <p class="empty-state__description">
+            Du hast keinen Zugriff auf dieses Modul.
+          </p>
+          <details class="empty-state__details">
+            <summary>
+              Technische Details
+            </summary>
+            <pre>
+              HTTP 403
+            </pre>
+          </details>
+          <button class="btn btn--primary empty-state__cta" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="refresh-cw">
+            </i>
+            Erneut versuchen
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
