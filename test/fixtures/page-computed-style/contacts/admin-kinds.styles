@@ -3155,7 +3155,7 @@ main#component-root
                     flex-shrink: 0
                     pointer-events: none
                     font-style: italic
-                div#detail-view-more-cx4dcpk.popover-menu
+                div#detail-view-more-3t90t8m.popover-menu
                   display: none
                   position: fixed
                   box-sizing: border-box
