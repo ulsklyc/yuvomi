@@ -6433,6 +6433,7 @@
         "reward": "景品",
         "noteOptional": "メモ（任意）",
         "notePlaceholder": "例：土曜日に",
+        "requestNote": "「{{note}}」",
         "balance": "残高",
         "cost": "コスト",
         "remaining": "残り",

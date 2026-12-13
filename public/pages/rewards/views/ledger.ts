@@ -65,6 +65,14 @@ export function decayNoteHtml(row: LedgerRow): Markup {
   return html` · <span class="rw-ledger-row__decay">${t('rewards.ledgerLateDecayNote', { count: days })}</span>`;
 }
 
+/* DER WUNSCHTEXT HINTER EINER EINLOESUNG: die Buchung nennt nur den Praemienamen,
+ * der Text der Anfrage unterscheidet zwei Einloesungen derselben Praemie. Die
+ * Anfuehrungszeichen traegt der Schluessel, nicht die Stelle, damit jede Sprache
+ * ihre eigenen bekommt. */
+export function requestNoteHtml(note: string | null | undefined): Markup {
+  return note ? html` · ${t('rewards.requestNote', { note })}` : nothing;
+}
+
 /** Eine Buchungszeile - der Verlauf und die Seitenspalte der Uebersicht teilen sie.
  * Sie ist eine `.list-row` im `.row-carrier` (list-row.css): Zeichen | Grund +
  * Meta | Punkte. Bis R16 baute rewards.css Traeger, Zeile, Trennlinie und
@@ -76,7 +84,7 @@ function ledgerRowHtml(row: LedgerRow): Markup {
         <span class="rw-ledger-row__icon rw-ledger-row__icon--${row.type}"><i data-lucide="${LEDGER_ICON[row.type] || 'circle'}" aria-hidden="true"></i></span>
         <div class="list-row__main">
           <p class="list-row__name rw-ledger-row__reason">${ledgerReason(row)}</p>
-          <p class="list-row__meta rw-ledger-row__meta">${row.user_name} · ${dateText(row.created_at)}${decayNoteHtml(row)}</p>
+          <p class="list-row__meta rw-ledger-row__meta">${row.user_name} · ${dateText(row.created_at)}${requestNoteHtml(row.note)}${decayNoteHtml(row)}</p>
         </div>
         <span class="rw-delta ${positive ? 'rw-delta--pos' : 'rw-delta--neg'}">${decayBaseHtml(row)}${positive ? '+' : '−'}${fmtPoints(Math.abs(row.delta))}</span>
       </li>`;

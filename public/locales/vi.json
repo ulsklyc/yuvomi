@@ -6433,6 +6433,7 @@
         "reward": "Phần thưởng",
         "noteOptional": "Ghi chú (tùy chọn)",
         "notePlaceholder": "ví dụ cho thứ Bảy",
+        "requestNote": "\"{{note}}\"",
         "balance": "Số dư",
         "cost": "Chi phí",
         "remaining": "Còn lại",

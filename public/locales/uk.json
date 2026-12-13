@@ -6729,6 +6729,7 @@
         "reward": "Нагорода",
         "noteOptional": "Нотатка (необов’язково)",
         "notePlaceholder": "напр. на суботу",
+        "requestNote": "«{{note}}»",
         "balance": "Баланс",
         "cost": "Вартість",
         "remaining": "Залишок",

@@ -261,6 +261,35 @@ test('Verlauf: die Personen filtern mit den Kanon-Chips aus personChipsHtml, "Al
   });
 });
 
+test('Anfrage und Buchung: das Datum der Anfrage, der Wunschtext an beiden', async () => {
+  // Die Mitte des laufenden Jahres: `dateText` waehlt im laufenden Jahr Tag und
+  // Monat, ausserhalb das volle Datum - der Fall haelt in beiden Formen. Der
+  // Stempel ist ein nackter Tages-Key, keine Uhrzeit in UTC: ohne Haushaltszone
+  // rechnet `dateText` mit den Gettern des Rechners, und ein Ostenrechner
+  // (Pacific/Auckland, mit dem `test:date-format` laeuft) machte aus `12:00Z`
+  // den naechsten Tag - der Fall waere je nach Zone der Maschine rot.
+  const dayKey = `${new Date().getFullYear()}-06-08`;
+  const redemptions = [{ id: 9, user_id: 2, user_name: 'Emma', reward_name: 'Eis', cost: 20, status: 'pending', note: 'Samstag', created_at: dayKey }];
+  const ledger = [{ id: 4, user_id: 2, type: 'redeem', delta: -20, reason: 'Eis', note: 'Samstag', user_name: 'Emma', created_at: dayKey }];
+  // Der Schluessel-Stub von `t()` setzt Platzhalter nicht ein und haengt die
+  // Werte als JSON an (test/test-browser-loader.mjs) - dieselbe Messung wie der
+  // Fall unten bei den Quittungen. Der Datums-Stub nennt den Key, damit die
+  // Zeile ihr Datum nicht irgendwoher hat; `stage()` stellt das Global nach dem
+  // Fall wieder ab (kein vorher gesetzter Name wird geloescht).
+  const note = 'rewards.requestNote{"note":"Samstag"}';
+  await withRewards({
+    ...WITH_KIDS, redemptions, ledger,
+    globals: { __formatDayMonth: (/** @type {string} */ v) => `DM:${v}` },
+  }, async (page) => {
+    const asked = one(page.container, '.rw-pending .rw-pending__meta');
+    assert.ok(asked.textContent.includes(dayKey), `Anfrage: das Datum der Anfrage fehlt - ${asked.textContent}`);
+    assert.ok(asked.textContent.includes(note), `Anfrage: der Wunschtext fehlt - ${asked.textContent}`);
+    const booked = one(page.container, '.rw-recent .rw-ledger-row__meta');
+    assert.ok(booked.textContent.includes(dayKey), `Verlauf: das Datum der Buchung fehlt - ${booked.textContent}`);
+    assert.ok(booked.textContent.includes(note), `Verlauf: der Wunschtext der Anfrage fehlt - ${booked.textContent}`);
+  });
+});
+
 /* EINE Rueckmeldung mit Rueckweg (Critique R23, D6): Freigeben und Ablehnen
  * fragen nicht nach; die Quittung nennt Praemie und Person, ihr Rueckgaengig
  * schickt `reopen` an dieselbe Anfrage. */

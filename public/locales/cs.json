@@ -6588,6 +6588,7 @@
         "reward": "Odměna",
         "noteOptional": "Poznámka (volitelné)",
         "notePlaceholder": "např. na sobotu",
+        "requestNote": "„{{note}}“",
         "balance": "Zůstatek",
         "cost": "Cena",
         "remaining": "Zbývá",

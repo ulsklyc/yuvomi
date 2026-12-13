@@ -6433,6 +6433,7 @@
         "reward": "Récompense",
         "noteOptional": "Note (facultatif)",
         "notePlaceholder": "p. ex. pour samedi",
+        "requestNote": "« {{note}} »",
         "balance": "Solde",
         "cost": "Coût",
         "remaining": "Restant",
