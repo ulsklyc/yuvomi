@@ -207,6 +207,66 @@ async function ssoSignIn({ claims, userinfo = {} }) {
 }
 
 // --------------------------------------------------------------------------
+// Gemeinsame Vorbereitung - VOR dem ersten test(), ohne Ausnahme (#3208)
+// --------------------------------------------------------------------------
+// node:test beendet die Wurzel, sobald alle BIS DAHIN registrierten Tests
+// gelaufen sind, auch wenn das Modul noch an einem Top-Level-`await` haengt.
+// Dann laufen die `after()`-Hooks, `startTestServer` schliesst den Server, und
+// der noch laufende Vorbereitungs-`fetch` endet in "fetch failed" - die Datei
+// wird rot, obwohl jeder Fall gruen war, und alle spaeteren Faelle fehlen.
+// Gemessen: mit 400 ms Verzug vor dieser Vorbereitung an ihrer alten Stelle
+// (zwischen den Faellen) endete jeder Lauf nach vier Faellen genau so. Nach
+// dem ersten test() deshalb kein Top-Level-`await` mehr.
+
+// Geteilte Ausgaben (der Anlass des Tickets): Olivia, Clara, Otto und eine
+// Gruppe.
+const OWN = await member('Olivia');
+const CR = await member('Clara');
+const OTH = await member('Otto');
+const groupRes = await OWN.call('POST', '/split-expenses/groups', { name: 'WG-Kasse', type: 'household', default_currency: 'EUR' });
+assert.equal(groupRes.status, 201);
+const GROUP = groupRes.body.data.id;
+for (const u of [CR, OTH]) {
+  assert.equal((await OWN.call('POST', `/split-expenses/groups/${GROUP}/members`, { user_id: u.id, role: 'guest' })).status, 201);
+}
+// 30.00, von Olivia bezahlt, zu dritt geteilt: Olivia +20, Clara -10, Otto -10.
+assert.equal((await OWN.call('POST', `/split-expenses/groups/${GROUP}/expenses`, {
+  title: 'Einkauf', amount: '30.00', currency: 'EUR', split_method: 'equal', payer_id: OWN.id,
+  participants: [OWN.id, CR.id, OTH.id], expense_date: '2026-09-01',
+})).status, 201);
+
+// Ein Wandtablett, an dem jemand fuer eine Person abhakt.
+const createdDisplay = await admin('POST', '/displays', { display_name: 'Kueche' });
+assert.equal(createdDisplay.status, 201);
+const issued = await admin('POST', `/displays/${createdDisplay.body.data.id}/pairing-code`, {});
+const paired = await fetch(`${BASE}/api/v1/displays/pair`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ code: issued.body.data.code }),
+});
+const displayToken = decodeURIComponent(
+  String(paired.headers.get('set-cookie') || '').match(new RegExp(`${DISPLAY_COOKIE}=([^;]+)`))[1],
+);
+
+// Die Reset-Routen mit einem Mailversand, der mitschreibt - auf DERSELBEN
+// Datenbank wie der Server. Der echte Server haengt am echten Mailversand,
+// und der ist in einer Suite nicht eingerichtet.
+const mails = [];
+const resetRouter = express.Router();
+buildResetRoutes(resetRouter, {
+  database: db,
+  emailService: { isConfigured: () => true, sendMail: async (_db, mail) => { mails.push(mail); } },
+  resetService: passwordResetService,
+  baseUrl: 'https://yuvomi.example',
+  limiter: (_req, _res, next) => next(),
+});
+const resetApp = await createAuthApp({ routers: [resetRouter] });
+const resetServer = resetApp.listen(0, '127.0.0.1');
+await new Promise((resolve) => resetServer.on('listening', resolve));
+test.after(() => resetServer.close());
+const RESET = `http://127.0.0.1:${resetServer.address().port}${AUTH_PREFIX}`;
+
+// --------------------------------------------------------------------------
 // Die Entscheidung: deaktivieren oder loeschen
 // --------------------------------------------------------------------------
 
@@ -268,21 +328,6 @@ test('ein zweites Entfernen laesst ein deaktiviertes Konto, wie es ist', async (
 // --------------------------------------------------------------------------
 // Geteilte Ausgaben: der Anlass des Tickets
 // --------------------------------------------------------------------------
-
-const OWN = await member('Olivia');
-const CR = await member('Clara');
-const OTH = await member('Otto');
-const groupRes = await OWN.call('POST', '/split-expenses/groups', { name: 'WG-Kasse', type: 'household', default_currency: 'EUR' });
-assert.equal(groupRes.status, 201);
-const GROUP = groupRes.body.data.id;
-for (const u of [CR, OTH]) {
-  assert.equal((await OWN.call('POST', `/split-expenses/groups/${GROUP}/members`, { user_id: u.id, role: 'guest' })).status, 201);
-}
-// 30.00, von Olivia bezahlt, zu dritt geteilt: Olivia +20, Clara -10, Otto -10.
-assert.equal((await OWN.call('POST', `/split-expenses/groups/${GROUP}/expenses`, {
-  title: 'Einkauf', amount: '30.00', currency: 'EUR', split_method: 'equal', payer_id: OWN.id,
-  participants: [OWN.id, CR.id, OTH.id], expense_date: '2026-09-01',
-})).status, 201);
 
 async function balances() {
   const r = await OWN.call('GET', `/split-expenses/groups/${GROUP}/balances`);
@@ -755,19 +800,6 @@ for (const [path, column] of FEEDS) {
   });
 }
 
-// Ein Wandtablett, an dem jemand fuer eine Person abhakt.
-const createdDisplay = await admin('POST', '/displays', { display_name: 'Kueche' });
-assert.equal(createdDisplay.status, 201);
-const issued = await admin('POST', `/displays/${createdDisplay.body.data.id}/pairing-code`, {});
-const paired = await fetch(`${BASE}/api/v1/displays/pair`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ code: issued.body.data.code }),
-});
-const displayToken = decodeURIComponent(
-  String(paired.headers.get('set-cookie') || '').match(new RegExp(`${DISPLAY_COOKIE}=([^;]+)`))[1],
-);
-
 /** Ein Request, wie ihn das Tablett stellt (Cookie-Glas wie in test-display-actions.js). */
 function asDisplay(token) {
   const jar = new Map([[DISPLAY_COOKIE, token]]);
@@ -855,24 +887,6 @@ test('ein Wandtablett laesst sich hier nicht entfernen, und seine Kopplung bleib
 // --------------------------------------------------------------------------
 // Passwort-Reset
 // --------------------------------------------------------------------------
-
-// Die Reset-Routen mit einem Mailversand, der mitschreibt - auf DERSELBEN
-// Datenbank wie der Server. Der echte Server haengt am echten Mailversand,
-// und der ist in einer Suite nicht eingerichtet.
-const mails = [];
-const resetRouter = express.Router();
-buildResetRoutes(resetRouter, {
-  database: db,
-  emailService: { isConfigured: () => true, sendMail: async (_db, mail) => { mails.push(mail); } },
-  resetService: passwordResetService,
-  baseUrl: 'https://yuvomi.example',
-  limiter: (_req, _res, next) => next(),
-});
-const resetApp = await createAuthApp({ routers: [resetRouter] });
-const resetServer = resetApp.listen(0, '127.0.0.1');
-await new Promise((resolve) => resetServer.on('listening', resolve));
-test.after(() => resetServer.close());
-const RESET = `http://127.0.0.1:${resetServer.address().port}${AUTH_PREFIX}`;
 
 async function forgot(identifier) {
   const before = mails.length;

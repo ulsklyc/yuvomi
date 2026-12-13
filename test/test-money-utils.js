@@ -384,16 +384,8 @@ test('formatMoney: `digits` ersetzt die Stellen der Waehrung, ohne Option bleibt
   });
 });
 
-test('jeder Speicherweg der Aufteilung verlangt einen Betrag', async () => {
-  const { readFileSync } = await import('node:fs');
-  const quelle = readFileSync(new URL('../public/pages/split-expenses.js', import.meta.url), 'utf8');
-  // Seit #1647 liegen die Aufrufe fuer Betrag und Genau-Anteile in
-  // rejectSplitAmounts(), das Ausgabe und Serie teilen - dort heisst der
-  // Abbruch `return true;`.
-  const aufrufe = quelle.match(/if \(rejectSplitAmount\([\s\S]*?\)\) return(?: true)?;/g) ?? [];
-  assert.equal(aufrufe.length >= 3, true, 'Aufrufe von rejectSplitAmount gefunden');
-  for (const aufruf of aufrufe) assert.match(aufruf, /required: true/, aufruf);
-});
+// "Jeder Speicherweg der Aufteilung verlangt einen Betrag" misst seit Phase 4
+// (Geteilte Ausgaben PR 3) test-split-amount-input.js am Speichern selbst.
 
 test('amountInputProblem ist nie nachsichtiger als der Server', async () => {
   // Der Server zaehlt mit seiner ISO-Tabelle, das Frontend mit Intl (CLDR). Wo

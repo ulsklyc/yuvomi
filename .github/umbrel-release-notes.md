@@ -1,10 +1,10 @@
-<!-- version: 2.98.0 -->
-Family members can now share their own availability. Tap your row on the family tile to set yourself as available, busy, do not disturb or away, with an optional note and an expiry; everyone in the household sees it on your row until it runs out.
+<!-- version: 2.100.0 -->
+Administrators can now let the task list show who created each task: turn on "Show creator in task list" in the task settings, and the list names the creator next to each title, in the task's details and in a filter for one creator.
 
-Live folders in Documents grow up: saved Paperless views open as live document folders you can keep private or share, local tag-filter views work without creating a view in Paperless, and tags on linked documents can be seen and edited. Administrators choose the allowed tags per connection and whether members use the shared token or their own.
+The app no longer crashes when a calendar or address book server closes a large response early. The image now runs on Node.js 24.24.0, whose HTTP client fixes this; it was reported on servers like Radicale, where opening Calendar or Tasks stopped Yuvomi.
 
-Several fixes: completing a recurring task carries its reminder over to the next occurrence, and a done or archived task no longer reminds. Backup rotation deletes old WebDAV backups on servers with a base path, a CalDAV address that points at one calendar is honoured, and notifications show the Yuvomi mark in the Android status bar instead of a white square. The wall on a paired display shows waste pickups, expiring pantry items and the housekeeper again.
+Several smaller fixes: a reminders sync that cannot read its pending local changes now stops instead of undoing them, a document dialog closes when its item disappeared, and switching pages while one is still loading keeps the right address. Custom meal names in the week plan are now always shown as plain text.
 
-This update changes the database once on start. No action is needed from you.
+This update does not change the database. No action is needed from you.
 
-Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.98.0
+Full release notes are available at https://github.com/ulsklyc/yuvomi/releases/tag/v2.100.0

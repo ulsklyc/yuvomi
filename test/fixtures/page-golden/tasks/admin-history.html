@@ -1,0 +1,592 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/reminders?entity_type=task&entity_id=12 200
+# GET /api/v1/tasks/12 200
+# GET /api/v1/tasks/12/comments 200
+# GET /api/v1/tasks/completions?limit=50 200
+# GET /api/v1/tasks/meta/options 200
+# GET /api/v1/tasks?status=open 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--full app-page--list-detail is-reading-measure tasks-page tasks-page--split" data-composition="full">
+    <div class="page-toolbar page-toolbar--title-tools page-toolbar--wrap tasks-toolbar">
+      <h1 class="page-toolbar__title">
+        Aufgaben
+      </h1>
+      <label class="page-search page-toolbar__center tasks-toolbar__search" for="tasks-search" hidden>
+        <span class="page-search__label sr-only">
+          Aufgaben durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="tasks-search" placeholder="Aufgaben durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <div aria-label="Ansicht" class="has-seg-indicator segmented segmented--icons tasks-view-toggle" id="view-toggle" role="group">
+          <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+          </span>
+          <button aria-label="Liste" aria-pressed="false" class="segmented__item" data-view="list" title="Liste" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list">
+            </i>
+            <span class="tasks-view-toggle__label">
+              Liste
+            </span>
+          </button>
+          <button aria-label="Kanban" aria-pressed="false" class="segmented__item" data-view="kanban" title="Kanban" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="columns">
+            </i>
+            <span class="tasks-view-toggle__label">
+              Kanban
+            </span>
+          </button>
+          <button aria-label="Verlauf" aria-pressed="true" class="is-active segmented__item" data-seg-active data-view="history" title="Verlauf" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="history">
+            </i>
+            <span class="tasks-view-toggle__label">
+              Verlauf
+            </span>
+          </button>
+        </div>
+        <button aria-haspopup="dialog" aria-label="Filter öffnen" class="btn btn--icon btn--secondary is-vacant page-filter-btn tasks-toolbar__filter" id="tasks-filter-btn" title="Filter" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+          </i>
+          <span aria-hidden="true" class="page-filter-btn__count" hidden>
+          </span>
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="tasks-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+          <span aria-hidden="true" class="page-filter-btn__count tasks-tools-btn__count" hidden>
+          </span>
+        </button>
+        <div class="popover-menu" id="tasks-tools-menu" popover role="menu">
+          <div aria-labelledby="tasks-tools-menu-group-0" class="popover-menu__group" role="group">
+            <div class="popover-menu__label" id="tasks-tools-menu-group-0">
+              Ansicht
+            </div>
+            <button aria-checked="false" class="popover-menu__item" data-action="view-list" data-view-choice="list" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="list">
+              </i>
+              <span>
+                Liste
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-action="view-kanban" data-view-choice="kanban" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="columns">
+              </i>
+              <span>
+                Kanban
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
+            <button aria-checked="true" class="popover-menu__item" data-action="view-history" data-view-choice="history" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="history">
+              </i>
+              <span>
+                Verlauf
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
+          </div>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" data-action="open-filters" hidden role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+            </i>
+            <span>
+              Filter
+            </span>
+          </button>
+          <button aria-checked="false" class="popover-menu__item" data-action="bulk-select" disabled role="menuitemcheckbox" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list-checks">
+            </i>
+            <span>
+              Mehrfachauswahl
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button aria-checked="false" class="popover-menu__item" data-action="sort-mode" disabled role="menuitemcheckbox" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="arrow-up-down">
+            </i>
+            <span>
+              Reihenfolge ändern
+            </span>
+            <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+            </i>
+          </button>
+          <button class="popover-menu__item" data-action="bulk-archive" disabled hidden role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="archive">
+            </i>
+            <span>
+              Archivieren
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="bulk-tag-add" disabled hidden role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tag">
+            </i>
+            <span>
+              Tag hinzufügen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="bulk-tag-remove" disabled hidden role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="eraser">
+            </i>
+            <span>
+              Tag entfernen
+            </span>
+          </button>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="folder-tree">
+            </i>
+            <span>
+              Kategorien verwalten
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="manage-tags" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Tags verwalten
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="tasks-body">
+      <div aria-live="polite" class="sr-only" id="tasks-reorder-announce" role="status">
+      </div>
+      <div class="split-view tasks-split">
+        <div class="page-scrollport split-view__list" data-reorder-wired="1" data-scroll-port="tasks" id="task-list">
+          <div aria-label="Nach Person filtern" class="history-people page-chip-row u-scroll-fade" data-person-chips="history-user" role="group">
+            <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-filter="history-user" data-value type="button">
+              <span>
+                Alle
+              </span>
+            </button>
+            <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="history-user" data-value="1" type="button">
+              <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #DB2777; color: var(--color-text-on-accent);">
+                A
+              </span>
+              <span>
+                Admin
+              </span>
+            </button>
+            <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="history-user" data-value="4" type="button">
+              <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #7C3AED; color: var(--color-text-on-accent);">
+                CA
+              </span>
+              <span>
+                caregiver
+              </span>
+            </button>
+            <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="history-user" data-value="3" type="button">
+              <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #D97706; color: var(--color-ink-on-bright);">
+                CH
+              </span>
+              <span>
+                child
+              </span>
+            </button>
+            <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="history-user" data-value="2" type="button">
+              <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #059669; color: var(--color-ink-on-bright);">
+                ME
+              </span>
+              <span>
+                member
+              </span>
+            </button>
+            <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="history-user" data-value="5" type="button">
+              <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #0891B2; color: var(--color-ink-on-bright);">
+                MM
+              </span>
+              <span>
+                member_none
+              </span>
+            </button>
+            <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="history-user" data-value="6" type="button">
+              <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #DC2626; color: var(--color-text-on-accent);">
+                MB
+              </span>
+              <span>
+                member_read
+              </span>
+            </button>
+          </div>
+          <div class="list-group task-group">
+            <h2 class="list-group__title">
+              <span>
+                Heute
+              </span>
+              <span class="list-group__count">
+                8
+              </span>
+            </h2>
+            <div class="row-carrier">
+              <button aria-current="true" class="history-row is-selected list-row" data-history-task="12" data-md-id="12" data-task-id="12" type="button">
+                <span aria-hidden="true" class="history-row__avatar">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 32px; height: 32px; font-size: 13px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                      ME
+                    </span>
+                  </span>
+                </span>
+                <span class="history-row__main list-row__main">
+                  <span class="list-row__name">
+                    golden.task.done-today-a
+                  </span>
+                  <span class="list-row__meta">
+                    member
+                  </span>
+                </span>
+                <time class="history-row__time" datetime="2026-03-11T08:30:00.000Z">
+                  09:30
+                </time>
+              </button>
+              <button class="history-row list-row" data-history-task="13" data-md-id="13" data-task-id="13" type="button">
+                <span aria-hidden="true" class="history-row__avatar">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 32px; height: 32px; font-size: 13px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                      ME
+                    </span>
+                  </span>
+                </span>
+                <span class="history-row__main list-row__main">
+                  <span class="list-row__name">
+                    golden.task.done-today-b
+                  </span>
+                  <span class="list-row__meta">
+                    member
+                  </span>
+                </span>
+                <time class="history-row__time" datetime="2026-03-11T08:29:00.000Z">
+                  09:29
+                </time>
+              </button>
+              <button class="history-row list-row" data-history-task="14" data-md-id="14" data-task-id="14" type="button">
+                <span aria-hidden="true" class="history-row__avatar">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 32px; height: 32px; font-size: 13px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                      ME
+                    </span>
+                  </span>
+                </span>
+                <span class="history-row__main list-row__main">
+                  <span class="list-row__name">
+                    golden.task.done-today-c
+                  </span>
+                  <span class="list-row__meta">
+                    member
+                  </span>
+                </span>
+                <time class="history-row__time" datetime="2026-03-11T08:28:00.000Z">
+                  09:28
+                </time>
+              </button>
+              <button class="history-row list-row" data-history-task="15" data-md-id="15" data-task-id="15" type="button">
+                <span aria-hidden="true" class="history-row__avatar">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 32px; height: 32px; font-size: 13px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                      ME
+                    </span>
+                  </span>
+                </span>
+                <span class="history-row__main list-row__main">
+                  <span class="list-row__name">
+                    golden.task.done-today-d
+                  </span>
+                  <span class="list-row__meta">
+                    member
+                  </span>
+                </span>
+                <time class="history-row__time" datetime="2026-03-11T08:27:00.000Z">
+                  09:27
+                </time>
+              </button>
+              <button class="history-row list-row" data-history-task="16" data-md-id="16" data-task-id="16" type="button">
+                <span aria-hidden="true" class="history-row__avatar">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 32px; height: 32px; font-size: 13px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                      ME
+                    </span>
+                  </span>
+                </span>
+                <span class="history-row__main list-row__main">
+                  <span class="list-row__name">
+                    golden.task.done-today-e
+                  </span>
+                  <span class="list-row__meta">
+                    member
+                  </span>
+                </span>
+                <time class="history-row__time" datetime="2026-03-11T08:26:00.000Z">
+                  09:26
+                </time>
+              </button>
+              <button class="history-row list-row" data-history-task="17" data-md-id="17" data-task-id="17" type="button">
+                <span aria-hidden="true" class="history-row__avatar">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 32px; height: 32px; font-size: 13px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                      ME
+                    </span>
+                  </span>
+                </span>
+                <span class="history-row__main list-row__main">
+                  <span class="list-row__name">
+                    golden.task.done-today-f
+                  </span>
+                  <span class="list-row__meta">
+                    member
+                  </span>
+                </span>
+                <time class="history-row__time" datetime="2026-03-11T08:25:00.000Z">
+                  09:25
+                </time>
+              </button>
+              <button class="history-row list-row" data-history-task="18" data-md-id="18" data-task-id="18" type="button">
+                <span aria-hidden="true" class="history-row__avatar">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 32px; height: 32px; font-size: 13px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                      ME
+                    </span>
+                  </span>
+                </span>
+                <span class="history-row__main list-row__main">
+                  <span class="list-row__name">
+                    golden.task.done-today-g
+                  </span>
+                  <span class="list-row__meta">
+                    member
+                  </span>
+                </span>
+                <time class="history-row__time" datetime="2026-03-11T08:24:00.000Z">
+                  09:24
+                </time>
+              </button>
+              <button class="history-row list-row" data-history-task="30" data-md-id="30" data-task-id="30" type="button">
+                <span aria-hidden="true" class="history-row__avatar">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 32px; height: 32px; font-size: 13px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                      ME
+                    </span>
+                  </span>
+                </span>
+                <span class="history-row__main list-row__main">
+                  <span class="list-row__name">
+                    goldkiwi task done yesterday
+                  </span>
+                  <span class="list-row__meta">
+                    member
+                  </span>
+                </span>
+                <time class="history-row__time" datetime="2026-03-11T08:00:00.000Z">
+                  09:00
+                </time>
+              </button>
+            </div>
+          </div>
+        </div>
+        <section aria-label="Aufgabendetails" class="split-view__detail" id="tasks-detail" tabindex="-1">
+          <div class="split-view__empty" data-md-empty hidden>
+            <div class="empty-state split-view__empty-state">
+              <i aria-hidden="true" class="empty-state__icon" data-lucide="list-checks">
+              </i>
+              <h2 class="empty-state__title">
+                Wähle eine Aufgabe
+              </h2>
+              <p class="empty-state__description">
+                Details, Teilaufgaben und Kommentare stehen dann hier.
+              </p>
+            </div>
+          </div>
+          <div class="split-view__detail-body" data-md-body>
+            <div class="detail-view--in-pane detail-view__pane">
+              <header class="split-view__detail-head">
+                <h2 class="split-view__detail-title">
+                  golden.task.done-today-a
+                </h2>
+              </header>
+              <div class="detail-view">
+                <div class="detail-head">
+                  <p class="detail-head__subtitle">
+                    <span class="sr-only">
+                      Fälligkeit:
+                    </span>
+                    <span>
+                      11.03.
+                    </span>
+                  </p>
+                  <ul aria-label="Zugewiesen an" class="detail-head__people">
+                    <li class="detail-head__person">
+                      <span aria-hidden="true" class="detail-head__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                        ME
+                      </span>
+                      <span class="detail-head__name">
+                        member
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+                <div class="detail-view__rows">
+                  <div class="detail-row detail-row--text">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="circle-dot">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Status
+                      </span>
+                      <span class="detail-row__value">
+                        Erledigt
+                      </span>
+                    </div>
+                  </div>
+                  <div class="detail-row">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="flag">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Priorität
+                      </span>
+                      <span class="detail-priority detail-row__value">
+                        <span class="priority-dot priority-dot--urgent">
+                        </span>
+                        Dringend
+                      </span>
+                    </div>
+                  </div>
+                  <div class="detail-row detail-row--text">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="folder">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Kategorie
+                      </span>
+                      <span class="detail-row__value">
+                        Haushalt
+                      </span>
+                    </div>
+                  </div>
+                  <div class="detail-row">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="list-checks">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Teilaufgaben
+                      </span>
+                      <div class="detail-row__value detail-subtasks">
+                        <button class="detail-subtask detail-subtask--add" type="button">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                          </i>
+                          <span>
+                            Teilaufgabe hinzufügen
+                          </span>
+                        </button>
+                        <form class="detail-subtask-compose" hidden novalidate>
+                          <input :value aria-label="Teilaufgabe zu golden.task.done-today-a hinzufügen" autocomplete="off" class="detail-subtask-compose__input form-input" enterkeyhint="done" maxlength="500" placeholder="Teilaufgabe hinzufügen" type="text">
+                          <button class="btn btn--secondary detail-subtask-compose__submit" type="submit">
+                            Hinzufügen
+                          </button>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="detail-row detail-row--multiline">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="message-square">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Kommentare
+                      </span>
+                      <div class="detail-row__value task-comments">
+                        <div class="task-comments__list">
+                          <p class="task-comments__status">
+                            Noch keine Kommentare.
+                          </p>
+                        </div>
+                        <form class="task-comments__form">
+                          <div class="task-comments__field">
+                            <textarea :value aria-label="Kommentare" class="input task-comment__input" maxlength="5000" placeholder="Kommentar, @ zum Erwähnen" rows="1">
+                            </textarea>
+                            <button aria-label="Kommentieren" class="task-comments__send" title="Kommentieren" type="submit">
+                              <i aria-hidden="true" data-lucide="arrow-up">
+                              </i>
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="detail-view__footer split-view__detail-footer" data-popover-menus="true">
+                <button class="btn btn--danger-outline detail-view__action--start task-detail__overflow" id="task-detail-delete" title="Löschen" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span class="btn__label">
+                    Löschen
+                  </span>
+                </button>
+                <button class="btn btn--ghost task-detail__overflow" id="task-detail-archive" title="Aufgabe archivieren" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="archive">
+                  </i>
+                  <span class="btn__label">
+                    Aufgabe archivieren
+                  </span>
+                </button>
+                <button class="btn btn--secondary" id="detail-pane-edit" title="Bearbeiten" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span class="btn__label">
+                    Bearbeiten
+                  </span>
+                </button>
+                <button class="btn btn--primary" id="task-detail-reopen" title="Wieder öffnen" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="rotate-ccw">
+                  </i>
+                  <span class="btn__label">
+                    Wieder öffnen
+                  </span>
+                </button>
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.task.done-today-a" class="btn btn--ghost btn--icon popover-menu__trigger task-detail__more" id="task-detail-more" popovertarget="task-detail-more-12" title="Weitere Aktionen für golden.task.done-today-a" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="more-horizontal">
+                  </i>
+                </button>
+                <div class="popover-menu" id="task-detail-more-12" popover role="menu">
+                  <button class="popover-menu__item" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="archive">
+                    </i>
+                    <span>
+                      Aufgabe archivieren
+                    </span>
+                  </button>
+                  <button class="popover-menu__item popover-menu__item--danger" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <button aria-label="Neue Aufgabe" class="page-fab" data-dock-label="Aufgabe" id="fab-new-task">
+        <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+        </i>
+      </button>
+    </div>
+  </div>
+</main>

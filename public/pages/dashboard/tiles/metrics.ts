@@ -1,11 +1,13 @@
+import { html, nothing } from 'lit-html';
 import { t, formatTime, getNumberFormat } from '/i18n.js';
 import { housekeepingSinceLabel } from '/utils/day-label.js';
 import { daysFromTodayText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { safeUrl } from '/utils/safe-url.ts';
 import { COCKPIT_COVERED_WIDGETS } from '/utils/dashboard-widgets.js';
 import { moduleIconHTML } from '/nav-icons.js';
 import { formatCurrency } from '../format.ts';
-import { TILE_PARTS, tileColumns, tileSpanAttrs } from '../tile-grid.ts';
+import { TILE_PARTS, tileColumns, tileSpan } from '../tile-grid.ts';
+import { foreign } from '../markup.ts';
 import { METRIC_TILE_COUNT, METRIC_TILE_ORDER } from './budget.ts';
 import { earnedWhenLabel, rewardGoalLabel } from './rewards.ts';
 import type { RewardsData } from './rewards.ts';
@@ -323,8 +325,8 @@ function splitBalanceTile(balance: SplitBalance | null | undefined): MetricTile 
 function renderMetricTile(tile: MetricTile) {
   const noteClass = tile.noteTone === 'danger' ? ' metric-card__note--danger' : '';
   const toneClass = tile.tone ? ` metric-card--${tile.tone}` : '';
-  return `
-    <a class="metric-card metric-card--tile${toneClass}" href="${tile.route}" data-route="${tile.route}">
+  return html`
+    <a class="metric-card metric-card--tile${toneClass}" href=${safeUrl(tile.route)} data-route=${tile.route}>
       <span class="metric-card__tile-head">
         <!-- Der Ton gehoert AUF das Siegel, nicht auf die Karte darum: .module-seal
              deklariert --seal-accent in seiner eigenen Regel, und eine Deklaration
@@ -335,11 +337,11 @@ function renderMetricTile(tile: MetricTile) {
              ganze App: es gibt nur noch das Vollton-Gesicht, also braucht es
              auch keine Klasse mehr, die es auswaehlt. -->
         <span class="module-seal module-seal--sm" aria-hidden="true"
-              style="--seal-accent: var(--module-${tile.id}, var(--color-accent))">${moduleIconHTML(tile.icon)}</span>
-        <span class="metric-card__label">${esc(tile.label)}</span>
+              style="--seal-accent: var(--module-${tile.id}, var(--color-accent))">${foreign(moduleIconHTML(tile.icon))}</span>
+        <span class="metric-card__label">${tile.label}</span>
       </span>
-      <span class="metric-card__value">${esc(tile.value)}</span>
-      <span class="metric-card__note${noteClass}">${esc(tile.note)}</span>
+      <span class="metric-card__value">${tile.value}</span>
+      <span class="metric-card__note${noteClass}">${tile.note}</span>
     </a>
   `;
 }
@@ -386,7 +388,7 @@ export function selectMetricTiles(data: MetricsData, currency: string, shown = n
  * in einem <a> zeigt, ist ihre Form. */
 export function renderMetricTiles(data: MetricsData, currency: string, shown = new Set<string>(), sheetSpeaks = new Set<string>(), size = '2x1') {
   const tiles = selectMetricTiles(data, currency, shown, sheetSpeaks);
-  if (!tiles.length) return '';
+  if (!tiles.length) return nothing;
   /* Keine Karte, kein Kopf: vier Kacheln je Reihe breit, zwei schmal (U1 b).
    * SPALTEN UND HOEHE AUS EINER REGEL (U15, Review p11): das Stylesheet legte
    * Spalten nach Breite an (auto-fit, 160px) - eine 684px breite Reihe stand
@@ -395,7 +397,7 @@ export function renderMetricTiles(data: MetricsData, currency: string, shown = n
    * dashboard.css ab 768px), und Name und Notiz stehen dort in einer Zeile:
    * die Kachel ist 119px hoch, wie breit sie auch ist. */
   const metricColumns = (s: string) => Math.min(tiles.length, tileColumns(s) >= 2 ? 4 : 2);
-  const span = tileSpanAttrs((s: string) => {
+  const span = tileSpan((s: string) => {
     const rows = Math.ceil(tiles.length / metricColumns(s));
     return { bare: true, body: rows * TILE_PARTS.metricCard + (rows - 1) * TILE_PARTS.metricGap };
   }, size);
@@ -405,6 +407,6 @@ export function renderMetricTiles(data: MetricsData, currency: string, shown = n
   // ein Etikett „Kennzahlen" ueber einer Reihe, die sich selbst erklaert, waere
   // nur Kopfhoehe. Sie steht VOR der Reihe, nicht in ihr: `.metric-tiles` ist
   // selbst das Raster der Kacheln.
-  return `<h3 class="sr-only">${esc(t('dashboard.metrics'))}</h3>
-    <div class="metric-tiles"${span} style="--metric-cols: ${metricColumns(size)}">${tiles.map(renderMetricTile).join('')}</div>`;
+  return html`<h3 class="sr-only">${t('dashboard.metrics')}</h3>
+    <div class="metric-tiles" ${span} style="--metric-cols: ${metricColumns(size)}">${tiles.map(renderMetricTile)}</div>`;
 }

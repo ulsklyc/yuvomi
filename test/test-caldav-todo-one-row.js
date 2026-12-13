@@ -149,7 +149,7 @@ test('Das besitzende Konto wird gelöscht: die Zeile verliert ihr Konto, das zwe
   await remindersSync.sync();
   const [before] = tasksWith('shared@test');
 
-  caldavSync.deleteAccount(a);
+  caldavSync.deleteAccount(dbmod.get(), a);
   let rows = tasksWith('shared@test');
   assert.equal(rows.length, 1);
   assert.deepEqual([rows[0].id, rows[0].external_source, rows[0].external_account_id], [before.id, 'caldav', null],

@@ -273,22 +273,22 @@ describe('Erinnerungslisten (#1221)', () => {
 
   it('a new task from a list gets its default people; a known one keeps its assignment', () => {
     const { accountId, selId } = list();
-    reminders.updateReminderSelection(accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [BEN, ANNA] });
+    reminders.updateReminderSelection(db, accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [BEN, ANNA] });
     assert.deepEqual(da.readDefaultAssignees(db, 'reminderList', selId), [BEN, ANNA]);
     const todo = { uid: 'todo-1', summary: 'Muell', description: null, tags: [] };
-    const taskId = Number(reminders.upsertTask(todo, accountId, OWNER, null, { defaultAssignees: [BEN, ANNA] }));
+    const taskId = Number(reminders.upsertTask(db, todo, accountId, OWNER, null, { defaultAssignees: [BEN, ANNA] }));
     assert.deepEqual(taskAssignees(taskId), sorted([ANNA, BEN]));
     assert.equal(db.prepare('SELECT assigned_to FROM tasks WHERE id = ?').get(taskId).assigned_to, BEN);
     // Von Hand geleert: der naechste Lauf setzt nichts zurueck.
     db.prepare('DELETE FROM task_assignments WHERE task_id = ?').run(taskId);
     db.prepare('UPDATE tasks SET assigned_to = NULL WHERE id = ?').run(taskId);
-    reminders.upsertTask(todo, accountId, OWNER, null, { defaultAssignees: [BEN, ANNA] });
+    reminders.upsertTask(db, todo, accountId, OWNER, null, { defaultAssignees: [BEN, ANNA] });
     assert.deepEqual(taskAssignees(taskId), []);
   });
 
   it('a run imports a new task of a list with its default people', async () => {
     const { accountId } = list();
-    reminders.updateReminderSelection(accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [BEN, ANNA] });
+    reminders.updateReminderSelection(db, accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [BEN, ANNA] });
     const vtodo = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', 'UID:todo-run@example.org',
       'DTSTAMP:20260101T090000Z', 'SUMMARY:Muell', 'STATUS:NEEDS-ACTION', 'END:VTODO', 'END:VCALENDAR'].join('\r\n');
     await reminders.sync({
@@ -305,15 +305,15 @@ describe('Erinnerungslisten (#1221)', () => {
 
   it('a list mapped to Shopping takes no default people', () => {
     const { accountId } = list('shopping');
-    assert.throws(() => reminders.updateReminderSelection(accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [ANNA] }),
+    assert.throws(() => reminders.updateReminderSelection(db, accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [ANNA] }),
       reminders.ReminderListAssigneeError);
   });
 
   it('the stored lists name their default people', async () => {
     const { accountId } = list();
     db.prepare("UPDATE caldav_accounts SET reminders_discovered_at = '2026-01-01T00:00:00Z' WHERE id = ?").run(accountId);
-    reminders.updateReminderSelection(accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [ANNA] });
-    const lists = await reminders.getReminderLists(accountId);
+    reminders.updateReminderSelection(db, accountId, 'https://dav.example/list/', { defaultAssigneeUserIds: [ANNA] });
+    const lists = await reminders.getReminderLists(db, accountId);
     assert.deepEqual(lists[0].defaultAssigneeUserIds, [ANNA]);
   });
 });

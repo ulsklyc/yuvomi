@@ -329,9 +329,12 @@ function loadSubtasks(taskId: number, reader: ReturnType<typeof taskReader>) {
   // Mit den Tags käme deren Freitext dazu.
   const rows = db.get().prepare(`
     SELECT t.*, u.display_name AS assigned_name, u.avatar_color AS assigned_color,
-      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL}
+      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL},
+      cu.display_name AS created_by_name, cu.avatar_color AS created_by_color,
+      ${personAvatarUrlSql('cu')} AS created_by_avatar
     FROM tasks t
     LEFT JOIN users u ON t.assigned_to = u.id
+    LEFT JOIN users cu ON t.created_by = cu.id
     WHERE t.parent_task_id = ?
       AND ${taskVisibleWhere(reader, 't')}
     ORDER BY t.created_at ASC
@@ -435,6 +438,9 @@ export function registerTaskReadRoutes(router: any) {
       u.avatar_color AS assigned_color,
       ${personAvatarUrlSql('u')} AS assigned_avatar,
       ${ASSIGNED_USERS_SQL},
+      cu.display_name AS created_by_name,
+      cu.avatar_color AS created_by_color,
+      ${personAvatarUrlSql('cu')} AS created_by_avatar,
       -- Unteraufgaben tragen eine EIGENE Sichtbarkeit, und diese Liste hing nie
       -- an ihr: unter einer geteilten Elternaufgabe lief eine private
       -- Unteraufgabe samt Titel mit, und Zähler wie Fortschrittsbalken zählten
@@ -451,6 +457,7 @@ export function registerTaskReadRoutes(router: any) {
                ORDER BY s.created_at ASC) s) AS subtasks
     FROM tasks t
     LEFT JOIN users u ON t.assigned_to = u.id
+    LEFT JOIN users cu ON t.created_by = cu.id
     WHERE ${taskScopeWhere('t', { includeFuture: !!include_future })}
   `;
     const params = [];
@@ -565,9 +572,12 @@ export function registerTaskReadRoutes(router: any) {
     const reader = taskReader(req);
     const task = db.get().prepare(`
     SELECT t.*, u.display_name AS assigned_name, u.avatar_color AS assigned_color,
-      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL}
+      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL},
+      cu.display_name AS created_by_name, cu.avatar_color AS created_by_color,
+      ${personAvatarUrlSql('cu')} AS created_by_avatar
     FROM tasks t
     LEFT JOIN users u ON t.assigned_to = u.id
+    LEFT JOIN users cu ON t.created_by = cu.id
     WHERE t.id = ? AND t.parent_task_id IS NULL
       AND ${taskVisibleWhere(reader, 't')}
   `).get(pathId(req), { me: reader.userId });
@@ -755,8 +765,11 @@ export function registerTaskCreateRoute(router: any) {
 
     const task = db.get().prepare(`
     SELECT t.*, u.display_name AS assigned_name, u.avatar_color AS assigned_color,
-      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL}
+      ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL},
+      cu.display_name AS created_by_name, cu.avatar_color AS created_by_color,
+      ${personAvatarUrlSql('cu')} AS created_by_avatar
     FROM tasks t LEFT JOIN users u ON t.assigned_to = u.id
+    LEFT JOIN users cu ON t.created_by = cu.id
     WHERE t.id = ?
   `).get(taskId);
 
@@ -1018,8 +1031,11 @@ export function registerTaskUpdateRoute(router: any) {
       // nicht über Lesearbeit gehalten wird.
       updated = db.get().prepare(`
       SELECT t.*, u.display_name AS assigned_name, u.avatar_color AS assigned_color,
-        ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL}
+        ${personAvatarUrlSql('u')} AS assigned_avatar, ${ASSIGNED_USERS_SQL},
+        cu.display_name AS created_by_name, cu.avatar_color AS created_by_color,
+        ${personAvatarUrlSql('cu')} AS created_by_avatar
       FROM tasks t LEFT JOIN users u ON t.assigned_to = u.id
+      LEFT JOIN users cu ON t.created_by = cu.id
       WHERE t.id = ?
     `).get(pathId(req));
       attachTags([updated]);

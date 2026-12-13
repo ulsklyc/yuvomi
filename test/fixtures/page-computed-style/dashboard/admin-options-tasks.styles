@@ -62,6 +62,7 @@ main#component-root
             align-items: start
             row-gap: 0px
             column-gap: 12px
+            grid-template-columns: minmax(0px, 1fr) auto
             span.dashboard-overview__date
               display: block
               box-sizing: border-box
@@ -400,6 +401,7 @@ main#component-root
             box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
             overflow-x: hidden
             overflow-y: hidden
+            grid-template-columns: minmax(0px, 1fr)
             div.today-timeline__allday
               display: grid
               box-sizing: border-box
@@ -409,6 +411,7 @@ main#component-root
               padding-right: 24px
               padding-left: 24px
               align-items: center
+              grid-template-columns: 132px minmax(0px, 1fr)
               span.today-timeline__allday-label
                 display: block
                 box-sizing: border-box
@@ -493,6 +496,7 @@ main#component-root
               min-height: auto
               padding-right: 24px
               padding-left: 24px
+              grid-template-columns: 132px minmax(0px, 1fr)
               div.today-timeline__axis
                 position: relative
                 box-sizing: border-box
@@ -1170,6 +1174,7 @@ main#component-root
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
+                  grid-template-columns: 44px minmax(0px, max-content) auto
                   text-align: left
                   cursor: pointer
                   span
@@ -1245,6 +1250,7 @@ main#component-root
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
+                  grid-template-columns: 44px minmax(0px, max-content) auto
                   text-align: left
                   cursor: pointer
                   span
@@ -1320,6 +1326,7 @@ main#component-root
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
+                  grid-template-columns: 44px minmax(0px, max-content) auto
                   text-align: left
                   cursor: pointer
                   span.seal-pair
@@ -1442,6 +1449,7 @@ main#component-root
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
+                  grid-template-columns: 44px minmax(0px, max-content) auto
                   text-align: left
                   cursor: pointer
                   span.seal-pair
@@ -1569,6 +1577,7 @@ main#component-root
               box-sizing: border-box
               min-width: auto
               min-height: auto
+              grid-template-columns: repeat(3, minmax(0px, 1fr))
               a.today-cockpit-card.today-cockpit-card--task
                 display: grid
                 box-sizing: border-box
@@ -1581,6 +1590,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1663,6 +1673,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1745,6 +1756,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1827,6 +1839,7 @@ main#component-root
               border-top-width: 1px
               border-top-style: solid
               border-top-color: rgb(237, 234, 227)
+              grid-template-columns: repeat(3, minmax(0px, 1fr))
               a.today-cockpit-card.today-cockpit-card--task
                 display: grid
                 box-sizing: border-box
@@ -1838,6 +1851,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1910,6 +1924,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1982,6 +1997,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2054,6 +2070,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2129,6 +2146,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2218,6 +2236,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2304,95 +2323,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
-                text-align: left
-                cursor: pointer
-                span
-                  display: block
-                  box-sizing: border-box
-                  span.module-seal.today-cockpit-card__icon
-                    display: inline-flex
-                    box-sizing: border-box
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(0, 102, 143)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
-                    background-size: auto, auto
-                    background-position: 0% 0%, 0% 0%
-                    background-repeat: repeat, repeat
-                    flex-shrink: 0
-                    justify-content: center
-                    align-items: center
-                    color: rgb(255, 255, 255)
-                    svg.module-glyph
-                      display: block
-                      box-sizing: border-box
-                      max-width: 100%
-                      fill: none
-                      stroke: rgb(255, 255, 255)
-                      stroke-width: 1.5px
-                      rect
-                        box-sizing: border-box
-                      path
-                        box-sizing: border-box
-                      path
-                        box-sizing: border-box
-                      circle
-                        box-sizing: border-box
-                        fill: rgb(255, 255, 255)
-                        stroke: none
-                      circle
-                        box-sizing: border-box
-                        fill: rgb(255, 255, 255)
-                        stroke: none
-                      circle
-                        box-sizing: border-box
-                        fill: rgb(255, 255, 255)
-                        stroke: none
-                span.today-cockpit-card__body
-                  display: flex
-                  box-sizing: border-box
-                  flex-direction: column
-                  row-gap: 2px
-                  column-gap: 2px
-                  strong.today-cockpit-card__value
-                    display: flow-root
-                    box-sizing: border-box
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    font-size: 17px
-                    font-weight: 600
-                    font-variant-numeric: tabular-nums
-                    line-height: 22.1px
-                  span.today-cockpit-card__sub
-                    display: block
-                    box-sizing: border-box
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    color: rgb(99, 97, 91)
-                    font-size: 13px
-                    font-variant-numeric: tabular-nums
-                    line-height: 15.73px
-                    white-space: nowrap
-              a.today-cockpit-card.today-cockpit-card--event
-                display: grid
-                box-sizing: border-box
-                min-height: 44px
-                padding-top: 16px
-                padding-right: 24px
-                padding-bottom: 16px
-                padding-left: 24px
-                border-top-width: 1px
-                border-left-width: 1px
-                border-top-style: solid
-                border-left-style: solid
-                border-top-color: rgb(237, 234, 227)
-                border-left-color: rgb(237, 234, 227)
-                align-items: center
-                row-gap: 12px
-                column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2482,6 +2413,97 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(0, 102, 143)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      rect
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                      circle
+                        box-sizing: border-box
+                        fill: rgb(255, 255, 255)
+                        stroke: none
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+              a.today-cockpit-card.today-cockpit-card--event
+                display: grid
+                box-sizing: border-box
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-left-style: solid
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2568,6 +2590,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2657,6 +2680,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2732,6 +2756,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2804,81 +2829,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
-                text-align: left
-                cursor: pointer
-                span
-                  display: block
-                  box-sizing: border-box
-                  span.module-seal.today-cockpit-card__icon
-                    display: inline-flex
-                    box-sizing: border-box
-                    border-top-left-radius: 9999px
-                    border-top-right-radius: 9999px
-                    border-bottom-right-radius: 9999px
-                    border-bottom-left-radius: 9999px
-                    background-color: rgb(66, 88, 126)
-                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
-                    background-size: auto, auto
-                    background-position: 0% 0%, 0% 0%
-                    background-repeat: repeat, repeat
-                    flex-shrink: 0
-                    justify-content: center
-                    align-items: center
-                    color: rgb(255, 255, 255)
-                    svg.module-glyph
-                      display: block
-                      box-sizing: border-box
-                      max-width: 100%
-                      fill: none
-                      stroke: rgb(255, 255, 255)
-                      stroke-width: 1.5px
-                      path
-                        box-sizing: border-box
-                      path
-                        box-sizing: border-box
-                span.today-cockpit-card__body
-                  display: flex
-                  box-sizing: border-box
-                  flex-direction: column
-                  row-gap: 2px
-                  column-gap: 2px
-                  strong.today-cockpit-card__value
-                    display: flow-root
-                    box-sizing: border-box
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    font-size: 17px
-                    font-weight: 600
-                    font-variant-numeric: tabular-nums
-                    line-height: 22.1px
-                  span.today-cockpit-card__sub
-                    display: block
-                    box-sizing: border-box
-                    overflow-x: hidden
-                    overflow-y: hidden
-                    text-overflow: ellipsis
-                    color: rgb(99, 97, 91)
-                    font-size: 13px
-                    font-variant-numeric: tabular-nums
-                    line-height: 15.73px
-                    white-space: nowrap
-              a.today-cockpit-card.today-cockpit-card--documents
-                display: grid
-                box-sizing: border-box
-                min-height: 44px
-                padding-top: 16px
-                padding-right: 24px
-                padding-bottom: 16px
-                padding-left: 24px
-                border-top-width: 1px
-                border-left-width: 1px
-                border-top-style: solid
-                border-left-style: solid
-                border-top-color: rgb(237, 234, 227)
-                border-left-color: rgb(237, 234, 227)
-                align-items: center
-                row-gap: 12px
-                column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2954,6 +2905,83 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
+                text-align: left
+                cursor: pointer
+                span
+                  display: block
+                  box-sizing: border-box
+                  span.module-seal.today-cockpit-card__icon
+                    display: inline-flex
+                    box-sizing: border-box
+                    border-top-left-radius: 9999px
+                    border-top-right-radius: 9999px
+                    border-bottom-right-radius: 9999px
+                    border-bottom-left-radius: 9999px
+                    background-color: rgb(66, 88, 126)
+                    background-image: linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0) 55%), none
+                    background-size: auto, auto
+                    background-position: 0% 0%, 0% 0%
+                    background-repeat: repeat, repeat
+                    flex-shrink: 0
+                    justify-content: center
+                    align-items: center
+                    color: rgb(255, 255, 255)
+                    svg.module-glyph
+                      display: block
+                      box-sizing: border-box
+                      max-width: 100%
+                      fill: none
+                      stroke: rgb(255, 255, 255)
+                      stroke-width: 1.5px
+                      path
+                        box-sizing: border-box
+                      path
+                        box-sizing: border-box
+                span.today-cockpit-card__body
+                  display: flex
+                  box-sizing: border-box
+                  flex-direction: column
+                  row-gap: 2px
+                  column-gap: 2px
+                  strong.today-cockpit-card__value
+                    display: flow-root
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    font-size: 17px
+                    font-weight: 600
+                    font-variant-numeric: tabular-nums
+                    line-height: 22.1px
+                  span.today-cockpit-card__sub
+                    display: block
+                    box-sizing: border-box
+                    overflow-x: hidden
+                    overflow-y: hidden
+                    text-overflow: ellipsis
+                    color: rgb(99, 97, 91)
+                    font-size: 13px
+                    font-variant-numeric: tabular-nums
+                    line-height: 15.73px
+                    white-space: nowrap
+              a.today-cockpit-card.today-cockpit-card--documents
+                display: grid
+                box-sizing: border-box
+                min-height: 44px
+                padding-top: 16px
+                padding-right: 24px
+                padding-bottom: 16px
+                padding-left: 24px
+                border-top-width: 1px
+                border-left-width: 1px
+                border-top-style: solid
+                border-left-style: solid
+                border-top-color: rgb(237, 234, 227)
+                border-left-color: rgb(237, 234, 227)
+                align-items: center
+                row-gap: 12px
+                column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -3032,6 +3060,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -3168,6 +3197,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -3300,6 +3330,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -3366,6 +3397,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -3443,6 +3475,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -3524,6 +3557,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -3650,6 +3684,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -3781,6 +3816,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -3872,6 +3908,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -4000,6 +4037,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -5775,6 +5813,7 @@ main#component-root
         outline-offset: 8px
         row-gap: 0px
         column-gap: 20px
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr))
         grid-auto-flow: dense
         div.widget-size--1x2.widget-wrapper.widget-wrapper--editing
           display: flex
@@ -5842,6 +5881,7 @@ main#component-root
             align-items: center
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: minmax(0px, 1fr) auto
             span.widget-edit-controls__caption
               display: block
               box-sizing: border-box
@@ -6201,6 +6241,8 @@ main#component-root
                     flex-shrink: 0
                     row-gap: 2px
                     column-gap: 2px
+                    grid-template-columns: repeat(2, 9px)
+                    grid-template-rows: repeat(2, 9px)
                     span.is-active
                       display: block
                       box-sizing: border-box
@@ -6307,6 +6349,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -6387,6 +6431,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -7488,6 +7534,7 @@ main#component-root
             align-items: center
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: minmax(0px, 1fr) auto
             span.widget-edit-controls__caption
               display: block
               box-sizing: border-box
@@ -7846,6 +7893,8 @@ main#component-root
                     flex-shrink: 0
                     row-gap: 2px
                     column-gap: 2px
+                    grid-template-columns: repeat(2, 9px)
+                    grid-template-rows: repeat(2, 9px)
                     span.is-active
                       display: block
                       box-sizing: border-box
@@ -7952,6 +8001,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -8032,6 +8083,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -8597,6 +8650,7 @@ main#component-root
             align-items: center
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: minmax(0px, 1fr) auto
             span.widget-edit-controls__caption
               display: block
               box-sizing: border-box
@@ -8955,6 +9009,8 @@ main#component-root
                     flex-shrink: 0
                     row-gap: 2px
                     column-gap: 2px
+                    grid-template-columns: repeat(2, 9px)
+                    grid-template-rows: repeat(2, 9px)
                     span.is-active
                       display: block
                       box-sizing: border-box
@@ -9061,6 +9117,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -9141,6 +9199,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -10143,6 +10203,7 @@ main#component-root
             align-items: center
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: minmax(0px, 1fr) auto
             span.widget-edit-controls__caption
               display: block
               box-sizing: border-box
@@ -10501,6 +10562,8 @@ main#component-root
                     flex-shrink: 0
                     row-gap: 2px
                     column-gap: 2px
+                    grid-template-columns: repeat(2, 9px)
+                    grid-template-rows: repeat(2, 9px)
                     span.is-active
                       display: block
                       box-sizing: border-box
@@ -10607,6 +10670,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -10687,6 +10752,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -11087,6 +11154,7 @@ main#component-root
               align-content: start
               row-gap: 12px
               column-gap: 12px
+              grid-template-columns: minmax(0px, 1fr)
               div.note-item
                 box-sizing: border-box
                 min-width: auto
@@ -11343,6 +11411,7 @@ main#component-root
             align-items: center
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: minmax(0px, 1fr) auto auto
             span.widget-edit-controls__caption
               display: block
               box-sizing: border-box
@@ -11702,6 +11771,8 @@ main#component-root
                     flex-shrink: 0
                     row-gap: 2px
                     column-gap: 2px
+                    grid-template-columns: repeat(2, 9px)
+                    grid-template-rows: repeat(2, 9px)
                     span.is-active
                       display: block
                       box-sizing: border-box
@@ -11808,6 +11879,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -11887,6 +11960,8 @@ main#component-root
                       flex-shrink: 0
                       row-gap: 2px
                       column-gap: 2px
+                      grid-template-columns: repeat(2, 9px)
+                      grid-template-rows: repeat(2, 9px)
                       span.is-active
                         display: block
                         box-sizing: border-box
@@ -12114,6 +12189,7 @@ main#component-root
             align-content: start
             row-gap: 20px
             column-gap: 20px
+            grid-template-columns: repeat(2, minmax(0px, 1fr))
             a.metric-card.metric-card--balance-positive.metric-card--tile
               display: grid
               position: relative
@@ -12146,6 +12222,8 @@ main#component-root
               align-content: start
               row-gap: 4px
               column-gap: 4px
+              grid-template-columns: minmax(0px, 1fr)
+              grid-template-rows: subgrid
               grid-row-start: span 3
               cursor: pointer
               span.metric-card__tile-head
@@ -12262,6 +12340,8 @@ main#component-root
               align-content: start
               row-gap: 4px
               column-gap: 4px
+              grid-template-columns: minmax(0px, 1fr)
+              grid-template-rows: subgrid
               grid-row-start: span 3
               cursor: pointer
               span.metric-card__tile-head

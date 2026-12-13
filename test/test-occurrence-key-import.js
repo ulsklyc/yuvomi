@@ -56,7 +56,7 @@ beforeEach(() => {
     'calendar_event_exceptions', 'calendar_pending_deletions', 'calendar_events', 'external_calendars',
     'caldav_calendar_selection', 'caldav_accounts',
   ]) db.prepare(`DELETE FROM ${table}`).run();
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
 });
 
@@ -160,7 +160,7 @@ function setupCalDav() {
 
 function setupApple() {
   const url = dav.addCollection('icloud', { name: 'iCloud', components: ['VEVENT'] });
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   return url;
 }
 

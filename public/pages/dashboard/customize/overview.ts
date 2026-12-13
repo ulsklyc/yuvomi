@@ -1,10 +1,11 @@
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
 import { sameWidgetConfig } from '/utils/dashboard-widgets.js';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { onDesktopStage, renderNewPill } from '../fab.ts';
 import { greeting, greetingPeriod, mastheadDateLabel } from '../format.ts';
-import { mastheadWeatherHtml } from '../weather.ts';
+import { mastheadWeather } from '../weather.ts';
+import { foreign } from '../markup.ts';
 import type { WeatherData } from '../weather.ts';
 import type { DashboardUser, WidgetConfig } from '../widgets.ts';
 
@@ -14,15 +15,17 @@ import type { DashboardUser, WidgetConfig } from '../widgets.ts';
  * Datenattribut-Handler (`[data-customize-publish]`/`[data-customize-reset]`).
  * Die Ids tragen nur die Knoepfe der Leiste - eine Id gibt es einmal. */
 function renderCustomizeScopeActions({ followsDefault = true, canPublish = false, id = false } = {}) {
-  return `${canPublish ? `
-            <button class="btn btn--ghost dashboard-customize-scope-action" data-customize-publish${id ? ' id="dashboard-customize-publish"' : ''}>
+  const publish = canPublish ? html`
+            <button class="btn btn--ghost dashboard-customize-scope-action" data-customize-publish id=${id ? 'dashboard-customize-publish' : nothing}>
               <i data-lucide="users" class="icon-sm" aria-hidden="true"></i>
               ${t('dashboard.customizeSetDefault')}
-            </button>` : ''}${followsDefault ? '' : `
-            <button class="btn btn--ghost dashboard-customize-scope-action" data-customize-reset${id ? ' id="dashboard-customize-reset"' : ''}>
+            </button>` : nothing;
+  const reset = followsDefault ? nothing : html`
+            <button class="btn btn--ghost dashboard-customize-scope-action" data-customize-reset id=${id ? 'dashboard-customize-reset' : nothing}>
               <i data-lucide="rotate-ccw" class="icon-sm" aria-hidden="true"></i>
               ${t('dashboard.customizeReset')}
-            </button>`}`;
+            </button>`;
+  return html`${publish}${reset}`;
 }
 
 /* DER REICHWEITEN-SATZ ALS FUSSNOTE (R9 M7, A7 P1-2). Mobil stand er mit
@@ -34,24 +37,25 @@ function renderCustomizeScopeActions({ followsDefault = true, canPublish = false
 export function renderCustomizeFootnote({ followsDefault = true, canPublish = false, phoneCustomize = false, followsPhoneDefault = true } = {}) {
   if (phoneCustomize) {
     // Im Telefon-Anpassen-Modus: eigener Hinweis und "Wie Desktop"-Knopf (#2109).
-    const resetBtn = !followsPhoneDefault ? `
+    const resetBtn = !followsPhoneDefault ? html`
         <div class="dashboard-customize-footnote__actions">
           <button class="btn btn--ghost dashboard-customize-scope-action" data-customize-phone-reset>
             <i data-lucide="monitor" class="icon-sm" aria-hidden="true"></i>
             ${t('dashboard.customizePhoneReset')}
           </button>
-        </div>` : '';
-    return `
-    <section class="dashboard-customize-footnote" aria-label="${esc(t('dashboard.customizePhoneTitle'))}">
+        </div>` : nothing;
+    return html`
+    <section class="dashboard-customize-footnote" aria-label=${t('dashboard.customizePhoneTitle')}>
       <p>${t('dashboard.customizePhoneScopeHint')}</p>
       ${resetBtn}
     </section>`;
   }
-  const actions = renderCustomizeScopeActions({ followsDefault, canPublish });
-  return `
-    <section class="dashboard-customize-footnote" aria-label="${esc(t('dashboard.customizeTitle'))}">
+  // Ohne Knopf (folgt der Vorgabe, darf sie nicht setzen) keine leere Leiste.
+  const actions = canPublish || !followsDefault ? renderCustomizeScopeActions({ followsDefault, canPublish }) : null;
+  return html`
+    <section class="dashboard-customize-footnote" aria-label=${t('dashboard.customizeTitle')}>
       ${renderCustomizeScopeHint(followsDefault)}
-      ${actions.trim() ? `<div class="dashboard-customize-footnote__actions">${actions}</div>` : ''}
+      ${actions ? html`<div class="dashboard-customize-footnote__actions">${actions}</div>` : nothing}
     </section>`;
 }
 
@@ -63,13 +67,13 @@ export function renderCustomizeFootnote({ followsDefault = true, canPublish = fa
  * dasselbe native `<details>` wie die Erklaerungen der Einstellungen
  * (hintFoldHtml, R22 D13). Ohne Vorgabe gibt es nichts aufzuklappen. */
 function renderCustomizeScopeHint(followsDefault: boolean, { phoneCustomize = false } = {}) {
-  if (phoneCustomize) return `<p>${t('dashboard.customizePhoneScopeHint')}</p>`;
-  const more = followsDefault ? `
+  if (phoneCustomize) return html`<p>${t('dashboard.customizePhoneScopeHint')}</p>`;
+  const more = followsDefault ? html`
       <details class="dashboard-customize-scope__more">
-        <summary class="dashboard-customize-scope__summary">${esc(t('settings.hintMore'))}<i data-lucide="chevron-down" class="dashboard-customize-scope__icon" aria-hidden="true"></i></summary>
+        <summary class="dashboard-customize-scope__summary">${t('settings.hintMore')}<i data-lucide="chevron-down" class="dashboard-customize-scope__icon" aria-hidden="true"></i></summary>
         <p class="dashboard-customize-scope__state">${t('dashboard.customizeFollowsDefault')}</p>
-      </details>` : '';
-  return `<p class="dashboard-customize-scope__lead">${t('dashboard.customizeScopeHint')}</p>${more}`;
+      </details>` : nothing;
+  return html`<p class="dashboard-customize-scope__lead">${t('dashboard.customizeScopeHint')}</p>${more}`;
 }
 
 /* DER KOPF DER UEBERSICHT: Datumszeile mit Werkzeugen, darunter der Large
@@ -109,14 +113,14 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
   // Eigenes und folgt ihr deshalb immer.
   const onDisplay = user?.access_scope === 'display';
 
-  return `
+  return html`
     <section class="dashboard-overview">
       <div class="dashboard-overview__header${editing ? ' dashboard-overview__header--editing' : ''}">
         <span class="dashboard-overview__date">${dateLabel}</span>
         <h2 class="dashboard-overview__title dashboard-overview__title--${greetingPeriod()}">${greeting(user!.display_name)}</h2>
-        ${mastheadWeatherHtml(weather, { card: weatherCard })}
+        ${mastheadWeather(weather, { card: weatherCard })}
         <div class="dashboard-overview__tools">
-          ${editing ? `
+          ${editing ? html`
           <!-- Die Beruhigung stand nur im Toast NACH dem Speichern, die
                Unsicherheit sitzt aber DAVOR: während man eine Kachel wegzieht
                und nicht weiß, ob man sie gerade den Kindern wegnimmt (Critique
@@ -131,12 +135,12 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
                stehen mobil mit dem Reichweiten-Satz als Fussnote unter dem
                Raster (renderCustomizeFootnote) - hier bleiben sie fuer die
                breite Buehne. -->
-          <div class="dashboard-customize-toolbar" role="toolbar" aria-label="${t('dashboard.customizeTitle')}">
-            ${phoneCustomize ? '' : renderCustomizeScopeActions({ followsDefault, canPublish, id: true })}
-            <span class="dashboard-customize-toolbar__title" aria-hidden="true">${esc(t(phoneCustomize ? 'dashboard.customizePhoneTitle' : 'dashboard.customizeTitle'))}</span>
+          <div class="dashboard-customize-toolbar" role="toolbar" aria-label=${t('dashboard.customizeTitle')}>
+            ${phoneCustomize ? nothing : renderCustomizeScopeActions({ followsDefault, canPublish, id: true })}
+            <span class="dashboard-customize-toolbar__title" aria-hidden="true">${t(phoneCustomize ? 'dashboard.customizePhoneTitle' : 'dashboard.customizeTitle')}</span>
             <button class="btn btn--secondary" id="dashboard-customize-cancel">${t('common.cancel')}</button>
-            <button class="btn btn--primary" id="dashboard-customize-save">${esc(t('dashboard.customizeDone'))}</button>
-          </div>` : ''}
+            <button class="btn btn--primary" id="dashboard-customize-save">${t('dashboard.customizeDone')}</button>
+          </div>` : nothing}
           <!-- DER EINSTIEG SITZT DA, WO DER AUSSTIEG SITZT (#915). Der Wandmodus
                liess sich nur unter Einstellungen -> Persoenlich -> Darstellung
                einschalten, verlassen aber hier auf der Uebersicht - man ging
@@ -159,26 +163,26 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
                Wort, das „fertig" verspricht. Die Leiste hat jetzt genau zwei
                Wege hinaus: Speichern, und Abbrechen mit Rueckfrage, sobald
                etwas zu verlieren ist. -->
-          ${editing ? '' : `
+          ${editing ? nothing : html`
           <!-- DIE SUCHE MIT EINEM TIPP VON DER UEBERSICHT (Re-Critique
                2026-09-27, A1 P2-6). Mobil lag die globale Suche nur im
                Mehr-Blatt, zwei Tipps tief. Die Kapsel hat keinen Platz fuer
                ein sechstes Ziel (gemessen: 52px je Slot, "Übersicht" und
                "Aufgaben" brechen), also steht sie hier, wo man ankommt - ein
                Icon-Knopf wie die zwei daneben. -->
-          ${onDisplay ? '' : `<button class="btn btn--secondary btn--icon dashboard-icon-btn" id="dashboard-search"
-                  aria-label="${t('nav.search')}"
-                  title="${t('nav.search')}" aria-haspopup="dialog">
+          ${onDisplay ? nothing : html`<button class="btn btn--secondary btn--icon dashboard-icon-btn" id="dashboard-search"
+                  aria-label=${t('nav.search')}
+                  title=${t('nav.search')} aria-haspopup="dialog">
             <i data-lucide="search" aria-hidden="true"></i>
           </button>`}
           <button class="btn btn--secondary btn--icon dashboard-icon-btn" id="dashboard-wall-enter"
-                  aria-label="${t('dashboard.wallEnter')}"
-                  title="${t('dashboard.wallEnter')}">
+                  aria-label=${t('dashboard.wallEnter')}
+                  title=${t('dashboard.wallEnter')}>
             <i data-lucide="maximize-2" aria-hidden="true"></i>
           </button>
-          ${onDisplay ? '' : `<button class="btn btn--secondary btn--icon dashboard-icon-btn" id="dashboard-customize-btn"
-                  aria-label="${t('dashboard.customize')}"
-                  title="${t('dashboard.customize')}">
+          ${onDisplay ? nothing : html`<button class="btn btn--secondary btn--icon dashboard-icon-btn" id="dashboard-customize-btn"
+                  aria-label=${t('dashboard.customize')}
+                  title=${t('dashboard.customize')}>
             <i data-lucide="settings-2" aria-hidden="true"></i>
           </button>`}
           ${/* MOBIL IST DAS EIN MENUE (R19, Entscheidung Ulas 2026-10-16): der
@@ -186,8 +190,8 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
                Gruss waren zwei zu viel fuer eine Handlung, die man auf dem
                Telefon fast nie braucht. Unter 768px steht dieses Menue statt
                der beiden Knoepfe davor (dashboard.css), seine Eintraege klicken
-               sie - ein Handler je Handlung, je Breite ein Weg. */ ''}
-          ${onDisplay ? '' : popoverMenuHtml({
+               sie - ein Handler je Handlung, je Breite ein Weg. */ nothing}
+          ${onDisplay ? nothing : foreign(popoverMenuHtml({
             id: 'dashboard-tools-menu',
             label: t('dashboard.customize'),
             icon: 'settings-2',
@@ -196,8 +200,8 @@ export function renderDashboardOverview(user: DashboardUser | null, editing = fa
               { action: 'dashboard-customize', icon: 'layout-grid', label: t('dashboard.customizeTitle') },
               { action: 'dashboard-wall', icon: 'maximize-2', label: t('dashboard.wallEnter') },
             ],
-          })}
-          ${offerNew && onDesktopStage() ? renderNewPill() : ''}`}
+          }))}
+          ${offerNew && onDesktopStage() ? renderNewPill() : nothing}`}
         </div>
       </div>
     </section>

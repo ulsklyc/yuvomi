@@ -55,14 +55,14 @@ test('gerendert: Chip mit escaptem Begriff, kein Begriff im Satz, ein Knopf', ()
 const MODULES = ['tasks', 'pantry', 'recipes', 'documents', 'inventory', 'contacts', 'notes', 'birthdays', 'calendar'];
 test('jede Seite mit Suche nimmt den Baustein, kein eigener Dialekt', () => {
   for (const name of MODULES) {
-    const page = name === 'calendar' ? pageSource('calendar') : read(`../public/pages/${name}.js`);
+    const page = pageSource(name);
     assert.match(page, /\b(?:searchEmptyHTML|searchEmptyEl|searchEmptyOptions|mountSearchEmpty)\(/, `${name}: baut die leere Suche nicht ueber den Baustein`);
     assert.doesNotMatch(page, /t\('[a-z]+\.(?:noResultsDescription|searchNoResults|emptySearchTitle|emptySearchDescription|resetSearch|noResultsCreatorDescription)'/,
       `${name}: eigener Text fuer die leere Suche`);
     assert.doesNotMatch(page, /variant: 'no-results',\s*(?:icon: '[^']+',\s*)?title: t\('(?:tasks|pantry|recipes|inventory|notes|search)\.no?Results?/,
       `${name}: eigener Titel fuer die leere Suche`);
   }
-  const tasks = read('../public/pages/tasks.js');
+  const tasks = pageSource('tasks');
   assert.equal((tasks.match(/searchEmptyHTML\(/g) || []).length, 2, 'Aufgaben: Liste UND Brett');
   assert.doesNotMatch(tasks, /kanban-reset-search/, 'das Brett hat keinen eigenen Knopf mehr');
   // R23 (Critique G1): der Kalender baute einen eigenen Satz plus "Neuer Termin"

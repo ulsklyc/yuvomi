@@ -46,6 +46,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { register } from 'node:module';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -431,7 +432,7 @@ test('Flaeche: Titel unter dem Gesicht, Haken darunter, die Zahl ist die der off
       { user_id: 3, ...entry([], ['Tisch decken']) },
     ],
   });
-  const html = dash.renderWallWho(data, NO_ROWS);
+  const html = markupOf(dash.renderWallWho(data, NO_ROWS));
   assert.match(html, /wall-who__list--tasks/);
   assert.ok(!html.includes('Anna'), 'wer nichts hat und in keinem Programm steht, ist nicht dran');
   const [ben, cleo] = members(html);
@@ -440,7 +441,7 @@ test('Flaeche: Titel unter dem Gesicht, Haken darunter, die Zahl ist die der off
   assert.ok(ben.indexOf('Zimmer') < ben.indexOf('Bett machen'), 'offene zuerst');
   assert.match(ben, /wall-who__task--done[\s\S]*tasks\.statusDone[\s\S]*Bett machen/, 'der Haken traegt Klasse und Wort');
   assert.match(ben, /wall-who__count">\s*<span aria-hidden="true">2</, 'die Zahl ist, was offen ist');
-  assert.match(ben, /dashboard\.familyDayTally\{&quot;open&quot;:2,&quot;done&quot;:1\}/);
+  assert.match(ben, /dashboard\.familyDayTally\{"open":2,"done":1\}/);
   assert.match(cleo, /wall-who__count--done/, 'alles erledigt: Haken statt Zahl');
   assert.match(cleo, /wall-who__task--done[\s\S]*Tisch decken/, 'und die Spalte zeigt, was geschafft wurde');
 }));
@@ -456,7 +457,7 @@ test('Flaeche: die Zahl zaehlt offene Aufgaben und was das Programm sonst fuehrt
     { kind: 'task', title: 'a', who: { id: 2 } },              // dieselbe Aufgabe wie in wallTasks
     { kind: 'task', title: 'Geheim', who: { id: 3 } },         // Cleos Aufgabe ist "nur Zugewiesene"
   ] };
-  const html = dash.renderWallWho(data, /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ (model)));
+  const html = markupOf(dash.renderWallWho(data, /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ (model))));
   const count = (block) => (/wall-who__count">\s*<span aria-hidden="true">(\d+)</.exec(block) ?? [])[1] ?? null;
   const by = Object.fromEntries(members(html).map((block) => [/wall-who__name">([^<]*)/.exec(block)[1], block]));
   assert.equal(count(by.Ben), '4', 'drei offene Aufgaben und das Kochen - die Programmzeile der Aufgabe zaehlt nicht doppelt');
@@ -472,15 +473,15 @@ test('Flaeche: die Zahl zaehlt offene Aufgaben und was das Programm sonst fuehrt
   assert.deepEqual(titles(by.Ben), ['Lasagne', 'a', 'b', 'c'], 'das Kochen vor den Aufgaben, die Aufgabe nicht doppelt');
   for (const [name, block] of Object.entries(by)) {
     const shown = titles(block).length;
-    const more = Number((/count&quot;:(\d+)\}<\/li>/.exec(block) ?? [])[1] ?? 0);
+    const more = Number((/count":(\d+)\}<\/li>/.exec(block) ?? [])[1] ?? 0);
     assert.equal(String(shown + more || ''), count(block) ?? '', `${name}: was an Titeln steht plus "+N weitere" ist die Zahl`);
   }
-  assert.match(by.Ben, /dashboard\.familyDayTally\{&quot;open&quot;:3,&quot;done&quot;:0\}/, 'die Bilanz fuer Screenreader bleibt eine Aufgabenbilanz');
+  assert.match(by.Ben, /dashboard\.familyDayTally\{"open":3,"done":0\}/, 'die Bilanz fuer Screenreader bleibt eine Aufgabenbilanz');
 }));
 
 test('Flaeche: ohne Titel bleibt die Reihe der Gesichter', onWall(() => {
   const data = /** @type {WallData} */ ({ users: [U(1, 'Anna'), U(2, 'Ben')], wallTasks: [] });
-  const html = dash.renderWallWho(data, /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ ({ allRows: [{ kind: 'event', title: 'Elternabend', who: { id: 1 } }] })), dash.WALL_WHO_LADDER.at(-1));
+  const html = markupOf(dash.renderWallWho(data, /** @type {WallModel} */ (/** @type {Partial<WallModel>} */ ({ allRows: [{ kind: 'event', title: 'Elternabend', who: { id: 1 } }] })), dash.WALL_WHO_LADDER.at(-1)));
   assert.match(html, /Anna/);
   assert.ok(!html.includes('wall-who__list--tasks'), 'die unterste Stufe der Leiter zeigt nur Gesichter');
   assert.ok(!html.includes('Elternabend'));
@@ -494,10 +495,10 @@ test('Flaeche: was nicht passt, ist eine Zahl - offene als „weitere", Haken al
       { user_id: 2, ...entry([], ['x', 'y', 'z']) },
     ],
   });
-  const html = dash.renderWallWho(data, NO_ROWS, { rows: 2, doneRows: 0 });
+  const html = markupOf(dash.renderWallWho(data, NO_ROWS, { rows: 2, doneRows: 0 }));
   const [anna, ben] = members(html);
-  assert.match(anna, /wall-who__task--more">dashboard\.shoppingMore\{&quot;count&quot;:3\}/);
-  assert.match(ben, /wall-who__task--more">dashboard\.wallWhoDoneMore\{&quot;count&quot;:2\}/);
+  assert.match(anna, /wall-who__task--more">dashboard\.shoppingMore\{"count":3\}/);
+  assert.match(ben, /wall-who__task--more">dashboard\.wallWhoDoneMore\{"count":2\}/);
 }));
 
 // Eine Attrappe der Wand: `base` Pixel Sockel, 40px je Zeile unter den
@@ -508,8 +509,10 @@ function fakeWall(initialHtml, base, { columns = '600px 400px', aside = '400px',
   const state = { html: initialHtml, base, placed: 0 };
   const stage = { __columns: columns };
   const asideEl = { __columns: aside };
+  // Die neue Liste zeichnet fitWallWho hinter die alte (draw(section, ..., 'afterend')).
   const section = () => ({
-    insertAdjacentHTML(_pos, next) { state.html = next; state.placed += 1; },
+    ownerDocument: litDocument,
+    after(/** @type {unknown[]} */ ...nodes) { state.html = nodesMarkup(nodes); state.placed += 1; },
     remove() {},
   });
   const wall = {
@@ -536,7 +539,7 @@ test('Flaeche: fitWallWho steigt hinab, bis die Wand passt - Haken zuerst', onWa
     ],
   });
   // Eine Attrappe der Wand: 600px Sockel, 40px je Zeile unter den Gesichtern.
-  const makeWall = (base, opts) => fakeWall(dash.renderWallWho(data, NO_ROWS), base, opts);
+  const makeWall = (base, opts) => fakeWall(markupOf(dash.renderWallWho(data, NO_ROWS)), base, opts);
   const count = countTasks;
 
   const roomy = makeWall(300);
@@ -596,7 +599,7 @@ test('Flaeche: reicht das Tablett nicht, gibt das Programm Zeilen ab - zwei blei
     end_datetime: `${day}T${String(8 + i).padStart(2, '0')}:30`,
   }));
   const data = { upcomingEvents: events, urgentTasks: [], users: [] };
-  const full = dash.renderWallSurface(data, null, { now });
+  const full = markupOf(dash.renderWallSurface(data, null, { now }));
   const program = (/<section class="wall__program"[\s\S]*?<\/section>/.exec(full) || [])[0];
   assert.ok(program, 'Reichweite: die Flaeche traegt das Programm');
   const rowsIn = (html) => (html.match(/class="wall-row wall-row--(?!shopping|state)/g) ?? []).length;
@@ -606,7 +609,8 @@ test('Flaeche: reicht das Tablett nicht, gibt das Programm Zeilen ab - zwei blei
     const state = { html: program };
     const section = () => ({
       querySelectorAll: () => Array.from({ length: rowsIn(state.html) }),
-      insertAdjacentHTML(_pos, html) { state.html = html; },
+      ownerDocument: litDocument,
+      after(/** @type {unknown[]} */ ...nodes) { state.html = nodesMarkup(nodes); },
       remove() {},
       get nextElementSibling() { return section(); },
     });
@@ -617,7 +621,7 @@ test('Flaeche: reicht das Tablett nicht, gibt das Programm Zeilen ab - zwei blei
   const tight = run(600);
   assert.equal(tight.shed, 2, 'vier Zeilen -> zwei, dann passt es');
   assert.equal(rowsIn(tight.state.html), 2);
-  assert.match(tight.state.html, /dashboard\.todayMore\{&quot;count&quot;:6\}/, '„+N weitere" zaehlt die abgegebenen mit');
+  assert.match(tight.state.html, /dashboard\.todayMore\{"count":6\}/, '„+N weitere" zaehlt die abgegebenen mit');
   const roomy = run(300);
   assert.equal(roomy.shed, 0, 'passt es, gibt das Programm nichts ab');
   const hopeless = run(900);
@@ -669,9 +673,12 @@ test('Verdrahtung: der Aufbau der Wand passt sie ein', onWall(() => {
   // Die Schale, in die `rebuildWall` baut: sie gibt die Wand zurueck, sobald
   // die Flaeche darin steht, und deren Hoehe haengt an den Zeilen.
   let wall = null;
+  // `rebuildWall` zeichnet die Flaeche als EIN Fragment (draw(shell, template)).
   const shell = {
-    replaceChildren() { wall = null; },
-    insertAdjacentHTML(_pos, html) {
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...nodes) {
+      wall = null;
+      const html = nodesMarkup(nodes);
       const who = (/<section class="wall__who"[\s\S]*?<\/section>/.exec(html) || [])[0];
       assert.ok(who, 'Reichweite: die gebaute Flaeche traegt den Abschnitt');
       wall = fakeWall(who, 600);
@@ -693,7 +700,7 @@ test('Verdrahtung: ein Resize schrumpft die Wand UND laesst sie wieder wachsen',
   const win = fakeWindow();
   global.window = win;
   const fit = dash.createWallFit(/** @type {Parameters<typeof dash.createWallFit>[0]} */ (/** @type {unknown} */ (win)), controller.signal);
-  const wall = fakeWall(dash.renderWallWho(FIT_DATA, NO_ROWS), 300);
+  const wall = fakeWall(markupOf(dash.renderWallWho(FIT_DATA, NO_ROWS)), 300);
 
   assert.equal(fit.show(wall.root, FIT_DATA), 0, 'Vorbedingung: mit Platz steht alles da');
   const full = countTasks(wall.html(), '[ "]');
@@ -715,7 +722,7 @@ test('Verdrahtung: nach dem Verlassen der Seite haengt kein Hoerer mehr am Fenst
   const win = fakeWindow();
   global.window = win;
   const fit = dash.createWallFit(/** @type {Parameters<typeof dash.createWallFit>[0]} */ (/** @type {unknown} */ (win)), controller.signal);
-  const wall = fakeWall(dash.renderWallWho(FIT_DATA, NO_ROWS), 300);
+  const wall = fakeWall(markupOf(dash.renderWallWho(FIT_DATA, NO_ROWS)), 300);
   fit.show(wall.root, FIT_DATA);
   assert.equal(win.count('resize'), 1, 'Vorbedingung: ein Hoerer');
 
@@ -880,10 +887,10 @@ test('Geteilte Flaeche: die gebaute Wand zeigt nichts davon, und wer nur daruebe
     tzClient.setDisplayTimeZone('Europe/Berlin');
     try {
       const now = new Date();
-      const before = dash.renderWallSurface(personal, null, { now });
+      const before = markupOf(dash.renderWallSurface(personal, null, { now }));
       assert.ok(before.includes('Geheime Aufgabe') && before.includes('Geheimer Termin'),
         'Reichweite: aus der persoenlichen Antwort gebaut, stuende beides an der Wand');
-      const html = dash.renderWallSurface(wall, null, { now });
+      const html = markupOf(dash.renderWallSurface(wall, null, { now }));
       assert.match(html, /Tisch decken/, 'Reichweite: die Wand ist gebaut und zeigt, was alle sehen duerfen');
       assert.ok(!html.includes('Geheime Aufgabe'), 'die eingeschraenkte Aufgabe steht an keiner Stelle der Wand');
       assert.ok(!html.includes('Geheimer Termin'), 'der eingeschraenkte Termin auch nicht');
@@ -977,7 +984,7 @@ function seedPersonal() {
 const PERSONAL_WORDS = ['Eisen', 'Fruehdienst', 'Steuer abgeben', 'Kinoabend'];
 /** Der Programmteil der gebauten Wand und die Gesichter - ohne Uhr und Fuss. */
 function wallParts(body) {
-  const html = dash.renderWallSurface(body, null, { now: new Date() });
+  const html = markupOf(dash.renderWallSurface(body, null, { now: new Date() }));
   const cut = (name) => (new RegExp(`<section class="wall__${name}"[\\s\\S]*?</section>`).exec(html) || [''])[0];
   return { html, program: cut('program'), who: cut('who') };
 }

@@ -5,6 +5,7 @@ import type { WeatherData } from '../weather.ts';
 import type { WallFit } from '../wall/program.ts';
 import type { mountFirstSteps } from '/utils/first-steps.js';
 import type { gridHoleSuggestion } from '../tile-grid.ts';
+import type { Markup } from '../markup.ts';
 
 /** Ends the build of the overview early: a phase returns it where render() used to return. */
 export const STOP = Symbol('stop');
@@ -151,10 +152,10 @@ export interface OverviewSession {
 
   // The drawn state (draw.ts, customize.ts).
   drawnTiles: WidgetConfig[];
-  drawnBodies: Map<string, string>;
-  drawnCockpit: string;
+  drawnBodies: Map<string, Markup>;
+  drawnCockpit: Markup;
   drawnVisibility: string;
-  dashboardShellHtml: (cfg: WidgetConfig[], options?: { phoneCustomize?: boolean; followsPhoneDefault?: boolean }) => string;
+  dashboardShellHtml: (cfg: WidgetConfig[], options?: { phoneCustomize?: boolean; followsPhoneDefault?: boolean }) => Markup;
   rebuildDashboard: (cfg: WidgetConfig[]) => void;
   refreshDashboardData: (options?: { onlyIfChanged?: boolean }) => Promise<void>;
   closeLeavingRows: (cfg: WidgetConfig[]) => Promise<void>;

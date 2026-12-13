@@ -1,0 +1,1328 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/notes 200
+# GET /api/v1/notes/categories 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--fold-head app-page--full notes-page" data-composition="full">
+    <div class="notes-toolbar page-toolbar page-toolbar--fold-search page-toolbar--title-tools">
+      <h1 class="page-toolbar__title">
+        Notizen
+      </h1>
+      <label class="notes-toolbar__search page-search page-toolbar__center" for="notes-search">
+        <span class="page-search__label sr-only">
+          Notizen durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="notes-search" placeholder="Notizen durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+      </div>
+    </div>
+    <div class="notes-scroll page-scrollport" data-scroll-port="notes">
+      <div class="notes-filters page-chip-row u-scroll-fade" id="notes-filters">
+        <div aria-label="Erstellt von" class="notes-filter-group" data-person-chips="creator" role="group">
+          <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-filter="creator" data-value type="button">
+            <span>
+              Alle
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="creator" data-value="Admin" type="button">
+            <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #DB2777; color: var(--color-text-on-accent);">
+              A
+            </span>
+            <span>
+              Admin
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="creator" data-value="child" type="button">
+            <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #D97706; color: var(--color-ink-on-bright);">
+              CH
+            </span>
+            <span>
+              child
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="creator" data-value="member" type="button">
+            <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #059669; color: var(--color-ink-on-bright);">
+              ME
+            </span>
+            <span>
+              member
+            </span>
+          </button>
+        </div>
+        <div aria-label="Nach Kategorien filtern" class="notes-filter-group notes-filter-group--categories" role="group">
+          <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-clear-categories type="button">
+            Alle
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="1" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.01
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="2" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.02
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="3" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.03
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="4" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.04
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="5" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.05
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="6" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.06
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="7" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.07
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="8" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.08
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="9" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.09
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="10" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.10
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="11" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.11
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="12" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.12
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="13" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.13
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="14" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.14
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="15" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.15
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="16" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.16
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="17" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.17
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="18" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.18
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="19" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.19
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="20" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.20
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="21" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.21
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="22" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.22
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="23" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.23
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="24" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.24
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="25" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.25
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="26" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.26
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="27" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.27
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="28" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.28
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="29" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.29
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="30" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.30
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="31" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.31
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="32" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.32
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="33" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.33
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="34" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.34
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="35" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.35
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="36" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.36
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="37" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.37
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="38" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.38
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="39" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.39
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="40" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.40
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="41" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.41
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="42" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.42
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="43" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.43
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="44" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.44
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="45" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.45
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="46" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.46
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="47" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.47
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="48" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.48
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="49" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.49
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="50" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.50
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+        </div>
+      </div>
+      <div class="notes-grid" id="notes-grid">
+        <h2 class="list-group__title notes-group__title">
+          Angepinnt
+        </h2>
+        <div class="note-card note-card--pinned" data-id="14" style="--note-color: #FFEB3B;">
+          <button aria-label="goldkiwi note g öffnen" class="note-card__open" data-action="open" data-id="14" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            goldkiwi note g
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden note g
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="13" style="--note-color: #FFEB3B;">
+          <button aria-label="goldkiwi note f öffnen" class="note-card__open" data-action="open" data-id="13" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            goldkiwi note f
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden note f
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="12" style="--note-color: #FFEB3B;">
+          <button aria-label="goldkiwi note e öffnen" class="note-card__open" data-action="open" data-id="12" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            goldkiwi note e
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden note e
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="11" style="--note-color: #FFEB3B;">
+          <button aria-label="goldkiwi note d öffnen" class="note-card__open" data-action="open" data-id="11" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            goldkiwi note d
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden note d
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="10" style="--note-color: #FFEB3B;">
+          <button aria-label="goldkiwi note c öffnen" class="note-card__open" data-action="open" data-id="10" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            goldkiwi note c
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden note c
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="9" style="--note-color: #FFEB3B;">
+          <button aria-label="goldkiwi note b öffnen" class="note-card__open" data-action="open" data-id="9" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            goldkiwi note b
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden note b
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="8" style="--note-color: #FFEB3B;">
+          <button aria-label="goldkiwi note a öffnen" class="note-card__open" data-action="open" data-id="8" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            goldkiwi note a
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden note a
+            </p>
+          </div>
+          <div aria-label="Kategorien" class="note-card__categories" role="group">
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.50
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="5" style="--note-color: #FFEB3B;">
+          <button aria-label="note.child.all mxnotechild öffnen" class="note-card__open" data-action="open" data-id="5" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            note.child.all mxnotechild
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              note.child.all
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #D97706;">
+              </span>
+              <span>
+                child
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="3" style="--note-color: #FFEB3B;">
+          <button aria-label="note.member.all mxnotemember öffnen" class="note-card__open" data-action="open" data-id="3" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            note.member.all mxnotemember
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              note.member.all
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #059669;">
+              </span>
+              <span>
+                member
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="1" style="--note-color: #FFEB3B;">
+          <button aria-label="note.admin.all mxnoteadmin öffnen" class="note-card__open" data-action="open" data-id="1" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            note.admin.all mxnoteadmin
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              note.admin.all
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card note-card--pinned" data-id="17" style="--note-color: #FFEB3B;">
+          <button aria-label="golden.note.stale öffnen" class="note-card__open" data-action="open" data-id="17" type="button">
+          </button>
+          <span aria-label="Angepinnt" class="note-card__pin note-card__pin--static" role="img">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </span>
+          <h3 class="note-card__title">
+            golden.note.stale
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden stale note
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <h2 class="list-group__title notes-group__title">
+          Weitere Notizen
+        </h2>
+        <div class="note-card" data-id="15" style="--note-color: #FFEB3B;">
+          <button aria-label="goldkiwi note unpinned öffnen" class="note-card__open" data-action="open" data-id="15" type="button">
+          </button>
+          <h3 class="note-card__title">
+            goldkiwi note unpinned
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden note unpinned
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card" data-id="7" style="--note-color: #FFEB3B;">
+          <button aria-label="golden.note.tagged öffnen" class="note-card__open" data-action="open" data-id="7" type="button">
+          </button>
+          <h3 class="note-card__title">
+            golden.note.tagged
+          </h3>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden note with 49 categories
+            </p>
+          </div>
+          <div aria-label="Kategorien" class="note-card__categories" role="group">
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.01
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.02
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.03
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.04
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.05
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.06
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.07
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.08
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.09
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.10
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.11
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.12
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.13
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.14
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.15
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.16
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.17
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.18
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.19
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.20
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.21
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.22
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.23
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.24
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.25
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.26
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.27
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.28
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.29
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.30
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.31
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.32
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.33
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.34
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.35
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.36
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.37
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.38
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.39
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.40
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.41
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.42
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.43
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.44
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.45
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.46
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.47
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.48
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.49
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Neue Notiz" class="page-fab" data-dock-label="Notiz" id="fab-new-note">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

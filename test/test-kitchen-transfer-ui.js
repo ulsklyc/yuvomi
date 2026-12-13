@@ -23,6 +23,15 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
+
+/** The meal dialog body as markup (mealFormMarkup returns a template). */
+/**
+ * @param {any} page the page's `__test` surface
+ * @param {any} opts the options of openMealModal()
+ * @returns {any} markup; loose like the surface it reads
+ */
+const modalMarkup = (page, opts) => markupOf(page.mealFormMarkup(opts));
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -34,7 +43,7 @@ const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: meals } = await import('../public/pages/meals.js');
+const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: recipes } = await import('../public/pages/recipes.js');
 const { __test: shopping } = await import('../public/pages/shopping.js');
 
@@ -104,12 +113,12 @@ const mahlzeit = () => ({
   id: 11, title: 'Linsensuppe', date: '2026-09-21', meal_type: 'lunch',
   ingredients: [{ id: 1, name: 'Linsen', quantity: '200 g', on_shopping_list: 0 }],
 });
-const kachel = () => meals.renderSlot('2026-09-21', { key: 'lunch', label: 'Mittag' }, [mahlzeit()], 1, 1);
+const kachel = () => markupOf(meals.renderSlot('2026-09-21', { key: 'lunch', label: 'Mittag' }, [mahlzeit()], 1, 1));
 const dialog = () => {
   const zuvor = meals.state.lists;
   meals.state.lists = [LISTE];
   try {
-    return meals.buildModalContent({ mode: 'edit', date: '2026-09-21', mealType: 'lunch', meal: mahlzeit() });
+    return modalMarkup(meals, { mode: 'edit', date: '2026-09-21', mealType: 'lunch', meal: mahlzeit() });
   } finally {
     meals.state.lists = zuvor;
   }
@@ -370,7 +379,7 @@ function loeschenStehtLinks(fuss, id, abbrechenId) {
 test('Mahlzeit bearbeiten: Loeschen steht links im Dialogfuss, beim Anlegen nicht (R8 H10)', async () => {
   await withAccess(BEIDE, () => {
     loeschenStehtLinks(fussVon(dialog()), 'modal-delete', 'modal-cancel');
-    const neu = meals.buildModalContent({ mode: 'create', date: '2026-09-21', mealType: 'lunch', meal: null });
+    const neu = modalMarkup(meals, { mode: 'create', date: '2026-09-21', mealType: 'lunch', meal: null });
     assert.doesNotMatch(fussVon(neu), /modal-delete/, 'ohne Bestand gibt es nichts zu loeschen');
   });
 });

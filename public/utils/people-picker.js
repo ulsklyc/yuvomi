@@ -24,7 +24,7 @@
  * (`assigned_users`), die Auswahl liest `avatar_color`; beides wird angeglichen.
  *
  * @param {Array<{id: number}>} members
- * @param {Array<{id: number, display_name?: string, color?: string, avatar_color?: string}>|null|undefined} chosen
+ * @param {Array<{id: number, display_name?: string, color?: string|null, avatar_color?: string|null}>|null|undefined} chosen
  * @returns {Array<object>}
  */
 export function withChosenPeople(members, chosen) {

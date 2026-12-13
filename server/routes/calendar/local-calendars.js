@@ -93,7 +93,7 @@ router.get('/calendars', validateRequest(), (req, res) => {
   // Nur der Standardkalender geht mit der alten Apple-Verbindung zu iCloud
   // hinauf. Die Rückfrage vor dem Löschen eines anderen Kalenders nennt das,
   // weil dessen Termine dorthin fallen. Ein Ja oder Nein, keine Zugangsdaten.
-  const icloudUpload = uploadsLocalEvents();
+  const icloudUpload = uploadsLocalEvents(db.get());
   // DANEBEN ALLE WAEHLBAREN KALENDER (#2062): eigene, synchronisierte und
   // Abos unter dem Schluessel des Kalendermoduls (`local:N`, `cal:N`,
   // `sub:N`). Der Optionen-Dialog der Kalender-Kachel liest sie; dieselbe

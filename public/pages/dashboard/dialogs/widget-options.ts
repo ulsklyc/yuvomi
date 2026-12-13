@@ -1,5 +1,6 @@
 import { t, getNumberFormat } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { html, nothing } from 'lit-html';
+import type { TemplateResult } from 'lit-html';
 import { openModal, closeModal } from '/components/modal.js';
 import { normalizeShoppingListSelection, normalizeCalendarSelection } from '/utils/dashboard-widgets.js';
 import { EVENT_LIMIT_STEPS, clampEventLimit, EVENT_LIMIT_DEFAULT } from '/shared/dashboard-event-limit.js';
@@ -10,6 +11,7 @@ import { loadCalendarSources, loadNoteCategories, loadShoppingLists, loadTaskCat
 import type { CategoryChoice, WasteTypeChoice } from '../customize/options-data.ts';
 import { noteCategoryName, noteCategoryScope } from '../tiles/notes.ts';
 import { widgetLabel } from '../widgets.ts';
+import { draw, fieldDefault } from '../markup.ts';
 import type { WidgetOptions } from '../widgets.ts';
 
 /** Ein Feld aus dem `optionsSchema` eines Erweiterungs-Widgets (module.json). */
@@ -26,32 +28,44 @@ interface ExtensionWidgetOptionsMeta {
   optionsSchema?: Record<string, OptionField>;
 }
 
+/** Das Formular des Optionen-Dialogs: die Felder, darunter Abbrechen und Speichern. */
+function optionsForm(fields: TemplateResult | TemplateResult[]) {
+  return html`
+        <form id="widget-options-form" class="widget-options">
+          ${fields}
+          <div class="modal-panel__footer modal-panel__footer--plain">
+            <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
+            <button type="submit" class="btn btn--primary">${t('common.save')}</button>
+          </div>
+        </form>`;
+}
+
 /** Generic options dialog for extension widgets (optionsSchema from module.json). */
 async function openExtensionWidgetOptions(id: string, meta: ExtensionWidgetOptionsMeta, current: Record<string, unknown> = {}) {
   const schema: Record<string, OptionField> = meta.optionsSchema || {};
   const moduleId = meta.moduleId || String(id).split(':')[0];
   const fields = Object.entries(schema).map(([key, field]) => {
     const val = current[key] ?? field.default ?? '';
-    const title = esc(optionFieldLabel(moduleId, field, key));
+    const title = optionFieldLabel(moduleId, field, key);
     if (field.type === 'boolean') {
-      return `<label class="widget-options__choice">
-        <input type="checkbox" name="opt-${esc(key)}" ${val ? 'checked' : ''}>
+      return html`<label class="widget-options__choice">
+        <input type="checkbox" name="opt-${key}" ?checked=${Boolean(val)}>
         <span>${title}</span>
       </label>`;
     }
     if (field.type === 'number') {
-      return `<label class="form-group"><span class="form-label">${title}</span>
-        <input class="form-input" type="number" name="opt-${esc(key)}" value="${esc(String(val))}"></label>`;
+      return html`<label class="form-group"><span class="form-label">${title}</span>
+        <input class="form-input" type="number" name="opt-${key}" ${fieldDefault(String(val))}></label>`;
     }
     if (Array.isArray(field.enum) && field.enum.length) {
-      return `<label class="form-group"><span class="form-label">${title}</span>
-        <select class="form-input" name="opt-${esc(key)}">
-          ${field.enum.map((opt) => `<option value="${esc(opt)}" ${String(val) === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
+      return html`<label class="form-group"><span class="form-label">${title}</span>
+        <select class="form-input" name="opt-${key}">
+          ${field.enum.map((opt) => html`<option value=${opt} ?selected=${String(val) === opt}>${opt}</option>`)}
         </select></label>`;
     }
-    return `<label class="form-group"><span class="form-label">${title}</span>
-      <input class="form-input" type="text" name="opt-${esc(key)}" value="${esc(String(val ?? ''))}"></label>`;
-  }).join('');
+    return html`<label class="form-group"><span class="form-label">${title}</span>
+      <input class="form-input" type="text" name="opt-${key}" ${fieldDefault(String(val ?? ''))}></label>`;
+  });
 
   return new Promise<Record<string, unknown> | null>((resolve) => {
     let settled = false;
@@ -63,14 +77,8 @@ async function openExtensionWidgetOptions(id: string, meta: ExtensionWidgetOptio
     openModal({
       title: t('dashboard.optionsFor', { widget: widgetLabel(id) }),
       size: 'sm',
-      content: `
-        <form id="widget-options-form" class="widget-options">
-          ${fields || `<p class="widget-options__hint">${t('dashboard.optionExtensionEmpty')}</p>`}
-          <div class="modal-panel__footer modal-panel__footer--plain">
-            <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
-            <button type="submit" class="btn btn--primary">${t('common.save')}</button>
-          </div>
-        </form>`,
+      // Der Rumpf ist eine Vorlage: `mount` zeichnet ihn vor Fusszeile, Zeichen und Fokus (wie `content`).
+      mount: (body: HTMLElement) => draw(body, optionsForm(fields.length ? fields : html`<p class="widget-options__hint">${t('dashboard.optionExtensionEmpty')}</p>`)),
       onClose: () => finish(null),
       onSave(panel) {
         panel.querySelector('[data-action="cancel"]')?.addEventListener('click', () => closeModal({ force: true }));
@@ -137,92 +145,92 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
   const pickedCalendars = new Set(normalizeCalendarSelection(options.calendars));
 
   const body = id === 'calendar'
-    ? `
+    ? html`
       <fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('dashboard.optionCalendarScope')}</legend>
         <label class="widget-options__choice">
-          <input type="radio" name="cal-scope" value="all" ${options.scope === 'mine' ? '' : 'checked'}>
+          <input type="radio" name="cal-scope" value="all" ?checked=${options.scope !== 'mine'}>
           <span>${t('dashboard.optionCalendarAll')}</span>
         </label>
         <label class="widget-options__choice">
-          <input type="radio" name="cal-scope" value="mine" ${options.scope === 'mine' ? 'checked' : ''}>
+          <input type="radio" name="cal-scope" value="mine" ?checked=${options.scope === 'mine'}>
           <span>${t('calendar.assignedToMe')}</span>
         </label>
       </fieldset>
       ${/* Erst ab zwei Kalendern eine Wahl: mit einem gaebe es nichts zu
-            waehlen, und die Gruppe waere eine Zeile, die nichts aendert. */ ''}
-      ${calendarChoices.length > 1 ? `
+            waehlen, und die Gruppe waere eine Zeile, die nichts aendert. */ nothing}
+      ${calendarChoices.length > 1 ? html`
       <fieldset class="form-group widget-options__group">
-        <legend class="form-label">${esc(t('dashboard.optionCalendarCalendars'))}</legend>
-        <p class="widget-options__hint">${esc(t('dashboard.optionCalendarCalendarsHint'))}</p>
-        ${calendarChoices.map((source) => `
+        <legend class="form-label">${t('dashboard.optionCalendarCalendars')}</legend>
+        <p class="widget-options__hint">${t('dashboard.optionCalendarCalendarsHint')}</p>
+        ${calendarChoices.map((source) => html`
         <label class="widget-options__choice">
-          <input type="checkbox" name="cal-calendar" value="${esc(String(source.key))}"
-                 ${pickedCalendars.has(source.key) ? 'checked' : ''}>
-          <span>${esc(source.name)}</span>
-        </label>`).join('')}
-      </fieldset>` : ''}
+          <input type="checkbox" name="cal-calendar" ${fieldDefault(String(source.key))}
+                 ?checked=${pickedCalendars.has(source.key)}>
+          <span>${source.name}</span>
+        </label>`)}
+      </fieldset>` : nothing}
       <fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('calendar.filtersLayers')}</legend>
         <p class="widget-options__hint">${t('dashboard.optionCalendarBirthdaysHint')}</p>
         <label class="widget-options__choice">
-          <input type="checkbox" name="cal-birthdays" ${options.birthdays === 'hide' ? '' : 'checked'}>
+          <input type="checkbox" name="cal-birthdays" ?checked=${options.birthdays !== 'hide'}>
           <span>${t('calendar.toggleBirthdays')}</span>
         </label>
       </fieldset>
       <fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('dashboard.optionCalendarLimit')}</legend>
-        <p class="widget-options__hint">${esc(t('dashboard.optionCalendarLimitHint', { size: t('dashboard.widgetSizeWide'), small: t('dashboard.widgetSizeTiny') }))}</p>
-        ${EVENT_LIMIT_STEPS.map((step) => `
+        <p class="widget-options__hint">${t('dashboard.optionCalendarLimitHint', { size: t('dashboard.widgetSizeWide'), small: t('dashboard.widgetSizeTiny') })}</p>
+        ${EVENT_LIMIT_STEPS.map((step) => html`
         <label class="widget-options__choice">
-          <input type="radio" name="cal-limit" value="${step}" ${clampEventLimit(options.limit) === step ? 'checked' : ''}>
-          <span>${esc(getNumberFormat().format(step))}</span>
-        </label>`).join('')}
+          <input type="radio" name="cal-limit" ${fieldDefault(String(step))} ?checked=${clampEventLimit(options.limit) === step}>
+          <span>${getNumberFormat().format(step)}</span>
+        </label>`)}
       </fieldset>`
     : id === 'waste'
-    ? `
+    ? html`
       <fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('dashboard.optionWasteTypes')}</legend>
         <p class="widget-options__hint">${t('dashboard.optionWasteTypesHint')}</p>
-        ${wasteTypes.length ? wasteTypes.map((wt) => `
+        ${wasteTypes.length ? wasteTypes.map((wt) => html`
         <label class="widget-options__choice">
-          <input type="checkbox" name="waste-type" value="${wt.id}"
-                 ${(options.types ?? []).includes(wt.id) ? 'checked' : ''}>
-          <span>${esc(wt.name)}</span>
-        </label>`).join('') : `<p class="widget-options__hint">${t('dashboard.optionWasteTypesEmpty')}</p>`}
+          <input type="checkbox" name="waste-type" ${fieldDefault(String(wt.id))}
+                 ?checked=${(options.types ?? []).includes(wt.id)}>
+          <span>${wt.name}</span>
+        </label>`) : html`<p class="widget-options__hint">${t('dashboard.optionWasteTypesEmpty')}</p>`}
       </fieldset>`
-    : id === 'shopping' ? `
+    : id === 'shopping' ? html`
       <fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('dashboard.optionShoppingLists')}</legend>
         <p class="widget-options__hint">${t('dashboard.optionShoppingListsHint')}</p>
-        ${shoppingLists.length ? shoppingLists.map((list) => `
+        ${shoppingLists.length ? shoppingLists.map((list) => html`
         <label class="widget-options__choice">
-          <input type="checkbox" name="shopping-list" value="${esc(String(list.id))}"
-                 ${pickedLists.has(Number(list.id)) ? 'checked' : ''}>
-          <span>${esc(list.name)}</span>
-        </label>`).join('') : `<p class="widget-options__hint">${t('dashboard.noShoppingLists')}</p>`}
+          <input type="checkbox" name="shopping-list" ${fieldDefault(String(list.id))}
+                 ?checked=${pickedLists.has(Number(list.id))}>
+          <span>${list.name}</span>
+        </label>`) : html`<p class="widget-options__hint">${t('dashboard.noShoppingLists')}</p>`}
       </fieldset>`
-    : id === 'tasks' ? `
+    : id === 'tasks' ? html`
       <fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('dashboard.optionTaskCategories')}</legend>
         <p class="widget-options__hint">${t('dashboard.optionTaskCategoriesHint')}</p>
-        ${categories.length ? categories.map((c) => `
+        ${categories.length ? categories.map((c) => html`
         <label class="widget-options__choice">
-          <input type="checkbox" name="task-category" value="${esc(c.key as string)}"
-                 ${(options.categories ?? []).includes(c.key) ? 'checked' : ''}>
-          <span>${esc(taskCategoryLabel(c))}</span>
-        </label>`).join('') : `<p class="widget-options__hint">${t('dashboard.optionTaskCategoriesEmpty')}</p>`}
+          <input type="checkbox" name="task-category" ${fieldDefault(c.key as string)}
+                 ?checked=${(options.categories ?? []).includes(c.key)}>
+          <span>${taskCategoryLabel(c)}</span>
+        </label>`) : html`<p class="widget-options__hint">${t('dashboard.optionTaskCategoriesEmpty')}</p>`}
       </fieldset>`
-    : `
+    : html`
       <fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('noteCategories.categories')}</legend>
         <p class="widget-options__hint">${t('noteCategories.widgetHint')}</p>
-        ${categories.length ? categories.map((category) => `
+        ${categories.length ? categories.map((category) => html`
         <label class="widget-options__choice">
-          <input type="checkbox" name="note-category" value="${category.id}"
-                 ${(options.categories ?? []).map(Number).includes(Number(category.id)) ? 'checked' : ''}>
-          <span><i data-lucide="${category.scope === 'personal' ? 'user' : 'home'}" aria-hidden="true"></i>${esc(noteCategoryName(category))}<span class="sr-only"> (${esc(noteCategoryScope(category))})</span></span>
-        </label>`).join('') : `<p class="widget-options__hint">${t('noteCategories.empty')}</p>`}
+          <input type="checkbox" name="note-category" ${fieldDefault(String(category.id))}
+                 ?checked=${(options.categories ?? []).map(Number).includes(Number(category.id))}>
+          <span><i data-lucide=${category.scope === 'personal' ? 'user' : 'home'} aria-hidden="true"></i>${noteCategoryName(category)}<span class="sr-only"> (${noteCategoryScope(category)})</span></span>
+        </label>`) : html`<p class="widget-options__hint">${t('noteCategories.empty')}</p>`}
       </fieldset>`;
 
   return new Promise<WidgetOptions | null>((resolve) => {
@@ -235,14 +243,7 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
     openModal({
       title: t('dashboard.optionsFor', { widget: widgetLabel(id) }),
       size: 'sm',
-      content: `
-        <form id="widget-options-form" class="widget-options">
-          ${body}
-          <div class="modal-panel__footer modal-panel__footer--plain">
-            <button type="button" class="btn btn--secondary" data-action="cancel">${t('common.cancel')}</button>
-            <button type="submit" class="btn btn--primary">${t('common.save')}</button>
-          </div>
-        </form>`,
+      mount: (panelBody: HTMLElement) => draw(panelBody, optionsForm(body)),
       onClose: () => finish(null),
       onSave(panel) {
         panel.querySelector('[data-action="cancel"]').addEventListener('click', () => closeModal({ force: true }));

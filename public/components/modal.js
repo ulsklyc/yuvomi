@@ -2525,6 +2525,9 @@ function wireConfirmation(panel, finish, onConfirm) {
  * Angabe steht dort weiterhin „Abbrechen".
  * Optionales `onConfirm` wird vor dem Schliessen abgewartet. Bei einem Fehler
  * bleibt der Dialog fuer einen erneuten Versuch offen und zeigt die Meldung.
+ * @param {string} message
+ * @param {{ confirmLabel?: string, cancelLabel?: string, danger?: boolean, detail?: string | null, onConfirm?: () => unknown }} [options]
+ * @returns {Promise<boolean>}
  */
 export function confirmModal(message, { confirmLabel, cancelLabel, danger = false, detail = null, onConfirm } = {}) {
   return new Promise((resolve) => {

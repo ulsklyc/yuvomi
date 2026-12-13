@@ -622,7 +622,7 @@ test('the default calendar reports the iCloud upload exactly while the legacy Ap
     assert.equal(uploads.length, 0);
 
     // With it: the default calendar reports the upload, every other calendar does not.
-    appleCalendar.saveCredentials('https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
+    appleCalendar.saveCredentials(db, 'https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
     for (const row of await signal()) assert.equal(row.uploads_to_icloud, row.is_default, `${row.name} with the connection`);
     assert.equal((await signal()).filter(row => row.uploads_to_icloud).length, 1);
 
@@ -637,7 +637,7 @@ test('the default calendar reports the iCloud upload exactly while the legacy Ap
     assert.equal(uploads.length, 1);
 
     // Disconnected again: the signal follows.
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
     for (const row of await signal()) assert.equal(row.uploads_to_icloud, false, `${row.name} after disconnecting`);
   } finally {
     db.prepare("DELETE FROM sync_config WHERE key LIKE 'apple_%'").run();
@@ -684,7 +684,7 @@ async function withAppleConnection(run) {
     // Rows of earlier tests would upload as well; only the events of this test are meant.
     db.prepare("DELETE FROM calendar_events WHERE external_source IN ('local', 'apple')").run();
     db.prepare("DELETE FROM calendar_pending_deletions WHERE source = 'apple'").run();
-    appleCalendar.saveCredentials('https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
+    appleCalendar.saveCredentials(db, 'https://caldav.icloud.test/', 'placeholder-user', 'placeholder-pass');
     await run({
       CAL_URL, server, uploads, removals,
       fileOf: (id) => `${eventUidFor(db, id)}.ics`,
@@ -706,7 +706,7 @@ async function withAppleConnection(run) {
       ).get(id).n,
     });
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
     db.prepare("DELETE FROM sync_config WHERE key LIKE 'apple_%'").run();
     for (const [key, value] of Object.entries(previousEnv)) if (value !== undefined) process.env[key] = value;
   }

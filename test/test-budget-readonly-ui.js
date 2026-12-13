@@ -38,8 +38,10 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -53,8 +55,18 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { pathAccess } = await import('../public/utils/module-access.js');
 const { __test: budget } = await import('../public/pages/budget.js');
 const { __test: plans } = await import('../public/pages/budget-plans.js');
-const { __test: abos } = await import('../public/pages/subscriptions.js');
-const { __test: split } = await import('../public/pages/split-expenses.js');
+// The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: abosPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
+// The renderers of the subscriptions page return lit-html templates since PR 2 (Phase 4, 2c): the
+// cases read what they draw.
+const rendered = (/** @type {(...args: any[]) => unknown} */ fn) => (/** @type {any[]} */ ...args) => markupOf(fn(...args));
+const abos = {
+  ...abosPage,
+  renderCard: rendered(abosPage.renderCard), renderEmpty: rendered(abosPage.renderEmpty),
+  renderSummary: rendered(abosPage.renderSummary), renderOverBudgetNote: rendered(abosPage.renderOverBudgetNote),
+  toolsMenuHtml: rendered(abosPage.toolsMenuHtml),
+};
+const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 /** Rechte setzen, messen, aufraeumen (synchron, wie withAccess in P1/P2). */
 function withAccess(modules, fn) {
@@ -65,8 +77,8 @@ function withAccess(modules, fn) {
 const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const BUDGET_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
 const PLANS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget-plans.js', import.meta.url), 'utf8'));
-const ABOS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/subscriptions.js', import.meta.url), 'utf8'));
-const SPLIT_CODE = ohneKommentare(readFileSync(new URL('../public/pages/split-expenses.js', import.meta.url), 'utf8'));
+const ABOS_CODE = ohneKommentare(pageSource('subscriptions'));
+const SPLIT_CODE = ohneKommentare(pageSource('split-expenses'));
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
 
 /** Eine Funktion aus dem kommentarfreien Quelltext (bis zur ersten `}` am Zeilenanfang). */
@@ -137,7 +149,7 @@ function buchungsTab(entries, extra = {}) {
   });
   let html = '';
   const body = {
-    replaceChildren() { html = ''; },
+    ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); },
     insertAdjacentHTML(_pos, markup) { html += markup; },
     setAttribute() {}, querySelector: () => null,
   };
@@ -568,7 +580,7 @@ test('Abos: Kopfaktionen, Listen-Riegel und Wischgeste haengen am Recht', () => 
   assert.doesNotMatch(fn(ABOS_CODE, 'render'), /readOnly\(\)[^\n]*subscriptions-filters/, 'der Filterknopf haengt an keinem Recht');
   assert.deepEqual([...abos.READ_SAFE_ACTIONS], ['view'], 'edit, renew und delete schreiben; nur `view` liest');
   const bind = fn(ABOS_CODE, 'bindContent');
-  const riegel = bind.indexOf('if (readOnly() && !READ_SAFE_ACTIONS.has(action.dataset.action)) return;');
+  const riegel = bind.search(/if \(readOnly\(\) && !READ_SAFE_ACTIONS\.has\(action\.dataset\.action!?\)\) return;/);
   const ersteAktion = bind.indexOf("action.dataset.action === 'edit'");
   assert.ok(riegel > 0 && ersteAktion > 0 && riegel < ersteAktion, 'der Riegel steht hinter der ersten Aktion');
   // Regel 3 (utils/module-access.js): ohne Markup bleibt die VERDRAHTUNG aus.
@@ -580,10 +592,11 @@ test('Abos: Kopfaktionen, Listen-Riegel und Wischgeste haengen am Recht', () => 
 // Geteilte Ausgaben
 // -------------------------------------------------------------------------
 
-function splitHauptteil({ archiviert = false } = {}) {
+/** @param {{ archiviert?: boolean, user?: { access_scope: string } | null }} [opts] */
+function splitHauptteil({ archiviert = false, user = null } = {}) {
   const vorher = { ...split.state };
   Object.assign(split.state, {
-    groupStatus: archiviert ? 'archived' : 'active', activeGroupId: 2, user: null,
+    groupStatus: archiviert ? 'archived' : 'active', activeGroupId: 2, user,
     groups: [{ id: 2, name: 'Urlaub Ostsee', type: 'trip', description: '', member_count: 3 }],
     expenses: [{ id: 40, title: 'Ferienwohnung', amount: 600, currency: 'EUR', payer_name: 'Alex', expense_date: '2026-08-02', category: 'other' }],
     balances: { balances: [], simplified_debts: [{ from_name: 'Emma', to_name: 'Alex', amount: 200, currency: 'EUR' }] },
@@ -591,11 +604,11 @@ function splitHauptteil({ archiviert = false } = {}) {
   });
   let html = '';
   const main = {
-    removeAttribute() {}, replaceChildren() { html = ''; },
+    removeAttribute() {}, ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); },
     insertAdjacentHTML(_p, m) { html += m; }, querySelector: () => null, querySelectorAll: () => [],
   };
   try {
-    split.renderMainForTest({ querySelector: (sel) => (sel === '#split-main' ? main : null) });
+    split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-main' ? main : null) }));
   } finally { Object.assign(split.state, vorher); }
   return html;
 }
@@ -633,6 +646,11 @@ test('Archiv: mit Schreibrecht bleibt „Wiederherstellen", bei `budget: read` n
     assert.match(html, /data-expense-view="40"/, 'sie oeffnet dort die Leseansicht');
   });
   withAccess({ budget: 'read' }, () => assert.doesNotMatch(splitHauptteil({ archiviert: true }), /split-restore-group/));
+  // Ein Gast der Aufteilung stellt keine Gruppe wieder her: der Knopf steht, aber verborgen.
+  withAccess({ budget: 'write' }, () => assert.match(splitHauptteil({ archiviert: true, user: { access_scope: 'split_guest' } }),
+    /<button[^>]*(?:id="split-restore-group"[^>]* hidden\b|\bhidden[^>]*id="split-restore-group")/));
+  withAccess({ budget: 'write' }, () => assert.doesNotMatch(splitHauptteil({ archiviert: true }),
+    /<button[^>]*(?:id="split-restore-group"[^>]* hidden\b|\bhidden[^>]*id="split-restore-group")/));
 });
 
 // --- Storno einer Zahlung im Verlauf (#1309) ---
@@ -655,7 +673,7 @@ function zahlung(extra = {}) {
 function verlauf(activity, { archiviert = false } = {}) {
   const vorher = { ...split.state };
   Object.assign(split.state, { activity, groupStatus: archiviert ? 'archived' : 'active' });
-  try { return split.renderActivity(); } finally { Object.assign(split.state, vorher); }
+  try { return markupOf(split.renderActivity()); } finally { Object.assign(split.state, vorher); }
 }
 
 test('Zahlung im Verlauf: Stornieren nur mit Schreibrecht, `can_reverse` und ausserhalb des Archivs', () => {
@@ -711,7 +729,7 @@ async function stornoFahren(modus, { bestaetigt = true } = {}) {
   const fragen = [];
   const vorher = { ...split.state };
   const leer = {
-    hidden: false, removeAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {},
+    hidden: false, removeAttribute() {}, ownerDocument: litDocument, replaceChildren() {}, insertAdjacentHTML() {},
     querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
   };
   globalThis.__apiStub = {
@@ -724,13 +742,13 @@ async function stornoFahren(modus, { bestaetigt = true } = {}) {
       activeGroupId: 2, groupStatus: 'active', user: null, activity: [zahlung()],
       groups: [{ id: 2, name: 'Urlaub Ostsee', type: 'trip', description: '' }], meta: { currencies: ['EUR'], default_currency: 'EUR' },
     });
-    split.renderMainForTest({ querySelector: () => leer });
+    split.renderMainForTest(/** @type {any} */ ({ querySelector: () => leer }));
     Object.assign(split.state, { activity: [zahlung()] });
-    const html = withAccess({ budget: 'write' }, () => split.renderActivity());
+    const html = withAccess({ budget: 'write' }, () => markupOf(split.renderActivity()));
     // Nicht ueber withAccess(): der Helfer raeumt synchron auf, also am ERSTEN
     // await - der Rest des Handlers liefe dann mit geraeumten Rechten.
     setPermissions({ admin: false, modules: { budget: modus }, widgets: {}, capabilities: {} });
-    await split.onActivityClick(klickAus(html));
+    await split.onActivityClick(/** @type {any} */ (klickAus(html)));
   } finally {
     clearPermissions();
     delete globalThis.__apiStub;
@@ -754,7 +772,7 @@ test('Stornieren: renderMain haengt den Klick an den Verlauf, den es selbst zeic
   const lauscher = [];
   let html = '';
   const main = {
-    removeAttribute() {}, replaceChildren() { html = ''; }, insertAdjacentHTML(_p, m) { html += m; },
+    removeAttribute() {}, ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); }, insertAdjacentHTML(_p, m) { html += m; },
     querySelectorAll: () => [],
     querySelector: (sel) => (sel === '.split-activity' ? { addEventListener: (typ, f) => lauscher.push([typ, f]) } : null),
   };
@@ -764,7 +782,7 @@ test('Stornieren: renderMain haengt den Klick an den Verlauf, den es selbst zeic
     expenses: [], balances: { balances: [], simplified_debts: [] }, activity: [zahlung()],
   });
   try {
-    withAccess({ budget: 'write' }, () => split.renderMainForTest({ querySelector: (sel) => (sel === '#split-main' ? main : null) }));
+    withAccess({ budget: 'write' }, () => split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-main' ? main : null) })));
   } finally { Object.assign(split.state, vorher); }
   assert.match(html, /<div class="split-activity">[\s\S]*data-reverse-settlement="7"/);
   assert.deepEqual(lauscher, [['click', split.onActivityClick]]);
@@ -799,9 +817,9 @@ test('Keine Gruppe mit `budget: read`: der Titel bleibt, „Erstelle eine Gruppe
   const vorher = { ...split.state };
   const gruppen = (mode) => withAccess({ budget: mode }, () => {
     let html = '';
-    const el = { replaceChildren() { html = ''; }, insertAdjacentHTML(_p, m) { html += m; } };
+    const el = { ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); }, insertAdjacentHTML(_p, m) { html += m; } };
     Object.assign(split.state, { groups: [], groupStatus: 'active' });
-    split.renderGroupsForTest({ querySelector: (sel) => (sel === '#split-groups' ? el : null) });
+    split.renderGroupsForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-groups' ? el : null) }));
     return html;
   });
   try {
@@ -818,7 +836,7 @@ test('Geteilte Ausgaben: Kopfknopf und Gruppe-Anlegen haengen am Recht', () => {
   // CSS und addHandler bei `read` sperren; der Kopf fragt canAddSplitExpense().
   // Der Knopf der (heute nicht erreichten) eigenstaendigen Seite haengt weiter
   // am Recht.
-  assert.match(render, /\$\{readOnly\(\) \? '' : `<button class="btn btn--primary" id="split-add-expense">/);
+  assert.match(render, /\$\{readOnly\(\) \? nothing : html`<button class="btn btn--primary" id="split-add-expense">/);
   withAccess({ budget: 'write' }, () => assert.equal(split.canAddSplitExpense(), true));
   withAccess({ budget: 'read' }, () => assert.equal(split.canAddSplitExpense(), false));
   const status = split.state.groupStatus;
@@ -826,10 +844,10 @@ test('Geteilte Ausgaben: Kopfknopf und Gruppe-Anlegen haengen am Recht', () => {
     split.state.groupStatus = 'archived';
     withAccess({ budget: 'write' }, () => assert.equal(split.canAddSplitExpense(), false, 'im Archiv keine neue Ausgabe'));
   } finally { split.state.groupStatus = status; }
-  // Der Kopf der Gruppenliste steht seit #2119 in `groupsPanelHeadHtml` (der
+  // Der Kopf der Gruppenliste steht seit #2119 in `groupsPanelHead` (der
   // Test in test-split-recurring-ui.js liest sein Markup); render zeichnet ihn.
-  assert.match(render, /\$\{groupsPanelHeadHtml\(embedded\)\}/, 'render zeichnet den Kopf der Gruppenliste');
-  assert.match(fn(SPLIT_CODE, 'groupsPanelHeadHtml'), /readOnly\(\) \|\| isSplitGuest\(\) \? '' : popoverMenuHtml\(/, 'Gruppe anlegen ist hinter readOnly/isSplitGuest und popoverMenuHtml');
+  assert.match(render, /\$\{groupsPanelHead\(embedded\)\}/, 'render zeichnet den Kopf der Gruppenliste');
+  assert.match(fn(SPLIT_CODE, 'groupsPanelHead'), /readOnly\(\) \|\| isSplitGuest\(\) \? nothing : foreign\(popoverMenuHtml\(/, 'Gruppe anlegen ist hinter readOnly/isSplitGuest und popoverMenuHtml');
 });
 
 // -------------------------------------------------------------------------
@@ -988,7 +1006,7 @@ test('jeder Einstieg in einen Schreibweg fragt selbst noch einmal', () => {
   for (const [code, name, zweig] of [
     [BUDGET_CODE, 'openBudgetModal', "if (mode === 'edit' && entry) openEntryReadView(entry);"],
     [ABOS_CODE, 'openSubscriptionModal', 'if (subscription) openSubscriptionReadView(subscription);'],
-    [SPLIT_CODE, 'openExpenseModal', 'if (expense?.id) openExpenseReadView(expense);'],
+    [SPLIT_CODE, 'openExpenseModal', 'if (expense?.id) openExpenseReadView(expense as SplitExpense);'],
   ]) {
     const koerper = fn(code, name);
     const riegel = koerper.indexOf('if (readOnly()) {');
@@ -1010,19 +1028,19 @@ test('der Riegel sitzt an BEIDEN Enden: jedes Speichern im offenen Dialog fragt 
   // Abos: die Einstellungen und die fuenf Schreibwege des Dialogs fuer
   // Kategorien und Zahlungsarten.
   assert.match(ABOS_CODE,
-    /'#subscriptions-settings-form'\)\.addEventListener\('submit', async \(event\) => \{\n\s*event\.preventDefault\(\);\n\s*if \(readOnly\(\)\) return;/);
+    /'#subscriptions-settings-form'\)!?\.addEventListener\('submit', async \(event(?:: Event)?\) => \{\n\s*event\.preventDefault\(\);\n\s*if \(readOnly\(\)\) return;/);
   for (const [name, re] of [
-    ['Kategorie anlegen', /'#subscription-add-category'\)\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
-    ['Zahlungsart anlegen', /'#subscription-add-method'\)\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
+    ['Kategorie anlegen', /'#subscription-add-category'\)!?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
+    ['Zahlungsart anlegen', /'#subscription-add-method'\)!?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
     // Seit #2152 verschieben Menue, Pfeiltaste am Griff und Ziehen ueber EINEN
     // Schreibweg; der Riegel sitzt dort.
-    ['verschieben', /function persistMetaOrder\(list, ids\) \{\n(?:\s*\/\/.*\n)*\s*if \(readOnly\(\)\) return null;/],
+    ['verschieben', /function persistMetaOrder\(list(?:: HTMLElement)?, ids(?:: number\[\])?\) \{\n(?:\s*\/\/.*\n)*\s*if \(readOnly\(\)\) return null;/],
     ['umbenennen', /'\[data-act="save"\]'\)\.forEach\(\(button\) => \{\n\s*button\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
     ['loeschen', /'\[data-act="delete"\]'\)\.forEach\(\(button\) => \{\n\s*button\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
   ]) assert.match(ABOS_CODE, re, `Abo-Metadaten: ${name} fragt nicht`);
   // Geteilte Ausgaben: sechs Formulare (seit #1647 mit dem der Serie) und das
   // Loeschen einer Ausgabe und einer Serie.
-  const submits = [...SPLIT_CODE.matchAll(/addEventListener\('submit', async \(e\) => \{\n\s*e\.preventDefault\(\);\n\s*(.*)\n/g)];
+  const submits = [...SPLIT_CODE.matchAll(/addEventListener\('submit', async \(e(?:: \w+)?\) => \{\n\s*e\.preventDefault\(\);\n\s*(.*)\n/g)];
   assert.equal(submits.length, 6, `sechs Formulare erwartet, ${submits.length} gefunden`);
   for (const m of submits) assert.equal(m[1], 'if (readOnly()) return;');
   assert.match(SPLIT_CODE, /'#split-delete-expense'\)\?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/);
@@ -1218,7 +1236,7 @@ test('Buchung: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs', async (
     const editor = withAccess({ budget: 'write', documents: 'read' }, () => modalOptionen(() => budget.openBudgetModal({ mode: 'edit', entry: eintrag })));
     const lesend = withAccess({ budget: 'read', documents: 'read' }, () => detailOptionen(() => budget.openBudgetModal({ mode: 'edit', entry: eintrag })));
     keineHandlung(lesend, 'Buchung');
-    jederWert(werte, editor.content, zeilen(lesend.sections), 'Buchung');
+    jederWert(werte, mountedMarkup(editor), zeilen(lesend.sections), 'Buchung');
 
     // Die Belege gehoeren dem Dokumente-Modul: ohne dessen Leserecht keine Zeile.
     withAccess({ budget: 'read', documents: 'none' }, () => {
@@ -1267,8 +1285,9 @@ test('Abo: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs - ohne Handlu
     'subscriptions.detailNextPaymentLabel': [[/id="subscription-next-date"[^>]*value="2026-10-01"/], /^[^,\s]+, 2026-10-01 · subscriptions\./],
     'subscriptions.reminderDaysLabel': [[/id="subscription-reminder"[^>]*value="3"/], /^subscriptions\.reminderMeta\{"count":3\}$/],
     'subscriptions.endLabel': [[/id="subscription-end-date"[^>]*value="2026-12-31"/], /^subscriptions\.endsOn\{"date":"2026-12-31"\}$/],
-    'subscriptions.categoryLabel': [[/id="subscription-category" type="hidden" value="2"/], /^Streaming$/],
-    'subscriptions.paymentMethodLabel': [[/id="subscription-method" type="hidden" value="1"/], /^Kreditkarte$/],
+    // Order-free: lit sets the bound id and the directive's value after the static type.
+    'subscriptions.categoryLabel': [[/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bid="subscription-category")(?=[^>]*\bvalue="2")/], /^Streaming$/],
+    'subscriptions.paymentMethodLabel': [[/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bid="subscription-method")(?=[^>]*\bvalue="1")/], /^Kreditkarte$/],
     'subscriptions.accountUsernameLabel': [[/id="subscription-account"[^>]*value="familie@example\.org"/], /^familie@example\.org$/],
     'subscriptions.notesLabel': [[/Familienabo<\/textarea>/], /^Familienabo$/],
   };
@@ -1277,9 +1296,9 @@ test('Abo: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs - ohne Handlu
     const lesend = withAccess({ budget: 'read' }, () => detailOptionen(() => abos.openSubscriptionModal(eintrag)));
     keineHandlung(lesend, 'Abo');
     assert.equal(lesend.title, 'Streamingdienst');
-    jederWert(werte, editor.content, zeilen(lesend.sections), 'Abo');
+    jederWert(werte, mountedMarkup(editor), zeilen(lesend.sections), 'Abo');
     // Die Markenfarbe ist keine Zeile, sondern der Farbstreifen der Ansicht.
-    assert.match(editor.content, /<input type="hidden" id="subscription-color" value="#E50914">/);
+    assert.match(mountedMarkup(editor), /<input type="hidden" id="subscription-color" value="#E50914">/);
     assert.equal(lesend.accentColor, '#E50914');
 
     assert.equal(withAccess({ budget: 'read' }, () => modalOptionen(() => abos.openSubscriptionModal(eintrag))), null,
@@ -1327,19 +1346,21 @@ test('Ausgabe: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs - ohne Ha
     'splitExpenses.receiptsLabel': [[/Rechnung\.pdf/], belegLink(5, 'Rechnung.pdf')],
   };
   try {
-    const editor = withAccess({ budget: 'write', documents: 'read' }, () => modalOptionen(() => split.openExpenseModal(ausgabe)));
-    const lesend = withAccess({ budget: 'read', documents: 'read' }, () => detailOptionen(() => split.openExpenseModal(ausgabe)));
+    const editor = withAccess({ budget: 'write', documents: 'read' }, () => modalOptionen(() => split.openExpenseModal(/** @type {any} */ (ausgabe))));
+    const lesend = withAccess({ budget: 'read', documents: 'read' }, () => detailOptionen(() => split.openExpenseModal(/** @type {any} */ (ausgabe))));
     keineHandlung(lesend, 'Ausgabe');
     assert.equal(lesend.title, 'Ferienwohnung');
-    jederWert(werte, editor.content, zeilen(lesend.sections), 'Ausgabe');
+    jederWert(werte, mountedMarkup(editor), zeilen(lesend.sections), 'Ausgabe');
+    // Der Titel steht in der Leseansicht als Ueberschrift, im Editor vorbelegt.
+    assert.match(mountedMarkup(editor), /name="title"[^>]*value="Ferienwohnung"/);
 
     withAccess({ budget: 'read', documents: 'none' }, () => (
-      assert.equal(zeilen(split.expenseReadSections(ausgabe))['splitExpenses.receiptsLabel'], undefined)));
-    assert.equal(withAccess({ budget: 'read' }, () => modalOptionen(() => split.openExpenseModal(ausgabe))), null,
+      assert.equal(zeilen(split.expenseReadSections(/** @type {any} */ (ausgabe)))['splitExpenses.receiptsLabel'], undefined)));
+    assert.equal(withAccess({ budget: 'read' }, () => modalOptionen(() => split.openExpenseModal(/** @type {any} */ (ausgabe)))), null,
       'kein Editor daneben');
     // Die Uebergabe aus dem Budget ist eine NEUE Ausgabe - bei `read` fuehrt sie nirgends hin.
     assert.equal(withAccess({ budget: 'read' }, () => detailOptionen(() => split.openExpenseModal(null, { title: 'Wasser' }))), null);
-    const leer = withAccess({ budget: 'read' }, () => zeilen(split.expenseReadSections({ ...ausgabe, description: '', attachments: [], splits: [] })));
+    const leer = withAccess({ budget: 'read' }, () => zeilen(split.expenseReadSections(/** @type {any} */ ({ ...ausgabe, description: '', attachments: [], splits: [] }))));
     for (const k of ['splitExpenses.notes', 'splitExpenses.receiptsLabel', 'splitExpenses.participants']) {
       assert.equal(leer[k], undefined, `${k} ohne Wert`);
     }
@@ -1352,7 +1373,7 @@ test('Belege ohne Dokumentenrecht: keine Zeile, kein Hinweis, kein Link ins Leer
   // Leseansicht sagt dann nichts - auch kein "Vorhanden". Eine Zeile ohne ID
   // (aeltere Antwortform) wird nie zum Link auf /documents/null.
   const verdeckt = { id: 9, document_id: null, name: null, original_name: null, mime_type: null, file_size: null };
-  const { __test: inventory } = await import('../public/pages/inventory.js');
+  const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const vorher = { ...split.state };
   Object.assign(split.state, {
     activeGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
@@ -1365,14 +1386,14 @@ test('Belege ohne Dokumentenrecht: keine Zeile, kein Hinweis, kein Link ins Leer
           const label = `documents: ${documents}, attachments: ${JSON.stringify(attachments)}`;
           assert.equal(zeilen(budget.entryReadSections(buchung({ attachments })))['budget.receiptsLabel'], undefined,
             `Buchung, ${label}: keine Zeile`);
-          assert.equal(zeilen(split.expenseReadSections({ ...ausgabe, attachments }))['splitExpenses.receiptsLabel'], undefined,
+          assert.equal(zeilen(split.expenseReadSections(/** @type {any} */ ({ ...ausgabe, attachments })))['splitExpenses.receiptsLabel'], undefined,
             `Ausgabe, ${label}: keine Zeile`);
           assert.deepEqual(inventory.attachmentDetailEntries(attachments), [], `Inventar, ${label}: keine Zeile`);
         }
       });
     }
     withAccess({ budget: 'read', documents: 'read' }, () => {
-      const gemischt = zeilen(split.expenseReadSections({ ...ausgabe, attachments: [verdeckt, beleg] }))['splitExpenses.receiptsLabel'];
+      const gemischt = zeilen(split.expenseReadSections(/** @type {any} */ ({ ...ausgabe, attachments: [verdeckt, beleg] })))['splitExpenses.receiptsLabel'];
       assert.equal(gemischt.childNodes.length, 1, 'neben einem sichtbaren Beleg steht kein Zeichen');
       assert.equal(gemischt.childNodes[0].href, '/api/v1/documents/5/preview');
       assert.deepEqual(inventory.attachmentDetailEntries([verdeckt, beleg]).map((e) => e.href), ['/api/v1/documents/5/preview']);
@@ -1388,9 +1409,9 @@ test('Inventar-Formular: verknuepfte Buchungen und ihre Knoepfe nur mit Leserech
   // jedes Nachschlagen einer Buchung antwortet 404. "Keine verknuepften
   // Buchungen" waere dann falsch, und "Buchung hinzufuegen" endete im Fehler -
   // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.js).
-  const { __test: inventory } = await import('../public/pages/inventory.js');
+  const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [] };
-  const markup = (modules, mode) => withAccess(modules, () => inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).content);
+  const markup = (modules, mode) => withAccess(modules, () => markupOf(inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).view));
   for (const budget of ['read', 'write']) {
     const edit = markup({ inventory: 'write', budget }, 'edit');
     assert.match(edit, /data-linked-entries/, `budget: ${budget}: der Abschnitt steht da`);
@@ -1440,7 +1461,7 @@ test('Inventar-Formular: die Verdrahtung greift ohne Budgetrecht nicht nach den 
   // Das Markup allein reicht nicht: die Verdrahtung fragt `querySelector()`
   // und haengt an das Ergebnis einen Listener. Faellt ihr Riegel, waehrend das
   // Markup die Knoepfe weglaesst, bricht das Oeffnen im echten DOM an `null`.
-  const { __test: inventory } = await import('../public/pages/inventory.js');
+  const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [], tracked_dates: [] };
   const BUCHUNG = ['[data-action="add-booking"]', '[data-linked-entries]', '[data-action="link-booking"]'];
   const verdrahtet = (modules, mode) => {
@@ -1464,7 +1485,7 @@ test('das Paar dazu: mit Schreibrecht oeffnen dieselben drei Einstiege den Edito
     for (const [wer, oeffnen] of [
       ['Buchung', () => budget.openBudgetModal({ mode: 'edit', entry: buchung({ attachments: [] }) })],
       ['Abo', () => abos.openSubscriptionModal(abo())],
-      ['Ausgabe', () => split.openExpenseModal({ ...ausgabe, attachments: [] })],
+      ['Ausgabe', () => split.openExpenseModal(/** @type {any} */ ({ ...ausgabe, attachments: [] }))],
     ]) {
       withAccess({ budget: 'write' }, () => {
         let lesen = null;
@@ -1506,7 +1527,7 @@ test('Darlehen: der Bericht zeigt jeden Wert des Darlehens-Dialogs, den Karte un
     // R17 (E6): achtzehn Felder gehoeren ins 520er-Panel, nicht ins 400er-Blatt.
     assert.equal(editor.size, 'md', 'der Darlehen-Dialog oeffnet im 520px-Panel');
     const html = budget.loanReportDetails(loan);
-    jederWert(werte, editor.content, berichtKacheln(html), 'Darlehen');
+    jederWert(werte, mountedMarkup(editor), berichtKacheln(html), 'Darlehen');
     assert.match(html, /Sondertilgung &lt;jaehrlich&gt;/, 'die Notiz geht durch esc()');
     assert.match(html, /class="loan-report__cell--wide"><span>budget\.loanInterestModeLabel/);
     assert.match(html, /class="loan-report__cell--wide"><span>budget\.loanNotesLabel/);
@@ -1534,7 +1555,7 @@ test('Kontoauszug: der Kreditrahmen aus dem Konto-Dialog steht im Kopf - in beid
   const karte = konto({ type: 'credit', credit_limit: 2000, credit_bank: 'Hausbank', available_limit: 1500, currency: 'EUR' });
   // Der Dialog zeigt den Rahmen mit Schreibrecht roh im Feld - sonst mass die Zeile unten nichts.
   const editor = mitKonten([karte], () => withAccess({ budget: 'write' }, () => modalOptionen(() => budget.openAccountModal(karte))));
-  assert.match(editor.content, /id="am-credit-limit"[^>]*value="2000,00"/);
+  assert.match(mountedMarkup(editor), /id="am-credit-limit"[^>]*value="2000,00"/);
   const kopf = (modus, account) => mitKonten([account], () => withAccess({ budget: modus }, () => {
     const vorher = budget.state.accountFilterId;
     budget.state.accountFilterId = account.id;
@@ -1571,11 +1592,11 @@ function gruppenKopf(g, members, modus) {
   });
   let html = '';
   const main = {
-    removeAttribute() {}, replaceChildren() { html = ''; },
+    removeAttribute() {}, ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); },
     insertAdjacentHTML(_p, m) { html += m; }, querySelector: () => null, querySelectorAll: () => [],
   };
   try {
-    withAccess({ budget: modus }, () => split.renderMainForTest({ querySelector: (sel) => (sel === '#split-main' ? main : null) }));
+    withAccess({ budget: modus }, () => split.renderMainForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-main' ? main : null) })));
   } finally { Object.assign(split.state, vorher); }
   return html;
 }
@@ -1602,12 +1623,13 @@ test('Gruppenkopf bei `budget: read`: Waehrung, Standardaufteilung und Mitgliede
     meta: { currencies: ['EUR', 'USD'], group_types: ['trip', 'household'], default_currency: 'EUR' },
   });
   globalThis.__apiStub = { get: async () => ({ data: kandidaten }) };
+  /** @type {any} */
   let editor = null;
   const vorherModal = globalThis.__openModal;
   globalThis.__openModal = (opts) => { editor = opts; };
   try {
     setPermissions({ admin: false, modules: { budget: 'write' }, widgets: {}, capabilities: {} });
-    await split.openGroupModal(gruppe());
+    await split.openGroupModal(/** @type {any} */ (gruppe()));
   } finally {
     clearPermissions();
     delete globalThis.__apiStub;
@@ -1621,7 +1643,7 @@ test('Gruppenkopf bei `budget: read`: Waehrung, Standardaufteilung und Mitgliede
     'splitExpenses.members': [[/value="user:1"[^>]* checked[\s\S]*Alex/, /value="user:3"[^>]* checked[\s\S]*Emma · splitExpenses\.roleGuest/],
       /^Alex, Emma \(splitExpenses\.roleGuest\)$/],
   };
-  jederWert(werte, editor.content, gruppenZeile(gruppenKopf(gruppe(), mitglieder, 'read')), 'Gruppe');
+  jederWert(werte, mountedMarkup(editor), gruppenZeile(gruppenKopf(gruppe(), mitglieder, 'read')), 'Gruppe');
   // Mit Schreibrecht fuehrt der Stift in den Dialog - der Kopf bleibt, wie er war.
   assert.doesNotMatch(gruppenKopf(gruppe(), mitglieder, 'write'), /split-group-meta/);
 });
@@ -1719,7 +1741,7 @@ test('R24 E1: mit Schreibrecht traegt das Abo-Leseblatt Bearbeiten als Primaerkn
 
 test('R24 G4-Budget-P3-3: im Abo-Dialog ist das Logo EIN Bedienelement, die naechste Zahlung steht bei der Abrechnung', () => {
   const editor = withAccess({ budget: 'write' }, () => modalOptionen(() => abos.openSubscriptionModal(abo())));
-  const html = editor.content;
+  const html = mountedMarkup(editor);
   assert.equal(editor.initialFocus, 'edit', 'Bearbeiten holt am Finger keine Tastatur');
   assert.match(html, /<span class="media-picker">\s*<button type="button" class="subscription-logo-picker" id="subscription-logo-button"/, 'die Kachel IST die Dateiwahl');
   assert.match(html, /media-picker__badge/);
@@ -1735,11 +1757,11 @@ test('Abo: the payment reminder switch defaults on and displays a saved off choi
   for (const reminderEnabled of [undefined, true, false]) {
     const subscription = abo({ reminder_enabled: reminderEnabled });
     const editor = withAccess({ budget: 'write' }, () => modalOptionen(() => abos.openSubscriptionModal(subscription)));
-    const toggle = editor.content.match(/<input[^>]*id="subscription-reminder-enabled"[^>]*>/)?.[0];
+    const toggle = mountedMarkup(editor).match(/<input[^>]*id="subscription-reminder-enabled"[^>]*>/)?.[0];
     assert.ok(toggle, 'the dialog includes the reminder switch');
     assert.match(toggle, /role="switch"/);
     assert.equal(/\bchecked\b/.test(toggle), reminderEnabled !== false);
-    const days = editor.content.match(/<input[^>]*id="subscription-reminder"[^>]*>/)[0];
+    const days = mountedMarkup(editor).match(/<input[^>]*id="subscription-reminder"[^>]*>/)?.[0] ?? '';
     assert.equal(/\bdisabled\b/.test(days), reminderEnabled === false);
     const detail = zeilen(abos.subscriptionReadSections(subscription));
     assert.equal(detail['subscriptions.reminderDaysLabel'], reminderEnabled === false
@@ -1752,7 +1774,7 @@ test('Abo: the payment reminder switch defaults on and displays a saved off choi
     const reminderIcon = reminderEnabled === false ? 'bell-off' : 'bell';
     if (reminderEnabled === false) assert.ok(card.includes(`data-lucide="${reminderIcon}"`));
     const reminderRow = abos.subscriptionReadSections(subscription)
-      .find(row => row.label === 'subscriptions.reminderDaysLabel');
+      .find((/** @type {any} */ row) => row.label === 'subscriptions.reminderDaysLabel');
     assert.equal(reminderRow.icon, reminderIcon);
   }
 });
@@ -1851,7 +1873,7 @@ test('#1997: Plan setzen und loeschen schliessen nur mit dem Kontext von VOR der
   const toasts = [];
   globalThis.window = { ...(vorher.window ?? {}), yuvomi: { showToast: (text, kind) => toasts.push([text, kind]) } };
   const knoten = () => ({
-    replaceChildren() {}, insertAdjacentHTML() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [],
+    ownerDocument: litDocument, replaceChildren() {}, insertAdjacentHTML() {}, appendChild() {}, querySelector: () => null, querySelectorAll: () => [],
     addEventListener() {}, setAttribute() {}, classList: { add() {}, remove() {}, toggle() {} }, dataset: {}, style: {},
   });
   const planKontext = () => {

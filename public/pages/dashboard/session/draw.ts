@@ -2,7 +2,8 @@
 import type { OverviewSession, WireNoteCategoryOverflow } from './types.ts';
 import { refitTodayStage, renderTodayCockpit } from '../today/cockpit.ts';
 import { captureRebuildFocus, captureTileRects, playGridShift, playTileFlip, restoreFocusAfterRebuild, todayFocusFallbacks, visibilityKey } from '../rebuild.ts';
-import { isWidgetModuleEnabled, setHtml } from '../widgets.ts';
+import { isWidgetModuleEnabled } from '../widgets.ts';
+import { draw, isEmptyMarkup } from '../markup.ts';
 import { greetingPeriod } from '../format.ts';
 import { renderCustomizeFootnote, renderDashboardOverview } from '../customize/overview.ts';
 import { mountExtensionWidgets, renderDashboardError, renderDashboardLayout } from '../layout.ts';
@@ -23,6 +24,7 @@ import { enterWallMode } from '/utils/wall-mode.js';
 import { openSearch } from '/shell/navigation.ts';
 import { showToast } from '/utils/toast-show.js';
 import { overviewState } from '../state.ts';
+import { html, nothing } from 'lit-html';
 
 export function installDraw(ses: OverviewSession): void {
   ses.dashboardShellHtml = function dashboardShellHtml(displayCfg, { phoneCustomize = false, followsPhoneDefault = true } = {}) {
@@ -32,22 +34,22 @@ export function installDraw(ses: OverviewSession): void {
     // Fehlt das Cockpit (alle Domänen als Widgets sichtbar → kein Glance-Inhalt),
     // kollabiert das Band per --slim auf eine schlanke Gruß-Leiste statt ein
     // großes leeres Rechteck zu zeigen (Critique R3 P1).
-    const cockpitHtml = (ses.glanceVisible || ses.isCustomizing) ? renderTodayCockpit(ses.data, displayCfg, ses.isCustomizing) : '';
+    const cockpitHtml = (ses.glanceVisible || ses.isCustomizing) ? renderTodayCockpit(ses.data, displayCfg, ses.isCustomizing) : nothing;
     ses.drawnCockpit = cockpitHtml;
     ses.drawnVisibility = visibilityKey(displayCfg, ses.glanceVisible);
-    const mastheadSlim = cockpitHtml ? '' : ' dashboard-masthead--slim';
+    const mastheadSlim = isEmptyMarkup(cockpitHtml) ? ' dashboard-masthead--slim' : '';
     // Kein Wetter-Echo: die Masthead-Zeile spricht nur, wenn die Wetter-Karte
     // nicht ohnehin im Raster sichtbar ist (Opt-in fürs Wandtablet).
     // Eine nicht verfuegbare Karte steht nicht im Raster, spricht auch auch
     // nicht fuer die Zeile.
     const weatherCardShown = displayCfg.some((w) => w.id === 'weather' && w.visible) && isWidgetModuleEnabled('weather');
-    return `
+    return html`
       <section class="dashboard-masthead dashboard-masthead--${greetingPeriod()}${mastheadSlim}">
         ${renderDashboardOverview(ses.user, ses.isCustomizing, ses.weather, { followsDefault: ses.followsDefault, canPublish: ses.canPublish, weatherCard: weatherCardShown, phoneCustomize })}
         ${cockpitHtml}
       </section>
       ${renderDashboardLayout(displayCfg, ses.data, ses.weather, ses.currency, { editing: ses.isCustomizing, visibleMealTypes: ses.visibleMealTypes, glanceHidden: !ses.glanceVisible, familyManage: familyManageHref(ses.user), drawn: (ses.drawnTiles = []), bodies: (ses.drawnBodies = new Map()), phoneCustomize })}
-      ${ses.isCustomizing ? renderCustomizeFootnote({ followsDefault: ses.followsDefault, canPublish: ses.canPublish, phoneCustomize, followsPhoneDefault }) : ''}
+      ${ses.isCustomizing ? renderCustomizeFootnote({ followsDefault: ses.followsDefault, canPublish: ses.canPublish, phoneCustomize, followsPhoneDefault }) : nothing}
     `;
   };
   ses.rebuildDashboard = function rebuildDashboard(cfg) {
@@ -68,7 +70,7 @@ export function installDraw(ses: OverviewSession): void {
       return;
     }
     if (ses.loadFailed) {
-      setHtml(shell, `
+      draw(shell, html`
         ${renderDashboardOverview(ses.user, false, null, { offerNew: false })}
         ${renderDashboardError(ses.loadErrorStatus)}
       `);
@@ -85,7 +87,7 @@ export function installDraw(ses: OverviewSession): void {
       : (!ses.isCustomizing && onPhoneStage() && ses.phoneWidgetConfig !== null)
         ? mergePhoneDisplayCfg(cfg, ses.phoneWidgetConfig)
         : cfg;
-    const html = ses.dashboardShellHtml(displayCfg, { phoneCustomize, followsPhoneDefault: ses.followsPhoneDefault });
+    const shellMarkup = ses.dashboardShellHtml(displayCfg, { phoneCustomize, followsPhoneDefault: ses.followsPhoneDefault });
     // Vor dem Zeichnen, solange nichts Neues auszulegen ist (carryTileSizes).
     const viewportWidth = window.innerWidth;    // Wer hatte den Fokus? Nach dem setHtml gibt es sein Element nicht mehr    // (captureRebuildFocus / restoreFocusAfterRebuild).
     const { key: keepFocus, had: hadFocus } = captureRebuildFocus(shell, document.activeElement, document.body);
@@ -136,7 +138,7 @@ export function installDraw(ses: OverviewSession): void {
     const keptScroll = scroller ? (ses.quietScrollTop ?? scroller.scrollTop) : 0;
     ses.quietScrollTop = null;
     swapContent(shell, () => {
-      setHtml(shell, html);
+      draw(shell, shellMarkup);
       carryTileSizes(shell, viewportWidth);
       // DIE ZEICHEN VOR DEM ERSTEN MESSEN (DW-P2-4): kamen sie erst nach den
       // Messungen, legte der Browser die Flaeche zweimal aus - einmal ohne,

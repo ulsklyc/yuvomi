@@ -1,0 +1,314 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/notes 200
+# GET /api/v1/notes/categories 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--fold-head app-page--full notes-page" data-composition="full">
+    <div class="notes-toolbar page-toolbar page-toolbar--fold-search page-toolbar--title-tools">
+      <h1 class="page-toolbar__title">
+        Notizen
+      </h1>
+      <label class="notes-toolbar__search page-search page-toolbar__center" for="notes-search">
+        <span class="page-search__label sr-only">
+          Notizen durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="notes-search" placeholder="Notizen durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <div class="notes-manage-categories notes-toolbar__tools">
+          <button aria-label="Kategorien verwalten" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--direct page-tools-btn--wide-only" data-action="manage-categories" title="Kategorien verwalten" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+          </button>
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--fold-only popover-menu__trigger" popovertarget="notes-tools-menu" title="Weitere Aktionen" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+            </i>
+          </button>
+          <div class="popover-menu" id="notes-tools-menu" popover role="menu">
+            <button class="popover-menu__item" data-action="fold-search" data-fold-search="notes-search" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="search">
+              </i>
+              <span>
+                Notizen durchsuchen
+              </span>
+            </button>
+            <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="tags">
+              </i>
+              <span>
+                Kategorien verwalten
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes-scroll page-scrollport" data-scroll-port="notes">
+      <div class="notes-filters page-chip-row u-scroll-fade" id="notes-filters">
+        <div aria-label="Erstellt von" class="notes-filter-group" data-person-chips="creator" role="group">
+          <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-filter="creator" data-value type="button">
+            <span>
+              Alle
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="creator" data-value="member" type="button">
+            <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #059669; color: var(--color-ink-on-bright);">
+              ME
+            </span>
+            <span>
+              member
+            </span>
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="creator" data-value="Admin" type="button">
+            <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #DB2777; color: var(--color-text-on-accent);">
+              A
+            </span>
+            <span>
+              Admin
+            </span>
+          </button>
+        </div>
+        <div aria-label="Nach Kategorien filtern" class="notes-filter-group notes-filter-group--categories" role="group">
+          <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-clear-categories type="button">
+            Alle
+          </button>
+          <button aria-pressed="false" class="filter-chip filter-chip--sm" data-category-id="1" type="button">
+            <i aria-hidden="true" class="icon-sm" data-lucide="home">
+            </i>
+            golden.category.01
+            <span class="sr-only">
+              (Haushalt)
+            </span>
+          </button>
+        </div>
+      </div>
+      <div class="notes-grid" id="notes-grid">
+        <div class="note-card" data-id="101" style="--note-color: #D2DEC6;">
+          <button aria-label="golden.note.checklist öffnen" class="note-card__open" data-action="open" data-id="101" type="button">
+          </button>
+          <button aria-label="Anpinnen" class="note-card__pin" data-action="pin" data-id="101">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </button>
+          <h2 class="note-card__title">
+            golden.note.checklist
+          </h2>
+          <div class="note-card__content">
+            <ul class="note-md-checklist note-md-ul">
+              <li class="note-md-check">
+                <button aria-checked="false" aria-label="golden.item.open" class="note-md-box" data-md-checked="0" data-md-line="0" role="checkbox" type="button">
+                </button>
+                <span>
+                  golden.item.open
+                </span>
+              </li>
+              <li class="is-checked note-md-check">
+                <button aria-checked="true" aria-label="golden.item.done" class="note-md-box" data-md-checked="1" data-md-line="1" role="checkbox" type="button">
+                </button>
+                <span>
+                  golden.item.done
+                </span>
+              </li>
+            </ul>
+            <p class="note-md-p">
+              <strong>
+                golden.bold
+              </strong>
+              golden.text
+            </p>
+          </div>
+          <div aria-label="Kategorien" class="note-card__categories" role="group">
+            <span class="note-category-badge note-category-badge--household tag">
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.01
+              </span>
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #059669;">
+              </span>
+              <span>
+                member
+              </span>
+            </div>
+            <div class="note-card__actions">
+              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.note.checklist" class="note-card__more popover-menu__trigger row-action row-action--more" popovertarget="note-menu-101" title="Weitere Aktionen für golden.note.checklist" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                </i>
+              </button>
+              <div class="popover-menu" id="note-menu-101" popover role="menu">
+                <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="101" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="note-card" data-id="102" style="--note-color: #CAD8E4;">
+          <button aria-label="golden.note.locked öffnen" class="note-card__open" data-action="open" data-id="102" type="button">
+          </button>
+          <h2 class="note-card__title">
+            golden.note.locked
+          </h2>
+          <div class="note-card__content">
+            <ul class="note-md-checklist note-md-ul">
+              <li class="note-md-check">
+                <span aria-label="golden.item.open: Offen" class="note-md-box" role="img">
+                </span>
+                <span>
+                  golden.item.open
+                </span>
+              </li>
+              <li class="is-checked note-md-check">
+                <span aria-label="golden.item.done: Erledigt" class="note-md-box" role="img">
+                </span>
+                <span>
+                  golden.item.done
+                </span>
+              </li>
+            </ul>
+            <p class="note-md-p">
+              <strong>
+                golden.bold
+              </strong>
+              golden.text
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+              <span aria-label="Gesperrt" class="note-card__mark" role="img" title="Gesperrt">
+                <i aria-hidden="true" data-lucide="lock">
+                </i>
+              </span>
+            </div>
+            <div class="note-card__actions">
+            </div>
+          </div>
+        </div>
+        <div class="note-card" data-id="103" style="--note-color: #EBD1C2;">
+          <button aria-label="golden.note.untitled öffnen" class="note-card__open" data-action="open" data-id="103" type="button">
+          </button>
+          <button aria-label="Anpinnen" class="note-card__pin" data-action="pin" data-id="103">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </button>
+          <div class="note-card__content">
+            <div class="note-md-h1">
+              golden.note.untitled
+            </div>
+            <p class="note-md-p">
+              golden.text
+            </p>
+          </div>
+          <div aria-label="Kategorien" class="note-card__categories" role="group">
+            <span class="note-category-badge note-category-badge--personal tag">
+              <i aria-hidden="true" data-lucide="user">
+              </i>
+              <span class="note-category-badge__name">
+                golden.category.personal
+              </span>
+              <span class="sr-only">
+                (Persönlich)
+              </span>
+            </span>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #059669;">
+              </span>
+              <span>
+                member
+              </span>
+              <span aria-label="Nur ich" class="note-card__mark" role="img" title="Nur ich">
+                <i aria-hidden="true" data-lucide="eye-off">
+                </i>
+              </span>
+            </div>
+            <div class="note-card__actions">
+              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.note.untitled" class="note-card__more popover-menu__trigger row-action row-action--more" popovertarget="note-menu-103" title="Weitere Aktionen für golden.note.untitled" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                </i>
+              </button>
+              <div class="popover-menu" id="note-menu-103" popover role="menu">
+                <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="103" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="note-card" data-id="104" style="--note-color: #FBFAF7;">
+          <button aria-label="golden.note.plain öffnen" class="note-card__open" data-action="open" data-id="104" type="button">
+          </button>
+          <button aria-label="Anpinnen" class="note-card__pin" data-action="pin" data-id="104">
+            <i aria-hidden="true" data-lucide="pin">
+            </i>
+          </button>
+          <h2 class="note-card__title">
+            golden.note.plain
+          </h2>
+          <div class="note-card__content">
+            <p class="note-md-p">
+              golden.text
+            </p>
+          </div>
+          <div class="note-card__footer">
+            <div class="note-card__creator">
+              <span class="note-card__avatar" style="--avatar-color: #DB2777;">
+              </span>
+              <span>
+                Admin
+              </span>
+            </div>
+            <div class="note-card__actions">
+              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.note.plain" class="note-card__more popover-menu__trigger row-action row-action--more" popovertarget="note-menu-104" title="Weitere Aktionen für golden.note.plain" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                </i>
+              </button>
+              <div class="popover-menu" id="note-menu-104" popover role="menu">
+                <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="104" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Neue Notiz" class="page-fab" data-dock-label="Notiz" id="fab-new-note">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

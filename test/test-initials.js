@@ -21,6 +21,7 @@
  */
 
 import test from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
@@ -302,20 +303,21 @@ test('der Detektor laesst den Aufruf des Helfers durch', () => {
 // Netflix). Die Namensregel waere dort falsch - ein Dienst hat keinen
 // Rufnamen. Ausgenommen ist die Datei fuer GENAU diese Form, nicht ganz.
 const NOT_A_PERSON = {
-  'pages/subscriptions.js': 'schneidet zwei Zeichen und macht sie gross',
+  'pages/subscriptions/views/card.ts': 'schneidet zwei Zeichen und macht sie gross',
+  'pages/subscriptions/dialogs/subscription.ts': 'schneidet zwei Zeichen und macht sie gross',
 };
 
 function publicScripts(dir = '') {
   return readdirSync(new URL(dir, PUBLIC), { withFileTypes: true }).flatMap((entry) => {
     const rel = `${dir}${entry.name}`;
     if (entry.isDirectory()) return rel === 'vendor' ? [] : publicScripts(`${rel}/`);
-    return /\.(?:js|mjs|html)$/.test(entry.name) ? [rel] : [];
+    return /\.(?:js|mjs|ts|html)$/.test(entry.name) ? [rel] : [];
   });
 }
 
 test('unter public/ steht keine eigene Initialen-Regel mehr', () => {
   const files = publicScripts();
-  assert.ok(files.includes('pages/tasks.js') && files.includes('router.js'), 'der Lauf sieht Seiten und Router');
+  assert.ok(files.includes('pages/tasks/index.ts') && files.includes('router.js'), 'der Lauf sieht Seiten und Router');
   assert.ok(files.length > 100, `der Lauf sieht den ganzen Baum (${files.length} Dateien)`);
 
   const found = [];
@@ -523,17 +525,17 @@ test('R19: Kontakte ohne Konto - die Scheibe zeigt die Person, nicht die Kategor
 });
 
 test('Geburtstage: Zeile und Vorschau', async () => {
-  const { __test: birthdays } = await import('../public/pages/birthdays.js');
+  const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
   const row = {
     id: 9, name: MINSU, birth_date: '1990-10-06', next_birthday: '2026-10-06', next_age: 36, days_until: 10,
   };
-  assertShows(birthdays.birthdayItemHtml(row), '민수', 'Zeile ohne Verknuepfung');
-  assertShows(birthdays.birthdayItemHtml({ ...row, family_user_id: 5, family_display_name: MINSU }), '민수', 'Zeile eines Mitglieds');
-  assertShows(birthdays.birthdayPreviewHtml(MINSU, null), '민수', 'Vorschau');
+  assertShows(markupOf(birthdays.birthdayItemHtml(row)), '민수', 'Zeile ohne Verknuepfung');
+  assertShows(markupOf(birthdays.birthdayItemHtml({ ...row, family_user_id: 5, family_display_name: MINSU })), '민수', 'Zeile eines Mitglieds');
+  assertShows(markupOf(birthdays.birthdayPreviewHtml(MINSU, null)), '민수', 'Vorschau');
 });
 
 test('Belohnungen: die Punktestandszeile', async () => {
-  const { __test: rewards } = await import('../public/pages/rewards.js');
+  const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
   const s = rewards.state;
   const before = { user: s.user, overview: s.overview, catalog: s.catalog, redemptions: s.redemptions, prevBalances: s.prevBalances };
   const member = { id: 3, display_name: MINSU, avatar_color: '#34C759', balance: 20 };
@@ -543,19 +545,19 @@ test('Belohnungen: die Punktestandszeile', async () => {
     s.catalog = [];
     s.redemptions = [];
     s.prevBalances = new Map();
-    assertShows(rewards.renderStandingRow(member), '민수', 'Punktestand');
+    assertShows(markupOf(rewards.renderStandingRow(member)), '민수', 'Punktestand');
   } finally {
     Object.assign(s, before);
   }
 });
 
 test('Hauspersonal: die Zeile einer Kraft', async () => {
-  const { __test: hk } = await import('../public/pages/housekeeping.js');
+  const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
   const state = hk.state();
   const before = state.workers;
   state.workers = [{ id: 7, display_name: MINSU, current_session: null, today_session: null }];
   try {
-    assertShows(hk.renderWorkerSummary(), '민수', 'Kraft');
+    assertShows(markupOf(hk.renderWorkerSummary()), '민수', 'Kraft');
   } finally {
     state.workers = before;
   }
@@ -565,20 +567,20 @@ test('Uebersicht: Familie, Geburtstage, Dienstplan, Belohnungen und Wandansicht'
   const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
   const user = { id: 1, display_name: MINSU, avatar_color: '#34C759' };
 
-  assertShows(dashboard.renderFamilyWidget([user, { id: 2, display_name: 'Anna Maria Schmidt' }], { upcomingEvents: [] }), '민수', 'Familie');
-  assertShows(renderUpcomingBirthdays([{ id: 1, name: MINSU, days_until: 3, next_birthday: '2026-10-06', next_age: 9 }], '1x2'), '민수', 'Geburtstage');
+  assertShows(markupOf(dashboard.renderFamilyWidget([user, { id: 2, display_name: 'Anna Maria Schmidt' }], { upcomingEvents: [] })), '민수', 'Familie');
+  assertShows(markupOf(renderUpcomingBirthdays([{ id: 1, name: MINSU, days_until: 3, next_birthday: '2026-10-06', next_age: 9 }], '1x2')), '민수', 'Geburtstage');
 
   const type = { id: 1, name: 'Frueh', short_code: 'F', color: '#6C3AED' };
   const schedule = { hasTypes: true, entries: [{ user_id: 1, shift_type: type }] };
-  assertShows(dashboard.renderScheduleWidget(schedule, [user], '1x2'), '민수', 'Dienstplan');
+  assertShows(markupOf(dashboard.renderScheduleWidget(schedule, [user], '1x2')), '민수', 'Dienstplan');
 
-  const rewards = dashboard.renderRewardsWidget({
+  const rewards = markupOf(dashboard.renderRewardsWidget({
     view: 'household', me: 99, standings: [{ id: 1, display_name: MINSU, avatar_color: '#34C759', balance: 10 }],
     catalog: [], recent: [],
-  }, '2x2');
+  }, '2x2'));
   assertShows(rewards, '민수', 'Belohnungen');
 
-  const wall = dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([user]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] }));
+  const wall = markupOf(dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([user]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] })));
   assertShows(wall, '민수', 'Wandansicht');
 });
 
@@ -693,9 +695,9 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const { __test: calendar } = await import('../public/pages/calendar/index.ts');
   const { __test: schedule } = await import('../public/pages/schedule.js');
   const { __test: contacts } = await import('../public/pages/contacts.js');
-  const { __test: birthdays } = await import('../public/pages/birthdays.js');
-  const { __test: rewards } = await import('../public/pages/rewards.js');
-  const { __test: hk } = await import('../public/pages/housekeeping.js');
+  const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
+  const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
+  const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
   const { __test: dashboard, renderUpcomingBirthdays } = await import('../public/pages/dashboard/index.ts');
 
   const withState = (state, patch, run) => {
@@ -720,27 +722,27 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     Kontaktzeile: (name) => contacts.renderContactItem({
       id: 1, name, category: 'family', family_user_id: 5, family_display_name: name, family_avatar_color: '#34C759',
     }),
-    Geburtstagszeile: (name) => birthdays.birthdayItemHtml({
+    Geburtstagszeile: (name) => markupOf(birthdays.birthdayItemHtml({
       id: 9, name, birth_date: '1990-10-06', next_birthday: '2026-10-06', next_age: 36, days_until: 10,
       family_user_id: 5, family_display_name: name,
-    }),
-    Geburtstagsvorschau: (name) => birthdays.birthdayPreviewHtml(name, null),
+    })),
+    Geburtstagsvorschau: (name) => markupOf(birthdays.birthdayPreviewHtml(name, null)),
     'Belohnungen Punktestand': (name) => {
       const member = { id: 3, display_name: name, avatar_color: '#34C759', balance: 20 };
       return withState(rewards.state, {
         user: { role: 'admin' }, overview: { me: 1, balances: [member] }, catalog: [], redemptions: [], prevBalances: new Map(),
-      }, () => rewards.renderStandingRow(member));
+      }, () => markupOf(rewards.renderStandingRow(member)));
     },
     Hauspersonal: (name) => withState(hk.state(), {
       workers: [{ id: 7, display_name: name, current_session: null, today_session: null }],
-    }, () => hk.renderWorkerSummary()),
-    'Uebersicht Familie': (name) => dashboard.renderFamilyWidget([person(name), { id: 2, display_name: 'Anna Schmidt' }], { upcomingEvents: [] }),
-    'Uebersicht Geburtstage': (name) => renderUpcomingBirthdays([{ id: 1, name, days_until: 3, next_birthday: '2026-10-06', next_age: 9 }], '1x2'),
-    'Uebersicht Dienstplan': (name) => dashboard.renderScheduleWidget({ hasTypes: true, entries: [{ user_id: 1, shift_type: shift }] }, [person(name)], '1x2'),
-    'Uebersicht Belohnungen': (name) => dashboard.renderRewardsWidget({
+    }, () => markupOf(hk.renderWorkerSummary())),
+    'Uebersicht Familie': (name) => markupOf(dashboard.renderFamilyWidget([person(name), { id: 2, display_name: 'Anna Schmidt' }], { upcomingEvents: [] })),
+    'Uebersicht Geburtstage': (name) => markupOf(renderUpcomingBirthdays([{ id: 1, name, days_until: 3, next_birthday: '2026-10-06', next_age: 9 }], '1x2')),
+    'Uebersicht Dienstplan': (name) => markupOf(dashboard.renderScheduleWidget({ hasTypes: true, entries: [{ user_id: 1, shift_type: shift }] }, [person(name)], '1x2')),
+    'Uebersicht Belohnungen': (name) => markupOf(dashboard.renderRewardsWidget({
       view: 'household', me: 99, standings: [{ id: 1, display_name: name, avatar_color: '#34C759', balance: 10 }], catalog: [], recent: [],
-    }, '2x2'),
-    'Uebersicht Wandansicht': (name) => dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([person(name)]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] })),
+    }, '2x2')),
+    'Uebersicht Wandansicht': (name) => markupOf(dashboard.renderWallWho({ users: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember[]} */ ([person(name)]) }, /** @type {import('../public/pages/dashboard/wall/program.ts').WallModel} */ ({ allRows: [/** @type {import('../public/pages/dashboard/today/program.ts').TodayRow} */ ({ who: /** @type {import('../public/pages/dashboard/state.ts').OverviewMember} */ ({ id: 1 }) })] }))),
   };
 
   // Die Kontozeile der Seitenleiste: derselbe Weg wie im Test weiter oben.
