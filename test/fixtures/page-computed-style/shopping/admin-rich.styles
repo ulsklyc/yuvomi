@@ -1918,6 +1918,52 @@ main#component-root.has-kitchen-tabs
                           min-width: auto
                           min-height: auto
                           font-style: italic
+                    div.list-row__meta
+                      display: flex
+                      box-sizing: border-box
+                      max-width: 100%
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      overflow-wrap: break-word
+                      span.shopping-item__subtotal-group
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        order: 1
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        font-variant-numeric: tabular-nums
+                        white-space: nowrap
+                        span.shopping-item__price.shopping-item__price--estimated
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                          line-height: 13px
+                          span
+                            box-sizing: border-box
+                          span.sr-only
+                            display: block
+                            position: absolute
+                            box-sizing: border-box
+                            margin-top: -1px
+                            margin-right: -1px
+                            margin-bottom: -1px
+                            margin-left: -1px
+                            overflow-x: hidden
+                            overflow-y: hidden
                   div.list-row__actions
                     display: flex
                     box-sizing: border-box
@@ -3562,6 +3608,33 @@ main#component-root.has-kitchen-tabs
                           min-height: auto
                           flex-shrink: 0
                           line-height: 13px
+                        span.shopping-item__dot
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          user-select: none
+                          color: rgb(107, 103, 95)
+                        span.shopping-item__price.shopping-item__price--estimated
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          color: rgb(107, 103, 95)
+                          font-style: italic
+                          line-height: 13px
+                          span
+                            box-sizing: border-box
+                          span.sr-only
+                            display: block
+                            position: absolute
+                            box-sizing: border-box
+                            margin-top: -1px
+                            margin-right: -1px
+                            margin-bottom: -1px
+                            margin-left: -1px
+                            overflow-x: hidden
+                            overflow-y: hidden
                   div.list-row__actions
                     display: flex
                     box-sizing: border-box
