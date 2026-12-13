@@ -6629,6 +6629,21 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
+  // DIE UHR STEHT (#3263): die Uhrkachel liest `new Date()`. Zwei Aufrufe ueber
+  // einen Minutenwechsel zeichneten zwei Zeiten, und der Fall flackerte. Die
+  // feste Uhr steht eine Zehntelsekunde vor dem Wechsel - dort, wo eine
+  // laufende Uhr ihn reisst.
+  const RealDate = Date;
+  const fixedMs = RealDate.UTC(2026, 11, 13, 9, 41, 59, 900);
+  class FrozenDate extends RealDate {
+    /** @param {any[]} args */
+    constructor(...args) {
+      if (args.length === 0) super(fixedMs);
+      else super(.../** @type {[any]} */ (args));
+    }
+    static now() { return fixedMs; }
+  }
+  globalThis.Date = /** @type {DateConstructor} */ (/** @type {unknown} */ (FrozenDate));
   try {
     /** @type {<T>(n: number, f: (i: number) => T) => T[]} */
     const items = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -6680,7 +6695,14 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
       __test.dashboardTileRenderers(cfg, /** @type {any} */ (other), null, 'EUR').tasks('1x2', {})), 'ein anderer Aufgabentitel zeichnet anders');
     nodeAssert.ok(!sameMarkup(__test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x1', {}),
       __test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x2', {})), 'eine andere Groesse zeichnet anders');
+    // Und die Uhrkachel las wirklich die feste Uhr, nicht die Wanduhr.
+    const { nowFields } = await import('../public/shared/timezone.js');
+    const f = nowFields(new RealDate(fixedMs));
+    const hhmm = `${String(f.hour).padStart(2, '0')}:${String(f.minute).padStart(2, '0')}`;
+    nodeAssert.match(markupOf(__test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfgFor('clock')), /** @type {any} */ (data), null, 'EUR').clock('1x1', {})),
+      new RegExp(`datetime="${hhmm}"`), 'die Uhrkachel zeigt die feste Uhr');
   } finally {
+    globalThis.Date = RealDate;
     clearPermissions();
     if (savedWindow) Object.defineProperty(globalThis, 'window', savedWindow);
     else Reflect.deleteProperty(globalThis, 'window');
