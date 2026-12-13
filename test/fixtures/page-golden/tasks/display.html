@@ -1,6 +1,9 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/displays/people 200
 # GET /api/v1/preferences 200
+# GET /api/v1/reminders?entity_type=task&entity_id=26 200
+# GET /api/v1/tasks/26 200
+# GET /api/v1/tasks/26/comments 200
 # GET /api/v1/tasks/meta/options 200
 # GET /api/v1/tasks?status=open 200
 <main data-popover-menus="true" id="component-root">
@@ -144,7 +147,7 @@
                     </span>
                   </template>
                 </div>
-                <div class="task-card" data-md-id="26" data-task-id="26">
+                <div class="is-selected task-card" data-md-id="26" data-task-id="26">
                   <div class="list-row list-row--roomy task-card__main">
                     <button aria-expanded="false" aria-haspopup="menu" aria-label="Wer hat „goldkiwi task assigned three“ erledigt?" class="check-ring popover-menu__trigger task-status-btn task-status-btn--open task-status-btn--pick" popovertarget="task-doer-26" title="Wer hat „goldkiwi task assigned three“ erledigt?" type="button">
                       <i aria-hidden="true" class="icon-md" data-lucide="check">
@@ -183,7 +186,7 @@
                       </template>
                     </div>
                     <div class="task-card__body">
-                      <button class="task-card__title u-row-title" data-action="open-task" data-id="26" data-md-focus type="button">
+                      <button aria-current="true" class="task-card__title u-row-title" data-action="open-task" data-id="26" data-md-focus type="button">
                         goldkiwi task assigned three
                       </button>
                       <div class="task-card__meta">
@@ -1616,7 +1619,7 @@
           </div>
         </div>
         <section aria-label="Aufgabendetails" class="split-view__detail" id="tasks-detail" tabindex="-1">
-          <div class="split-view__empty" data-md-empty>
+          <div class="split-view__empty" data-md-empty hidden>
             <div class="empty-state split-view__empty-state">
               <i aria-hidden="true" class="empty-state__icon" data-lucide="list-checks">
               </i>
@@ -1628,7 +1631,128 @@
               </p>
             </div>
           </div>
-          <div class="split-view__detail-body" data-md-body hidden>
+          <div class="split-view__detail-body" data-md-body>
+            <div class="detail-view--in-pane detail-view__pane">
+              <header class="split-view__detail-head">
+                <h2 class="split-view__detail-title">
+                  goldkiwi task assigned three
+                </h2>
+              </header>
+              <div class="detail-view">
+                <div class="detail-head">
+                  <p class="detail-head__subtitle">
+                    <span class="sr-only">
+                      Fälligkeit:
+                    </span>
+                    <span>
+                      Überfällig · 09.03.
+                    </span>
+                  </p>
+                  <ul aria-label="Zugewiesen an" class="detail-head__people">
+                    <li class="detail-head__person">
+                      <span aria-hidden="true" class="detail-head__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                        CH
+                      </span>
+                      <span class="detail-head__name">
+                        child
+                      </span>
+                    </li>
+                    <li class="detail-head__person">
+                      <span aria-hidden="true" class="detail-head__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                        ME
+                      </span>
+                      <span class="detail-head__name">
+                        member
+                      </span>
+                    </li>
+                    <li class="detail-head__person">
+                      <span aria-hidden="true" class="detail-head__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                        A
+                      </span>
+                      <span class="detail-head__name">
+                        Admin
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+                <div class="detail-view__rows">
+                  <div class="detail-row detail-row--text">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="circle-dot">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Status
+                      </span>
+                      <span class="detail-row__value">
+                        Offen
+                      </span>
+                    </div>
+                  </div>
+                  <div class="detail-row">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="flag">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Priorität
+                      </span>
+                      <span class="detail-priority detail-row__value">
+                        <span class="priority-dot priority-dot--low">
+                        </span>
+                        Niedrig
+                      </span>
+                    </div>
+                  </div>
+                  <div class="detail-row detail-row--text">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="folder">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Kategorie
+                      </span>
+                      <span class="detail-row__value">
+                        Haushalt
+                      </span>
+                    </div>
+                  </div>
+                  <div class="detail-row">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="list-checks">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Teilaufgaben
+                      </span>
+                      <div class="detail-row__value detail-subtasks">
+                        <span aria-label="goldkiwi task subtask: Offen" class="detail-subtask detail-subtask--static" data-status="open" data-subtask-id="27" role="img">
+                          <span aria-hidden="true" class="check-ring check-ring--sm check-ring--static detail-subtask__ring">
+                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                            </i>
+                          </span>
+                          <span class="detail-subtask__title">
+                            goldkiwi task subtask
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="detail-row detail-row--multiline">
+                    <i aria-hidden="true" class="detail-row__icon" data-lucide="message-square">
+                    </i>
+                    <div class="detail-row__text">
+                      <span class="detail-row__label">
+                        Kommentare
+                      </span>
+                      <div class="detail-row__value task-comments">
+                        <div class="task-comments__list">
+                          <p class="task-comments__status">
+                            Noch keine Kommentare.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </div>

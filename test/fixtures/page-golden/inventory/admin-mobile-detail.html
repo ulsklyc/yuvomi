@@ -1,12 +1,11 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/inventory/categories 200
 # GET /api/v1/inventory/items 200
-# GET /api/v1/inventory/items/10/history 200
 # GET /api/v1/inventory/items/11/history 200
 # GET /api/v1/inventory/locations 200
 # GET /api/v1/preferences 200
 <main data-popover-menus="true" id="component-root">
-  <div class="app-page app-page--list-detail app-page--reading inventory-page" data-composition="reading" style="--inventory-head-block: measured; --inventory-detail-top: measured;">
+  <div class="app-page app-page--list-detail app-page--reading inventory-page" data-composition="reading" style="--inventory-head-block: measured;">
     <div class="inventory-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
       <h1 class="page-toolbar__title">
         Inventar
@@ -48,7 +47,7 @@
         </div>
       </div>
     </div>
-    <div aria-label="Filtern" class="inventory-filters u-scroll-fade" id="inventory-filters" role="group">
+    <div aria-label="Filtern" class="has-fade-end inventory-filters u-scroll-fade" id="inventory-filters" role="group">
       <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-category type="button">
         Alle
         <span class="filter-chip__count">
@@ -156,8 +155,8 @@
             </span>
           </div>
           <div class="row-carrier">
-            <div class="is-selected list-row" data-id="11" data-md-id="11">
-              <button aria-current="true" class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+            <div class="list-row" data-id="11" data-md-id="11">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
                 <span class="inventory-row__headline">
                   <span class="list-row__name">
                     golden.inv.car
@@ -362,7 +361,7 @@
         </div>
       </div>
       <section aria-label="Gegenstandsdetails" class="split-view__detail" id="inventory-detail" tabindex="-1">
-        <div class="split-view__empty" data-md-empty hidden>
+        <div class="split-view__empty" data-md-empty>
           <div class="empty-state split-view__empty-state">
             <i aria-hidden="true" class="empty-state__icon" data-lucide="package">
             </i>
@@ -374,336 +373,7 @@
             </p>
           </div>
         </div>
-        <div class="split-view__detail-body" data-md-body>
-          <div class="detail-view--in-pane detail-view__pane">
-            <header class="split-view__detail-head">
-              <h2 class="split-view__detail-title">
-                golden.inv.car
-              </h2>
-            </header>
-            <div class="detail-view detail-view--inline-rows">
-              <div class="detail-view__rows">
-                <div class="detail-row detail-row--text">
-                  <i aria-hidden="true" class="detail-row__icon" data-lucide="car">
-                  </i>
-                  <div class="detail-row__text">
-                    <span class="detail-row__label">
-                      Kategorie
-                    </span>
-                    <span class="detail-row__value">
-                      Fahrzeuge
-                    </span>
-                  </div>
-                </div>
-                <div class="detail-row detail-row--text">
-                  <i aria-hidden="true" class="detail-row__icon" data-lucide="map-pin">
-                  </i>
-                  <div class="detail-row__text">
-                    <span class="detail-row__label">
-                      Ort
-                    </span>
-                    <span class="detail-row__value">
-                      golden.loc.garage
-                    </span>
-                  </div>
-                </div>
-                <section aria-label="Kauf" class="detail-group">
-                  <h3 class="detail-group__title">
-                    Kauf
-                  </h3>
-                  <div class="detail-group__rows">
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="building-2">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Marke
-                        </span>
-                        <span class="detail-row__value">
-                          golden.car.brand
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Kaufdatum
-                        </span>
-                        <span class="detail-row__value">
-                          20.05.2022
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="banknote">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Kaufpreis
-                        </span>
-                        <span class="detail-row__value">
-                          18.500,00 €
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-                <section aria-label="Garantie und Fristen" class="detail-group">
-                  <h3 class="detail-group__title">
-                    Garantie und Fristen
-                  </h3>
-                  <div class="detail-group__rows">
-                    <div class="detail-row">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar-clock">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Verfolgte Fristen
-                        </span>
-                        <div class="detail-row__value inventory-detail-list">
-                          <div class="inventory-tracked-date-detail-row">
-                            <div class="inventory-detail-list__item">
-                              <span class="inventory-detail-list__text">
-                                golden.date.service
-                              </span>
-                              <span class="inventory-detail-list__sub">
-                                25.03. · In 14 Tagen · noch 15.000 km
-                              </span>
-                            </div>
-                            <button class="btn btn--secondary btn--sm inventory-tracked-date-detail-row__done" type="button">
-                              Erledigt
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-                <section aria-label="Zustand" class="detail-group">
-                  <h3 class="detail-group__title">
-                    Zustand
-                  </h3>
-                  <div class="detail-group__rows">
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="sparkles">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Zustand
-                        </span>
-                        <span class="detail-row__value">
-                          Gut
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="info">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Status
-                        </span>
-                        <span class="detail-row__value">
-                          Vorhanden
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="gauge">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Kilometerstand
-                        </span>
-                        <span class="detail-row__value">
-                          53.120 km · 20.02.
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-                <section aria-label="Belege und Verlauf" class="detail-group">
-                  <h3 class="detail-group__title">
-                    Belege und Verlauf
-                  </h3>
-                  <div class="detail-group__rows">
-                    <div class="detail-row">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="history">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Verlauf
-                        </span>
-                        <div class="detail-row__value">
-                          <div class="chart-host inventory-chart-section" style="--chart-label-width: measured;">
-                            <div class="inventory-chart-section__title">
-                              Kilometerstand über die Zeit
-                            </div>
-                            <svg aria-label="Kilometerstand über die Zeit" class="chart inventory-chart" role="img" viewBox="0 0 600 200">
-                              <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="14.0" y2="14.0">
-                              </line>
-                              <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="14.0">
-                                54.000
-                              </text>
-                              <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="40.7" y2="40.7">
-                              </line>
-                              <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="40.7">
-                                52.000
-                              </text>
-                              <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="67.3" y2="67.3">
-                              </line>
-                              <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="67.3">
-                                50.000
-                              </text>
-                              <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="94.0" y2="94.0">
-                              </line>
-                              <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="94.0">
-                                48.000
-                              </text>
-                              <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="120.7" y2="120.7">
-                              </line>
-                              <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="120.7">
-                                46.000
-                              </text>
-                              <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="147.3" y2="147.3">
-                              </line>
-                              <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="147.3">
-                                44.000
-                              </text>
-                              <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="174.0" y2="174.0">
-                              </line>
-                              <text class="chart__axis chart__axis--y" dy="-0.6em" text-anchor="end" x="50" y="174.0">
-                                42.000
-                              </text>
-                              <polygon class="inventory-chart__area" points="56.0,174.0 56.0,174.0 345.8,87.3 588.0,25.7 588.0,174.0">
-                              </polygon>
-                              <polyline fill="none" points="56.0,174.0 345.8,87.3 588.0,25.7" stroke="var(--module-inventory)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
-                              </polyline>
-                              <circle cx="56.0" cy="174.0" fill="var(--module-inventory)" r="3.5">
-                                <title>
-                                  10.03.2025: 42.000 km
-                                </title>
-                              </circle>
-                              <circle cx="345.8" cy="87.3" fill="var(--module-inventory)" r="3.5">
-                                <title>
-                                  15.09.2025: 48.500 km
-                                </title>
-                              </circle>
-                              <circle cx="588.0" cy="25.7" fill="var(--module-inventory)" r="3.5">
-                                <title>
-                                  20.02.: 53.120 km
-                                </title>
-                              </circle>
-                              <text class="chart__axis" text-anchor="start" x="56.0" y="193">
-                                10.03.2025
-                              </text>
-                              <text class="chart__axis" text-anchor="middle" x="322.8" y="193">
-                                31.08.2025
-                              </text>
-                              <text class="chart__axis" text-anchor="end" x="588.0" y="193">
-                                20.02.
-                              </text>
-                            </svg>
-                            <table class="sr-only">
-                              <caption>
-                                Kilometerstand über die Zeit
-                              </caption>
-                              <thead>
-                                <tr>
-                                  <th scope="col">
-                                    Datum
-                                  </th>
-                                  <th scope="col">
-                                    Kilometerstand
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <tr>
-                                  <th scope="row">
-                                    10.03.2025
-                                  </th>
-                                  <td>
-                                    42.000 km
-                                  </td>
-                                </tr>
-                                <tr>
-                                  <th scope="row">
-                                    15.09.2025
-                                  </th>
-                                  <td>
-                                    48.500 km
-                                  </td>
-                                </tr>
-                                <tr>
-                                  <th scope="row">
-                                    20.02.
-                                  </th>
-                                  <td>
-                                    53.120 km
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </div>
-                          <div class="inventory-history-list">
-                            <div class="inventory-history-entry">
-                              <div class="inventory-history-entry__main">
-                                <span class="inventory-history-entry__label">
-                                  golden.log.service
-                                </span>
-                                <span class="inventory-history-entry__sub">
-                                  20.02. · golden.garage · 53.120 km
-                                </span>
-                              </div>
-                            </div>
-                            <div class="inventory-history-entry">
-                              <div class="inventory-history-entry__main">
-                                <span class="inventory-history-entry__label">
-                                  golden.log.tyres
-                                </span>
-                                <span class="inventory-history-entry__sub">
-                                  15.09.2025 · 48.500 km · golden.log.note
-                                </span>
-                              </div>
-                            </div>
-                            <div class="inventory-history-entry">
-                              <div class="inventory-history-entry__main">
-                                <span class="inventory-history-entry__label">
-                                  golden.log.service
-                                </span>
-                                <span class="inventory-history-entry__sub">
-                                  10.03.2025 · golden.garage · 42.000 km
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-              </div>
-            </div>
-            <div class="detail-view__footer split-view__detail-footer">
-              <button class="btn btn--danger-outline detail-view__action--start" id="inventory-detail-delete" title="Löschen" type="button">
-                <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
-                </i>
-                <span class="btn__label">
-                  Löschen
-                </span>
-              </button>
-              <button class="btn btn--primary" id="detail-pane-edit" title="Bearbeiten" type="button">
-                <i aria-hidden="true" class="icon-md" data-lucide="pencil">
-                </i>
-                <span class="btn__label">
-                  Bearbeiten
-                </span>
-              </button>
-            </div>
-          </div>
+        <div class="split-view__detail-body" data-md-body hidden>
         </div>
       </section>
     </div>
@@ -713,3 +383,349 @@
     </button>
   </div>
 </main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        golden.inv.car
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button class="modal-panel__action" hidden id="detail-view-back" type="button">
+          Zurück
+        </button>
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="detail-view__pane">
+        <div class="detail-view detail-view--inline-rows">
+          <div class="detail-view__rows">
+            <div class="detail-row detail-row--text">
+              <i aria-hidden="true" class="detail-row__icon" data-lucide="car">
+              </i>
+              <div class="detail-row__text">
+                <span class="detail-row__label">
+                  Kategorie
+                </span>
+                <span class="detail-row__value">
+                  Fahrzeuge
+                </span>
+              </div>
+            </div>
+            <div class="detail-row detail-row--text">
+              <i aria-hidden="true" class="detail-row__icon" data-lucide="map-pin">
+              </i>
+              <div class="detail-row__text">
+                <span class="detail-row__label">
+                  Ort
+                </span>
+                <span class="detail-row__value">
+                  golden.loc.garage
+                </span>
+              </div>
+            </div>
+            <section aria-label="Kauf" class="detail-group">
+              <h3 class="detail-group__title">
+                Kauf
+              </h3>
+              <div class="detail-group__rows">
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="building-2">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Marke
+                    </span>
+                    <span class="detail-row__value">
+                      golden.car.brand
+                    </span>
+                  </div>
+                </div>
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Kaufdatum
+                    </span>
+                    <span class="detail-row__value">
+                      20.05.2022
+                    </span>
+                  </div>
+                </div>
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="banknote">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Kaufpreis
+                    </span>
+                    <span class="detail-row__value">
+                      18.500,00 €
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section aria-label="Garantie und Fristen" class="detail-group">
+              <h3 class="detail-group__title">
+                Garantie und Fristen
+              </h3>
+              <div class="detail-group__rows">
+                <div class="detail-row">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar-clock">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Verfolgte Fristen
+                    </span>
+                    <div class="detail-row__value inventory-detail-list">
+                      <div class="inventory-tracked-date-detail-row">
+                        <div class="inventory-detail-list__item">
+                          <span class="inventory-detail-list__text">
+                            golden.date.service
+                          </span>
+                          <span class="inventory-detail-list__sub">
+                            25.03. · In 14 Tagen · noch 15.000 km
+                          </span>
+                        </div>
+                        <button class="btn btn--secondary btn--sm inventory-tracked-date-detail-row__done" type="button">
+                          Erledigt
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section aria-label="Zustand" class="detail-group">
+              <h3 class="detail-group__title">
+                Zustand
+              </h3>
+              <div class="detail-group__rows">
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="sparkles">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Zustand
+                    </span>
+                    <span class="detail-row__value">
+                      Gut
+                    </span>
+                  </div>
+                </div>
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="info">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Status
+                    </span>
+                    <span class="detail-row__value">
+                      Vorhanden
+                    </span>
+                  </div>
+                </div>
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="gauge">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Kilometerstand
+                    </span>
+                    <span class="detail-row__value">
+                      53.120 km · 20.02.
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section aria-label="Belege und Verlauf" class="detail-group">
+              <h3 class="detail-group__title">
+                Belege und Verlauf
+              </h3>
+              <div class="detail-group__rows">
+                <div class="detail-row">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="history">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Verlauf
+                    </span>
+                    <div class="detail-row__value">
+                      <div class="chart-host inventory-chart-section" style="--chart-label-width: measured;">
+                        <div class="inventory-chart-section__title">
+                          Kilometerstand über die Zeit
+                        </div>
+                        <svg aria-label="Kilometerstand über die Zeit" class="chart inventory-chart" role="img" viewBox="0 0 600 200">
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="14.0" y2="14.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="14.0">
+                            54.000
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="40.7" y2="40.7">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="40.7">
+                            52.000
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="67.3" y2="67.3">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="67.3">
+                            50.000
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="94.0" y2="94.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="94.0">
+                            48.000
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="120.7" y2="120.7">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="120.7">
+                            46.000
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="147.3" y2="147.3">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="147.3">
+                            44.000
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="174.0" y2="174.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" dy="-0.6em" text-anchor="end" x="50" y="174.0">
+                            42.000
+                          </text>
+                          <polygon class="inventory-chart__area" points="56.0,174.0 56.0,174.0 345.8,87.3 588.0,25.7 588.0,174.0">
+                          </polygon>
+                          <polyline fill="none" points="56.0,174.0 345.8,87.3 588.0,25.7" stroke="var(--module-inventory)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+                          </polyline>
+                          <circle cx="56.0" cy="174.0" fill="var(--module-inventory)" r="3.5">
+                            <title>
+                              10.03.2025: 42.000 km
+                            </title>
+                          </circle>
+                          <circle cx="345.8" cy="87.3" fill="var(--module-inventory)" r="3.5">
+                            <title>
+                              15.09.2025: 48.500 km
+                            </title>
+                          </circle>
+                          <circle cx="588.0" cy="25.7" fill="var(--module-inventory)" r="3.5">
+                            <title>
+                              20.02.: 53.120 km
+                            </title>
+                          </circle>
+                          <text class="chart__axis" text-anchor="start" x="56.0" y="193">
+                            10.03.2025
+                          </text>
+                          <text class="chart__axis" text-anchor="middle" x="322.8" y="193">
+                            31.08.2025
+                          </text>
+                          <text class="chart__axis" text-anchor="end" x="588.0" y="193">
+                            20.02.
+                          </text>
+                        </svg>
+                        <table class="sr-only">
+                          <caption>
+                            Kilometerstand über die Zeit
+                          </caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">
+                                Datum
+                              </th>
+                              <th scope="col">
+                                Kilometerstand
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <th scope="row">
+                                10.03.2025
+                              </th>
+                              <td>
+                                42.000 km
+                              </td>
+                            </tr>
+                            <tr>
+                              <th scope="row">
+                                15.09.2025
+                              </th>
+                              <td>
+                                48.500 km
+                              </td>
+                            </tr>
+                            <tr>
+                              <th scope="row">
+                                20.02.
+                              </th>
+                              <td>
+                                53.120 km
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <div class="inventory-history-list">
+                        <div class="inventory-history-entry">
+                          <div class="inventory-history-entry__main">
+                            <span class="inventory-history-entry__label">
+                              golden.log.service
+                            </span>
+                            <span class="inventory-history-entry__sub">
+                              20.02. · golden.garage · 53.120 km
+                            </span>
+                          </div>
+                        </div>
+                        <div class="inventory-history-entry">
+                          <div class="inventory-history-entry__main">
+                            <span class="inventory-history-entry__label">
+                              golden.log.tyres
+                            </span>
+                            <span class="inventory-history-entry__sub">
+                              15.09.2025 · 48.500 km · golden.log.note
+                            </span>
+                          </div>
+                        </div>
+                        <div class="inventory-history-entry">
+                          <div class="inventory-history-entry__main">
+                            <span class="inventory-history-entry__label">
+                              golden.log.service
+                            </span>
+                            <span class="inventory-history-entry__sub">
+                              10.03.2025 · golden.garage · 42.000 km
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-view__footer modal-panel__footer modal-panel__footer--delete-worded modal-panel__footer--has-delete modal-panel__footer--one-row modal-panel__footer--plain">
+      <button aria-label="golden.inv.car löschen" class="btn btn--danger-outline detail-view__action--start modal-panel__delete" id="inventory-detail-delete" title="Löschen" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+        </i>
+        <span class="btn__label modal-panel__delete-label">
+          Löschen
+        </span>
+      </button>
+      <button class="btn btn--primary" id="detail-view-edit" title="Bearbeiten" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+        </i>
+        <span class="btn__label">
+          Bearbeiten
+        </span>
+      </button>
+    </div>
+  </div>
+</dialog>
