@@ -37,7 +37,7 @@
 import { t, formatTime } from '/i18n.js';
 import { canSeeWidget as canSeeWidgetDefault, isPermAdmin, moduleAccess } from '/permissions.js';
 import { MODULE_ICON } from '/nav-icons.js';
-import { zonedDateKey, zonedTimeKey } from '/utils/timezone.js';
+import { zonedDateKey, zonedTimeKey } from '/shared/timezone.js';
 import { housekeepingSinceLabel } from '/utils/day-label.js';
 import { pantryExpiryPhrase } from '/utils/pantry-status.js';
 import { shiftTypeLabel } from '/utils/shift-label.js';
@@ -391,6 +391,10 @@ const WALL_DISPLAY_MODULES = new Set(['meals', 'shopping', 'housekeeping', 'wast
 /**
  * Der Kontext, den jede Quelle liest. Die Riegel kommen von aussen, damit
  * Cockpit (mit Widget-Konfiguration) und Wand (ohne) dieselben Quellen fragen.
+ * @param {{ todayKey?: string, tomorrowKey?: string, nowTime?: string,
+ *   cfg?: Array<{ id: string, visible?: boolean }>, isAdmin?: boolean, viewer?: object | null,
+ *   isModuleDisabled?: (module: string) => boolean, canSeeWidget?: (widgetId: string) => boolean,
+ *   existing?: unknown[], isDisplay?: boolean }} [options]
  */
 export function todaySheetContext({
   todayKey, tomorrowKey, nowTime, cfg = [], isAdmin = isPermAdmin(), viewer = null,
@@ -412,7 +416,13 @@ export function todaySheetContext({
     if (isDisplay && WALL_DISPLAY_MODULES.has(module)) return false;
     return moduleAccess(module) === 'none';
   };
-  return { todayKey, tomorrowKey, nowTime, isAdmin, viewer, moduleOff, canSeeWidget, widgetShown, existing };
+  // Dasselbe fuer das Widget-Recht: der Server vererbt die Modulsperre auf die
+  // Widgets (catalog.ts), ein Display hat also auch `widgets.waste = 'none'`.
+  // Ohne diese Ausnahme schwiege die Quelle am zweiten Riegel von
+  // `sourceSpeaks()`, obwohl die Daten ankommen (#2753). Die fuenf Widgets
+  // heissen wie ihre Module. Das Cockpit des Displays fragt ohne `isDisplay`.
+  const canSee = (/** @type {string} */ widget) => (isDisplay && WALL_DISPLAY_MODULES.has(widget)) || canSeeWidget(widget);
+  return { todayKey, tomorrowKey, nowTime, isAdmin, viewer, moduleOff, canSeeWidget: canSee, widgetShown, existing };
 }
 
 /** Die Zeilen aller sprechenden Quellen, plus ob eine davon „heute erledigt" meldet. */

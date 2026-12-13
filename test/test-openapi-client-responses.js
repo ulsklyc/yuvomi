@@ -5,8 +5,9 @@
  *        stimmt. Ein erzeugtes Modell, das am ersten echten Datensatz scheitert,
  *        ist schlimmer als keines. Diese Suite faehrt jede Lese- und Schreib-
  *        Operation des Vertrags gegen einen echten Server und haelt die Antwort
- *        gegen die Spec, in Typ, Format, Muster und `oneOf`-Zweig. Felder, die das
- *        Schema nicht nennt, sind rot. Bodies und Fehlerantworten prueft sie nicht.
+ *        gegen die Spec, mit derselben Ajv-Instanz wie die Anfragen
+ *        (test/openapi-response-validator.js). Felder, die das Schema nicht
+ *        nennt, sind rot. Bodies und Fehlerantworten prueft sie nicht.
  *
  * Ausfuehren: npm run test:openapi-client-responses
  */
@@ -15,9 +16,9 @@ import assert from 'node:assert/strict';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
 import { CLIENT_OPERATIONS } from './openapi-client-operations.js';
-import { schemaProblems } from './openapi-schema-check.js';
+import { responseValidator } from './openapi-response-validator.js';
 import { buildOpenApiSpec } from '../server/openapi.js';
-import { toLocalDateKey } from '../public/utils/date.js';
+import { toLocalDateKey } from '../public/shared/date.js';
 
 const { baseUrl: BASE } = await startTestServer({
   name: 'openapi-client-responses',
@@ -27,6 +28,7 @@ const { baseUrl: BASE } = await startTestServer({
 const API = `${BASE}/api/v1`;
 const json = { 'Content-Type': 'application/json' };
 const spec = buildOpenApiSpec({ protocol: 'http', get: () => 'localhost' }, '0.0.0');
+const schemaProblems = responseValidator(spec);
 
 await fetch(`${API}/auth/setup`, {
   method: 'POST', headers: json, body: JSON.stringify({ username: 'admin', display_name: 'Admin', password: 'adminpass123' }),
@@ -66,7 +68,7 @@ async function call(method, template, { params = {}, query = '', body, headers =
     : response;
   const schema = resolved.content?.['application/json']?.schema;
   assert.ok(schema, `${label}: ${res.status} ohne Schema`);
-  assert.deepEqual(schemaProblems(spec, schema, data, '$', { ignore }), [], label);
+  assert.deepEqual(schemaProblems(schema, data, { ignore }), [], label);
   return data;
 }
 

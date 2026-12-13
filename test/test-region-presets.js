@@ -10,7 +10,7 @@ import {
   resolveRegion,
   numberLocaleFor,
 } from '../public/settings/region-presets.js';
-import { CURRENCY_CODES } from '../public/utils/currency-codes.js';
+import { CURRENCY_CODES } from '../public/shared/currency-codes.js';
 import { REGION_TAG, formatUnit, getNumberFormat } from '../public/i18n.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
 import { withLocales } from './i18n-env.js';
@@ -18,6 +18,7 @@ import { formatDateKey, isRegionTag, regionLocale, resolveHouseholdLocale } from
 // The backend lists live in the settings registry since phase 2, C3: imported,
 // not cut from the route's text.
 import { VALID_DATE_FORMATS, VALID_TIME_FORMATS, isValidRegionValue } from '../server/settings/values.ts';
+import { pageSource } from './page-files.js';
 
 // Die Formprüfung aus getFormatLocale() wird IMPORTIERT, nicht gespiegelt. Bis
 // 20.09.2026 stand hier eine Kopie des Musters, und eine Kopie belegt nur, dass
@@ -250,7 +251,7 @@ const NUMBER_FORMAT_PLACES = [
     why: 'Wert mit Einheit: Wort aus der UI-Sprache, Zahl aus der Region (#1365)' },
   { file: 'public/utils/money.js', fn: 'numberSeparators',
     why: 'misst Dezimal- und Gruppentrenner JEDER Region für die Eingabe, zeigt nichts an' },
-  { file: 'public/utils/digits.js', fn: 'buildDigitMap',
+  { file: 'public/shared/digits.js', fn: 'buildDigitMap',
     why: 'liest die Ziffern jedes Ziffernsystems über das neutrale en, zeigt nichts an' },
   { file: 'public/settings/currency.js', fn: 'currencyShortLabel',
     why: 'liest nur das Währungssymbol für die Auswahl ("GBP £", #2166), formatiert keine Zahl' },
@@ -313,7 +314,7 @@ async function publicScripts() {
       if (ent.name === 'lucide.min.js') continue;
       const child = new URL(ent.name + (ent.isDirectory() ? '/' : ''), url);
       if (ent.isDirectory()) await walk(child);
-      else if (ent.name.endsWith('.js')) {
+      else if (/\.(js|ts)$/.test(ent.name)) {
         files.push({ rel: `public/${child.href.slice(root.href.length)}`, src: await readFile(child, 'utf8') });
       }
     }
@@ -759,7 +760,7 @@ test('formatMonthYear liest keine Zone und rollt nicht ueber die Monatsgrenze (#
 });
 
 test('Kalender und Budget nehmen fuer Monat und Jahr die EINE Funktion (#1607)', async () => {
-  const calendar = withoutCommentsKeepingLines(await readFile(new URL('../public/pages/calendar.js', import.meta.url), 'utf8'));
+  const calendar = withoutCommentsKeepingLines(pageSource('calendar'));
   const budget = withoutCommentsKeepingLines(await readFile(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
   for (const [name, source] of [['calendar.js', calendar], ['budget.js', budget]]) {
     assert.ok(/import \{[^}]*\bformatMonthYear\b[^}]*\} from '\/i18n\.js'/.test(source), `${name} importiert formatMonthYear nicht`);

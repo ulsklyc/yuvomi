@@ -41,7 +41,7 @@ export const TASKS_PREFIX = '/api/v1/tasks';
 export async function createTasksApp({ auth = [], jsonLimit, before = [], after = [], log }) {
   const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
   const { createErrorHandler } = await import('../server/middleware/error-handler.js');
-  const { default: tasksRouter } = await import('../server/routes/tasks.js');
+  const { default: tasksRouter } = await import('../server/routes/tasks/index.ts');
   const app = express();
   app.use(express.json(jsonLimit ? { limit: jsonLimit } : undefined));
   app.use(defaultEmptyBody);

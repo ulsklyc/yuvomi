@@ -37,11 +37,11 @@ import { emptyStateEl as emptyStateComponentEl, mountLoadError, searchEmptyEl } 
 import { scheduleUndoableDelete, vibrate, wireScrollFade, collapseOut, expandIn, toggleRegion, durationToken, easingToken } from '/utils/ux.js';
 import { redrawList } from '/utils/list-motion.js';
 import { wireSwipeRows, maybeShowSwipeHint } from '/utils/swipe-row.js';
-import { todayKey } from '/utils/date.js';
+import { todayKey } from '/shared/date.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
 import { locationLabel } from '/utils/pantry-locations.js';
 import { setBulkPill, clearBulkPill } from '/utils/bulk-pill.js';
-import { PANTRY_UNITS, normalizePantryQuantity, pantryUnitStep, pantryQuantityLabel } from '/utils/pantry-units.js';
+import { PANTRY_UNITS, normalizePantryQuantity, pantryUnitStep, pantryQuantityLabel } from '/shared/pantry-units.js';
 import {
   PANTRY_FILTERS,
   daysUntil,

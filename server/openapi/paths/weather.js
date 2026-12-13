@@ -1,5 +1,7 @@
 import { op, withValidationRefusal } from '../helpers.js';
 import { DEFAULT_LOCALE, getSupportedLocales } from '../../utils/i18n.js';
+import { TEXT, accepting } from '../lenient-query.js';
+import { GEOCODE_MAX_CHARS, GEOCODE_MIN_CHARS } from '../../services/weather-fields.js';
 
 // validateRequest() checks these (#2810). Both routes read `lang` leniently -
 // a region tag (`de-AT`) or an unknown code falls back - so it is plain text.
@@ -30,11 +32,21 @@ export function weatherPaths() {
             in: 'query',
             required: true,
             description: 'The place name, 2 to 100 characters after trimming surrounding spaces (counted in UTF-16 code units). Missing, empty or given twice answers 400 `name_too_short`.',
-            // Only what agrees with the route on every input: the exact 2..100
-            // is counted after trim in UTF-16 units and stays in the handler.
-            schema: { type: 'string', minLength: 1, 'x-reason': 'name_too_short' },
+            schema: { type: 'string', minLength: GEOCODE_MIN_CHARS, maxLength: GEOCODE_MAX_CHARS },
+            // The check reads only what agrees with the route on every input
+            // (#3035): the exact 2..100 is counted after trim in UTF-16 units
+            // and stays in the handler, with its reasons.
+            'x-accepts': { type: 'string', minLength: 1, 'x-reason': 'name_too_short' },
           },
-          langText(`Language of the results. Supported values: ${getSupportedLocales().join(', ')}. A region tag such as \`de-AT\` uses its language; anything else, and no value, means ${DEFAULT_LOCALE}.`),
+          // The enum is documentation only (#3035): a region tag or an
+          // unknown code falls back.
+          accepting(
+            {
+              ...langText(`Language of the results. Supported values: ${getSupportedLocales().join(', ')}. A region tag such as \`de-AT\` uses its language; anything else, and no value, means ${DEFAULT_LOCALE}.`),
+              schema: { type: 'string', enum: getSupportedLocales(), default: DEFAULT_LOCALE },
+            },
+            TEXT,
+          ),
         ],
       })),
     },

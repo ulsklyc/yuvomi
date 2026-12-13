@@ -132,7 +132,7 @@ export const FAMILY_AHEAD_PER_MEMBER = 6;
 
 /**
  * The fields of an event the week strip needs: day(s), colour by the rule of
- * public/utils/event-color.js and the title for the day name - the birthday
+ * public/shared/event-color.js and the title for the day name - the birthday
  * with the fields the browser translates it from (#524).
  */
 export function weekEventFields(event: SerializedEvent): WeekEvent {

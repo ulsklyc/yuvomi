@@ -48,7 +48,9 @@
  *          (server/routes/birthday-feed.js) and the six ICS feeds, moved out
  *          of server/index.js into server/routes/ics-feeds.js, carry it too;
  *          NOT_MIGRATED is empty and stays as a ratchet for a route file that
- *          a later PR adds without the check. Two more checks keep a route
+ *          a later PR adds without the check - server/routes/availability.js
+ *          (#1591) goes straight to MIGRATED on that ratchet. Two more checks
+ *          keep a route
  *          from hiding where the stack walk above does not look:
  *            - every `Router()` under server/ stands in a file the guard reads
  *              (server/routes/**, EXTRA_FILES) or on ROUTER_OUTSIDE with a
@@ -136,32 +138,32 @@ const MIGRATED = [
   'server/routes/recipes.js', 'server/routes/recipe-providers.js', 'server/routes/pantry.js',
   'server/routes/inventory/locations.js', 'server/routes/inventory/categories.js', 'server/routes/inventory/items.js',
   'server/routes/inventory/entries.js', 'server/routes/inventory/deadlines-feed.js',
-  'server/routes/housekeeping.js', 'server/routes/rewards.js',
+  'server/routes/housekeeping/index.ts', 'server/routes/rewards.js',
   'server/routes/waste/types.js', 'server/routes/waste/schedules.js', 'server/routes/waste/pickups.js',
   'server/routes/waste/occurrences.js', 'server/routes/waste/sources.js', 'server/routes/waste/import.js',
   'server/routes/waste/reminder-settings.js', 'server/routes/waste/feed.js',
   'server/routes/schedule.js', 'server/routes/schedule-extras.js', 'server/routes/schedule-feed.js',
   'server/routes/schedule-preferences.js',
-  'server/routes/split-expenses.js', 'server/routes/backup.js', 'server/routes/system.js', 'server/routes/changelog.js',
+  'server/routes/split-expenses/index.ts', 'server/routes/backup.js', 'server/routes/system.js', 'server/routes/changelog.js',
   'server/routes/health/vitals.js', 'server/routes/health/medications.js', 'server/routes/health/labs.js',
   'server/routes/health/activities.js', 'server/routes/health/export.js', 'server/routes/health/cycle.js',
   'server/routes/health/cycle-feed.js', 'server/routes/health/caregivers.js', 'server/routes/health/visibility-defaults.js',
   'server/routes/health/fasting.js', 'server/routes/health/prevention.js', 'server/routes/health/nutrition.js',
   'server/routes/contacts.js', 'server/routes/cardav.js', 'server/routes/meals.js',
-  'server/routes/shopping.js', 'server/routes/documents.js', 'server/routes/document-storage-google-drive.js',
+  'server/routes/shopping/index.ts', 'server/routes/documents/index.ts', 'server/routes/document-storage-google-drive.js',
   'server/routes/dms.js',
   'server/routes/budget/accounts.js', 'server/routes/budget/categories.js', 'server/routes/budget/entries.js',
   'server/routes/budget/loans.js', 'server/routes/budget/plans.js', 'server/routes/budget/stats.js',
   'server/routes/budget/transfers.js', 'server/routes/subscriptions.js',
-  'server/routes/calendar/read.js', 'server/routes/calendar/crud.js', 'server/routes/calendar/local-calendars.js',
+  'server/routes/calendar/read.js', 'server/routes/calendar/crud/index.ts', 'server/routes/calendar/local-calendars.js',
   'server/routes/calendar/feed.js', 'server/routes/calendar/sync-targets.js', 'server/routes/calendar/subscriptions.js',
   'server/routes/dashboard.js',
   'server/routes/calendar/google.js', 'server/routes/calendar/apple.js', 'server/routes/calendar/caldav.js',
   'server/routes/calendar/outlook.js',
-  'server/routes/tasks.js',
+  'server/routes/tasks/index.ts',
   'server/routes/preferences.js', 'server/routes/push.js',
   'server/auth.js',
-  'server/routes/birthday-feed.js', 'server/routes/ics-feeds.js',
+  'server/routes/birthday-feed.js', 'server/routes/ics-feeds.js', 'server/routes/availability.js',
 ];
 
 /** @param {string} dir @returns {string[]} */
@@ -233,11 +235,11 @@ test('NOT_MIGRATED only shrinks: every entry exists and still has a route withou
   }
 });
 
-test('server/auth.js: all 47 routes of groups 12a and 12b carry validateRequest()', () => {
+test('server/auth.js: all 56 routes including native passkeys carry validateRequest()', () => {
   const routes = files.get('server/auth.js') ?? [];
   const validated = routes.filter((r) => r.validated).map((r) => r.route);
-  assert.equal(routes.length, 47, 'the auth router and its builders register 47 routes');
-  assert.equal(validated.length, 47, `${validated.length} routes of server/auth.js carry validateRequest()`);
+  assert.equal(routes.length, 56, 'the auth router and its builders register 56 routes');
+  assert.equal(validated.length, 56, `${validated.length} routes of server/auth.js carry validateRequest()`);
   assert.ok(MIGRATED.includes('server/auth.js') && !NOT_MIGRATED.includes('server/auth.js') && !('server/auth.js' in PARTIAL), 'server/auth.js is on MIGRATED only');
 });
 

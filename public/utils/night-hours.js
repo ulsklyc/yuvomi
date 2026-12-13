@@ -13,7 +13,7 @@
 
 import '../night-hours.js';
 import { getDisplayDeviceSettings } from './display-device-state.js';
-import { displayTimeZone } from './timezone.js';
+import { displayTimeZone } from '../shared/timezone.js';
 
 const core = globalThis.yuvomiNightHours;
 

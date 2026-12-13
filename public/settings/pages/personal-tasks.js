@@ -1,7 +1,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
-import { caldavTargetValue, SYNC_TARGET_LOCAL } from '/utils/sync-target.js';
+import { caldavTargetValue, SYNC_TARGET_LOCAL } from '/shared/sync-target.js';
 import { getPreferences, savePreferences } from '/settings/preferences-cache.js';
 import { createRetryState, settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
 import { errorSentence } from '/utils/friendly-error.js';

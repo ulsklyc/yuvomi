@@ -111,7 +111,7 @@ test('buildCycleFeed: fruchtbares Fenster + Eisprung nur bei aktivierter Fruchtb
 });
 
 // Der Feed muss dieselbe Verhuetungs-Unterdrueckung
-// beachten wie predictCycle() (suppressesFertility(), public/utils/health-cycle.js)
+// beachten wie predictCycle() (suppressesFertility(), public/shared/health-cycle.js)
 // - vorher pruefte er nur track_fertility und schickte bei hormoneller
 // Verhuetung weiter Eisprung-/Fruchtbares-Fenster-Termine, obwohl der
 // Zyklus-Tab die Vorhersage laengst pausiert.

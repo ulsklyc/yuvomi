@@ -9,7 +9,7 @@ import * as db from '../../db.js';
 import { withTx } from '../../db/tx.ts';
 import { str, oneOf, num, color as validateColor, MAX_SHORT } from '../../api/formats.ts';
 import { resyncSubscriptionBookings } from '../subscriptions.js';
-import { CURRENCY_CODES } from '../../../public/utils/currency-codes.js';
+import { CURRENCY_CODES } from '../../../public/shared/currency-codes.js';
 import {
   budgetFilter, listAccounts, netWorthSummary, accountGoneFor, ACCOUNT_SHELL, ACCOUNT_TYPE_KEYS, nextAccountSortOrder, cents, refusal, refusals, refuse,
 } from './helpers.js';
@@ -36,9 +36,10 @@ function pathId(req, name = 'id') {
  * (netWorthSummary in helpers.js, #2302)
  */
 router.get('/accounts', validateRequest(), (req, res) => {
+  const database = db.get();
   const includeArchived = req.query.include_archived === '1' || req.query.include_archived === 'true';
   const accounts = listAccounts(includeArchived, budgetFilter(req, 'e', { scoped: false }));
-  res.json({ data: { accounts, ...netWorthSummary(accounts) } });
+  res.json({ data: { accounts, ...netWorthSummary(database, accounts) } });
 });
 
 /**

@@ -1,7 +1,7 @@
 /**
  * Modul: Haushaltshilfe - Wertelisten, Grenzen und Muster der Eingabefelder (#2810)
  * Zweck: EINE Quelle fuer zwei Leser, die nie auseinanderlaufen duerfen:
- *          - die Handpruefung in server/routes/housekeeping.js, die mit diesen
+ *          - die Handpruefung in server/routes/housekeeping/, die mit diesen
  *            Listen und Grenzen weiter prueft;
  *          - das OpenAPI-Dokument (server/openapi/paths/housekeeping.js), dessen
  *            Schemata validateRequest() vor dem Handler prueft.

@@ -25,6 +25,7 @@ import { createLogger } from '../../logger.js';
 import * as googleCalendar from '../../services/google-calendar.js';
 import * as caldavSync from '../../services/caldav-sync.js';
 import * as outlookCalendar from '../../services/outlook-calendar.js';
+import * as db from '../../db.js';
 
 const log = createLogger('Calendar');
 const router = express.Router();
@@ -45,11 +46,12 @@ function soleAssignee(ids) {
  * `defaultAssigneeUserId` traegt fuer Aufrufer der Altform die Person nur, wenn
  * es genau eine ist: ein aelterer Client liest es als "der Kalender genau dieser
  * Person", und ein gemeinsamer Kalender ist das fuer keine von beiden.
+ * @param {ReturnType<typeof db.get>} conn
  * @returns {Promise<Array<{id: string, summary: string, defaultAssigneeUserIds: number[], defaultAssigneeUserId: number|null}>>}
  */
-async function listGoogleTargets() {
-  if (!googleCalendar.getStatus().connected) return [];
-  const calendars = await googleCalendar.listCalendars();
+async function listGoogleTargets(conn) {
+  if (!googleCalendar.getStatus(conn).connected) return [];
+  const calendars = await googleCalendar.listCalendars(conn);
   return calendars
     .filter((cal) => cal.enabled && cal.writable)
     .map((cal) => ({
@@ -71,10 +73,10 @@ async function listGoogleTargets() {
  */
 async function listCaldavTargets() {
   const targets = [];
-  for (const account of caldavSync.listAccounts()) {
+  for (const account of caldavSync.listAccounts(db.get())) {
     // Ein Konto mit defekter Auswahl darf die uebrigen nicht mitreissen.
     try {
-      const calendars = await caldavSync.getCalendars(account.id);
+      const calendars = await caldavSync.getCalendars(db.get(), account.id);
       // Nur Kalender, die neue Termine annehmen (#1840): ein nur lesbar
       // geteilter wiese jeden Upload ab. Ohne Angabe des Servers wie bisher.
       for (const cal of calendars.filter((c) => c.enabled && c.writable !== false)) {
@@ -98,12 +100,13 @@ async function listCaldavTargets() {
  * Outlook-Ziele: alle aktivierten UND beschreibbaren Kalender je Konto, aus der
  * DB (kein Netzzugriff). Konten im Reauth-Zustand bleiben wählbar - der Push
  * holt nach dem Reconnect nach.
+ * @param {ReturnType<typeof db.get>} conn
  * @returns {Array<{accountId: number, accountName: string, calendarId: string, calendarName: string}>}
  */
-function listOutlookTargets() {
+function listOutlookTargets(conn) {
   const targets = [];
-  for (const account of outlookCalendar.listAccounts()) {
-    for (const cal of outlookCalendar.listCalendarSelection(account.id)) {
+  for (const account of outlookCalendar.listAccounts(conn)) {
+    for (const cal of outlookCalendar.listCalendarSelection(conn, account.id)) {
       if (!cal.enabled || !cal.canEdit) continue;
       targets.push({
         accountId: account.id,
@@ -136,8 +139,9 @@ router.get('/sync-targets', refuseWhileRestoring, validateRequest(), async (req,
   if (!mayWriteModule(req, 'calendar')) {
     return res.status(403).json({ error: 'Write access to the calendar is required.', code: 403, reason: 'cross_module_access' });
   }
+  const conn = db.get();
   const [google, caldav] = await Promise.all([
-    listGoogleTargets().catch((err) => {
+    listGoogleTargets(conn).catch((err) => {
       log.warn('Sync targets: Google list failed:', err);
       return [];
     }),
@@ -148,7 +152,7 @@ router.get('/sync-targets', refuseWhileRestoring, validateRequest(), async (req,
   ]);
   let outlook = [];
   try {
-    outlook = listOutlookTargets();
+    outlook = listOutlookTargets(conn);
   } catch (err) {
     log.warn('Sync targets: Outlook list failed:', err);
   }

@@ -1,0 +1,273 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/auth/users 200
+# GET /api/v1/documents/folders 200
+# GET /api/v1/documents/meta/options 200
+# GET /api/v1/documents?status=active 500
+# GET /api/v1/family/members 200
+# GET /api/v1/preferences 200
+# render rejected: ApiError: Internal server error.
+<main id="component-root">
+  <div class="app-page app-page--fold-head app-page--full documents-page" data-composition="full">
+    <a class="documents-skip sr-only" data-documents-skip href="#documents-list">
+      Zu den Dokumenten
+    </a>
+    <div class="documents-toolbar page-toolbar page-toolbar--fold-search page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Dokumente
+      </h1>
+      <label class="documents-local-only documents-toolbar__search page-search page-toolbar__center" for="documents-search">
+        <span class="page-search__label sr-only">
+          Dokumente durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="documents-search" placeholder="Dokumente durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button aria-label="Aus DMS verlinken" class="btn btn--secondary documents-dms-link-btn documents-local-only" hidden id="documents-dms-link-btn" title="Aus DMS verlinken" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="link">
+          </i>
+          <span class="documents-dms-link-btn__label">
+            Aus DMS verlinken
+          </span>
+        </button>
+        <div aria-label="Dokumentansicht" class="documents-local-only documents-view-toggle segmented segmented--icons" role="group">
+          <button aria-label="Rasteransicht" aria-pressed="false" class="documents-view-toggle__btn segmented__item" data-view="grid" title="Rasteransicht" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="layout-grid">
+            </i>
+          </button>
+          <button aria-label="Listenansicht" aria-pressed="true" class="documents-view-toggle__btn is-active segmented__item" data-view="list" title="Listenansicht" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list">
+            </i>
+          </button>
+        </div>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Sortieren und auswählen" class="btn btn--icon btn--secondary documents-local-only documents-tools-btn page-tools-btn popover-menu__trigger" popovertarget="documents-tools-menu" title="Sortieren und auswählen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div aria-label="Sortieren und auswählen" class="documents-tools-menu popover-menu" id="documents-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="fold-search" data-fold-search="documents-search" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="search">
+            </i>
+            <span>
+              Dokumente durchsuchen
+            </span>
+          </button>
+          <div aria-labelledby="documents-tools-view-label" class="documents-tools-menu__view popover-menu__group" role="group">
+            <div class="popover-menu__label" id="documents-tools-view-label">
+              Dokumentansicht
+            </div>
+            <button aria-checked="false" class="popover-menu__item" data-view-choice="grid" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Rasteransicht
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-trail" data-lucide="layout-grid">
+              </i>
+            </button>
+            <button aria-checked="true" class="popover-menu__item" data-view-choice="list" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Listenansicht
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-trail" data-lucide="list">
+              </i>
+            </button>
+          </div>
+          <div class="documents-tools-menu__view popover-menu__separator" role="separator">
+          </div>
+          <div aria-labelledby="documents-tools-sort-label" class="popover-menu__group" role="group">
+            <div class="popover-menu__label" id="documents-tools-sort-label">
+              Sortierung
+            </div>
+            <button aria-checked="true" class="popover-menu__item" data-sort="updated" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Zuletzt geändert
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="name" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Name
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="size" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Größe
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="expiring" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Ablaufdatum
+              </span>
+            </button>
+          </div>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <div aria-labelledby="documents-tools-direction-label" class="popover-menu__group" role="group">
+            <div class="popover-menu__label" id="documents-tools-direction-label">
+              Reihenfolge
+            </div>
+            <button aria-checked="false" class="popover-menu__item" data-sort-direction="asc" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Aufsteigend
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-trail" data-lucide="arrow-up-narrow-wide">
+              </i>
+            </button>
+            <button aria-checked="true" class="popover-menu__item" data-sort-direction="desc" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Absteigend
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-trail" data-lucide="arrow-down-wide-narrow">
+              </i>
+            </button>
+          </div>
+          <div class="popover-menu__separator" data-select-separator role="separator">
+          </div>
+          <button class="popover-menu__item" data-action="enter-select" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list-checks">
+            </i>
+            <span>
+              Mehrere auswählen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="select-all" hidden role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="check-check">
+            </i>
+            <span>
+              Alle auswählen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="select-archive" hidden role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="archive">
+            </i>
+            <span>
+              Archivieren
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="documents-filters">
+      <div aria-label="Status" class="documents-local-only documents-status segmented" id="documents-status" role="radiogroup">
+        <button aria-checked="true" class="is-active segmented__item" data-tab-id="active" role="radio" tabindex="0" type="button">
+          Aktiv
+        </button>
+        <button aria-checked="false" class="segmented__item" data-tab-id="archived" role="radio" tabindex="-1" type="button">
+          Archiviert
+        </button>
+      </div>
+      <div class="documents-filters__chips">
+        <button aria-controls="documents-folder-browser documents-category-browser" aria-expanded="false" class="documents-folder-chip filter-chip filter-chip--sm" id="documents-folder-toggle" type="button">
+          <i aria-hidden="true" class="documents-folder-chip__icon icon-md" data-lucide="folders">
+          </i>
+          <span class="documents-folder-browser__toggle-label">
+            Alle Dokumente
+          </span>
+          <span class="documents-folder-chip__facet" id="documents-folder-chip-facet">
+          </span>
+          <i aria-hidden="true" class="documents-folder-browser__chevron icon-sm" data-lucide="chevron-down">
+          </i>
+        </button>
+        <div class="documents-filter-chips documents-filter-chips--person documents-local-only" id="documents-person-filter">
+        </div>
+        <div aria-label="Ablauffristen: bald oder schon abgelaufen" class="documents-filter-chips documents-filter-chips--deadlines documents-local-only" id="documents-expiring-filter" role="group">
+        </div>
+        <div aria-label="Kategorie (Art des Dokuments)" class="documents-filter-chips documents-local-only" id="documents-category" role="group">
+        </div>
+      </div>
+    </div>
+    <div class="documents-browser-layout">
+      <aside aria-label="Ordner (Ablageort)" class="documents-folder-browser">
+        <div class="documents-folder-browser__head">
+          <h2 class="documents-folder-browser__title" id="documents-folder-browser-title">
+            Ordner
+          </h2>
+          <button aria-label="Ordner hinzufügen" class="documents-folder-browser__add documents-local-only" id="documents-folder-add" title="Ordner hinzufügen" type="button">
+            <i aria-hidden="true" data-lucide="folder-plus">
+            </i>
+          </button>
+        </div>
+        <ul class="documents-folder-browser__list row-carrier" id="documents-folder-browser">
+        </ul>
+        <section hidden id="paperless-folder-nav">
+        </section>
+        <h2 class="documents-category-browser__title documents-folder-browser__title documents-local-only" id="documents-category-browser-title">
+          Kategorie
+        </h2>
+        <ul aria-labelledby="documents-category-browser-title" class="documents-category-browser documents-folder-browser__list documents-local-only row-carrier" id="documents-category-browser">
+        </ul>
+      </aside>
+      <div class="documents-browser-main">
+        <nav aria-label="Ordnerpfad" class="documents-breadcrumb documents-local-only" hidden id="documents-breadcrumb">
+        </nav>
+        <div aria-busy="true" class="documents-list documents-list--list documents-local-only row-carrier" id="documents-list">
+          <div aria-hidden="true" class="skeleton-list">
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+          </div>
+        </div>
+        <section class="paperless-folder" hidden id="paperless-folder-content">
+        </section>
+      </div>
+    </div>
+    <button aria-label="Dokument hinzufügen" class="page-fab" data-dock-label="Dokument" id="fab-new-document">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

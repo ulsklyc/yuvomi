@@ -27,8 +27,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tempDir } from './tmp-dir.js';
 import { REQUIRED_NAPI, declaredNodeRange, runtimeProblem } from '../server/utils/node-runtime.js';
@@ -39,7 +39,6 @@ const lock = JSON.parse(readFileSync(join(ROOT, 'package-lock.json'), 'utf8'));
 
 const DRIVER = 'better-sqlite3-multiple-ciphers';
 const GATE = 'server/utils/sqlite-driver.js';
-const CHECK = 'server/utils/require-supported-runtime.js';
 
 // ---------------------------------------------------------------------------
 // Reine Funktion
@@ -101,77 +100,12 @@ test('no package.json script still passes --experimental-sqlite', () => {
   assert.equal(flagged.length, 0, `${flagged.length} scripts still pass --experimental-sqlite, e.g. ${flagged.slice(0, 3).map(([k]) => k).join(', ')}`);
 });
 
-test('the runtime check carries no Node version of its own', () => {
-  for (const file of ['server/utils/node-runtime.js', GATE, CHECK]) {
-    const code = codeLines(readFileSync(join(ROOT, file), 'utf8')).join('\n');
-    assert.ok(!/\b\d+\.\d+\.\d+\b/.test(code), `${file} must not spell out a Node version`);
-  }
-});
-
 test('the runtime this suite runs on passes the check', () => {
   assert.equal(runtimeProblem({ node: process.versions.node, napi: process.versions.napi }), null);
 });
 
-// ---------------------------------------------------------------------------
-// Niemand kommt an der Pruefung vorbei
-// ---------------------------------------------------------------------------
-
-/**
- * Zeilen ohne Kommentarzeilen: JSDoc nennt den Treiber als Typ, das zaehlt nicht.
- * Ein Blockkommentar am Zeilenanfang wird HERAUSGESCHNITTEN, nicht die Zeile
- * verworfen: hinter `/* x *\/` kann ein Import stehen.
- */
-function codeLines(source) {
-  return source.split('\n')
-    .map((line) => line.replace(/^(\s*\/\*.*?\*\/)+/, ''))
-    .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line));
-}
-
-function sourceFiles(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-    const full = join(dir, entry.name);
-    const rel = relative(ROOT, full);
-    if (entry.isDirectory()) {
-      if (rel === 'test' || rel === join('public', 'vendor')) continue;
-      sourceFiles(full, out);
-    } else if (/\.(js|mjs|cjs)$/.test(entry.name)) {
-      out.push(rel.split('\\').join('/'));
-    }
-  }
-  return out;
-}
-
-function driverImporters() {
-  // Mit Unterpfad: das Paket exportiert `<name>/darwin-arm64` usw., und jeder
-  // davon liefert eine funktionierende Database.
-  const quoted = new RegExp(`['"\`]${DRIVER}(/[^'"\`]*)?['"\`]`);
-  return sourceFiles(ROOT).filter((file) =>
-    codeLines(readFileSync(join(ROOT, file), 'utf8')).some((line) => quoted.test(line)));
-}
-
-test('outside test/, only the gate module loads the database driver', () => {
-  assert.deepEqual(driverImporters(), [GATE]);
-});
-
-test('the gate module imports the check on the line above the driver', () => {
-  // ES-Module werten Importe in Quellreihenfolge aus. Steht die Pruefung
-  // darueber, ist sie gelaufen, bevor der Treiber ueberhaupt geladen wird -
-  // und haengt nicht daran, dass er sein Binary erst im Konstruktor laedt.
-  const imports = codeLines(readFileSync(join(ROOT, GATE), 'utf8')).filter((line) => /^\s*import\b/.test(line));
-  assert.deepEqual(imports, [
-    `import './${CHECK.split('/').pop()}';`,
-    `import Database from '${DRIVER}';`,
-  ]);
-});
-
-test('the check module runs the check in its own body and imports nothing else', () => {
-  const lines = codeLines(readFileSync(join(ROOT, CHECK), 'utf8'));
-  assert.deepEqual(lines.filter((line) => /^\s*import\b/.test(line)), [
-    "import { assertSupportedRuntime } from './node-runtime.js';",
-  ]);
-  assert.match(lines.join('\n'), /^assertSupportedRuntime\(\);$/m);
-});
+// Niemand kommt an der Pruefung vorbei: ausserhalb von test/ laedt nur das Gatter den
+// Treiber (Lint-Regel DRIVER-GATE, F16), keine Node-Version steht darin (NODE-VERSION).
 
 // ---------------------------------------------------------------------------
 // Als Programm

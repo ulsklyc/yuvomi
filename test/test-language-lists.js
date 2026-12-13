@@ -87,8 +87,9 @@ test('OpenAPI: `lang` nennt genau die App-Sprachen', async () => {
 
   // The weather routes read `lang` leniently (a region tag such as `de-AT`, an
   // OpenWeatherMap code, anything else falls back), and validateRequest() checks
-  // the document since #2810: there it is plain text, an enum would refuse what
-  // the routes take. The geocode search still names the app languages.
+  // the document since #2810: an enum it checks would refuse what the routes
+  // take, so the check reads `x-accepts` beside the documented enum (#3035).
+  // `GET /weather` takes OpenWeatherMap codes too and stays plain text.
   // The budget categories read it the same way (#1859: an unknown code falls
   // back to the household language, group 9 of #2810) and name the languages
   // in the description. The holiday regions read it through
@@ -101,11 +102,17 @@ test('OpenAPI: `lang` nennt genau die App-Sprachen', async () => {
     ['GET /api/v1/budget/categories', { namesLocales: true }],
     ['GET /api/v1/budget/categories/{categoryKey}/subcategories', { namesLocales: true }],
   ]);
+  // Where the description names the app languages, the schema documents them
+  // as its enum and validateRequest() checks plain text in `x-accepts` (#3035).
   for (const { where, param } of langParams) {
     const lenient = LENIENT.get(where);
     if (lenient) {
-      assert.deepEqual(param.schema, { type: 'string' }, `${where}: lang is plain text`);
-      if (!lenient.namesLocales) continue;
+      if (!lenient.namesLocales) {
+        assert.deepEqual(param.schema, { type: 'string' }, `${where}: lang is plain text`);
+        continue;
+      }
+      assert.deepEqual(sorted(param.schema.enum), sorted(APP_LOCALES), `${where}: lang-Enum weicht von SUPPORTED_LOCALES ab`);
+      assert.deepEqual(param['x-accepts'], { type: 'string' }, `${where}: the check takes plain text`);
     } else {
       assert.deepEqual(sorted(param.schema.enum), sorted(APP_LOCALES), `${where}: lang-Enum weicht von SUPPORTED_LOCALES ab`);
     }

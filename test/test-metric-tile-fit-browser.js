@@ -15,8 +15,10 @@
  * WARUM IM BROWSER. Wie breit "116/74" in Title 1 steht und ob eine Flex-Zeile
  * umbricht, weiss nur der Browser. Die Sonde braucht dafuer weder Server noch
  * Anmeldung: eine statische Seite mit den ECHTEN Stylesheets und dem Markup,
- * das `cardMarkup()` und `overviewVitalCardMarkup()` (public/pages/health.js)
- * schreiben. Dass dieses Markup noch das der Seite ist, haelt der erste Test.
+ * das `cardMarkup()` und `overviewVitalCardMarkup()` (public/pages/health/)
+ * schreiben (test/metric-tile-fixture.js). Dass dieses Markup noch das der
+ * Seite ist, messen test-health-vitals.js und test-health-cycle.js am
+ * Klassengeruest der echten Renderer.
  *
  * JEDE SONDE PRUEFT ZUERST, DASS SIE ETWAS MISST: eine Kachel ohne Einheit
  * bricht nirgends um.
@@ -24,66 +26,22 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { tempDir } from './tmp-dir.js';
+import { HEALTH_HOSTS } from './metric-tile-fixture.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHEETS = ['tokens', 'reset', 'layout', 'typography', 'panel', 'health'];
-
-/* Der breiteste Wert zuerst: dreistellig ueber dreistellig ist der Fall, an dem
- * die Stufen bemessen sind. Die uebrigen zeigen, dass kurze Werte mitkommen. */
-const VALUES = [
-  ['116/74', 'mmHg'], ['180/110', 'mmHg'], ['98', '%'], ['72', 'bpm'],
-  ['36,6', '°C'], ['7:30', 'Std.'], ['108', 'mg/dL'], ['82,4', 'kg'],
-];
-
-/* Die Trendlinie, wie `sparklineMarkup()` sie schreibt (ohne den Verlauf). */
-const SPARK = '<svg class="metric-card__spark" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><polyline points="3,20 50,8 97,14" fill="none" stroke-width="1.5" /></svg>';
-/* Ein Label, das in jeder Kachel unter ~250px zwei Zeilen braucht. */
-const LONG_LABEL = 'Sauerstoffsättigung im Blut';
-
-function tile(extraClass, [value, unit], { label = 'Blutdruck', spark = false } = {}) {
-  return `<button type="button" class="metric-card metric-card--select${extraClass}">
-    <span class="metric-card__head"><i class="metric-card__icon" aria-hidden="true"></i><span class="metric-card__label">${label}</span></span>
-    <span class="metric-card__body"><span class="metric-card__value">${value}</span> <span class="metric-card__unit">${unit}</span></span>
-    ${spark ? SPARK : ''}
-    <span class="metric-card__meta"><span>03.10.</span></span>
-  </button>`;
-}
-
-/* GEMISCHTE KACHELN, wie die Seite sie hat: mit und ohne Trendlinie, ein- und
- * zweizeiliges Label. Acht gleiche Kacheln sind von selbst gleich hoch und
- * sagen nichts ueber die geteilten Zeilen aus `.metric-rows`. Seit R24 (G5
- * P2-6) fuehren beide Kachelbauer die Trendlinie (`overviewVitalCardMarkup()`,
- * `cardMarkup()`). */
-const mixed = (extraClass, { sparks }) => VALUES.map((v, i) => tile(extraClass, v, {
-  label: i % 4 === 1 ? LONG_LABEL : 'Blutdruck',
-  spark: sparks && i % 2 === 0,
-})).join('');
 
 const PAGE = `<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 ${SHEETS.map((name) => `<link rel="stylesheet" href="${pathToFileURL(join(ROOT, 'public/styles', `${name}.css`)).href}">`).join('\n')}
 </head><body>
-<div id="host-overview"><div class="health-overview__vitals-grid metric-rows">${mixed(' metric-card--inset', { sparks: true })}</div></div>
-<div id="host-vitals"><div class="health-vitals__cards metric-rows">${mixed('', { sparks: true })}</div></div>
-<div id="host-cycle" style="padding: 0 16px"><div class="cycle-hero">
-  <div class="cycle-ring"></div>
-  <div class="cycle-today">Heute</div>
-  <div class="cycle-hero__side">
-    <div class="cycle-stats">
-      <div class="metric-card cycle-stat"><span class="metric-card__label cycle-stat__head">Nächste Periode</span><span class="metric-card__value cycle-stat__value">12.11.</span></div>
-      <div class="metric-card cycle-stat"><span class="metric-card__label cycle-stat__head">Fruchtbares Fenster</span><span class="metric-card__value cycle-stat__value">29.10. - 03.11.</span><span class="metric-card__note cycle-stat__sub">Eisprung: 03.11.</span></div>
-      <div class="metric-card cycle-stat"><span class="metric-card__label cycle-stat__head">Zyklusschwankung</span><span class="metric-card__value cycle-stat__value">2 Tage</span><span class="metric-card__note cycle-stat__sub">Regelmäßig</span></div>
-      <div class="metric-card cycle-stat cycle-stat--dual"><div class="cycle-stat__pair-row"><div class="cycle-stat__pair-item"><span class="metric-card__label cycle-stat__head">Ø Zykluslänge</span><span class="metric-card__value cycle-stat__value">28 Tage</span></div><div class="cycle-stat__pair-item"><span class="metric-card__label cycle-stat__head">Ø Periodenlänge</span><span class="metric-card__value cycle-stat__value">5 Tage</span></div></div></div>
-    </div>
-  </div>
-</div></div>
-<div id="host-plain"><div class="metric-grid"><article class="metric-card"><div class="metric-card__label">Einnahmen</div><div class="metric-card__value">24.503,00 €</div></article><article class="metric-card"><div class="metric-card__label">Ausgaben</div><div class="metric-card__value">1.200,00 €</div></article><article class="metric-card"><div class="metric-card__label">Saldo</div><div class="metric-card__value">23.303,00 €</div></article></div></div>
+${HEALTH_HOSTS}<div id="host-plain"><div class="metric-grid"><article class="metric-card"><div class="metric-card__label">Einnahmen</div><div class="metric-card__value">24.503,00 €</div></article><article class="metric-card"><div class="metric-card__label">Ausgaben</div><div class="metric-card__value">1.200,00 €</div></article><article class="metric-card"><div class="metric-card__label">Saldo</div><div class="metric-card__value">23.303,00 €</div></article></div></div>
 </body></html>`;
 
 let browser;
@@ -156,20 +114,8 @@ function assertOneLine(rows, where) {
   assert.equal(bad.length, 0, `${where}: ${bad.length} von ${rows.length} Messungen ohne gemeinsame Zeile\n  ${sample.join('\n  ')}`);
 }
 
-test('die Sonde misst das Markup, das health.js schreibt', () => {
-  const source = readFileSync(join(ROOT, 'public/pages/health.js'), 'utf8');
-  // Beide Kachelbauer setzen Wert und Einheit als Geschwister in `.metric-card__body`.
-  const pair = source.split('<span class="metric-card__value">${esc(card.value)}</span>${unit ? ` <span class="metric-card__unit">${unit}</span>` : \'\'}').length - 1;
-  assert.equal(pair, 2, 'cardMarkup() und overviewVitalCardMarkup() setzen Wert und Einheit nicht mehr so, wie die Sonde sie nachbaut');
-  assert.equal(source.split('<span class="metric-card__body">${valueHtml}</span>').length - 1, 2);
-  assert.ok(source.includes('class="health-vitals__cards metric-rows"'), 'das Raster der Vitalwerte-Seite heisst anders');
-  assert.ok(source.includes('class="health-overview__vitals-grid metric-rows"'), 'das Raster der Uebersicht heisst anders');
-  assert.ok(source.includes('metric-card metric-card--select metric-card--inset'), 'die Kachel der Uebersicht ist nicht mehr --inset');
-  // Die Trendlinie steht zwischen Wert und Meta - seit R24 (G5 P2-6, EINE
-  // Kachel) auch in der Uebersicht.
-  assert.ok(source.includes('<svg class="metric-card__spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">'), 'die Trendlinie ist anders gebaut');
-  assert.equal(source.split("${latest ? sparklineMarkup(series.points, 'value_num', metric) : ''}").length - 1, 2, 'beide Kachelbauer fuehren die Trendlinie');
-});
+// Dass die Kacheln der Sonde die der Seite sind, misst test-health-vitals.js
+// am Klassengeruest der echten Renderer (test/metric-tile-fixture.js).
 
 test('die Sonde erkennt einen Umbruch: eine zu schmale Kachel faellt auf', async () => {
   // Gegenprobe am Messgeraet selbst. 100px sind schmaler als jede Kachel der
@@ -320,12 +266,7 @@ test('der Container ist die Wertzeile, nicht die Kachel', async () => {
  * stellt `.cycle-hero` die Spalte um, und deren `align-items: center` machte
  * `.cycle-hero__side` shrink-to-fit: gemessen 8px Seite, Raster "0px 0px",
  * Kacheln 26px, die Texte liefen buchstabenweise senkrecht. */
-test('die Sonde misst das Zyklus-Markup, das health.js schreibt', () => {
-  const source = readFileSync(join(ROOT, 'public/pages/health.js'), 'utf8');
-  assert.match(source, /<div class="cycle-hero">\s*\$\{cycleRingMarkup\(prediction\)\}/, 'der Zykluskopf beginnt nicht mehr mit dem Ring');
-  assert.match(source, /<div class="cycle-hero__side">\s*\$\{cycleStatsMarkup\(prediction\)\}\s*<\/div>/, 'die Kennzahlen stehen nicht mehr in .cycle-hero__side');
-  assert.ok(source.includes('return `<div class="cycle-stats">${tiles.join(\'\')}</div>`;'), 'die Kennzahlreihe heisst anders');
-});
+// Dass der Zykluskopf der Sonde der der Seite ist, misst test-health-cycle.js.
 
 test('Zyklus am Telefon: die Kennzahlreihe nimmt die Spaltenbreite, nichts faellt zusammen', async () => {
   for (const viewport of [390, 320]) {

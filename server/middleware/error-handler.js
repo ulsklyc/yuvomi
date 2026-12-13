@@ -17,6 +17,9 @@
  *            fixed sentence. The router writes the raw segment into its
  *            message, and that segment can be a feed token, so the message is
  *            not logged.
+ *          - An HttpError with a 5xx is a failure on this server that we
+ *            named: its status, our sentence and its `reason` go out (the
+ *            client translates the reason), the cause goes to the log.
  *          - Everything else is a 500 with a fixed sentence; the raw text goes
  *            to the log only.
  *          - During a restore (#1431) a session that cannot be saved arrives
@@ -149,6 +152,22 @@ function fieldsNote(fields) {
 }
 
 /**
+ * The answer of an HttpError: its status, OUR sentence (the message of an
+ * HttpError is written by us, never a foreign text), its `reason` when it has
+ * one and its `fields` when given.
+ * @param {any} res
+ * @param {number} status
+ * @param {HttpError} err
+ * @param {{ path: string, rule: string, reason?: string }[] | null} fields
+ */
+function answerOwn(res, status, err, fields) {
+  const withReason = typeof err.reason === 'string' && err.reason !== '';
+  return res.status(status).json({
+    error: err.message, code: status, ...(withReason ? { reason: err.reason } : {}), ...(fields ? { fields } : {}),
+  });
+}
+
+/**
  * @param {{ warn: Function, error: Function }} log
  * @returns {import('express').ErrorRequestHandler}
  */
@@ -173,10 +192,16 @@ export function createErrorHandler(log) {
       log.warn(`Request refused: ${where} -> ${status}: ${refusalNote(err)}${fieldsNote(fields)}${ours ? causeNote(err) : ''}`);
       if (res.headersSent) return next(err);
       if (!ours) return res.status(status).json({ error: sentenceFor(status), code: status });
-      const withReason = typeof err.reason === 'string' && err.reason !== '';
-      return res.status(status).json({
-        error: err.message, code: status, ...(withReason ? { reason: err.reason } : {}), ...(fields ? { fields } : {}),
-      });
+      return answerOwn(res, status, err, fields);
+    }
+    // A failure on this server that we named ourselves (an HttpError with a
+    // 5xx): its status, our sentence and its `reason`, which the client
+    // translates; the cause stays in the log. Not `expose`: that opens a
+    // foreign text, this one is ours by construction.
+    if (err instanceof HttpError && Number.isInteger(err.status) && err.status >= 500 && err.status <= 599) {
+      log.error(`Server failure: ${where} -> ${err.status}: ${err.message}${causeNote(err)}`, err);
+      if (res.headersSent) return next(err);
+      return answerOwn(res, err.status, err, null);
     }
     log.error(`Unhandled error: ${where} -> 500${causeNote(err)}`, err);
     if (res.headersSent) return next(err);

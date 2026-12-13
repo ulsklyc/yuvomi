@@ -79,7 +79,7 @@ export function rotationPoolRows(d, taskId) {
 /**
  * Die Wahl als reine Funktion ueber geladene Zeilen (die Routes laden den
  * Pool fuer eine ganze Liste auf einmal, siehe attachRotation in
- * routes/tasks.js):
+ * routes/tasks/crud.ts):
  *
  *   rows     - Pool-Zeilen {user_id, position, active} in Reihenfolge
  *   pointer  - rotation_last_position der Serie (null = noch keine Ablösung)

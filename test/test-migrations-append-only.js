@@ -107,7 +107,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, existsSync, realpathSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   readOldLayout, readNewLayout, migrationFile, helpersUsedBy,
@@ -270,37 +270,29 @@ test('keine Migration ruft Laufzeit-Code aus services/, routes/ oder server/auth
 });
 
 // ---------------------------------------------------------------------------
-// Das neue Layout, bevor es auf main liegt: im Speicher aus dem echten db.js.
+// Selbsttests des Guards: das echte Layout unter server/migrations/ im Speicher,
+// je Fall eine Stelle geaendert. Bis 30.11.2026 bauten diese Faelle ihr Layout
+// aus den Migrationen in server/db.js; seit dem Umzug (#2932) steht dort keine
+// mehr, und jeder Fall kehrte vor seiner ersten Zusicherung gruen zurueck. Ein
+// Selbsttest, der nichts misst, ist ein blinder Guard: deshalb hier kein
+// Frueh-Ausstieg, sondern eine Zusicherung, dass das Layout gelesen wurde.
 // ---------------------------------------------------------------------------
 
-/**
- * server/db.js im neuen Layout, so wie der Umzug es schreiben soll: jede
- * Migration ihr Objekt wie im Array, die Helfer in helpers.ts.
- * @param {import('./helpers/migration-layout.js').Migrations} old
- * @param {{ entries?: (files: Map<string, string>) => void }} [edit]
- */
-function asNewLayout(old, edit = {}) {
+/** Die Dateien des echten Layouts: jede NNNN.ts, helpers.ts und index.ts. */
+function layoutFiles() {
+  const dir = new URL('../server/migrations/', import.meta.url);
   /** @type {Map<string, string>} */
   const files = new Map();
-  const names = [];
-  for (const entry of old.entries) {
-    const file = migrationFile(/** @type {number} */ (entry.version));
-    const name = `m${file.slice(0, 4)}`;
-    names.push([name, file]);
-    const helpers = [...helpersUsedBy([entry], old.helpers)];
-    const imports = helpers.length ? `import { ${helpers.join(', ')} } from './helpers.ts';\n\n` : '';
-    files.set(file, `${imports}export default ${entry.text};\n`);
+  for (const name of readdirSync(dir)) {
+    if (/^\d{4}\.ts$/.test(name) || name === 'helpers.ts' || name === 'index.ts') {
+      files.set(name, readFileSync(new URL(name, dir), 'utf8'));
+    }
   }
-  files.set('helpers.ts', [...old.helpers].filter(([name]) => helpersUsedBy(old.entries, old.helpers).has(name))
-    .map(([, helper]) => `export ${helper.text}\n`).join('\n'));
-  files.set('index.ts', names.map(([name, file]) => `import ${name} from './${file}';`).join('\n')
-    + `\n\nexport const MIGRATIONS = [\n${names.map(([name]) => `  ${name},`).join('\n')}\n];\n`);
-  edit.entries?.(files);
   return files;
 }
 
-const oldLayout = readOldLayout(readFileSync(new URL('../server/db.js', import.meta.url), 'utf8'));
 const reader = (/** @type {Map<string, string>} */ files) => readNewLayout((name) => files.get(name) ?? null);
+const base = reader(layoutFiles());
 
 /** Eine Stelle in einer Datei ersetzen, genau einmal. */
 function replaceOnce(/** @type {Map<string, string>} */ files, /** @type {string} */ file, /** @type {string} */ from, /** @type {string} */ to) {
@@ -309,67 +301,59 @@ function replaceOnce(/** @type {Map<string, string>} */ files, /** @type {string
   files.set(file, text.replace(from, to));
 }
 
-test('Fixture: der Umzug ins neue Layout ist gruen, wenn jede Migration byte-gleich ankommt', () => {
-  if (oldLayout.entries.length === 0) return; // schon umgezogen - dann prueft der Basis-Test oben den echten Umzug
-  const moved = reader(asNewLayout(oldLayout));
-  assert.deepEqual(moved.findings, []);
-  assert.equal(moved.entries.length, oldLayout.entries.length);
-  assert.deepEqual([...numberingFindings(moved), ...prefixFindings(oldLayout, moved, 'db.js'), ...descriptionFindings(moved), ...importFindings(moved)], []);
+test('Fixture: das echte Layout wird gelesen und ist ohne Befund', () => {
+  assert.ok(base.entries.length >= 285, `Fixture: nur ${base.entries.length} Migrationen gelesen - der Selbsttest misst nichts.`);
+  assert.deepEqual(base.findings, []);
+  assert.deepEqual([...numberingFindings(base), ...prefixFindings(base, base, 'Basis'), ...descriptionFindings(base), ...importFindings(base)], []);
 });
 
 test('Fixture: ein geaenderter Eintrag ist rot, auch wenn sich nur die Einrueckung im SQL aendert', () => {
-  if (oldLayout.entries.length === 0) return;
-  const files = asNewLayout(oldLayout);
+  const files = layoutFiles();
   replaceOnce(files, '0001.ts', '\n      -- Benutzer\n', '\n    -- Benutzer\n');
-  const findings = prefixFindings(oldLayout, reader(files), 'db.js');
+  const findings = prefixFindings(base, reader(files), 'Basis');
   assert.equal(findings.length, 1, findings.join('\n'));
   assert.match(findings[0], /^Migration 1 weicht von der Basis/);
 });
 
 test('Fixture: eine umsortierte Laufreihenfolge in index.ts ist rot', () => {
-  if (oldLayout.entries.length === 0) return;
-  const files = asNewLayout(oldLayout);
+  const files = layoutFiles();
   replaceOnce(files, 'index.ts', '  m0002,\n  m0003,\n', '  m0003,\n  m0002,\n');
   const moved = reader(files);
   assert.ok(moved.findings.some((f) => /anderer Reihenfolge als die Importe/.test(f)), moved.findings.join('\n'));
   assert.ok(numberingFindings(moved).some((f) => /version 3 an Stelle 2/.test(f)));
-  assert.ok(prefixFindings(oldLayout, moved, 'db.js').some((f) => /^Migration 2 weicht/.test(f)));
+  assert.ok(prefixFindings(base, moved, 'Basis').some((f) => /^Migration 2 weicht/.test(f)));
 });
 
 test('Fixture: eine Datei, deren Name nicht ihre Version ist, ist rot', () => {
-  if (oldLayout.entries.length === 0) return;
-  const files = asNewLayout(oldLayout);
-  const last = oldLayout.entries.length;
+  const files = layoutFiles();
+  const last = base.entries.length;
   replaceOnce(files, migrationFile(last), `version: ${last},`, `version: ${last + 1},`);
   assert.ok(numberingFindings(reader(files)).some((f) => f.includes(`traegt version ${last + 1}`)));
 });
 
 test('Fixture: ein geaenderter Helfer einer bestehenden Migration ist rot', () => {
-  if (oldLayout.entries.length === 0) return;
-  const files = asNewLayout(oldLayout);
-  const helper = [...helpersUsedBy(oldLayout.entries, oldLayout.helpers)][0];
+  const files = layoutFiles();
+  const helper = [...helpersUsedBy(base.entries, base.helpers)][0];
   assert.ok(helper, 'Fixture: keine Migration nutzt einen Helfer - der Test misst nichts.');
   replaceOnce(files, 'helpers.ts', `function ${helper}(`, `function ${helper}(/* anders */ `);
-  assert.ok(prefixFindings(oldLayout, reader(files), 'db.js').some((f) => f.includes(`Helfer ${helper}()`)));
+  assert.ok(prefixFindings(base, reader(files), 'Basis').some((f) => f.includes(`Helfer ${helper}()`)));
 });
 
 test('Fixture: eine angehaengte Migration ist gruen, eine fehlende rot', () => {
-  if (oldLayout.entries.length === 0) return;
-  const files = asNewLayout(oldLayout);
-  const next = oldLayout.entries.length + 1;
+  const files = layoutFiles();
+  const next = base.entries.length + 1;
   const file = migrationFile(next);
   files.set(file, `export default {\n    version: ${next},\n    description: 'fixture',\n    up: \`SELECT 1;\`,\n  };\n`);
   replaceOnce(files, 'index.ts', '\n\nexport const MIGRATIONS = [\n', `\nimport m${file.slice(0, 4)} from './${file}';\n\nexport const MIGRATIONS = [\n`);
   replaceOnce(files, 'index.ts', '\n];\n', `\n  m${file.slice(0, 4)},\n];\n`);
   const grown = reader(files);
-  assert.deepEqual([...grown.findings, ...numberingFindings(grown), ...prefixFindings(oldLayout, grown, 'db.js')], []);
+  assert.deepEqual([...grown.findings, ...numberingFindings(grown), ...prefixFindings(base, grown, 'Basis')], []);
   // Und umgekehrt: die Basis hat die neue Migration, die Arbeitskopie nicht mehr.
-  assert.ok(prefixFindings(grown, oldLayout, 'Basis').some((f) => f.includes(`Migration ${next} der Basis`)));
+  assert.ok(prefixFindings(grown, base, 'Arbeitskopie').some((f) => f.includes(`Migration ${next} der Basis`)));
 });
 
 test('Fixture: eine Migration, die Laufzeit-Code importiert, ist rot', () => {
-  if (oldLayout.entries.length === 0) return;
-  const files = asNewLayout(oldLayout);
+  const files = layoutFiles();
   const text = /** @type {string} */ (files.get('0001.ts'));
   files.set('0001.ts', `import { visibleWhere } from '../services/visibility.js';\n${text}`);
   assert.ok(importFindings(reader(files)).some((f) => f.includes('../services/visibility.js')));

@@ -22,6 +22,7 @@
  * Ausfuehren: npm run test:dashboard-calendar-selection
  */
 import test, { mock } from 'node:test';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
@@ -296,7 +297,7 @@ test('die Haushaltsfassung (Wand) folgt derselben Auswahl', async () => {
   assert.deepEqual(titles(await getJson(`${query(`local:${ARBEIT}`)}&audience=household`)), ['Arbeit 1', 'Ohne Kalender']);
 });
 
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 
 test('Kachel: Liste und "weitere"-Hinweis folgen der Auswahl', async () => {
   const now = new Date(NOW);
@@ -304,10 +305,10 @@ test('Kachel: Liste und "weitere"-Hinweis folgen der Auswahl', async () => {
   globalThis.window = { matchMedia: () => ({ matches: false }) };
   try {
     // 1x1 zeigt drei Zeilen: ohne Auswahl kommen mehr, die Fusszeile steht da.
-    const plain = dash.renderUpcomingEvents((await getJson('/')).upcomingEvents, { now, limit: 5, rows: 3 });
+    const plain = markupOf(dash.renderUpcomingEvents((await getJson('/')).upcomingEvents, { now, limit: 5, rows: 3 }));
     assert.match(plain, /dashboard\.eventsMoreAhead/);
     // Mit Auswahl passen alle in die drei Zeilen - nichts "weiter".
-    const picked = dash.renderUpcomingEvents((await getJson(query(`local:${ARBEIT}`))).upcomingEvents, { now, limit: 5, rows: 3 });
+    const picked = markupOf(dash.renderUpcomingEvents((await getJson(query(`local:${ARBEIT}`))).upcomingEvents, { now, limit: 5, rows: 3 }));
     assert.match(picked, /Arbeit 1/);
     assert.doesNotMatch(picked, /Familie 1/);
     assert.doesNotMatch(picked, /dashboard\.eventsMoreAhead/);
@@ -337,7 +338,7 @@ async function openCalendarDialog(current, { sources, picked = [] }) {
   };
   globalThis.window = { yuvomi: { showToast: (message, type) => toasts.push([message, type]) } };
   globalThis.__openModal = (config) => {
-    content = config.content;
+    content = mountedMarkup(config);
     config.onSave({
       querySelector: field,
       querySelectorAll: (selector) => (selector === 'input[name="cal-calendar"]:checked' ? picked.map((value) => ({ value })) : []),
@@ -357,14 +358,15 @@ async function openCalendarDialog(current, { sources, picked = [] }) {
     globalThis.window = prev.window;
   }
 }
-const choices = (content) => [...content.matchAll(/<input type="checkbox" name="cal-calendar" value="([^"]+)"\s+(checked)?>\s*<span>([^<]*)<\/span>/g)]
+const choices = (content) => [...content.matchAll(/<input type="checkbox" name="cal-calendar" value="([^"]+)"\s*(checked)?(?:="")?>\s*<span>([^<]*)<\/span>/g)]
   .map((m) => ({ key: m[1], checked: Boolean(m[2]), name: m[3] }));
 
 test('Dialog: jeder Kalender ist waehlbar, ohne Auswahl ist nichts angehakt', async () => {
   const { content } = await openCalendarDialog({}, { sources: SOURCES });
   assert.deepEqual(choices(content), [
     { key: 'local:1', checked: false, name: 'Yuvomi' },
-    { key: 'local:4', checked: false, name: 'Arbeit &amp; &quot;Büro&quot;' },
+    // Text maskiert lit-html wie der Browser: `&` und `<`, kein Anfuehrungszeichen.
+    { key: 'local:4', checked: false, name: 'Arbeit &amp; "Büro"' },
     { key: 'cal:9', checked: false, name: 'Schule' },
     { key: 'sub:3', checked: false, name: 'Ferien' },
   ]);

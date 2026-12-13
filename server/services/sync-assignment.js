@@ -277,7 +277,7 @@ const UNASSIGNED_MAPPED_EVENTS = `
 //     gesehen; hier fehlt dieser Beleg, und "genau die Person von A" kann auch
 //     eine Hand sein, die einen Termin in B bewusst dieser Person gegeben hat.
 //     Jede Bearbeitung in Yuvomi - auch die Zuweisung - setzt `user_modified`
-//     an einem externen Termin (routes/calendar/crud.js, PUT), und der Inbound
+//     an einem externen Termin (routes/calendar/crud/events.ts, PUT), und der Inbound
 //     setzt es nie zurueck. Ein so bearbeiteter Termin bleibt stehen; die
 //     sichere Richtung.
 //
@@ -740,7 +740,7 @@ export async function applyDefaultAssigneesToExisting(
 // HANDGESETZTEN unterscheiden, wenn beide dieselbe Person nennen. Genau das ist
 // der eigene Termin, den jemand Anna zuweist und in Annas eigenen Kalender
 // pusht: der Push stempelt `calendar_ref_id` darauf (caldav-outbound.js,
-// caldav-sync.js, apple-calendar.js, google-calendar.js), und beim naechsten
+// caldav-sync.js, apple-calendar.js, google-calendar/outbound.js), und beim naechsten
 // Umzug sah der Helfer "Zuweisung == Standard-Person von A" und stellte die
 // Handarbeit auf die Person von B um. Gefragt wird deshalb dasselbe wie beim
 // Nachtragen (#1154), aus DERSELBEN Quelle: NOT_PUSHED_OUTBOUND.

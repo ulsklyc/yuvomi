@@ -15,13 +15,13 @@ import {
   addLocalDays,
   startOfLocalWeekKey,
   todayKey,
-} from '/utils/date.js';
+} from '/shared/date.js';
 import {
   VITAL_UNITS,
   convertVitalValue,
   isConvertibleVitalUnit,
   vitalLimitReading,
-} from '/utils/vital-units.js';
+} from '/shared/vital-units.js';
 
 export { convertVitalValue };
 

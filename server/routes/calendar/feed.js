@@ -58,7 +58,7 @@ router.get('/holidays', validateRequest(), (req, res) => {
   if (!from || !to || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
     return res.status(400).json({ error: 'Query params from and to (YYYY-MM-DD) required.', code: 400 });
   }
-  const data = holidays.getForRange(from, to);
+  const data = holidays.getForRange(db.get(), from, to);
   res.json({ data });
 });
 

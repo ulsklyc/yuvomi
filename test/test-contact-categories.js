@@ -65,7 +65,7 @@ const database = db.get();
 // --------------------------------------------------------
 // 1b) Heilung der Migration v195 (#1140) - bewusst gegen die ECHTEN
 //     MIGRATIONS aus db.js gefahren: die
-//     Schreibpfade (server/auth.js, server/routes/split-expenses.js)
+//     Schreibpfade (server/auth.js, server/routes/split-expenses/)
 //     schrieben bis v195 das rohe 'Sonstiges' statt des Keys 'misc', und ohne
 //     diese Probe haelt kein Test das UPDATE der Migration selbst fest.
 // --------------------------------------------------------

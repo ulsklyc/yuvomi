@@ -155,11 +155,11 @@ test('Laufzeit-Guard: ein Konto mit vielen Terminen loeschen loest keine Such-Tr
   db.transaction(() => { for (let i = 0; i < N; i++) ins.run(`Bulk ${i}`, `bulk-${i}`, ref, account); })();
   const writes = countSearchWrites(db);
 
-  const { _setTestDatabase, _resetTestDatabase } = await import('../server/db.js');
+  const { _setTestDatabase, _resetTestDatabase, get: getDb } = await import('../server/db.js');
   _setTestDatabase(db);
   try {
     writes.reset();
-    caldavSync.deleteAccount(account, { deleteEvents: false });
+    caldavSync.deleteAccount(getDb(), account, { deleteEvents: false });
     assert.equal(writes.value(), 0, `das Loeschen des Kontos schrieb ${writes.value()} Suchzeilen neu`);
   } finally {
     _resetTestDatabase();

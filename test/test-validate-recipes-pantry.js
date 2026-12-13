@@ -689,7 +689,7 @@ for (const [site, method, mount, pattern, request] of FRONTEND_CALLS) {
 // ── ONE SOURCE ──────────────────────────────────────────────────────────────
 
 const { buildOpenApiSpec } = await import('../server/openapi.js');
-const { PANTRY_UNITS } = await import('../public/utils/pantry-units.js');
+const { PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
 const { DATE_PATTERN } = await import('../server/utils/datetime-pattern.js');
 const SPEC = buildOpenApiSpec();
 

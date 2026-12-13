@@ -296,7 +296,8 @@ test('verschraenkte Tausche: der Wert reist je Aufruf, nicht ueber geteilten Zus
     await aMayGo;
   };
 
-  const shipped = await getConfig();
+  // Hier laeuft der OIDC-Ablauf, nie der Home-Assistant-Zweig von getConfig().
+  const shipped = /** @type {import('openid-client').Configuration} */ (await getConfig());
   const config = new oidcClient.Configuration(shipped.serverMetadata(), 'yuvomi-client', undefined, waitingAuth);
   config[oidcClient.customFetch] = shipped[oidcClient.customFetch];
   assert.equal(typeof config[oidcClient.customFetch], 'function', 'Vorbedingung: der Haken der ausgelieferten Configuration geht mit');
@@ -341,4 +342,35 @@ test('eine Variable in Normalform mit dem eigenen Pfad bleibt, was sie war', asy
   await quiet(() => callback(flow));
   assert.equal(flow.authorize.searchParams.get('redirect_uri'), NORMAL);
   assert.equal(tokenRequests[0]?.get('redirect_uri'), NORMAL);
+});
+
+// Login-CSRF (#2810, G4f): der Angreifer beginnt einen eigenen Lauf, meldet
+// sich beim Anbieter an und schiebt dem Opfer den Rueckweg mit SEINEM Code und
+// SEINEM state unter. Der state-Vergleich gegen die Sitzung des Opfers ist der
+// einzige Riegel davor: ohne ihn tauschte der Server den fremden Code und
+// meldete das Opfer im Konto des Angreifers an. `openid-client` prueft den
+// Vergleich im Tausch, bevor eine Anfrage hinausgeht.
+test('ein Rueckweg mit dem state eines fremden Laufs wird abgewiesen, ohne Token-Anfrage und ohne Sitzung', async () => {
+  const victim = await startFlow(NORMAL);
+  const attacker = await startFlow(NORMAL);
+  const foreignState = attacker.authorize.searchParams.get('state');
+  assert.notEqual(foreignState, victim.authorize.searchParams.get('state'), 'Vorbedingung: zwei Laeufe, zwei states');
+
+  const res = await quiet(() => callback({ authorize: attacker.authorize, cookie: victim.cookie }, { code: 'code-des-angreifers' }));
+  assert.deepEqual(
+    { location: res.headers.get('location'), tokenRequests: tokenRequests.length },
+    { location: '/login?error=oidc_failed', tokenRequests: 0 },
+    'der fremde state endet vor dem Token-Endpunkt',
+  );
+  const me = await realFetch(`${base}/api/v1/auth/me`, { headers: { cookie: victim.cookie } });
+  assert.equal(me.status, 401, 'die Sitzung des Opfers ist nicht angemeldet');
+
+  // Der Lauf des Opfers ist mit dem abgewiesenen Rueckweg verbraucht: auch der
+  // eigene state findet danach nichts mehr, statt den Code doch noch zu tauschen.
+  const again = await quiet(() => callback(victim));
+  assert.deepEqual(
+    { location: again.headers.get('location'), tokenRequests: tokenRequests.length },
+    { location: '/login?error=oidc_state_mismatch', tokenRequests: 0 },
+    'state, nonce und Verifier sind nach dem ersten Rueckweg verbraucht',
+  );
 });

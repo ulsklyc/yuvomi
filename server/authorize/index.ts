@@ -46,6 +46,7 @@ export {
   userForRequest,
   userHasCapability,
 } from './modules.ts';
+export type { PermissionRequest } from './modules.ts';
 // Row visibility (B3): one file per data type under rows/, one entry point for
 // "visible to this viewer" (rows/index.ts). The single-type fragments behind it are
 // not exported here.
@@ -65,6 +66,7 @@ export {
   householdVisibleWhere,
   modulesOutsideHouseholdAudience,
   openDisplayWallModules,
+  wallFamilyStatuses,
   wallMeals,
   wallPantryExpiring,
 } from './rows/household.ts';
@@ -87,6 +89,8 @@ export {
   ATTACHMENT_NARROW_ONLY,
   attachmentAccessMode,
   canManageDocument,
+  paperlessFolderAudienceWidens,
+  paperlessFolderMembers,
   documentClonePredicate,
   documentWidenPredicate,
   eventAudienceChanged,

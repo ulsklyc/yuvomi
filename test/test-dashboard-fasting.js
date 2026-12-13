@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { WIDGET_IDS, DEFAULT_HIDDEN_WIDGETS, defaultWidgetSize } from '../public/utils/dashboard-widgets.js';
 import { PERMISSION_WIDGETS } from '../server/authorize/index.ts';
+import { register } from 'node:module';
+import { elementOf, parseHtml, select, sheet as cssSheet, stylesheet } from './css-cascade.js';
+
+register('./test-browser-loader.mjs', import.meta.url);
 
 test('fasting dashboard widget is registered and sized as a compact timer', () => {
   assert.ok(WIDGET_IDS.includes('fasting'));
@@ -14,10 +18,31 @@ test('fasting dashboard widget is registered and sized as a compact timer', () =
   assert.deepEqual(PERMISSION_WIDGETS.find((item) => item.id === 'fasting'), { id: 'fasting', module: 'health' });
 });
 
+// Die geteilten Fasten-Bedienelemente (Uhr, Umschalter) erscheinen auch in einem
+// Dialog der Uebersicht, ohne dass health.css geladen ist: die Uebersicht muss sie
+// selbst mitbringen. Gemessen wird, was der Browser beim Laden von dashboard.css
+// bekommt (die @import am Kopf samt Inhalt, test/css-cascade.js), und welchen Ton
+// die gezeichnete Kachel aufgeloest traegt.
+const { __test: { renderFastingWidget } } = await import('../public/pages/dashboard/index.ts');
+
 test('dashboard owns the shared fasting control styles', () => {
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.match(css, /^@import url\('\/styles\/fasting-controls\.css'\);/);
-  assert.match(css, /\.widget--fasting\s*\{\s*--widget-accent:\s*var\(--module-health\);\s*\}/);
+  const sheet = cssSheet('dashboard.css');
+  assert.ok(sheet.imports.includes('fasting-controls.css'), 'a page that loads dashboard.css gets the shared fasting control rules');
+  const [tile] = select(parseHtml(markupOf(renderFastingWidget(/** @type {any} */ ({ settings: { clock_mode: 'auto', zone_mode: 'timer' }, active: null, lastCompleted: null }), '2x1'))), '.widget');
+  assert.ok(tile, 'the fasting tile is drawn');
+  const accent = sheet.value(tile, '--widget-accent');
+  assert.equal(accent, sheet.resolve('var(--module-health)'), 'the fasting tile carries the Health tone');
+  assert.notEqual(accent, sheet.resolve('var(--module-dashboard)'), 'reach: the Health tone is not the overview default');
+});
+
+// Die Kaskade selbst liest Kurz- und Langform wie der Browser: zerlegt wird beim
+// Deklarieren, also schlaegt eine spaetere Kurzform eine fruehere Langform (die
+// fruehere lokale Erweiterung der Klarheits-Suite nahm die Langform).
+test('the cascade expands shorthands at declaration time, like the browser', () => {
+  const css = stylesheet('fixture.css', '.a { border-style: dashed; outline-style: dashed } .a { border: none; outline: 0 } .b { border: 1px solid red } .b { border-top-color: blue }');
+  const [a, b] = ['a', 'b'].map((name) => elementOf(`<i class="${name}"></i>`, `.${name}`));
+  assert.deepEqual([css.value(a, 'border-style'), css.value(a, 'outline-style')], ['none', 'none'], 'the later shorthand wins over the earlier longhand');
+  assert.deepEqual([css.value(b, 'border-top-color'), css.value(b, 'border-bottom-color')], ['blue', 'red'], 'a later longhand wins only for its own side');
 });
 
 process.env.DB_PATH = ':memory:';

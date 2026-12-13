@@ -4,7 +4,7 @@
  *          batch, and the live grouping that puts batches without a product into
  *          products at the start of the server (migration 253 has a frozen copy),
  *          and the minimum a batch write hands to its product (step 3).
- * Dependencies: public/utils/ingredient-match-key.js (isomorphic)
+ * Dependencies: public/shared/ingredient-match-key.js (isomorphic)
  *
  * IDENTITY IS THE HOUSEHOLD'S OWN WORDING (docs/DECISIONS.md, 7). A batch joins
  * the product with the same name and the same unit; the name is compared trimmed,
@@ -25,7 +25,7 @@
  * transaction: the batch and its product are written together or not at all.
  */
 
-import { ingredientMatchKey } from '../../public/utils/ingredient-match-key.js';
+import { ingredientMatchKey } from '../../public/shared/ingredient-match-key.js';
 
 /**
  * The key under which a product is found, or null for a name with nothing left.

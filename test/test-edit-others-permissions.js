@@ -166,6 +166,21 @@ test('Kalender: Serien - Einzelausnahme, Kuerzen und Auslassen fremder Serien si
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_event_exceptions WHERE event_id = ?').get(series).n, 0);
 });
 
+test('Kalender: an einer fremden Serie kommt die Rechte-Absage vor jeder Pruefung des Inhalts', async () => {
+  // Ein Schluessel, den die Serie nicht hat, und ein ungueltiges Icon: ohne
+  // Recht antwortet die Route 403 not_owner, nicht mit einem 400 zum Inhalt.
+  const series = event(/** @type {any} */ ({ createdBy: PARENT, title: 'Turnen', rule: 'FREQ=WEEKLY' }));
+  const keinVorkommen = '2026-11-10T10:00:00';
+  for (const path of [`/calendar/${series}/occurrences/${keinVorkommen}`, `/calendar/${series}/occurrences/${keinVorkommen}/following`]) {
+    const res = await call('child', 'PUT', path, { title: 'X' });
+    assert.equal(res.status, 403, `${path}: ${JSON.stringify(res.body)}`);
+    assert.equal(res.body.reason, 'not_owner');
+  }
+  const icon = await call('child', 'PUT', `/calendar/${series}/occurrences/2026-11-09T10:00:00`, { icon: 'kein-icon' });
+  assert.equal(icon.status, 403, JSON.stringify(icon.body));
+  assert.equal(icon.body.reason, 'not_owner');
+});
+
 test('Kalender: Erwachsene behalten den heutigen Stand, und das Recht oeffnet es auch dem Kind', async () => {
   const foreign = event({ createdBy: ADMIN, title: 'Familienfest' });
   assert.equal((await call('parent', 'PUT', `/calendar/${foreign}`, eventBody)).status, 200);

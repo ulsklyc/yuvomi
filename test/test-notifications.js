@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, StatementSync } from 'node:sqlite';
 import express from 'express';
 import { createErrorHandler } from '../server/middleware/error-handler.js';
 import { MIGRATIONS } from '../server/db.js';
@@ -65,7 +65,7 @@ function makeDb({ withNotificationTables = true } = {}) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
       created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      visibility TEXT NOT NULL DEFAULT 'all'
+      visibility TEXT NOT NULL DEFAULT 'all', status TEXT NOT NULL DEFAULT 'open', archived_at TEXT
     );
     CREATE TABLE task_assignments (task_id INTEGER NOT NULL, user_id INTEGER NOT NULL);
     CREATE TABLE calendar_events (
@@ -649,7 +649,7 @@ test('ohne fetchImpl senden alle drei Provider ueber guardedFetch (die Voreinste
     // Auch der Testversand aus den Admin-Routen nimmt die Voreinstellung.
     const service = createNotificationService();
     await assert.rejects(
-      () => service.testChannel({ channel: { provider: 'webhook', config: { baseUrl: `${base}/hook` }, secrets: {} }, payload }),
+      () => service.testChannel({ db: makeDb(), channel: { provider: 'webhook', config: { baseUrl: `${base}/hook` }, secrets: {} }, payload }),
       /private IP/i,
     );
     assert.equal(hits.length, 0, 'kein Provider hat den lokalen Server erreicht');
@@ -698,7 +698,7 @@ test('ohne fetchImpl geht die faellige Erinnerung ueber den SSRF-Schutz - ein pr
       .run('2026-06-19T09:59:00.000Z');
     // Push erreicht niemanden, die Zaehler gelten dem Kanal allein.
     const pushService = /** @type {any} */ ({ sendPushToUser: async () => 0 });
-    return processDueNotifications({ database: db, channelStore: store, pushService, now: new Date() });
+    return processDueNotifications(db, { channelStore: store, pushService, now: new Date() });
   };
   const before = process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
   try {
@@ -754,13 +754,13 @@ test('notification processor fans out and deduplicates reminder deliveries', asy
   };
   const pushService = { sendPushToUser: async () => { calls.webpush += 1; return 1; } };
 
-  const first = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const first = await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.deepEqual(first, { due: 1, attempted: 3, sent: 3, failed: 0, skipped: 0 });
   assert.deepEqual(calls, { webpush: 1, gotify: 1, ntfy: 1 });
   assert.equal(db.prepare("SELECT COUNT(*) c FROM notification_deliveries WHERE status = 'sent'").get().c, 3);
   assert.notEqual(db.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get().pushed_at, null);
 
-  const second = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const second = await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(second.due, 0);
   assert.deepEqual(calls, { webpush: 1, gotify: 1, ntfy: 1 });
 });
@@ -786,8 +786,8 @@ test('a second run while a delivery is still sending does not send it again (#29
   /** @type {any} */
   const providers = {};
 
-  const runA = processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
-  const runB = processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const runA = processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
+  const runB = processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   const sendsWhileOpen = pending.length;
   for (const resolve of pending) resolve(1);
   const [a, b] = await Promise.all([runA, runB]);
@@ -814,13 +814,13 @@ async function runWhileSending(db, store, whileSending, { providers = {} } = {})
   const pushes = [];
   /** @type {any} */
   const pushService = {
-    sendPushToUser: (/** @type {number} */ userId) => {
+    sendPushToUser: (/** @type {unknown} */ _db, /** @type {number} */ userId) => {
       pushes.push(userId);
       if (pushes.length > 1) return Promise.resolve(1);
       return new Promise((resolve) => { pending.push(resolve); });
     },
   };
-  const run = processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const run = processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(pending.length, 1, 'the run waits on its first push');
   whileSending();
   pending[0](1);
@@ -847,7 +847,34 @@ const deliveryRows = (db, reminderId) => db.prepare(
 /** @param {any} db @param {number} reminderId */
 const pushedAt = (db, reminderId) => db.prepare('SELECT pushed_at FROM reminders WHERE id = ?').get(reminderId)?.pushed_at ?? null;
 
-test('a reminder deleted while an earlier one is sending is not sent (#2942)', async () => {
+test('a reminder deleted while an earlier one is sending is not sent (#2942)', async (t) => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  db.prepare("INSERT INTO tasks (id, title, created_by) VALUES (1, 'Eins', 1), (2, 'Zwei', 2)").run();
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (1, 'https://push/a', 'p', 'a'), (2, 'https://push/b', 'p', 'a')").run();
+  db.prepare("INSERT INTO reminders (id, entity_type, entity_id, remind_at, created_by) VALUES (1, 'task', 1, ?, 1), (2, 'task', 2, ?, 2)")
+    .run(earlierIso(), pastIso());
+
+  const reads = t.mock.method(StatementSync.prototype, 'all');
+  const { pushes } = await runWhileSending(db, store, () => {
+    db.prepare('DELETE FROM reminders WHERE id = 2').run();
+  });
+
+  // Once the target check observes the deletion, the run must stop reading
+  // this reminder. A second lookup would reopen the final completion check.
+  const deletedRowReads = reads.mock.calls.filter(({ this: stmt, arguments: args }) =>
+    stmt instanceof StatementSync && stmt.sourceSQL.includes('FROM reminders r') && args.at(-1) === 2);
+  assert.equal(deletedRowReads.length, 1, 'stop after observing the withdrawn reminder');
+  assert.deepEqual(pushes, [1], 'only the first reminder goes out');
+  assert.deepEqual(deliveryRows(db, 2), []);
+  assert.notEqual(pushedAt(db, 1), null);
+});
+
+test('a task ticked off while an earlier reminder is sending does not remind (#2721)', async () => {
+  // Das Aufraeumen erledigter Aufgaben laeuft einmal am Anfang des Laufs. Hakt
+  // jemand die Aufgabe ab, waehrend der Lauf noch auf den ersten Push wartet,
+  // muss die Frage vor dem Senden das sehen, sonst geht die Erinnerung doch raus.
   const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
   const db = makeDb();
   const store = createNotificationChannelStore({ db });
@@ -857,11 +884,11 @@ test('a reminder deleted while an earlier one is sending is not sent (#2942)', a
     .run(earlierIso(), pastIso());
 
   const { pushes } = await runWhileSending(db, store, () => {
-    db.prepare('DELETE FROM reminders WHERE id = 2').run();
+    db.prepare("UPDATE tasks SET status = 'done' WHERE id = 2").run();
   });
 
-  assert.deepEqual(pushes, [1], 'only the first reminder goes out');
-  assert.deepEqual(deliveryRows(db, 2), []);
+  assert.deepEqual(pushes, [1], 'the ticked-off task does not remind');
+  assert.equal(pushedAt(db, 2), null);
   assert.notEqual(pushedAt(db, 1), null);
 });
 
@@ -981,7 +1008,7 @@ test('subscription reminders carry name, amount and renewal date as body (#581)'
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Netflix - 12.99 EUR - 2026-06-22');
   // Der Titel nennt die Herkunft, nicht den App-Namen (Block 2): ein Siegel
@@ -1012,7 +1039,7 @@ test('a notification names its origin in the title, in the household language', 
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
 
   const titles = payloads.map((p) => p.title);
   assert.deepEqual(titles, ['Aufgaben', 'Kalender', 'Abonnements'],
@@ -1043,8 +1070,7 @@ test('next-fast channel notification uses household-localized actionable copy', 
     ntfy: { id: 'ntfy', send: async ({ channel, payload }) => { payloads.push({ ...payload, channel: channel.name }); return { ok: true, status: 200 }; } },
   };
 
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     channelStore: store,
     pushService: { sendPushToUser: async () => 0 },
     providers,
@@ -1072,8 +1098,7 @@ test('household-disabled Health removes fasting rows before periodic delivery', 
     .run('2026-06-19T09:59:00.000Z');
   let sent = 0;
 
-  await processDueNotifications({
-    database,
+  await processDueNotifications(database, {
     channelStore: store,
     pushService: { sendPushToUser: async () => 0 },
     providers: { ntfy: { id: 'ntfy', send: async () => { sent += 1; return { ok: true, status: 200 }; } } },
@@ -1107,8 +1132,7 @@ test('a failing fasting reconciliation skips fasting but still delivers other re
     },
   });
 
-  const result = await processDueNotifications({
-    database: failingDatabase,
+  const result = await processDueNotifications(failingDatabase, {
     channelStore: store,
     pushService: { sendPushToUser: async () => 0 },
     providers: { ntfy: { id: 'ntfy', send: async ({ payload }) => { payloads.push(payload); return { ok: true, status: 200 }; } } },
@@ -1118,6 +1142,32 @@ test('a failing fasting reconciliation skips fasting but still delivers other re
   assert.deepEqual(result, { due: 1, attempted: 1, sent: 1, failed: 0, skipped: 0 });
   assert.ok(database.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get().pushed_at);
   assert.equal(database.prepare('SELECT pushed_at FROM reminders WHERE id = 2').get().pushed_at, null);
+});
+
+test('a partner period push names the cycle owner in the reminder body', async () => {
+  const { processDueNotifications } = await import('../server/services/notifications.js');
+  const { pushService } = await import('../server/services/push.js');
+  const db = makeDb();
+  db.prepare("UPDATE users SET display_name = 'Ada' WHERE id = 1").run();
+  db.prepare("INSERT INTO cycle_reminder_anchors (id, user_id, anchor_date, kind) VALUES (10, 1, '2026-06-22', 'partner_period')").run();
+  db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('cycle_period', 10, ?, 2)").run(pastIso());
+  db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (2, 'https://push/b', 'p', 'a')").run();
+
+  /** @type {string[]} */
+  const bodies = [];
+  await processDueNotifications(db, {
+    pushService: {
+      ...pushService,
+      sendPushToUser: async (_database, recipient, payload) => {
+        assert.equal(recipient, 2);
+        assert.ok(typeof payload.body === 'string');
+        bodies.push(payload.body);
+        return 1;
+      },
+    },
+  });
+  assert.equal(bodies.length, 1);
+  assert.match(bodies[0], /Ada/);
 });
 
 test('subscription reminders degrade to the bare name when amount or date are missing (#581)', async () => {
@@ -1135,7 +1185,7 @@ test('subscription reminders degrade to the bare name when amount or date are mi
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Netflix');
 });
@@ -1155,7 +1205,7 @@ test('inventory warranty reminders carry item name and warranty end as body', as
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   // Regression: ohne den inventory_item-Zweig im entity_title-CASE kam hier der
   // Fallback-Body 'Reminder' an, also eine Notification ohne jede Sachinfo.
@@ -1180,7 +1230,7 @@ test('inventory warranty reminders degrade to the bare item name without warrant
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Waschmaschine');
 });
@@ -1201,7 +1251,7 @@ test('inventory tracked-date reminders carry item name, label and date as body',
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   // Regression: ohne den inventory_tracked_date-Zweig im entity_title-CASE kaeme
   // hier der Fallback-Body 'Reminder' an, also eine Notification ohne jede Sachinfo.
@@ -1236,7 +1286,7 @@ test('processDueNotifications legt fehlende Vorrats-Erinnerungen nach', async ()
   db.prepare("INSERT INTO pantry_items (id, name, quantity, expires_on, created_by) VALUES (1, 'Marmelade', 2, '2099-06-01', 1)").run();
   assert.equal(db.prepare("SELECT COUNT(*) AS c FROM reminders WHERE entity_type = 'pantry_item'").get().c, 0);
 
-  await processDueNotifications({ database: db, channelStore: store, pushService: { sendPushToUser: async () => 0 }, providers: {}, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService: { sendPushToUser: async () => 0 }, providers: {}, now: new Date() });
 
   const reminder = db.prepare("SELECT * FROM reminders WHERE entity_type = 'pantry_item' AND entity_id = 1").get();
   assert.ok(reminder, 'der Bestand meldet sonst nie - der Lauf legt nichts nach');
@@ -1264,7 +1314,7 @@ test('pantry reminders carry the item name and its best-before date as body', as
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date('2026-08-20T10:00:00Z') });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date('2026-08-20T10:00:00Z') });
   assert.equal(payloads.length, 1);
   // Regression: ohne den pantry_item-Zweig im entity_title-CASE kaeme hier der
   // Fallback-Body 'Reminder' an - eine Meldung, die nicht sagt, welcher Artikel.
@@ -1291,7 +1341,7 @@ test('eine Vorrats-Erinnerung ohne Artikel wird abgeraeumt statt inhaltslos zuge
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
 
   // Vorher waere hier eine Meldung mit dem Ersatztext 'Reminder' rausgegangen -
   // eine Unterbrechung, die nicht sagen kann, worum es geht.
@@ -1317,7 +1367,7 @@ test('inventory tracked-date reminders degrade to the bare title without a date'
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Reminder');
 });
@@ -1337,7 +1387,7 @@ test('task reminders keep their bare title as body (#581)', async () => {
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.equal(payloads[0].body, 'Müll rausbringen');
 });
@@ -1368,7 +1418,7 @@ test('reminders for deleted entities never send the app name as body (#581)', as
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(payloads.length, 1);
   assert.notEqual(payloads[0].body, payloads[0].title);
   assert.equal(payloads[0].body, 'Reminder');
@@ -1402,7 +1452,7 @@ test('notification processor retries failed external channels after backoff', as
   };
   const pushService = { sendPushToUser: async () => 0 };
   const firstNow = new Date('2026-06-19T10:00:00.000Z');
-  const first = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: firstNow });
+  const first = await processDueNotifications(db, { channelStore: store, pushService, providers, now: firstNow });
   assert.equal(first.failed, 1);
   assert.equal(db.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get().pushed_at, null);
   let ntfyRow = db.prepare("SELECT * FROM notification_deliveries WHERE provider = 'ntfy'").get();
@@ -1410,10 +1460,10 @@ test('notification processor retries failed external channels after backoff', as
   assert.equal(ntfyRow.attempt_count, 1);
   assert.equal(ntfyRow.next_attempt_at > firstNow.toISOString(), true);
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date('2026-06-19T10:02:00.000Z') });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date('2026-06-19T10:02:00.000Z') });
   assert.equal(ntfyAttempts, 1);
 
-  await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date('2026-06-19T10:06:00.000Z') });
+  await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date('2026-06-19T10:06:00.000Z') });
   ntfyRow = db.prepare("SELECT * FROM notification_deliveries WHERE provider = 'ntfy'").get();
   assert.equal(ntfyRow.status, 'sent');
   assert.notEqual(db.prepare('SELECT pushed_at FROM reminders WHERE id = 1').get().pushed_at, null);
@@ -1516,8 +1566,7 @@ async function channelsHearingPrivateReminder(db, store) {
   db.prepare("INSERT INTO reminders (entity_type, entity_id, remind_at, created_by) VALUES ('task', ?, ?, 2)")
     .run(task.lastInsertRowid, pastIso());
   const heard = [];
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     channelStore: store,
     pushService: { sendPushToUser: async () => 0 },
     providers: { ntfy: { id: 'ntfy', send: async ({ channel }) => { heard.push(channel.name); return { ok: true, status: 200 }; } } },
@@ -1606,7 +1655,7 @@ function fakeMailer({ configured = true } = {}) {
   return {
     sent,
     isConfigured: () => configured,
-    sendMail: async (message) => { sent.push(message); return { messageId: 'x' }; },
+    sendMail: async (/** @type {unknown} */ _db, message) => { sent.push(message); return { messageId: 'x' }; },
   };
 }
 
@@ -1683,6 +1732,7 @@ test('der Betreff einer Erinnerungsmail bleibt aus dem Log (#944)', async () => 
   // auf stdout des Containers liegt.
   const mailer = fakeMailer();
   await emailProvider.send({
+    db: makeDb(),
     channel: { config: { toAddress: 'oma@example.org' } },
     payload: { title: 'Gesundheit', body: 'Metformin 500mg' },
     emailService: mailer,
@@ -1711,7 +1761,7 @@ test('der Mail-Transport gibt vor dem Aufrufer auf (#944)', async () => {
     env: {},
     nodemailer: { createTransport: (o) => { opts = o; return { sendMail: async () => ({ messageId: 'x' }) }; } },
   });
-  await service.sendMail({ to: 'a@b.de', subject: 's', text: 't', html: '<p>t</p>' });
+  await service.sendMail(db, { to: 'a@b.de', subject: 's', text: 't', html: '<p>t</p>' });
 
   const { PROVIDER_TIMEOUT_MS } = await import('../server/services/channel-delivery.js');
   for (const key of ['connectionTimeout', 'greetingTimeout', 'socketTimeout']) {
@@ -1751,6 +1801,7 @@ test('eine Erinnerungsmail escapet die Nutzerdaten, die sie traegt (#944)', asyn
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer();
   await emailProvider.send({
+    db: makeDb(),
     channel: { config: { toAddress: 'oma@example.org' } },
     // Ein Terminname ist Nutzereingabe. In einer HTML-Mail ist er genauso
     // gefaehrlich wie im DOM - manche Clients rendern grosszuegig.
@@ -1776,7 +1827,7 @@ test('der Betreff nennt Herkunft UND Sache - im Posteingang ist nur er sichtbar 
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer();
   const send = (payload) => emailProvider.send({
-    channel: { config: { toAddress: 'oma@example.org' } }, payload, emailService: mailer, env: {},
+    db: makeDb(), channel: { config: { toAddress: 'oma@example.org' } }, payload, emailService: mailer, env: {},
   });
   await send({ title: 'Kalender', body: 'Zahnarzt' });
   assert.equal(mailer.sent.at(-1).subject, 'Kalender: Zahnarzt');
@@ -1791,7 +1842,7 @@ test('der Betreff nennt Herkunft UND Sache - im Posteingang ist nur er sichtbar 
 test('ohne BASE_URL traegt die Mail keinen Link statt eines kaputten (#944)', async () => {
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer();
-  const base = { channel: { config: { toAddress: 'oma@example.org' } }, emailService: mailer };
+  const base = { db: makeDb(), channel: { config: { toAddress: 'oma@example.org' } }, emailService: mailer };
   const payload = { title: 'Kalender', body: 'Zahnarzt', url: '/calendar' };
 
   await emailProvider.send({ ...base, payload, env: { BASE_URL: 'https://haus.example/' } });
@@ -1808,14 +1859,15 @@ test('ohne BASE_URL traegt die Mail keinen Link statt eines kaputten (#944)', as
 test('ohne SMTP nennt der Mail-Kanal den Grund, statt still zu scheitern (#944)', async () => {
   const { emailProvider } = await import('../server/services/notification-providers/email.js');
   const mailer = fakeMailer({ configured: false });
+  const db = makeDb();
   await assert.rejects(
-    () => emailProvider.send({ channel: { config: { toAddress: 'a@b.de' } }, payload: { title: 'x', body: 'y' }, emailService: mailer }),
+    () => emailProvider.send({ db, channel: { config: { toAddress: 'a@b.de' } }, payload: { title: 'x', body: 'y' }, emailService: mailer }),
     /SMTP/i,
     'die Meldung muss sagen, was zu tun ist'
   );
   assert.equal(mailer.sent.length, 0);
-  assert.equal(emailProvider.isAvailable({ emailService: mailer }), false);
-  assert.equal(emailProvider.isAvailable({ emailService: fakeMailer() }), true);
+  assert.equal(emailProvider.isAvailable(db, { emailService: mailer }), false);
+  assert.equal(emailProvider.isAvailable(db, { emailService: fakeMailer() }), true);
 });
 
 test('die Kanalliste meldet einen Anbieter als nicht einsatzbereit, bevor ein Test scheitert (#944)', async () => {
@@ -1867,14 +1919,14 @@ test('der Erinnerungslauf stellt ueber einen Mail-Kanal zu (#944)', async () => 
   };
   const pushService = { sendPushToUser: async () => 0 };
 
-  const first = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const first = await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.deepEqual(first, { due: 1, attempted: 1, sent: 1, failed: 0, skipped: 0 });
   assert.equal(mailer.sent.length, 1);
   assert.equal(mailer.sent[0].to, 'oma@example.org');
   assert.match(mailer.sent[0].subject, /Müll rausbringen/);
 
   // Zweiter Lauf: dieselbe Erinnerung darf nicht erneut zugestellt werden.
-  const second = await processDueNotifications({ database: db, channelStore: store, pushService, providers, now: new Date() });
+  const second = await processDueNotifications(db, { channelStore: store, pushService, providers, now: new Date() });
   assert.equal(second.due, 0);
   assert.equal(mailer.sent.length, 1, 'keine zweite Mail fuer dieselbe Erinnerung');
 });
@@ -1889,6 +1941,7 @@ test('ein haengender SMTP-Server blockiert den Erinnerungslauf nicht (#944)', { 
   const controller = new AbortController();
   const hanging = { isConfigured: () => true, sendMail: () => new Promise(() => {}) };
   const pending = emailProvider.send({
+    db: makeDb(),
     channel: { config: { toAddress: 'a@b.de' } },
     payload: { title: 'x', body: 'y' },
     emailService: hanging,
@@ -1984,7 +2037,7 @@ test('Kanaltest: die Anbieter werfen ihre eigenen Saetze als NotificationProvide
     await assert.rejects(provider.send({ channel, payload, fetchImpl: refused }), NotificationProviderError, provider.id);
   }
   await assert.rejects(
-    emailProvider.send({ channel: { config: { toAddress: 'a@b.test' } }, payload, emailService: { isConfigured: () => false } }),
+    emailProvider.send({ db: makeDb(), channel: { config: { toAddress: 'a@b.test' } }, payload, emailService: { isConfigured: () => false } }),
     NotificationProviderError,
   );
 });
@@ -2033,4 +2086,147 @@ test('Kanal aendern: Pruefung bleibt 400 mit Satz, Datenbank und kaputter Rumpf 
   assert.equal(failing.status, 500, JSON.stringify(failing.json));
   assert.equal(failing.json.error, 'Internal server error.');
   assert.doesNotMatch(JSON.stringify(failing.json), /h_guard_missing_update|no such table/);
+});
+
+// #2837: Ein Name, der ins private Netz aufloest (Apprise hinter einem Reverse
+// Proxy im LAN), kommt beim Speichern durch - ohne DNS laesst er sich dort
+// nicht entscheiden. Erst der Kanaltest stoesst auf die Absage des Lookups, und
+// die ging als BlockedAddressError an den zentralen Fehlerhandler: 500
+// "Internal server error.", im Log "Unhandled error", in der Seite der
+// allgemeine Satz. Der Schalter, mit dem ein Admin das LAN freigibt, stand
+// nirgends. Jetzt ist es die Absage, die das Speichern schon kennt: 400, ihr
+// Satz nennt den Schalter, ihr Grund laesst die Seite ihn uebersetzen.
+/**
+ * @param {Function} buildRouter
+ * @param {{ db: any, store: any, notificationService: any }} deps
+ */
+function notificationRouteApp(buildRouter, { db, store, notificationService }) {
+  const router = buildRouter({ database: db, channelStore: store, notificationService });
+  const app = express();
+  app.use(express.json());
+  app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => { req.authUserId = 1; req.authRole = 'admin'; next(); });
+  app.use('/api/v1/notifications', router);
+  app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+  return app;
+}
+
+test('Kanaltest: ein Name, der ins private Netz aufloest, ist eine klare 400 mit dem Schalter, kein 500 (#2837)', async () => {
+  const { createNotificationChannelStore, PRIVATE_NETWORK_MESSAGE } = await import('../server/services/notification-channels.js');
+  const { buildRouter } = await import('../server/routes/notifications.js');
+  const { createNotificationService } = await import('../server/services/notifications.js');
+  const { guardedFetch } = await import('../server/services/notification-providers/guarded-fetch.js');
+  const { createGuardedLookup } = await import('../server/utils/ssrf.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  // Der Fall des Berichts, ohne Netz: der Name ist oeffentlich geschrieben,
+  // das DNS des Hauses loest ihn nach 192.168.x.x auf. Der Lookup lehnt ab,
+  // bevor eine Verbindung entsteht.
+  /** @type {any} */
+  const lanDns = (/** @type {string} */ _hostname, /** @type {object} */ _options, /** @type {Function} */ callback) => callback(null, [{ address: '192.168.1.20', family: 4 }]);
+  const real = createNotificationService();
+  const notificationService = {
+    providers: real.providers,
+    testChannel: (/** @type {any} */ args) => real.testChannel({
+      ...args,
+      fetchImpl: (/** @type {string} */ url, /** @type {any} */ options) => guardedFetch(url, { ...options, lookup: createGuardedLookup({ lookup: lanDns }) }),
+    }),
+  };
+  const app = notificationRouteApp(buildRouter, { db, store, notificationService });
+  const before = process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+  try {
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    const channel = store.createChannel({ provider: 'webhook', name: 'Apprise', config: { baseUrl: 'https://apprise.home.example.com/notify/yuvomi' } });
+
+    const refused = await call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`);
+    assert.equal(refused.status, 400, JSON.stringify(refused.json));
+    assert.deepEqual(refused.json, { error: PRIVATE_NETWORK_MESSAGE, code: 400, reason: 'notifications_private_network' });
+    assert.match(refused.json.error, /NOTIFICATION_ALLOW_PRIVATE_NETWORK=true/);
+    // Die Adresse selbst bleibt draussen, wie bei jeder Absage eines fremden Ziels.
+    assert.doesNotMatch(JSON.stringify(refused.json), /192\.168/);
+    // Am Kanal steht derselbe Satz: er sagt, was zu tun ist.
+    assert.equal(store.getChannel(channel.id).lastError, PRIVATE_NETWORK_MESSAGE);
+  } finally {
+    if (before === undefined) delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    else process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = before;
+  }
+});
+
+// Derselbe Weg ohne Injektion: echte Provider, echte Voreinstellung
+// (guardedFetch), ein privates Ziel, das der Lookup erst beim Senden sieht. Ohne
+// den Schalter die Absage und nichts kommt an; mit ihm geht der Test durch.
+test('Kanaltest ueber den echten Versand: ohne Schalter die Absage, mit ihm kommt die Nachricht an (#2837)', async () => {
+  const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
+  const { buildRouter } = await import('../server/routes/notifications.js');
+  const { createNotificationService } = await import('../server/services/notifications.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const app = notificationRouteApp(buildRouter, { db, store, notificationService: createNotificationService() });
+  /** @type {string[]} */
+  const hits = [];
+  /** @type {import('node:http').RequestListener} */
+  const record = (req, res) => {
+    req.resume();
+    req.on('end', () => {
+      hits.push(String(req.url));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{}');
+    });
+  };
+  const { base, close } = await startLocalServer(record);
+  const before = process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+  try {
+    const channel = await withPrivateNetworkAllowed(() => store.createChannel({
+      provider: 'webhook', name: 'Apprise', config: { baseUrl: `${base}/notify/yuvomi` },
+    }));
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    const refused = await call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`);
+    assert.equal(refused.status, 400, JSON.stringify(refused.json));
+    assert.equal(refused.json.reason, 'notifications_private_network');
+    assert.deepEqual(hits, [], 'der lokale Server darf nichts empfangen haben');
+
+    const sent = await withPrivateNetworkAllowed(() => call(app, 'POST', `/api/v1/notifications/channels/${channel.id}/test`));
+    assert.equal(sent.status, 200, JSON.stringify(sent.json));
+    assert.deepEqual(hits, ['/notify/yuvomi']);
+    assert.equal(store.getChannel(channel.id).lastError, null);
+  } finally {
+    if (before === undefined) delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    else process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = before;
+    await close();
+  }
+});
+
+// Die Absage beim Speichern nannte den Schalter schon, aber nur im englischen
+// Satz, und die Seite zeigt nie den Satz des Servers. Mit dem Grund sagt sie
+// ihn in der Sprache des Admins (#2837).
+test('Kanal speichern: ein privates Ziel traegt den Grund notifications_private_network (#2837)', async () => {
+  const { createNotificationChannelStore, PRIVATE_NETWORK_MESSAGE } = await import('../server/services/notification-channels.js');
+  const { buildRouter } = await import('../server/routes/notifications.js');
+  const db = makeDb();
+  const store = createNotificationChannelStore({ db });
+  const app = channelRouteHarness(store, db, buildRouter);
+  const lan = { provider: 'webhook', name: 'Apprise', enabled: true, config: { baseUrl: 'http://192.168.1.20:8000/notify/yuvomi' } };
+  const before = process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+  try {
+    delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    const refused = await call(app, 'POST', '/api/v1/notifications/channels', lan);
+    assert.equal(refused.status, 400, JSON.stringify(refused.json));
+    assert.deepEqual(refused.json, { error: PRIVATE_NETWORK_MESSAGE, code: 400, reason: 'notifications_private_network' });
+
+    const ok = await call(app, 'POST', '/api/v1/notifications/channels', { ...lan, config: { baseUrl: 'https://hooks.example.test/in' } });
+    assert.equal(ok.status, 201);
+    const moved = await call(app, 'PUT', `/api/v1/notifications/channels/${ok.json.data.id}`, { config: { baseUrl: 'http://localhost:8000/in' } });
+    assert.equal(moved.status, 400, JSON.stringify(moved.json));
+    assert.equal(moved.json.reason, 'notifications_private_network');
+
+    // Eine andere Absage der Eingabe bleibt ohne Grund.
+    const badScheme = await call(app, 'POST', '/api/v1/notifications/channels', { ...lan, config: { baseUrl: 'ftp://hooks.example.test/in' } });
+    assert.equal(badScheme.status, 400);
+    assert.equal(badScheme.json.reason, undefined);
+
+    const allowed = await withPrivateNetworkAllowed(() => call(app, 'POST', '/api/v1/notifications/channels', lan));
+    assert.equal(allowed.status, 201, JSON.stringify(allowed.json));
+  } finally {
+    if (before === undefined) delete process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK;
+    else process.env.NOTIFICATION_ALLOW_PRIVATE_NETWORK = before;
+  }
 });

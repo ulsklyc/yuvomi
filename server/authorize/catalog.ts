@@ -197,7 +197,7 @@ export const PERMISSION_CAPABILITIES: readonly PermissionCapability[] = Object.f
   // sagt, ob er dabei Geld sieht. Ein Kind soll wissen, wann Maria kommt und
   // was sie heute macht - nicht, was sie verdient und was noch offen ist.
   // `allow` als Standard, damit jedes bestehende Konto unveraendert bleibt.
-  // Durchgesetzt am Server (server/routes/housekeeping.js, /dashboard), nicht
+  // Durchgesetzt am Server (server/routes/housekeeping/workers.ts, /dashboard), nicht
   // nur in der Oberflaeche: ohne das Recht fehlen die Felder in der Antwort.
   {
     key: 'housekeeping_view_amounts',

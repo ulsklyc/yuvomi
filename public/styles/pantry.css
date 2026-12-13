@@ -3,6 +3,8 @@
  * Zweck: Bestandsliste mit Lagerort-Gruppen, Ablauf-Badges und Mengen-Stepper
  */
 
+@layer legacy {
+
 .pantry-page {
   /* Geteilter Küchen-Akzent, siehe --module-kitchen in tokens.css. */
   --module-accent: var(--module-kitchen);
@@ -528,3 +530,4 @@
 .pantry-swipe::after {
   display: none;
 }
+} /* @layer legacy */

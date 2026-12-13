@@ -98,7 +98,7 @@ function reset() {
   ]) db.prepare(`DELETE FROM ${table}`).run();
   db.prepare("DELETE FROM sync_config WHERE key LIKE 'google_%'").run();
   setHousehold(ZONE);
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
 }
 
@@ -238,7 +238,7 @@ const PROVIDERS = {
     setup() {
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_access_token','a')").run();
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_refresh_token','r')").run();
-      google.__test.setCalendarEnabled('family', true, { name: 'Family' });
+      google.__test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
       this.calendar = fakeGoogle();
       this.target = { target_google_calendar_id: 'family' };
     },
@@ -378,7 +378,7 @@ const PROVIDERS = {
   iCloud: {
     setup() {
       this.url = dav.addCollection('icloud', { name: 'iCloud', components: ['VEVENT'] });
-      appleCalendar.saveCredentials(dav.url, 'u', 'p');
+      appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
       this.target = {};
       this.firstSent = null;
       this.puts = () => dav.requests.filter((r) => r.method === 'PUT').length;
@@ -871,7 +871,7 @@ test(`Google [${ZONE}] voller Abruf (ohne syncToken): Echo, kein Schreibvorgang`
       BEGIN INSERT INTO echo_writes VALUES (NEW.id); END;
   `);
   try {
-    google.__test.recordSyncToken('family', null);
+    google.__test.recordSyncToken(db, 'family', null);
     await p.sync();
     assert.equal(p.calendar.inserts.length + p.calendar.patches.length, 1, 'Vorbedingung: nur der erste Upload');
     assertKept(s);
@@ -879,7 +879,7 @@ test(`Google [${ZONE}] voller Abruf (ohne syncToken): Echo, kein Schreibvorgang`
       'der volle Abruf schreibt die Zeile nicht');
     // Die Sonde selbst: eine echte Aenderung beim Anbieter zaehlt sie.
     p.renameAtProvider('Miete (neu)');
-    google.__test.recordSyncToken('family', null);
+    google.__test.recordSyncToken(db, 'family', null);
     await p.sync();
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM echo_writes WHERE id = ?').get(s.id).n, 1,
       'die Sonde zaehlt einen Schreibvorgang');

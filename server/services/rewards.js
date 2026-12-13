@@ -204,7 +204,7 @@ const TASK_NET = `
  * EINE SERIE ZAHLT JE PERSON EINMAL AM TAG (#1603).
  *
  * Eine wiederkehrende Aufgabe legt beim Abhaken sofort ihre nächste Instanz an
- * (spawnRecurrenceFollowup in routes/tasks.js) - eine neue Zeile mit neuer
+ * (spawnRecurrenceFollowup in routes/tasks/recurrence.ts) - eine neue Zeile mit neuer
  * task_id, die sich im selben Atemzug wieder abhaken lässt. Die Idempotenz
  * oben gilt je task_id und sah darin jedes Mal eine neue Aufgabe: "Zähne
  * putzen", fällig morgen, brachte mit zehn Klicks zehnmal Punkte.
@@ -231,7 +231,7 @@ const TASK_NET = `
  *
  * WOHER DIE KENNUNG KOMMT: `tasks.recurrence_series_id`, beim ANLEGEN der
  * Folgeinstanz von der Vorgängerin übernommen (spawnRecurrenceFollowup in
- * routes/tasks.js) - für die Aufgabe und für jede kopierte Teilaufgabe, die
+ * routes/tasks/recurrence.ts) - für die Aufgabe und für jede kopierte Teilaufgabe, die
  * eigene Punkte trägt und im Verlauf bewusst nicht steht. Der Wert ist die ID
  * des ersten Vorkommens und bleibt es, auch wenn es dieses längst nicht mehr
  * gibt. Eine Aufgabe ohne Kennung ist ihr eigenes erstes Vorkommen; trägt sie

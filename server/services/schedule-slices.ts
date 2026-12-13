@@ -8,9 +8,8 @@
  * THE CONTRACT. scheduleOverviewSlice(db, actor, ctx, options, guard) is
  * synchronous and sees no request. The day is `ctx.today`, the household day.
  *
- * THE CONNECTION IS SCHEDULE'S OWN: scheduleData() of services/schedule.js
- * opens it through db.get(), as the route's call always did; the `db` slot keeps
- * the contract's shape.
+ * THE CONNECTION IS THE REQUEST'S: scheduleData() of services/schedule.js reads
+ * through the connection handed to the slice, as the route's call always did.
  *
  * ONE FAILURE, AS BEFORE: the block had one try/catch in the route; `guard` (the
  * route's runSlice()) carries that under the old name `myShiftsToday` with the
@@ -69,14 +68,14 @@ const passThrough: SliceGuard = (_name, read) => read();
 /**
  * The own shift of today.
  *
- * @param _db     the connection of the request (scheduleData() opens its own)
+ * @param db      the connection of the request
  * @param _actor  the row reader of the request (shifts are read for `options.userId`)
  * @param ctx     today, zone and now of the request
  * @param options the viewer
  * @param guard   the route's runSlice(); without it a failing read throws
  */
 export function scheduleOverviewSlice(
-  _db: Database,
+  db: Database,
   _actor: RowReader,
   ctx: OverviewContext,
   options: ScheduleOverviewOptions,
@@ -84,7 +83,7 @@ export function scheduleOverviewSlice(
 ): ScheduleOverview {
   const { userId } = options;
   const myShiftsToday = guard('myShiftsToday', (): TodayShift[] => (
-    scheduleData(ctx.today, ctx.today, userId).entries as ScheduleEntry[])
+    scheduleData(db, ctx.today, ctx.today, userId).entries as ScheduleEntry[])
     .filter((entry) => entry.shift_type && !entry.is_free)
     .map((entry) => ({
       date_key: entry.date_key,

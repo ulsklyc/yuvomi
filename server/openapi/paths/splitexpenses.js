@@ -1,11 +1,12 @@
 import { op, idParam, DOCUMENT_LINKS_READ_NOTE, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
-import { CURRENCY_CODES } from '../../../public/utils/currency-codes.js';
+import { CURRENCY_CODES } from '../../../public/shared/currency-codes.js';
 import {
   CATEGORIES, FAMILY_ROLES, FREQUENCIES, GROUP_ROLES, GROUP_STATUSES, GROUP_TYPES, MAX_CURSOR_TEXT, MAX_GUEST_EMAIL, MAX_GUEST_NAME,
   MAX_GUEST_PHONE, MISSED_MODES, SPLIT_METHODS,
 } from '../../services/split-expense-fields.js';
 import { MAX_ATTACHMENTS, MAX_MEMBER_IDS } from '../array-limits.js';
+import { TEXT } from '../lenient-query.js';
 
 // Betraege im Request (#1607): eine Regel fuer Ausgabe, Genau-Anteil und Zahlung,
 // durchgesetzt in parseMoneyToMinor().
@@ -429,13 +430,18 @@ const DEFAULT_SPLIT_CONFIG = {
 };
 
 const QUERY_NOTE = 'A doubled value or a value outside its type is 400.';
+// The bounds of `limit` and `offset` are documentation only (#3035): the
+// route keeps a value outside them within them (server/routes/split-expenses/),
+// so validateRequest() checks the type in `x-accepts`.
 const LIMIT_QUERY = {
-  name: 'limit', in: 'query', required: false, schema: { type: 'integer', default: 30 },
+  name: 'limit', in: 'query', required: false, schema: { type: 'integer', minimum: 1, maximum: 100, default: 30 },
+  'x-accepts': { type: 'integer', default: 30 },
   description: `Page size, plain decimal digits. The route keeps it within 1 to 100 (left out or 0: 30, above 100: 100). ${QUERY_NOTE}`,
 };
 /** @param {string} description */
 const offsetQuery = (description) => ({
-  name: 'offset', in: 'query', required: false, schema: { type: 'integer', default: 0 },
+  name: 'offset', in: 'query', required: false, schema: { type: 'integer', minimum: 0, default: 0 },
+  'x-accepts': { type: 'integer', default: 0 },
   description: `${description} Plain decimal digits; a negative value counts as 0. ${QUERY_NOTE}`,
 });
 /** @param {string} description */
@@ -558,7 +564,7 @@ function groupPaths() {
           offsetQuery('Offset paging as before the cursor existed. An expense deleted above the current page while paging makes the next offset page skip one; prefer the cursor.'),
           searchQuery('Matches title or description.'),
           { name: 'category', in: 'query', required: false, schema: { type: 'string', enum: [...CATEGORIES] }, description: `Only expenses of this (older split-expense) category. ${QUERY_NOTE}` },
-          { name: 'budget_category', in: 'query', required: false, schema: { type: 'string' }, description: `Only expenses of this budget category; \`none\` lists the expenses without one. A key that is not a budget category is ignored. ${QUERY_NOTE}` },
+          { name: 'budget_category', in: 'query', required: false, schema: { type: 'string', maxLength: 200 }, 'x-accepts': TEXT, description: `Only expenses of this budget category; \`none\` lists the expenses without one. A key that is not a budget category is ignored. ${QUERY_NOTE}` },
           { name: 'recurring', in: 'query', required: false, schema: { type: 'string', enum: ['1'] }, description: `\`1\` lists only expenses booked from a recurring expense. ${QUERY_NOTE}` },
         ],
       })),

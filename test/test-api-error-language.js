@@ -7,14 +7,13 @@
  *        false sein.", "Interner Fehler") und Mischsaetze ("Titel is
  *        required."). Das Budget haelt test:budget-error-language (#1694).
  *
- *        Dieselbe Regel (test/error-language.js), zwei Beine wie dort:
- *          1. RATCHET ueber alle Routen-Dateien: was eine Datei an Saetzen
- *             und Feldnamen Richtung Antwort hinausreicht, wird mit der Regel
- *             gelesen, und die Zahl der deutschen Stellen je Datei steht in
- *             GERMAN_LEFT. Sie darf nur sinken: eine neue deutsche Stelle ist
- *             rot, und eine Datei, die weniger hat als eingetragen, auch, bis
- *             die Zahl gesenkt ist. Ein Modul, das umgestellt ist, faellt aus
- *             der Liste - fuer es gilt dann 0.
+ *        Dieselbe Regel (germanIn() aus scripts/oxlint-rules/german-text.mjs),
+ *        zwei Beine wie dort:
+ *          1. Seit Phase 2 (F16) die Lint-Regel GERMAN-TEXT (`npm run lint`,
+ *             eine Schuld, die nur sinkt): jeder Text, den eine Routen-Datei in server/routes/ oder
+ *             server/settings/ Richtung Antwort reicht, wird mit der Regel
+ *             gelesen; ein neues deutsches Wort ist rot. Bis dahin ein Ratchet je
+ *             Datei in dieser Suite (GERMAN_LEFT, zuletzt leer).
  *          2. Je umgestelltes Modul fahren die echten Routen als Programm:
  *             jede gefuehrte Anfrage muss abgelehnt werden, und ihr Satz darf
  *             kein deutsches Wort tragen. Das Lesen der Dateien allein waere
@@ -62,45 +61,9 @@ process.env.TZ = 'UTC';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { germanIn, outboundLiterals } from './error-language.js';
+import { germanIn } from '../scripts/oxlint-rules/german-text.mjs';
 import { createErrorHandler } from '../server/middleware/error-handler.js';
 import { createContactsMealsApp } from './contacts-meals-app.js';
-
-const ROUTES = new URL('../server/routes/', import.meta.url);
-// The settings registry (phase 2, C3) holds the refusal texts of
-// PUT /api/v1/preferences since they moved out of the route: leg 1 reads it too.
-const SETTINGS = new URL('../server/settings/', import.meta.url);
-
-/**
- * Deutsche Stellen je Routen-Datei, Stand 26.10.2026. NUR SENKEN: wer ein
- * Modul umstellt, streicht seine Zeile - der Test verlangt es.
- */
-const GERMAN_LEFT = new Map([
-]);
-
-function routeFiles(dir = ROUTES, prefix = '') {
-  return readdirSync(dir).flatMap((name) => {
-    const url = new URL(name, dir);
-    if (statSync(url).isDirectory()) return routeFiles(new URL(`${name}/`, dir), `${prefix}${name}/`);
-    // .ts too: a route file written in TypeScript (phase 2 onward) is a route file.
-    return /\.(js|ts)$/.test(name) ? [{ rel: `${prefix}${name}`, url }] : [];
-  });
-}
-
-/** Datei -> ihre deutschen Stellen. */
-function germanByFile() {
-  const out = new Map();
-  const files = routeFiles();
-  for (const { rel, url } of routeFiles(SETTINGS)) files.push({ rel: `../settings/${rel}`, url });
-  for (const { rel, url } of files) {
-    const hits = outboundLiterals(readFileSync(url, 'utf8'))
-      .map((lit) => ({ ...lit, word: germanIn(lit.text) }))
-      .filter((lit) => lit.word);
-    if (hits.length) out.set(rel, hits);
-  }
-  return out;
-}
 
 test('die Regel erkennt die alten Saetze der uebrigen Module und laesst englische durch', () => {
   for (const old of [
@@ -133,39 +96,11 @@ test('die Regel erkennt die alten Saetze der uebrigen Module und laesst englisch
   ]) assert.equal(germanIn(fine), null, `faelschlich erkannt: ${fine}`);
 });
 
-// ── Bein 1: der Ratchet ueber alle Routen-Dateien ────────────────────────────
-test('keine Routen-Datei reicht mehr deutsche Saetze hinaus als eingetragen', () => {
-  const found = germanByFile();
-  const grown = [];
-  for (const [rel, hits] of found) {
-    const allowed = GERMAN_LEFT.get(rel) ?? 0;
-    if (hits.length > allowed) {
-      grown.push(`server/routes/${rel}: ${hits.length} (erlaubt ${allowed})\n    `
-        + hits.map((h) => `:${h.line} "${h.text.slice(0, 80)}" - deutsch: "${h.word}"`).join('\n    '));
-    }
-  }
-  assert.deepEqual(grown, [], `deutsche Saetze oder Feldnamen ueber der Liste:\n  ${grown.join('\n  ')}`);
-});
-
-test('die Liste der deutschen Stellen schrumpft nur', () => {
-  const found = germanByFile();
-  const stale = [];
-  for (const [rel, allowed] of GERMAN_LEFT) {
-    const now = found.get(rel)?.length ?? 0;
-    if (now < allowed) stale.push(`${rel}: ${now} statt ${allowed} - Zahl senken (bei 0 die Zeile streichen)`);
-  }
-  assert.deepEqual(stale, [], `GERMAN_LEFT ist veraltet:\n  ${stale.join('\n  ')}`);
-});
-
-test('der Leser findet die Saetze ueberhaupt', () => {
-  const files = routeFiles();
-  assert.ok(files.length > 60, `nur ${files.length} Routen-Dateien gefunden`);
-  let read = 0;
-  for (const { url } of files) read += outboundLiterals(readFileSync(url, 'utf8')).length;
-  assert.ok(read > 1500, `nur ${read} Saetze gelesen - der Leser greift nicht mehr`);
-  // Die Unterordner (routes/calendar/, routes/health/ ...) zaehlen mit.
-  assert.ok(files.some(({ rel }) => rel === 'calendar/google.js'), 'Unterordner werden nicht gelesen');
-});
+// ── Bein 1: was die Routen-Dateien hinausreichen ─────────────────────────────
+// Die Lint-Regel GERMAN-TEXT (scripts/oxlint-rules/german-text.mjs) liest
+// jeden Text, der in server/routes/ und server/settings/ an `error`, `refusal()`,
+// `invalid()` oder einen geteilten Validator geht, mit derselben Regel wie oben;
+// ihr Fixture ist test/fixtures/lint/german-text/ (test:lint-baseline).
 
 // ── Bein 2: die umgestellten Module als Programm ─────────────────────────────
 
@@ -780,7 +715,7 @@ test('keine Absage der Kalender-Abos, Apple-Anbindung und Kalenderziele traegt d
 });
 
 test('keine Absage von Einkauf, Aufgaben, Push und Wetter traegt deutschen Wortlaut', async () => {
-  const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+  const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
   const { createTasksApp } = await import('./tasks-app.js');
   const { default: pushRouter } = await import('../server/routes/push.js');
   const { buildRouter: buildWeatherRouter } = await import('../server/routes/weather.js');
@@ -915,6 +850,7 @@ test('keine Absage von Essensplan, Vorrat und Rezepten traegt deutschen Wortlaut
     await run('meal-title', 'POST', '/meals', { date: '2026-11-02', meal_type: 'dinner' });
     await run('meal-notes', 'POST', '/meals', { date: '2026-11-02', meal_type: 'dinner', title: 'A', notes: longText });
     await run('meal-until', 'POST', '/meals', { date: '2026-11-02', meal_type: 'dinner', title: 'A', repeat_weekly: true, repeat_until: 'x' });
+    await run('meal-until-before', 'POST', '/meals', { date: '2026-11-02', meal_type: 'dinner', title: 'A', repeat_weekly: true, repeat_until: '2026-10-01' });
     await run('plan-skip', 'POST', '/meals/apply-plan', { assignments: [], skip_occupied: 'x' });
     await run('plan-both', 'POST', '/meals/apply-plan', { assignments: [], skip_occupied: true, replace_existing: true });
     await run('plan-empty', 'POST', '/meals/apply-plan', { assignments: [] });

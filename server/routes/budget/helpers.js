@@ -25,8 +25,8 @@ import { todayKey } from '../../utils/timezone.js';
 import { cachedRate, cachedRateInfo } from '../../services/subscription-rates.js';
 import { DEFAULT_LOCALE, resolveHouseholdLocale, supportedLocaleFor } from '../../utils/i18n.js';
 import { newNonMembers } from '../../services/household-members.js';
-import { MAX_INTERVAL_COUNT } from '../../../public/utils/budget-recurrence.js';
-import { SAVINGS_CHART_CATEGORY } from '../../../public/utils/budget-chart-category.js';
+import { MAX_INTERVAL_COUNT } from '../../../public/shared/budget-recurrence.js';
+import { SAVINGS_CHART_CATEGORY } from '../../../public/shared/budget-chart-category.js';
 import { ACCOUNT_TYPE_KEYS, LOAN_DIRECTIONS, RECURRENCE_INTERVAL_KEYS, STATS_RANGES as STATS_RANGE_KEYS } from '../../services/budget-fields.js';
 
 // --------------------------------------------------------
@@ -41,7 +41,7 @@ export function getBudgetMode() {
 }
 
 /** Betrachtende User-ID (Session oder Token-Auth). requireAuth setzt authUserId immer. */
-export function viewerId(req) {
+function viewerId(req) {
   return req.authUserId || req.session.userId;
 }
 
@@ -615,8 +615,8 @@ export function freezeSeriesPast(database, anchorId, cutoffDate) {
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const STATS_RANGES = new Set(STATS_RANGE_KEYS);
 
-export function ymd(d) { return d.toISOString().slice(0, 10); }        // YYYY-MM-DD (UTC)
-export function ym(d)  { return d.toISOString().slice(0, 7);  }        // YYYY-MM   (UTC)
+function ymd(d) { return d.toISOString().slice(0, 10); }        // YYYY-MM-DD (UTC)
+function ym(d)  { return d.toISOString().slice(0, 7);  }        // YYYY-MM   (UTC)
 
 export function todayLocalDateKey() {
   const d = new Date();
@@ -675,7 +675,7 @@ export function computeStatsRange(range, anchor) {
   };
 }
 
-export function slugify(value) {
+function slugify(value) {
   return String(value || '')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -764,7 +764,7 @@ export function defaultCategory(type) {
   return row?.key || (type === 'expense' ? 'financial_other' : 'Sonstiges Einkommen');
 }
 
-export function defaultSubcategory(category) {
+function defaultSubcategory(category) {
   const row = db.get().prepare(`
     SELECT key FROM budget_subcategories WHERE category_key = ? ORDER BY sort_order ASC, name COLLATE NOCASE ASC LIMIT 1
   `).get(category);
@@ -780,7 +780,7 @@ export function validateSubcategory(category, subcategory) {
 }
 
 /** Ganze Monate von `from` bis `to` (beide YYYY-MM); 0, wenn eines fehlt. */
-export function monthsBetween(from, to) {
+function monthsBetween(from, to) {
   const re = /^(\d{4})-(0[1-9]|1[0-2])$/;
   const a = re.exec(String(from ?? ''));
   const b = re.exec(String(to ?? ''));
@@ -837,7 +837,7 @@ export function dueDateInMonth(ym, dueDay) {
  * @param {string} today    Tagesschluessel des Haushalts (`todayKey(db)`), nie der UTC-Tag
  * @returns {string|null}   "YYYY-MM-DD" oder null
  */
-export function nextInstallmentDate(ym, dueDay, today) {
+function nextInstallmentDate(ym, dueDay, today) {
   const onDueDay = dueDateInMonth(ym, dueDay);
   if (onDueDay) return onDueDay;
   if (dueDay != null) return null;
@@ -899,7 +899,7 @@ export function transferAmountFitsCurrency(amount, accountId) {
  * Unplausible oder fehlende Werte fallen auf 1 zurück, damit Altbestand und
  * Darlehen in Budget-Währung nie durch einen Kurs verfälscht werden.
  */
-export function loanRate(loan) {
+function loanRate(loan) {
   const rate = Number(loan?.exchange_rate);
   return Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
@@ -917,8 +917,9 @@ export function toBudgetAmount(amount, loan) {
  * Darlehens (#582). Eine dritte Waehrung geht ueber den festen Kurs bis zur
  * Budget-Waehrung und von dort ueber den Kurs-Cache - null, wenn der keinen
  * kennt: dann gibt es keine richtige Zahl, und der Aufrufer lehnt ab.
+ * @param {ReturnType<typeof import('../../db.js').get>} database  die Verbindung des Aufrufers
  */
-export function loanEntryRate(loan, accountId, { bookedRate = null } = {}) {
+export function loanEntryRate(database, loan, accountId, { bookedRate = null } = {}) {
   const base = budgetCurrency();
   const target = accountId != null ? budgetAccountCurrency(accountId) : base;
   if (target === (loan?.currency || base)) return 1;
@@ -926,7 +927,7 @@ export function loanEntryRate(loan, accountId, { bookedRate = null } = {}) {
   // Eine schon gebuchte Rate behaelt ihren Kurs: der Cache aendert sich, die
   // Buchung nicht (Codex zu #2302).
   if (bookedRate > 0 && Number.isFinite(bookedRate)) return bookedRate;
-  const onward = cachedRate(base, target);
+  const onward = cachedRate(database, base, target);
   return onward == null ? null : loanRate(loan) * onward;
 }
 
@@ -938,8 +939,9 @@ export function loanEntryRate(loan, accountId, { bookedRate = null } = {}) {
  * es eine Naeherung ist und von wann ihr aeltester Kurs stammt. Fehlt ein Kurs,
  * ist `net_worth` null, und `net_worth_by_currency` traegt die Summe je Waehrung -
  * keine Zahl ist besser als eine falsche.
+ * @param {ReturnType<typeof import('../../db.js').get>} database  die Verbindung des Aufrufers
  */
-export function netWorthSummary(accounts) {
+export function netWorthSummary(database, accounts) {
   const base = budgetCurrency();
   const totals = new Map();
   for (const a of accounts) {
@@ -959,7 +961,7 @@ export function netWorthSummary(accounts) {
   let sum = 0;
   let ratesAt = null;
   for (const part of byCurrency) {
-    const info = cachedRateInfo(part.currency, base);
+    const info = cachedRateInfo(database, part.currency, base);
     if (!info) return { net_worth: null, net_worth_by_currency: byCurrency };
     sum += part.amount * info.rate;
     if (info.fetchedAt && (!ratesAt || info.fetchedAt < ratesAt)) ratesAt = info.fetchedAt;
@@ -986,7 +988,7 @@ export { LOAN_DIRECTIONS };
 // Bearbeiten des gekoppelten Budget-Eintrags. Solange sie nur der Loans-Router
 // kannte, erzwang der Eintrags-Router weiter das alte "Rate = Einnahme" und
 // sperrte damit jede Korrektur an der Rate eines aufgenommenen Kredits (#859).
-export const REPAYMENT_BOOKING = {
+const REPAYMENT_BOOKING = {
   lent: { sign: 1, category: 'Geschenke & Transfers', subcategory: '' },
   borrowed: { sign: -1, category: 'financial_other', subcategory: 'loans_interest' },
 };
@@ -1107,7 +1109,7 @@ export function loanSummaryRow(loan, baseCurrency = budgetCurrency(), today = to
 // payments steuert nur remaining_principal: die Restschuld folgt seit #954 den
 // gebuchten Beträgen (Sondertilgung senkt sie, Minderzahlung nicht), alle
 // anderen Kennzahlen bleiben planbasiert und vom Zahlungsfortschritt unabhängig.
-export function loanInterestSummary(loan, payments = [], currentInstallment = payments.length + 1) {
+function loanInterestSummary(loan, payments = [], currentInstallment = payments.length + 1) {
   if (!loan.interest_mode || loan.interest_mode === 'none' || loan.principal == null) return null;
   const calc = computeLoanSchedule({
     principal: loan.principal,
@@ -1292,11 +1294,12 @@ export function seedSeriesResponsibles(anchorId) {
  * replaceResponsibles(). Vor jedem Schreiben zu fragen: replaceResponsibles()
  * laeuft erst nach dem eigentlichen Update und verwirft Unbekannte still.
  *
+ * @param {ReturnType<typeof import('../../db.js').get>} database
  * @param {number|null} entryId
  * @param {Array<number>|undefined} rawUserIds
  * @returns {number[]}
  */
-export function responsibleNonMembers(entryId, rawUserIds, { series = false } = {}) {
+export function responsibleNonMembers(database, entryId, rawUserIds, { series = false } = {}) {
   if (!Array.isArray(rawUserIds)) return [];
   const ids = rawUserIds.map(Number).filter((n) => Number.isInteger(n) && n > 0);
   // Fuer eine Serien-Aenderung zaehlt der Stand der Definition (#1035), nicht
@@ -1304,8 +1307,8 @@ export function responsibleNonMembers(entryId, rawUserIds, { series = false } = 
   const sql = series
     ? 'SELECT user_id FROM budget_series_responsibles WHERE anchor_id = ?'
     : 'SELECT user_id FROM budget_entry_responsibles WHERE entry_id = ?';
-  const stored = entryId == null ? [] : db.get().prepare(sql).all(entryId).map((r) => r.user_id);
-  return newNonMembers(ids, { stored });
+  const stored = entryId == null ? [] : database.prepare(sql).all(entryId).map((r) => r.user_id);
+  return newNonMembers(database, ids, { stored });
 }
 
 /** Das JSON aus RESPONSIBLE_USERS_SQL in ein Array wandeln. */

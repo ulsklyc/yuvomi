@@ -1,6 +1,7 @@
 import { op, jsonBody, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { ORIGIN_MODULE } from '../../services/reminder-origins.js';
 import { DATETIME_PATTERN } from '../../utils/datetime-pattern.js';
+import { TEXT } from '../lenient-query.js';
 
 /**
  * The entity a reminder belongs to, named in the query of the four entity
@@ -83,7 +84,8 @@ export function remindersPaths() {
           in: 'query',
           required: false,
           description: '`household` asks for the version for a shared surface; it carries no reminders. Anything else means the personal version.',
-          schema: { type: 'string' },
+          schema: { type: 'string', enum: ['household'] },
+          'x-accepts': TEXT,
         }],
         responses: {
           200: {
@@ -128,7 +130,8 @@ export function remindersPaths() {
           in: 'query',
           required: false,
           description: '`household` asks for the version for a shared surface; it carries no reminders, as in `GET /reminders/pending`. Anything else means the personal version.',
-          schema: { type: 'string' },
+          schema: { type: 'string', enum: ['household'] },
+          'x-accepts': TEXT,
         }],
         responses: {
           200: {

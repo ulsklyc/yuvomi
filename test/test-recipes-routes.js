@@ -23,7 +23,7 @@ const { default: recipesRouter } = await import('../server/routes/recipes.js');
 // Der Einkaufs-Router hängt mit drin, weil die Rücknahme eines Transfers über
 // ihn läuft (POST /shopping/items/undo-transfer) - ohne ihn wäre nur die halbe
 // Handlung getestet.
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
 // Der Planer traegt die Bildversion des Rezepts mit (#2048) - gemessen am echten
 // Meals-Router, nicht an seinem SQL-Text.
 const { default: mealsRouter } = await import('../server/routes/meals.js');

@@ -1,0 +1,234 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/dashboard 200
+# GET /api/v1/preferences 200
+# GET /api/v1/reminders/pending 403
+# GET /api/v1/weather?lang=de 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--dashboard dashboard" data-composition="dashboard">
+    <h1 class="sr-only">
+      Übersicht
+    </h1>
+    <div class="dashboard-shell" id="dashboard-shell">
+      <section class="dashboard-masthead dashboard-masthead--morning">
+        <section class="dashboard-overview">
+          <div class="dashboard-overview__header">
+            <span class="dashboard-overview__date">
+              Mittwoch, 11. März
+            </span>
+            <h2 class="dashboard-overview__title dashboard-overview__title--morning">
+              Guten Morgen, member_none
+            </h2>
+            <div class="dashboard-overview__tools">
+              <button aria-haspopup="dialog" aria-label="Suche" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-search" title="Suche">
+                <i aria-hidden="true" data-lucide="search">
+                </i>
+              </button>
+              <button aria-label="Wand-Modus starten" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-wall-enter" title="Wand-Modus starten">
+                <i aria-hidden="true" data-lucide="maximize-2">
+                </i>
+              </button>
+              <button aria-label="Anpassen" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-customize-btn" title="Anpassen">
+                <i aria-hidden="true" data-lucide="settings-2">
+                </i>
+              </button>
+              <button aria-expanded="false" aria-haspopup="menu" aria-label="Anpassen" class="btn btn--icon btn--secondary dashboard-icon-btn dashboard-tools-btn popover-menu__trigger" popovertarget="dashboard-tools-menu" title="Anpassen" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="settings-2">
+                </i>
+              </button>
+              <div class="popover-menu" id="dashboard-tools-menu" popover role="menu">
+                <button class="popover-menu__item" data-action="dashboard-customize" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="layout-grid">
+                  </i>
+                  <span>
+                    Widgets anpassen
+                  </span>
+                </button>
+                <button class="popover-menu__item" data-action="dashboard-wall" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="maximize-2">
+                  </i>
+                  <span>
+                    Wand-Modus starten
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section aria-labelledby="today-cockpit-title" class="today-cockpit" data-today-stage="wide">
+          <div class="today-cockpit__grid">
+            <div class="today-cockpit__header">
+              <span aria-hidden="true" class="module-seal today-cockpit__seal">
+                <i aria-hidden="true" class="module-glyph" data-lucide="sun-moon">
+                </i>
+              </span>
+              <div class="today-cockpit__heading">
+                <h2 id="today-cockpit-title" tabindex="-1">
+                  Heute wichtig
+                </h2>
+              </div>
+            </div>
+            <div class="today-cockpit__rows today-cockpit__rows--next" style="--today-next-cols: 1;">
+              <div class="today-cockpit-card today-cockpit-card--state">
+                <span class="module-seal today-cockpit-card__icon">
+                  <i aria-hidden="true" class="module-glyph" data-lucide="sparkles">
+                  </i>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    Heute frei
+                  </strong>
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+      <h2 class="sr-only" id="dashboard-widgets-title">
+        Widgets
+      </h2>
+      <div aria-labelledby="dashboard-widgets-title" class="dashboard__grid" data-tile-stage="wide" id="dashboard-widget-grid" role="region">
+        <div class="widget-size--1x2 widget-wrapper" data-span-rows="108" data-span-sizes="1x1:108,2x1:108,1x2:108,2x2:108" data-widget-id="family" style="--tile-rows: 108;">
+          <div class="widget widget--family" data-span-rows="108" data-span-sizes="1x1:108,2x1:108,1x2:108,2x2:108">
+            <div class="widget__header">
+              <h3 class="widget__title">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-contacts, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <circle cx="9.2" cy="8" r="3.4">
+                    </circle>
+                    <path d="M3 20.5v-1.1a5.2 5.2 0 0 1 5.2-5.2h2a5.2 5.2 0 0 1 5.2 5.2v1.1">
+                    </path>
+                    <path d="M16.4 4.9a3.4 3.4 0 0 1 0 6.2">
+                    </path>
+                    <path d="M17.8 14.4a5.2 5.2 0 0 1 3.2 4.8v1.3">
+                    </path>
+                  </svg>
+                </span>
+                <span class="widget__title-text">
+                  Familie
+                </span>
+              </h3>
+            </div>
+            <div class="family-widget">
+              <div class="family-widget__list row-divided widget__rows">
+                <div class="family-member list-row" data-avail-set="1">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      A
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    Admin
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      Admin
+                    </span>
+                    <span class="family-member__status family-member__status--free list-row__meta">
+                      Heute frei
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row" data-avail-set="4">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                      CA
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    caregiver
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      caregiver
+                    </span>
+                    <span class="family-member__status family-member__status--free list-row__meta">
+                      Heute frei
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row" data-avail-set="3">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                      CH
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    child
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      child
+                    </span>
+                    <span class="family-member__status family-member__status--free list-row__meta">
+                      Heute frei
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row" data-avail-set="2">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" data-avail="busy" data-avail-expires="2099-01-01T00:00:00Z" data-avail-note="golden availability note" style="background: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                      ME
+                      <span class="sr-only">
+                        Beschäftigt
+                      </span>
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    member
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      member
+                    </span>
+                    <span class="family-member__status list-row__meta">
+                      Beschäftigt: golden availability note
+                    </span>
+                  </span>
+                </div>
+                <div aria-haspopup="dialog" class="family-member family-member--own list-row" data-avail-set="5" role="button" tabindex="0">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                      MM
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    member_none
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      member_none
+                    </span>
+                    <span class="family-member__status family-member__status--free list-row__meta">
+                      Heute frei
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row" data-avail-set="6">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                      MB
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    member_read
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      member_read
+                    </span>
+                    <span class="family-member__status family-member__status--free list-row__meta">
+                      Heute frei
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <p class="family-widget__footer">
+                Heute sind keine Aufgaben verteilt
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

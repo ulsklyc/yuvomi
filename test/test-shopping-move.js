@@ -297,7 +297,7 @@ test('Die eigene Liste oder gar keine: kein Umzug, der Rang bleibt', async () =>
   assert.equal(now.sort_order, 2);
   assert.equal(now.external_source, 'caldav', 'der Spiegel bleibt ein Spiegel');
   assert.equal(now.external_uid, 'todo-1@test');
-  assert.equal(pendingDeletions(acc, 'shopping').length, 0);
+  assert.equal(pendingDeletions(db, acc, 'shopping').length, 0);
 });
 
 // --------------------------------------------------------------------------
@@ -384,7 +384,7 @@ test('Gespiegelt -> gespiegelt: die Zeile bleibt Spiegel ihres Objekts und merkt
   // nicht verschwinden - und eine Zeile, die weiter auf ihr Objekt zeigt. Was
   // der Durchgang daraus auf dem Server macht, misst test:shopping-move-carry
   // mit echtem tsdav.
-  assert.deepEqual(pendingDeletions(acc, 'shopping'), []);
+  assert.deepEqual(pendingDeletions(db, acc, 'shopping'), []);
   const moved = row(item.id);
   assert.deepEqual(
     [moved.list_id, moved.external_source, moved.external_uid, moved.external_account_id, moved.external_object_url,
@@ -410,7 +410,7 @@ test('Zurueck auf die Liste, in der das Objekt liegt: die Vormerkung faellt', as
 
   const back = row(item.id);
   assert.deepEqual([back.list_id, back.external_source, back.outbound_move], [a, 'caldav', 0]);
-  assert.deepEqual(pendingDeletions(acc, 'shopping'), []);
+  assert.deepEqual(pendingDeletions(db, acc, 'shopping'), []);
 });
 
 test('Eine Vormerkung zur Mitnahme faellt, wenn der Artikel auf eine Liste ohne Spiegel weiterzieht', async () => {
@@ -428,7 +428,7 @@ test('Eine Vormerkung zur Mitnahme faellt, wenn der Artikel auf eine Liste ohne 
 
   const now = row(item.id);
   assert.deepEqual([now.list_id, now.external_source, now.outbound_move], [c, 'local', 0]);
-  assert.deepEqual(pendingDeletions(acc, 'shopping').map((t) => t.object_url), [`${URL_A}todo-1.ics`]);
+  assert.deepEqual(pendingDeletions(db, acc, 'shopping').map((t) => t.object_url), [`${URL_A}todo-1.ics`]);
 });
 
 test('Gespiegelt -> lokal: remote entfernt, lokal behalten, nichts neu angelegt', async () => {
@@ -504,15 +504,15 @@ test('Umzug waehrend eines laufenden Uploads: das eben angelegte Objekt bleibt k
     onCreate: async () => { status = (await call('PATCH', `/items/${item.id}`, { list_id: c })).status; },
   });
   await processPendingShoppingCreations(
-    client, acc, [{ listUrl: URL_A, targetListId: a }], new Map([[URL_A, { url: URL_A }]]),
+    db, client, acc, [{ listUrl: URL_A, targetListId: a }], new Map([[URL_A, { url: URL_A }]]),
   );
   assert.equal(status, 200);
 
-  const uid = todoUidFor('shopping', item.id);
+  const uid = todoUidFor(db, 'shopping', item.id);
   const after = row(item.id);
   assert.deepEqual([after.list_id, after.external_source, after.external_uid], [c, 'local', null],
     'die Zeile zeigt von der neuen Liste nicht auf ein Objekt der alten');
-  assert.deepEqual(pendingDeletions(acc, 'shopping').map((t) => [t.uid, t.object_url]), [[uid, `${URL_A}${uid}.ics`]],
+  assert.deepEqual(pendingDeletions(db, acc, 'shopping').map((t) => [t.uid, t.object_url]), [[uid, `${URL_A}${uid}.ics`]],
     'und das Objekt, das es jetzt in der alten Collection gibt, ist zur Loeschung vorgemerkt');
 });
 
@@ -542,7 +542,7 @@ test('Scheitert der Umzug, ist auch das Loesen vom Server nicht geschehen', asyn
     [a, 'caldav', 'todo-1@test', `${URL_A}todo-1.ics`],
     'der Artikel steht unveraendert als Spiegel auf seiner Liste',
   );
-  assert.equal(pendingDeletions(acc, 'shopping').length, 0, 'kein Tombstone fuer ein Objekt, das bleiben soll');
+  assert.equal(pendingDeletions(db, acc, 'shopping').length, 0, 'kein Tombstone fuer ein Objekt, das bleiben soll');
   assert.deepEqual(loadItemTags(db, item.id), ['Bio'], 'und seine Etiketten sind noch da');
 });
 

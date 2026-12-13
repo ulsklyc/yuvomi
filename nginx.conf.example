@@ -29,6 +29,13 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
+    # Upload-Grenze (#2973): ohne diese Zeile laesst Nginx nur 1 MB durch und
+    # beantwortet groessere Dokumente mit 413. Dateien reisen base64-kodiert im
+    # JSON-Rumpf (ein Drittel groesser), und Yuvomi begrenzt selbst per
+    # MAX_UPLOAD_MB (hoechstens 100, Rumpf dann bis 140 MB). Die Grenze hier
+    # darf nicht darunter liegen, sonst lehnt Nginx ab, was Yuvomi annimmt.
+    client_max_body_size 140m;
+
     # Proxy zu Yuvomi
     location / {
         proxy_pass http://127.0.0.1:3000;

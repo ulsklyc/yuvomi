@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * -------------------------------------------------------- */
@@ -817,3 +819,4 @@
   font-size: var(--space-5);
   border-width: 2px;
 }
+} /* @layer legacy */

@@ -8,12 +8,13 @@ import {
   pruneMissingNoteCategoryIds,
   removeNoteCategoryFromState,
 } from '../public/utils/note-category-filter.js';
-import * as noteCategoryNameContract from '../public/utils/note-category-name.js';
+import * as noteCategoryNameContract from '../public/shared/note-category-name.js';
 import { categoryNameKey } from '../server/services/note-categories.js';
 import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';
 import { visibleCategoryCount, scrollCategoryTooltip, wireNoteCategoryOverflow } from '../public/utils/note-category-overflow.js';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 test('category overflow fits the largest prefix and reserves the actual +N width', () => {
   assert.equal(visibleCategoryCount([40, 50, 60], 158, 4, () => 44), 3);
@@ -548,7 +549,7 @@ test('category scope select fills the available creation row space', () => {
 });
 
 test('compact dashboard note widgets hide category badges', () => {
-  const source = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const source = pageSource('dashboard');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   assert.match(source, /noteCategoryScope/);
   assert.match(source, /sr-only[^\n]*noteCategoryScope/);
@@ -556,7 +557,10 @@ test('compact dashboard note widgets hide category badges', () => {
 });
 
 test('OpenAPI documents note category payloads and permission capabilities', () => {
-  const schemas = readFileSync(new URL('../server/openapi/schemas.js', import.meta.url), 'utf8');
+  // The schemas live one file per module under server/openapi/schemas/ (strand 4S, S2);
+  // the note schemas are in notes.ts, the shared `NoteCategory` in shared.ts.
+  const schemaDir = new URL('../server/openapi/schemas/', import.meta.url);
+  const schemas = readdirSync(schemaDir).sort().map((file) => readFileSync(new URL(file, schemaDir), 'utf8')).join('\n');
   const notesPaths = readFileSync(new URL('../server/openapi/paths/notes.js', import.meta.url), 'utf8');
   const permissionPaths = readFileSync(new URL('../server/openapi/paths/permissions.js', import.meta.url), 'utf8');
   for (const name of ['NoteCategoryInput', 'NoteCategoryRenameInput', 'NoteCreateInput', 'NoteUpdateInput', 'NoteCategoryListResponse']) {
@@ -575,7 +579,7 @@ test('OpenAPI documents note category payloads and permission capabilities', () 
       `${schemaName} must use the shared note category name limit`,
     );
   }
-  assert.match(schemas, /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\.\.\/\.\.\/public\/utils\/note-category-name\.js'/);
+  assert.match(schemas, /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\.\.\/\.\.\/\.\.\/public\/shared\/note-category-name\.js'/);
   assert.equal(
     (schemas.match(/maxLength:\s*NOTE_CATEGORY_NAME_MAX_LENGTH/g) || []).length,
     3,

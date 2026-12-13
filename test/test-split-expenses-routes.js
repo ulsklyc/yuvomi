@@ -17,7 +17,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 
 const dbmod = await import('../server/db.js');
-const { default: splitRouter } = await import('../server/routes/split-expenses.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const db = dbmod.get();
@@ -1277,7 +1277,7 @@ test('Buchungslauf: eine faellige Serie bucht dieselben Ledger-Zeilen wie POST /
     assert.equal(e.status, 201, fall.title);
   }
 
-  assert.deepEqual(processDueRecurringExpenses('2026-01-31'), { generated: faelle.length, paused: 0, failed: 0 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-01-31'), { generated: faelle.length, paused: 0, failed: 0 });
 
   const zeilen = (where) => db.prepare(`
     SELECT e.title, l.group_id, l.source_type, l.user_id, l.counterparty_id, l.amount_minor, l.currency, l.memo, l.created_by
@@ -1297,7 +1297,7 @@ test('Buchungslauf: eine faellige Serie bucht dieselben Ledger-Zeilen wie POST /
   assert.deepEqual(anteile('e.recurring_rule_id IS NOT NULL'), anteile('e.recurring_rule_id IS NULL'));
 
   // Der Lauf hat den Termin weitergestellt und bucht denselben Tag nicht zweimal.
-  assert.deepEqual(processDueRecurringExpenses('2026-01-31'), { generated: 0, paused: 0, failed: 0 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-01-31'), { generated: 0, paused: 0, failed: 0 });
 });
 
 // --------------------------------------------------------------------------
@@ -1343,7 +1343,7 @@ test('Buchungslauf: eine unbuchbare Bestandsserie pausiert sich, die gesunde dan
   const gesund = await serieIn(gid, { title: 'Gesund' });
 
   let ergebnis;
-  assert.doesNotThrow(() => { ergebnis = serienLauf('2026-03-10'); });
+  assert.doesNotThrow(() => { ergebnis = serienLauf(db, '2026-03-10'); });
   assert.deepEqual(ergebnis, { generated: 1, paused: 2, failed: 0 });
   assert.equal(gebucht(gesund), 1);
   assert.equal(serienStand(gesund).next_run_date, '2026-04-10');
@@ -1360,7 +1360,7 @@ test('Buchungslauf: eine unbuchbare Bestandsserie pausiert sich, die gesunde dan
   assert.equal(verlauf.body.data.filter((a) => a.type === 'recurring_auto_paused').length, 2);
 
   // Zweiter Lauf: nichts mehr faellig ausser nichts - er wirft nicht und schreibt keinen zweiten Eintrag.
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 0, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 0, paused: 0, failed: 0 });
   assert.equal(autoPausen(kaputt).length, 1);
 });
 
@@ -1372,7 +1372,7 @@ test('Buchungslauf: wer die Gruppe verlassen hat, wird nicht mehr gebucht - die 
   assert.equal((await call('DELETE', `/groups/${gid}/members/${MGR}`, { actor: { id: OWNER, role: 'member' } })).status, 200);
   const ledgerVorher = db.prepare('SELECT COUNT(*) AS n FROM expense_ledger_entries WHERE group_id = ?').get(gid).n;
 
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 2, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 2, failed: 0 });
   assert.equal(gebucht(bleibt), 1);
   for (const [id, title] of [[beteiligt, 'Beteiligter geht'], [zahlt, 'Zahler geht']]) {
     assert.equal(gebucht(id), 0, title);
@@ -1387,7 +1387,7 @@ test('Buchungslauf: wer die Gruppe verlassen hat, wird nicht mehr gebucht - die 
   // `missed: 'book'`: der Termin vom 10.03. liegt fuer die echte Uhr in der
   // Vergangenheit, und ohne die Angabe ueberspringt Fortsetzen ihn (#1647).
   assert.equal((await call('POST', `/recurring/${beteiligt}/pause`, { actor: { id: OWNER, role: 'member' }, body: { missed: 'book' } })).body.data.paused_at, null);
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(beteiligt), 1);
 });
 
@@ -1399,7 +1399,7 @@ test('Buchungslauf: das Konto eines Beteiligten ist geloescht - die Serie pausie
   const ohneIhn = await serieIn(gid, { title: 'Ohne', participants: [OWNER, MEM] });
   db.prepare('DELETE FROM users WHERE id = ?').run(weg);
 
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 1, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 1, failed: 0 });
   assert.equal(gebucht(ohneIhn), 1);
   assert.equal(gebucht(mitIhm), 0);
   assert.ok(serienStand(mitIhm).paused_at);
@@ -1419,13 +1419,13 @@ test('Buchungslauf: ein Programmierfehler pausiert keine Serie und haelt die nae
     return generateRecurringExpense(database, recurring);
   };
 
-  assert.deepEqual(serienLauf('2026-03-10', mitFehler), { generated: 1, paused: 0, failed: 1 });
+  assert.deepEqual(serienLauf(db, '2026-03-10', mitFehler), { generated: 1, paused: 0, failed: 1 });
   assert.equal(gebucht(danach), 1);
   assert.equal(gebucht(trifft), 0);
   assert.deepEqual(serienStand(trifft), { next_run_date: '2026-03-01', paused_at: null }, 'unpausiert, Termin unveraendert');
   assert.deepEqual(autoPausen(trifft), []);
   // Ohne den Fehler holt der naechste Lauf sie nach.
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(trifft), 1);
 });
 
@@ -1461,7 +1461,7 @@ const pausiert = async (gid, extra) => {
 const setzeFort = (id, body) => call('POST', `/recurring/${id}/pause`, { actor: { id: OWNER, role: 'member' }, body });
 const fortgesetzt = (id) => db.prepare("SELECT metadata FROM expense_activity WHERE type = 'recurring_resumed' AND entity_id = ? ORDER BY id").all(id).map((r) => JSON.parse(r.metadata));
 // Der Lauf, wie der Scheduler ihn faehrt: ohne Argument, "heute" aus der Zone.
-const stuendlich = (mal) => { let n = 0; for (let i = 0; i < mal; i += 1) n += serienLauf().generated; return n; };
+const stuendlich = (mal) => { let n = 0; for (let i = 0; i < mal; i += 1) n += serienLauf(db).generated; return n; };
 
 test('Fortsetzen: sechs versaeumte Monate werden uebersprungen, kein Lauf bucht die Vergangenheit', async (t) => {
   const gid = await serienGruppe('Fortsetzen-Sechs');
@@ -1550,7 +1550,7 @@ test('Fortsetzen: eine Monatsserie am 31. landet dort, wo der Lauf sie hingezaeh
       // Der Zwilling bucht alles bis gestern; sein naechster Termin ist der
       // erste, der nicht vergangen ist.
       let runden = 0;
-      while (serienLauf(gestern).generated) runden += 1;
+      while (serienLauf(db, gestern).generated) runden += 1;
       const r = await setzeFort(id);
       assert.equal(r.body.data.next_run_date, serienStand(zwilling).next_run_date, `${frequency} ab ${start}`);
       assert.ok(r.body.data.next_run_date >= haushaltsTag(db), `${frequency} ab ${start}: nicht vergangen`);
@@ -1660,7 +1660,7 @@ test('PUT /recurring/:id weist ab, was POST abweist - und laesst die Serie, wie 
 test('PUT /recurring/:id speichert die gepruefte Fassung; gebuchte Ausgaben bleiben, die naechste traegt die neuen Werte', async () => {
   const gid = await serienGruppe('Bearbeiten-Wirkung');
   const id = await serieIn(gid);
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 0, failed: 0 });
   const gebuchteVorher = db.prepare('SELECT id, title, amount_minor, payer_id, updated_at FROM expenses WHERE recurring_rule_id = ?').all(id);
   const ledgerVorher = db.prepare('SELECT * FROM expense_ledger_entries WHERE group_id = ? ORDER BY id').all(gid);
 
@@ -1691,7 +1691,7 @@ test('PUT /recurring/:id speichert die gepruefte Fassung; gebuchte Ausgaben blei
   assert.equal(verlauf.actor_id, OWNER);
   assert.deepEqual(verlauf.metadata, { title: 'Strom und Gas', amount_minor: 3000, currency: 'EUR', amount: '30.00' });
 
-  assert.deepEqual(serienLauf('2026-04-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-04-10'), { generated: 1, paused: 0, failed: 0 });
   const neu = db.prepare('SELECT id, title, amount_minor, payer_id, expense_date FROM expenses WHERE recurring_rule_id = ? ORDER BY id DESC LIMIT 1').get(id);
   assert.deepEqual({ ...neu, id: undefined }, { id: undefined, title: 'Strom und Gas', amount_minor: 3000, payer_id: MGR, expense_date: '2026-04-10' });
   assert.deepEqual(
@@ -1716,7 +1716,7 @@ test('PUT /recurring/:id: was fehlt, bleibt stehen - ein fehlendes Datum faellt 
 test('PUT /recurring/:id: der Ankertag folgt dem Datum nur, wenn Datum oder Rhythmus wechseln', async () => {
   const gid = await serienGruppe('Bearbeiten-Anker');
   const id = await serieIn(gid, { next_run_date: '2026-01-31' });
-  assert.deepEqual(serienLauf('2026-01-31'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-01-31'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(serienZeile(id).next_run_date, '2026-02-28');
   assert.equal(serienZeile(id).anchor_day, 31);
 
@@ -1724,7 +1724,7 @@ test('PUT /recurring/:id: der Ankertag folgt dem Datum nur, wenn Datum oder Rhyt
   const nurTitel = await call('PUT', `/recurring/${id}`, { actor: alsOwner, body: { ...GUELTIG, title: 'Miete', next_run_date: '2026-02-28' } });
   assert.equal(nurTitel.status, 200);
   assert.equal(nurTitel.body.data.anchor_day, 31, 'Anker bleibt der 31.');
-  assert.deepEqual(serienLauf('2026-02-28'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-02-28'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(serienZeile(id).next_run_date, '2026-03-31', 'die Serie kehrt auf den 31. zurueck');
 
   const verlegt = await call('PUT', `/recurring/${id}`, { actor: alsOwner, body: { ...GUELTIG, title: 'Miete', next_run_date: '2026-04-15' } });
@@ -1774,7 +1774,7 @@ test('DELETE /recurring/:id: gebuchte Ausgaben, Ledger und Salden bleiben; kein 
   const gid = await serienGruppe('Serie-Loeschen');
   const id = await serieIn(gid);
   const bleibt = await serieIn(gid, { title: 'Bleibt' });
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 2, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 2, paused: 0, failed: 0 });
   const ausgaben = () => db.prepare('SELECT * FROM expenses WHERE group_id = ? ORDER BY id').all(gid);
   const ledger = () => db.prepare('SELECT * FROM expense_ledger_entries WHERE group_id = ? ORDER BY id').all(gid);
   const [ausgabenVorher, ledgerVorher, saldenVorher] = [ausgaben(), ledger(), [...(await netByUser(gid))]];
@@ -1795,7 +1795,7 @@ test('DELETE /recurring/:id: gebuchte Ausgaben, Ledger und Salden bleiben; kein 
   assert.deepEqual(verlauf.metadata, { title: 'Strom', amount_minor: 900, currency: 'EUR', amount: '9.00' });
 
   // Der naechste Termin der geloeschten Serie entsteht nicht mehr.
-  assert.deepEqual(serienLauf('2026-04-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-04-10'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(id), 1);
   assert.equal((await call('DELETE', `/recurring/${id}`, { actor: alsOwner })).status, 404, 'zweites Loeschen');
 });
@@ -1811,7 +1811,7 @@ test('GET /groups/:id/recurring nennt, warum eine Serie nicht bucht - am heutige
   const grund = async () => Object.fromEntries((await serienListe(gid)).map((row) => [row.title, row.blocked_reason]));
   assert.deepEqual(await grund(), { Gesund: null, Austritt: 'not_a_member', Kaputt: 'split_invalid' });
   // Die Liste sagt dasselbe wie der Lauf.
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 2, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 2, failed: 0 });
   assert.deepEqual(autoPausen(austritt).map((a) => a.reason), ['not_a_member']);
   assert.deepEqual(autoPausen(kaputt).map((a) => a.reason), ['split_invalid']);
   const kaputteZeile = (await serienListe(gid)).find((row) => row.id === kaputt);
@@ -1825,7 +1825,7 @@ test('GET /groups/:id/recurring nennt, warum eine Serie nicht bucht - am heutige
     assert.ok(r.body.data.paused_at, 'Bearbeiten setzt nicht fort');
   }
   assert.equal((await call('POST', `/recurring/${austritt}/pause`, { actor: alsOwner, body: { missed: 'book' } })).body.data.paused_at, null);
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(austritt), 1, 'die reparierte Serie bucht wieder');
   void gesund;
 });
@@ -1849,7 +1849,7 @@ test('GET /groups/:id/recurring: eine pausierte Serie nennt, was Fortsetzen uebe
 // --------------------------------------------------------------------------
 // Nacharbeit aus dem Review von #1744.
 // --------------------------------------------------------------------------
-const lauf = (bis) => serienLauf(bis);
+const lauf = (bis) => serienLauf(db, bis);
 const unveraendert = (zeile) => { const { updated_at, ...rest } = zeile; return rest; };
 
 test('PUT /recurring/:id: ein schon gebuchter Termin laesst sich nicht noch einmal ausloesen', async () => {
@@ -2110,7 +2110,7 @@ test('Buchungslauf: eine archivierte Gruppe wird weder gebucht noch pausiert; Wi
 
   // Die Luecke: der Lauf sieht fuer die archivierte Gruppe nichts, auch nicht
   // die unbuchbare Serie, die er sonst pausierte; die aktive Gruppe laeuft.
-  assert.deepEqual(serienLauf('2026-06-15'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-06-15'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(daneben), 1);
   db.prepare('UPDATE recurring_expenses SET paused_at = ? WHERE id = ?').run('2026-06-15T00:00:00Z', daneben);
   for (const id of [serie, kaputt]) {
@@ -2118,7 +2118,7 @@ test('Buchungslauf: eine archivierte Gruppe wird weder gebucht noch pausiert; Wi
     assert.deepEqual(serienStand(id), { next_run_date: '2026-03-10', paused_at: null });
   }
   assert.deepEqual(autoPausen(kaputt), []);
-  assert.deepEqual(serienLauf('2026-06-15'), { generated: 0, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-06-15'), { generated: 0, paused: 0, failed: 0 });
 
   // Wiederherstellen am 15.06.: jede unpausierte Serie steht auf dem ersten
   // Termin ab heute, die pausierte bleibt, wie sie ist.
@@ -2132,13 +2132,13 @@ test('Buchungslauf: eine archivierte Gruppe wird weder gebucht noch pausiert; Wi
   assert.deepEqual(JSON.parse(eintrag.metadata), { skipped: 8 }, 'je Serie vier uebersprungene Termine (Maerz bis Juni)');
 
   // Die Luecke wird nie gebucht: am Tag davor nichts, am 10.07. genau ein Termin.
-  assert.deepEqual(serienLauf('2026-07-09'), { generated: 0, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-07-09'), { generated: 0, paused: 0, failed: 0 });
   assert.equal(gebucht(serie), 0);
-  assert.deepEqual(serienLauf('2026-07-10'), { generated: 1, paused: 1, failed: 0 }, 'ein Termin der gesunden Serie, die kaputte pausiert erst jetzt');
+  assert.deepEqual(serienLauf(db, '2026-07-10'), { generated: 1, paused: 1, failed: 0 }, 'ein Termin der gesunden Serie, die kaputte pausiert erst jetzt');
   assert.equal(gebucht(serie), 1);
   assert.equal(db.prepare('SELECT expense_date FROM expenses WHERE recurring_rule_id = ?').get(serie).expense_date, '2026-07-10');
   assert.equal(serienStand(serie).next_run_date, '2026-08-10');
-  assert.equal(serienLauf('2026-07-10').generated, 0, 'kein zweiter Termin aus der Luecke');
+  assert.equal(serienLauf(db, '2026-07-10').generated, 0, 'kein zweiter Termin aus der Luecke');
 });
 
 test('POST /unarchive auf einer aktiven Gruppe: 200, Serien bleiben, wie sie sind', async (t) => {

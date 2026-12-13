@@ -19,7 +19,7 @@ import { AUTH_PREFIX, createAuthApp } from './auth-app.js';
 
 const dbmod = await import('../server/db.js');
 const { router: authRouter, sessionMiddleware } = await import('../server/auth.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { safeHexColor, AVATAR_FALLBACK_COLOR } = await import('../public/utils/color.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const db = dbmod.get();

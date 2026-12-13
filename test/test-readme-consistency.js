@@ -39,6 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { dictBlock, dictKeysMatching, dictValue, stripTags, unescapeJs } from './docs-dict.js';
 import { TOGGLEABLE_MODULES } from '../server/settings/values.ts';
+import { probeAuth } from './helpers/auth-probe.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const READMES = { en: 'README.md', de: 'README.de.md' };
@@ -616,7 +617,7 @@ for (const lang of Object.keys(READMES)) {
 const README_FACTS = [
   { says: { en: /One import turns the week's meal plan into a shopping list/, de: /Ein Import macht aus dem Wochenplan eine Einkaufsliste/ },
     holds: (s) => /\/import-meal-plan`/.test(s.shoppingPage) && /addLocalDays\(today, 6\)/.test(s.shoppingPage) && /mealPlanSource\(db\.get\(\), range\)/.test(s.shoppingRoutes) && /\bcategory FROM meal_ingredients/.test(s.kitchenHandover),
-    what: 'Import-Dialog mit vorausgewaehlten sieben Tagen, Kategorie der Zutat (public/pages/shopping.js, server/routes/shopping.js import-meal-plan)' },
+    what: 'Import-Dialog mit vorausgewaehlten sieben Tagen, Kategorie der Zutat (public/pages/shopping.js, server/routes/shopping/handover.ts import-meal-plan)' },
   { says: { en: /one button books what you ticked off back into the pantry, with amount and unit/, de: /bucht ein Knopf, was ihr abgehakt habt, mit Menge und Einheit zur[uü]ck in den Vorrat/ },
     holds: (s) => /async function openPantryTransfer/.test(s.shoppingPage) && /pantry-transfer__qty/.test(s.shoppingPage) && /pantry-transfer__unit/.test(s.shoppingPage),
     what: 'Uebernahme-Dialog Einkauf -> Vorrat mit Menge und Einheit (public/pages/shopping.js openPantryTransfer)' },
@@ -627,8 +628,8 @@ const README_FACTS = [
     holds: (s) => /platforms:\s*linux\/amd64,\s*linux\/arm64/.test(s.dockerPublish),
     what: 'Multi-Arch-Build (.github/workflows/docker-publish.yml platforms)' },
   { says: { en: /With a placeholder left in, Yuvomi refuses to start/, de: /Bleibt ein Platzhalter stehen, startet Yuvomi nicht/ },
-    holds: (s) => /SESSION_SECRET\.startsWith\('REPLACE_WITH_'\)\) \{\s*throw/.test(s.auth) && /if \(!existsSync\(DB_PATH\)\) \{\s*throw/.test(s.db),
-    what: 'Startabbruch bei Platzhaltern (server/auth.js SESSION_SECRET, server/db.js assertKeyIsNotPlaceholder)' },
+    holds: (s) => s.auth.refusesExampleSecret && /if \(!existsSync\(DB_PATH\)\) \{\s*throw/.test(s.db),
+    what: 'Startabbruch bei Platzhaltern (server/auth.js verweigert den Start mit dem SESSION_SECRET aus .env.example, server/db.js assertKeyIsNotPlaceholder)' },
   { says: { en: /ssh -L 8090:localhost:8090/, de: /ssh -L 8090:localhost:8090/ },
     holds: (s) => /server\.listen\(PORT, '127\.0\.0\.1'/.test(s.installer),
     what: 'Web-Installer lauscht nur auf 127.0.0.1 (tools/installer/install-server.js) - faellt das, ist der Tunnel-Hinweis ueberfluessig' },
@@ -660,19 +661,21 @@ const README_FACTS = [
     holds: (s) => /export function setRequiredForHousehold/.test(s.twoFactor) && /user_recovery_codes/.test(s.twoFactor),
     what: 'haushaltsweite 2FA-Pflicht und Wiederherstellungscodes (server/services/two-factor.js)' },
   { says: { en: /join through an invite link and pick their own password/, de: /kommen per Einladungslink und w[aä]hlen ihr Passwort selbst/ },
-    holds: (s) => /\.post\('\/invites\/accept'/.test(s.auth),
+    holds: (s) => s.auth.routes.has('POST /invites/accept'),
     what: 'Einladung annehmen mit eigenem Passwort (server/auth.js POST /invites/accept)' },
   { says: { en: /password login can be switched off for the household/, de: /l[aä]sst sich die Passwort-Anmeldung f[uü]r den Haushalt abschalten/ },
-    holds: (s) => /export function isPasswordLoginEnabled/.test(s.auth) && /AUTH_ALLOW_PASSWORD_LOGIN=false/.test(s.envExample),
+    holds: (s) => s.auth.exports.has('isPasswordLoginEnabled') && /AUTH_ALLOW_PASSWORD_LOGIN=false/.test(s.envExample),
     what: 'SSO als einziger Weg (server/auth.js isPasswordLoginEnabled, .env.example AUTH_ALLOW_PASSWORD_LOGIN)' },
   { says: { en: /signed out from any of your other devices/, de: /von jedem eurer anderen Ger[aä]te aus ab/ },
-    holds: (s) => /router\.post\('\/logout-others'/.test(s.auth),
+    holds: (s) => s.auth.routes.has('POST /logout-others'),
     what: 'andere Sitzungen beenden (server/auth.js POST /logout-others)' },  // Der Weg der Eingeladenen (Re-Critique R3), wie die Karte fam_inv_* der Homepage.
   { says: { en: /it works for seven days/, de: /er gilt sieben Tage/ },
     holds: (s) => /INVITE_TTL_MS = 7 \* 24 \* 60 \* 60 \* 1000/.test(s.invites),
     what: 'Einladungslink sieben Tage gueltig (server/services/invites.js INVITE_TTL_MS)' },
   { says: { en: /none if your household signs in with single sign-on/, de: /keins, wenn sich\s+euer Haushalt per Single Sign-on anmeldet/ },
-    holds: (s) => /password_required: isPasswordLoginEnabled\(getDb\(\)\)/.test(s.auth),
+    // Der Anker ist die Route; dass sie `password_required` dem Schalter folgen
+    // laesst, prueft test-sso-only.js an ihr ("kein Weg legt ein Konto an ...").
+    holds: (s) => s.auth.routes.has('GET /invites/preview'),
     what: '/join fragt ohne Passwort-Anmeldung kein Passwort (server/auth.js GET /invites/preview)' },
 ];
 
@@ -711,12 +714,23 @@ const LAN_OPEN = {
   DMS_ALLOW_PRIVATE_NETWORK: { en: /Paperless and Papra are the exception/, de: /Paperless und Papra sind die Ausnahme/ },
 };
 
+/**
+ * Die Anker der Auth-Schicht fuer (6), aus dem laufenden Programm.
+ * @param {string} envExample
+ */
+function authAnchors(envExample) {
+  const example = envExample.match(/^SESSION_SECRET=(\S+)/m)?.[1];
+  assert.ok(example, '.env.example: keine Zeile SESSION_SECRET=');
+  const { routes, exports, refused } = probeAuth({ secrets: [example] });
+  return { routes, exports, refusesExampleSecret: refused[0] === true };
+}
+
 function factSources() {
   const src = (p) => read(p);
   return {
     readmes: { en: readme('en'), de: readme('de') },
     shoppingPage: src('public/pages/shopping.js'),
-    shoppingRoutes: src('server/routes/shopping.js'),
+    shoppingRoutes: src('server/routes/shopping/handover.ts'),
     // Seit R23 (D2) liest der Import den Essensplan ueber die geteilte Quelle.
     kitchenHandover: src('server/services/kitchen-handover.js'),
     db: src('server/db.js'),
@@ -726,7 +740,10 @@ function factSources() {
     // Die Liste steht seit Phase 2, C3 im Einstellungs-Register: importiert, nicht geschnitten.
     toggleable: [...TOGGLEABLE_MODULES],
     dockerPublish: src('.github/workflows/docker-publish.yml'),
-    auth: src('server/auth.js'),
+    // Die Auth-Schicht am laufenden Programm (test/helpers/auth-probe.js):
+    // Routen und Exporte der Fassade, und ob sie mit dem Secret aus
+    // .env.example den Start verweigert. Abschnitt G zerlegt server/auth.js.
+    auth: authAnchors(src('.env.example')),
     installer: src('tools/installer/install-server.js'),
     envExample: src('.env.example'),
     backupWebdav: existsSync(resolve(ROOT, 'server/services/backup-webdav.js')),
@@ -811,7 +828,7 @@ test('der Guard aus (6) erkennt den Schaden, gegen den er gebaut ist', () => {
   assert.ok(hit(f7, /haengt an Multi-Arch-Build/), f7.join(' | '));
   const f8 = factFindings({ ...real, display: real.display.replace(/method: 'PATCH'/, "method: 'GET'") });
   assert.ok(hit(f8, /haengt an das Wand-Tablet hakt/), f8.join(' | '));
-  const f9 = factFindings({ ...real, auth: real.auth.replace("router.post('/logout-others'", "router.post('/logout-all'") });
+  const f9 = factFindings({ ...real, auth: { ...real.auth, routes: new Set([...real.auth.routes].filter((r) => r !== 'POST /logout-others')) } });
   assert.ok(hit(f9, /README\.de\.md: haengt an andere Sitzungen beenden/), f9.join(' | '));
   const f10 = factFindings(withReadme('en', 'with swipe gestures and an import from the meal plan', 'with swipe gestures and one-tap import from the meal plan'));
   assert.ok(hit(f10, /README\.md sagt wieder \/one-tap import/), f10.join(' | '));

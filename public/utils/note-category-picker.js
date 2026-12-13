@@ -4,7 +4,7 @@
  * accents so client-side duplicate prevention follows the server contract.
  */
 
-import { categoryNameKey } from './note-category-name.js';
+import { categoryNameKey } from '../shared/note-category-name.js';
 
 export const categoryIdentityKey = (value) => categoryNameKey(value ?? '');
 

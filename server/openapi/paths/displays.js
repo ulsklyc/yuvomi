@@ -1,5 +1,5 @@
 import { idParam, op, withCaseReasons, withValidationRefusal } from '../helpers.js';
-import { DISPLAY_IDLE_STEPS } from '../../../public/utils/display-device-settings.js';
+import { DISPLAY_IDLE_STEPS } from '../../../public/shared/display-device-settings.js';
 
 export function displaysPaths() {
   return withCaseReasons('displays', CASE_REASONS, {
@@ -101,7 +101,7 @@ export function displaysPaths() {
                     properties: {
                       night_from: { type: 'integer', minimum: 0, maximum: 23, description: 'Start hour in household time. Must differ from night_until.' },
                       night_until: { type: 'integer', minimum: 0, maximum: 23 },
-                      // The one list of public/utils/display-device-settings.js (#2810).
+                      // The one list of public/shared/display-device-settings.js (#2810).
                       idle_seconds: { type: 'integer', enum: [...DISPLAY_IDLE_STEPS] },
                       show_clock: { type: 'boolean' }, cover_photo: { type: 'boolean' },
                     },

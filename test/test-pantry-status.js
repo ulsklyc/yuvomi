@@ -19,7 +19,7 @@ const {
 const {
   PANTRY_UNITS, DEFAULT_PANTRY_UNIT, MAX_PANTRY_QUANTITY,
   normalizePantryUnit, normalizePantryQuantity, pantryUnitStep,
-} = await import('../public/utils/pantry-units.js');
+} = await import('../public/shared/pantry-units.js');
 
 const TODAY = '2026-07-29';
 const item = (over = {}) => ({ name: 'X', quantity: 1, unit: 'pcs', min_quantity: null, expires_on: null, ...over });

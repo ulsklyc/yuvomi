@@ -20,6 +20,7 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { AUTH_PREFIX, createAuthApp } from './auth-app.js';
 
@@ -81,17 +82,24 @@ test('ein Konto mit Passwort bekommt sso_only: false, verknuepft oder nicht', as
   }
 });
 
-test('auch der Token-Weg durch /me liest das Flag mit', () => {
-  // Session- und Token-Zweig von GET /me bauen ihre Antwort aus DERSELBEN
-  // Zeile. Ein zweiter SELECT ohne das Flag gaebe dem Token-Weg eine andere
-  // Antwort, obwohl die Session-Tests darueber gruen blieben.
-  const authSrc = readFileSync(new URL('../server/auth.js', import.meta.url), 'utf8');
-  const start = authSrc.indexOf("router.get('/me',");
-  const body = authSrc.slice(start, authSrc.indexOf('\nrouter.', start + 10));
-  const selects = body.match(/SELECT \$\{USER_PUBLIC_COLUMNS\}[^`]*/g) ?? [];
-  assert.equal(selects.length, 1, 'GET /me liest das Konto genau einmal');
-  assert.match(selects[0], /AS sso_only/);
-  assert.match(body, /if \(req\.authMethod === 'api_token'\)[\s\S]*?publicUser\(user\)/);
+test('auch der Token-Weg durch /me liest das Flag mit', async () => {
+  // Session- und Token-Zweig von GET /me bauen ihre Antwort getrennt. Ein
+  // Token-Zweig, der das Konto ohne das Flag liest, gaebe einer App mit
+  // API-Token eine andere Antwort, obwohl die Session-Tests darueber gruen
+  // blieben. Geprueft am echten Router mit einem echten Token je Konto.
+  actor.userId = 0;
+  for (const [id, expected] of [[303, true], [301, false], [302, false]]) {
+    const token = `yuvomi_pwcard_${crypto.randomUUID()}`;
+    db.prepare(`
+      INSERT INTO api_tokens (name, token_hash, token_prefix, created_by, subject_user_id)
+      VALUES ('Passwort-Karte', ?, 'yuvomi_pc', ?, ?)
+    `).run(crypto.createHash('sha256').update(token).digest('hex'), id, id);
+    const res = await fetch(`${base}/me`, { headers: { authorization: `Bearer ${token}` } });
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    assert.equal(body.user.id, id, 'die Antwort gehoert dem Konto des Tokens');
+    assert.equal(body.user.sso_only, expected, `Konto ${id} ueber den Token-Weg`);
+  }
 });
 
 // --------------------------------------------------------------------------

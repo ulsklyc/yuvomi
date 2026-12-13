@@ -51,10 +51,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
 import { buildOpenApiSpec } from '../server/openapi.js';
 import { allRoutes } from './openapi-routes.js';
-import { withoutCommentsKeepingLines } from './source-text.js';
 
 const spec = buildOpenApiSpec({});
 
@@ -232,20 +230,4 @@ test('ein x-reason im Anfrage-Schema zaehlt als gesendet und braucht Doku an der
   operation.responses[400].description = 'Refused: x_id_invalid, x_query_too_long, name_too_short, x_name_invalid, x_tag_invalid.';
   operation.responses[404] = { description: 'x_not_found' };
   assert.deepEqual(Object.fromEntries(undocumented({ routes, document })), {}, 'in der Prosa genannt, ist jeder Grund dokumentiert');
-});
-
-test('withCaseReasons gibt es genau einmal, in server/openapi/helpers.js', () => {
-  const dir = new URL('../server/openapi/paths/', import.meta.url);
-  const copies = [];
-  const unshared = [];
-  // .ts too: a path module written in TypeScript (phase 2 onward) is a path module.
-  for (const name of readdirSync(dir).filter((file) => /\.(js|ts)$/.test(file))) {
-    const src = withoutCommentsKeepingLines(readFileSync(new URL(name, dir), 'utf8'));
-    if (/\bfunction\s+withCaseReasons\b|\bwithCaseReasons\s*=/.test(src)) copies.push(name);
-    if (/\bwithCaseReasons\s*\(/.test(src) && !/import\s*\{[^}]*\bwithCaseReasons\b[^}]*\}\s*from\s*'\.\.\/helpers\.js'/.test(src)) {
-      unshared.push(name);
-    }
-  }
-  assert.deepEqual(copies, [], `eigene Kopie von withCaseReasons statt des geteilten Helfers: ${copies.join(', ')}`);
-  assert.deepEqual(unshared, [], `withCaseReasons nicht aus ../helpers.js: ${unshared.join(', ')}`);
 });

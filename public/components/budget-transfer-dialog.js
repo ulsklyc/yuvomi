@@ -4,7 +4,7 @@ import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { openModal, closeModal, reportFieldErrors, refocusAfterRender, captureModalContext, captureOpenContext, isModalContextCurrent, advancedSection } from '/components/modal.js';
 import { budgetCategoryLabel } from '/utils/category-labels.js';
-import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/utils/date.js';
+import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.js';
 import { parseAmountInput, amountToInput } from '/utils/money.js';
 import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.js';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';

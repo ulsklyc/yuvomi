@@ -482,7 +482,7 @@ const withCode = (code) => Object.assign(new Error(`getaddrinfo ${code} mealie`)
 const failureRow = (id) => conn.prepare(
   'SELECT last_error, last_error_reason, last_error_params, last_sync FROM recipe_provider_accounts WHERE id = ?',
 ).get(id);
-const statusOf = (id) => sync.getStatus().find((a) => a.id === id);
+const statusOf = (id) => sync.getStatus(conn).find((a) => a.id === id);
 
 test('syncOne(): ein Fehlschlag speichert seinen Fall neben dem Text, getStatus liefert ihn (#1909)', async () => {
   const accountId = newAccount('FallJeKlasse');
@@ -717,14 +717,35 @@ test('Stundenlauf: Rezepte abgeschaltet → fragt den Anbieter nicht und schreib
 });
 
 // Der Zeitgeber ruft den Stundenlauf und nicht `sync()` direkt: sonst stuende
-// die Pruefung in einer Funktion, die niemand faehrt (Verdrahtung, am Text
-// gemessen, weil startScheduler() nur Timer stellt).
-test('startScheduler() faehrt scheduledSync(), nicht sync()', async () => {
-  const { readFileSync } = await import('node:fs');
-  const source = readFileSync(new URL('../server/services/recipe-provider-sync.js', import.meta.url), 'utf8');
-  const body = source.slice(source.indexOf('export function startScheduler()'));
-  assert.match(body, /scheduledSync\(\)\.catch/);
-  assert.doesNotMatch(body, /[^d]sync\(\)\.catch/);
+// die Pruefung in einer Funktion, die niemand faehrt. Gemessen am Zeitgeber
+// selbst, mit gestellter Uhr: bei abgeschalteten Rezepten fragt weder der
+// erste Lauf nach 10 s noch der Stundenlauf den Anbieter, eingeschaltet schon.
+test('startScheduler() faehrt scheduledSync(), nicht sync()', async (t) => {
+  const accountId = newAccount('Zeitgeber');
+  /** @type {string[]} */
+  const calls = [];
+  _setAdapterFactory(countingAdapter(calls));
+  const settle = async () => { for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  try {
+    setDisabledModules(['recipes']);
+    sync.startScheduler();
+    t.mock.timers.tick(10_000);
+    await settle();
+    t.mock.timers.tick(60 * 60 * 1000);
+    await settle();
+    assert.equal(calls.length, 0, `der Zeitgeber fragt den Anbieter bei abgeschalteten Rezepten nicht: ${calls.join(', ')}`);
+    assert.equal(mirroredRecipes(accountId).length, 0);
+
+    setDisabledModules([]);
+    t.mock.timers.tick(60 * 60 * 1000);
+    await settle();
+    assert.ok(calls.includes('listRecipeSummaries'), 'eingeschaltet laeuft der Stundenlauf');
+    assert.equal(mirroredRecipes(accountId).length, 1);
+  } finally {
+    setDisabledModules([]);
+    t.mock.timers.reset();
+  }
 });
 
 test('sync() und syncOne(): der Sync von Hand bleibt bei abgeschaltetem Modul offen - die Handlung einer Person', async () => {

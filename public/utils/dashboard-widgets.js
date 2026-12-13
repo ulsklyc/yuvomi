@@ -23,7 +23,7 @@
  * Guards: test/test-dashboard.js, Abschnitt „Widget-Konfiguration".
  */
 
-import { EVENT_LIMIT_DEFAULT, clampEventLimit } from './dashboard-event-limit.js';
+import { EVENT_LIMIT_DEFAULT, clampEventLimit } from '../shared/dashboard-event-limit.js';
 
 // Reihenfolge = Standard-Layout. Die primären Inhalte (tasks, calendar) führen,
 // damit sie beim Wieder-Einblenden oben stehen; das einzige passive Widget

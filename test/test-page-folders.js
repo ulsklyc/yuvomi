@@ -1,0 +1,146 @@
+/**
+ * test:page-folders - a page as one file or as one folder, never both (phase 4, B4, decision E1).
+ *
+ * A page is `public/pages/<module>.js` or `public/pages/<module>/index.ts`; the router loads
+ * both forms (`import.meta.glob` in public/router.js), the folder is private behind its
+ * index.ts (depcruise `page-private` and `page-private-across`, hard keys of the lint baseline).
+ * This suite holds:
+ *   - both depcruise rules fire on an outside or cross-folder import of a private part;
+ *   - no module stands in both forms (the route table would load one, the other would be dead
+ *     code that guards keep reading);
+ *   - test/page-files.js lists both forms;
+ *   - no suite lists public/pages/ itself: `readdirSync()` or `readdir()` there keeps the flat files and drops
+ *     a folder page out of its guard without an error.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pageEntries, pageSourceFiles, pagesInBothForms } from './page-files.js';
+import { baselineOf, project, run } from './lint-harness.js';
+import { tempDir } from './tmp-dir.js';
+
+const REPO = fileURLToPath(new URL('..', import.meta.url));
+const DEPCRUISE_CONFIG = join(REPO, '.dependency-cruiser.mjs');
+
+/** @param {Record<string, string>} files */
+function pagesDir(files) {
+  const dir = tempDir('yuvomi-pages-');
+  for (const [file, body] of Object.entries(files)) {
+    mkdirSync(join(dir, file, '..'), { recursive: true });
+    writeFileSync(join(dir, file), body);
+  }
+  return dir;
+}
+
+test('no page stands as <module>.js and <module>/index.ts at once', () => {
+  assert.deepEqual(pagesInBothForms(), []);
+});
+
+test('the page lists know both forms', () => {
+  const dir = pagesDir({
+    'budget.js': '', 'notes.js': '', 'notes/index.ts': '', 'notes/grid.ts': '',
+    'tasks/index.ts': '', 'tasks/parts/list.ts': '', 'tasks/README.md': '',
+  });
+  try {
+    assert.deepEqual(pageSourceFiles(dir), ['budget.js', 'notes.js', 'notes/grid.ts', 'notes/index.ts', 'tasks/index.ts', 'tasks/parts/list.ts']);
+    assert.deepEqual(pageEntries(dir), ['budget.js', 'notes.js', 'notes/index.ts', 'tasks/index.ts']);
+    assert.deepEqual(pagesInBothForms(dir), ['notes']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the built page table names the entries only, not the private parts of a folder', async () => {
+  // #yuvomi-page-urls in dist/index.html maps the source path of a page to its chunk; a part a
+  // folder page loads with import() is a chunk under pages/ too, but no route names it.
+  const { isPageEntry } = await import('../scripts/build/vite-plugins.ts');
+  const dir = pagesDir({ 'budget.js': '', 'notes/index.ts': '', 'notes/grid.ts': '', 'tasks/parts/list.ts': '', 'tasks/index.js': '' });
+  try {
+    const all = pageSourceFiles(dir);
+    assert.deepEqual(all.filter((file) => isPageEntry(file)), pageEntries(dir));
+    assert.deepEqual(all.filter((file) => isPageEntry(file)), ['budget.js', 'notes/index.ts']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+/**
+ * The places in a source that list public/pages/ with readdirSync or readdir: the argument names the
+ * directory, or is a variable whose nearest declaration above does.
+ * @param {string} source
+ * @returns {number[]} line numbers
+ */
+export function pageListings(source) {
+  const namesPages = (/** @type {string} */ text) => /public\/pages\b|['"]pages['"]/.test(text);
+  const lines = [];
+  for (const m of source.matchAll(/\breaddir(?:Sync)?\(\s*([^)]*)/g)) {
+    const arg = m[1];
+    let hit = namesPages(arg);
+    const ident = /^([A-Za-z_$][\w$]*)\s*(?:,|$)/.exec(arg)?.[1];
+    if (!hit && ident) {
+      const before = source.slice(0, m.index);
+      const decls = [...before.matchAll(new RegExp(`(?:const|let|var)\\s+${ident}\\s*=\\s*([^;\\n]*)`, 'g'))];
+      hit = decls.length > 0 && namesPages(decls[decls.length - 1][1]);
+    }
+    if (hit) lines.push(source.slice(0, m.index).split('\n').length);
+  }
+  return lines;
+}
+
+test('the listing detector finds the directory by name and through a variable', () => {
+  const src = [
+    "const a = readdirSync(new URL('../public/pages/', import.meta.url));", // 1
+    "const b = readdirSync(join(ROOT, 'public', 'pages')).filter((f) => f.endsWith('.js'));", // 2
+    "const pagesDir = new URL('../public/pages/', import.meta.url);", // 3
+    'for (const f of readdirSync(pagesDir)) {}', // 4
+    "const dir = new URL('../public/locales/', import.meta.url);", // 5
+    'for (const f of readdirSync(dir)) {}', // 6: locales, not pages
+    "const dir2 = join(REPO, 'public', 'pages');", // 7
+    'const c = readdirSync(dir2, { withFileTypes: true });', // 8
+    "const styles = readdirSync(new URL('../public/styles/', import.meta.url));", // 9
+    "const d = await readdir(new URL('../public/pages/', import.meta.url));", // 10: the promise form
+    "const e = await readdir(new URL('../public/settings/pages/', import.meta.url));", // 11: another pages folder
+  ].join('\n');
+  assert.deepEqual(pageListings(src), [1, 2, 4, 8, 10]);
+});
+
+/** @param {string} dir @returns {string[]} */
+function sources(dir) {
+  return readdirSync(join(REPO, dir), { recursive: true, encoding: 'utf8' })
+    .map((file) => `${dir}/${file.split('\\').join('/')}`)
+    .filter((file) => /\.(js|mjs|ts)$/.test(file) && !file.startsWith('test/fixtures/') && !file.includes('/node_modules/'));
+}
+
+test('no suite or script lists public/pages/ itself; they take test/page-files.js', () => {
+  const own = new Set(['test/page-files.js', 'test/test-page-folders.js']);
+  const found = [];
+  for (const file of [...sources('test'), ...sources('scripts')]) {
+    if (own.has(file)) continue;
+    for (const line of pageListings(readFileSync(join(REPO, file), 'utf8'))) found.push(`${relative(REPO, join(REPO, file))}:${line}`);
+  }
+  assert.deepEqual(found, [], 'list the pages with pageSourceFiles() from test/page-files.js');
+});
+
+test('a page folder is reached only through its index.ts, a hard rule (phase 4, B4)', () => {
+  // Decision E1: public/pages/<module>/index.ts is the one entry of a page; its other files are
+  // private to the folder, so a page can be cut into parts without a second public surface.
+  const dir = project('export function f(db) { return db; }\n');
+  try {
+    copyFileSync(DEPCRUISE_CONFIG, join(dir, '.dependency-cruiser.mjs'));
+    for (const d of ['public/pages/notes', 'public/pages/tasks', 'public/utils']) mkdirSync(join(dir, d), { recursive: true });
+    writeFileSync(join(dir, 'public', 'pages', 'notes', 'grid.ts'), 'export const grid = 1;\n');
+    writeFileSync(join(dir, 'public', 'pages', 'notes', 'index.ts'), "import { grid } from './grid.ts';\nexport const render = () => grid;\n");
+    writeFileSync(join(dir, 'public', 'pages', 'tasks', 'list.ts'), 'export const list = 1;\n');
+    writeFileSync(join(dir, 'public', 'pages', 'tasks', 'index.ts'), "import { list } from './list.ts';\nimport { render } from '../notes/index.ts';\nexport const r = () => list + render();\n");
+    writeFileSync(join(dir, 'public', 'pages', 'flat.js'), "import { render } from './notes/index.ts';\nexport const f = render;\n");
+    writeFileSync(join(dir, 'public', 'utils', 'u.js'), "import { render } from '../pages/tasks/index.ts';\nexport const u = render;\n");
+    assert.equal(run(dir, '--init').code, 0);
+    assert.deepEqual(baselineOf(dir), {}, 'a neighbour inside the folder and the index.ts of another page are allowed');
+    writeFileSync(join(dir, 'public', 'utils', 'peek.js'), "import { grid } from '../pages/notes/grid.ts';\nexport const p = grid;\n");
+    writeFileSync(join(dir, 'public', 'pages', 'flat2.js'), "import { list } from './tasks/list.ts';\nexport const f2 = list;\n");
+    writeFileSync(join(dir, 'public', 'pages', 'tasks', 'board.ts'), "import { grid } from '../notes/grid.ts';\nexport const b = grid;\n");
+    const r = run(dir);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /Hard rules[\s\S]*public\/utils\/peek\.js\s+depcruise\/page-private\s+1/);
+    assert.match(r.out, /Hard rules[\s\S]*public\/pages\/flat2\.js\s+depcruise\/page-private\s+1/);
+    assert.match(r.out, /Hard rules[\s\S]*public\/pages\/tasks\/board\.ts\s+depcruise\/page-private-across\s+1/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

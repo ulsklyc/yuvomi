@@ -820,7 +820,9 @@ async function restoreValidatedFile(handle: DbHandle, sourcePath: string): Promi
  * (Review #1431). Die Instanz steht dann NICHT mehr wie vorher da - der
  * urspruengliche Fehler (oft mit einem Grund, dessen Dialogtext „hier wurde
  * nichts geaendert" sagt) waere eine falsche Auskunft. Deshalb ohne `reason`:
- * der Dialog zeigt diese Meldung selbst, und sie nennt den Weg von Hand.
+ * die Route antwortet dann 500 ueber den zentralen Fehlerhandler (#2692), und
+ * diese Meldung mit dem Weg von Hand steht im Log. Der Dialog zeigt ohne
+ * bekannten Grund nur seinen allgemeinen Satz (restoreErrorText).
  * @param state
  *   `swapped`: das Backup lag schon an DB_PATH; `rolledBack`: die Rollback-Kopie
  *   ist per rename zurueck; `rollbackPath`: die Rollback-Kopie, falls eine

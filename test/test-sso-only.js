@@ -216,8 +216,8 @@ async function makeAuthApp(db) {
   const pending = [];
   buildResetRoutes(router, {
     database: db,
-    emailService: { isConfigured: () => true, sendMail: async (m) => { sent.push(m); } },
-    resetService: createPasswordResetService({ db }),
+    emailService: { isConfigured: () => true, sendMail: async (_db, m) => { sent.push(m); } },
+    resetService: createPasswordResetService(),
     baseUrl: 'https://oikos.test',
     limiter: (_req, _res, next) => next(),
     // Der Versand laeuft nach der Antwort; `drain` wartet auf ihn.
@@ -363,178 +363,522 @@ test('auch der zweite Fail-open-Zustand meldet sich beim Start', () => {
   });
 });
 
+// ─── Die Regeln am laufenden Router ──────────────────────────────────────────
+//
+// Bis #2810 Abschnitt G lasen diese Faelle den Quelltext von server/auth.js
+// (welche Bedingung in welcher Funktion steht, welcher Satz in der Datei
+// vorkommt). Jetzt fahren sie das Verhalten: die exportierten Funktionen mit
+// einer eigenen Datenbank, und die Routen ueber den echten Router mit der
+// echten Sitzungs-Middleware. Angemeldet wird ueber einen Stellvertreter, der
+// `userId` und CSRF-Token in die echte Sitzung schreibt (wie test-invites.js);
+// jeder Fall bekommt einen frischen, voll migrierten Haushalt, damit ein
+// verknuepfter Admin aus einem Fall den Riegel des naechsten nicht schliesst.
+
+import { readFileSync } from 'node:fs';
+// @ts-expect-error better-sqlite3-multiple-ciphers ships no type declarations (TS7016)
+import Database from 'better-sqlite3-multiple-ciphers';
+import rateLimit from 'express-rate-limit';
+import { buildMigratedDatabase } from './helpers/migrated-database.js';
+
+const authModule = await import('../server/auth.js');
+const dbmod = await import('../server/db.js');
+const { hashPassword } = await import('../server/utils/password.js');
+
+const CSRF = 'c'.repeat(64);
+const PASSWORD = 'richtiges-passwort-123';
+const PASSWORD_HASH = await hashPassword(PASSWORD);
+
+const routerApp = await createAuthApp({
+  session: authModule.sessionMiddleware,
+  auth: (req, _res, next) => {
+    // Eine eigene Adresse je Anfrage: Anmelde- und Einladungsbremse zaehlen
+    // je Adresse, und ein Fall soll keine Versuche eines anderen mitzaehlen.
+    Object.defineProperty(req, 'ip', { value: req.get('x-test-ip'), configurable: true });
+    const actor = req.get('x-test-actor');
+    if (actor) {
+      // Wie setupAuthSession: userId, Rolle und CSRF-Token in der echten Sitzung.
+      req.session.userId = Number(actor);
+      req.session.role = dbmod.get().prepare('SELECT role FROM users WHERE id = ?').get(Number(actor))?.role;
+      req.session.csrfToken = CSRF;
+    }
+    next();
+  },
+  // server/index.js setzt die allgemeine API-Bremse davor; hier eine grosszuegige.
+  before: [['/api/v1', rateLimit({ windowMs: 60_000, limit: 100_000, standardHeaders: false, legacyHeaders: false })]],
+  routers: [authModule.router],
+});
+
+let ipCounter = 0;
+/**
+ * Eine Anfrage an den echten Auth-Router.
+ * @param {string} method @param {string} path unter /api/v1/auth
+ * @param {{ as?: number, body?: unknown, token?: string }} [options]
+ */
+async function routerCall(method, path, { as, body, token } = {}) {
+  const { createServer } = await import('node:http');
+  const server = createServer(routerApp);
+  await new Promise((r) => { server.listen(0, '127.0.0.1', () => r(null)); });
+  ipCounter += 1;
+  /** @type {Record<string, string>} */
+  const headers = { 'x-test-ip': `10.1.${Math.floor(ipCounter / 250)}.${(ipCounter % 250) + 1}`, 'x-csrf-token': CSRF };
+  if (as !== undefined) headers['x-test-actor'] = String(as);
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  try {
+    const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/auth${path}`, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, json: await res.json().catch(() => null) };
+  } finally {
+    server.close();
+  }
+}
+
+// Einmal migriert, je Fall als Kopie geoeffnet: die Migrationen laufen nicht zwoelfmal.
+const householdTemplate = buildMigratedDatabase(Database, dbmod.MIGRATIONS);
+householdTemplate.exec('CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, sess TEXT NOT NULL, expired_at INTEGER NOT NULL)');
+const householdImage = householdTemplate.serialize();
+householdTemplate.close();
+
+/**
+ * Ein frischer, voll migrierter Haushalt fuer die Dauer von `fn`.
+ * @template T
+ * @param {(database: any) => T | Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+async function withHousehold(fn) {
+  const database = new Database(householdImage);
+  database.pragma('foreign_keys = ON');
+  dbmod._setTestDatabase(database);
+  try {
+    return await fn(database);
+  } finally {
+    dbmod._resetTestDatabase();
+    database.close();
+  }
+}
+
+/**
+ * Legt ein Konto an. `password: false` = nur der SSO-Platzhalter.
+ * @param {any} database @param {string} username
+ * @param {{ role?: string, sub?: string | null, password?: boolean, email?: string | null }} [options]
+ * @returns {number} die id
+ */
+function account(database, username, { role = 'member', sub = null, password = true, email = null } = {}) {
+  const id = Number(database.prepare(`
+    INSERT INTO users (username, display_name, password_hash, avatar_color, role, oidc_sub, oidc_provider)
+    VALUES (?, ?, ?, '#007AFF', ?, ?, ?)
+  `).run(username, username, password ? PASSWORD_HASH : OIDC_PASSWORD_SENTINEL, role, sub, sub ? OIDC_ENV.OIDC_ISSUER : null).lastInsertRowid);
+  if (email) database.prepare('INSERT INTO contacts (name, email, family_user_id) VALUES (?, ?, ?)').run(username, email, id);
+  return id;
+}
+
+const userRow = (/** @type {any} */ database, /** @type {number} */ id) => database.prepare('SELECT * FROM users WHERE id = ?').get(id);
+
 test('erst ein verknuepfter ADMINISTRATOR schliesst den Passwort-Weg', () => {
   // Meldet sich in einem bestehenden Haushalt zuerst ein gewoehnliches Mitglied
   // per SSO an, waere der Riegel sonst sofort zu - und der Admin, dessen Konto
   // mangels eindeutiger verifizierter Adresse nie verknuepft wurde, kaeme nach
   // Ablauf seiner Sitzung nicht mehr an seine eigene Verwaltung (Review zu
-  // #849). Der Weg hinein muss fuer den offen bleiben, der ihn wieder
-  // aufmachen koennte.
-  //
-  // Verankert an der FUNKTION, nicht an der Datei: dieselbe Bedingung steht
-  // auch in `unlinkOidcAccount`, und die erste Fassung dieses Guards fand sie
-  // dort und blieb gruen, waehrend die Regel hier zurueckgedreht war. Zweiter
-  // blinder Guard in diesem Zweig - die Gegenprobe fand beide.
-  const start = authSrc.indexOf('function isPasswordLoginEnabled(database');
-  assert.ok(start > 0, 'die Funktion ist nicht mehr auffindbar');
-  const body = authSrc.slice(start, authSrc.indexOf('\n}', start));
-  assert.match(body, /oidc_sub IS NOT NULL AND role = 'admin'/,
-    'die Bedingung fragt nach irgendeinem verknuepften Konto statt nach einem Admin');
+  // #849). Gefragt wird die Funktion in server/auth.js, die Anmelderoute,
+  // Reset und Einladung fragen.
+  const db = makeDb();
+  withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, () => {
+    assert.equal(authModule.isPasswordLoginEnabled(db), false, 'Vorbedingung: ein verknuepfter Admin schliesst');
+    db.prepare("UPDATE users SET role = 'member' WHERE id = 2").run();
+    assert.equal(authModule.isPasswordLoginEnabled(db), true,
+      'die Bedingung fragt nach irgendeinem verknuepften Konto statt nach einem Admin');
+    db.prepare("UPDATE users SET role = 'admin', oidc_sub = NULL WHERE id = 2").run();
+    assert.equal(authModule.isPasswordLoginEnabled(db), true, 'ein Admin ohne Verknuepfung schliesst nichts');
+  });
 });
 
-test('der letzte SSO-Administrator kann seine Verknuepfung nicht loesen', () => {
+test('der letzte SSO-Administrator kann seine Verknuepfung nicht loesen', async () => {
   // Sonst kippt ein einzelnes Mitglied an seinem eigenen Konto den Zustand des
   // ganzen Haushalts zurueck: null verknuepfte Admins, fail-open, und
   // Anmeldeformular, Anmelderoute und Reset stehen wieder offen - still, ohne
   // Aenderung an der Umgebung und ohne Neustart.
-  const start = authSrc.indexOf('export function unlinkOidcAccount');
-  const body = authSrc.slice(start, authSrc.indexOf('\n}', start));
-  assert.match(body, /last_sso_admin/);
-  assert.match(body, /role = 'admin' AND id != \?/,
-    'geprueft werden muss, ob ein ANDERER verknuepfter Admin bleibt');
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'sso-admin', { role: 'admin', sub: 'sub-admin' });
+    // Ein verknuepftes MITGLIED zaehlt nicht: es koennte den Riegel nicht wieder aufmachen.
+    account(db, 'sso-mitglied', { sub: 'sub-member' });
+    withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, () => {
+      assert.deepEqual(authModule.unlinkOidcAccount(db, admin), { ok: false, reason: 'last_sso_admin' },
+        'geprueft werden muss, ob ein ANDERER verknuepfter Admin bleibt');
+      assert.equal(userRow(db, admin).oidc_sub, 'sub-admin');
+      account(db, 'sso-admin-2', { role: 'admin', sub: 'sub-admin-2' });
+      assert.deepEqual(authModule.unlinkOidcAccount(db, admin), { ok: true }, 'Gegenprobe: mit einem zweiten verknuepften Admin geht es');
+      assert.equal(userRow(db, admin).oidc_sub, null);
+    });
+  });
 });
 
-test('der letzte SSO-Administrator faellt auf keinem der drei Wege weg', () => {
-  // Verknuepfung loesen, herabstufen, Konto loeschen - alle drei sind
-  // gewoehnliche Verwaltung, und jeder einzelne haette den Riegel des ganzen
-  // Haushalts nebenbei aufgemacht. Ein Riegel an nur einem davon ist keiner
-  // (Review zu #849, Runde 5).
-  assert.match(authSrc, /function assertSsoAdminWouldRemain/,
-    'die Frage steht nicht an einer Stelle');
-  const calls = (authSrc.match(/assertSsoAdminWouldRemain\(/g) || []).length;
-  assert.ok(calls >= 3, `die Frage wird nur ${calls - 1}x gestellt, gebraucht werden PATCH und DELETE`);
-  // Und der dritte Weg, der seine eigene Antwort gibt:
-  const unlink = authSrc.slice(authSrc.indexOf('export function unlinkOidcAccount'));
-  assert.match(unlink.slice(0, unlink.indexOf('\n}')), /last_sso_admin/);
+test('der letzte SSO-Administrator faellt auf keinem der drei Wege weg', async () => {
+  // Verknuepfung loesen (der Fall darueber), herabstufen, Konto loeschen - alle
+  // drei sind gewoehnliche Verwaltung, und jeder einzelne haette den Riegel des
+  // ganzen Haushalts nebenbei aufgemacht (Review zu #849, Runde 5).
+  await withHousehold(async (/** @type {any} */ db) => {
+    const actor = account(db, 'verwaltung', { role: 'admin' });
+    const ssoAdmin = account(db, 'letzter-sso-admin', { role: 'admin', sub: 'sub-last' });
+    await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, async () => {
+      const demote = await routerCall('PATCH', `/users/${ssoAdmin}`, { as: actor, body: { system_admin: false } });
+      assert.equal(demote.status, 400, JSON.stringify(demote.json));
+      assert.equal(demote.json.reason, 'last_sso_admin', 'die Herabstufung oeffnet den Riegel');
+      assert.equal(userRow(db, ssoAdmin).role, 'admin');
+
+      const remove = await routerCall('DELETE', `/users/${ssoAdmin}`, { as: actor });
+      assert.equal(remove.status, 400, JSON.stringify(remove.json));
+      assert.equal(remove.json.reason, 'last_sso_admin', 'das Loeschen oeffnet den Riegel');
+      // Die ganze Antwort, Feld fuer Feld und in dieser Reihenfolge (G7: der
+      // Fehlerweg der Route wird umgebaut, die Antwort bleibt Byte fuer Byte).
+      assert.equal(JSON.stringify(remove.json), JSON.stringify({
+        error: 'This is the last administrator linked to SSO. Removing that link would switch password '
+          + 'login back on for the whole household. Link another administrator first.',
+        code: 400,
+        reason: 'last_sso_admin',
+      }));
+      assert.ok(userRow(db, ssoAdmin), 'das Konto ist weg');
+    });
+    // Gegenprobe: ohne den Schalter gibt es nichts zu bewahren.
+    await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: undefined }, async () => {
+      const demote = await routerCall('PATCH', `/users/${ssoAdmin}`, { as: actor, body: { system_admin: false } });
+      assert.equal(demote.status, 200, JSON.stringify(demote.json));
+    });
+  });
 });
 
-// ─── Die Regeln an ihren Quellen ─────────────────────────────────────────────
-//
-// Diese drei pruefen den Code selbst. Die Routen dahinter haengen an Session
-// und CSRF und waeren hier nur mit halbem Server zu erreichen - aber genau die
-// Stellen sind es, an denen die Regel wieder verschwinden koennte.
+test('DELETE /users/:id: die Letzter-Admin-Absage ist 400 mit dem festen Satz und reason last_admin', async () => {
+  // Erreichbar nur, wenn der Handelnde selbst nicht als verbleibender
+  // Administrator zaehlt: hier eine Admin-Zeile, die zugleich Hauspersonal ist
+  // und die `householdMemberSql()` deshalb nicht mitzaehlt (die Sitzung setzt
+  // der Test selbst, an der Anmeldung kaeme sie nicht vorbei). Der Fall haelt die ganze Antwort
+  // fest (G7: der Fehlerweg der Route wird umgebaut, die Antwort bleibt).
+  await withHousehold(async (/** @type {any} */ db) => {
+    const actor = account(db, 'gast-admin', { role: 'admin' });
+    db.prepare('INSERT INTO housekeeping_workers (user_id) VALUES (?)').run(actor);
+    const target = account(db, 'letzter-admin', { role: 'admin' });
+    const remove = await routerCall('DELETE', `/users/${target}`, { as: actor });
+    assert.equal(remove.status, 400, JSON.stringify(remove.json));
+    assert.equal(JSON.stringify(remove.json), JSON.stringify({
+      error: 'At least one system admin must remain.', code: 400, reason: 'last_admin',
+    }));
+    assert.ok(userRow(db, target), 'das Konto ist noch da');
+  });
+});
 
-import { readFileSync } from 'node:fs';
+test('ein deaktivierter SSO-Administrator haelt den Riegel nicht offen', async () => {
+  // Ein deaktiviertes Konto kommt an keiner Anmeldung vorbei. Zaehlte es als
+  // "anderer verknuepfter Admin", liesse sich der letzte AKTIVE herabstufen,
+  // entknuepfen oder loeschen - und der Riegel fiele, obwohl niemand mehr per
+  // SSO in die Verwaltung kommt.
+  await withHousehold(async (/** @type {any} */ db) => {
+    const actor = account(db, 'verwaltung', { role: 'admin' });
+    const ssoAdmin = account(db, 'letzter-aktiver', { role: 'admin', sub: 'sub-active' });
+    const former = account(db, 'ehemaliger', { role: 'admin', sub: 'sub-former' });
+    db.prepare("UPDATE users SET deactivated_at = '2026-01-01T00:00:00Z' WHERE id = ?").run(former);
+    await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, async () => {
+      const demote = await routerCall('PATCH', `/users/${ssoAdmin}`, { as: actor, body: { system_admin: false } });
+      assert.equal(demote.status, 400, `der deaktivierte SSO-Admin zaehlt als verbleibender - ${JSON.stringify(demote.json)}`);
+      assert.equal(demote.json.reason, 'last_sso_admin');
+      const remove = await routerCall('DELETE', `/users/${ssoAdmin}`, { as: actor });
+      assert.equal(remove.status, 400, JSON.stringify(remove.json));
+      assert.equal(remove.json.reason, 'last_sso_admin');
+      assert.equal(userRow(db, ssoAdmin).role, 'admin');
+      // Gegenprobe: derselbe zweite Admin, wieder aktiv, gibt den Weg frei.
+      db.prepare('UPDATE users SET deactivated_at = NULL WHERE id = ?').run(former);
+      const allowed = await routerCall('PATCH', `/users/${ssoAdmin}`, { as: actor, body: { system_admin: false } });
+      assert.equal(allowed.status, 200, JSON.stringify(allowed.json));
+    });
+  });
+});
 
-const authSrc = readFileSync(new URL('../server/auth.js', import.meta.url), 'utf8');
+test('ein schon verknuepftes Konto wird ohne Adresse SSO-only', async () => {
+  // Erreichbar bleibt ein Konto ohne Passwort, wenn die erste SSO-Anmeldung es
+  // findet ODER wenn es schon verknuepft ist: dann findet es sein `sub`, eine
+  // Adresse braucht es nicht. Ohne diese Ausnahme verlangte die Verwaltung von
+  // einem laengst per SSO angemeldeten Mitglied eine E-Mail-Adresse.
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'verwaltung', { role: 'admin' });
+    const linked = account(db, 'verknuepft-ohne-adresse', { sub: 'sub-linked-no-mail' });
+    const unlinked = account(db, 'unverknuepft-ohne-adresse');
+    await withOidc({}, async () => {
+      const res = await routerCall('PATCH', `/users/${linked}`, { as: admin, body: { sso_only: true } });
+      assert.equal(res.status, 200, `ein verknuepftes Konto braucht hier eine Adresse - ${JSON.stringify(res.json)}`);
+      assert.equal(userRow(db, linked).password_hash, OIDC_PASSWORD_SENTINEL);
+      // Gegenprobe: ohne Verknuepfung bleibt die Adresse Pflicht.
+      const refused = await routerCall('PATCH', `/users/${unlinked}`, { as: admin, body: { sso_only: true } });
+      assert.equal(refused.status, 400);
+      assert.equal(refused.json.reason, 'members_sso_email_required');
+    });
+  });
+});
 
-test('die Anmelderoute selbst haelt den Riegel, nicht nur die Anmeldeseite', () => {
+test('die Anmelderoute selbst haelt den Riegel, nicht nur die Anmeldeseite', async () => {
   // Eine Regel, die nur die Oberflaeche kennt, ist keine Regel, sondern eine
   // Bitte: `curl` auf /login umgeht sie vollstaendig.
-  const login = authSrc.slice(authSrc.indexOf("router.post('/login'"));
-  const body = login.slice(0, login.indexOf("router.post('/logout'"));
-  assert.match(body, /isPasswordLoginEnabled\(\)/,
-    'POST /login prueft den Schalter nicht');
-  assert.match(body, /status\(403\)/, 'und weist nicht ab');
+  await withHousehold(async (/** @type {any} */ db) => {
+    account(db, 'sso-admin', { role: 'admin', sub: 'sub-admin' });
+    account(db, 'mitglied');
+    const body = { username: 'mitglied', password: PASSWORD };
+    await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, async () => {
+      const refused = await routerCall('POST', '/login', { body });
+      assert.equal(refused.status, 403, 'POST /login prueft den Schalter nicht');
+      assert.equal(refused.json.reason, 'password_login_disabled');
+    });
+    await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: undefined }, async () => {
+      assert.equal((await routerCall('POST', '/login', { body })).status, 200, 'Gegenprobe: ohne Schalter meldet dasselbe Konto an');
+    });
+  });
 });
 
-test('ein Konto ohne Passwort verlangt ausdrueckliche Zustimmung, kein fehlendes Feld', () => {
+test('ein Konto ohne Passwort verlangt ausdrueckliche Zustimmung, kein fehlendes Feld', async () => {
   // Waere "kein Passwort mitgeschickt" das Signal, ergaebe ein vergessenes Feld
   // still ein Konto ohne Passwort.
-  assert.match(authSrc, /function assertSsoOnlyAllowed/);
-  assert.match(authSrc, /An account without a password requires OIDC to be configured/,
-    'ohne SSO waere so ein Konto tot');
-  assert.match(authSrc, /cannot be given a password at the same time/,
-    'Passwort und sso_only zugleich muss der Server abweisen statt zu raten');
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'verwaltung', { role: 'admin' });
+    const count = () => db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+    const before = count();
+
+    await withoutOidc({}, async () => {
+      const res = await routerCall('POST', '/users', { as: admin, body: { username: 'ohne-oidc', display_name: 'X', sso_only: true, email: 'a@example.com' } });
+      assert.equal(res.status, 400);
+      assert.equal(res.json.error, 'An account without a password requires OIDC to be configured.', 'ohne SSO waere so ein Konto tot');
+    });
+    await withOidc({}, async () => {
+      const both = await routerCall('POST', '/users', { as: admin, body: { username: 'beides', display_name: 'X', sso_only: true, password: PASSWORD, email: 'b@example.com' } });
+      assert.equal(both.status, 400);
+      assert.equal(both.json.error, 'An account without a password cannot be given a password at the same time.',
+        'Passwort und sso_only zugleich muss der Server abweisen statt zu raten');
+
+      const forgotten = await routerCall('POST', '/users', { as: admin, body: { username: 'vergessen', display_name: 'X', email: 'c@example.com' } });
+      assert.equal(forgotten.status, 400, 'ein vergessenes Passwortfeld ergibt ein Konto');
+    });
+    assert.equal(count(), before, 'eine Absage hat ein Konto angelegt');
+  });
 });
 
-test('der Rueckweg aus SSO-only verlangt ein Passwort', () => {
+test('der Rueckweg aus SSO-only verlangt ein Passwort', async () => {
   // Sonst bliebe der Platzhalter stehen: das Konto haette weder SSO-Pflicht
   // noch einen Zugang, den jemand kennt.
-  assert.match(authSrc, /Turning off SSO-only requires setting a password/);
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'verwaltung', { role: 'admin' });
+    const sso = account(db, 'nur-sso', { password: false, email: 'sso@example.com' });
+    await withOidc({}, async () => {
+      const bare = await routerCall('PATCH', `/users/${sso}`, { as: admin, body: { sso_only: false } });
+      assert.equal(bare.status, 400);
+      assert.equal(bare.json.error, 'Turning off SSO-only requires setting a password.');
+      assert.equal(userRow(db, sso).password_hash, OIDC_PASSWORD_SENTINEL);
+
+      const withPassword = await routerCall('PATCH', `/users/${sso}`, { as: admin, body: { sso_only: false, password: PASSWORD } });
+      assert.equal(withPassword.status, 200, 'Gegenprobe: mit Passwort geht es zurueck');
+      assert.notEqual(userRow(db, sso).password_hash, OIDC_PASSWORD_SENTINEL);
+    });
+  });
 });
 
-test('was Anlegen und Aendern zurueckgeben, traegt sso_only mit', () => {
+test('was Anlegen und Aendern zurueckgeben, traegt sso_only mit', async () => {
   // Die Verwaltung uebernimmt die Antwort direkt in ihre Mitgliederliste. Fehlt
   // das Feld, zeigt der Umschalter direkt nach dem Anlegen AUS, obwohl das Konto
   // kein Passwort hat - und die naechste beliebige Aenderung schickt
-  // `sso_only: false` mit, das der Server ohne Passwort abweist. Der Fehler
-  // erschiene dann an einer Stelle, die mit der Ursache nichts zu tun hat.
-  // Gefunden im Review zu PR #849, nicht von den Tests darueber.
-  const bodies = {};
-  for (const route of ["router.post('/users'", "router.patch('/users/:id'"]) {
-    const start = authSrc.indexOf(route);
-    assert.ok(start > 0, `${route} nicht gefunden`);
-    bodies[route] = authSrc.slice(start, authSrc.indexOf('router.', start + 10));
-  }
-  for (const [route, body] of Object.entries(bodies)) {
-    assert.match(body, /adminUserRow\(/,
-      `${route} liest die Antwort nicht ueber adminUserRow - sso_only fehlt darin`);
-  }
-  assert.match(authSrc, /function adminUserRow[\s\S]{0,400}sso_only/,
-    'adminUserRow selektiert das Flag nicht mit');
+  // `sso_only: false` mit, das der Server ohne Passwort abweist. Gefunden im
+  // Review zu PR #849, nicht von den Tests darueber.
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'verwaltung', { role: 'admin' });
+    await withOidc({}, async () => {
+      const created = await routerCall('POST', '/users', { as: admin, body: { username: 'neu-sso', display_name: 'Neu', sso_only: true, email: 'neu@example.com' } });
+      assert.equal(created.status, 201, JSON.stringify(created.json));
+      assert.equal(created.json.user.sso_only, true, 'POST /users nennt sso_only nicht');
+
+      const changed = await routerCall('PATCH', `/users/${created.json.user.id}`, { as: admin, body: { display_name: 'Umbenannt' } });
+      assert.equal(changed.status, 200, JSON.stringify(changed.json));
+      assert.equal(changed.json.user.sso_only, true, 'PATCH /users/:id nennt sso_only nicht');
+
+      const withPassword = await routerCall('POST', '/users', { as: admin, body: { username: 'neu-passwort', display_name: 'Neu', password: PASSWORD } });
+      assert.equal(withPassword.status, 201);
+      assert.equal(withPassword.json.user.sso_only, false);
+    });
+  });
 });
 
-test('kein Weg legt ein Konto an, das seinen Zugang sofort verliert', () => {
-  // Drei Wege erzeugten ein Passwort-Konto, waehrend die Passwort-Anmeldung aus
-  // ist - alle drei aus dem Review zu #849. Setup und Einladung sind ueber die
-  // Fail-open-Regel bzw. den sso_only-Zweig abgedeckt, das Umstellen ueber die
-  // Erreichbarkeitspruefung.
-  assert.match(authSrc, /const ssoOnly = !isPasswordLoginEnabled\(getDb\(\)\)/,
-    'die Einladungsannahme fragt den Schalter nicht');
-  // Die Einladungsannahme prueft ueber DIESELBE Funktion wie das Anlegen durch
-  // einen Admin - eine eigene, schwaechere Pruefung an dieser Stelle war genau
-  // der Befund aus Runde 5: `invite.email` VORHANDEN genuegt nicht, sie muss
-  // dieses eine Konto meinen.
-  assert.match(authSrc, /assertSsoOnlyAllowed\(true, '', \{ email: invite\.email \}\)/,
-    'die Einladungsannahme umgeht die Erreichbarkeitspruefung');
-  assert.match(authSrc, /Ask for a new invitation/,
-    'die Absage muss sagen, wie es weitergeht - die Einladung bleibt stehen');
-  assert.match(authSrc, /password_required: isPasswordLoginEnabled/,
-    'die Vorschau sagt der /join-Seite nicht, ob sie nach einem Passwort fragen soll');
+test('kein Weg legt ein Konto an, das seinen Zugang sofort verliert', async () => {
+  // Die Einladungsannahme vergibt bei geschlossenem Riegel kein Passwort, und
+  // sie prueft ueber DIESELBE Funktion wie das Anlegen durch einen Admin - eine
+  // eigene, schwaechere Pruefung an dieser Stelle war genau der Befund aus
+  // Runde 5: `invite.email` VORHANDEN genuegt nicht, sie muss dieses eine Konto
+  // meinen.
+  const { inviteService } = await import('../server/services/invites.js');
+  await withHousehold(async (/** @type {any} */ db) => {
+    account(db, 'sso-admin', { role: 'admin', sub: 'sub-admin' });
+    const other = account(db, 'anderes-mitglied', { email: 'haupt@example.com' });
+    const contact = db.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(other).id;
+    db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES (?, 'zweit@example.com')").run(contact);
+    const invite = (/** @type {string | null} */ email) => /** @type {any} */ (inviteService).createInvite(db, { email, username: `gast-${++ipCounter}`, displayName: 'Gast' });
+    const isOpen = (/** @type {number} */ id) => db.prepare('SELECT accepted_at FROM invites WHERE id = ?').get(id).accepted_at === null;
+
+    await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: 'false' }, async () => {
+      const good = invite('neu@example.com');
+      const preview = await routerCall('GET', `/invites/preview?token=${good.token}`);
+      assert.equal(preview.json.data.password_required, false,
+        'die Vorschau sagt der /join-Seite nicht, ob sie nach einem Passwort fragen soll');
+      const accepted = await routerCall('POST', '/invites/accept', { body: { token: good.token } });
+      assert.equal(accepted.status, 201, JSON.stringify(accepted.json));
+      const created = db.prepare('SELECT password_hash FROM users WHERE username = ?').get(accepted.json.data.username);
+      assert.equal(created.password_hash, OIDC_PASSWORD_SENTINEL, 'die Einladungsannahme fragt den Schalter nicht');
+
+      for (const [email, why, expected] of [
+        [null, 'ohne Adresse', 'An account without a password needs an email address, so the first SSO sign-in can link it. Ask for a new invitation.'],
+        ['zweit@example.com', 'mit der Zweitadresse eines anderen Mitglieds', 'This email address already belongs to another member, so SSO could not tell the accounts apart. Ask for a new invitation.'],
+      ]) {
+        const bad = invite(email);
+        const res = await routerCall('POST', '/invites/accept', { body: { token: bad.token } });
+        assert.equal(res.status, 400, `eine Einladung ${why} wird angenommen`);
+        assert.match(res.json.error, /Ask for a new invitation\.$/, 'die Absage muss sagen, wie es weitergeht');
+        // Die ganze Antwort, Feld fuer Feld und in dieser Reihenfolge, ohne `reason` (G7).
+        assert.equal(JSON.stringify(res.json), JSON.stringify({ error: expected, code: 400 }), `die Absage ${why}`);
+        assert.ok(isOpen(bad.id), `die Einladung ${why} ist verbraucht`);
+      }
+    });
+    await withOidc({ AUTH_ALLOW_PASSWORD_LOGIN: undefined }, async () => {
+      const open = invite('offen@example.com');
+      assert.equal((await routerCall('GET', `/invites/preview?token=${open.token}`)).json.data.password_required, true,
+        'Gegenprobe: ohne Riegel fragt die Seite nach einem Passwort');
+    });
+  });
 });
 
-test('ein Konto ohne Passwort muss erreichbar bleiben', () => {
+test('ein Konto ohne Passwort muss erreichbar bleiben', async () => {
   // Ohne `oidc_sub` und ohne E-Mail findet die erste SSO-Anmeldung dieses Konto
-  // nie: ein gleicher Benutzername verknuepft bewusst NICHT. Mit
-  // OIDC_ALLOW_SIGNUP=false wird die Person abgewiesen, mit Signup bekommt sie
-  // ein zweites Konto - und dieses bliebe leer und unerreichbar zurueck.
-  assert.match(authSrc, /needs an email address, so the first SSO sign-in can link it/);
-  assert.match(authSrc, /already belongs to another member/,
-    'zwei Konten mit derselben Adresse verknuepft der Server bewusst gar nicht');
+  // nie: ein gleicher Benutzername verknuepft bewusst NICHT. Und zwei Konten
+  // mit derselben Adresse verknuepft der Server bewusst gar nicht.
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'verwaltung', { role: 'admin' });
+    account(db, 'vorhanden', { email: 'vorhanden@example.com' });
+    await withOidc({}, async () => {
+      const noEmail = await routerCall('POST', '/users', { as: admin, body: { username: 'ohne-adresse', display_name: 'X', sso_only: true } });
+      assert.equal(noEmail.status, 400);
+      assert.equal(noEmail.json.reason, 'members_sso_email_required');
+      const taken = await routerCall('POST', '/users', { as: admin, body: { username: 'doppelt', display_name: 'X', sso_only: true, email: 'vorhanden@example.com' } });
+      assert.equal(taken.status, 400);
+      assert.equal(taken.json.reason, 'members_sso_email_ambiguous');
+    });
+  });
 });
 
-test('nur ein echter Wechsel schreibt den Platzhalter und meldet ab', () => {
+test('nur ein echter Wechsel schreibt den Platzhalter und meldet ab', async () => {
   // Die Verwaltung schickt den Umschalter bei JEDER Speicherung mit. Ohne diese
   // Bedingung meldete das Aendern eines Namens ein laengst SSO-gefuehrtes
   // Mitglied auf allen Geraeten ab.
-  assert.match(authSrc, /const alreadySsoOnly = isSsoOnlyAccount\(existingHash\)/);
-  assert.match(authSrc, /ssoOnly === true && !alreadySsoOnly/);
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'verwaltung', { role: 'admin' });
+    const sso = account(db, 'laengst-sso', { password: false, email: 'laengst@example.com' });
+    const switching = account(db, 'wechselt', { email: 'wechselt@example.com' });
+    const signedIn = (/** @type {number} */ userId) => {
+      db.prepare('INSERT INTO sessions (sid, sess, expired_at) VALUES (?, ?, ?)')
+        .run(`sid-${userId}`, JSON.stringify({ cookie: {}, userId }), Number.MAX_SAFE_INTEGER);
+    };
+    const hasSession = (/** @type {number} */ userId) => !!db.prepare('SELECT 1 FROM sessions WHERE sid = ?').get(`sid-${userId}`);
+    signedIn(sso);
+    signedIn(switching);
+    await withOidc({}, async () => {
+      const rename = await routerCall('PATCH', `/users/${sso}`, { as: admin, body: { display_name: 'Neuer Name', sso_only: true } });
+      assert.equal(rename.status, 200, JSON.stringify(rename.json));
+      assert.ok(hasSession(sso), 'das Umbenennen eines SSO-Kontos meldet es ab');
+
+      const toSso = await routerCall('PATCH', `/users/${switching}`, { as: admin, body: { sso_only: true } });
+      assert.equal(toSso.status, 200, JSON.stringify(toSso.json));
+      assert.equal(userRow(db, switching).password_hash, OIDC_PASSWORD_SENTINEL);
+      assert.ok(!hasSession(switching), 'Gegenprobe: der echte Wechsel meldet ab');
+    });
+  });
 });
 
-test('die Sichtbarkeit von sso_only haengt am geltenden Zugang, nicht an der Session', () => {
+test('die Sichtbarkeit von sso_only haengt am geltenden Zugang, nicht an der Session', async () => {
   // `requireAuth` bedient Session UND API-Token und legt die geltende Rolle in
   // `req.authRole` ab. Ein Admin-Token hat gar keine Session und verloere das
   // Feld; ein Mitglieds-Token neben einem Admin-Cookie bekaeme es zu Unrecht.
-  const users = authSrc.slice(authSrc.indexOf("router.get('/users'"));
-  const body = users.slice(0, users.indexOf("router.get('/api-tokens'"));
-  assert.match(body, /const isAdmin = isAdminRequest\(req\)/);
-  assert.doesNotMatch(body, /req\.session\?\.role/,
-    'die Session ist hier die falsche Quelle');
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'verwaltung', { role: 'admin' });
+    const member = account(db, 'mitglied');
+    account(db, 'nur-sso', { password: false, email: 'sso@example.com' });
+    const issue = async (/** @type {Record<string, unknown>} */ body) => {
+      const res = await routerCall('POST', '/api-tokens', { as: admin, body: { name: `t-${++ipCounter}`, ...body } });
+      assert.equal(res.status, 201, JSON.stringify(res.json));
+      return res.json.token;
+    };
+    const adminToken = await issue({});
+    const memberToken = await issue({ subject_user_id: member });
+    const carriesFlag = (/** @type {{ status: number, json: any }} */ res) => {
+      assert.equal(res.status, 200, JSON.stringify(res.json));
+      return res.json.data.every((/** @type {object} */ row) => 'sso_only' in row);
+    };
+    const noneCarry = (/** @type {{ json: any }} */ res) => res.json.data.every((/** @type {object} */ row) => !('sso_only' in row));
+
+    const byAdminToken = await routerCall('GET', '/users', { token: adminToken });
+    assert.ok(carriesFlag(byAdminToken), 'ein Admin-Token ohne Session verliert das Feld');
+    assert.equal(byAdminToken.json.data.find((/** @type {any} */ row) => row.username === 'nur-sso').sso_only, true);
+
+    assert.ok(noneCarry(await routerCall('GET', '/users', { as: member })), 'ein Mitglied sieht den Anmeldeweg fremder Konten');
+    assert.ok(noneCarry(await routerCall('GET', '/users', { as: admin, token: memberToken })),
+      'ein Mitglieds-Token neben einem Admin-Cookie bekommt das Feld - die Session ist hier die falsche Quelle');
+  });
 });
 
-test('die Doppelpruefung der Adresse folgt exakt dem Linker', () => {
+test('die Doppelpruefung der Adresse folgt exakt dem Linker', async () => {
   // Eine engere Pruefung waere schlimmer als keine: sie gaebe gruenes Licht fuer
   // genau die Faelle, an denen der Linker spaeter scheitert - andere
   // Schreibweise, oder dieselbe Adresse als ZWEITadresse eines anderen
-  // Mitglieds. Das Konto stuende dann ohne Passwort und ohne Verknuepfung da.
-  // Beide fragen seit GHSA-6pmj-w42g-g6qv EINE Funktion, `ssoLinkCandidates`
-  // (unverknuepft, ohne Gaeste, Haupt- und Zweitadressen); das Verhalten selbst
-  // halten test:oidc (Leerraum, Tab, NBSP, Gaeste) und test:oidc-email-link.
-  const start = authSrc.indexOf('function assertSsoOnlyAllowed');
-  const body = authSrc.slice(start, authSrc.indexOf('\n}', start));
-  const linkStart = authSrc.indexOf('export function findOrCreateOidcUser');
-  const linker = authSrc.slice(linkStart, authSrc.indexOf('\n}', linkStart));
-  assert.match(body, /ssoLinkCandidates\(db\.get\(\), address, \{ excludeUserId \}\)/,
-    'die Clash-Pruefung fragt nicht dieselbe Funktion wie der Linker');
-  assert.match(linker, /ssoLinkCandidates\(database, email\)/,
-    'der Linker fragt nicht mehr die gemeinsame Funktion');
-  assert.doesNotMatch(body + linker, /accountIdsByEmail\(/,
-    'eine eigene Abfrage neben der gemeinsamen Funktion waere die zweite Regel');
-  const helperStart = authSrc.indexOf('function ssoLinkCandidates');
-  const helper = authSrc.slice(helperStart, authSrc.indexOf('\n}', helperStart));
-  assert.match(helper, /secondary: true, unlinkedOnly: true, withoutSplitGuests: true/,
-    'die gemeinsame Funktion zaehlt Zweitadressen, nur Unverknuepfte und keine Gaeste');
+  // Mitglieds. Eine weitere waere eine Absage ohne Grund: Gaeste und schon
+  // verknuepfte Konten verknuepft der Linker nie. Beide fragen seit
+  // GHSA-6pmj-w42g-g6qv `ssoLinkCandidates`. Geprueft wird die Gleichheit am
+  // Verhalten: fuer jede Adresse sagt das Anlegen genau dann nein, wenn die
+  // erste SSO-Anmeldung mit ihr ein bestehendes Konto findet.
+  const fixtures = (/** @type {any} */ db) => {
+    const member = account(db, 'unverknuepft', { email: 'Alpha@Example.com' });
+    const contact = db.prepare('SELECT id FROM contacts WHERE family_user_id = ?').get(member).id;
+    db.prepare("INSERT INTO contact_emails (contact_id, value) VALUES (?, 'zweit@example.com')").run(contact);
+    const guest = account(db, 'gast', { email: 'gast@example.com' });
+    db.prepare('INSERT INTO split_expense_guest_users (user_id) VALUES (?)').run(guest);
+    account(db, 'verknuepft', { sub: 'sub-linked', email: 'verknuepft@example.com' });
+  };
+  const cases = [
+    [' alpha@example.COM ', true, 'andere Schreibweise und Leerraum'],
+    ['zweit@example.com', true, 'Zweitadresse eines Mitglieds'],
+    ['gast@example.com', false, 'Adresse eines Gasts'],
+    ['verknuepft@example.com', false, 'Adresse eines verknuepften Kontos'],
+  ];
+
+  await withHousehold(async (/** @type {any} */ db) => {
+    const admin = account(db, 'verwaltung', { role: 'admin' });
+    fixtures(db);
+    let n = 0;
+    await withOidc({}, async () => {
+      for (const [email, clash, why] of cases) {
+        const res = await routerCall('POST', '/users', { as: admin, body: { username: `sso-${++n}`, display_name: 'X', sso_only: true, email } });
+        if (clash) {
+          assert.equal(res.status, 400, `${why}: die Clash-Pruefung ist enger als der Linker`);
+          assert.equal(res.json.reason, 'members_sso_email_ambiguous');
+        } else {
+          assert.equal(res.status, 201, `${why}: die Clash-Pruefung ist weiter als der Linker - ${JSON.stringify(res.json)}`);
+        }
+      }
+    });
+  });
+
+  // Die Gegenseite: dieselben Adressen an der ersten SSO-Anmeldung, je in einem
+  // eigenen Haushalt, weil der Linker anlegt oder verknuepft.
+  for (const [email, clash, why] of cases) {
+    await withHousehold(async (/** @type {any} */ db) => {
+      fixtures(db);
+      const before = new Set(db.prepare('SELECT id FROM users').all().map((/** @type {{ id: number }} */ row) => row.id));
+      await withOidc({ OIDC_ALLOW_SIGNUP: undefined }, () => {
+        /** @type {any} */
+        const result = authModule.findOrCreateOidcUser(db, { sub: `sub-${why}`, email: String(email), email_verified: true });
+        const foundExisting = Boolean(result?.refused) || before.has(result?.id);
+        assert.equal(foundExisting, clash, `${why}: der Linker sieht die Adresse anders als die Clash-Pruefung`);
+      });
+    });
+  }
 });
 
 test('der Reset wird nicht beworben, wenn es kein Passwort mehr gibt', () => {

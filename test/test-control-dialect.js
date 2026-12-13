@@ -61,6 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -80,8 +81,28 @@ function walk(dir, out = []) {
 
 const ALL_FILES = walk(PUBLIC);
 const JS = ALL_FILES
-  .filter((f) => f.endsWith('.js') && !f.endsWith('.min.js'))
+  .filter((f) => /\.(js|ts)$/.test(f) && !f.endsWith('.min.js'))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
+/**
+ * JS with each folder page (public/pages/<module>/, phase 4 E1) as ONE entry `public/pages/<module>/`:
+ * the parts joined in path order. For the checks that pair two places of one page ("the bar and its
+ * indicator", "the field and its wiring"): a cut puts the two into different parts of the page.
+ */
+const JS_PAGES = (() => {
+  const folder = (/** @type {string} */ file) => /^public\/pages\/[^/]+\//.exec(file)?.[0] ?? null;
+  /** @type {Map<string, { file: string, src: string }>} */
+  const pages = new Map();
+  /** @type {{ file: string, src: string }[]} */
+  const out = [];
+  for (const entry of JS) {
+    const dir = folder(entry.file);
+    if (!dir) { out.push(entry); continue; }
+    let page = pages.get(dir);
+    if (!page) { page = { file: dir, src: '' }; pages.set(dir, page); out.push(page); }
+    page.src += `${entry.src}\n`;
+  }
+  return out;
+})();
 const CSS = ALL_FILES
   .filter((f) => f.endsWith('.css'))
   .map((f) => ({ file: relative(REPO, f).split(sep).join('/'), src: readFileSync(f, 'utf8') }));
@@ -1057,15 +1078,18 @@ export function scanEditAutofocus(src) {
 export function scanAdvancedHint(src, file = '') {
   if (file === 'public/components/modal.js') return [];
   const found = [];
-  const re = /\badvancedSection\(/g;
+  // Seit 2c auch die lit-Zwillinge advancedSectionMarkup (utils/fold-markup.ts)
+  // und advancedSectionTemplate (pages/health/ui-parts.ts), #3251.
+  const re = /\badvancedSection(?:Markup|Template)?\(/g;
   let m;
   while ((m = re.exec(src))) {
     if (inComment(src, m.index)) continue;
     const before = src.slice(Math.max(0, m.index - 30), m.index);
+    if (/\bfunction\s+$/.test(before)) continue;
     if (/import\s*\{[^}]*$|,\s*$/.test(before) && !/\$\{\s*$/.test(before)) continue;
     const args = callArgs(src, m.index + m[0].length - 1);
     if (/\b(?:hint|label)\s*:/.test(args)) continue;
-    found.push({ line: lineOf(src, m.index), what: 'advancedSection ohne hint' });
+    found.push({ line: lineOf(src, m.index), what: `${m[0].slice(0, -1)} ohne hint` });
   }
   return found;
 }
@@ -1263,10 +1287,10 @@ export function scanActionHook(src, imported = []) {
   return found;
 }
 
-/** Die Quellen der Module, die `src` per absolutem (`/utils/x.js`) oder relativem Pfad importiert. */
+/** Die Quellen der Module, die `src` per absolutem (`/utils/x.js`) oder relativem Pfad (auch `./x.ts`) importiert. */
 function importedSources(src, file, byFile) {
   const out = [];
-  for (const m of src.matchAll(/\bfrom\s+['"]([^'"]+\.js)['"]/g)) {
+  for (const m of src.matchAll(/\bfrom\s+['"]([^'"]+\.(?:js|ts))['"]/g)) {
     const spec = m[1];
     let target;
     if (spec.startsWith('/')) target = `public${spec}`;
@@ -1692,6 +1716,16 @@ test('Scanner: Dialogregeln - edit-autofocus, advanced-hint, primary-disabled, p
     \${advancedSection(fieldsHtml, { hint: t('x.topics'), open })}
     \${advancedSection(list, { label: t('x.fold') })}`;
   assert.deepEqual(scanAdvancedHint(adv, 'public/pages/x.js').map((h) => h.line), [2]);
+  // Die lit-Zwillinge seit 2c (#3251): fold-markup und health/ui-parts zeichnen
+  // denselben Falz als Vorlage. Ihre Definitionen sind kein Aufruf.
+  const lit = `import { advancedSectionMarkup } from '/utils/fold-markup.ts';
+    \${advancedSectionMarkup(html\`<p></p>\`, { open })}
+    \${advancedSectionMarkup(fields, { hint: t('x.topics') })}
+    cond ? advancedSectionTemplate(inner, { open: true }) : nothing
+    \${advancedSectionTemplate(inner, { label: t('x.fold') })}
+    export function advancedSectionMarkup(inner: unknown, { label, open = false, hint = '' }: { label?: string } = {}) {}
+    export function advancedSectionTemplate(inner: unknown, { label, open = false, hint = '' }: { label?: string } = {}) {}`;
+  assert.deepEqual(scanAdvancedHint(lit, 'public/pages/x/dialogs/y.ts').map((h) => h.line), [2, 4], 'beide Zwillinge, ohne ihre Definitionen');
   const prim = `saveBtn.disabled = true;
     saveBtn.disabled = false;
     save.disabled = !valid;
@@ -2070,9 +2104,10 @@ const PENDING = {
   // Mehr-Knopf.
   'row-primary-count': {
     'public/components/task-detail.js': 1,
-    'public/pages/documents.js': 2,
-    'public/pages/health-fasting.js': 1,
-    'public/pages/housekeeping.js': 1,
+    'public/pages/documents/dialogs/viewer.ts': 1,
+    'public/pages/documents/views/card.ts': 1,
+    'public/pages/health/views/fasting.ts': 1,
+    'public/pages/housekeeping/views/staff.ts': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
   },
   // Leer seit R21: gegen den Stand davor rot gesehen (Rezeptzeile).
@@ -2093,8 +2128,9 @@ const PENDING = {
   'row-danger-visible': {
     'public/components/task-detail.js': 1,
     'public/pages/contacts.js': 1,
-    'public/pages/health-fasting.js': 1,
-    'public/pages/health.js': 2,
+    'public/pages/health/dialogs/lab.ts': 1,
+    'public/pages/health/dialogs/med.ts': 1,
+    'public/pages/health/views/fasting.ts': 1,
     'public/settings/pages/admin-api.js': 1,
     'public/settings/pages/personal-calendar-subscriptions.js': 1,
     'public/utils/ingredient-row.js': 1,
@@ -2194,7 +2230,7 @@ const RULES = {
   'toolbar-new-btn': { files: [...JS, ...CSS], scan: (s) => scanToolbarNewBtn(s), canon: '`createPageFab({ dockLabel })` (utils/fab.js) - die Shell dockt ihn an' },
   'hover-reveal': { files: CSS, scan: (s) => scanHoverReveal(s), canon: 'Aktionen dauerhaft sichtbar, ruhig per Tertiaerfarbe (ignore.md)' },
   'row-checkbox': { files: JS, scan: (s) => scanRowCheckbox(s), canon: 'Auswahlkreis ersetzt den Statuskreis, Leiste = `setBulkPill()` (utils/bulk-pill.js)' },
-  'segment-indicator': { files: JS, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
+  'segment-indicator': { files: JS_PAGES, scan: (s, f) => scanSegmentIndicator(s, f), canon: '`attachSegmentIndicator(bar)` bzw. `renderSubTabs({ indicator })` (utils/segment-indicator.js)' },
   'search-width': { files: CSS.filter((f) => f.file !== 'public/styles/page-search.css'), scan: (s) => scanSearchWidth(s, HEAD_SEARCH), canon: '`--page-search-width` + Center-Slot (page-search.css), keine Modulbreite' },
   'sheet-drag': { files: JS, scan: (s, f) => scanSheetDrag(s, f), canon: '`wireSheetDrag()` (utils/sheet-drag.js)' },
   'native-date': { files: JS, scan: (s, f) => scanNativeDate(s, f), canon: '`<yuvomi-datepicker type="date">` (components/datepicker.js)' },
@@ -2207,7 +2243,8 @@ const RULES = {
   'primary-disabled': { files: JS, scan: (s) => scanPrimaryDisabled(s), canon: 'Primaerknopf immer aktiv, Pruefung beim Absenden (`reportFieldErrors(constraintErrors(form))`)' },
   'people-checkbox': { files: JS, scan: (s, f) => scanPeopleCheckbox(s, f), canon: '`renderUserMultiSelect()` (components/user-multi-select.js) statt nativer Kaestchen je Person' },
   'swatch-dialect': { files: JS, scan: (s, f) => scanSwatchDialect(s, f), canon: '`.color-swatch` aus `colorPickerHtml()` (utils/color-picker.js), keine eigene Swatch-Klasse je Modul' },
-  'cta-hook': { files: JS, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
+  // JS_PAGES: the action and its binding can stand in two parts of a folder page.
+  'cta-hook': { files: JS_PAGES, scan: (s) => scanCtaHook(s), canon: 'eine Leerzustand-Aktion ohne `onClick` traegt einen Haken (`attrs: { \'data-action\' }`, `id`, Klasse), den die Datei bindet (#2210)' },
 };
 
 function census(rule) {
@@ -2284,7 +2321,7 @@ test('jedes Suchfeld aus renderPageSearch ist verdrahtet: wirePageSearch mit der
   // `input`-Listener hat also KEIN Loeschen (Kalender-Suche, Codex an #1478).
   const idOf = (m) => m[1].trim();
   const offenders = [];
-  for (const { file, src } of JS) {
+  for (const { file, src } of JS_PAGES) {
     if (file.endsWith('page-search.js')) continue;
     const rendered = [...src.matchAll(/renderPageSearch\(\{[\s\S]*?\bid:\s*([^,\n}]+)/g)].map(idOf);
     if (!rendered.length) continue;
@@ -2319,15 +2356,17 @@ test('R22 D20: die Formular-Fuesse von Notizen, Kontakten und Geburtstagen trage
   // das `style="margin-inline-end:auto"` je Modul war ein Rest davon. Die
   // drei Module dieses Schritts sind frei; die uebrigen (Budget, Abos,
   // Gesundheit, Entsorgung, Schnelllinks) folgen in ihren Schritten.
+  // Geburtstage sind seit Phase 4 eine Ordnerseite: JS_PAGES fasst sie als einen Eintrag.
+  const PAGES = /pages\/(notes|contacts)\.js$|pages\/birthdays\/$/;
   const offenders = [];
-  for (const { file, src } of JS) {
-    if (!/pages\/(notes|contacts|birthdays)\.js$/.test(file)) continue;
+  for (const { file, src } of JS_PAGES) {
+    if (!PAGES.test(file)) continue;
     src.split('\n').forEach((line, i) => {
       if (/<button[^>]*(?:modal-delete|cm-delete|bd-delete)[^>]*style="/.test(line)
         || /btn--danger-outline"[^>]*style="/.test(line)) offenders.push(`${file}:${i + 1}`);
     });
   }
-  assert.equal(JS.filter(({ file }) => /pages\/(notes|contacts|birthdays)\.js$/.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
+  assert.equal(JS_PAGES.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
   assert.deepEqual(offenders, []);
 });
 
@@ -2336,9 +2375,9 @@ test('R22 D9: die Dialog-Fuesse von Budget, Plan und Abos tragen keinen Inline-S
   // (layout.css), die Gruppe Abbrechen/Speichern `.modal-panel__footer-group`.
   // Ein `<span>` um das Wort am Loeschen-Knopf blieb mobil sichtbar, weil
   // decorateFooterDelete nur loses Wort und `.btn__label` zur Wortspanne macht.
-  const PAGES = /pages\/(budget|budget-plans|subscriptions)\.js$/;
+  const PAGES = /pages\/(budget|budget-plans)\.js$|pages\/subscriptions\/$/;
   const offenders = [];
-  for (const { file, src } of JS) {
+  for (const { file, src } of JS_PAGES) {
     if (!PAGES.test(file)) continue;
     src.split('\n').forEach((line, i) => {
       if (/btn--danger-outline"[^>]*style="/.test(line)
@@ -2349,7 +2388,7 @@ test('R22 D9: die Dialog-Fuesse von Budget, Plan und Abos tragen keinen Inline-S
       offenders.push(`${file}: <span> am Loeschen-Wort (${m.index})`);
     }
   }
-  assert.equal(JS.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
+  assert.equal(JS_PAGES.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
   assert.deepEqual(offenders, []);
 });
 
@@ -2385,7 +2424,7 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
   // Gesundheit (Messung, Einnahme, Medikament, Befund, Training, Vorsorge,
   // Naehrwerte, Periode, Tag) und die Vorsorge-Art im Einstellungsblatt
   // schoben ihn noch je selbst weg.
-  const PAGES = /(pages\/health(?:-fasting)?\.js|settings\/pages\/modules-health\.js)$/;
+  const PAGES = /(pages\/health\/.+\.ts|settings\/pages\/modules-health\.js)$/;
   const offenders = [];
   for (const { file, src } of JS) {
     if (!PAGES.test(file)) continue;
@@ -2394,7 +2433,9 @@ test('R22 D12: die Dialog-Fuesse der Gesundheit und ihres Einstellungsblatts tra
         || /style="[^"]*margin-inline-end\s*:\s*auto/.test(line)) offenders.push(`${file}:${i + 1}`);
     });
   }
-  assert.equal(JS.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Dateien');
+  // The page is a folder since phase 4: its parts plus the settings sheet.
+  assert.ok(JS.filter(({ file }) => PAGES.test(file)).length > 40, 'Vorbedingung: der Scanner sieht die Seite und das Einstellungsblatt');
+  assert.ok(JS.some(({ file }) => file.endsWith('settings/pages/modules-health.js')), 'Vorbedingung: das Einstellungsblatt');
   assert.deepEqual(offenders, []);
 });
 
@@ -2434,7 +2475,7 @@ test('Auswahlkreis: EIN Baustein in der Shell (layout.css), jede Mehrfachauswahl
   }
   assert.deepEqual([...homes], ['public/styles/layout.css']);
   for (const page of ['tasks', 'contacts', 'documents']) {
-    const src = JS.find(({ file }) => file === `public/pages/${page}.js`)?.src ?? '';
+    const src = JS_PAGES.find(({ file }) => file === `public/pages/${page}.js` || file === `public/pages/${page}/`)?.src ?? '';
     assert.match(src, /<button type="button" class="select-circle[^"]*"/, `${page}.js waehlt per Auswahlkreis`);
   }
 });
@@ -2592,7 +2633,8 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
   assert.match(ghost.body, /opacity:\s*1\b/);
   assert.ok(layout.some((r) => r.selector.trim() === '.sortable-ghost > *' && /visibility:\s*hidden/.test(r.body)), 'der Inhalt des Platzes ist unsichtbar');
   const sortable = readFileSync(join(PUBLIC, 'utils/sortable.js'), 'utf8');
-  assert.match(sortable, /onStart\(\) \{ liftDragImage\(\); \}/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
+  // onStart takes the event since Phase 3, P2 (rendererOwned records where the row was picked up).
+  assert.match(sortable, /onStart\([^)]*\) \{\s*liftDragImage\(\);/, 'die Inline-0.8 von SortableJS wird zurueckgenommen');
   assert.match(sortable, /clone\.style\.opacity = ''/);
   assert.match(sortable, /easing: easingToken\('--ease-out'/);
   assert.doesNotMatch(sortable, /--ease-glass'/);
@@ -2605,7 +2647,8 @@ test('N3: der Ziehplatz ist ein leerer Schlitz, das Ziehbild deckend, die Kurve 
 // den Auswahlen. Gelesen wird je Fundstelle von `list-group__title` bis zum
 // Zaehlstand; nur der Auf/Zu-Winkel darf darin stehen.
 test('D10: kein Gruppentitel einer Liste traegt ein Zeichen (nur der Auf/Zu-Winkel)', () => {
-  const files = ALL_FILES.filter((f) => /\/pages\/[^/]+\.js$/.test(f.split(sep).join('/')));
+  // Flat pages and the parts of a folder page (phase 4 C: pages/<module>/**/*.ts).
+  const files = ALL_FILES.filter((f) => /\/pages\/(?:[^/]+\.js|.+\.ts)$/.test(f.split(sep).join('/')));
   const offenders = [];
   let sites = 0;
   for (const path of files) {
@@ -2629,7 +2672,7 @@ test('D10: kein Gruppentitel einer Liste traegt ein Zeichen (nur der Auf/Zu-Wink
 // Modulton, Name abgeschnitten). Jetzt teilt sie Bahn und Fuellung mit der
 // Kategoriezeile von Uebersicht und Statistik.
 test('Kategoriebalken: die Abo-Aufteilung nimmt Bahn und Fuellung der Kategoriezeile (R23)', () => {
-  const subsJs = readFileSync(join(PUBLIC, 'pages/subscriptions.js'), 'utf8');
+  const subsJs = pageSource('subscriptions');
   assert.match(subsJs, /class="subscriptions-chart-row__track" aria-hidden="true"><span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale:/);
   assert.doesNotMatch(subsJs, /<i style="width:/, 'kein eigener Balken per width');
   const budget = [...eachRule(readFileSync(join(PUBLIC, 'styles/budget.css'), 'utf8'))];
@@ -2653,7 +2696,7 @@ const rulesOf = (rel) => [...eachRule(readPub(rel))];
 const fnBody = (src, start, end) => src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start) + start.length));
 
 test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und Koerper tauschen zusammen', () => {
-  const tasks = readPub('pages/tasks.js');
+  const tasks = pageSource('tasks');
   const set = fnBody(tasks, 'function setViewMode(', '\n}\n');
   assert.doesNotMatch(set, /style\.opacity\s*=\s*'0\.4'/, 'kein Dimmen der alten Ansicht (blasses Zwischenbild, Critique G2)');
   assert.doesNotMatch(set, /requestAnimationFrame/, 'kein Aufbau ein Bild spaeter');
@@ -2661,11 +2704,11 @@ test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und 
   assert.ok(syncBeforeSwap > set.indexOf('const swap = '), 'syncViewChrome laeuft nur im Tausch, nicht vor dem Laden');
   assert.match(set, /syncViewToggle\(container\)/, 'das Segment antwortet sofort');
   assert.match(set, /loadHistory\(container, \{ beforeRender: swap \}\)/, 'der Verlauf tauscht im selben Task, in dem er zeichnet');
-  assert.match(set, /if \(!swap\(\)\) return;\s*renderTaskList\(container\)/, 'Liste und Brett zeichnen direkt nach dem Tausch');
+  assert.match(set, /if \(!swap\(\)\) return;\s*(?:taskHooks\.)?renderTaskList!?\(container\)/, 'Liste und Brett zeichnen direkt nach dem Tausch');
 });
 
 test('R23 D13 / R24: der Kopf der Aufgaben behaelt seine Form - der Filter haelt im Verlauf nur seinen Platz, angedockter FAB unsichtbar statt weg', () => {
-  const chrome = fnBody(readPub('pages/tasks.js'), 'function syncViewChrome(', '\n}\n');
+  const chrome = fnBody(pageSource('tasks'), 'function syncViewChrome(', '\n}\n');
   assert.doesNotMatch(chrome, /filterBtn\.hidden\s*=\s*isHistory/, 'der Filterknopf verschwand im Verlauf und schob Segment und Menue');
   // R24 (G2-Aufgaben-P3-3): nicht mehr ausgegraut (ein totes Werkzeug ohne
   // Grund), sondern unsichtbar mit gehaltenem Platz.
@@ -2715,10 +2758,10 @@ test('R23 D13: am Finger steht der Griff nur im Sortiermodus (Aufgaben, Einkauf)
   assert.match(r.body, /display:\s*none/);
   const item = rulesOf('styles/layout.css').find((x) => x.selector.includes('[data-action="sort-mode"]'));
   assert.ok(item && item.at.some((a) => /hover:\s*hover/.test(a)), 'am Zeiger hat der Menueeintrag keine Wirkung und fehlt');
-  assert.match(readPub('pages/tasks.js'), /action: 'sort-mode'/);
+  assert.match(pageSource('tasks'), /action: 'sort-mode'/);
   assert.match(readPub('pages/shopping.js'), /action: 'sort-mode'/);
   assert.match(readPub('pages/shopping.js'), /action === 'sort-mode'/);
-  assert.match(readPub('pages/tasks.js'), /case 'sort-mode':/);
+  assert.match(pageSource('tasks'), /case 'sort-mode':/);
 });
 
 test('R23 D13: Wochenplan - Rezepte als Leiste unter dem Plan, unter 72rem der Typ als Zeilenkopf und sieben Tage ab 128px', () => {
@@ -2736,7 +2779,7 @@ test('R23 D13: Wochenplan - Rezepte als Leiste unter dem Plan, unter 72rem der T
   assert.ok(grid && /repeat\(7, minmax\(128px, 1fr\)\)/.test(grid.body), 'sieben Tage mit mindestens 128px');
   assert.ok(narrow.some((r) => r.selector.trim() === '.week-gutter-label' && /grid-column:\s*1 \/ -1/.test(r.body)), 'der Typ steht ueber seiner Reihe');
   assert.ok(!rules.some((r) => r.selector.trim() === '.meals-layout' && /320px|272px/.test(r.body)), 'keine Rezeptspalte von 272/320px mehr');
-  const meals = readPub('pages/meals.js');
+  const meals = pageSource('meals');
   assert.doesNotMatch(fnBody(meals, 'function wireRailToggle(', '\n}\n'), /grid\.scrollWidth > grid\.clientWidth/,
     'die Leiste klappt nicht mehr von selbst ein - sie nimmt der Woche keine Breite');
 });
@@ -2761,15 +2804,15 @@ test('R24 S13-F1: das Wochenraster ist so hoch wie sein Inhalt (1024x768 ohne Ho
 });
 
 test('R23 D13: Mahlzeit aus einem Rezept zeigt dessen Zutaten zum Lesen, "Anpassen" macht eigene Zeilen daraus', () => {
-  const meals = readPub('pages/meals.js');
+  const meals = pageSource('meals');
   const of = fnBody(meals, 'function recipeIngredientsOf(', '\n}\n');
   assert.match(of, /if \(!meal\?\.recipe_id \|\| meal\.ingredients\?\.length\) return \[\]/, 'nur ohne eigene Zutaten - die Regel des Servers');
-  const build = fnBody(meals, 'function buildModalContent(', '\n}\n');
+  const build = fnBody(meals, 'function mealFormMarkup(', '\n}\n');
   assert.match(build, /recipeIngredientsOf\(isEdit \? meal : null\)/);
   assert.match(build, /meal-recipe-ingredients__list/);
   assert.match(build, /id="meal-own-ingredients" hidden/, 'die eigenen Zeilen stehen bereit, verborgen');
   assert.match(meals, /#meal-recipe-ingredients-edit'\)\?\.addEventListener\('click'/, '"Anpassen" ist verdrahtet');
-  assert.match(fnBody(meals, 'function mealReadHtml(', '\n}\n'), /recipeIngredientsOf\(meal\)/, 'auch die Leseansicht nennt sie');
+  assert.match(fnBody(meals, 'function mealRead(', '\n}\n'), /recipeIngredientsOf\(meal\)/, 'auch die Leseansicht nennt sie');
 });
 
 test('R23 D13: Aufteilung mobil - die offene Gruppensuche nimmt die zweite Zeile, der Mehr-Knopf bleibt beim Titel', () => {
@@ -2827,14 +2870,14 @@ test('R23 D14: ein Leerzustand neben dem FAB hat keine zweite Primaeraktion', ()
   assert.deepEqual(emptyStateCallsWithPrimary("emptyStateHTML({ variant: 'error', action: { label: 'y' } })"), []);
   const pagesDir = fileURLToPath(new URL('../public/pages/', import.meta.url));
   const offenders = [];
-  for (const file of readdirSync(pagesDir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(join(pagesDir, file), 'utf8');
     if (!/createPageFab|pageFabHtml|setPageFabAction|class="page-fab"/.test(src)) continue;
     for (const line of emptyStateCallsWithPrimary(src)) offenders.push(`${file}:${line}`);
   }
   assert.deepEqual(offenders, [], 'Leerzustand mit Primaeraktion neben einem FAB - tone: \'secondary\', oder im Aufruf begruenden, dass dort kein FAB steht');
   // Die Dokumente bauen ihre Aktionen als Liste mit `variant` (emptyStateFor).
-  const docs = readFileSync(join(pagesDir, 'documents.js'), 'utf8');
+  const docs = pageSource('documents');
   const empty = docs.slice(docs.indexOf('function emptyStateFor()'), docs.indexOf('function renderEmptyState('));
   assert.doesNotMatch(empty, /variant: 'primary'/, 'Dokumente: kein Primaerknopf im Leerzustand');
   assert.match(empty, /t\('documents\.emptyFolderTitle', \{ name: folder\.name \}\)/, 'ein leerer Ordner ist ein Ort, kein Filter ohne Treffer');
@@ -2880,22 +2923,12 @@ test('R24 G2-Aufgaben-P2-3 / G3-Einkauf-P3-2: die Kapseln der Sammel-Pille messe
 });
 
 test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie gefuellt; Ablehnen steht im Mehr', () => {
-  const src = jsOf('public/pages/rewards.js');
+  const src = pageSource('rewards');
   const fn = src.slice(src.indexOf('const rows = state.redemptions.map('), src.indexOf('DER KOPF STEHT AUF DEM GRUND'));
   assert.match(fn, /<button class="btn btn--secondary btn--sm" type="button" data-decide="fulfill"/);
   assert.doesNotMatch(fn, /btn--primary/, 'kein Primaerknopf in der Zeile - der Primaer ist der FAB');
   assert.match(fn, /rowMenuHtml\(\{[\s\S]*?attrs: \{ 'data-decide': 'reject'/, 'Ablehnen ist ein Eintrag im Zeilenmenue');
   assert.doesNotMatch(fn, /<button class="btn btn--ghost btn--sm" type="button" data-decide="reject"/);
-});
-
-test('R24 G2-Entsorgung-P3-1: eine Vorlage ist ein kleiner Sekundaerknopf, ihre Farbe eine Variable', () => {
-  const src = jsOf('public/pages/waste.js');
-  const fn = src.slice(src.indexOf('function presetButtonHtml('), src.indexOf('function remainingPresetsHtml('));
-  assert.match(fn, /class="btn btn--secondary btn--sm waste-onboarding__preset"/);
-  assert.match(fn, /style="--waste-type-color:\$\{esc\(preset\.color\)\}"/);
-  assert.doesNotMatch(src, /filter-chip waste-onboarding__preset/, 'keine Filter-Optik fuer eine Anlegen-Handlung');
-  assert.doesNotMatch(fn, /style="color:/, 'keine Farbe als Inline-Stil am Zeichen');
-  assert.match(ruleOf(cssOf('waste.css'), '.waste-onboarding__preset svg')[0]?.body ?? '', /color:\s*var\(--waste-type-color/);
 });
 
 test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des Fusses, mit Wort', () => {
@@ -2920,11 +2953,11 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
   assert.match(tag[0].body, /color:\s*var\(--color-text-secondary\)/);
   assert.match(tag[0].body, /border-radius:\s*var\(--radius-full\)/);
   const uses = [
-    ['public/pages/tasks.js', /class="tag task-tag task-tag--filter"/],
+    ['public/pages/tasks/views/card.ts', /class="tag task-tag task-tag--filter"/],
     ['public/pages/shopping.js', /class="tag list-row__tag"/],
     ['public/pages/notes.js', /class="tag note-category-badge/],
-    ['public/pages/dashboard.js', /class="tag note-item__category"/],
-    ['public/pages/health.js', /<span class="tag">/],
+    ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
+    ['public/pages/health/views/meds.ts', /<span class="tag">/],
   ];
   for (const [file, re] of uses) assert.match(jsOf(file), re, file);
   // Die Module tragen keine eigene Pillenform mehr.
@@ -2937,7 +2970,7 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
 // R24 S9 Kueche (Critique 2026-10-26, G3): Plan, Karte, Rezepte, Einkauf
 // --------------------------------------------------------------------------
 test('R24 S9: die Rezeptkachel nennt ihre Zutaten, die Leiste beginnt in niedrigen Fenstern eingeklappt', () => {
-  const meals = readPub('pages/meals.js');
+  const meals = pageSource('meals');
   assert.match(meals, /title\.className = 'recipe-sidebar__title u-section-title'/, 'der Leistentitel ist ein Abschnittstitel (20/600)');
   assert.match(meals, /meta\.className = 'recipe-sidebar__card-meta';\s*meta\.textContent = t\('meals\.ingredientCount', \{ count \}\)/, 'die Kachel nennt die Zutatenzahl');
   assert.match(meals, /className: 'recipe-sidebar__thumb'/, 'und traegt ein Bild, wo es eins gibt');

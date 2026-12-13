@@ -4,6 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSourceFiles } from './page-files.js';
 
 globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = class CustomEvent extends Event {
@@ -614,11 +615,11 @@ test('without alreadyDeletedReason a failed delete stays a failure', async () =>
 });
 
 test('every page names the alreadyDeletedReason of its manager, once per manager', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const dir = new URL('../public/pages/', import.meta.url);
   const found = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const page = withoutCommentsKeepingLines(readFileSync(new URL(file, dir), 'utf8'));
     for (const m of page.matchAll(/alreadyDeletedReason:\s*'([^']+)'/g)) found.push(`${file}: ${m[1]}`);
   }
@@ -627,13 +628,13 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
     // seit der letzten Scheibe auch Budget, Aufgaben, Kontakte, Notizen und Vorrat.
     'budget.js: budget_category_not_found',
     'contacts.js: contacts_category_not_found',
-    'inventory.js: inventory_category_not_found',
-    'inventory.js: inventory_location_not_found',
+    'inventory/dialogs/managers.ts: inventory_category_not_found',
+    'inventory/dialogs/managers.ts: inventory_location_not_found',
     'notes.js: notes_category_not_found',
     'pantry.js: pantry_location_not_found',
     'shopping.js: shopping_category_not_found',
     'shopping.js: shopping_store_not_found',
-    'tasks.js: tasks_category_not_found',
+    'tasks/dialogs/tags.ts: tasks_category_not_found',
   ]);
 });
 
@@ -804,15 +805,15 @@ test('without numericKeys the order of the sub rows stays the key text', async (
 // The shopping categories joined in #2810 (group 8): their keys are row ids too,
 // and the route reads the order as numbers.
 test('numericKeys: only the managers keyed by row ids switch it on (pantry and inventory locations, shopping categories)', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const dir = new URL('../public/pages/', import.meta.url);
   const found = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const page = withoutCommentsKeepingLines(readFileSync(new URL(file, dir), 'utf8'));
     for (const m of page.matchAll(/basePath:\s*'([^']+)'[\s\S]*?\}\);/g)) {
       if (/numericKeys:\s*true/.test(m[0])) found.push(`${file}: ${m[1]}`);
     }
   }
-  assert.deepEqual(found.sort(), ['inventory.js: /inventory/locations', 'pantry.js: /pantry/locations', 'shopping.js: /shopping/categories']);
+  assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry.js: /pantry/locations', 'shopping.js: /shopping/categories']);
 });

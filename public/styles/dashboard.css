@@ -1,5 +1,7 @@
 @import url('/styles/fasting-controls.css');
 
+@layer legacy {
+
 /**
  * Modul: Dashboard
  * Zweck: Styles für das Dashboard - Begrüßung, Widget-Grid, alle Widget-Typen, FAB-Speed-Dial
@@ -5524,6 +5526,12 @@ button.today-cockpit__more--link {
   font-size: var(--type-caption);
 }
 
+/* The one row that IS a target (#3071): the viewer's own, opening the
+ * availability dialog. Every other row stays information, no pointer. */
+.family-member--own {
+  cursor: pointer;
+}
+
 /* Der Rest der Familie ist eine Fussnote, kein Eintrag: ohne Linie davor. */
 .family-widget__list > .family-member--more {
   border-top: 0;
@@ -5554,6 +5562,25 @@ button.today-cockpit__more--link {
   overflow: hidden;
 }
 
+/* Verfuegbarkeits-Punkt (#1591): die Farbe ist nie das einzige Signal (der
+ * Zustand steht auch als Text - sr-only hier, sichtbar im Satz darunter),
+ * aber die Farbe laesst ihn auf einen Blick erkennen, ohne die Zeile zu
+ * oeffnen. `inset-inline-end`, nicht `right`: die Reihe spiegelt in RTL. */
+.family-widget-avatar[data-avail]::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  width: var(--space-2h);
+  height: var(--space-2h);
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-surface);
+}
+
+.family-widget-avatar[data-avail="available"]::after { background: var(--color-success); }
+.family-widget-avatar[data-avail="busy"]::after { background: var(--color-warning); }
+.family-widget-avatar[data-avail="do_not_disturb"]::after { background: var(--color-danger); }
+.family-widget-avatar[data-avail="away"]::after { background: var(--color-text-tertiary); }
 
 .family-widget-avatar img {
   width: 100%;
@@ -8501,3 +8528,4 @@ button.today-cockpit__more--link {
  * 15/600 von R18 waren eine Zeilenstimme NUR der Uebersicht - dieselbe
  * Aufgabe las in der Kachel anders als in ihrer Liste. Guard: test:typography
  * "R21 S5 + DW-P1-4". */
+} /* @layer legacy */

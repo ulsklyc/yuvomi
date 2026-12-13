@@ -139,8 +139,8 @@ const holidaysIn = (/** @type {string} */ mode) => () => { holidayMode = mode; }
 const sentPushes = [];
 let pushFails = false;
 const pushService = {
-  getPublicKey: () => 'PUBLIC_KEY',
-  sendPushToUser: async (/** @type {number} */ userId, /** @type {any} */ payload) => {
+  getPublicKey: (/** @type {unknown} */ _db) => 'PUBLIC_KEY',
+  sendPushToUser: async (/** @type {unknown} */ _db, /** @type {number} */ userId, /** @type {any} */ payload) => {
     if (pushFails) throw new Error('the push service broke');
     sentPushes.push({ userId, payload });
     return 1;

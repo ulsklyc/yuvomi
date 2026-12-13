@@ -1,5 +1,6 @@
 import { op, jsonBody, idParam, stringPathParam, DOCUMENT_LINK_REFUSAL, withCaseReasons, withValidationRefusal } from '../helpers.js';
-import { MAX_BULK_TASKS, TASK_MAX_POINTS } from '../../services/task-fields.js';
+import { MAX_BULK_TASKS, TASK_MAX_POINTS, TASK_PRIORITIES, TASK_STATUSES } from '../../services/task-fields.js';
+import { TEXT, TEXTS } from '../lenient-query.js';
 
 // Die verknuepften Dokumente einer Aufgabe gehoeren dem Dokumente-Modul (#1358).
 const TASK_DOCUMENTS_NOTE = '`document_count` counts the linked documents the caller may see; `GET /api/v1/tasks/{id}` also carries them as `documents`. '
@@ -49,10 +50,15 @@ const NOT_THE_AUTHOR = apiError('The caller did not write the comment (deleting 
 
 // The filters of GET /tasks that take several values (#671): repeat the
 // parameter once per value, the values of one filter are OR-ed. Declared as
-// arrays, so a repeated parameter is no 400.
-/** @param {string} name @param {Record<string, unknown>} items @param {string} description */
-const repeatable = (name, items, description) => ({
+// arrays, so a repeated parameter is no 400. A filter whose unknown value
+// matches no task documents its values and accepts any text (#3035).
+/**
+ * @param {string} name @param {Record<string, unknown>} items @param {string} description
+ * @param {Record<string, unknown>} [accepts]
+ */
+const repeatable = (name, items, description, accepts) => ({
   name, in: 'query', required: false, explode: true, style: 'form', schema: { type: 'array', items }, description,
+  ...(accepts ? { 'x-accepts': accepts } : {}),
 });
 const FOREIGN_SERIES_CONFLICT = apiError('The task repeats in another app with a rule Yuvomi cannot follow (reason `task_foreign_series`, rule in `external_rrule`, no `is_recurring` here): ticking it off here would end the series there, so it is ticked off in that app (#2506). Other changes stay allowed.');
 const LOCKED = apiError('The task is locked and the caller is neither its creator nor an administrator (reason `task_locked`), or there is no write access to tasks.');
@@ -77,9 +83,9 @@ export function tasksPaths() {
         description: 'Several tags narrow the result: a task must carry all of them. Tag matching ignores case, including non-ASCII letters. Archived tasks are omitted unless asked for. ' + TASK_DOCUMENTS_NOTE
           + ' A rotating task (`rotation_mode: "round_robin"`, fixed order only, #1763) additionally carries `rotation_pool` (member ids in delivery order, `null` when the task does not rotate), `rotation_last_user` (informational - which member the pointer names), `rotation_last_position` (the pointer: the pool position of the last recipient; the order reads the position, never the head, so a member leaving the pool does not restart the series) and `rotation_next_user` - the member the next occurrence would go to, resolved by the same rule that hands out the next instance (pointer plus one in pool order, over the gaps of departed members and the slots of deactivated ones), `null` when rotation is off or fewer than two members are active.',
         params: [
-          repeatable('status', { type: 'string' }, 'Repeatable; several values are OR-ed. `open`, `in_progress`, `done`; "archived" is not a status but the separate archive axis and behaves like the `archived` parameter. An unknown value matches no task.'),
-          { name: 'archived',    in: 'query', required: false, schema: { type: 'string' }, description: 'Archived tasks are hidden by default. `1` (or `true`) includes them, `only` returns just the archive; any other value is the default. A task keeps its own status while archived.' },
-          repeatable('priority', { type: 'string' }, 'Repeatable; several values are OR-ed. `none`, `low`, `medium`, `high`, `urgent`; an unknown value matches no task.'),
+          repeatable('status', { type: 'string', enum: [...TASK_STATUSES] }, 'Repeatable; several values are OR-ed. `open`, `in_progress`, `done`; "archived" is not a status but the separate archive axis and behaves like the `archived` parameter. An unknown value matches no task.', TEXTS),
+          { name: 'archived',    in: 'query', required: false, schema: { type: 'string', enum: ['1', 'true', 'only'] }, 'x-accepts': TEXT, description: 'Archived tasks are hidden by default. `1` (or `true`) includes them, `only` returns just the archive; any other value is the default. A task keeps its own status while archived.' },
+          repeatable('priority', { type: 'string', enum: [...TASK_PRIORITIES] }, 'Repeatable; several values are OR-ed. `none`, `low`, `medium`, `high`, `urgent`; an unknown value matches no task.', TEXTS),
           repeatable('assigned_to', { type: 'integer', minimum: 1 }, 'Family member ID. Repeatable; several values are OR-ed.'),
           repeatable('category', { type: 'string' }, 'Task category key. Repeatable; several values are OR-ed.'),
           {

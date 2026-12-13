@@ -6,6 +6,20 @@
  * Dependencies: none
  */
 
+/** The real public/shell/<name>.ts with a stand-in registered that forwards to window.yuvomi. */
+/**
+ * @param {string} name
+ * @param {string} register
+ */
+function shellStub(name, register) {
+  const real = new URL(`../public/shell/${name}.ts`, import.meta.url).href;
+  return `
+    import { ${register} } from '${real}';
+    ${register}(new Proxy({}, { get: (_target, key) => (...args) => globalThis.window?.yuvomi?.[key]?.(...args) }));
+    export * from '${real}';
+  `;
+}
+
 const STUBS = {
   '/sw-register.js': `
     export function clearApiCache() {}
@@ -42,10 +56,15 @@ const STUBS = {
       rawPost: async (...a) => viaStub('rawPost', a, { data: null }),
     };
     export const auth = {
+      login: async (...a) => viaStub('login', a, { user: null }),
+      loginWithPasskey: async (...a) => viaStub('loginWithPasskey', a, { user: null }),
       me: async () => ({ user: null }),
       getUsers: async () => ({ data: [] }),
       logout: async () => ({ ok: true }),
       updateProfile: async () => ({ user: null }),
+      // Das Ende des Rundgangs der Uebersicht vermerkt ihn am Konto
+      // (test:first-steps faehrt den Rundgang bis zum Ende).
+      markOnboardingSeen: async (...a) => viaStub('markOnboardingSeen', a, { ok: true }),
     };
     export const email = {
       getConfig: async () => ({ data: null }),
@@ -168,7 +187,10 @@ const STUBS = {
     // refreshStartDate } zurueckgibt: der Kalender-Dialog haengt es an sein
     // Startdatum, und ein leerer Rueckgabewert liess jede Suite sterben, die
     // wireEventForm FAEHRT.
-    export const bindRRuleEvents = () => ({ refreshMonthdayHint: () => {}, refreshStartDate: () => {} });
+    // Wer pruefen will, WAS ein Dialog dem Widget mitgibt und wann er es
+    // nachziehen laesst, setzt globalThis.__bindRRuleEvents und liefert dieselbe Form.
+    export const bindRRuleEvents = (...args) => globalThis.__bindRRuleEvents?.(...args)
+      ?? ({ refreshMonthdayHint: () => {}, refreshStartDate: () => {} });
     // Das leere Objekt ist fuer jede Suite richtig, die nur das MARKUP prueft -
     // aber es hat kein 'valid_until', und jeder Formular-Handler, der die
     // Wiederholung mitliest, bricht damit sofort mit "invalidDate" ab. Suiten,
@@ -183,7 +205,20 @@ const STUBS = {
   '/components/modal.js': `
     // Dialogregel Erstfokus (Critique R24 S3): wie das Original, rein.
     export const dialogInitialFocus = (isEdit, required = 'first-field') => (isEdit ? 'edit' : required);
-    export const openModal = (...args) => globalThis.__openModal?.(...args);
+    // Like the original, openModal() returns the handle of THIS dialog (phase 4,
+    // B3): close() closes this dialog, so it carries the context of the open,
+    // not the one of the moment it is called (#1997). A suite that returns a
+    // handle of its own from __openModal gets that one.
+    export const openModal = (...args) => {
+      const own = globalThis.__openModal?.(...args);
+      if (own && typeof own === 'object' && typeof own.close === 'function') return own;
+      const context = captureModalContext();
+      return {
+        signal: new AbortController().signal,
+        close: async (opts = {}) => globalThis.__closeModal?.({ ...opts, context }),
+        isOpen: () => true,
+      };
+    };
     // Die letzte Eingabe (Taste oder Zeiger); wer den Tastaturweg meint, setzt
     // globalThis.__lastInputKeyboard = true.
     export const lastInputWasKeyboard = () => globalThis.__lastInputKeyboard === true;
@@ -277,6 +312,25 @@ const STUBS = {
     // von captureModalContext().
     let openIntent = 0;
     export const captureOpenContext = () => ({ openContext: captureModalContext(), intent: ++openIntent });
+    // Der Oeffnungswunsch mit Signal (Phase 3, E4), aus denselben Zutaten wie
+    // captureOpenContext oben: er faellt bei einem neueren Wunsch und wenn
+    // __modalContextId wechselt (ein anderer Dialog, eine andere Seite) - beim
+    // Lesen, wie das Original Route und Seitenwurzel. Wer einen Abbruch selbst
+    // ausloesen will, bekommt den Controller ueber globalThis.__modalWish.
+    export const beginModalOpen = () => {
+      const intent = ++openIntent;
+      const openContext = captureModalContext();
+      const controller = new AbortController();
+      globalThis.__modalWish?.(controller);
+      const stale = () => intent !== openIntent
+        || (globalThis.__modalContextId?.() !== undefined && globalThis.__modalContextId() !== openContext);
+      return {
+        get aborted() { if (!controller.signal.aborted && stale()) controller.abort(); return controller.signal.aborted; },
+        get reason() { return controller.signal.reason; },
+        addEventListener: (...args) => controller.signal.addEventListener(...args),
+        removeEventListener: (...args) => controller.signal.removeEventListener(...args),
+      };
+    };
     export const isModalContextCurrent = (context) => {
       if (context && typeof context === 'object' && 'openContext' in context) {
         if (context.intent !== openIntent) return false;
@@ -286,11 +340,17 @@ const STUBS = {
         ? true
         : globalThis.__modalContextId() === context;
     };
-    // Ob der festgehaltene Dialog noch offen ist (#1997). Ohne Sonde: ja - wer
-    // die spaete Antwort messen will, setzt globalThis.__isOwnModalOpen.
-    export const isOwnModalOpen = (context) => (
-      typeof globalThis.__isOwnModalOpen === 'function' ? globalThis.__isOwnModalOpen(context) : true
-    );
+    // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
+    export const bindModalsToPage = () => {};
+    // Ob der festgehaltene Dialog noch offen ist (#1997). Wer die spaete
+    // Antwort messen will, setzt globalThis.__isOwnModalOpen. Sonst wie das
+    // Original: hat __modalContextId inzwischen gewechselt (ein anderer Dialog
+    // hat den Slot), ist der eigene nicht mehr offen; ohne Sonde: ja.
+    export const isOwnModalOpen = (context) => {
+      if (typeof globalThis.__isOwnModalOpen === 'function') return globalThis.__isOwnModalOpen(context);
+      const current = globalThis.__modalContextId?.();
+      return current === undefined || typeof context !== 'string' || current === context;
+    };
     export const focusFirstField = () => null;
     export const updateHeaderAction = () => null;
     export const validateAll = () => true;
@@ -362,7 +422,9 @@ const STUBS = {
     // Suiten, die pruefen wollen, WANN eine Seite vibriert (im Moment des
     // Tipps, nicht nach der Serverantwort), setzen globalThis.__vibrateStub.
     export const vibrate = (pattern) => { globalThis.__vibrateStub?.(pattern); };
-    export const wireScrollFade = () => ({ update: () => {}, destroy: () => {} });
+    // Wer pruefen will, WELCHE Leiste den Scroll-Fade bekommt, setzt
+    // globalThis.__scrollFadeStub = (el, opts) => {}.
+    export const wireScrollFade = (el, opts) => { globalThis.__scrollFadeStub?.(el, opts); return { update: () => {}, destroy: () => {} }; };
     // Tests, die das Undo-Fenster selbst schliessen oder zuruecknehmen wollen,
     // setzen globalThis.__undoStub = (opts) => {} und bekommen commit/restore
     // in die Hand - dasselbe Muster wie __apiStub in /api.js.
@@ -381,7 +443,9 @@ const STUBS = {
     };
     // Im Test gibt es keine Animation, die ausspielen koennte - der Aufrufer
     // awaitet das Ergebnis, also loest der Stub sofort auf.
-    export const acknowledgeCheck = () => Promise.resolve();
+    // Suiten, die die Quittung eines Tipps messen, setzen
+    // globalThis.__acknowledgeCheckStub = (el, opts) => {}.
+    export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
     // Austritt und Aufziehen (Abhaken, Gruppen) - ohne Layout gibt es nichts
     // zu bewegen, der Aufrufer wartet nur auf das Ende.
     export const collapseOut = () => Promise.resolve();
@@ -479,10 +543,17 @@ const STUBS = {
     export const isDragActive = () => false;
     // Der Merker der Dialog-Instanzen (#2152): reicht an makeSortable unten
     // durch, damit __sortableCalls auch diese Aufrufe sieht. Sein eigenes
-    // Verhalten misst test:manager-endzone am echten Modul.
+    // Verhalten misst test:manager-endzone am echten Modul. Wer sehen will, WANN
+    // eine Seite ihren Merker fuellt und freigibt, setzt globalThis.__sortableSetLog
+    // auf ein Array und bekommt 'add' und 'clear' in ihrer Folge.
     export const sortableSet = () => ({
-      add: (listEl, opts) => makeSortable(listEl, opts),
-      clear() {},
+      add: (listEl, opts) => {
+        if (Array.isArray(globalThis.__sortableSetLog)) globalThis.__sortableSetLog.push('add');
+        return makeSortable(listEl, opts);
+      },
+      clear() {
+        if (Array.isArray(globalThis.__sortableSetLog)) globalThis.__sortableSetLog.push('clear');
+      },
       size: () => 0,
     });
     // Wie das Original: gespeicherte Folge nach einem gescheiterten Zug.
@@ -526,8 +597,10 @@ const STUBS = {
     export const DEFAULT_CATEGORY_NAME = 'Sonstiges';
     export const categoryLabel = (category) => category?.name ?? String(category ?? '');
   `,
+  // renderKitchenTabsBar: der Essensplan-Harness (test/meals-harness.js) haengt
+  // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.
   '/utils/kitchen-tabs.js': `
-    export const renderKitchenTabsBar = () => {};
+    export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = () => {};
     export const mountKitchenSearchTrailing = () => {};
@@ -542,10 +615,35 @@ const STUBS = {
     export const onPwaInstallStateChanged = () => () => {};
     export const promptPwaInstall = async () => ({ outcome: 'unavailable' });
   `,
-  // /utils/timezone.js steht ebenfalls nicht hier - localStorage ist dort in
+  // DIE SHELL ALS IMPORT (Phase 4, B2): eine Seite ruft navigate,
+  // isModuleDisabled & Co. aus public/shell/*.ts statt aus window.yuvomi. Im
+  // Browser registriert der Router vor der ersten Seite; hier tut es der Stub:
+  // er laedt das ECHTE Modul und registriert einen Stellvertreter, der an das
+  // window.yuvomi der Suite weiterreicht - die Stubs der Suiten bleiben, wie
+  // sie sind, und ohne window.yuvomi bleibt jeder Aufruf still (undefined).
+  '/shell/navigation.ts': shellStub('navigation', 'registerNavigation'),
+  '/shell/modules.ts': shellStub('modules', 'registerModules'),
+  // showToast ist ein Modul (utils/toast-show.js), keine Shell-Funktion; die
+  // Suiten pruefen Rueckmeldungen aber am window.yuvomi.showToast-Stub. Der
+  // Rest des Moduls bleibt echt (test:toast-show laedt es relativ, ungestubbt).
+  '/utils/toast-show.js': `
+    export * from '${new URL('../public/utils/toast-show.js', import.meta.url).href}';
+    export const showToast = (...args) => globalThis.window?.yuvomi?.showToast?.(...args);
+  `,
+  // pdf.js (gevendort) liest im Browser Worker, Canvas und Netz. Ein Test, der
+  // den Seitenstapel des Betrachters faehrt, setzt globalThis.__pdfjs mit
+  // getDocument(); ohne das scheitert das Laden wie ein kaputtes PDF.
+  '/vendor/pdfjs/pdf.min.mjs': `
+    export const GlobalWorkerOptions = {};
+    export const getDocument = (...args) => {
+      if (typeof globalThis.__pdfjs?.getDocument !== 'function') throw new Error('pdf.js gibt es im Test nicht');
+      return globalThis.__pdfjs.getDocument(...args);
+    };
+  `,
+  // /shared/timezone.js steht ebenfalls nicht hier - localStorage ist dort in
   // try/catch gekapselt, in Node faellt der ReferenceError also auf 'keine Zone'
   // zurueck, und genau das ist das Verhalten ohne Einstellung.
-  // /utils/date.js steht bewusst NICHT hier: die Datei hat keine DOM- oder
+  // /shared/date.js steht bewusst NICHT hier: die Datei hat keine DOM- oder
   // i18n-Abhängigkeit und wird vom Pfad-Fallback unten direkt geladen. Der
   // Nachbau, der hier stand, war schon auseinandergelaufen (er kannte den
   // Default-Parameter von toLocalDateKey() nicht) - ein Stub für ein Modul,
@@ -558,6 +656,20 @@ export async function resolve(specifier, context, nextResolve) {
       shortCircuit: true,
       url: `data:text/javascript,${encodeURIComponent(STUBS[specifier])}`,
     };
+  }
+  // lit-html liest `document` beim Laden (test/lit-document.mjs): jedes
+  // lit-html-Modul laedt zwischen setup und restore, damit es ein Dokument sieht.
+  if ((specifier === 'lit-html' || specifier.startsWith('lit-html/')) && !context.parentURL?.startsWith('data:')) {
+    const real = await nextResolve(specifier, context);
+    const doc = new URL('./lit-document.mjs', import.meta.url).href;
+    const wrapper = [
+      `import ${JSON.stringify(`${doc}?step=setup`)};`,
+      `export * from ${JSON.stringify(real.url)};`,
+      `import ${JSON.stringify(`${doc}?step=restore`)};`,
+      // test/lit-markup.js zeichnet mit genau diesem render() (ohne eigenen Import vor dem Loader).
+      ...(specifier === 'lit-html' ? [`import { render as litRender } from ${JSON.stringify(real.url)};`, `globalThis[Symbol.for('yuvomi.test.litRender')] = litRender;`] : []),
+    ].join('\n');
+    return { shortCircuit: true, url: `data:text/javascript,${encodeURIComponent(wrapper)}` };
   }
   // Browser-absolute paths (/foo.js, /utils/bar.js) → public/foo.js, public/utils/bar.js
   // Loader liegt in test/, daher eine Ebene hoch ins Projekt-Root.

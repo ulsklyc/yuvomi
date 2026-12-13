@@ -28,6 +28,7 @@ import express from 'express';
 import puppeteer from 'puppeteer';
 import { launchBrowser } from '../scripts/lib/chrome-executable.js';
 import { fileURLToPath } from 'node:url';
+import { serveTs, LIT_IMPORT_MAP } from './serve-public.js';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 process.env.DB_PATH = ':memory:';
@@ -59,7 +60,7 @@ before(async () => {
   app.use('/api/v1/budget', budgetRouter, createErrorHandler({ warn: () => {}, error: () => {} }));
   app.use('/api/v1', (_req, res) => res.json({ data: [] }));
   app.get('/__budget-probe.html', (_req, res) => res.type('html').send(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/styles/tokens.css"></head>
+<html lang="en"><head><meta charset="utf-8">${LIT_IMPORT_MAP}<link rel="stylesheet" href="/styles/tokens.css"></head>
 <body><main id="c"></main><script type="module">
   import { initI18n } from '/i18n.js';
   import { setPermissions } from '/permissions.js';
@@ -70,6 +71,7 @@ before(async () => {
   await render(document.getElementById('c'), { user: { id: ${A}, role: 'member' } });
   window.__ready = true;
 </script></body></html>`));
+  app.use(serveTs(PUBLIC));
   app.use(express.static(PUBLIC));
   server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.on('listening', resolve));

@@ -63,10 +63,11 @@ router.get('/members', validateRequest(), (req, res) => {
 // deaktiviert werden und bekaeme trotzdem eine Position.
 // --------------------------------------------------------
 router.patch('/members/reorder', requireAdmin, validateRequest(), (req, res) => {
+  const database = db.get();
   const order = req.body?.order;
-  const problem = memberOrderProblem(order);
+  const problem = memberOrderProblem(database, order);
   if (problem) return res.status(400).json({ error: problem.error, code: 400, reason: problem.reason });
-  writeMemberOrder(order);
+  writeMemberOrder(database, order);
   res.json({ data: listMembers() });
 });
 

@@ -1,4 +1,3 @@
-import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { createLogger } from '../logger.js';
 
@@ -6,8 +5,9 @@ const log = createLogger('SubscriptionRates');
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const FIXER_ENDPOINT = 'https://data.fixer.io/api/latest';
 
-function cachedRates(baseCurrency, currencies) {
-  const rows = db.get().prepare(`
+/** @param {ReturnType<typeof import('../db.js').get>} db - die Verbindung des Aufrufers (Spalten gelesen, Zeilen ungetypt) */
+function cachedRates(db, baseCurrency, currencies) {
+  const rows = db.prepare(`
     SELECT quote_currency, rate, fetched_at
     FROM subscription_exchange_rates
     WHERE base_currency = ?
@@ -23,7 +23,8 @@ function cachedRates(baseCurrency, currencies) {
   };
 }
 
-async function fetchFixerRates(baseCurrency, currencies) {
+/** @param {ReturnType<typeof import('../db.js').get>} db - die Verbindung des Aufrufers; geschrieben in withTx(db, ...) */
+async function fetchFixerRates(db, baseCurrency, currencies) {
   const accessKey = process.env.FIXER_API_KEY?.trim();
   if (!accessKey) return null;
   const symbols = [...new Set([baseCurrency, ...currencies])].join(',');
@@ -49,13 +50,13 @@ async function fetchFixerRates(baseCurrency, currencies) {
   }
 
   const fetchedAt = new Date().toISOString();
-  const write = db.get().prepare(`
+  const write = db.prepare(`
     INSERT INTO subscription_exchange_rates (base_currency, quote_currency, rate, fetched_at)
     VALUES (?, ?, ?, ?)
     ON CONFLICT(base_currency, quote_currency)
     DO UPDATE SET rate = excluded.rate, fetched_at = excluded.fetched_at
   `);
-  withTx(db.get(), () => {
+  withTx(db, () => {
     for (const [currency, rate] of Object.entries(converted)) {
       write.run(baseCurrency, currency, rate, fetchedAt);
     }
@@ -63,13 +64,14 @@ async function fetchFixerRates(baseCurrency, currencies) {
   return { rates: converted, fetchedAt, source: 'fixer' };
 }
 
-async function getRates(baseCurrency, currencies, { refresh = false } = {}) {
+/** @param {ReturnType<typeof import('../db.js').get>} db - die Verbindung des Aufrufers */
+async function getRates(db, baseCurrency, currencies, { refresh = false } = {}) {
   const unique = [...new Set(currencies.filter((currency) => currency !== baseCurrency))];
-  const cached = cachedRates(baseCurrency, unique);
+  const cached = cachedRates(db, baseCurrency, unique);
   if (!refresh && cached.fresh) return { ...cached, source: 'cache' };
 
   try {
-    const fetched = await fetchFixerRates(baseCurrency, unique);
+    const fetched = await fetchFixerRates(db, baseCurrency, unique);
     if (fetched) return fetched;
   } catch (err) {
     log.warn(`Fixer refresh failed: ${err.message}`);
@@ -84,10 +86,12 @@ async function getRates(baseCurrency, currencies, { refresh = false } = {}) {
  * fuer das genaeherte Nettovermoegen, das sein Kursdatum nennt. Der Cache haelt
  * je Basis die Kurse ihrer Gegenwaehrungen (1 quote = rate base); eine Zeile in
  * der Gegenrichtung gilt umgekehrt.
+ *
+ * @param {ReturnType<typeof import('../db.js').get>} db  die Verbindung des Aufrufers
  */
-function cachedRateInfo(from, to) {
+function cachedRateInfo(db, from, to) {
   if (from === to) return { rate: 1, fetchedAt: null };
-  const read = db.get().prepare(
+  const read = db.prepare(
     'SELECT rate, fetched_at FROM subscription_exchange_rates WHERE base_currency = ? AND quote_currency = ?',
   );
   const direct = read.get(to, from);
@@ -97,9 +101,12 @@ function cachedRateInfo(from, to) {
   return null;
 }
 
-/** Nur der Kurs aus cachedRateInfo(), oder null. */
-function cachedRate(from, to) {
-  return cachedRateInfo(from, to)?.rate ?? null;
+/**
+ * Nur der Kurs aus cachedRateInfo(), oder null.
+ * @param {ReturnType<typeof import('../db.js').get>} db
+ */
+function cachedRate(db, from, to) {
+  return cachedRateInfo(db, from, to)?.rate ?? null;
 }
 
 export { getRates, cachedRate, cachedRateInfo };

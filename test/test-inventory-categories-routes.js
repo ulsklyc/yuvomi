@@ -3,7 +3,7 @@
  * Zweck: CRUD, NOCASE-Namenskonflikt, 'other' nicht loeschbar, Loeschen einer
  *        Kategorie haengt betroffene Gegenstaende auf 'other' um, Umsortieren,
  *        Lokalisierung der fuenf Seed-Kategorien (label_key, name = NULL,
- *        gleiches Muster wie task_categories/server/routes/tasks.js).
+ *        gleiches Muster wie task_categories/server/routes/tasks/categories.ts).
  * Ausfuehren: node --test test/test-inventory-categories-routes.js
  */
 
@@ -73,7 +73,7 @@ test('POST /categories: doppelter Name (NOCASE) gegen eine Custom-Kategorie -> 4
   assert.equal(r.status, 409);
 });
 
-// Bekannte, dokumentierte Grenze (gleiches Muster wie server/routes/tasks.js):
+// Bekannte, dokumentierte Grenze (gleiches Muster wie server/routes/tasks/categories.ts):
 // der NOCASE-Konflikt vergleicht bei einer lokalisierten Seed-Kategorie gegen
 // ihren stabilen KEY, nicht gegen die uebersetzte Anzeige - eine Server-Route
 // kennt die Sprache des Aufrufers nicht. "Elektronik" (die deutsche
@@ -101,7 +101,7 @@ test('PUT /categories/:key: benennt um, aendert Icon und macht eine Seed-Kategor
   assert.equal(r.body.data.icon, 'trophy');
   // 'sports' war eine Seed-Kategorie (label_key) - das Umbenennen macht sie
   // custom, sonst ueberschriebe der naechste Sprachwechsel den getippten
-  // Namen wieder (gleiches Muster wie server/routes/tasks.js).
+  // Namen wieder (gleiches Muster wie server/routes/tasks/categories.ts).
   assert.equal(r.body.data.label_key, null);
 });
 

@@ -1,7 +1,7 @@
 /**
  * Modul: Vorrat (Pantry)
  * Zweck: REST-API für Vorratsartikel und Lagerorte (#596)
- * Abhängigkeiten: express, server/db.js, public/utils/pantry-units.js (isomorph)
+ * Abhängigkeiten: express, server/db.js, public/shared/pantry-units.js (isomorph)
  *
  * Routen-Reihenfolge: statische Pfade (/locations, /import-shopping) stehen vor
  * dynamischen (/:itemId), damit Express korrekt matcht - dasselbe Muster wie im
@@ -33,7 +33,7 @@ import express from 'express';
 import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, oneOf, date, id as idParam, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT } from '../api/formats.ts';
-import { normalizePantryUnit, normalizePantryQuantity, convertPantryQuantity } from '../../public/utils/pantry-units.js';
+import { normalizePantryUnit, normalizePantryQuantity, convertPantryQuantity } from '../../public/shared/pantry-units.js';
 import { syncPantryExpiryReminder, resolvePantryAccess } from '../services/pantry-reminders.js';
 import { assignPantryProduct, productKey, writeMinimumThrough } from '../services/pantry-products.js';
 import { todayKey as householdToday } from '../utils/timezone.js';

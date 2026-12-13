@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
-const { default: splitRouter } = await import('../server/routes/split-expenses.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const db = dbmod.get();

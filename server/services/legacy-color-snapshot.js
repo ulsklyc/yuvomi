@@ -124,7 +124,7 @@ export function legacyColorChosenIds(conn) {
 /**
  * Die IDs unter `ids`, die ein Schnappschuss ueberhaupt aufnehmen koennte: es
  * gibt sie noch, sie sind gespiegelt und aelter als der Fix. Dieselbe
- * Altersgrenze wie in `legacyCandidateRows` (caldav-sync.js).
+ * Altersgrenze wie in `legacyCandidateRows` (caldav-sync/legacy.js).
  */
 function legacyRowIds(conn, ids) {
   const cutoff = legacyColorCutoff(conn);

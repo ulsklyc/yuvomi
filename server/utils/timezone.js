@@ -116,7 +116,7 @@ export function householdTimeZone(database) {
  * `householdTimeZone()` ist nie leer, weil sie auf `TZ` zurückfällt. Das ist
  * die richtige Antwort für jede Frage, die nur der Server stellt. Wo eine
  * Oberfläche mitredet, fehlt ihr damit aber eine Unterscheidung: ohne
- * Einstellung liest die Anzeige die Zone des Browsers (public/utils/timezone.js
+ * Einstellung liest die Anzeige die Zone des Browsers (public/shared/timezone.js
  * spiegelt bewusst `timezone`, nicht `timezone_effective`), der Server `TZ`,
  * im Container meist UTC. Erst die gesetzte Zone ist eine Aussage über den
  * Haushalt, die beide Seiten teilen.

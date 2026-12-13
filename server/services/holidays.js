@@ -3,15 +3,16 @@
  * Zweck: Fetch von der OpenHolidays API, Caching in holiday_cache-Tabelle,
  *        periodischer Sync. Kein API-Key erforderlich.
  * Quelle: https://openholidaysapi.org (open source, kostenlos)
- * Abhängigkeiten: server/db.js (HTTP über das fetch von Node)
+ * Abhängigkeiten: server/utils/db-job.ts (HTTP über das fetch von Node)
  */
 
-import { runExternalJob } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
-import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { resolveHouseholdLocale } from '../utils/i18n.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+
+/** @typedef {ReturnType<typeof import('../db.js').get>} Connection */
 
 const log = createLogger('Holidays');
 
@@ -612,10 +613,13 @@ function localHolidayFallback(country, type, year, langCode, subdivision) {
  * HTTP-erfolgreiche Leerantwort nimmt einen eigenen Weg, den der Fix fuer den
  * Fehlerfall nicht mit abdeckte). Der Cache spiegelt die API, auch wenn sie
  * "nichts" sagt.
+ * @param {Connection} database
+ * @param {boolean} fetchFailed
+ * @param {number} year
  */
-function finishEmpty(fetchFailed, country, type, year) {
+function finishEmpty(database, fetchFailed, country, type, year) {
   if (fetchFailed) return { count: 0, failed: true };
-  db.get().prepare('DELETE FROM holiday_cache WHERE type = ? AND country = ? AND year = ?')
+  database.prepare('DELETE FROM holiday_cache WHERE type = ? AND country = ? AND year = ?')
     .run(type, country, year);
   return { count: 0, failed: false };
 }
@@ -623,6 +627,7 @@ function finishEmpty(fetchFailed, country, type, year) {
 /**
  * Ein Jahr eines Typs holen und in den Cache legen.
  *
+ * @param {Connection} database
  * @param {string} langCode Sprachcode in GROSSBUCHSTABEN, wie OpenHolidays ihn
  *   im `name`-Array fuehrt ('ES', 'EN'). Aufrufer normalisieren, nicht diese
  *   Funktion - sonst stuende dieselbe Umwandlung an zwei Stellen.
@@ -632,7 +637,7 @@ function finishEmpty(fetchFailed, country, type, year) {
  *   und diese beiden Faelle auseinanderzuhalten ist der ganze Punkt: nur der
  *   erste darf den Sprach-Merker unten zurueckhalten.
  */
-async function syncYearAndType(country, subdivision, year, type, langCode) {
+async function syncYearAndType(database, country, subdivision, year, type, langCode) {
   const from = `${year}-01-01`;
   const to   = `${year}-12-31`;
   const endpoint = type === 'public' ? 'PublicHolidays' : 'SchoolHolidays';
@@ -686,7 +691,7 @@ async function syncYearAndType(country, subdivision, year, type, langCode) {
   if (!Array.isArray(holidays) || holidays.length === 0) {
     holidays = localHolidayFallback(country, type, year, langCode, subdivision);
   }
-  if (!Array.isArray(holidays) || holidays.length === 0) return finishEmpty(fetchFailed, country, type, year);
+  if (!Array.isArray(holidays) || holidays.length === 0) return finishEmpty(database, fetchFailed, country, type, year);
 
   // OpenHolidays liefert für Sub-Regionen abweichende Varianten desselben
   // Feiertags/derselben Ferien als eigene, mit "Exception" getaggte Einträge
@@ -697,14 +702,14 @@ async function syncYearAndType(country, subdivision, year, type, langCode) {
   // Für einen Familienkalender ist der reguläre Regions-Eintrag maßgeblich; die
   // Insel-Ausnahmen werden verworfen. (#434)
   holidays = holidays.filter((h) => !(Array.isArray(h.tags) && h.tags.includes('Exception')));
-  if (holidays.length === 0) return finishEmpty(fetchFailed, country, type, year);
+  if (holidays.length === 0) return finishEmpty(database, fetchFailed, country, type, year);
 
-  const insert = db.get().prepare(`
+  const insert = database.prepare(`
     INSERT INTO holiday_cache (type, country, subdivision, start_date, end_date, name, year, group_code)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  const insertAll = (rows) => withTx(db.get(), () => {
+  const insertAll = (rows) => withTx(database, () => {
     for (const h of rows) {
       const name = typeof h.name === 'string'
         ? h.name
@@ -723,7 +728,7 @@ async function syncYearAndType(country, subdivision, year, type, langCode) {
   // Regionen bzw. dem länderweiten (NULL-)Scope. Verhindert doppelte Feiertage
   // beim Wechsel der Region: es ist immer nur genau eine Region konfiguriert,
   // daher darf nur der aktuell gefetchte Scope im Cache verbleiben (#434).
-  db.get().prepare(
+  database.prepare(
     'DELETE FROM holiday_cache WHERE type = ? AND country = ? AND year = ?'
   ).run(type, country, year);
 
@@ -761,22 +766,24 @@ let laufenderSync = Promise.resolve();
  * in #1431, siehe server/utils/restore-state.js).
  */
 function sync(force = false) {
-  return runExternalJob(() => syncQueued(force));
+  return runDbJob((database) => syncQueued(database, force));
 }
 
-async function syncQueued(force = false) {
-  const dran = laufenderSync.then(() => syncNow(force), () => syncNow(force));
+/** @param {Connection} database */
+async function syncQueued(database, force = false) {
+  const dran = laufenderSync.then(() => syncNow(database, force), () => syncNow(database, force));
   // Der Fehler gehoert dem Aufrufer, nicht der Warteschlange - sonst risse ein
   // gescheiterter Lauf alle nachfolgenden mit.
   laufenderSync = dran.then(() => {}, () => {});
   return dran;
 }
 
-async function syncNow(force = false) {
-  const country     = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_country'").get()?.value;
-  const subdivision = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_subdivision'").get()?.value ?? null;
-  const showPublic  = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_show_public'").get()?.value === '1';
-  const showSchool  = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_show_school'").get()?.value === '1';
+/** @param {Connection} database */
+async function syncNow(database, force = false) {
+  const country     = database.prepare("SELECT value FROM sync_config WHERE key='holiday_country'").get()?.value;
+  const subdivision = database.prepare("SELECT value FROM sync_config WHERE key='holiday_subdivision'").get()?.value ?? null;
+  const showPublic  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_public'").get()?.value === '1';
+  const showSchool  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_school'").get()?.value === '1';
 
   if (!country) {
     log.debug('No holiday country configured – skipping sync.');
@@ -800,7 +807,7 @@ async function syncNow(force = false) {
   // Nur der Sprachteil: die Namen tragen `PT`, nicht `PT-BR` - bei der API wie
   // im lokalen Fallback. Eine Datensprache mit Region (pt-BR, #1437) fiele
   // sonst an jedem Namen vorbei auf Englisch.
-  const langCode = resolveHouseholdLocale(db.get()).split('-')[0].toUpperCase();
+  const langCode = resolveHouseholdLocale(database).split('-')[0].toUpperCase();
 
   // WAS DEN INHALT DES CACHES BESTIMMT, IST MEHR ALS DIE SPRACHE: Sprache,
   // Land, Region und welche Ebenen ueberhaupt geholt werden. Genau diese vier
@@ -813,7 +820,7 @@ async function syncNow(force = false) {
   // Landes lief in dieselbe Falle; und ein Fehlschlag OHNE Sprachwechsel wurde
   // gar nicht wiederholt, weil die Reparatur an `languageChanged` hing.
   const scope = [langCode, country, subdivision ?? '', showPublic ? 'P' : '', showSchool ? 'S' : ''].join('|');
-  const lastScope = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_last_sync_scope'").get()?.value ?? null;
+  const lastScope = database.prepare("SELECT value FROM sync_config WHERE key='holiday_last_sync_scope'").get()?.value ?? null;
   const scopeChanged = lastScope !== scope;
 
   // EINE OFFENE REPARATUR GILT UNABHAENGIG DAVON, OB SICH ETWAS GEAENDERT HAT.
@@ -822,8 +829,8 @@ async function syncNow(force = false) {
   // versucht (der Scheduler laeuft alle SYNC_INTERVAL_MINUTES, Voreinstellung
   // 15 - ein Ausfall der Fremd-API darf keine Dauerschleife werden), danach
   // schon, und zwar OHNE auf die 30-Tage-Sperre zu warten.
-  const retryAfterStr = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_retry_after'").get()?.value;
-  const retryScope    = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_retry_scope'").get()?.value;
+  const retryAfterStr = database.prepare("SELECT value FROM sync_config WHERE key='holiday_retry_after'").get()?.value;
+  const retryScope    = database.prepare("SELECT value FROM sync_config WHERE key='holiday_retry_scope'").get()?.value;
   const repairOpen    = Boolean(retryAfterStr) && retryScope === scope;
   if (!force && repairOpen) {
     const retryAfter = new Date(retryAfterStr);
@@ -841,7 +848,7 @@ async function syncNow(force = false) {
   // `scopeChanged` ohnehin wahr. Eine zusaetzliche `!repairOpen`-Bedingung stand
   // hier kurz und war toter Code - sie sah aus wie ein Schutz und konnte nie
   // greifen, weil Merker und Reparaturmarke sich gegenseitig ausschliessen.
-  const lastSyncStr = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_last_sync'").get()?.value;
+  const lastSyncStr = database.prepare("SELECT value FROM sync_config WHERE key='holiday_last_sync'").get()?.value;
   if (!force && !scopeChanged && lastSyncStr) {
     const lastSyncDate = new Date(lastSyncStr);
     if (!Number.isNaN(lastSyncDate.getTime()) && Date.now() - lastSyncDate.getTime() < THROTTLE_MS) {
@@ -870,7 +877,7 @@ async function syncNow(force = false) {
   // geaendert hat. Liefert die Quelle fuer so ein Jahr nichts mehr, raeumt
   // `finishEmpty` es weg - auch dann bleibt nichts Fremdsprachiges stehen.
   if (scopeChanged) {
-    const imCache = db.get().prepare('SELECT DISTINCT year FROM holiday_cache WHERE country = ? ORDER BY year').all(country);
+    const imCache = database.prepare('SELECT DISTINCT year FROM holiday_cache WHERE country = ? ORDER BY year').all(country);
     for (const { year } of imCache) {
       if (!years.includes(year)) years.push(year);
     }
@@ -880,14 +887,14 @@ async function syncNow(force = false) {
   let anyFailed = false;
   for (const year of years) {
     for (const type of [showPublic && 'public', showSchool && 'school'].filter(Boolean)) {
-      const res = await syncYearAndType(country, subdivision, year, type, langCode);
+      const res = await syncYearAndType(database, country, subdivision, year, type, langCode);
       total += res.count;
       anyFailed ||= res.failed;
     }
   }
 
   const now = new Date().toISOString();
-  const remember = db.get().prepare(`
+  const remember = database.prepare(`
     INSERT INTO sync_config (key, value)
     VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value,
@@ -900,7 +907,7 @@ async function syncNow(force = false) {
   // naechsten 30 Tage festzuschreiben. Genau die Sorte Fehler, bei der ein
   // Cursor ueber einen Fehlschlag hinweglaeuft und die Luecke nie wieder
   // zugeht (#839).
-  const forget = db.get().prepare('DELETE FROM sync_config WHERE key = ?');
+  const forget = database.prepare('DELETE FROM sync_config WHERE key = ?');
   if (anyFailed) {
     // DER MERKER WIRD GELOESCHT, NICHT BLOSS NICHT GESETZT. Nach einem
     // Teilfehlschlag steht der Cache GEMISCHT da - einige Bereiche neu, andere
@@ -966,18 +973,19 @@ function mergeOverlappingByName(rows) {
 
 /**
  * Feiertage/Ferien für einen Datumsbereich aus dem Cache lesen.
+ * @param {Connection} database
  * @param {string} from YYYY-MM-DD
  * @param {string} to   YYYY-MM-DD
  * @returns {Array<{id, type, start_date, end_date, name}>}
  */
-function getForRange(from, to) {
-  const country     = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_country'").get()?.value;
-  const subdivision = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_subdivision'").get()?.value ?? null;
-  const group       = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_group'").get()?.value || null;
-  const showPublic  = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_show_public'").get()?.value === '1';
-  const showSchool  = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_show_school'").get()?.value === '1';
-  const pubColor    = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_public_color'").get()?.value ?? '#FF3B30';
-  const schColor    = db.get().prepare("SELECT value FROM sync_config WHERE key='holiday_school_color'").get()?.value ?? '#34C759';
+function getForRange(database, from, to) {
+  const country     = database.prepare("SELECT value FROM sync_config WHERE key='holiday_country'").get()?.value;
+  const subdivision = database.prepare("SELECT value FROM sync_config WHERE key='holiday_subdivision'").get()?.value ?? null;
+  const group       = database.prepare("SELECT value FROM sync_config WHERE key='holiday_group'").get()?.value || null;
+  const showPublic  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_public'").get()?.value === '1';
+  const showSchool  = database.prepare("SELECT value FROM sync_config WHERE key='holiday_show_school'").get()?.value === '1';
+  const pubColor    = database.prepare("SELECT value FROM sync_config WHERE key='holiday_public_color'").get()?.value ?? '#FF3B30';
+  const schColor    = database.prepare("SELECT value FROM sync_config WHERE key='holiday_school_color'").get()?.value ?? '#34C759';
 
   if (!country || (!showPublic && !showSchool)) return [];
 
@@ -1004,7 +1012,7 @@ function getForRange(from, to) {
   // liegen (z. B. länderweite NULL-Zeilen aus der Zeit vor #434 neben dem heutigen
   // Regions-Scope). So sieht der Kalender nie Duplikate, selbst wenn ein alter
   // Cache-Bestand nie sauber neu synchronisiert wurde. (#434)
-  const rows = db.get().prepare(`
+  const rows = database.prepare(`
     SELECT MIN(id) AS id, type, start_date, end_date, name
     FROM holiday_cache
     WHERE country = ?

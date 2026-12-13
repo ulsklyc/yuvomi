@@ -5,7 +5,6 @@
  * Ausführen: node test/test-search.js
  */
 
-import { readFileSync } from 'node:fs';
 import { openSchemaDb } from './helpers/schema-db.js';
 import {
   runSearch, buildMatchQuery, runTableSearch, escapeLike, INFIX_TERM_CAP, searchExcerpt,
@@ -306,11 +305,10 @@ test('globale Suche und Kalendersuche fragen dasselbe Fenster ab (#1607)', () =>
   const fenster = mitUhr('2026-10-02T10:00:00Z', 'UTC', () => eventSearchWindow(db));
   assert(fenster.from === '2026-10-02' && fenster.to === '2028-10-01',
     `Fenster: ${JSON.stringify(fenster)}`);
-  // UND BEIDE AUFRUFER NEHMEN ES: eine zweite Rechnung in der Route liefe beim
-  // naechsten Umbau auseinander, und dieselbe Serie stuende wieder an zwei Tagen.
-  const route = readFileSync(new URL('../server/routes/calendar/read.js', import.meta.url), 'utf8');
-  assert(/eventSearchWindow\(/.test(route), 'die Kalendersuche rechnet ihr Fenster selbst');
-  assert(!/shiftDateKey\(today, 730\)/.test(route), 'in der Route steht noch eine eigene Fensterrechnung');
+  // UND BEIDE AUFRUFER NEHMEN ES: dass GET /calendar/search eine Serie an
+  // derselben Fensterkante zeigt wie runSearch(), haelt test-calendar-routes.js
+  // ("GET /search und die globale Suche nehmen dasselbe Fenster") an beiden
+  // laufenden Suchen - diese Suite ist synchron und faehrt keine Route.
 });
 
 test('die fuenf Treffer sind die fuenf fruehesten ANGEZEIGTEN Tage, nicht die fuenf aeltesten Stammzeilen (#1607)', () => {

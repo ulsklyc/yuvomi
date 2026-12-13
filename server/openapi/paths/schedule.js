@@ -157,13 +157,12 @@ const extraFields = {
  * @param {string} name
  * @param {boolean} required
  */
-const queryDay = (name, required) => ({
-  name,
-  in: 'query',
-  required,
-  description: required ? 'The day `YYYY-MM-DD`.' : 'The day `YYYY-MM-DD`; left out or empty means unbounded.',
-  schema: { type: 'string', pattern: required ? DATE_PATTERN : OPTIONAL_DATE_PATTERN },
-});
+const queryDay = (name, required) => (required
+  // `format: date` is the day the route takes; the check reads the pattern
+  // alone, and a day that does not exist keeps the route's own refusal
+  // (#3035). An optional day may be empty, which no format names.
+  ? { name, in: 'query', required, description: 'The day `YYYY-MM-DD`.', schema: { type: 'string', format: 'date' }, 'x-accepts': { type: 'string', pattern: DATE_PATTERN } }
+  : { name, in: 'query', required, description: 'The day `YYYY-MM-DD`; left out or empty means unbounded.', schema: { type: 'string', pattern: OPTIONAL_DATE_PATTERN } });
 /** @param {string} description */
 const queryUserId = (description) => ({
   name: 'user_id', in: 'query', required: false, description: `${description} Plain decimal digits; given twice is refused.`, schema: { type: 'integer' },

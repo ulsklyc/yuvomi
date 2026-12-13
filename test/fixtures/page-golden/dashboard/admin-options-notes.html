@@ -1,0 +1,3192 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/dashboard 200
+# GET /api/v1/notes/categories 200
+# GET /api/v1/preferences 200
+# GET /api/v1/reminders/pending 200
+# GET /api/v1/weather?lang=de 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--dashboard dashboard" data-composition="dashboard">
+    <h1 class="sr-only">
+      Übersicht
+    </h1>
+    <div class="dashboard-shell" id="dashboard-shell">
+      <section class="dashboard-masthead dashboard-masthead--morning">
+        <section class="dashboard-overview">
+          <div class="dashboard-overview__header dashboard-overview__header--editing">
+            <span class="dashboard-overview__date">
+              Mittwoch, 11. März
+            </span>
+            <h2 class="dashboard-overview__title dashboard-overview__title--morning">
+              Guten Morgen, Admin
+            </h2>
+            <div class="dashboard-overview__tools">
+              <div class="dashboard-customize-scope">
+                <p class="dashboard-customize-scope__lead">
+                  Was du hier änderst, gilt nur für dich.
+                </p>
+                <details class="dashboard-customize-scope__more">
+                  <summary class="dashboard-customize-scope__summary">
+                    Mehr dazu
+                    <i aria-hidden="true" class="dashboard-customize-scope__icon" data-lucide="chevron-down">
+                    </i>
+                  </summary>
+                  <p class="dashboard-customize-scope__state">
+                    Deine Übersicht folgt der Vorgabe des Haushalts.
+                  </p>
+                </details>
+              </div>
+              <div aria-label="Widgets anpassen" class="dashboard-customize-toolbar" role="toolbar">
+                <button class="btn btn--ghost dashboard-customize-scope-action" data-customize-publish id="dashboard-customize-publish">
+                  <i aria-hidden="true" class="icon-sm" data-lucide="users">
+                  </i>
+                  Als Vorgabe für alle
+                </button>
+                <span aria-hidden="true" class="dashboard-customize-toolbar__title">
+                  Widgets anpassen
+                </span>
+                <button class="btn btn--secondary" id="dashboard-customize-cancel">
+                  Abbrechen
+                </button>
+                <button class="btn btn--primary" id="dashboard-customize-save">
+                  Fertig
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section aria-labelledby="today-cockpit-title" class="today-cockpit today-cockpit--editing" data-today-stage="wide">
+          <div class="today-cockpit__header">
+            <span aria-hidden="true" class="module-seal today-cockpit__seal">
+              <i aria-hidden="true" class="module-glyph" data-lucide="sun-moon">
+              </i>
+            </span>
+            <div class="today-cockpit__heading">
+              <h2 id="today-cockpit-title" tabindex="-1">
+                Heute wichtig
+              </h2>
+              <p class="today-cockpit__summary">
+                noch 1 Termin · 2 Aufgaben überfällig
+              </p>
+            </div>
+            <button aria-label="Heute wichtig ausblenden" class="widget-edit-controls__hide" data-glance-hide type="button">
+              <i aria-hidden="true" data-lucide="eye-off">
+              </i>
+            </button>
+          </div>
+          <div class="today-cockpit__grid">
+            <div class="today-timeline__allday">
+              <span class="today-timeline__allday-label">
+                Ganztägig
+              </span>
+              <ul aria-label="Ganztägig" class="today-timeline__allday-list">
+                <li style="--c: var(--module-calendar);">
+                  <button aria-controls="today-timeline-detail" aria-expanded="false" class="today-timeline__event today-timeline__event--next" data-timeline-event="71@2026-03-11" tabindex="-1" title="Geburtstag: goldkiwi birthday a" type="button">
+                    <span class="sr-only">
+                      Alle:
+                    </span>
+                    <span class="today-timeline__title">
+                      Geburtstag: goldkiwi birthday a
+                    </span>
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <div aria-label="Tagesverlauf" class="today-timeline" data-timeline-end="1320" data-timeline-start="360" role="group" style="--tl-now: 0.28125;">
+              <div aria-hidden="true" class="today-timeline__axis">
+                <span class="today-timeline__hour" data-minute="360" style="--tl-at: 0;">
+                  06
+                </span>
+                <span class="today-timeline__hour today-timeline__hour--odd" data-minute="420" style="--tl-at: 0.0625;">
+                  07
+                </span>
+                <span class="today-timeline__hour" data-minute="480" style="--tl-at: 0.125;">
+                  08
+                </span>
+                <span class="today-timeline__hour today-timeline__hour--odd" data-minute="540" style="--tl-at: 0.1875;">
+                  09
+                </span>
+                <span class="today-timeline__hour today-timeline__hour--covered" data-minute="600" style="--tl-at: 0.25;">
+                  10
+                </span>
+                <span class="today-timeline__hour today-timeline__hour--covered today-timeline__hour--odd" data-minute="660" style="--tl-at: 0.3125;">
+                  11
+                </span>
+                <span class="today-timeline__hour" data-minute="720" style="--tl-at: 0.375;">
+                  12
+                </span>
+                <span class="today-timeline__hour today-timeline__hour--odd" data-minute="780" style="--tl-at: 0.4375;">
+                  13
+                </span>
+                <span class="today-timeline__hour" data-minute="840" style="--tl-at: 0.5;">
+                  14
+                </span>
+                <span class="today-timeline__hour today-timeline__hour--odd" data-minute="900" style="--tl-at: 0.5625;">
+                  15
+                </span>
+                <span class="today-timeline__hour" data-minute="960" style="--tl-at: 0.625;">
+                  16
+                </span>
+                <span class="today-timeline__hour today-timeline__hour--odd" data-minute="1020" style="--tl-at: 0.6875;">
+                  17
+                </span>
+                <span class="today-timeline__hour" data-minute="1080" style="--tl-at: 0.75;">
+                  18
+                </span>
+                <span class="today-timeline__hour today-timeline__hour--odd" data-minute="1140" style="--tl-at: 0.8125;">
+                  19
+                </span>
+                <span class="today-timeline__hour" data-minute="1200" style="--tl-at: 0.875;">
+                  20
+                </span>
+                <span class="today-timeline__hour today-timeline__hour--flagged today-timeline__hour--odd" data-minute="1260" style="--tl-at: 0.9375;">
+                  21
+                </span>
+                <span aria-hidden="true" class="today-timeline__flag" data-flag-at="750" data-flag-clock="12:30" data-timeline-flag style="--tl-at: 0.40625; --c: var(--module-meals); --tl-now-half: measured; --tl-flag-w: measured;">
+                  12:30 · in 2 Std.
+                </span>
+              </div>
+              <div aria-hidden="true" class="today-timeline__grid">
+                <span style="--tl-at: 0;">
+                </span>
+                <span style="--tl-at: 0.0625;">
+                </span>
+                <span style="--tl-at: 0.125;">
+                </span>
+                <span style="--tl-at: 0.1875;">
+                </span>
+                <span style="--tl-at: 0.25;">
+                </span>
+                <span style="--tl-at: 0.3125;">
+                </span>
+                <span style="--tl-at: 0.375;">
+                </span>
+                <span style="--tl-at: 0.4375;">
+                </span>
+                <span style="--tl-at: 0.5;">
+                </span>
+                <span style="--tl-at: 0.5625;">
+                </span>
+                <span style="--tl-at: 0.625;">
+                </span>
+                <span style="--tl-at: 0.6875;">
+                </span>
+                <span style="--tl-at: 0.75;">
+                </span>
+                <span style="--tl-at: 0.8125;">
+                </span>
+                <span style="--tl-at: 0.875;">
+                </span>
+                <span style="--tl-at: 0.9375;">
+                </span>
+              </div>
+              <div class="today-timeline__lane" style="--tl-rows: 1;">
+                <span aria-hidden="true" class="today-timeline__who">
+                  <span aria-hidden="true" class="today-timeline__everyone">
+                    <i class="icon-sm" data-lucide="users">
+                    </i>
+                  </span>
+                  <span class="today-timeline__name">
+                    Alle
+                  </span>
+                </span>
+                <ul aria-label="Alle" class="today-timeline__track">
+                  <li class="today-timeline__slot today-timeline__slot--point" data-timeline-at="480" style="--tl-left: 0.125; --tl-width: 0.09375; --tl-row: 0; --c: var(--module-meals);">
+                    <button aria-controls="today-timeline-detail" aria-expanded="false" class="today-timeline__event today-timeline__event--past today-timeline__event--point" data-timeline-event="meal-2" tabindex="-1" title="Frühstück · 08:00" type="button">
+                      <span class="sr-only">
+                        Alle:
+                      </span>
+                      <span class="today-timeline__title">
+                        Frühstück
+                      </span>
+                      <span class="today-timeline__time">
+                        <span class="sr-only">
+                          ,
+                        </span>
+                        08:00
+                      </span>
+                      <span class="sr-only">
+                        , vorbei
+                      </span>
+                    </button>
+                  </li>
+                  <li class="today-timeline__slot today-timeline__slot--point" data-timeline-at="750" style="--tl-left: 0.40625; --tl-width: 0.09375; --tl-row: 0; --c: var(--module-meals);">
+                    <button aria-controls="today-timeline-detail" aria-expanded="false" class="today-timeline__event today-timeline__event--next today-timeline__event--point today-timeline__event--upnext" data-timeline-event="meal-1" title="Mittagessen · 12:30" type="button">
+                      <span class="sr-only">
+                        Alle:
+                      </span>
+                      <span class="today-timeline__title">
+                        Mittagessen
+                      </span>
+                      <span class="sr-only" data-timeline-when>
+                        , 12:30 · in 2 Std.
+                      </span>
+                      <span class="sr-only">
+                        , als Nächstes
+                      </span>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+              <div class="today-timeline__lane" style="--tl-rows: 1;">
+                <span aria-hidden="true" class="today-timeline__who">
+                  <span class="avatar-stack">
+                    <span class="avatar-stack__item" style="width: 28px; height: 28px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+                      A
+                    </span>
+                  </span>
+                  <span class="today-timeline__name">
+                    Admin
+                  </span>
+                </span>
+                <ul aria-label="Admin" class="today-timeline__track">
+                  <li class="today-timeline__slot" data-timeline-at="360" style="--tl-left: 0; --tl-width: 0.5; --tl-row: 0; --c: var(--module-schedule);">
+                    <button aria-controls="today-timeline-detail" aria-expanded="false" class="today-timeline__event today-timeline__event--now" data-timeline-event="shift-1" tabindex="-1" title="E · golden.shift.early · 06:00" type="button">
+                      <span class="sr-only">
+                        Admin:
+                      </span>
+                      <span class="today-timeline__title">
+                        E · golden.shift.early
+                      </span>
+                      <span class="today-timeline__time">
+                        <span class="sr-only">
+                          ,
+                        </span>
+                        06:00
+                      </span>
+                      <span class="sr-only">
+                        bis 14:00
+                      </span>
+                      <span class="sr-only">
+                        , läuft gerade
+                      </span>
+                    </button>
+                  </li>
+                </ul>
+              </div>
+              <div aria-hidden="true" class="today-timeline__past">
+              </div>
+              <div aria-hidden="true" class="today-timeline__now">
+                <span class="today-timeline__now-time">
+                  10:30
+                </span>
+              </div>
+            </div>
+            <div class="today-timeline__detail" hidden id="today-timeline-detail">
+              <div class="today-timeline__detail-row" data-timeline-detail="71@2026-03-11" hidden>
+                <a class="today-cockpit-card today-cockpit-card--event" data-object-id="71" data-object-kind="event" data-route="/calendar?open=71&amp;date=2026-03-11" href="/calendar?open=71&amp;date=2026-03-11">
+                  <span class>
+                    <span class="module-seal today-cockpit-card__icon">
+                      <i aria-hidden="true" class="module-glyph" data-lucide="cake">
+                      </i>
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__body">
+                    <strong class="today-cockpit-card__value">
+                      Geburtstag: goldkiwi birthday a
+                    </strong>
+                    <span class="today-cockpit-card__sub">
+                      Termin
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__time">
+                    Ganztägig
+                  </span>
+                </a>
+              </div>
+              <div class="today-timeline__detail-row" data-timeline-detail="meal-2" hidden>
+                <a class="today-cockpit-card today-cockpit-card--dinner" data-object-id="2" data-object-kind="meal" data-route="/meals?open=2" href="/meals?open=2">
+                  <span class>
+                    <span class="module-seal today-cockpit-card__icon">
+                      <i aria-hidden="true" class="module-glyph" data-lucide="sunrise">
+                      </i>
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__body">
+                    <strong class="today-cockpit-card__value">
+                      golden.meal.breakfast
+                    </strong>
+                    <span class="today-cockpit-card__sub">
+                      Frühstück
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__time">
+                    08:00
+                  </span>
+                </a>
+              </div>
+              <div class="today-timeline__detail-row" data-timeline-detail="meal-1" hidden>
+                <a class="today-cockpit-card today-cockpit-card--dinner" data-object-id="1" data-object-kind="meal" data-route="/meals?open=1" href="/meals?open=1">
+                  <span aria-hidden="true" class="seal-pair">
+                    <span class="module-seal today-cockpit-card__icon">
+                      <i aria-hidden="true" class="module-glyph" data-lucide="sun">
+                      </i>
+                    </span>
+                    <span class="seal-pair__who" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                      <span class="sr-only">
+                        member
+                      </span>
+                      <span aria-hidden="true">
+                        ME
+                      </span>
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__body">
+                    <strong class="today-cockpit-card__value">
+                      golden.meal.lunch
+                    </strong>
+                    <span class="today-cockpit-card__sub">
+                      Mittagessen
+                    </span>
+                    <span class="sr-only">
+                      , member
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__time">
+                    12:30
+                  </span>
+                </a>
+              </div>
+              <div class="today-timeline__detail-row" data-timeline-detail="shift-1" hidden>
+                <a class="today-cockpit-card today-cockpit-card--schedule" data-object-id="1" data-object-kind="shift" data-route="/schedule" href="/schedule">
+                  <span aria-hidden="true" class="seal-pair">
+                    <span class="module-seal today-cockpit-card__icon">
+                      <i aria-hidden="true" class="module-glyph" data-lucide="briefcase-business">
+                      </i>
+                    </span>
+                    <span class="seal-pair__who" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      <span class="sr-only">
+                        Admin
+                      </span>
+                      <span aria-hidden="true">
+                        A
+                      </span>
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__body">
+                    <strong class="today-cockpit-card__value">
+                      E · golden.shift.early
+                    </strong>
+                    <span class="today-cockpit-card__sub">
+                      Schichtplan
+                    </span>
+                    <span class="sr-only">
+                      , Admin
+                    </span>
+                  </span>
+                  <span class="today-cockpit-card__time">
+                    06:00 - 14:00
+                  </span>
+                </a>
+              </div>
+            </div>
+            <p class="today-cockpit__also">
+              Außerdem heute
+            </p>
+            <div class="today-cockpit__rows today-cockpit__rows--next" style="--today-next-cols: 3;">
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="1" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.admin.all mxtaskadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="2" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.admin.private mxtaskadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--shopping" data-route="/shopping" href="/shopping">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3 4.5h2.4L7.5 16h10.2l2-7H7">
+                      </path>
+                      <circle cx="9" cy="19.2" r="1.4">
+                      </circle>
+                      <circle cx="17" cy="19.2" r="1.4">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    12 offen
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Einkauf
+                  </span>
+                </span>
+                <i aria-hidden="true" class="icon-sm today-cockpit-card__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </div>
+            <div class="today-cockpit__rows today-cockpit__rows--more today-cockpit__rows--next" hidden id="today-cockpit-more" style="--today-next-cols: 3;">
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="3" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.admin.assignees mxtaskadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="4" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.member.all mxtaskmember
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="7" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.child.all mxtaskchild
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--task" data-object-id="10" data-object-kind="reminder" data-route="/tasks" href="/tasks">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    task.admin.private.legacy-assigned-member mxtaskadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="11" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.admin.all mxevtadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="12" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.admin.private mxevtadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="13" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.admin.assignees mxevtadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="14" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.member.all mxevtmember
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="17" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.child.all mxevtchild
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--event" data-object-id="21" data-object-kind="reminder" data-route="/calendar" href="/calendar">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="15" rx="3" width="17" x="3.5" y="5.5">
+                      </rect>
+                      <path d="M3.5 10h17">
+                      </path>
+                      <path d="M8 3.2v4.6M16 3.2v4.6">
+                      </path>
+                      <circle cx="8.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="12" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                      <circle cx="15.5" cy="14.5" fill="currentColor" r=".9" stroke="none">
+                      </circle>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    event.member.ics-shared mxevtmember
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="22" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.admin.family mxdocadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="23" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.admin.private mxdocadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="24" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.admin.restricted mxdocadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="25" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.member.family mxdocmember
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--documents" data-object-id="28" data-object-kind="reminder" data-route="/documents" href="/documents">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M3.5 7.5a2 2 0 0 1 2-2h3.4l2 2.2H18a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z">
+                      </path>
+                      <path d="M8 13.5h8M8 16.5h5">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    document.child.family mxdocchild
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Erinnerung
+                  </span>
+                </span>
+              </a>
+              <button class="today-cockpit-card today-cockpit-card--task" data-object-id="26" data-object-kind="task" data-route="/tasks" type="button">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    <span class="sr-only">
+                      child
+                    </span>
+                    <span aria-hidden="true">
+                      CH
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    goldkiwi task assigned three
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Aufgabe
+                  </span>
+                  <span class="sr-only">
+                    , child
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time today-cockpit-card__time--overdue">
+                  Überfällig
+                </span>
+              </button>
+              <button class="today-cockpit-card today-cockpit-card--task" data-object-id="11" data-object-kind="task" data-route="/tasks" type="button">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    <span class="sr-only">
+                      child
+                    </span>
+                    <span aria-hidden="true">
+                      CH
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    golden.task.overdue
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Aufgabe
+                  </span>
+                  <span class="sr-only">
+                    , child
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time today-cockpit-card__time--overdue">
+                  Überfällig
+                </span>
+              </button>
+              <a class="today-cockpit-card today-cockpit-card--waste" data-route="/waste?type=1&amp;date=2026-03-11" href="/waste?type=1&amp;date=2026-03-11">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <i aria-hidden="true" class="module-glyph" data-lucide="trash-2">
+                    </i>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    goldkiwi bin a
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Abholung heute
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--pantry" data-route="/pantry?filter=soon" href="/pantry?filter=soon">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="5" rx="1.8" width="18" x="3" y="3.5">
+                      </rect>
+                      <path d="M4.8 8.5v9.7a2.3 2.3 0 0 0 2.3 2.3h9.8a2.3 2.3 0 0 0 2.3-2.3V8.5">
+                      </path>
+                      <path d="M9.9 12.5h4.2">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    goldkiwi pantry a
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Läuft heute ab
+                  </span>
+                </span>
+              </a>
+              <a class="today-cockpit-card today-cockpit-card--rewards" data-route="/rewards" href="/rewards">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <circle cx="12" cy="9" r="5.5">
+                      </circle>
+                      <path d="M12 6.2l.9 1.8 2 .3-1.45 1.4.34 2L12 10.75 10.21 11.7l.34-2L9.1 8.3l2-.3z">
+                      </path>
+                      <path d="M8.7 14.1 7 21l5-2.8L17 21l-1.7-6.9">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    3 zu bestätigen
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Belohnungen
+                  </span>
+                </span>
+              </a>
+              <button class="today-cockpit-card today-cockpit-card--task" data-object-id="40" data-object-kind="task" data-route="/tasks" type="button">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    <span class="sr-only">
+                      child
+                    </span>
+                    <span aria-hidden="true">
+                      CH
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    golden.task.urgent-today
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Aufgabe
+                  </span>
+                  <span class="sr-only">
+                    , child
+                  </span>
+                </span>
+              </button>
+              <button class="today-cockpit-card today-cockpit-card--task" data-object-id="39" data-object-kind="task" data-route="/tasks" type="button">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    <span class="sr-only">
+                      child
+                    </span>
+                    <span aria-hidden="true">
+                      CH
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    golden.task.at-nine
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Aufgabe
+                  </span>
+                  <span class="sr-only">
+                    , child
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  bis 09:00
+                </span>
+              </button>
+              <a class="today-cockpit-card today-cockpit-card--housekeeping" data-route="/housekeeping" href="/housekeeping">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="m4.5 19.5 7-7">
+                      </path>
+                      <path d="m14 6 4 4-3.5 3.5L10.5 9.5z">
+                      </path>
+                      <path d="M14 6 17 3l4 4-3 3">
+                      </path>
+                      <path d="M5 17.5c-.5 1-.5 1.8 0 2.5 1 .6 1.9.5 2.5 0">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    helper
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Gerade im Haus
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  seit 09:30
+                </span>
+              </a>
+              <button class="today-cockpit-card today-cockpit-card--task" data-object-id="38" data-object-kind="task" data-route="/tasks" type="button">
+                <span aria-hidden="true" class="seal-pair">
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <rect height="17" rx="4.5" width="17" x="3.5" y="3.5">
+                      </rect>
+                      <path d="m8 12.3 2.8 2.8 5.6-5.6">
+                      </path>
+                    </svg>
+                  </span>
+                  <span class="seal-pair__who" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    <span class="sr-only">
+                      child
+                    </span>
+                    <span aria-hidden="true">
+                      CH
+                    </span>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    golden.task.at-eleven
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Aufgabe
+                  </span>
+                  <span class="sr-only">
+                    , child
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  bis 11:00
+                </span>
+              </button>
+              <a class="today-cockpit-card today-cockpit-card--health" data-route="/health/meds" href="/health/meds">
+                <span class>
+                  <span class="module-seal today-cockpit-card__icon">
+                    <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z">
+                      </path>
+                      <path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27">
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+                <span class="today-cockpit-card__body">
+                  <strong class="today-cockpit-card__value">
+                    medication.admin.private mxmedadmin
+                  </strong>
+                  <span class="today-cockpit-card__sub">
+                    Medikament
+                  </span>
+                </span>
+                <span class="today-cockpit-card__time">
+                  20:00
+                </span>
+              </a>
+            </div>
+            <div class="today-cockpit__foot">
+              <button aria-controls="today-cockpit-more" aria-expanded="false" class="today-cockpit__more today-cockpit__more--link" data-less-label="Weniger anzeigen" data-more-label="+25 weitere heute" data-today-more type="button">
+                <span>
+                  +25 weitere heute
+                </span>
+                <i aria-hidden="true" class="icon-sm today-cockpit__more-icon" data-lucide="chevron-down">
+                </i>
+              </button>
+            </div>
+          </div>
+        </section>
+      </section>
+      <h2 class="sr-only" id="dashboard-widgets-title">
+        Widgets
+      </h2>
+      <section aria-label="Ausgeblendete Widgets" class="widget-restore">
+        <h3 class="widget-restore__title">
+          Ausgeblendete Widgets
+        </h3>
+        <div class="widget-restore__chips">
+          <div class="widget-restore-chip-group widget-restore-chip-group--split">
+            <button aria-label="Aufgaben einblenden" class="widget-restore-chip" data-widget-show="tasks" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="check-square">
+              </i>
+              <span class="widget-restore-chip__label">
+                Aufgaben
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Aufgaben" class="popover-menu__trigger widget-restore-chip__more" popovertarget="widget-restore-menu-tasks" title="Weitere Aktionen für Aufgaben" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+              </i>
+            </button>
+            <div class="popover-menu" id="widget-restore-menu-tasks" popover role="menu">
+              <button class="popover-menu__item" data-action="widget-show" data-widget-show="tasks" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+                <span>
+                  Aufgaben einblenden
+                </span>
+              </button>
+              <button class="popover-menu__item" data-action="widget-options" data-widget-options="tasks" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+                </i>
+                <span>
+                  Optionen für Aufgaben
+                </span>
+              </button>
+            </div>
+          </div>
+          <div class="widget-restore-chip-group widget-restore-chip-group--split">
+            <button aria-label="Kalender einblenden" class="widget-restore-chip" data-widget-show="calendar" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="calendar">
+              </i>
+              <span class="widget-restore-chip__label">
+                Kalender
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Kalender" class="popover-menu__trigger widget-restore-chip__more" popovertarget="widget-restore-menu-calendar" title="Weitere Aktionen für Kalender" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+              </i>
+            </button>
+            <div class="popover-menu" id="widget-restore-menu-calendar" popover role="menu">
+              <button class="popover-menu__item" data-action="widget-show" data-widget-show="calendar" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+                <span>
+                  Kalender einblenden
+                </span>
+              </button>
+              <button class="popover-menu__item" data-action="widget-options" data-widget-options="calendar" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+                </i>
+                <span>
+                  Optionen für Kalender
+                </span>
+              </button>
+            </div>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Mahlzeiten einblenden" class="widget-restore-chip" data-widget-show="meals" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="utensils">
+              </i>
+              <span class="widget-restore-chip__label">
+                Mahlzeiten
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group widget-restore-chip-group--split">
+            <button aria-label="Einkauf einblenden" class="widget-restore-chip" data-widget-show="shopping" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="shopping-cart">
+              </i>
+              <span class="widget-restore-chip__label">
+                Einkauf
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Einkauf" class="popover-menu__trigger widget-restore-chip__more" popovertarget="widget-restore-menu-shopping" title="Weitere Aktionen für Einkauf" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+              </i>
+            </button>
+            <div class="popover-menu" id="widget-restore-menu-shopping" popover role="menu">
+              <button class="popover-menu__item" data-action="widget-show" data-widget-show="shopping" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+                <span>
+                  Einkauf einblenden
+                </span>
+              </button>
+              <button class="popover-menu__item" data-action="widget-options" data-widget-options="shopping" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+                </i>
+                <span>
+                  Optionen für Einkauf
+                </span>
+              </button>
+            </div>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Läuft bald ab einblenden" class="widget-restore-chip" data-widget-show="pantry" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="archive">
+              </i>
+              <span class="widget-restore-chip__label">
+                Läuft bald ab
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Budget einblenden" class="widget-restore-chip" data-widget-show="budget" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="wallet">
+              </i>
+              <span class="widget-restore-chip__label">
+                Budget
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Belohnungen einblenden" class="widget-restore-chip" data-widget-show="rewards" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="award">
+              </i>
+              <span class="widget-restore-chip__label">
+                Belohnungen
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Gesundheit einblenden" class="widget-restore-chip" data-widget-show="health" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="heart-pulse">
+              </i>
+              <span class="widget-restore-chip__label">
+                Gesundheit
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Zyklus einblenden" class="widget-restore-chip" data-widget-show="cycle" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="calendar-heart">
+              </i>
+              <span class="widget-restore-chip__label">
+                Zyklus
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Fasten einblenden" class="widget-restore-chip" data-widget-show="fasting" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="timer">
+              </i>
+              <span class="widget-restore-chip__label">
+                Fasten
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Nährwerte einblenden" class="widget-restore-chip" data-widget-show="nutrition" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="salad">
+              </i>
+              <span class="widget-restore-chip__label">
+                Nährwerte
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Haushaltshilfe einblenden" class="widget-restore-chip" data-widget-show="housekeeping" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="paintbrush">
+              </i>
+              <span class="widget-restore-chip__label">
+                Haushaltshilfe
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Schichtplan einblenden" class="widget-restore-chip" data-widget-show="schedule" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="briefcase-business">
+              </i>
+              <span class="widget-restore-chip__label">
+                Schichtplan
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group widget-restore-chip-group--split">
+            <button aria-label="Entsorgung einblenden" class="widget-restore-chip" data-widget-show="waste" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="trash-2">
+              </i>
+              <span class="widget-restore-chip__label">
+                Entsorgung
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Entsorgung" class="popover-menu__trigger widget-restore-chip__more" popovertarget="widget-restore-menu-waste" title="Weitere Aktionen für Entsorgung" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+              </i>
+            </button>
+            <div class="popover-menu" id="widget-restore-menu-waste" popover role="menu">
+              <button class="popover-menu__item" data-action="widget-show" data-widget-show="waste" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+                <span>
+                  Entsorgung einblenden
+                </span>
+              </button>
+              <button class="popover-menu__item" data-action="widget-options" data-widget-options="waste" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+                </i>
+                <span>
+                  Optionen für Entsorgung
+                </span>
+              </button>
+            </div>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Uhr einblenden" class="widget-restore-chip" data-widget-show="clock" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="clock">
+              </i>
+              <span class="widget-restore-chip__label">
+                Uhr
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+          <div class="widget-restore-chip-group">
+            <button aria-label="Schnellzugriffe einblenden" class="widget-restore-chip" data-widget-show="quicklinks" type="button">
+              <i aria-hidden="true" class="widget-restore-chip__icon" data-lucide="compass">
+              </i>
+              <span class="widget-restore-chip__label">
+                Schnellzugriffe
+              </span>
+              <i aria-hidden="true" class="widget-restore-chip__add" data-lucide="plus">
+              </i>
+            </button>
+          </div>
+        </div>
+      </section>
+      <div aria-labelledby="dashboard-widgets-title" class="dashboard__grid dashboard__grid--editing" data-tile-stage="wide" id="dashboard-widget-grid" role="region">
+        <div class="widget-size--1x2 widget-wrapper widget-wrapper--editing" data-fill-steps="107,120,134" data-span-rows="93" data-span-sizes="1x1:66,2x1:66,1x2:93,2x2:93" data-widget-id="birthdays" style="--tile-rows: 93; --tile-block-size: measured;">
+          <div aria-label="Geburtstage" class="widget-edit-controls" data-widget-controls role="group">
+            <span aria-hidden="true" class="widget-edit-controls__caption">
+              Geburtstage
+            </span>
+            <div aria-label="Größe für Geburtstage" class="has-seg-indicator segmented widget-edit-controls__size" role="group">
+              <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+              </span>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="birthdays" data-widget-size-preset="1x1" type="button">
+                Klein
+                <span class="sr-only">
+                  (1×1)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="birthdays" data-widget-size-preset="2x1" type="button">
+                Breit
+                <span class="sr-only">
+                  (2×1)
+                </span>
+              </button>
+              <button aria-pressed="true" class="is-active segmented__item" data-seg-active data-widget-id="birthdays" data-widget-size-preset="1x2" type="button">
+                Hoch
+                <span class="sr-only">
+                  (1×2)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="birthdays" data-widget-size-preset="2x2" type="button">
+                Quadrat
+                <span class="sr-only">
+                  (2×2)
+                </span>
+              </button>
+            </div>
+            <div class="widget-edit-controls__actions">
+              <div class="widget-edit-controls__move">
+                <button aria-label="Nach oben" class="widget-edit-controls__move-btn" data-widget-id="birthdays" data-widget-move="up" disabled type="button">
+                  <i aria-hidden="true" data-lucide="chevron-up">
+                  </i>
+                </button>
+                <button aria-label="Nach unten" class="widget-edit-controls__move-btn" data-widget-id="birthdays" data-widget-move="down" type="button">
+                  <i aria-hidden="true" data-lucide="chevron-down">
+                  </i>
+                </button>
+              </div>
+              <div class="widget-edit-controls__size-menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Größe für Geburtstage" class="popover-menu__trigger widget-edit-controls__size-trigger" data-widget-size-menu="birthdays" popovertarget="widget-size-menu-birthdays" title="Größe für Geburtstage" type="button">
+                  <span aria-hidden="true" class="widget-size-mini" data-size="1x2">
+                    <span class="is-active">
+                    </span>
+                    <span class>
+                    </span>
+                    <span class="is-active">
+                    </span>
+                    <span class>
+                    </span>
+                  </span>
+                </button>
+                <div class="popover-menu" id="widget-size-menu-birthdays" popover role="menu">
+                  <button aria-checked="false" class="popover-menu__item widget-size-menu__item" data-widget-id="birthdays" data-widget-size-preset="1x1" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="1x1">
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                      <span class>
+                      </span>
+                      <span class>
+                      </span>
+                    </span>
+                    <span>
+                      Klein (1×1)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-checked="true" class="popover-menu__item widget-size-menu__item" data-widget-id="birthdays" data-widget-size-preset="1x2" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="1x2">
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                    </span>
+                    <span>
+                      Hoch (1×2)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="widget-edit-controls__menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Geburtstage" class="popover-menu__trigger widget-edit-controls__options" popovertarget="widget-tile-menu-birthdays" title="Weitere Aktionen für Geburtstage" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="widget-tile-menu-birthdays" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="birthdays" data-widget-move="up" disabled role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Nach vorn
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="birthdays" data-widget-move="down" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Nach hinten
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+              <button aria-label="Geburtstage ausblenden" class="widget-edit-controls__hide" data-widget-hide="birthdays" type="button">
+                <i aria-hidden="true" data-lucide="eye-off">
+                </i>
+              </button>
+              <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Widget umsortieren (ziehen oder Pfeiltasten hoch/runter)" class="widget-edit-controls__handle" data-widget-drag-handle type="button">
+                <i aria-hidden="true" data-lucide="grip-vertical">
+                </i>
+              </button>
+            </div>
+          </div>
+          <div class="widget widget--birthdays" data-fill-steps="107,120,134" data-span-rows="93" data-span-sizes="1x1:66,2x1:66,1x2:93,2x2:93">
+            <div class="widget__header">
+              <h3 class="widget__title">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-birthdays, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="M4 19.5h16">
+                    </path>
+                    <path d="M5.5 19.5v-6.2a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v6.2">
+                    </path>
+                    <path d="M5.5 15c1.2.8 1.8.8 3 0s1.8-.8 3 0 1.8.8 3 0 1.8-.8 3 0">
+                    </path>
+                    <path d="M12 7.5v3.8">
+                    </path>
+                    <path d="M12 4.5c.8.6.8 1.4 0 2-.8-.6-.8-1.4 0-2z" fill="currentColor" stroke="none">
+                    </path>
+                  </svg>
+                </span>
+                <span class="widget__title-text">
+                  Geburtstage
+                </span>
+                <span aria-hidden="true" class="widget__badge">
+                  14
+                </span>
+              </h3>
+              <span class="sr-only">
+                14 Einträge
+              </span>
+              <a aria-label="Alle: Geburtstage" class="widget__link" data-route="/birthdays" href="/birthdays">
+                Alle
+              </a>
+            </div>
+            <div class="widget__body widget__body--rows">
+              <div class="row-divided widget__rows">
+                <div class="birthday-widget-item list-row" data-route="/birthdays?open=1" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      GA
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      goldkiwi birthday a
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      Heute
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 76
+                  </div>
+                </div>
+                <div class="birthday-widget-item list-row" data-route="/birthdays?open=14" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      G
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      golden.birthday.rené
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      Morgen
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 56
+                  </div>
+                </div>
+                <div class="birthday-widget-item list-row" data-route="/birthdays?open=13" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      G
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      golden.birthday.rené
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      Morgen
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 56
+                  </div>
+                </div>
+                <div class="birthday-widget-item list-row" data-route="/birthdays?open=2" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      GB
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      goldkiwi birthday b
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      20.03. · in 9 Tagen
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 76
+                  </div>
+                </div>
+                <div class="birthday-widget-item list-row" data-route="/birthdays?open=3" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      GC
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      goldkiwi birthday c
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      29.03. · in 18 Tagen
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 76
+                  </div>
+                </div>
+                <div class="birthday-widget-item list-row" data-fill-row data-route="/birthdays?open=4" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      GD
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      goldkiwi birthday d
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      07.04. · in 27 Tagen
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 76
+                  </div>
+                </div>
+                <div class="birthday-widget-item list-row" data-fill-row data-route="/birthdays?open=5" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      GE
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      goldkiwi birthday e
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      16.04. · in 5 Wochen
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 76
+                  </div>
+                </div>
+                <div class="birthday-widget-item list-row" data-fill-row data-route="/birthdays?open=6" role="button" tabindex="0">
+                  <div class="birthday-widget-item__avatar list-row__lead">
+                    <span>
+                      GF
+                    </span>
+                  </div>
+                  <div class="birthday-widget-item__body list-row__main">
+                    <div class="birthday-widget-item__name list-row__name">
+                      goldkiwi birthday f
+                    </div>
+                    <div class="birthday-widget-item__meta list-row__meta">
+                      25.04. · in 6 Wochen
+                    </div>
+                  </div>
+                  <div class="birthday-widget-item__age list-row__end">
+                    wird 76
+                  </div>
+                </div>
+              </div>
+              <p class="widget-list-more" data-fill-more data-more-key="dashboard.birthdaysMore" data-more-rest="9">
+                +9 weitere
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="widget-size--1x2 widget-wrapper widget-wrapper--editing" data-span-rows="46" data-span-sizes="1x1:46,2x1:46,1x2:46,2x2:46" data-widget-id="countdown" style="--tile-rows: 46; --tile-block-size: measured;">
+          <div aria-label="Stichtage" class="widget-edit-controls" data-widget-controls role="group">
+            <span aria-hidden="true" class="widget-edit-controls__caption">
+              Stichtage
+            </span>
+            <div aria-label="Größe für Stichtage" class="has-seg-indicator segmented widget-edit-controls__size" role="group">
+              <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+              </span>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="countdown" data-widget-size-preset="1x1" type="button">
+                Klein
+                <span class="sr-only">
+                  (1×1)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="countdown" data-widget-size-preset="2x1" type="button">
+                Breit
+                <span class="sr-only">
+                  (2×1)
+                </span>
+              </button>
+              <button aria-pressed="true" class="is-active segmented__item" data-seg-active data-widget-id="countdown" data-widget-size-preset="1x2" type="button">
+                Hoch
+                <span class="sr-only">
+                  (1×2)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="countdown" data-widget-size-preset="2x2" type="button">
+                Quadrat
+                <span class="sr-only">
+                  (2×2)
+                </span>
+              </button>
+            </div>
+            <div class="widget-edit-controls__actions">
+              <div class="widget-edit-controls__move">
+                <button aria-label="Nach oben" class="widget-edit-controls__move-btn" data-widget-id="countdown" data-widget-move="up" type="button">
+                  <i aria-hidden="true" data-lucide="chevron-up">
+                  </i>
+                </button>
+                <button aria-label="Nach unten" class="widget-edit-controls__move-btn" data-widget-id="countdown" data-widget-move="down" type="button">
+                  <i aria-hidden="true" data-lucide="chevron-down">
+                  </i>
+                </button>
+              </div>
+              <div class="widget-edit-controls__size-menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Größe für Stichtage" class="popover-menu__trigger widget-edit-controls__size-trigger" data-widget-size-menu="countdown" popovertarget="widget-size-menu-countdown" title="Größe für Stichtage" type="button">
+                  <span aria-hidden="true" class="widget-size-mini" data-size="1x2">
+                    <span class="is-active">
+                    </span>
+                    <span class>
+                    </span>
+                    <span class="is-active">
+                    </span>
+                    <span class>
+                    </span>
+                  </span>
+                </button>
+                <div class="popover-menu" id="widget-size-menu-countdown" popover role="menu">
+                  <button aria-checked="false" class="popover-menu__item widget-size-menu__item" data-widget-id="countdown" data-widget-size-preset="1x1" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="1x1">
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                      <span class>
+                      </span>
+                      <span class>
+                      </span>
+                    </span>
+                    <span>
+                      Klein (1×1)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-checked="true" class="popover-menu__item widget-size-menu__item" data-widget-id="countdown" data-widget-size-preset="1x2" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="1x2">
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                    </span>
+                    <span>
+                      Hoch (1×2)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="widget-edit-controls__menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Stichtage" class="popover-menu__trigger widget-edit-controls__options" popovertarget="widget-tile-menu-countdown" title="Weitere Aktionen für Stichtage" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="widget-tile-menu-countdown" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="countdown" data-widget-move="up" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Nach vorn
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="countdown" data-widget-move="down" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Nach hinten
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+              <button aria-label="Stichtage ausblenden" class="widget-edit-controls__hide" data-widget-hide="countdown" type="button">
+                <i aria-hidden="true" data-lucide="eye-off">
+                </i>
+              </button>
+              <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Widget umsortieren (ziehen oder Pfeiltasten hoch/runter)" class="widget-edit-controls__handle" data-widget-drag-handle type="button">
+                <i aria-hidden="true" data-lucide="grip-vertical">
+                </i>
+              </button>
+            </div>
+          </div>
+          <div class="widget widget--countdown" data-span-rows="46" data-span-sizes="1x1:46,2x1:46,1x2:46,2x2:46">
+            <div class="widget__header">
+              <h3 class="widget__title">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-dashboard, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="M6.5 3.5h11M6.5 20.5h11">
+                    </path>
+                    <path d="M7.6 3.5v3.2c0 1 .4 1.9 1.1 2.6L12 12l-3.3 2.7c-.7.7-1.1 1.6-1.1 2.6v3.2">
+                    </path>
+                    <path d="M16.4 3.5v3.2c0 1-.4 1.9-1.1 2.6L12 12l3.3 2.7c.7.7 1.1 1.6 1.1 2.6v3.2">
+                    </path>
+                    <path d="M9.4 19.1c.4-1.5 1.3-2.5 2.6-2.5s2.2 1 2.6 2.5z" fill="currentColor" stroke="none">
+                    </path>
+                  </svg>
+                </span>
+                <span class="widget__title-text">
+                  Stichtage
+                </span>
+                <span aria-hidden="true" class="widget__badge">
+                  2
+                </span>
+              </h3>
+              <span class="sr-only">
+                2 Einträge
+              </span>
+            </div>
+            <div class="widget__body widget__body--rows">
+              <div class="row-divided widget__rows">
+                <div class="countdown-item list-row" data-route="/documents?open=2" role="button" style="--countdown-accent: var(--module-documents, var(--color-accent));" tabindex="0">
+                  <span aria-hidden="true" class="countdown-item__icon list-row__lead">
+                    <i data-lucide="file-text">
+                    </i>
+                  </span>
+                  <div class="countdown-item__body list-row__main">
+                    <div class="countdown-item__title list-row__name">
+                      document.admin.private mxdocadmin
+                    </div>
+                    <div class="countdown-item__meta list-row__meta">
+                      21.03.
+                    </div>
+                  </div>
+                  <div class="countdown-item__days countdown-item__days--soon list-row__end">
+                    10 Tage
+                  </div>
+                </div>
+                <div class="countdown-item list-row" data-route="/documents?open=4" role="button" style="--countdown-accent: var(--module-documents, var(--color-accent));" tabindex="0">
+                  <span aria-hidden="true" class="countdown-item__icon list-row__lead">
+                    <i data-lucide="file-text">
+                    </i>
+                  </span>
+                  <div class="countdown-item__body list-row__main">
+                    <div class="countdown-item__title list-row__name">
+                      document.member.family mxdocmember
+                    </div>
+                    <div class="countdown-item__meta list-row__meta">
+                      21.03.
+                    </div>
+                  </div>
+                  <div class="countdown-item__days countdown-item__days--soon list-row__end">
+                    10 Tage
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="widget-size--1x2 widget-wrapper widget-wrapper--editing" data-span-rows="108" data-span-sizes="1x1:108,2x1:108,1x2:108,2x2:108" data-widget-id="family" style="--tile-rows: 108; --tile-block-size: measured;">
+          <div aria-label="Familie" class="widget-edit-controls" data-widget-controls role="group">
+            <span aria-hidden="true" class="widget-edit-controls__caption">
+              Familie
+            </span>
+            <div aria-label="Größe für Familie" class="has-seg-indicator segmented widget-edit-controls__size" role="group">
+              <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+              </span>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="family" data-widget-size-preset="1x1" type="button">
+                Klein
+                <span class="sr-only">
+                  (1×1)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="family" data-widget-size-preset="2x1" type="button">
+                Breit
+                <span class="sr-only">
+                  (2×1)
+                </span>
+              </button>
+              <button aria-pressed="true" class="is-active segmented__item" data-seg-active data-widget-id="family" data-widget-size-preset="1x2" type="button">
+                Hoch
+                <span class="sr-only">
+                  (1×2)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="family" data-widget-size-preset="2x2" type="button">
+                Quadrat
+                <span class="sr-only">
+                  (2×2)
+                </span>
+              </button>
+            </div>
+            <div class="widget-edit-controls__actions">
+              <div class="widget-edit-controls__move">
+                <button aria-label="Nach oben" class="widget-edit-controls__move-btn" data-widget-id="family" data-widget-move="up" type="button">
+                  <i aria-hidden="true" data-lucide="chevron-up">
+                  </i>
+                </button>
+                <button aria-label="Nach unten" class="widget-edit-controls__move-btn" data-widget-id="family" data-widget-move="down" type="button">
+                  <i aria-hidden="true" data-lucide="chevron-down">
+                  </i>
+                </button>
+              </div>
+              <div class="widget-edit-controls__size-menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Größe für Familie" class="popover-menu__trigger widget-edit-controls__size-trigger" data-widget-size-menu="family" popovertarget="widget-size-menu-family" title="Größe für Familie" type="button">
+                  <span aria-hidden="true" class="widget-size-mini" data-size="1x2">
+                    <span class="is-active">
+                    </span>
+                    <span class>
+                    </span>
+                    <span class="is-active">
+                    </span>
+                    <span class>
+                    </span>
+                  </span>
+                </button>
+                <div class="popover-menu" id="widget-size-menu-family" popover role="menu">
+                  <button aria-checked="false" class="popover-menu__item widget-size-menu__item" data-widget-id="family" data-widget-size-preset="1x1" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="1x1">
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                      <span class>
+                      </span>
+                      <span class>
+                      </span>
+                    </span>
+                    <span>
+                      Klein (1×1)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-checked="true" class="popover-menu__item widget-size-menu__item" data-widget-id="family" data-widget-size-preset="1x2" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="1x2">
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                    </span>
+                    <span>
+                      Hoch (1×2)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="widget-edit-controls__menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Familie" class="popover-menu__trigger widget-edit-controls__options" popovertarget="widget-tile-menu-family" title="Weitere Aktionen für Familie" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="widget-tile-menu-family" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="family" data-widget-move="up" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Nach vorn
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="family" data-widget-move="down" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Nach hinten
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+              <button aria-label="Familie ausblenden" class="widget-edit-controls__hide" data-widget-hide="family" type="button">
+                <i aria-hidden="true" data-lucide="eye-off">
+                </i>
+              </button>
+              <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Widget umsortieren (ziehen oder Pfeiltasten hoch/runter)" class="widget-edit-controls__handle" data-widget-drag-handle type="button">
+                <i aria-hidden="true" data-lucide="grip-vertical">
+                </i>
+              </button>
+            </div>
+          </div>
+          <div class="widget widget--family" data-span-rows="108" data-span-sizes="1x1:108,2x1:108,1x2:108,2x2:108">
+            <div class="widget__header">
+              <h3 class="widget__title">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-contacts, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <circle cx="9.2" cy="8" r="3.4">
+                    </circle>
+                    <path d="M3 20.5v-1.1a5.2 5.2 0 0 1 5.2-5.2h2a5.2 5.2 0 0 1 5.2 5.2v1.1">
+                    </path>
+                    <path d="M16.4 4.9a3.4 3.4 0 0 1 0 6.2">
+                    </path>
+                    <path d="M17.8 14.4a5.2 5.2 0 0 1 3.2 4.8v1.3">
+                    </path>
+                  </svg>
+                </span>
+                <span class="widget__title-text">
+                  Familie
+                </span>
+              </h3>
+              <a aria-label="Alle: Familie" class="widget__link" data-route="/settings/admin/family" href="/settings/admin/family">
+                Alle
+              </a>
+            </div>
+            <div class="family-widget">
+              <div class="family-widget__list row-divided widget__rows">
+                <div class="family-member list-row" data-avail-set="1">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      A
+                    </span>
+                    <span aria-hidden="true" class="family-member__count">
+                      <i class="family-member__count-icon" data-lucide="check-square">
+                      </i>
+                      1
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    Admin
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      Admin
+                    </span>
+                    <span class="family-member__status list-row__meta">
+                      1 Aufgabe
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row" data-avail-set="4">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                      CA
+                    </span>
+                    <span aria-hidden="true" class="family-member__count">
+                      <i class="family-member__count-icon" data-lucide="check-square">
+                      </i>
+                      1
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    caregiver
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      caregiver
+                    </span>
+                    <span class="family-member__status list-row__meta">
+                      1 Aufgabe
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row" data-avail-set="3">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                      CH
+                    </span>
+                    <span aria-hidden="true" class="family-member__count">
+                      <i class="family-member__count-icon" data-lucide="check-square">
+                      </i>
+                      13
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    child
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      child
+                    </span>
+                    <span class="family-member__status list-row__meta">
+                      13 Aufgaben
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row" data-avail-set="2">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" data-avail="busy" data-avail-expires="2099-01-01T00:00:00Z" data-avail-note="golden availability note" style="background: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                      ME
+                      <span class="sr-only">
+                        Beschäftigt
+                      </span>
+                    </span>
+                    <span aria-hidden="true" class="family-member__count">
+                      <i class="family-member__count-icon" data-lucide="check-square">
+                      </i>
+                      3
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    member
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      member
+                    </span>
+                    <span class="family-member__status list-row__meta">
+                      Beschäftigt: golden availability note · 3 Aufgaben
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row" data-avail-set="5">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                      MM
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    member_none
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      member_none
+                    </span>
+                    <span class="family-member__status family-member__status--free list-row__meta">
+                      Heute frei
+                    </span>
+                  </span>
+                </div>
+                <div class="family-member list-row" data-avail-set="6">
+                  <span class="family-member__face list-row__lead">
+                    <span class="family-widget-avatar" style="background: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                      MB
+                    </span>
+                  </span>
+                  <span aria-hidden="true" class="family-member__short">
+                    member_read
+                  </span>
+                  <span class="family-member__body list-row__main">
+                    <span class="family-member__name list-row__name">
+                      member_read
+                    </span>
+                    <span class="family-member__status family-member__status--free list-row__meta">
+                      Heute frei
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <p class="family-widget__footer">
+                Aufgaben heute: 18 offen, 8 erledigt
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="widget-size--1x2 widget-wrapper widget-wrapper--editing" data-span-rows="153" data-span-sizes="1x1:102,2x1:51,1x2:153,2x2:77" data-widget-id="notes" style="--tile-rows: 153; --tile-block-size: measured;">
+          <div aria-label="Notizen" class="widget-edit-controls" data-widget-controls role="group">
+            <span aria-hidden="true" class="widget-edit-controls__caption">
+              Notizen
+            </span>
+            <div aria-label="Größe für Notizen" class="has-seg-indicator segmented widget-edit-controls__size" role="group">
+              <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+              </span>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="notes" data-widget-size-preset="1x1" type="button">
+                Klein
+                <span class="sr-only">
+                  (1×1)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="notes" data-widget-size-preset="2x1" type="button">
+                Breit
+                <span class="sr-only">
+                  (2×1)
+                </span>
+              </button>
+              <button aria-pressed="true" class="is-active segmented__item" data-seg-active data-widget-id="notes" data-widget-size-preset="1x2" type="button">
+                Hoch
+                <span class="sr-only">
+                  (1×2)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="notes" data-widget-size-preset="2x2" type="button">
+                Quadrat
+                <span class="sr-only">
+                  (2×2)
+                </span>
+              </button>
+            </div>
+            <div class="widget-edit-controls__actions">
+              <div class="widget-edit-controls__move">
+                <button aria-label="Nach oben" class="widget-edit-controls__move-btn" data-widget-id="notes" data-widget-move="up" type="button">
+                  <i aria-hidden="true" data-lucide="chevron-up">
+                  </i>
+                </button>
+                <button aria-label="Nach unten" class="widget-edit-controls__move-btn" data-widget-id="notes" data-widget-move="down" type="button">
+                  <i aria-hidden="true" data-lucide="chevron-down">
+                  </i>
+                </button>
+              </div>
+              <div class="widget-edit-controls__size-menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Größe für Notizen" class="popover-menu__trigger widget-edit-controls__size-trigger" data-widget-size-menu="notes" popovertarget="widget-size-menu-notes" title="Größe für Notizen" type="button">
+                  <span aria-hidden="true" class="widget-size-mini" data-size="1x2">
+                    <span class="is-active">
+                    </span>
+                    <span class>
+                    </span>
+                    <span class="is-active">
+                    </span>
+                    <span class>
+                    </span>
+                  </span>
+                </button>
+                <div class="popover-menu" id="widget-size-menu-notes" popover role="menu">
+                  <button aria-checked="false" class="popover-menu__item widget-size-menu__item" data-widget-id="notes" data-widget-size-preset="1x1" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="1x1">
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                      <span class>
+                      </span>
+                      <span class>
+                      </span>
+                    </span>
+                    <span>
+                      Klein (1×1)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-checked="true" class="popover-menu__item widget-size-menu__item" data-widget-id="notes" data-widget-size-preset="1x2" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="1x2">
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                    </span>
+                    <span>
+                      Hoch (1×2)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <button aria-label="Optionen für Notizen" class="widget-edit-controls__options widget-edit-controls__options--direct" data-widget-options="notes" type="button">
+                <i aria-hidden="true" data-lucide="sliders-horizontal">
+                </i>
+              </button>
+              <div class="widget-edit-controls__menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Notizen" class="popover-menu__trigger widget-edit-controls__options" popovertarget="widget-tile-menu-notes" title="Weitere Aktionen für Notizen" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="widget-tile-menu-notes" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="notes" data-widget-move="up" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Nach vorn
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="notes" data-widget-move="down" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Nach hinten
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <button class="popover-menu__item" data-action="widget-options" data-widget-options="notes" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+                      </i>
+                      <span>
+                        Optionen für Notizen
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+              <button aria-label="Notizen ausblenden" class="widget-edit-controls__hide" data-widget-hide="notes" type="button">
+                <i aria-hidden="true" data-lucide="eye-off">
+                </i>
+              </button>
+              <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Widget umsortieren (ziehen oder Pfeiltasten hoch/runter)" class="widget-edit-controls__handle" data-widget-drag-handle type="button">
+                <i aria-hidden="true" data-lucide="grip-vertical">
+                </i>
+              </button>
+            </div>
+          </div>
+          <div class="widget widget--notes" data-span-rows="153" data-span-sizes="1x1:102,2x1:51,1x2:153,2x2:77">
+            <div class="widget__header">
+              <h3 class="widget__title">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-notes, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="M5.5 4.5h9.5L18.5 8v11a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V6a1.5 1.5 0 0 1 1.5-1.5z">
+                    </path>
+                    <path d="M15 4.5V7a1.5 1.5 0 0 0 1.5 1.5H19">
+                    </path>
+                    <path d="M8 13h7M8 16.5h5">
+                    </path>
+                  </svg>
+                </span>
+                <span class="widget__title-text">
+                  Notizen
+                </span>
+                <span aria-hidden="true" class="widget__badge">
+                  14
+                </span>
+              </h3>
+              <span class="sr-only">
+                14 Einträge
+              </span>
+              <a aria-label="Alle: Notizen" class="widget__link" data-route="/notes" href="/notes">
+                Alle
+              </a>
+            </div>
+            <div class="notes-grid-widget">
+              <div class="note-item" data-route="/notes?open=14" style="--note-color: #FFEB3B;">
+                <div class="note-item__body" role="link" tabindex="0">
+                  <div class="note-item__title">
+                    goldkiwi note g
+                  </div>
+                  <div class="note-item__content">
+                    <p class="note-md-p">
+                      golden note g
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="note-item" data-route="/notes?open=13" style="--note-color: #FFEB3B;">
+                <div class="note-item__body" role="link" tabindex="0">
+                  <div class="note-item__title">
+                    goldkiwi note f
+                  </div>
+                  <div class="note-item__content">
+                    <p class="note-md-p">
+                      golden note f
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="note-item" data-route="/notes?open=12" style="--note-color: #FFEB3B;">
+                <div class="note-item__body" role="link" tabindex="0">
+                  <div class="note-item__title">
+                    goldkiwi note e
+                  </div>
+                  <div class="note-item__content">
+                    <p class="note-md-p">
+                      golden note e
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="note-item" data-route="/notes?open=11" style="--note-color: #FFEB3B;">
+                <div class="note-item__body" role="link" tabindex="0">
+                  <div class="note-item__title">
+                    goldkiwi note d
+                  </div>
+                  <div class="note-item__content">
+                    <p class="note-md-p">
+                      golden note d
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="note-item" data-route="/notes?open=10" style="--note-color: #FFEB3B;">
+                <div class="note-item__body" role="link" tabindex="0">
+                  <div class="note-item__title">
+                    goldkiwi note c
+                  </div>
+                  <div class="note-item__content">
+                    <p class="note-md-p">
+                      golden note c
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="widget-list-more">
+              +9 weitere
+            </p>
+          </div>
+        </div>
+        <div class="widget-size--2x1 widget-wrapper widget-wrapper--editing" data-span-rows="30" data-span-sizes="1x1:30,2x1:30,1x2:30,2x2:30" data-widget-id="metrics" style="--tile-rows: 30; --tile-block-size: measured;">
+          <div aria-label="Kennzahlen" class="widget-edit-controls" data-widget-controls role="group">
+            <span aria-hidden="true" class="widget-edit-controls__caption">
+              Kennzahlen
+            </span>
+            <div aria-label="Größe für Kennzahlen" class="has-seg-indicator segmented widget-edit-controls__size" role="group">
+              <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+              </span>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="metrics" data-widget-size-preset="1x1" type="button">
+                Klein
+                <span class="sr-only">
+                  (1×1)
+                </span>
+              </button>
+              <button aria-pressed="true" class="is-active segmented__item" data-seg-active data-widget-id="metrics" data-widget-size-preset="2x1" type="button">
+                Breit
+                <span class="sr-only">
+                  (2×1)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="metrics" data-widget-size-preset="1x2" type="button">
+                Hoch
+                <span class="sr-only">
+                  (1×2)
+                </span>
+              </button>
+              <button aria-pressed="false" class="segmented__item" data-widget-id="metrics" data-widget-size-preset="2x2" type="button">
+                Quadrat
+                <span class="sr-only">
+                  (2×2)
+                </span>
+              </button>
+            </div>
+            <div class="widget-edit-controls__actions">
+              <div class="widget-edit-controls__move">
+                <button aria-label="Nach oben" class="widget-edit-controls__move-btn" data-widget-id="metrics" data-widget-move="up" type="button">
+                  <i aria-hidden="true" data-lucide="chevron-up">
+                  </i>
+                </button>
+                <button aria-label="Nach unten" class="widget-edit-controls__move-btn" data-widget-id="metrics" data-widget-move="down" disabled type="button">
+                  <i aria-hidden="true" data-lucide="chevron-down">
+                  </i>
+                </button>
+              </div>
+              <div class="widget-edit-controls__size-menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Größe für Kennzahlen" class="popover-menu__trigger widget-edit-controls__size-trigger" data-widget-size-menu="metrics" popovertarget="widget-size-menu-metrics" title="Größe für Kennzahlen" type="button">
+                  <span aria-hidden="true" class="widget-size-mini" data-size="2x1">
+                    <span class="is-active">
+                    </span>
+                    <span class="is-active">
+                    </span>
+                    <span class>
+                    </span>
+                    <span class>
+                    </span>
+                  </span>
+                </button>
+                <div class="popover-menu" id="widget-size-menu-metrics" popover role="menu">
+                  <button aria-checked="true" class="popover-menu__item widget-size-menu__item" data-widget-id="metrics" data-widget-size-preset="2x1" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="2x1">
+                      <span class="is-active">
+                      </span>
+                      <span class="is-active">
+                      </span>
+                      <span class>
+                      </span>
+                      <span class>
+                      </span>
+                    </span>
+                    <span>
+                      Breit (2×1)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-checked="false" class="popover-menu__item widget-size-menu__item" data-widget-id="metrics" data-widget-size-preset="2x2" role="menuitemradio" type="button">
+                    <span aria-hidden="true" class="widget-size-mini" data-size="2x2">
+                      <span class="is-active">
+                      </span>
+                      <span class="is-active">
+                      </span>
+                      <span class="is-active">
+                      </span>
+                      <span class="is-active">
+                      </span>
+                    </span>
+                    <span>
+                      Quadrat (2×2)
+                    </span>
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="widget-edit-controls__menu">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Kennzahlen" class="popover-menu__trigger widget-edit-controls__options" popovertarget="widget-tile-menu-metrics" title="Weitere Aktionen für Kennzahlen" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="widget-tile-menu-metrics" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="metrics" data-widget-move="up" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Nach vorn
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="widget-move" data-widget-id="metrics" data-widget-move="down" disabled role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Nach hinten
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+              <button aria-label="Kennzahlen ausblenden" class="widget-edit-controls__hide" data-widget-hide="metrics" type="button">
+                <i aria-hidden="true" data-lucide="eye-off">
+                </i>
+              </button>
+              <button aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Widget umsortieren (ziehen oder Pfeiltasten hoch/runter)" class="widget-edit-controls__handle" data-widget-drag-handle type="button">
+                <i aria-hidden="true" data-lucide="grip-vertical">
+                </i>
+              </button>
+            </div>
+          </div>
+          <h3 class="sr-only">
+            Kennzahlen
+          </h3>
+          <div class="metric-tiles" data-span-rows="30" data-span-sizes="1x1:30,2x1:30,1x2:30,2x2:30" style="--metric-cols: 2;">
+            <a class="metric-card metric-card--balance-positive metric-card--tile" data-route="/budget?tab=split-expenses&amp;group=2" href="/budget?tab=split-expenses&amp;group=2">
+              <span class="metric-card__tile-head">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-split-expenses, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="M4 3.5v17l2.5-2 2.5 2 2.5-2 2.5 2 2.5-2 2.5 2V3.5z">
+                    </path>
+                    <path d="M8 9h8M8 13h8M8 17h4">
+                    </path>
+                  </svg>
+                </span>
+                <span class="metric-card__label">
+                  Gemeinsame Ausgaben
+                </span>
+              </span>
+              <span class="metric-card__value">
+                20,00 €
+              </span>
+              <span class="metric-card__note">
+                member schuldet dir · +2
+              </span>
+            </a>
+            <a class="metric-card metric-card--tile" data-route="/housekeeping" href="/housekeeping">
+              <span class="metric-card__tile-head">
+                <span aria-hidden="true" class="module-seal module-seal--sm" style="--seal-accent: var(--module-housekeeping, var(--color-accent));">
+                  <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+                    <path d="m4.5 19.5 7-7">
+                    </path>
+                    <path d="m14 6 4 4-3.5 3.5L10.5 9.5z">
+                    </path>
+                    <path d="M14 6 17 3l4 4-3 3">
+                    </path>
+                    <path d="M5 17.5c-.5 1-.5 1.8 0 2.5 1 .6 1.9.5 2.5 0">
+                    </path>
+                  </svg>
+                </span>
+                <span class="metric-card__label">
+                  Haushaltshilfe
+                </span>
+              </span>
+              <span class="metric-card__value">
+                1 im Monat
+              </span>
+              <span class="metric-card__note">
+                Im Haus seit 09:30
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <section aria-label="Widgets anpassen" class="dashboard-customize-footnote">
+        <p class="dashboard-customize-scope__lead">
+          Was du hier änderst, gilt nur für dich.
+        </p>
+        <details class="dashboard-customize-scope__more">
+          <summary class="dashboard-customize-scope__summary">
+            Mehr dazu
+            <i aria-hidden="true" class="dashboard-customize-scope__icon" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <p class="dashboard-customize-scope__state">
+            Deine Übersicht folgt der Vorgabe des Haushalts.
+          </p>
+        </details>
+        <div class="dashboard-customize-footnote__actions">
+          <button class="btn btn--ghost dashboard-customize-scope-action" data-customize-publish>
+            <i aria-hidden="true" class="icon-sm" data-lucide="users">
+            </i>
+            Als Vorgabe für alle
+          </button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--sm">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Optionen für Notizen
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <form class="widget-options" id="widget-options-form">
+        <fieldset class="form-group widget-options__group">
+          <legend class="form-label">
+            Kategorien
+          </legend>
+          <p class="widget-options__hint">
+            Bei mehreren Kategorien werden nur Notizen angezeigt, die zu allen gehören. Ohne Auswahl erscheinen alle Notizen.
+          </p>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="1">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.01
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="2">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.02
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="3">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.03
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="4">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.04
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="5">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.05
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="6">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.06
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="7">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.07
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="8">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.08
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="9">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.09
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="10">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.10
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="11">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.11
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="12">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.12
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="13">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.13
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="14">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.14
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="15">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.15
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="16">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.16
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="17">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.17
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="18">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.18
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="19">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.19
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="20">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.20
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="21">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.21
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="22">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.22
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="23">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.23
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="24">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.24
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="25">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.25
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="26">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.26
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="27">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.27
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="28">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.28
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="29">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.29
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="30">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.30
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="31">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.31
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="32">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.32
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="33">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.33
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="34">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.34
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="35">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.35
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="36">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.36
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="37">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.37
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="38">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.38
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="39">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.39
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="40">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.40
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="41">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.41
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="42">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.42
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="43">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.43
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="44">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.44
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="45">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.45
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="46">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.46
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="47">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.47
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="48">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.48
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="49">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.49
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="50">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.50
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+          <label class="widget-options__choice">
+            <input name="note-category" type="checkbox" value="51">
+            <span>
+              <i aria-hidden="true" data-lucide="home">
+              </i>
+              golden.category.51
+              <span class="sr-only">
+                (Haushalt)
+              </span>
+            </span>
+          </label>
+        </fieldset>
+      </form>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button class="btn btn--secondary" data-action="cancel" form="widget-options-form" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="widget-options-form" type="submit">
+        Speichern
+      </button>
+    </div>
+  </div>
+</dialog>

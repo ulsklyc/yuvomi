@@ -443,7 +443,7 @@ test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit
     'die alte Seite bleibt als ganzer Baum haengen');
   const vt = readFileSync(new URL('../public/utils/view-transition.js', import.meta.url), 'utf8');
   assert.match(vt, /oldToolbar\.style\.viewTransitionName = '';\s*oldToolbar = null;/, 'der Tausch-Rueckruf haelt den alten Kopf (und mit ihm den alten Baum)');
-  for (const [file, destroy] of [['pages/tasks.js', /signal\?\.addEventListener\('abort', \(\) => \{ destroyTaskSortables\(\); destroyKanbanSortables\(\); \}/],
+  for (const [file, destroy] of [['pages/tasks/index.ts', /signal\?\.addEventListener\('abort', \(\) => \{ destroyTaskSortables\(\); destroyKanbanSortables\(\); \}/],
     ['pages/shopping.js', /routeSignal\?\.addEventListener\('abort', destroyItemSortables/]]) {
     assert.match(readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8'), destroy, `${file}: die Zieh-Instanzen ueberleben das Verlassen der Seite`);
   }
@@ -736,7 +736,7 @@ test('jedes woertliche navigate()-Ziel in public/ ist eine Route', async () => {
       if (name === 'vendor' || name === 'locales') continue;
       const url = new URL(name, dir);
       if (statSync(url).isDirectory()) walk(new URL(`${name}/`, dir));
-      else if (name.endsWith('.js') && !name.endsWith('.min.js')) files.push(url);
+      else if (/\.(js|ts)$/.test(name) && !name.endsWith('.min.js')) files.push(url);
     }
   }(root));
 

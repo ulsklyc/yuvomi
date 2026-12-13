@@ -1,13 +1,13 @@
 /**
  * Modul: Geteilte Ausgaben - Wertelisten und Grenzen der Eingabefelder (#2810)
  * Zweck: EINE Quelle fuer zwei Leser, die nie auseinanderlaufen duerfen:
- *          - server/routes/split-expenses.js, dessen `GET /meta` sie ausliefert
+ *          - server/routes/split-expenses/, dessen `GET /meta` sie ausliefert
  *            (seit #2810 Schritt b prueft der Handler keine dieser Listen mehr
  *            selbst, ausser SPLIT_METHODS fuer die gespeicherte Methode einer
  *            Serie);
  *          - das OpenAPI-Dokument (server/openapi/paths/splitexpenses.js), dessen
  *            Schemata validateRequest() vor dem Handler prueft.
- *        Die Waehrungen stehen in public/utils/currency-codes.js (eine Liste
+ *        Die Waehrungen stehen in public/shared/currency-codes.js (eine Liste
  *        fuer Server und Browser, #841). Diese Datei importiert nichts:
  *        server/openapi.js muss ohne node_modules ladbar bleiben
  *        (Paketvertrag), und die Routen-Datei zieht express und die Datenbank

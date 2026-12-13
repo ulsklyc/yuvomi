@@ -25,7 +25,7 @@ process.env.SESSION_SECRET = 'document-expiry-test-secret';
 process.env.TZ = 'UTC';
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: documentsRouter } = await import('../server/routes/documents.js');
+const { default: documentsRouter } = await import('../server/routes/documents/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { default: remindersRouter } = await import('../server/routes/reminders.js');

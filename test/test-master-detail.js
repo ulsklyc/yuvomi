@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 // ── Kleinstes DOM ─────────────────────────────────────────────────────────
 
@@ -1165,9 +1166,10 @@ test('setSelectionBulk: in der Spalte zeigt das Detail die Auswahl, die Pille bl
 
 test('Aufgaben und Kontakte setzen ihre Auswahl ueber den Baustein, nicht an ihm vorbei', () => {
   for (const file of ['tasks.js', 'contacts.js']) {
-    const src = readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    const text = file === 'tasks.js' ? pageSource('tasks') : readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8');
+    const src = text.replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(src, /\b(setBulkPill|clearBulkPill)\(/, `${file} setzt die Pille selbst - am Desktop schwebte sie dann ueber dem Detail`);
-    assert.match(src, /setSelectionBulk\((taskMd|md), \{ label:/, `${file} reicht die Sammelaktionen an den Baustein`);
+    assert.match(src, /setSelectionBulk\(((?:taskState\.)?taskMd|md), \{ label:/, `${file} reicht die Sammelaktionen an den Baustein`);
   }
   const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   const hide = [...eachRule(css)].find((r) => /^\.split-view__detail\.is-selecting > :not\(\.split-view__selection\)/.test(r.selector.trim()));
@@ -1385,7 +1387,7 @@ test('R22-F: unter splitMedia fragt der Baustein die Box nicht ab', () => {
     globalThis.getComputedStyle = savedGcs;
     globalThis.window.matchMedia = savedMm;
   }
-  const cal = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const cal = pageSource('calendar');
   const agenda = cal.slice(cal.indexOf('function mountAgendaDetail('), cal.indexOf('function mountAgendaDetail(') + 1200);
   assert.match(agenda, /splitMedia: '\(min-width: 65rem\)'/, 'die Agenda nennt die Schwelle von module-surface (layout.css)');
 });
@@ -1404,4 +1406,22 @@ test('R23: ohne etwas zu waehlen steht keine Aufforderung in der Spalte', async 
   // sie steht in der Detailspalte, nicht in der Liste.
   const md = readFileSync(new URL('../public/utils/master-detail.js', import.meta.url), 'utf8');
   assert.match(md, /<div class="split-view__empty" data-md-empty>/);
+});
+
+// #2874: Liste -> Kanban liess in Firefox die Detailspalte stehen. Die
+// Aufgabenseite bleibt Container (`tasks-page`) und verliert beim Wechsel nur
+// den Namen `module-surface`; Firefox (161) wertet die Abfrage dann nicht neu
+// aus, das Raster und die Spalte blieben stehen (gemessen: 551px, `grid`).
+// Eine Selektor-Regel ausserhalb der Abfrage sieht den Klassenwechsel in jedem
+// Browser und setzt beides zurueck.
+test('#2874: ausserhalb von Liste + Detail setzt eine Regel ohne Container-Abfrage Spalte und Raster zurueck', () => {
+  const layout = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
+  const base = (/** @type {string} */ part) => [...eachRule(layout)]
+    .filter((r) => !r.at.length && r.selector.split(',').some((s) => s.trim().replace(/\s+/g, ' ').endsWith(`:not(.app-page--list-detail) ${part}`)))
+    .map((r) => r.body).join(';');
+  assert.match(base('.split-view__detail'), /display:\s*none/, 'die Detailspalte geht');
+  const view = base('.split-view');
+  assert.match(view, /display:\s*flex/, 'die Huelle ist wieder die Flex-Spalte');
+  assert.match(view, /max-inline-size:\s*none/, 'ohne den Deckel der Spaltenform: das Brett nimmt die volle Breite');
+  assert.match(view, /margin-inline:\s*0/, 'und ohne die Zentrierung');
 });

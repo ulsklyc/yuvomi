@@ -3,6 +3,8 @@
  * Purpose: Documents page layout, cards, list rows and upload modal controls.
  */
 
+@layer pages {
+
 .documents-page {
   --module-accent: var(--module-documents);
   /* Full-bleed-Root (Issue #577): Content-Spalte über --page-inline-pad auf den
@@ -35,7 +37,7 @@
 
 /* EIN WEG ZUR ANSICHT JE BREITE (R16, Kopfregel mobil 1a). Unter 768px stehen
  * die Werkzeuge in der Titelzeile, und die traegt kein Segment: die Ansicht
- * steht dort als Einfachauswahl im Kopf-Menue (documentsToolsMenuHtml), der
+ * steht dort als Einfachauswahl im Kopf-Menue (documentsToolsMenuMarkup), der
  * Umschalter ist ausgeblendet. Ab 768px umgekehrt. */
 @media (max-width: 767px) {
   .documents-view-toggle {
@@ -49,7 +51,7 @@
   }
 }
 
-/* Kopf-Menue fuer Sortierung und Auswahl (documentsToolsMenuHtml). Die
+/* Kopf-Menue fuer Sortierung und Auswahl (documentsToolsMenuMarkup). Die
  * Groesse des Icon-Knopfs gehoert der Shell (.btn--icon); hier steht nur,
  * dass er in der Aktionszeile nicht schrumpft. */
 .documents-tools-btn {
@@ -1499,13 +1501,8 @@
 }
 
 @media (max-width: 767px) {
-  /* Titel + Ansicht-Umschaltung teilen sich Zeile 1 (Aktionen rechtsbündig via
-   * page-toolbar__actions), die Suche rutscht über page-toolbar--wrap auf Zeile 2.
-   * Folgt dem page-toolbar-Muster: Titel links, Aktion rechts. */
-  .documents-toolbar .page-toolbar__title {
-    flex: 1;
-    min-width: 0;
-  }
+  /* Titel und Werkzeuge teilen sich Zeile 1: das traegt `--title-tools`
+   * (layout.css, "WERKZEUGE IN DER TITELZEILE", Basis 0, min-width 0). */
 
   /* Chip-Höhe kommt aus .filter-chip--sm (an `hover: none` gekoppelt, nicht an
    * der Breite) — deckt damit auch Tablets zwischen 768 und 1023px ab. */
@@ -1821,7 +1818,7 @@
  * beiden Seiten und deckte am Telefon den Hinweis ab (gemessen 375x812).
  * `center` davor ist der Rueckfall fuer Browser ohne `safe`. */
 /* Die Leseansicht fuer alle, die das Dokument nicht bearbeiten duerfen
- * (#1265, viewerDetailsHtml): was sonst nur der Bearbeiten-Dialog zeigt, als
+ * (#1265, viewerDetailsMarkup): was sonst nur der Bearbeiten-Dialog zeigt, als
  * Zeilen der geteilten Lesegrammatik (.detail-row, detail-view.css). Hier nur
  * der Abstand und die Trennlinie zur Vorschau darunter. */
 .document-viewer__details {
@@ -2651,3 +2648,107 @@
     transition: none;
   }
 }
+
+/* Paperless views use their source's ordering and pagination. Local upload,
+ * category and archive controls apply only to Yuvomi's own document list. */
+.documents--paperless-view .documents-local-only {
+  display: none;
+}
+
+.paperless-folder {
+  padding-block: var(--space-3);
+}
+
+.paperless-folder__head,
+.paperless-folder__pagination,
+.paperless-folder__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.paperless-folder__head {
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.paperless-folder__title {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.paperless-folder__documents {
+  margin-block: var(--space-3);
+}
+
+.paperless-folder__document {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.paperless-folder__details {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+
+.paperless-folder__metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+}
+
+.paperless-folder__field { min-width: 0; max-width: 100%; }
+.paperless-folder__field dt { color: var(--color-text-secondary); }
+.paperless-folder__field dd { margin: 0; }
+
+@media (max-width: 639px) {
+  .paperless-folder__document .paperless-folder__actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+  .paperless-folder__metadata { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.paperless-folder__actions {
+  margin-inline-start: auto;
+}
+
+.paperless-folder__pagination {
+  justify-content: space-between;
+}
+
+.paperless-tags__choices { min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.paperless-tags__choices [data-pl-tag-list] { display: grid; gap: var(--space-2); max-height: 40vh; overflow-y: auto; }
+.paperless-tags__choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-base);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
+.paperless-tags__choice input { flex-shrink: 0; }
+
+.paperless-tags__filter-list {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 35vh;
+  overflow-y: auto;
+  margin-bottom: var(--space-3);
+}
+} /* @layer pages */

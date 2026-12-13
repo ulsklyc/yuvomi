@@ -4,7 +4,7 @@
  * Modules provide content; core owns page geometry. Use these exports to build
  * Page → PageHeader + PageBody → Section markup without local width/padding hacks.
  *
- * Reference demo: public/pages/birthdays.js (mode reading, narrow header).
+ * Reference demo: public/pages/birthdays/shell.ts (mode reading, narrow header).
  *
  * JEDER ATTRIBUT-WERT GEHT DURCH esc(), AUCH id UND className. Diese Helfer
  * sind die zugesagte Oberflaeche fuer Erweiterungen (MODULES.md), und eine id
@@ -25,7 +25,7 @@
  * bewusst roh: sie sind Markup, das der Aufrufer schon escaped hat.
  */
 
-import { esc } from './html-escape.js';
+import { esc } from '../shared/html-escape.js';
 
 const ATTR_NAME = /^[A-Za-z][A-Za-z0-9:_.-]*$/;
 
@@ -108,6 +108,8 @@ ${header}${body}${trailing}
  * @param {boolean} [opts.inGroup=false]
  * @param {boolean} [opts.capped=false]
  * @param {boolean} [opts.stacked=false]
+ * @param {boolean} [opts.titleTools=false] - the tools stand at the end of the title row (mobile)
+ * @param {boolean} [opts.foldSearch=false]
  * @returns {string}
  */
 export function renderPageHeader({

@@ -1,7 +1,7 @@
 import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { OPTIONAL_DATE_PATTERN } from '../../utils/datetime-pattern.js';
-import { PANTRY_UNITS } from '../../../public/utils/pantry-units.js';
+import { PANTRY_UNITS } from '../../../public/shared/pantry-units.js';
 import { MAX_ORDER_ROWS, MAX_SHOPPING_ITEMS } from '../array-limits.js';
 
 /**
@@ -52,7 +52,7 @@ const LOCATION_ID = {
 
 /**
  * The fields of a pantry item (#2810). `unit` is the one list of
- * public/utils/pantry-units.js; with `keepUnit`, `null` keeps the stored unit
+ * public/shared/pantry-units.js; with `keepUnit`, `null` keeps the stored unit
  * (PUT and PATCH read it so). The category is a row of the shopping
  * categories and stays the route's check.
  * @param {{ keepUnit: boolean, partial: boolean }} options

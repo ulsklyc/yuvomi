@@ -1,7 +1,7 @@
 /**
  * Test: the answers of the task routes stay byte-equal
  *       (#2810, phase 2 section E, group 11a, step b)
- * Purpose: server/routes/tasks.js (32 operations) dropped the hand checks the
+ * Purpose: server/routes/tasks/ (32 operations) dropped the hand checks the
  *          schema of their operation already covers on every input
  *          (`validateRequest()` runs before every handler since #2897) and
  *          the try/catch blocks that answered an unexpected error with a 500
@@ -908,7 +908,7 @@ test('PUT /{id}/documents keeps its 409 and its 403 out of the central handler, 
  * @param {string} routePath the Express pattern of the router
  */
 async function bareHandler(method, routePath) {
-  const { default: router } = await import('../server/routes/tasks.js');
+  const { default: router } = await import('../server/routes/tasks/index.ts');
   for (const layer of router.stack) {
     if (layer.route?.path === routePath && layer.route.methods[method]) return layer.route.stack.at(-1).handle;
   }

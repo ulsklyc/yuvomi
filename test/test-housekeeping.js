@@ -15,7 +15,7 @@ import { roundMinutesTo15, computeHourlyAmount } from '../server/services/housek
 // auth.js (via Route-Import) erwartet SESSION_SECRET; vor dem dynamischen
 // Import setzen, da statische Imports gehoistet würden.
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 
 // In-Memory-DB mit allen Migrationen aufbauen
 function buildTestDb() {

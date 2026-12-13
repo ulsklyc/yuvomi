@@ -43,7 +43,7 @@ test('weekly chart distinguishes absent records and captured goals', async () =>
     const data = await page.evaluate(async () => {
       const { api } = await import('/api.js');
       const stats = (await api.get('/health/fasting/stats')).data;
-      const { zonedFields, wallTimeInstant } = await import('/utils/timezone.js');
+      const { zonedFields, wallTimeInstant } = await import('/shared/timezone.js');
       const now = zonedFields(new Date(), stats.display_tzid);
       const previous = new Date(Date.UTC(now.year, now.month - 1, now.day) - 86400000);
       const date = `${previous.getUTCFullYear()}-${String(previous.getUTCMonth() + 1).padStart(2, '0')}-${String(previous.getUTCDate()).padStart(2, '0')}`;
@@ -86,7 +86,7 @@ test('weekly dates and values remain visible for every bucket', async () => {
     const seededDate = await page.evaluate(async () => {
       const { api } = await import('/api.js');
       const stats = (await api.get('/health/fasting/stats')).data;
-      const { zonedFields, wallTimeInstant } = await import('/utils/timezone.js');
+      const { zonedFields, wallTimeInstant } = await import('/shared/timezone.js');
       const now = zonedFields(new Date(), stats.display_tzid);
       const previous = new Date(Date.UTC(now.year, now.month - 1, now.day) - 86400000);
       const date = `${previous.getUTCFullYear()}-${String(previous.getUTCMonth() + 1).padStart(2, '0')}-${String(previous.getUTCDate()).padStart(2, '0')}`;

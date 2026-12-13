@@ -24,9 +24,9 @@ import { esc } from '/utils/html.js';
  * Nachbarreiter; die Karte bleibt unter 640px ausgeblendet.
  *
  * @param {object} o
- * @param {string} o.id        id des Aufklappers
+ * @param {string} [o.id]        id des Aufklappers
  * @param {string} [o.controls]  id des Bereichs, den er auf- und zuklappt; ohne ihn steht die Zeile statisch
- * @param {boolean} o.expanded
+ * @param {boolean} [o.expanded]
  * @param {string} o.label     Leitwert-Beschriftung (Klartext, wird escaped)
  * @param {string} o.value     Leitwert, schon formatiert (Klartext, wird escaped)
  * @param {'neutral'|'positive'|'negative'|'forecast'} [o.tone]

@@ -2,7 +2,7 @@
  * Modul: Strukturierte Kontakt-Namen (#535)
  * Zweck: Der Anzeigename eines Kontakts wird aus den vCard-N-Komponenten
  *        abgeleitet, nicht aus der quellenabhängigen FN-Formatierung. Getestet
- *        werden der geteilte Helper (public/utils/contact-name.js) und die
+ *        werden der geteilte Helper (public/shared/contact-name.js) und die
  *        HTTP-Schicht: POST/PUT leiten `name` aus Vor-/Nachname ab, GET / sortiert
  *        nach Nachname, der vCard-Export gibt echte N-Komponenten aus.
  * Ausführen: node test/test-contact-names.js
@@ -15,7 +15,7 @@ import { createContactsMealsApp } from './contacts-meals-app.js';
 
 import {
   composeDisplayName, normalizeNameParts, splitDisplayName, contactSortKey,
-} from '../public/utils/contact-name.js';
+} from '../public/shared/contact-name.js';
 
 let passed = 0, failed = 0;
 async function asyncTest(name, fn) {

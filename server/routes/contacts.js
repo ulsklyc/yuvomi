@@ -9,8 +9,8 @@ import * as db from '../db.js';
 import { withTx } from '../db/tx.ts';
 import { str, oneOf, date, collectErrors, MAX_TITLE, MAX_TEXT, MAX_SHORT } from '../api/formats.ts';
 import { uniqueKey } from '../utils/category-slug.js';
-import { composeDisplayName, normalizeNameParts } from '../../public/utils/contact-name.js';
-import { CONTACT_PHONE_MAX_LENGTH } from '../../public/utils/contact-limits.js';
+import { composeDisplayName, normalizeNameParts } from '../../public/shared/contact-name.js';
+import { CONTACT_PHONE_MAX_LENGTH } from '../../public/shared/contact-limits.js';
 import { toE164, defaultCountryFromConfig } from '../utils/phone.js';
 import { birthDateInput, placeholderBirthDate, validateYearUnknown, birthdayLinkSuggestion, contactBirthdayMatch } from '../services/birthdays.js';
 import { mayReadModule } from '../authorize/index.ts';
@@ -20,6 +20,7 @@ import {
 } from '../services/contact-identity.js';
 import { CONTACT_CATEGORY_COLORS } from '../services/contacts-fields.js';
 import { validateRequest } from '../api/validate-request.ts';
+import { sqlInList } from '../utils/sql-in-list.ts';
 
 // Ein unerwarteter Fehler geht an den zentralen Fehlerhandler
 // (server/middleware/error-handler.js, 500 `Internal server error.`); die
@@ -538,126 +539,172 @@ router.get('/', validateRequest(), (req, res) => {
 });
 
 /**
+ * Die geprueften Werte eines neuen Kontakts (prepareContact -> insertContact).
+ * @typedef {{ name: any, category: any, phone: any, email: any, address: any, notes: any,
+ *   birthday: any, birthdayYearUnknown: number, parts: any, phones: any[], emails: any[], addresses: any[] }} ContactValues
+ */
+
+/**
+ * Prueft einen Anlage-Body (POST / und je Eintrag POST /import, #2906).
+ * Liefert entweder `refusal` (die Absage, wie POST / sie schickt: Text und
+ * ggf. `reason`/`params`) oder die geprueften Werte fuer insertContact().
+ * @param {any} body
+ * @returns {{ refusal: { error: string, reason?: string, params?: object } } | { values: ContactValues }}
+ */
+function prepareContact(body) {
+  // Strukturierte Namensteile haben Vorrang vor einem mitgesendeten `name` (#535).
+  const nameParts = readNameParts(body);
+  const vName    = limitedStr(nameParts.displayName ?? body.name, 'name', MAX_TITLE, { reason: 'contacts_name_too_long' }, true);
+  const vCat     = oneOf(body.category || FALLBACK_CATEGORY, validContactCategoryKeys(), 'category');
+  const vPhone   = limitedStr(body.phone,   'phone',   CONTACT_PHONE_MAX_LENGTH, { reason: 'contacts_phone_too_long' });
+  const vEmail   = limitedStr(body.email,   'email',   MAX_TITLE, { reason: 'contacts_email_too_long' });
+  const vAddress = limitedStr(body.address, 'address', MAX_TEXT,  { reason: 'contacts_address_too_long' });
+  const vNotes   = limitedStr(body.notes,   'notes',   MAX_TEXT,  { reason: 'contacts_notes_too_long' });
+  // Geburtstag (ISO YYYY-MM-DD, optional) - u. a. aus vCard-BDAY beim Import.
+  // Speist den bestehenden #518-Geburtstags-Import (GET /birthdays/import/candidates).
+  // Ohne Jahr (#2095): `birthday_year_unknown` setzt das Jahr auf den
+  // Platzhalter, die Anzeige laesst es weg.
+  const vYearUnknown = validateYearUnknown(body.birthday_year_unknown, 'birthday_year_unknown');
+  const vBirthday = birthdayCheck(date(birthDateInput(body.birthday, vYearUnknown.value === true), 'birthday', false));
+  const checks   = [vName, vCat, vPhone, vEmail, vAddress, vNotes, vYearUnknown, vBirthday,
+                    ...namePartChecks(nameParts.parts)];
+  const errors   = collectErrors(checks);
+  if (errors.length) return { refusal: { error: errors.join(' '), ...fieldCase(vCat, checks, errors) } };
+
+  // Validate multi-value fields if provided
+  const multi = [
+    [body.phones, validatePhones],
+    [body.emails, validateEmails],
+    [body.addresses, validateAddresses],
+  ];
+  for (const [list, validate] of multi) {
+    if (list === undefined) continue;
+    const checked = validate(list);
+    if (!checked.valid) return { refusal: { error: checked.error, ...checked.case } };
+  }
+
+  return {
+    values: {
+      name: vName.value, category: vCat.value || FALLBACK_CATEGORY, phone: vPhone.value, email: vEmail.value,
+      address: vAddress.value, notes: vNotes.value, birthday: vBirthday.value,
+      birthdayYearUnknown: vBirthday.value && vYearUnknown.value ? 1 : 0,
+      parts: nameParts.parts,
+      phones: Array.isArray(body.phones) ? body.phones : [],
+      emails: Array.isArray(body.emails) ? body.emails : [],
+      addresses: Array.isArray(body.addresses) ? body.addresses : [],
+    },
+  };
+}
+
+/**
+ * Legt einen geprueften Kontakt samt Mehrfachfeldern an. Laeuft in der
+ * Transaktion des Aufrufers (withTx), synchron.
+ * @param {ContactValues} v
+ * @returns {number} die neue Kontakt-ID
+ */
+function insertContact(v) {
+  const result = db.get().prepare(`
+    INSERT INTO contacts (name, category, phone, email, address, notes, birthday, birthday_year_unknown,
+                          first_name, last_name, middle_name, name_prefix, name_suffix)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(v.name, v.category, v.phone, v.email, v.address, v.notes, v.birthday, v.birthdayYearUnknown,
+         v.parts.firstName, v.parts.lastName, v.parts.middleName, v.parts.namePrefix, v.parts.nameSuffix);
+
+  const contactId = Number(result.lastInsertRowid);
+
+  // Insert phones. value_e164 ist additiv (Phase 2): der rohe value bleibt die
+  // Wahrheit; value_e164 wird nur gesetzt, wo parsebar (sonst NULL).
+  if (v.phones.length) {
+    const defaultCountry = defaultCountryFromConfig(db.get());
+    const insertPhone = db.get().prepare(`
+      INSERT INTO contact_phones (contact_id, label, value, is_primary, value_e164)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    for (const phone of v.phones) {
+      insertPhone.run(contactId, phone.label, phone.value, phone.isPrimary ? 1 : 0,
+                      toE164(phone.value, defaultCountry));
+    }
+  }
+
+  if (v.emails.length) {
+    const insertEmail = db.get().prepare(`
+      INSERT INTO contact_emails (contact_id, label, value, is_primary)
+      VALUES (?, ?, ?, ?)
+    `);
+    for (const email of v.emails) {
+      insertEmail.run(contactId, email.label, email.value, email.isPrimary ? 1 : 0);
+    }
+  }
+
+  if (v.addresses.length) {
+    const insertAddress = db.get().prepare(`
+      INSERT INTO contact_addresses (contact_id, label, street, city, state, postal_code, country, is_primary)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const address of v.addresses) {
+      insertAddress.run(
+        contactId,
+        address.label,
+        address.street || null,
+        address.city || null,
+        address.state || null,
+        address.postalCode || null,
+        address.country || null,
+        address.isPrimary ? 1 : 0
+      );
+    }
+  }
+
+  return contactId;
+}
+
+/**
+ * Ein angelegter Kontakt, wie POST / ihn zurueckgibt.
+ * @param {any} req
+ * @param {number} contactId
+ */
+function createdContact(req, contactId) {
+  const contact = db.get().prepare('SELECT * FROM contacts WHERE id = ?').get(contactId);
+  // Beim Anlegen schon der Vorschlag (R23, G5-P2): wer "Tante Ingrid" mit
+  // dem Datum von "Ingrid Mueller" anlegt, sieht die Frage sofort.
+  return { ...withBirthdaySuggestion(req, contact), ...loadMultiValueFields(contactId) };
+}
+
+/**
  * POST /api/v1/contacts
  * Neuen Kontakt anlegen.
  * Body: { name, category?, phone?, email?, address?, notes?, phones?, emails?, addresses? }
  * Response: { data: Contact }
  */
-router.post('/', validateRequest(), (req, res) => {
-  // Strukturierte Namensteile haben Vorrang vor einem mitgesendeten `name` (#535).
-  const nameParts = readNameParts(req.body);
-  const vName    = limitedStr(nameParts.displayName ?? req.body.name, 'name', MAX_TITLE, { reason: 'contacts_name_too_long' }, true);
-  const vCat     = oneOf(req.body.category || FALLBACK_CATEGORY, validContactCategoryKeys(), 'category');
-  const vPhone   = limitedStr(req.body.phone,   'phone',   CONTACT_PHONE_MAX_LENGTH, { reason: 'contacts_phone_too_long' });
-  const vEmail   = limitedStr(req.body.email,   'email',   MAX_TITLE, { reason: 'contacts_email_too_long' });
-  const vAddress = limitedStr(req.body.address, 'address', MAX_TEXT,  { reason: 'contacts_address_too_long' });
-  const vNotes   = limitedStr(req.body.notes,   'notes',   MAX_TEXT,  { reason: 'contacts_notes_too_long' });
-  // Geburtstag (ISO YYYY-MM-DD, optional) - u. a. aus vCard-BDAY beim Import.
-  // Speist den bestehenden #518-Geburtstags-Import (GET /birthdays/import/candidates).
-  // Ohne Jahr (#2095): `birthday_year_unknown` setzt das Jahr auf den
-  // Platzhalter, die Anzeige laesst es weg.
-  const vYearUnknown = validateYearUnknown(req.body.birthday_year_unknown, 'birthday_year_unknown');
-  const vBirthday = birthdayCheck(date(birthDateInput(req.body.birthday, vYearUnknown.value === true), 'birthday', false));
-  const checks   = [vName, vCat, vPhone, vEmail, vAddress, vNotes, vYearUnknown, vBirthday,
-                    ...namePartChecks(nameParts.parts)];
-  const errors   = collectErrors(checks);
-  if (errors.length) return res.status(400).json({ error: errors.join(' '), code: 400, ...fieldCase(vCat, checks, errors) });
+router.post('/', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const prepared = prepareContact(req.body);
+  if ('refusal' in prepared) return res.status(400).json({ ...prepared.refusal, code: 400 });
+  const contactId = withTx(db.get(), () => insertContact(prepared.values));
+  res.status(201).json({ data: createdContact(req, contactId) });
+});
 
-  // Validate multi-value fields if provided
-  if (req.body.phones !== undefined) {
-    const phonesValidation = validatePhones(req.body.phones);
-    if (!phonesValidation.valid) {
-      return res.status(400).json({ error: phonesValidation.error, code: 400, ...phonesValidation.case });
-    }
-  }
-
-  if (req.body.emails !== undefined) {
-    const emailsValidation = validateEmails(req.body.emails);
-    if (!emailsValidation.valid) {
-      return res.status(400).json({ error: emailsValidation.error, code: 400, ...emailsValidation.case });
-    }
-  }
-
-  if (req.body.addresses !== undefined) {
-    const addressesValidation = validateAddresses(req.body.addresses);
-    if (!addressesValidation.valid) {
-      return res.status(400).json({ error: addressesValidation.error, code: 400, ...addressesValidation.case });
-    }
-  }
-
-  // Insert contact and multi-value fields in a transaction
-  const contactId = withTx(db.get(), () => {
-    const result = db.get().prepare(`
-      INSERT INTO contacts (name, category, phone, email, address, notes, birthday, birthday_year_unknown,
-                            first_name, last_name, middle_name, name_prefix, name_suffix)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(vName.value, vCat.value || FALLBACK_CATEGORY, vPhone.value, vEmail.value,
-           vAddress.value, vNotes.value, vBirthday.value, vBirthday.value && vYearUnknown.value ? 1 : 0,
-           nameParts.parts.firstName, nameParts.parts.lastName, nameParts.parts.middleName,
-           nameParts.parts.namePrefix, nameParts.parts.nameSuffix);
-
-    const contactId = result.lastInsertRowid;
-
-    // Insert phones. value_e164 ist additiv (Phase 2): der rohe value bleibt die
-    // Wahrheit; value_e164 wird nur gesetzt, wo parsebar (sonst NULL).
-    if (req.body.phones && Array.isArray(req.body.phones)) {
-      const defaultCountry = defaultCountryFromConfig(db.get());
-      const insertPhone = db.get().prepare(`
-        INSERT INTO contact_phones (contact_id, label, value, is_primary, value_e164)
-        VALUES (?, ?, ?, ?, ?)
-      `);
-      for (const phone of req.body.phones) {
-        insertPhone.run(contactId, phone.label, phone.value, phone.isPrimary ? 1 : 0,
-                        toE164(phone.value, defaultCountry));
-      }
-    }
-
-    // Insert emails
-    if (req.body.emails && Array.isArray(req.body.emails)) {
-      const insertEmail = db.get().prepare(`
-        INSERT INTO contact_emails (contact_id, label, value, is_primary)
-        VALUES (?, ?, ?, ?)
-      `);
-      for (const email of req.body.emails) {
-        insertEmail.run(contactId, email.label, email.value, email.isPrimary ? 1 : 0);
-      }
-    }
-
-    // Insert addresses
-    if (req.body.addresses && Array.isArray(req.body.addresses)) {
-      const insertAddress = db.get().prepare(`
-        INSERT INTO contact_addresses (contact_id, label, street, city, state, postal_code, country, is_primary)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-      for (const address of req.body.addresses) {
-        insertAddress.run(
-          contactId,
-          address.label,
-          address.street || null,
-          address.city || null,
-          address.state || null,
-          address.postalCode || null,
-          address.country || null,
-          address.isPrimary ? 1 : 0
-        );
-      }
-    }
-
-    return contactId;
+/**
+ * POST /api/v1/contacts/import
+ * Viele Kontakte in einer Anfrage anlegen (vCard-Import, #2906). Je Kontakt
+ * eine Anfrage lief bei einigen hundert Kontakten in das Limit von 300
+ * Anfragen pro Minute. Jeder Eintrag wird wie POST / geprueft; ein
+ * abgewiesener steht mit seinem Index in `failed`, die uebrigen werden in
+ * einer Transaktion angelegt.
+ * Body: { contacts: ContactCreate[] } (1 bis MAX_CONTACT_IMPORT, Schema)
+ * Response: 201 { data: { created: Contact[], failed: [{ index, error, reason?, params? }] } }
+ */
+router.post('/import', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  /** @type {Array<{ index: number, error: string, reason?: string, params?: object }>} */
+  const failed = [];
+  /** @type {ContactValues[]} */
+  const accepted = [];
+  req.body.contacts.forEach((/** @type {any} */ body, /** @type {number} */ index) => {
+    const prepared = prepareContact(body);
+    if ('refusal' in prepared) failed.push({ index, ...prepared.refusal });
+    else accepted.push(prepared.values);
   });
-
-  // Query the created contact with multi-value fields
-  const contact = db.get().prepare('SELECT * FROM contacts WHERE id = ?').get(contactId);
-  const multiValueFields = loadMultiValueFields(contactId);
-
-  // Beim Anlegen schon der Vorschlag (R23, G5-P2): wer "Tante Ingrid" mit
-  // dem Datum von "Ingrid Mueller" anlegt, sieht die Frage sofort.
-  res.status(201).json({
-    data: {
-      ...withBirthdaySuggestion(req, contact),
-      ...multiValueFields
-    }
-  });
+  const ids = withTx(db.get(), () => accepted.map((values) => insertContact(values)));
+  res.status(201).json({ data: { created: ids.map((id) => createdContact(req, id)), failed } });
 });
 
 /**
@@ -868,6 +915,30 @@ router.put('/:id', validateRequest(), (req, res) => {
       ...multiValueFields
     }
   });
+});
+
+/**
+ * DELETE /api/v1/contacts
+ * Viele Kontakte in einer Anfrage loeschen (Mehrfachauswahl, #2981). Je
+ * Kontakt eine Anfrage lief bei ~1100 Kontakten in das Limit von 300 Anfragen
+ * pro Minute, und ein Teil blieb stehen. Wie DELETE /:id: ein Kontakt eines
+ * Haushaltsmitglieds bleibt (`kept`), eine ID, die es nicht mehr gibt, ist
+ * kein Fehler (ein anderes Mitglied war schneller, #1909).
+ * Body: { ids: number[] } (1 bis MAX_CONTACT_DELETE, Schema)
+ * Response: 200 { data: { deleted: number, kept: number[] } }
+ */
+router.delete('/', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
+  const list = sqlInList(req.body.ids);
+  const { deleted, kept } = withTx(db.get(), () => {
+    const kept = db.get()
+      .prepare(`SELECT id FROM contacts WHERE family_user_id IS NOT NULL AND id IN (${list.sql}) ORDER BY id`)
+      .all(list.param).map((/** @type {any} */ row) => row.id);
+    const deleted = db.get()
+      .prepare(`DELETE FROM contacts WHERE family_user_id IS NULL AND id IN (${list.sql})`)
+      .run(list.param).changes;
+    return { deleted, kept };
+  });
+  res.json({ data: { deleted, kept } });
 });
 
 /**

@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * --c-accent: der kohärente Modul-Ton (Blau). Der Router setzt
@@ -888,3 +890,4 @@
 .contacts-page.is-selecting .contacts-toolbar .page-tools-btn {
   display: none;
 }
+} /* @layer legacy */

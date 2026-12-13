@@ -1,6 +1,6 @@
 /**
  * Test: Die geteilten Ordnerbaum-Regeln (#785)
- * Zweck: `public/utils/folder-tree.js` ist die EINE Formulierung dessen, was
+ * Zweck: `public/shared/folder-tree.js` ist die EINE Formulierung dessen, was
  *        ein Ordnerbaum bedeutet - die Seitenleiste zaehlt damit, die Route
  *        filtert damit. Genau deshalb muss sie allein geprueft werden: ein
  *        Fehler hier ist in beiden Haelften derselbe und faellt in keiner auf.
@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 const {
   MAX_FOLDER_DEPTH, subtreeIds, folderPath, subtreeHeight,
   folderMoveIssue, buildFolderTree, flattenFolderTree,
-} = await import('../public/utils/folder-tree.js');
+} = await import('../public/shared/folder-tree.js');
 
 /** Kurzschreibweise: `f(1, 'Wohnung')`, `f(2, 'Miete', 1)`. */
 const f = (id, name, parent_id = null) => ({ id, name, parent_id });

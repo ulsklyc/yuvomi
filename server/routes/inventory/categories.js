@@ -78,7 +78,7 @@ router.put('/:key', validateRequest(), (req, res) => {
 
   // Umbenennen macht eine Seed-Kategorie effektiv custom: label_key faellt weg,
   // sonst ueberschriebe der naechste Sprachwechsel den getippten Namen wieder
-  // mit der Uebersetzung (gleiches Muster wie server/routes/tasks.js).
+  // mit der Uebersetzung (gleiches Muster wie server/routes/tasks/categories.ts).
   db.get().prepare('UPDATE inventory_categories SET name = ?, icon = ?, label_key = NULL WHERE key = ?')
     .run(vName.value, vIcon.value ?? cat.icon, cat.key);
 

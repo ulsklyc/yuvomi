@@ -45,6 +45,12 @@ import { startTestServer, cookieHeader } from './server-ready.js';
 
 /** Was der Anbieter beim naechsten Callback liefert. */
 let idp = { claims: {}, userinfo: {} };
+/**
+ * Laeuft einmal im await von `calculatePKCECodeChallenge` - also zwischen dem
+ * Eingang von `/oidc/link/start` und dem Speichern der Sitzung (#2626).
+ * @type {null | (() => void)}
+ */
+let duringPkce = null;
 
 // `namedExports` statt `exports`: die CI faehrt Node 22 und 24, dort gibt es nur
 // diese Form; neuere Node-Versionen warnen, fuehren sie aber aus.
@@ -55,7 +61,12 @@ mock.module('openid-client', {
     randomState: () => 'test-state',
     randomNonce: () => 'test-nonce',
     randomPKCECodeVerifier: () => 'test-verifier',
-    calculatePKCECodeChallenge: async () => 'test-challenge',
+    calculatePKCECodeChallenge: async () => {
+      const during = duringPkce;
+      duringPkce = null;
+      if (during) during();
+      return 'test-challenge';
+    },
     buildAuthorizationUrl: () => new URL('https://idp.example/authorize'),
     authorizationCodeGrant: async () => ({ access_token: 'test-access-token', claims: () => idp.claims }),
     fetchUserInfo: async () => idp.userinfo,
@@ -196,6 +207,66 @@ async function ssoSignIn({ claims, userinfo = {} }) {
 }
 
 // --------------------------------------------------------------------------
+// Gemeinsame Vorbereitung - VOR dem ersten test(), ohne Ausnahme (#3208)
+// --------------------------------------------------------------------------
+// node:test beendet die Wurzel, sobald alle BIS DAHIN registrierten Tests
+// gelaufen sind, auch wenn das Modul noch an einem Top-Level-`await` haengt.
+// Dann laufen die `after()`-Hooks, `startTestServer` schliesst den Server, und
+// der noch laufende Vorbereitungs-`fetch` endet in "fetch failed" - die Datei
+// wird rot, obwohl jeder Fall gruen war, und alle spaeteren Faelle fehlen.
+// Gemessen: mit 400 ms Verzug vor dieser Vorbereitung an ihrer alten Stelle
+// (zwischen den Faellen) endete jeder Lauf nach vier Faellen genau so. Nach
+// dem ersten test() deshalb kein Top-Level-`await` mehr.
+
+// Geteilte Ausgaben (der Anlass des Tickets): Olivia, Clara, Otto und eine
+// Gruppe.
+const OWN = await member('Olivia');
+const CR = await member('Clara');
+const OTH = await member('Otto');
+const groupRes = await OWN.call('POST', '/split-expenses/groups', { name: 'WG-Kasse', type: 'household', default_currency: 'EUR' });
+assert.equal(groupRes.status, 201);
+const GROUP = groupRes.body.data.id;
+for (const u of [CR, OTH]) {
+  assert.equal((await OWN.call('POST', `/split-expenses/groups/${GROUP}/members`, { user_id: u.id, role: 'guest' })).status, 201);
+}
+// 30.00, von Olivia bezahlt, zu dritt geteilt: Olivia +20, Clara -10, Otto -10.
+assert.equal((await OWN.call('POST', `/split-expenses/groups/${GROUP}/expenses`, {
+  title: 'Einkauf', amount: '30.00', currency: 'EUR', split_method: 'equal', payer_id: OWN.id,
+  participants: [OWN.id, CR.id, OTH.id], expense_date: '2026-09-01',
+})).status, 201);
+
+// Ein Wandtablett, an dem jemand fuer eine Person abhakt.
+const createdDisplay = await admin('POST', '/displays', { display_name: 'Kueche' });
+assert.equal(createdDisplay.status, 201);
+const issued = await admin('POST', `/displays/${createdDisplay.body.data.id}/pairing-code`, {});
+const paired = await fetch(`${BASE}/api/v1/displays/pair`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ code: issued.body.data.code }),
+});
+const displayToken = decodeURIComponent(
+  String(paired.headers.get('set-cookie') || '').match(new RegExp(`${DISPLAY_COOKIE}=([^;]+)`))[1],
+);
+
+// Die Reset-Routen mit einem Mailversand, der mitschreibt - auf DERSELBEN
+// Datenbank wie der Server. Der echte Server haengt am echten Mailversand,
+// und der ist in einer Suite nicht eingerichtet.
+const mails = [];
+const resetRouter = express.Router();
+buildResetRoutes(resetRouter, {
+  database: db,
+  emailService: { isConfigured: () => true, sendMail: async (_db, mail) => { mails.push(mail); } },
+  resetService: passwordResetService,
+  baseUrl: 'https://yuvomi.example',
+  limiter: (_req, _res, next) => next(),
+});
+const resetApp = await createAuthApp({ routers: [resetRouter] });
+const resetServer = resetApp.listen(0, '127.0.0.1');
+await new Promise((resolve) => resetServer.on('listening', resolve));
+test.after(() => resetServer.close());
+const RESET = `http://127.0.0.1:${resetServer.address().port}${AUTH_PREFIX}`;
+
+// --------------------------------------------------------------------------
 // Die Entscheidung: deaktivieren oder loeschen
 // --------------------------------------------------------------------------
 
@@ -257,21 +328,6 @@ test('ein zweites Entfernen laesst ein deaktiviertes Konto, wie es ist', async (
 // --------------------------------------------------------------------------
 // Geteilte Ausgaben: der Anlass des Tickets
 // --------------------------------------------------------------------------
-
-const OWN = await member('Olivia');
-const CR = await member('Clara');
-const OTH = await member('Otto');
-const groupRes = await OWN.call('POST', '/split-expenses/groups', { name: 'WG-Kasse', type: 'household', default_currency: 'EUR' });
-assert.equal(groupRes.status, 201);
-const GROUP = groupRes.body.data.id;
-for (const u of [CR, OTH]) {
-  assert.equal((await OWN.call('POST', `/split-expenses/groups/${GROUP}/members`, { user_id: u.id, role: 'guest' })).status, 201);
-}
-// 30.00, von Olivia bezahlt, zu dritt geteilt: Olivia +20, Clara -10, Otto -10.
-assert.equal((await OWN.call('POST', `/split-expenses/groups/${GROUP}/expenses`, {
-  title: 'Einkauf', amount: '30.00', currency: 'EUR', split_method: 'equal', payer_id: OWN.id,
-  participants: [OWN.id, CR.id, OTH.id], expense_date: '2026-09-01',
-})).status, 201);
 
 async function balances() {
   const r = await OWN.call('GET', `/split-expenses/groups/${GROUP}/balances`);
@@ -639,6 +695,38 @@ test('SSO-Verknuepfung: ein laufender Verknuepfungs-Lauf bindet einem Ehemaligen
   assert.equal(count("SELECT COUNT(*) AS n FROM users WHERE oidc_sub = 'sub-late-link'"), 0);
 });
 
+test('SSO-Verknuepfung: eine waehrend des Starts widerrufene Sitzung legt das Speichern nicht neu an (#2626)', async () => {
+  const u = /** @type {any} */ (await member('Widerrufen beim Start'));
+  await u.login();
+  assert.equal(sessionsOf(u.id), 1, 'Vorbedingung: eine Sitzung');
+  // "Auf anderen Geraeten abmelden" oder ein Passwortwechsel, waehrend der
+  // Lauf noch rechnet: die Zeile verschwindet, das Konto bleibt aktiv.
+  duringPkce = () => {
+    for (const r of /** @type {any[]} */ (db.prepare('SELECT sid, sess FROM sessions').all())) {
+      if (JSON.parse(r.sess).userId === u.id) db.prepare('DELETE FROM sessions WHERE sid = ?').run(r.sid);
+    }
+  };
+  const started = await u.call('POST', '/auth/oidc/link/start');
+  assert.equal(duringPkce, null, 'Vorbedingung: der Widerruf lief im await');
+  assert.deepEqual([started.status, started.body], [401, { error: 'Not authenticated.', code: 401 }], 'die Antwort von requireAuth');
+  assert.equal(sessionsOf(u.id), 0, 'die widerrufene Sitzung steht nicht wieder da');
+  assert.equal((await u.call('GET', '/auth/me')).status, 401);
+});
+
+test('SSO-Verknuepfung: ein waehrend des Starts deaktiviertes Konto bekommt die 401, keine Sitzung (#2626)', async () => {
+  const u = /** @type {any} */ (await member('Deaktiviert beim Start'));
+  await u.login();
+  duringPkce = () => {
+    db.prepare("UPDATE users SET deactivated_at = '2059-01-01T00:00:00Z' WHERE id = ?").run(u.id);
+  };
+  const started = await u.call('POST', '/auth/oidc/link/start');
+  assert.equal(duringPkce, null, 'Vorbedingung: das Deaktivieren lief im await');
+  assert.deepEqual([started.status, started.body], [401, { error: 'Not authenticated.', code: 401 }]);
+  const linking = /** @type {any[]} */ (db.prepare('SELECT sess FROM sessions').all())
+    .filter((r) => JSON.parse(r.sess).oidc?.linkUserId === u.id);
+  assert.equal(linking.length, 0, 'kein Lauf in einer Sitzung gespeichert');
+});
+
 test('ein schon deaktiviertes Konto wird beim erneuten Entfernen wieder abgeraeumt', async () => {
   // Material, das NACH dem Deaktivieren entstand (Sicherung, ein spaeterer
   // Fehler): das zweite Entfernen laeuft denselben Weg noch einmal.
@@ -711,19 +799,6 @@ for (const [path, column] of FEEDS) {
     assert.equal((await fetch(url)).status, 404, 'auch wenn das Token wieder dasteht');
   });
 }
-
-// Ein Wandtablett, an dem jemand fuer eine Person abhakt.
-const createdDisplay = await admin('POST', '/displays', { display_name: 'Kueche' });
-assert.equal(createdDisplay.status, 201);
-const issued = await admin('POST', `/displays/${createdDisplay.body.data.id}/pairing-code`, {});
-const paired = await fetch(`${BASE}/api/v1/displays/pair`, {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ code: issued.body.data.code }),
-});
-const displayToken = decodeURIComponent(
-  String(paired.headers.get('set-cookie') || '').match(new RegExp(`${DISPLAY_COOKIE}=([^;]+)`))[1],
-);
 
 /** Ein Request, wie ihn das Tablett stellt (Cookie-Glas wie in test-display-actions.js). */
 function asDisplay(token) {
@@ -813,24 +888,6 @@ test('ein Wandtablett laesst sich hier nicht entfernen, und seine Kopplung bleib
 // Passwort-Reset
 // --------------------------------------------------------------------------
 
-// Die Reset-Routen mit einem Mailversand, der mitschreibt - auf DERSELBEN
-// Datenbank wie der Server. Der echte Server haengt am echten Mailversand,
-// und der ist in einer Suite nicht eingerichtet.
-const mails = [];
-const resetRouter = express.Router();
-buildResetRoutes(resetRouter, {
-  database: db,
-  emailService: { isConfigured: () => true, sendMail: async (mail) => { mails.push(mail); } },
-  resetService: passwordResetService,
-  baseUrl: 'https://yuvomi.example',
-  limiter: (_req, _res, next) => next(),
-});
-const resetApp = await createAuthApp({ routers: [resetRouter] });
-const resetServer = resetApp.listen(0, '127.0.0.1');
-await new Promise((resolve) => resetServer.on('listening', resolve));
-test.after(() => resetServer.close());
-const RESET = `http://127.0.0.1:${resetServer.address().port}${AUTH_PREFIX}`;
-
 async function forgot(identifier) {
   const before = mails.length;
   const res = await fetch(`${RESET}/forgot-password`, {
@@ -848,13 +905,13 @@ async function settle(expected) {
 test('Passwort-Reset: kein Link an einen Ehemaligen, und ein alter Link gilt nicht mehr', async () => {
   const u = await member('Reset', { email: 'reset-former@example.com' });
   const control = await member('Reset Kontrolle', { email: 'reset-control@example.com' });
-  const { token: oldToken } = passwordResetService.createToken(u.id);
+  const { token: oldToken } = passwordResetService.createToken(db, u.id);
   const hashBefore = row(u.id).password_hash;
 
   await deactivate(u);
   assert.equal(count('SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ?', u.id), 0, 'offene Reset-Tokens sind geloescht');
-  assert.equal(memberEmail(u.id, { db }), null, 'an dieses Konto geht keine Mail mehr');
-  assert.equal(memberEmail(control.id, { db }), 'reset-control@example.com');
+  assert.equal(memberEmail(db, u.id), null, 'an dieses Konto geht keine Mail mehr');
+  assert.equal(memberEmail(db, control.id), 'reset-control@example.com');
 
   const before = await forgot(u.username);
   await forgot('reset-former@example.com');
@@ -870,7 +927,7 @@ test('Passwort-Reset: kein Link an einen Ehemaligen, und ein alter Link gilt nic
   assert.equal(redeemOld.status, 400);
 
   // Auch wenn nach dem Deaktivieren noch ein gueltiges Token entsteht.
-  const { token: lateToken } = passwordResetService.createToken(u.id);
+  const { token: lateToken } = passwordResetService.createToken(db, u.id);
   const redeemLate = await fetch(`${RESET}/reset-password`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: lateToken, password: 'ein-neues-passwort-123' }),
@@ -914,9 +971,9 @@ test('Push: Abos und eigene Kanaele sind weg, und auch ein wieder eingesetztes A
   // Auch wenn ein Abo danach noch dasteht: der eine Engpass fuer Web Push fragt selbst.
   db.prepare("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, 'https://push.example/spaet', 'k', 'a')").run(u.id);
   const webpush = fakeWebpush();
-  const push = createPushService({ db, webpush });
-  assert.equal(await push.sendPushToUser(u.id, { title: 't' }), 0);
-  assert.equal(await push.sendPushToUser(control.id, { title: 't' }), 1, 'Kontrolle: ein aktives Konto bekommt den Push');
+  const push = createPushService({ webpush });
+  assert.equal(await push.sendPushToUser(db, u.id, { title: 't' }), 0);
+  assert.equal(await push.sendPushToUser(db, control.id, { title: 't' }), 1, 'Kontrolle: ein aktives Konto bekommt den Push');
   assert.deepEqual(webpush.calls, [`https://push.example/${control.username}`]);
 });
 
@@ -944,10 +1001,9 @@ test('Erinnerungen: offene sind geloescht, und eine neu entstandene geht weder a
   db.prepare("INSERT INTO notification_channels (provider, name, enabled, scope) VALUES ('ntfy', 'Haushalt', 1, 'household')").run();
   const pushed = [];
   const channelled = [];
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     now: new Date('2020-01-03T00:00:00Z'),
-    pushService: { sendPushToUser: async (userId) => { pushed.push(userId); return 1; } },
+    pushService: { sendPushToUser: async (_db, userId) => { pushed.push(userId); return 1; } },
     providers: { ntfy: { send: async ({ payload }) => { channelled.push(payload); } } },
   });
   assert.deepEqual(pushed, [control.id], 'Push nur an das aktive Konto');
@@ -984,6 +1040,33 @@ test('Betreuung: fuer die Daten eines Ehemaligen kommt kein NEUER Leser dazu, we
   assert.equal((await admin('PUT', `/health/caregivers/${former.id}`, { caregiver_ids: [carer.id] })).status, 200);
   assert.equal((await admin('PUT', `/health/caregivers/${former.id}`, { caregiver_ids: [] })).status, 200);
   assert.deepEqual(grants(), []);
+});
+
+test('Betreuung: wird die betreute Person geloescht, geht die geerbte Erinnerung mit, statt als scheinbar eigene liegen zu bleiben', async () => {
+  const kid = await member('Betreutes Kind');
+  const carer = await member('Betreuung mit Erinnerung');
+  const typeId = db.prepare(`
+    INSERT INTO health_prevention_types (name, kind, default_interval_months, icon) VALUES ('Impfung Waise', 'vaccination', 12, 'syringe')
+  `).run().lastInsertRowid;
+  const recordId = db.prepare(`
+    INSERT INTO health_prevention_records (user_id, type_id, given_on, visibility, created_by) VALUES (?, ?, '2025-07-01', 'private', ?)
+  `).run(kid.id, typeId, kid.id).lastInsertRowid;
+  const insert = db.prepare(`
+    INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, assigned_from)
+    VALUES ('health_prevention_due', ?, '2026-06-01T09:00:00', ?, ?) RETURNING id
+  `);
+  insert.get(recordId, kid.id, null);
+  const inherited = insert.get(recordId, carer.id, kid.id).id;
+  // Eine eigene Zeile der Betreuung, die mit dem Kind nichts zu tun hat.
+  const own = insert.get(recordId + 100000, carer.id, null).id;
+
+  const r = await remove(kid);
+  assert.equal(r.body.outcome, 'deleted');
+  // ON DELETE SET NULL machte aus der geerbten Zeile sonst eine scheinbar
+  // selbst gesetzte (assigned_from leer), die auf einen geloeschten Datensatz zeigt.
+  assert.equal(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(inherited), undefined, 'die geerbte Zeile ist weg');
+  assert.ok(db.prepare('SELECT 1 FROM reminders WHERE id = ?').get(own), 'die eigene Zeile der Betreuung bleibt');
+  db.prepare('DELETE FROM reminders WHERE id = ?').run(own);
 });
 
 // --------------------------------------------------------------------------

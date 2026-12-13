@@ -1,6 +1,6 @@
 /**
  * Tests: die Fehler der Aufgaben-Leseansicht (#1909)
- * Module: server/routes/tasks.js; public/components/task-detail.js
+ * Module: server/routes/tasks/; public/components/task-detail.js
  *
  * Die Leseansicht zeigte bei jedem gescheiterten Schreibweg `err.message` oder
  * `err.data.error` - den Text des Servers ("Parent task not found.", "Comment

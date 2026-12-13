@@ -880,13 +880,13 @@ test('setPageFabAction: der Titel mit dem Kuerzel zieht mit dem aria-label mit, 
   fab.setAttribute('aria-label', 'Eintrag hinzufuegen');
   fab.setAttribute('aria-keyshortcuts', 'n');
   fab.setAttribute('title', 'Eintrag hinzufuegen (n)');
-  setPageFabAction(fab, { label: 'Konto hinzufuegen', dockLabel: 'Konto' });
+  setPageFabAction(/** @type {HTMLElement} */ (/** @type {unknown} */ (fab)), { label: 'Konto hinzufuegen', dockLabel: 'Konto' });
   assert.equal(fab.getAttribute('title'), 'Konto hinzufuegen (n)');
-  setPageFabAction(fab, { hidden: true, dockLabel: 'Konto' });
+  setPageFabAction(/** @type {HTMLElement} */ (/** @type {unknown} */ (fab)), { hidden: true, dockLabel: 'Konto' });
   assert.equal(fab.getAttribute('title'), 'Konto hinzufuegen (n)', 'ohne neues Label bleibt der letzte Titel');
 
   const plain = doc.createElement('button');
-  setPageFabAction(plain, { label: 'Notiz hinzufuegen', dockLabel: 'Notiz' });
+  setPageFabAction(/** @type {HTMLElement} */ (/** @type {unknown} */ (plain)), { label: 'Notiz hinzufuegen', dockLabel: 'Notiz' });
   assert.equal(plain.getAttribute('title'), null, 'ohne angesagtes Kuerzel kein "(n)" im Titel');
 });
 

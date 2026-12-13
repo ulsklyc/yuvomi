@@ -4,15 +4,15 @@
  *        das einen Ablauf-Chip zeigt - vorher nur in
  *        public/utils/inventory-warranty.js, das jetzt eine Fassade darueber
  *        ist, damit bestehende Inventar-Importe unveraendert bleiben.
- * Abhängigkeiten: public/utils/date.js
+ * Abhängigkeiten: public/shared/date.js
  */
-import { parseLocalDateKey, todayKey as householdToday } from '/utils/date.js';
+import { parseLocalDateKey, todayKey as householdToday } from '/shared/date.js';
 
 /** Vorlauf in Tagen, ab dem ein Datum als "läuft bald ab" gilt. */
 export const DATE_STATUS_ALERT_DAYS = 30;
 
 /**
- * @param {string|null} dateKey - YYYY-MM-DD, oder null/leer
+ * @param {string|null|undefined} dateKey - YYYY-MM-DD, oder null/leer
  * @param {string} [todayKey]
  * @returns {{ state: 'valid'|'expiring'|'expired', endDateKey: string, days: number } | null}
  */

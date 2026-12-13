@@ -23,7 +23,7 @@ process.env.SESSION_SECRET = 'document-person-test-secret';
 process.env.TZ = 'UTC';
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: documentsRouter } = await import('../server/routes/documents.js');
+const { default: documentsRouter } = await import('../server/routes/documents/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { default: remindersRouter } = await import('../server/routes/reminders.js');
@@ -32,7 +32,7 @@ const { processDueNotifications } = await import('../server/services/notificatio
 const { createNotificationChannelStore } = await import('../server/services/notification-channels.js');
 const {
   DEFAULT_EXPIRY_LEAD_DAYS, expiryLeadDays, documentExpiryStatus, expiryDueSoon,
-} = await import('../public/utils/document-expiry.js');
+} = await import('../public/shared/document-expiry.js');
 
 const moduleDatabase = get();
 const suiteDatabase = buildMigratedDatabase();
@@ -341,10 +341,9 @@ test('GET /reminders und /all: wer das Dokument nicht oeffnen darf, liest auch d
 async function deliver() {
   const push = [];
   const channel = [];
-  await processDueNotifications({
-    database: get(),
+  await processDueNotifications(get(), {
     channelStore: createNotificationChannelStore({ db: get() }),
-    pushService: { sendPushToUser: async (userId, message) => { push.push({ userId, ...message }); return 1; } },
+    pushService: { sendPushToUser: async (_db, userId, message) => { push.push({ userId, ...message }); return 1; } },
     providers: {
       ntfy: {
         id: 'ntfy',
@@ -557,7 +556,7 @@ test('Kachel: alle drei Quellen stehen in EINER nach Naehe sortierten Liste', as
 // ------------------------------------------------------------------
 
 test('der Standard-Vorlauf ist die Schwelle des Ablauf-Chips, keine zweite Zahl', () => {
-  // date-status.js importiert ueber den Browser-Pfad /utils/date.js und laesst
+  // date-status.js importiert ueber den Browser-Pfad /shared/date.js und laesst
   // sich hier nicht laden, deshalb liest der Test die Konstante aus der Quelle.
   const source = readFileSync(new URL('../public/utils/date-status.js', import.meta.url), 'utf8');
   assert.equal(Number(/DATE_STATUS_ALERT_DAYS = (\d+)/.exec(source)[1]), DEFAULT_EXPIRY_LEAD_DAYS);

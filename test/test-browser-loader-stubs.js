@@ -6,7 +6,7 @@
  *        Modul, das im Node-Kontext ohnehin läuft, ist eine zweite Kopie, die
  *        nur auseinanderlaufen kann.
  *
- *        Anlass (2026-08-14): der Stub für /utils/date.js war ein Nachbau der
+ *        Anlass (2026-08-14): der Stub für /shared/date.js war ein Nachbau der
  *        echten Datei, kannte zwei neue Exporte nicht und ließ die
  *        Kalender-Suite mit "does not provide an export named ..." sterben -
  *        an einer Stelle, die mit der Ursache nichts zu tun hatte. Er war schon
@@ -71,9 +71,9 @@ test('die Stub-Tabelle ist lesbar und jeder Eintrag exportiert etwas', () => {
   }
 });
 
-test('/utils/date.js wird echt geladen, nicht nachgebaut', () => {
-  assert.ok(!KEYS.includes('/utils/date.js'),
-    '/utils/date.js ist wieder als Stub eingetragen - die Datei hat keine DOM- oder '
+test('/shared/date.js wird echt geladen, nicht nachgebaut', () => {
+  assert.ok(!KEYS.includes('/shared/date.js'),
+    '/shared/date.js ist wieder als Stub eingetragen - die Datei hat keine DOM- oder '
     + 'i18n-Abhängigkeit, läuft im Node-Kontext und war als Nachbau schon einmal gedriftet');
 });
 

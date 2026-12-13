@@ -4,7 +4,7 @@
  *        vierundzwanzig Sprachen anders als das Modul selbst. Mit dem Rename
  *        des Locale-Werts allein bekaeme jeder Bestandshaushalt beim naechsten
  *        Beleg einen ZWEITEN Ordner, weil `ensureFolder`
- *        (server/routes/documents.js) den Ordner ueber seinen NAMEN sucht und
+ *        (server/routes/documents/items.ts) den Ordner ueber seinen NAMEN sucht und
  *        sonst anlegt. Drei Faelle muessen stimmen:
  *        (1) Bestandsordner mit altem Namen wird umbenannt, seine Dokumente
  *            bleiben daran haengen (die Migration fasst `id` nicht an).

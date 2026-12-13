@@ -69,7 +69,7 @@ class LiveElement extends MiniElement {
 const { backupErrorRow, backupStatusTone, backupSuccessOverdue, render } = await import('../public/settings/pages/admin-backup.js');
 const { cronScheduleIntervalMs } = await import('../public/settings/cron-label.js');
 const { dateTimeText } = await import('../public/utils/date-format.js');
-const { setDisplayTimeZone, zonedTimeKey } = await import('../public/utils/timezone.js');
+const { setDisplayTimeZone, zonedTimeKey } = await import('../public/shared/timezone.js');
 
 const hasClass = (/** @type {any} */ el, /** @type {string} */ name) => el.className.split(/\s+/).includes(name);
 const byClass = (/** @type {any} */ root, /** @type {string} */ name) => [...elements(root)].filter((el) => hasClass(el, name));

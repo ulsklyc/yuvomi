@@ -48,7 +48,7 @@ name: Release Assets
 # CONTENT (phase 1a, section D): the `git archive` tree of the tag PLUS the
 # built web app `dist/` (with `dist/THIRD-PARTY-NOTICES.txt`), under the one
 # top-level folder `yuvomi-<version>/` (decision E2). The source stays in the
-# tarball: the server imports shared code from public/utils/ and reads
+# tarball: the server imports shared code from public/shared/ and reads
 # public/locales/, and YunoHost (`in_subdir`) and Proxmox (`prebuild`) strip
 # exactly one folder, run `npm ci --omit=dev` and start `node server/index.js`,
 # which refuses to start without dist/. Before packing, the build runs twice

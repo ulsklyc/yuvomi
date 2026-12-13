@@ -33,6 +33,7 @@ let calls;
 let handler;
 let server;
 let base;
+/** @type {{ base_url: string, api_token: string, external_url?: string }} */
 let account;
 
 before(async () => {
@@ -60,10 +61,15 @@ beforeEach(() => {
   handler = (_req, res) => { res.writeHead(500); res.end(); };
 });
 
+/** @param {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => void} fn */
 function mockHandler(fn) {
   handler = fn;
 }
 
+/**
+ * @param {import('node:http').ServerResponse} res
+ * @param {unknown} body
+ */
 function sendJson(res, body, status = 200) {
   const buf = Buffer.from(JSON.stringify(body));
   res.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': buf.length });
@@ -116,7 +122,7 @@ test('testConnection: Netzwerkfehler → ok=false, status=0, error gesetzt', asy
 
 test('listRecipeSummaries: paginiert bis total_pages erreicht ist', async () => {
   mockHandler((req, res) => {
-    const page = Number(new URL(req.url, base).searchParams.get('page'));
+    const page = Number(new URL(req.url ?? '/', base).searchParams.get('page'));
     if (page === 1) return sendJson(res, { items: [{ id: 'id-a', slug: 'a' }, { id: 'id-b', slug: 'b' }], total_pages: 2 });
     return sendJson(res, { items: [{ id: 'id-c', slug: 'c' }], total_pages: 2 });
   });
@@ -161,6 +167,7 @@ test('getRecipe: kein Bild → hasImage=false, keine Notes → notes=null', asyn
 // Frontend per textContent + white-space: pre-wrap, kein Markdown). Mealies
 // recipeInstructions landen deshalb als nummerierte Liste unter der
 // Beschreibung; ein Schritttitel steht mit Doppelpunkt vor dem Text.
+/** @param {Record<string, any>} extra */
 function mealieDetail(extra) {
   return { id: 'id-s', name: 'Mit Schritten', slug: 'mit-schritten', updatedAt: 't1', image: null, recipeIngredient: [], ...extra };
 }
@@ -176,7 +183,8 @@ test('getRecipe: Beschreibung + recipeInstructions → notes mit nummerierten Sc
     ],
   })));
   const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
-  assert.equal(recipe.notes, 'Omas Rezept\n\n1. Teig: Mehl und Eier verrühren.\n2. Ruhen lassen.\nDann ausrollen.\n3. Backen');
+  // Seit #2822 ist `title` ein Abschnitt und steht als eigene Zeile vor dem Schritt.
+  assert.equal(recipe.notes, 'Omas Rezept\n\nTeig\n1. Mehl und Eier verrühren.\n2. Ruhen lassen.\nDann ausrollen.\n3. Backen');
 });
 
 test('getRecipe: nur recipeInstructions ohne Beschreibung → notes nur mit Schritten (#2363)', async () => {
@@ -195,6 +203,40 @@ test('getRecipe: nur Beschreibung, leere oder fehlende Schritte → notes = Besc
   assert.equal((await new MealieAdapter(account).getRecipe('mit-schritten')).notes, null);
   mockHandler((req, res) => sendJson(res, mealieDetail({ description: null, recipeInstructions: null })));
   assert.equal((await new MealieAdapter(account).getRecipe('mit-schritten')).notes, null);
+});
+
+// #2822: Mealie trennt die Abschnittsueberschrift (title) von der
+// Schrittueberschrift (summary). Der Abschnitt steht als eigene Zeile vor
+// seinem ersten Schritt, die Schrittueberschrift mit Doppelpunkt vor dem Text.
+test('getRecipe: Abschnitt (title) als eigene Zeile, Schrittueberschrift (summary) vor dem Text (#2822)', async () => {
+  mockHandler((req, res) => sendJson(res, mealieDetail({
+    description: null,
+    recipeInstructions: [
+      { title: 'Dough', summary: 'Preheat oven', text: 'Preheat to 180 °C.' },
+      { title: '', summary: 'Bake base', text: 'Bake 20 minutes.' },
+      { title: 'Filling', summary: '', text: 'Mix everything.' },
+      { title: '', summary: 'Rest', text: '' },
+    ],
+  })));
+  const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
+  assert.equal(recipe.notes, 'Dough\n1. Preheat oven: Preheat to 180 °C.\n2. Bake base: Bake 20 minutes.\nFilling\n3. Mix everything.\n4. Rest');
+});
+
+test('getRecipe: derselbe Abschnitt auf Folgeschritten steht nur einmal (#2822)', async () => {
+  mockHandler((req, res) => sendJson(res, mealieDetail({
+    description: null,
+    recipeInstructions: [
+      { title: 'Dough', text: 'Mix.' },
+      { title: 'Dough', text: 'Knead.' },
+      { title: 'Filling', text: 'Stir.' },
+    ],
+  })));
+  const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
+  assert.equal(recipe.notes, 'Dough\n1. Mix.\n2. Knead.\nFilling\n3. Stir.');
+});
+
+test('MealieAdapter: mirrorFormat >= 4, damit Bestandsspiegel Notizen, verknuepfte Rezepte und Abschnitte einmal nachholen (#2822, #2823, #2875)', () => {
+  assert.ok(new MealieAdapter(account).mirrorFormat >= 4);
 });
 
 test('MealieAdapter nennt ein mirrorFormat, damit Bestandsrezepte die Schritte einmal nachholen (#2363)', () => {
@@ -223,7 +265,8 @@ test('getRecipe: HTML und Markdown aus Mealie-Schritten werden Klartext, Bilder 
     '1. Zwiebeln fein würfeln & anbraten.',
     '- Salz',
     '- Pfeffer',
-    '2. Braten: Hackfleisch zugeben.',
+    'Braten',
+    '2. Hackfleisch zugeben.',
     '10 Minuten braten, bis es <krümelig> ist.',
     'Gut rühren.',
     '- Tomaten',
@@ -345,6 +388,41 @@ test('getRecipe: ohne food (Freitext) → display/originalText wird zum Namen, q
   const recipe = await adapter.getRecipe('salz');
   assert.equal(recipe.ingredients[0].name, 'a pinch of salt');
   assert.equal(recipe.ingredients[0].quantity, null);
+});
+
+// #2823: eine Zutat, die auf ein anderes Rezept zeigt, hat food = null; ihr
+// display ist nur Menge und Einheit ("500 Gramm"). Der Name kommt dann aus dem
+// verknuepften Rezept, die Menge wie bei einem food.
+test('getRecipe: Zutat mit verknuepftem Rezept heisst wie das Rezept, Menge aus quantity+unit (#2823)', async () => {
+  mockHandler((req, res) => sendJson(res, mealieDetail({
+    recipeIngredient: [
+      { quantity: 2, unit: { name: 'Stueck' }, food: { name: 'Ei' } },
+      { quantity: 500, unit: { name: 'Gramm' }, food: null, display: '500 Gramm', referencedRecipe: { id: 'r2', name: 'Sub Recipe Test', slug: 'sub-recipe-test' } },
+    ],
+  })));
+  const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
+  assert.deepEqual(recipe.ingredients.map((/** @type {any} */ { name, quantity }) => ({ name, quantity })), [
+    { name: 'Ei', quantity: '2 Stueck' },
+    { name: 'Sub Recipe Test', quantity: '500 Gramm' },
+  ]);
+});
+
+// #2875: die Notiz einer Zutatenzeile ("red, small") wird Teil des Namens, in
+// Klammern, damit sie im Rezept und auf der Einkaufsliste steht. Eine
+// Freitextzeile traegt sie schon in display und bekommt sie kein zweites Mal.
+test('getRecipe: Notiz einer Zutat steht in Klammern hinter dem Namen, ohne Notiz bleibt der Name (#2875)', async () => {
+  mockHandler((req, res) => sendJson(res, mealieDetail({
+    recipeIngredient: [
+      { quantity: 1, unit: null, food: { name: 'Onion' }, note: '  red, small ' },
+      { quantity: 1, unit: null, food: { name: 'Garlic' }, note: '' },
+      { quantity: 1, unit: null, food: { name: 'Salt' } },
+      { quantity: 1, unit: null, food: null, referencedRecipe: { name: 'Pesto' }, note: 'homemade' },
+      { quantity: 0, unit: null, food: null, display: 'a pinch of pepper, freshly ground', note: 'freshly ground' },
+    ],
+  })));
+  const recipe = await new MealieAdapter(account).getRecipe('mit-schritten');
+  assert.deepEqual(recipe.ingredients.map((/** @type {any} */ i) => i.name),
+    ['Onion (red, small)', 'Garlic', 'Salt', 'Pesto (homemade)', 'a pinch of pepper, freshly ground']);
 });
 
 test('getRecipe: Mealie-Food-Label geht der Namens-Keyword-Suche vor', async () => {

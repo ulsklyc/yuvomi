@@ -13,7 +13,7 @@
  *          The visibility levels stay defined in server/authorize/rows/budget.ts,
  *          which the rights read; they stand here again for the document, and
  *          test:validate-budget holds both equal. Category and subcategory keys
- *          live in the database, currency codes in public/utils/currency-codes.js.
+ *          live in the database, currency codes in public/shared/currency-codes.js.
  *
  *          This file imports nothing: server/openapi.js must load without
  *          node_modules (the packaging contract), and the route files reach

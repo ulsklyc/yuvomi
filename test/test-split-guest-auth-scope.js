@@ -12,7 +12,7 @@
  * WAS DIE FAELLE HALTEN
  *   1. Der gemeldete Weg: `GET /auth/users` ist fuer einen Gast zu.
  *   2. JEDE Route des Auth-Routers, die nicht in der Allowlist steht, ist fuer
- *      einen Gast zu - aus dem Quelltext von server/auth.js aufgezaehlt, damit
+ *      einen Gast zu - aus dem laufenden Router von server/auth.js aufgezaehlt, damit
  *      eine neue Route ohne Eintrag hier rot wird statt still offen.
  *   3. Was der Gast-Client braucht, bleibt offen: `/auth/me`, Abmelden, der
  *      Changelog-Merker, die geteilten Ausgaben. Andere Module bleiben zu.
@@ -26,7 +26,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { readFileSync } from 'node:fs';
 
 import { startTestServer, cookieHeader } from './server-ready.js';
 
@@ -36,6 +35,7 @@ const { baseUrl: BASE } = await startTestServer({
 });
 const { SPLIT_GUEST_AUTH_ROUTES, splitGuestMayReach } = await import('../server/split-guest-scope.js');
 const db = (await import('../server/db.js')).get();
+const { router: authRouter, requireAuth } = await import('../server/auth.js');
 
 const API = `${BASE}/api/v1`;
 const json = { 'Content-Type': 'application/json' };
@@ -94,16 +94,20 @@ async function asGuest(method, path, body) {
 }
 
 /**
- * Alle Routen des Auth-Routers, aus dem Quelltext. `router.*` und die
- * `build*Routes(targetRouter)`-Bausteine haengen am selben Mount. Pfad-
- * parameter bekommen einen Beispielwert; das Gate entscheidet vor der Route.
+ * Alle Routen des Auth-Routers, aus dem laufenden Router: der Stack der
+ * Fassade server/auth.js, in den auch die `build*Routes(targetRouter)`-
+ * Bausteine eintragen. `needsAuth` heisst: dieselbe Funktion `requireAuth`
+ * steht in der Kette der Route. Pfadparameter bekommen einen Beispielwert;
+ * das Gate entscheidet vor der Route.
  */
 function authRoutes() {
-  const source = readFileSync(new URL('../server/auth.js', import.meta.url), 'utf8');
-  const pattern = /\b(?:router|targetRouter)\.(get|post|put|patch|delete)\('([^']+)',([^\n]*)/g;
   const routes = [];
-  for (const [, method, path, rest] of source.matchAll(pattern)) {
-    routes.push({ method: method.toUpperCase(), path, needsAuth: /\brequireAuth\b/.test(rest) });
+  for (const layer of authRouter.stack) {
+    if (!layer.route) continue;
+    const needsAuth = layer.route.stack.some((/** @type {any} */ l) => l.handle === requireAuth);
+    for (const [method, on] of Object.entries(layer.route.methods)) {
+      if (on && method !== '_all') routes.push({ method: method.toUpperCase(), path: layer.route.path, needsAuth });
+    }
   }
   return routes;
 }
@@ -111,8 +115,8 @@ function authRoutes() {
 const ROUTES = authRoutes();
 const listed = (method, path) => SPLIT_GUEST_AUTH_ROUTES.some(([m, p]) => m === method && p === `/auth${path}`);
 
-test('Voraussetzung: der Quelltext liefert die Routen des Auth-Routers', () => {
-  assert.ok(ROUTES.length >= 40, `nur ${ROUTES.length} Routen gefunden - das Muster greift nicht mehr`);
+test('Voraussetzung: der Router liefert die Routen des Auth-Routers', () => {
+  assert.ok(ROUTES.length >= 40, `nur ${ROUTES.length} Routen gefunden - der Stack wird nicht mehr gelesen`);
   assert.ok(ROUTES.some((r) => r.method === 'GET' && r.path === '/users'));
   assert.ok(ROUTES.some((r) => r.method === 'POST' && r.path === '/invites/accept'));
 });

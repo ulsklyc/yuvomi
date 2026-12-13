@@ -226,6 +226,28 @@ test('POST /restore: kein gültiges SQLite → 400, Live-DB unangetastet', async
   assert.doesNotThrow(() => database().prepare('SELECT 1').get());
 });
 
+// #2692: ein Fehler ohne Restore-Grund (Dateisystem, SQLite) ist kein Fall der
+// Anfrage. Er ging bisher als 400 mit seinem Text hinaus - samt absolutem Pfad.
+// Jetzt antwortet der zentrale Fehlerhandler: 500, fester Satz, Text ins Log.
+test('POST /restore: ein Dateisystemfehler ohne Grund -> 500 mit festem Satz, kein Pfad im Body (#2692)', async () => {
+  const versionBefore = dbmod.currentVersion();
+  const missing = path.join(TMP_ROOT, 'gibt-es-nicht', 'tmp');
+  const saved = process.env.TMPDIR;
+  process.env.TMPDIR = missing;
+  let r;
+  try {
+    r = await call('POST', '/restore', { actor: ADM, raw: Buffer.from('egal') });
+  } finally {
+    if (saved === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = saved;
+  }
+  assert.equal(r.status, 500, JSON.stringify(r.body));
+  assert.equal(r.body.reason, undefined, 'kein Restore-Grund erfunden');
+  const text = JSON.stringify(r.body);
+  assert.ok(!text.includes(missing), `der Pfad steht im Body: ${text}`);
+  assert.ok(!/ENOENT|mkdtemp/.test(text), `der Systemtext steht im Body: ${text}`);
+  assert.equal(dbmod.currentVersion(), versionBefore);
+});
+
 // ── WebDAV-Konfig: Validierung ──────────────────────────────────────────────────
 test('GET /webdav/config: unkonfiguriert → Passwort null, nicht configured', async () => {
   const r = await call('GET', '/webdav/config', { actor: ADM });
@@ -654,6 +676,8 @@ test('GET /database und POST /webdav/trigger: ein Backup ohne bestandene Integri
     const putsBefore = davSeen.filter((m) => m === 'PUT').length;
     const up = await call('POST', '/webdav/trigger', { actor: admin });
     assert.equal(up.status, 500, 'ein kaputtes Backup wird nicht hochgeladen');
+    assert.deepEqual(up.body, { error: 'The local backup could not be created.', code: 500, reason: 'backup_local_failed' },
+      'der lokale Schnappschuss scheitert mit seinem Grund, ohne Text der Pruefung');
     assert.equal(davSeen.filter((m) => m === 'PUT').length, putsBefore, 'kein PUT an WebDAV');
     assert.deepEqual(fs.readdirSync(BACKUP_DIR).sort(), localBefore, 'keine kaputte Datei im Backup-Ordner');
   } finally {

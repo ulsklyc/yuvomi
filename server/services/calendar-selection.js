@@ -90,6 +90,15 @@ export function calendarSources(d, viewerId, { reader = null } = {}) {
  * gibt, faellt weg; bleibt nichts uebrig, ist das `null` - keine Auswahl heisst
  * "alle Kalender", nie eine leere Kachel.
  *
+ * DIE ACHSE DER ANDEREN KALENDER-OPTIONEN der Uebersicht (`GET /dashboard`), nicht
+ * die der Einkaufs-Kachel: "nur meine" und die Geburtstage wirken auf die Termine
+ * der ganzen Uebersicht (Liste, Wochenstreifen, Heute-Blatt), und die Wand liest
+ * dieselbe Einstellung aus der Vorgabe des Haushalts. Eine Auswahl, die nur die
+ * Liste traefe, liesse den Streifen derselben Kachel Termine zeigen, die die Liste
+ * verschweigt. Die Familienkarte bleibt ungefiltert: sie ist eine eigene Kachel und
+ * zeigt je Mitglied, was ansteht. Ohne Zugang zum Kalender laeuft keiner der Leser,
+ * die Auswahl bleibt dann folgenlos.
+ *
  * @param {object} d
  * @param {unknown} raw `req.query.events_calendar`
  * @param {number|null} viewerId

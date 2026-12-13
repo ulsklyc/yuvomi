@@ -22,7 +22,6 @@
 
 import { isHouseholdMember, nonMemberMessage } from './household-members.js';
 import { actorForUser, authorize } from '../authorize/index.ts';
-import * as dbModule from '../db.js';
 
 // The modules a display acts in. authorize() denies by list, so a key outside the
 // permission catalog would pass it; a key that is not one of these is refused here,
@@ -74,19 +73,18 @@ export function isDisplayRequest(req) {
  * Zeile, die nur die Route hat, und ihre Absage ist eine andere (404 statt 403,
  * damit eine private Aufgabe nicht durch die Art der Absage bestaetigt wird).
  *
+ * @param {ReturnType<typeof import('../db.js').get>} db
  * @param {object} req
  * @param {*} rawId  die gewaehlte Person, wie sie im Rumpf ankam
  * @param {'tasks'|'rewards'} moduleKey
- * @param {{ db?: object }} [options]
- * @returns {{ ok: true, userId: number } | { ok: false, status: number, error: string }}
+ * @returns {{ ok: true, userId: number, status?: undefined } | { ok: false, status: number, error: string, reason?: string }}
  */
-export function displayActingPerson(req, rawId, moduleKey, { db } = {}) {
-  const database = db || dbModule.get();
+export function displayActingPerson(db, req, rawId, moduleKey) {
   const userId = rawId == null || rawId === '' ? null : Number(rawId);
-  if (!Number.isInteger(userId)) {
+  if (userId === null || !Number.isInteger(userId)) {
     return { ok: false, status: 400, error: 'A paired display must name the person it is acting for.' };
   }
-  if (!isHouseholdMember(userId, { db: database })) {
+  if (!isHouseholdMember(db, userId)) {
     return { ok: false, status: 400, error: nonMemberMessage([userId]) };
   }
   // Der Akteur ohne Request (server/authorize/): dieselbe `users`-Zeile und
@@ -95,7 +93,7 @@ export function displayActingPerson(req, rawId, moduleKey, { db } = {}) {
   // eben abgewiesen. Fuer jede Person, die hier ankommt, stuft `actorForUser()`
   // deshalb `system` ein, und die Antwort haengt wie zuvor nur an der Matrix
   // (test/test-household-members.js haelt die Tabelle).
-  const actor = actorForUser(database, userId);
+  const actor = actorForUser(db, userId);
   // Die Zeile GIBT es - `isHouseholdMember` hat sie eben gefunden. Der Guard
   // steht trotzdem: zwischen beiden Abfragen liegt kein `await` und damit kein
   // Yield-Punkt, aber ein fehlender Akteur ist eine Absage, keine 500.

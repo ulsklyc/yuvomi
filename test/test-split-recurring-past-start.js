@@ -14,7 +14,7 @@
  *        bleibt der Tag des eingegebenen Datums. `book` und ein Aufruf ohne
  *        `missed` lassen das Datum stehen (alte Clients aendern sich nicht).
  *        Der Dialog stellt die Frage; seine Zahl und sein Datum rechnet er mit
- *        derselben Datei (public/utils/interval-date.js), die der Server
+ *        derselben Datei (public/shared/interval-date.js), die der Server
  *        importiert.
  *
  * KEINE UHR: "heute" steht fest (Uhr per Mock UND Haushaltszone), der Lauf
@@ -31,7 +31,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 
 const dbmod = await import('../server/db.js');
-const { default: splitRouter } = await import('../server/routes/split-expenses.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { processDueRecurringExpenses } = await import('../server/services/split-expenses-scheduler.js');
@@ -102,7 +102,7 @@ const buchungen = (id) => db.prepare('SELECT expense_date FROM expenses WHERE re
 // Der Lauf, bis er fuer diese Serie nichts mehr bucht (hoechstens `max` Mal).
 function aufholen(max = 20) {
   for (let i = 0; i < max; i += 1) {
-    if (processDueRecurringExpenses(HEUTE).generated === 0) return;
+    if (processDueRecurringExpenses(db, HEUTE).generated === 0) return;
   }
   assert.fail('der Lauf holt nicht auf');
 }
@@ -209,7 +209,7 @@ test('Bearbeiten mit unbekanntem missed: 400 mit reason, nichts geaendert', asyn
 
 test('Server und Dialog zaehlen mit DERSELBEN Rechnung', async () => {
   const server = await import('../server/utils/interval-date.js');
-  const browser = await import('../public/utils/interval-date.js');
+  const browser = await import('../public/shared/interval-date.js');
   assert.equal(server.nextRunNotBefore, browser.nextRunNotBefore);
   assert.equal(server.addInterval, browser.addInterval);
 });

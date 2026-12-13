@@ -127,6 +127,7 @@ export function amountProblemText(problem, currency, { digits = null } = {}) {
  *   bleibt speicherbar (siehe `amountInputProblem`).
  *   `precision: false`: die Stellen nicht pruefen - fuer ein Formular, dessen
  *   Waehrung noch fehlt (das Waehrungsfeld meldet dann selbst).
+ * @returns {[HTMLInputElement, string] | false}
  */
 export function amountFieldError(input, currency, { precision = true, ...options } = {}) {
   if (!input) return false;

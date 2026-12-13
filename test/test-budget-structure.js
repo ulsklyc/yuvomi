@@ -14,7 +14,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 // Set the test database before router imports initialise db.js, including direct Node runs.
 process.env.DB_PATH = ':memory:';
@@ -158,46 +157,5 @@ test('öffentliche Export-Fläche vollständig re-exportiert', () => {
 // Erwartete Buchungen zählen in keiner Summe mit (#637)
 // --------------------------------------------------------
 
-/**
- * Als Regel über alle Dateien formuliert, nicht als Liste geprüfter Stellen:
- * eine neue Aggregation entsteht irgendwann, und eine Allowlist deckt genau die
- * nicht ab. Eine vergessene Stelle fällt sonst niemandem auf - sie zeigt nur
- * eine Zahl, die um eine erwartete Buchung danebenliegt.
- */
-const SUM_SOURCES = [
-  'server/routes/budget/entries.js',
-  'server/routes/budget/stats.js',
-  'server/routes/budget/plans.js',
-  'server/routes/budget/helpers.js',
-  'server/services/budget-slices.ts',
-];
-
-/** Zerlegt eine Datei in ihre SQL-Template-Literale. */
-function sqlStatements(source) {
-  return [...source.matchAll(/`([^`]*)`/g)].map((m) => m[1]).filter((sql) => /\bFROM\s+budget_entries\b/i.test(sql));
-}
-
-test('jede Summe über budget_entries schließt erwartete Buchungen aus', () => {
-  const offenders = [];
-  for (const file of SUM_SOURCES) {
-    const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-    for (const sql of sqlStatements(source)) {
-      if (!/\bSUM\s*\(/i.test(sql)) continue;
-      // Die Kennzahl der ausstehenden Buchungen selbst ist die Ausnahme: sie
-      // zählt genau das Gegenteil und sagt es im Ausdruck auch so.
-      if (/is_pending\s*=\s*1/.test(sql)) continue;
-      const guarded = /bookedOnly\(/.test(sql) || /is_pending\s*=\s*0/.test(sql);
-      if (!guarded) offenders.push(`${file}: ${sql.trim().slice(0, 90).replace(/\s+/g, ' ')}`);
-    }
-  }
-  assert.deepEqual(offenders, [], `Summe ohne is_pending-Filter:\n${offenders.join('\n')}`);
-});
-
-test('der Ausschluss kommt aus einer Quelle, nicht aus verstreuten Literalen', () => {
-  const helpers = readFileSync(new URL('../server/routes/budget/helpers.js', import.meta.url), 'utf8');
-  assert.match(helpers, /export function bookedOnly\(/, 'bookedOnly fehlt als geteilter Helfer');
-  for (const file of ['server/routes/budget/entries.js', 'server/routes/budget/stats.js', 'server/routes/budget/plans.js']) {
-    const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-    assert.ok(source.includes('bookedOnly'), `${file} nutzt den geteilten Helfer nicht`);
-  }
-});
+// Jede Summe ueber budget_entries schliesst erwartete Buchungen aus, ueber bookedOnly() aus
+// helpers.js: Lint-Regeln BOOKED-ONLY und PENDING-LITERAL (F16).

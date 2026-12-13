@@ -1,0 +1,70 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/dashboard 500
+# GET /api/v1/preferences 200
+# GET /api/v1/reminders/pending 200
+# GET /api/v1/weather?lang=de 200
+<main id="component-root">
+  <div class="app-page app-page--dashboard dashboard" data-composition="dashboard">
+    <h1 class="sr-only">
+      Übersicht
+    </h1>
+    <div class="dashboard-shell" id="dashboard-shell">
+      <section class="dashboard-overview">
+        <div class="dashboard-overview__header">
+          <span class="dashboard-overview__date">
+            Mittwoch, 11. März
+          </span>
+          <h2 class="dashboard-overview__title dashboard-overview__title--morning">
+            Guten Morgen, Admin
+          </h2>
+          <div class="dashboard-overview__tools">
+            <button aria-haspopup="dialog" aria-label="Suche" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-search" title="Suche">
+              <i aria-hidden="true" data-lucide="search">
+              </i>
+            </button>
+            <button aria-label="Wand-Modus starten" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-wall-enter" title="Wand-Modus starten">
+              <i aria-hidden="true" data-lucide="maximize-2">
+              </i>
+            </button>
+            <button aria-label="Anpassen" class="btn btn--icon btn--secondary dashboard-icon-btn" id="dashboard-customize-btn" title="Anpassen">
+              <i aria-hidden="true" data-lucide="settings-2">
+              </i>
+            </button>
+            <button aria-expanded="false" aria-haspopup="menu" aria-label="Anpassen" class="btn btn--icon btn--secondary dashboard-icon-btn dashboard-tools-btn popover-menu__trigger" popovertarget="dashboard-tools-menu" title="Anpassen" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="settings-2">
+              </i>
+            </button>
+            <div class="popover-menu" id="dashboard-tools-menu" popover role="menu">
+              <button class="popover-menu__item" data-action="dashboard-customize" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="layout-grid">
+                </i>
+                <span>
+                  Widgets anpassen
+                </span>
+              </button>
+              <button class="popover-menu__item" data-action="dashboard-wall" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="maximize-2">
+                </i>
+                <span>
+                  Wand-Modus starten
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="dashboard-error" role="alert">
+        <i aria-hidden="true" class="dashboard-error__icon" data-lucide="cloud-off">
+        </i>
+        <p class="dashboard-error__text">
+          Der Server antwortet gerade nicht. Bitte später erneut versuchen.
+        </p>
+        <button class="btn btn--secondary" id="dashboard-retry" type="button">
+          <i aria-hidden="true" data-lucide="refresh-cw">
+          </i>
+          Erneut versuchen
+        </button>
+      </div>
+    </div>
+  </div>
+</main>

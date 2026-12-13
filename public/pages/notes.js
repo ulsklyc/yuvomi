@@ -17,7 +17,7 @@ import { t } from '/i18n.js';
 import { esc, renderMarkdownLight } from '/utils/html.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { rowMenuHtml } from '/utils/row-action.js';
-import { splitKeepingLineEndings } from '/utils/markdown-checklist.js';
+import { splitKeepingLineEndings } from '/shared/markdown-checklist.js';
 import { renderMarkdownToolbar, wireMarkdownToolbar } from '/utils/markdown-toolbar.js';
 import { renderSkeletonList } from '/utils/skeleton.js';
 import { renderPageSearch, wirePageSearch } from '/utils/page-search.js';
@@ -41,10 +41,10 @@ import {
   findExactCategory,
   moveCategoryPickerOption,
 } from '/utils/note-category-picker.js';
-import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '/utils/note-category-name.js';
+import { NOTE_CATEGORY_NAME_MAX_LENGTH } from '/shared/note-category-name.js';
 import { canChangeRecord, isNavModuleReadOnly } from '/permissions.js';
 import { errorSentence, isAlreadyDeleted } from '/utils/friendly-error.js';
-import { mayChangeNoteLock, mayChangeNoteVisibility, noteLockedFor } from '/utils/note-access.js';
+import { mayChangeNoteLock, mayChangeNoteVisibility, noteLockedFor } from '/shared/note-access.js';
 import { hidesPrivacyControls } from '/utils/household.js';
 
 // --------------------------------------------------------

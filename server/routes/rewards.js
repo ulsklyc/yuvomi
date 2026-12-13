@@ -157,7 +157,7 @@ router.put('/participants/:userId', requireAdmin, validateRequest(), (req, res) 
   // abgeschaltet ist sie keine mehr, und neu anlegen geht nicht.
   if (enabled === 1) {
     const current = db.get().prepare('SELECT enabled FROM reward_participants WHERE user_id = ?').get(userId);
-    const strangers = newNonMembers([userId], { stored: current?.enabled === 1 ? [userId] : [] });
+    const strangers = newNonMembers(db.get(), [userId], { stored: current?.enabled === 1 ? [userId] : [] });
     if (strangers.length) return res.status(400).json({ error: nonMemberMessage(strangers), code: 400 });
   }
 
@@ -447,7 +447,7 @@ router.post('/redemptions', validateRequest(), (req, res) => {
   // verschiebt diese Grenze nicht, in keine Richtung.
   let targetId;
   if (isDisplayRequest(req)) {
-    const actor = displayActingPerson(req, req.body?.user_id, 'rewards', { db: d });
+    const actor = displayActingPerson(d, req, req.body?.user_id, 'rewards');
     if (!actor.ok) return res.status(actor.status).json({ error: actor.error, code: actor.status, ...(actor.reason ? { reason: actor.reason } : {}) });
     targetId = actor.userId;
   } else {
@@ -539,7 +539,7 @@ function fileMoneyRequest(req, res, d, me) {
   }
   const targetId = req.body?.user_id != null && isAdminRequest(req) ? toInt(req.body.user_id) : me;
   if (!targetId) return res.status(400).json({ error: 'user_id is required.', code: 400 });
-  if (!isHouseholdMember(targetId, { db: d }) || !hasMoneyAccount(d, targetId)) {
+  if (!isHouseholdMember(d, targetId) || !hasMoneyAccount(d, targetId)) {
     return res.status(400).json({ error: 'This person has no pocket money account.', code: 400, reason: 'no_money_account' });
   }
   let amount;
@@ -597,7 +597,7 @@ function decideMoneyRequest(res, d, row, action, me) {
       // direkt. Eine Anfrage, die das Deaktivieren ueberlebt hat (aelter als
       // die Regel), wird hier nicht mehr freigegeben, sondern storniert - die
       // Einzahlung landete sonst auf einem Konto, das keine Liste mehr zeigt.
-      if (!isHouseholdMember(row.user_id, { db: d })) {
+      if (!isHouseholdMember(d, row.user_id)) {
         closeFormerMoney(d, row.user_id);
         return 'account_deactivated';
       }
@@ -858,7 +858,7 @@ router.post('/money/entries', requireAdmin, validateRequest(), (req, res) => {
   // EIN EHEMALIGES KONTO WIRD NUR NOCH AUSGEZAHLT: abziehen ja (nie unter
   // null), gutschreiben nein. Wer sonst kein Haushaltsmitglied ist (Gast,
   // Hauspersonal), hat kein Taschengeld.
-  if (!isHouseholdMember(userId, { db: d })) {
+  if (!isHouseholdMember(d, userId)) {
     if (!isFormerMoneyAccount(d, userId) || !hasMoneyAccount(d, userId))
       return res.status(400).json({ error: 'Only household members can have pocket money.', code: 400 });
     if (direction !== 'debit') {
@@ -904,7 +904,7 @@ router.post('/money/accounts', requireAdmin, validateRequest(), (req, res) => {
   const userId = toInt(req.body?.user_id);
   if (!Number.isFinite(userId) || !d.prepare('SELECT id FROM users WHERE id = ?').get(userId))
     return res.status(404).json({ error: 'User not found.', code: 404 });
-  if (!isHouseholdMember(userId, { db: d })) {
+  if (!isHouseholdMember(d, userId)) {
     if (isFormerMoneyAccount(d, userId)) {
       return res.status(409).json({
         error: 'This account is deactivated; no pocket money account can be opened for it.', code: 409, reason: 'account_deactivated',
@@ -951,7 +951,7 @@ router.put('/money/plans/:userId', requireAdmin, validateRequest(), (req, res) =
   const userId = toInt(req.params.userId);
   if (!Number.isFinite(userId) || !d.prepare('SELECT id FROM users WHERE id = ?').get(userId))
     return res.status(404).json({ error: 'User not found.', code: 404 });
-  if (!isHouseholdMember(userId, { db: d })) {
+  if (!isHouseholdMember(d, userId)) {
     // Der Plan eines ehemaligen Kontos bleibt pausiert: weder aendern noch
     // fortsetzen. Beenden (DELETE) geht weiter.
     if (isFormerMoneyAccount(d, userId)) {

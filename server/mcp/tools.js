@@ -197,7 +197,7 @@ function pickFields(row, fields) {
  * `{ category: null }`, and the route reads that differently - `textShape`
  * WITHOUT `{ nullable: true }` makes it "category must be text.", a 400. `''`
  * passes the route's checks; until the task route read it itself
- * (`normalizeBlankTaskFields` in server/routes/tasks.js), its defaults
+ * (`normalizeBlankTaskFields` in server/routes/tasks/crud.ts), its defaults
  * (`category = FALLBACK_CATEGORY`, `priority = 'none'`) applied to `undefined`
  * only: the row got the orphan key `''` (cleaned up by migration v114),
  * `priority: ''` ran into the CHECK as a 500, `description: ''` stored `''`

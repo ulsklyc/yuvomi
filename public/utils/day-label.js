@@ -15,8 +15,8 @@
  */
 
 import { t, getLocale, formatDate, formatDayMonth, formatTime } from '/i18n.js';
-import { todayKey, addLocalDays } from '/utils/date.js';
-import { zonedUTCProxy, zonedDateKey } from '/utils/timezone.js';
+import { todayKey, addLocalDays } from '/shared/date.js';
+import { zonedUTCProxy, zonedDateKey } from '/shared/timezone.js';
 
 /**
  * Die Tages-Überschrift zu einem Datums-Key der Anzeigezone.

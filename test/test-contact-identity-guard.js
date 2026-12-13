@@ -115,8 +115,8 @@ async function withResetRoutes(fn) {
   const router = express.Router();
   buildResetRoutes(router, {
     database: db,
-    emailService: { isConfigured: () => true, sendMail: async (m) => { sent.push(m); } },
-    resetService: createPasswordResetService({ db }),
+    emailService: { isConfigured: () => true, sendMail: async (_db, m) => { sent.push(m); } },
+    resetService: createPasswordResetService(),
     baseUrl: 'https://yuvomi.test',
     limiter: (_req, _res, next) => next(),
     // Der Versand laeuft nach der Antwort; `post` wartet ihn ab, damit `sent`
@@ -381,7 +381,7 @@ test('adding a contact to a group creates a split guest, not a household member'
   const { userId, groupId } = await contactIntoGroup('Grandma', 'grandma@example.test');
   const guest = db.prepare('SELECT group_id, created_by FROM split_expense_guest_users WHERE user_id = ?').get(userId);
   assert.deepEqual(guest, { group_id: groupId, created_by: kidId });
-  assert.equal(isHouseholdMember(userId, { db }), false);
+  assert.equal(isHouseholdMember(db, userId), false);
   const members = await call(admin, 'GET', '/family/members');
   assert.equal(members.status, 200);
   assert.ok(!members.body.data.some((m) => m.id === userId), 'listed as a household member');
@@ -410,7 +410,7 @@ test('an account created from a contact with a foreign address hands out nothing
     const r = await call(session, 'GET', path);
     assert.equal(r.status, 403, `${path} reachable for the account created from a contact`);
   }
-  assert.equal(isHouseholdMember(userId, { db }), false);
+  assert.equal(isHouseholdMember(db, userId), false);
 });
 
 // Nach dem Passwort-Hash (dem einzigen await) laeuft alles in EINER

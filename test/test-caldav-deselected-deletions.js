@@ -60,7 +60,7 @@ function reset() {
     'caldav_calendar_selection', 'caldav_todo_pending_deletions', 'tasks',
     'shopping_items', 'shopping_lists', 'caldav_reminder_selection', 'caldav_accounts',
   ]) db.prepare(`DELETE FROM ${table}`).run();
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
   accountId = Number(db.prepare(`
     INSERT INTO caldav_accounts (name, caldav_url, username, password) VALUES ('Fake', ?, 'u', 'p')
@@ -131,11 +131,11 @@ async function mirroredEvent({ withAddress = true } = {}) {
 
 /** Wie die Löschroute: erst vormerken, dann die Zeile entfernen. */
 function deleteInYuvomi(row) {
-  assert.equal(outbound.queueEventDeletion(row), true, 'die Löschung wurde nicht vorgemerkt');
+  assert.equal(outbound.queueEventDeletion(db, row), true, 'die Löschung wurde nicht vorgemerkt');
   db.prepare('DELETE FROM calendar_events WHERE id = ?').run(row.id);
 }
 
-const select = (url, enabled) => caldavSync.updateCalendarSelection(accountId, url, enabled);
+const select = (url, enabled) => caldavSync.updateCalendarSelection(dbmod.get(), accountId, url, enabled);
 const eventOrders = () => db.prepare(
   'SELECT calendar_external_id, event_external_id, object_url, attempts, etag FROM calendar_pending_deletions ORDER BY id'
 ).all();
@@ -261,7 +261,7 @@ test('Bedingter Auftrag (ETag) im abgewählten Kalender: wartet, und läuft dana
   const a = calendar('a');
   calendar('b');
   const rest = dav.putObject(a, 'rest.ics', ics('VEVENT', 'moved@test', 'Rest eines Umzugs'));
-  outbound.queueDeletion({
+  outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: a, eventExternalId: 'moved@test',
     objectUrl: rest.url, accountId, etag: rest.etag,
   });
@@ -286,7 +286,7 @@ test('Bedingter Auftrag, das Objekt wurde während der Abwahl geändert: beim Wi
   const a = calendar('a');
   calendar('b');
   const rest = dav.putObject(a, 'rest.ics', ics('VEVENT', 'moved@test', 'Rest eines Umzugs'));
-  outbound.queueDeletion({
+  outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: a, eventExternalId: 'moved@test',
     objectUrl: rest.url, accountId, etag: rest.etag,
   });
@@ -356,7 +356,7 @@ test('Die Auflistung nennt den Kalender ohne Schlussstrich: der Auftrag gilt nic
   const { a, row } = await mirroredEvent({ withAddress: false });
   select(a, false);
   deleteInYuvomi(row);
-  assert.equal(outbound.dropDeletionsOfMissingCalendars('caldav', {
+  assert.equal(outbound.dropDeletionsOfMissingCalendars(db, 'caldav', {
     accountId, listedUrls: [a.replace(/\/$/, '')],
   }), 0);
   assert.equal(eventOrders().length, 1);
@@ -401,7 +401,7 @@ test('Konto gelöscht: seine wartenden Aufträge fallen mit ihm', async () => {
   select(a, false);
   deleteInYuvomi(row);
   assert.equal(eventOrders().length, 1);
-  caldavSync.deleteAccount(accountId);
+  caldavSync.deleteAccount(dbmod.get(), accountId);
   assert.deepEqual(eventOrders(), []);
 });
 
@@ -452,9 +452,9 @@ test('iCloud: ein Auftrag für einen Kalender, den die Auflistung nicht mehr nen
   const kept = dav.addCollection('icloud', { name: 'iCloud' });
   dav.putObject(kept, 'neighbour.ics', ics('VEVENT', 'apple-neighbour@test', 'Nachbar'));
   const gone = dav.addCollection('old', { name: 'Alt' });
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   try {
-    outbound.queueDeletion({ source: 'apple', calendarExternalId: gone, eventExternalId: 'apple-gone@test' });
+    outbound.queueDeletion(db, { source: 'apple', calendarExternalId: gone, eventExternalId: 'apple-gone@test' });
     // Aufgelistet, aber nicht lesbar: so bleibt ein Auftrag in iCloud liegen.
     dav.refuse({ method: 'REPORT', path: new URL(gone).pathname, status: 500 });
     await capture('warn', () => appleCalendar.sync());
@@ -466,7 +466,7 @@ test('iCloud: ein Auftrag für einen Kalender, den die Auflistung nicht mehr nen
     assert.deepEqual(eventOrders(), [], 'der Auftrag wartet auf einen Kalender, den es in iCloud nicht mehr gibt');
     assert.equal(deletes(), 0);
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 
@@ -475,15 +475,15 @@ test('iCloud: der Abruf eines aufgelisteten Kalenders scheitert - sein Auftrag b
   const kept = dav.addCollection('icloud', { name: 'iCloud' });
   dav.putObject(kept, 'neighbour.ics', ics('VEVENT', 'apple-neighbour@test', 'Nachbar'));
   const shaky = dav.addCollection('shaky', { name: 'Wackelig' });
-  appleCalendar.saveCredentials(dav.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
   try {
-    outbound.queueDeletion({ source: 'apple', calendarExternalId: shaky, eventExternalId: 'apple-wait@test' });
+    outbound.queueDeletion(db, { source: 'apple', calendarExternalId: shaky, eventExternalId: 'apple-wait@test' });
     dav.refuse({ method: 'REPORT', path: new URL(shaky).pathname, status: 500 });
     await capture('warn', () => appleCalendar.sync());
     assert.equal(eventOrders().length, 1);
     assert.equal(eventOrders()[0].attempts, 0);
   } finally {
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 
@@ -496,7 +496,7 @@ test('iCloud: ein während des Abrufs gelöschter Termin kommt nicht zurück (#2
   const icloud = davAny.addCollection('icloud', { name: 'iCloud' });
   davAny.putObject(icloud, 'neighbour.ics', ics('VEVENT', 'apple-neighbour@test', 'Nachbar'));
   davAny.putObject(icloud, 'gone.ics', ics('VEVENT', 'apple-gone@test', 'Weg damit'));
-  appleCalendar.saveCredentials(davAny.url, 'u', 'p');
+  appleCalendar.saveCredentials(db, davAny.url, 'u', 'p');
   let deleted = false;
   try {
     await appleCalendar.sync();
@@ -518,7 +518,7 @@ test('iCloud: ein während des Abrufs gelöschter Termin kommt nicht zurück (#2
     assert.deepEqual(eventRows('apple-gone@test'), [], 'der gelöschte Termin ist als Import zurückgekommen');
   } finally {
     davAny.allowAll();
-    appleCalendar.clearCredentials();
+    appleCalendar.clearCredentials(db);
   }
 });
 
@@ -551,7 +551,7 @@ test('CalDAV: ein während des Abrufs samt Terminen abgewählter Kalender liest 
         switchedOff = true;
         // Wie die Route: abwählen und die gespiegelten Termine mitnehmen.
         const account = /** @type {{ id: number }} */ (db.prepare('SELECT id FROM caldav_accounts').get());
-        caldavSync.updateCalendarSelection(account.id, a, false, { deleteEvents: true });
+        caldavSync.updateCalendarSelection(dbmod.get(), account.id, a, false, { deleteEvents: true });
       }
       return false;
     },
@@ -640,7 +640,7 @@ const titleOf = (/** @type {string} */ uid) => /** @type {{ title: string } | un
 
 test('CalDAV: in der Atempause samt Terminen abgewählt - kein Termin des Kalenders kommt zurück (#2941)', async (t) => {
   await abortedInPause(t, (a) => {
-    caldavSync.updateCalendarSelection(accountOfTest(), a, false, { deleteEvents: true });
+    caldavSync.updateCalendarSelection(dbmod.get(), accountOfTest(), a, false, { deleteEvents: true });
   });
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, 0,
@@ -649,7 +649,7 @@ test('CalDAV: in der Atempause samt Terminen abgewählt - kein Termin des Kalend
 
 test('CalDAV: in der Atempause ohne Termine abgewählt - der Rest wird weder gelesen noch weggeräumt (#2941)', async (t) => {
   await abortedInPause(t, (a) => {
-    caldavSync.updateCalendarSelection(accountOfTest(), a, false);
+    caldavSync.updateCalendarSelection(dbmod.get(), accountOfTest(), a, false);
   });
 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n, 61,
@@ -663,7 +663,7 @@ test('CalDAV: in der Atempause abgewählt - eine Bearbeitung geht nicht in den a
     // Bearbeitet wie über die Route, dann abgewählt; `bulk-5` ist vor der
     // Atempause gelesen.
     db.prepare("UPDATE calendar_events SET title = 'Lokal', outbound_dirty = 1 WHERE external_calendar_id = 'bulk-5@test'").run();
-    caldavSync.updateCalendarSelection(accountOfTest(), a, false);
+    caldavSync.updateCalendarSelection(dbmod.get(), accountOfTest(), a, false);
   });
 
   const puts = davAny.seen('PUT').filter((/** @type {{ body: string }} */ r) => r.body.includes('SUMMARY:Lokal'));
@@ -695,7 +695,7 @@ function deleteTodoInYuvomi(module, table, row) {
   db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(row.id);
 }
 
-const selectList = (url, enabled) => remindersSync.updateReminderSelection(accountId, url, { enabled });
+const selectList = (url, enabled) => remindersSync.updateReminderSelection(db, accountId, url, { enabled });
 
 for (const module of ['tasks', 'shopping']) {
   test(`${module}: abgewählte Liste - weder Lauf noch Sofortversuch löschen dort, der Auftrag altert nicht`, async () => {
@@ -797,15 +797,25 @@ test('tasks: eine Liste, die die Auswahl nicht kennt, wird nicht als verschwunde
   const { a, b, row, table } = await mirroredTodo();
   deleteTodoInYuvomi('tasks', table, row);
   db.prepare('DELETE FROM caldav_reminder_selection WHERE list_url = ?').run(a);
-  assert.equal(todoOutbound.dropDeletionsOfMissingLists(accountId, [b]), 0);
+  assert.equal(todoOutbound.dropDeletionsOfMissingLists(db, accountId, [b]), 0);
   assert.equal(todoOrders().length, 1);
   // Mit der Liste in der Auswahl und derselben Auflistung fällt er.
   db.prepare(`
     INSERT INTO caldav_reminder_selection (account_id, list_url, list_name, target_module, enabled)
     VALUES (?, ?, 'ta', 'tasks', 0)
   `).run(accountId, a.replace(/\/$/, ''));
-  assert.equal(todoOutbound.dropDeletionsOfMissingLists(accountId, [`${a}`]), 0, 'aufgelistet, also nicht verschwunden');
-  assert.equal(todoOutbound.dropDeletionsOfMissingLists(accountId, [b]), 1);
+  assert.equal(todoOutbound.dropDeletionsOfMissingLists(db, accountId, [`${a}`]), 0, 'aufgelistet, also nicht verschwunden');
+  assert.equal(todoOutbound.dropDeletionsOfMissingLists(db, accountId, [b]), 1);
+});
+
+test('tasks: eingeschaltete Liste verschwindet - sie wird abgeschaltet, ihre Aufgaben bleiben in diesem Lauf (#508)', async () => {
+  const { a } = await mirroredTodo();
+  /** @type {any} */ (dav).removeCollection(a);
+
+  await remindersSync.sync();
+  assert.equal(db.prepare('SELECT enabled FROM caldav_reminder_selection WHERE list_url = ?').get(a).enabled, 0, 'die verschwundene Liste ist noch eingeschaltet');
+  assert.equal(db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE external_uid = ?').get(TODO_UID).c, 1,
+    'der Lauf hat die Aufgaben einer nicht abgerufenen Liste geprunt');
 });
 
 test('tasks: abgewählte Liste auf dem Server gelöscht - der Auftrag fällt ohne Anfrage', async () => {
@@ -876,7 +886,7 @@ test('tasks: Konto gelöscht - seine wartenden Aufträge fallen mit ihm', async 
   selectList(a, false);
   deleteTodoInYuvomi('tasks', table, row);
   assert.equal(todoOrders().length, 1);
-  caldavSync.deleteAccount(accountId);
+  caldavSync.deleteAccount(dbmod.get(), accountId);
   assert.deepEqual(todoOrders(), []);
 });
 
@@ -887,4 +897,94 @@ test('tasks: der Lauf meldet wartende Aufträge einmal, nicht bei jedem Lauf', a
   const waiting = (lines) => lines.filter((line) => line.includes('wait for a reminder list that is not selected'));
   assert.equal(waiting(await capture('info', () => remindersSync.sync())).length, 1);
   assert.equal(waiting(await capture('info', () => remindersSync.sync())).length, 0);
+});
+
+// Der Prune je Konto (#508): `tasks`/`shopping_items` räumt nur in den Listen
+// ab, die dieser Lauf gelesen hat. Eine abgewählte oder verschwundene Liste
+// heisst "nicht mehr abgleichen", nicht "lokal leeren" - auch dann nicht,
+// wenn eine andere Liste desselben Moduls eingeschaltet bleibt.
+for (const module of ['tasks', 'shopping']) {
+  /** @param {string} table @param {string} uid @returns {number} */
+  const count = (table, uid) => /** @type {any} */ (db.prepare(`SELECT COUNT(*) AS c FROM ${table} WHERE external_uid = ?`).get(uid)).c;
+
+  test(`${module}: von Hand abgewählt, eine andere Liste bleibt an - die Einträge der abgewählten bleiben (#508)`, async () => {
+    const { a, table } = await mirroredTodo(module);
+    selectList(a, false);
+    for (let i = 0; i < 3; i++) await remindersSync.sync();
+    assert.equal(count(table, TODO_UID), 1, 'der Lauf hat einen Eintrag einer abgewählten Liste geprunt');
+    assert.equal(count(table, 'neighbour-ta@test'), 1, 'der Lauf hat einen Eintrag einer abgewählten Liste geprunt');
+  });
+
+  test(`${module}: eingeschaltete Liste verschwindet - ihre Einträge bleiben auch in den nächsten Läufen (#508)`, async () => {
+    const { a, table } = await mirroredTodo(module);
+    /** @type {any} */ (dav).removeCollection(a);
+    for (let i = 0; i < 3; i++) await remindersSync.sync();
+    assert.equal(count(table, TODO_UID), 1, 'ein späterer Lauf hat die Einträge der verschwundenen Liste geprunt');
+  });
+
+  test(`${module}: neben einer abgewählten Liste fällt ein am Server gelöschter Eintrag der gelesenen weiter`, async () => {
+    const { a, b, table } = await mirroredTodo(module);
+    // Ein zweiter Eintrag in b: sonst liefert b nichts, und der Leer-Guard misst.
+    /** @type {any} */ (dav).putObject(b, 'stays.ics', ics('VTODO', 'stays-tb@test', 'Bleibt'));
+    await remindersSync.sync();
+    selectList(a, false);
+    /** @type {any} */ (dav).removeObject(b, 'neighbour-tb.ics');
+    await remindersSync.sync();
+    assert.equal(count(table, 'neighbour-tb@test'), 0, 'der Prune in der gelesenen Liste greift nicht mehr');
+    assert.equal(count(table, TODO_UID), 1);
+  });
+}
+
+test('pruneRemoved: eine Liste, die der Server ohne Schlussstrich nennt, gilt als gelesen (#508)', async () => {
+  // Der Lauf übernimmt die Adresse der Auflistung; manche Server nennen eine
+  // Collection ohne Schlussstrich, die Objektadresse trägt ihn immer.
+  const { a, b } = await mirroredTodo();
+  const account = /** @type {any} */ (db.prepare('SELECT id FROM caldav_accounts').get()).id;
+  const removed = remindersSync.pruneRemoved(db, 'tasks', account, ['other@test'], [], [b.replace(/\/+$/, '')]);
+  assert.equal(removed, 1, 'der Eintrag der gelesenen Liste fiel nicht');
+  const left = /** @type {any[]} */ (db.prepare('SELECT external_uid FROM tasks ORDER BY external_uid').all()).map((r) => r.external_uid);
+  assert.deepEqual(left, ['neighbour-ta@test', TODO_UID], `aus der nicht gelesenen Liste ${a} fiel etwas`);
+});
+
+test('tasks: eine Zeile ohne Objektadresse lässt sich keiner Liste zuordnen und fällt wie bisher', async () => {
+  const { b } = await mirroredTodo();
+  /** @type {any} */ (dav).putObject(b, 'stays.ics', ics('VTODO', 'stays-tb@test', 'Bleibt'));
+  await remindersSync.sync();
+  db.prepare('UPDATE tasks SET external_object_url = NULL WHERE external_uid = ?').run('neighbour-tb@test');
+  /** @type {any} */ (dav).removeObject(b, 'neighbour-tb.ics');
+  await remindersSync.sync();
+  assert.equal(/** @type {any} */ (db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE external_uid = ?').get('neighbour-tb@test')).c, 0);
+});
+
+test('pruneRemoved: Auflistung und Abruf kodieren die Liste verschieden - sie gilt als gelesen (#508)', async () => {
+  const { b } = await mirroredTodo();
+  // Der Abruf nennt `%40`, die Auflistung `@` - dieselbe Collection.
+  db.prepare("UPDATE tasks SET external_object_url = replace(external_object_url, '/tb/', '/t%40b/') WHERE external_uid = ?")
+    .run('neighbour-tb@test');
+  const account = /** @type {any} */ (db.prepare('SELECT id FROM caldav_accounts').get()).id;
+  const removed = remindersSync.pruneRemoved(db, 'tasks', account, ['other@test'], [], [b.replace('/tb/', '/t@b/')]);
+  assert.equal(removed, 1, 'die Schreibweise der Prozentkodierung hält den Prune in der gelesenen Liste auf');
+});
+
+test('tasks: eine hier angelegte, nie gesehene Aufgabe in einer abgewählten Liste bleibt ein Spiegel (#1839, #508)', async () => {
+  const { a, b, row } = await mirroredTodo();
+  /** @type {any} */ (dav).putObject(b, 'stays.ics', ics('VTODO', 'stays-tb@test', 'Bleibt'));
+  await remindersSync.sync();
+  db.prepare('UPDATE tasks SET external_uid = ?, seen_on_server = 0 WHERE id = ?')
+    .run(todoOutbound.todoUidFor(db, 'tasks', row.id), row.id);
+  selectList(a, false);
+  await remindersSync.sync();
+  const after = /** @type {any} */ (db.prepare('SELECT external_source FROM tasks WHERE id = ?').get(row.id));
+  assert.equal(after?.external_source, 'caldav', 'die Aufgabe einer abgewählten Liste ging zurück auf lokal');
+});
+
+test('tasks: eine Liste wechselt zum Einkauf - ihre Aufgaben bleiben, die Aufgabenseite liest sie nicht mehr', async () => {
+  // Gelesen heisst je Modul gelesen (#1911): für die Aufgaben ist die Liste
+  // nach dem Wechsel ungelesen, wie eine abgewählte. Das Ablösen der alten
+  // Spiegel ist #3111.
+  const { a } = await mirroredTodo();
+  remindersSync.updateReminderSelection(db, /** @type {any} */ (db.prepare('SELECT id FROM caldav_accounts').get()).id, a, { targetModule: 'shopping' });
+  await remindersSync.sync();
+  await remindersSync.sync();
+  assert.equal(/** @type {any} */ (db.prepare('SELECT COUNT(*) AS c FROM tasks WHERE external_uid = ?').get(TODO_UID)).c, 1);
 });

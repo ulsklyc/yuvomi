@@ -1,0 +1,2088 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/subscriptions 200
+# GET /api/v1/budget/subscriptions/meta 200
+# GET /api/v1/budget/subscriptions/settings 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div aria-busy="false" class="app-page app-page--full subscriptions-page" data-composition="full">
+    <div class="subscriptions-summary" id="subscriptions-summary">
+      <div class="budget-glance budget-glance--everywhere budget-glance--lead row-carrier">
+        <div class="budget-glance__row budget-glance__row--static">
+          <span class="budget-glance__lead">
+            <span class="budget-glance__label">
+              Monatliche Kosten
+            </span>
+            <span class="budget-glance__value budget-glance__value--neutral">
+              65,35 €
+            </span>
+          </span>
+          <span class="budget-glance__flows">
+            <span class="budget-glance__flow budget-glance__flow--negative">
+              Über Budget
+              <span class="budget-glance__amount">
+                15,35 €
+              </span>
+            </span>
+            <span class="budget-glance__flow">
+              Jahresprognose
+              <span class="budget-glance__amount">
+                784,20 €
+              </span>
+            </span>
+          </span>
+        </div>
+      </div>
+    </div>
+    <section aria-labelledby="subscriptions-list-title" class="subscriptions-list-section">
+      <div class="section-toolbar subscriptions-section-head">
+        <div class="subscriptions-section-head__lead">
+          <h2 class="u-section-title" id="subscriptions-list-title" tabindex="-1">
+            Abonnements
+          </h2>
+          <span class="list-group__count" id="subscriptions-list-count">
+            7
+          </span>
+        </div>
+        <span class="subscriptions-rates-slot" id="subscriptions-rates-slot">
+          <button class="btn btn--secondary" id="subscriptions-refresh-rates">
+            <i aria-hidden="true" data-lucide="refresh-cw">
+            </i>
+            Kurse aktualisieren
+          </button>
+        </span>
+        <label class="page-search subscriptions-search" for="subscriptions-search">
+          <span class="page-search__label sr-only">
+            Abonnements suchen
+          </span>
+          <span class="page-search__control">
+            <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+            </i>
+            <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="subscriptions-search" placeholder="Abonnements durchsuchen" spellcheck="false" type="search">
+            <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+              <i aria-hidden="true" data-lucide="x">
+              </i>
+            </button>
+          </span>
+        </label>
+        <button aria-haspopup="dialog" aria-label="Filter" class="btn btn--secondary subscriptions-filter-btn" id="subscriptions-filters" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+          </i>
+          <span class="subscriptions-filter-btn__label">
+            Filter
+          </span>
+          <span aria-hidden="true" class="subscriptions-filter-btn__count" hidden>
+            0
+          </span>
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary popover-menu__trigger subscriptions-tools" popovertarget="subscriptions-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div aria-label="Weitere Aktionen" class="popover-menu subscriptions-tools-menu" id="subscriptions-tools-menu" popover role="menu">
+          <div aria-labelledby="subscriptions-tools-sort-label" class="popover-menu__group" role="group">
+            <div class="popover-menu__label" id="subscriptions-tools-sort-label">
+              Sortierung
+            </div>
+            <button aria-checked="true" class="popover-menu__item" data-sort="due" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Nächstes Fälligkeitsdatum
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="cost-desc" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Höchste monatliche Kosten
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="cost-asc" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Niedrigste monatliche Kosten
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="name" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Alphabetisch
+              </span>
+            </button>
+          </div>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" id="subscriptions-manage" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Kategorien und Zahlungsarten verwalten
+            </span>
+          </button>
+          <button class="popover-menu__item" id="subscriptions-settings" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="settings-2">
+            </i>
+            <span>
+              Abonnement-Einstellungen
+            </span>
+          </button>
+        </div>
+      </div>
+      <div aria-label="Aktive Filter" class="subscriptions-active-filters" hidden id="subscriptions-active-filters" role="group">
+      </div>
+      <div id="subscriptions-content">
+        <p class="subscriptions-over-budget">
+          131 % des Budgets genutzt
+          <button class="subscriptions-over-budget-action" id="subscriptions-over-budget-action" type="button">
+            Teuerste zuerst
+          </button>
+        </p>
+        <div class="row-carrier subscriptions-list" id="subscriptions-list">
+          <div class="swipe-row" data-swipe-id="4">
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+              <i class="icon-md" data-lucide="calendar-check">
+              </i>
+              <span>
+                Als verlängert markieren
+              </span>
+            </div>
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+              <i class="icon-md" data-lucide="trash-2">
+              </i>
+              <span>
+                Löschen
+              </span>
+            </div>
+            <article class="subscription-card" data-id="4" style="--subscription-color: #7C3AED;">
+              <button class="list-row__main--interactive subscription-card__main" data-action="view" type="button">
+                <span class="budget-tile subscription-card__brand">
+                  <span>
+                    GO
+                  </span>
+                </span>
+                <span class="subscription-card__body">
+                  <span class="subscription-card__title-row">
+                    <span class="subscription-card__name">
+                      golden.sub.music
+                    </span>
+                    <span class="subscription-card__desc">
+                      Unterhaltung
+                    </span>
+                  </span>
+                  <span class="subscription-card__meta">
+                    <span class="subscription-card__meta-desc">
+                      Unterhaltung
+                    </span>
+                    <span class="subscription-card__due subscription-card__due--overdue">
+                      <i aria-hidden="true" data-lucide="triangle-alert">
+                      </i>
+                      <span>
+                        08.03. ·
+                      </span>
+                      <span>
+                        3 Tage überfällig
+                      </span>
+                    </span>
+                    <span class="subscription-card__meta-cycle">
+                      Alle 3 Monate
+                    </span>
+                    <span class="subscription-card__meta-extra">
+                      <i aria-hidden="true" data-lucide="bell-off">
+                      </i>
+                      Keine Erinnerung
+                    </span>
+                  </span>
+                </span>
+                <span class="subscription-card__cost">
+                  <strong>
+                    10,99 €
+                  </strong>
+                  <span>
+                    3,66 € pro Monat
+                  </span>
+                  <span class="subscription-card__cost-cycle">
+                    Alle 3 Monate
+                  </span>
+                </span>
+              </button>
+              <div class="row-actions subscription-card__actions">
+                <button aria-label="golden.sub.music als verlängert markieren" class="row-action" data-action="renew" type="button">
+                  <i aria-hidden="true" data-lucide="calendar-check">
+                  </i>
+                </button>
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.sub.music" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="subscription-menu-4" title="Weitere Aktionen für golden.sub.music" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="subscription-menu-4" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="renew" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="calendar-check">
+                      </i>
+                      <span>
+                        Als verlängert markieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div class="swipe-row" data-swipe-id="3">
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+              <i class="icon-md" data-lucide="calendar-check">
+              </i>
+              <span>
+                Als verlängert markieren
+              </span>
+            </div>
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+              <i class="icon-md" data-lucide="trash-2">
+              </i>
+              <span>
+                Löschen
+              </span>
+            </div>
+            <article class="subscription-card" data-id="3" style="--subscription-color: #DC2626;">
+              <button class="list-row__main--interactive subscription-card__main" data-action="view" type="button">
+                <span class="budget-tile subscription-card__brand">
+                  <span>
+                    GO
+                  </span>
+                </span>
+                <span class="subscription-card__body">
+                  <span class="subscription-card__title-row">
+                    <span class="subscription-card__name">
+                      golden.sub.gym
+                    </span>
+                    <span class="subscription-card__desc">
+                      Gesundheit
+                    </span>
+                  </span>
+                  <span class="subscription-card__meta">
+                    <span class="subscription-card__meta-desc">
+                      Gesundheit
+                    </span>
+                    <span class="subscription-card__due">
+                      <i aria-hidden="true" data-lucide="calendar-clock">
+                      </i>
+                      <span>
+                        11.03. ·
+                      </span>
+                      <span>
+                        Heute fällig
+                      </span>
+                    </span>
+                    <span class="subscription-card__meta-cycle">
+                      Monatlich
+                    </span>
+                    <span>
+                      <i aria-hidden="true" data-lucide="list-ordered">
+                      </i>
+                      Noch 9 Zahlungen
+                    </span>
+                  </span>
+                </span>
+                <span class="subscription-card__cost">
+                  <strong>
+                    29,90 €
+                  </strong>
+                  <span class="subscription-card__cost-cycle">
+                    Monatlich
+                  </span>
+                </span>
+              </button>
+              <div class="row-actions subscription-card__actions">
+                <button aria-label="golden.sub.gym als verlängert markieren" class="row-action" data-action="renew" type="button">
+                  <i aria-hidden="true" data-lucide="calendar-check">
+                  </i>
+                </button>
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.sub.gym" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="subscription-menu-3" title="Weitere Aktionen für golden.sub.gym" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="subscription-menu-3" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="renew" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="calendar-check">
+                      </i>
+                      <span>
+                        Als verlängert markieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div class="swipe-row" data-swipe-id="1">
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+              <i class="icon-md" data-lucide="calendar-check">
+              </i>
+              <span>
+                Als verlängert markieren
+              </span>
+            </div>
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+              <i class="icon-md" data-lucide="trash-2">
+              </i>
+              <span>
+                Löschen
+              </span>
+            </div>
+            <article class="subscription-card" data-id="1" style="--subscription-color: #B91C1C;">
+              <button class="list-row__main--interactive subscription-card__main" data-action="view" type="button">
+                <span class="budget-tile subscription-card__brand">
+                  <span>
+                    GO
+                  </span>
+                </span>
+                <span class="subscription-card__body">
+                  <span class="subscription-card__title-row">
+                    <span class="subscription-card__name">
+                      golden.sub.stream
+                    </span>
+                    <span class="subscription-card__desc">
+                      golden.sub.stream.desc
+                    </span>
+                  </span>
+                  <span class="subscription-card__meta">
+                    <span class="subscription-card__meta-desc">
+                      golden.sub.stream.desc
+                    </span>
+                    <span class="subscription-card__due">
+                      <i aria-hidden="true" data-lucide="calendar-clock">
+                      </i>
+                      <span>
+                        14.03. ·
+                      </span>
+                      <span>
+                        Fällig in 3 Tagen
+                      </span>
+                    </span>
+                    <span class="subscription-card__meta-cycle">
+                      Monatlich
+                    </span>
+                  </span>
+                </span>
+                <span class="subscription-card__cost">
+                  <strong>
+                    12,99 €
+                  </strong>
+                  <span class="subscription-card__cost-cycle">
+                    Monatlich
+                  </span>
+                </span>
+              </button>
+              <div class="row-actions subscription-card__actions">
+                <button aria-label="golden.sub.stream als verlängert markieren" class="row-action" data-action="renew" type="button">
+                  <i aria-hidden="true" data-lucide="calendar-check">
+                  </i>
+                </button>
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.sub.stream" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="subscription-menu-1" title="Weitere Aktionen für golden.sub.stream" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="subscription-menu-1" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="renew" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="calendar-check">
+                      </i>
+                      <span>
+                        Als verlängert markieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div class="swipe-row" data-swipe-id="5">
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+              <i class="icon-md" data-lucide="calendar-check">
+              </i>
+              <span>
+                Als verlängert markieren
+              </span>
+            </div>
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+              <i class="icon-md" data-lucide="trash-2">
+              </i>
+              <span>
+                Löschen
+              </span>
+            </div>
+            <article class="subscription-card subscription-card--disabled" data-id="5" style="--subscription-color: #0F766E;">
+              <button class="list-row__main--interactive subscription-card__main" data-action="view" type="button">
+                <span class="budget-tile subscription-card__brand">
+                  <span>
+                    GO
+                  </span>
+                </span>
+                <span class="subscription-card__body">
+                  <span class="subscription-card__title-row">
+                    <span class="subscription-card__name">
+                      golden.sub.news
+                    </span>
+                    <span class="subscription-card__desc">
+                      Nicht kategorisiert
+                    </span>
+                    <span class="subscription-status">
+                      Deaktiviert
+                    </span>
+                  </span>
+                  <span class="subscription-card__meta">
+                    <span class="subscription-card__meta-desc">
+                      Nicht kategorisiert
+                    </span>
+                    <span class="subscription-card__due">
+                      <i aria-hidden="true" data-lucide="calendar-clock">
+                      </i>
+                      <span>
+                        16.03. ·
+                      </span>
+                      <span>
+                        Fällig in 5 Tagen
+                      </span>
+                    </span>
+                    <span class="subscription-card__meta-cycle">
+                      Wöchentlich
+                    </span>
+                  </span>
+                </span>
+                <span class="subscription-card__cost">
+                  <strong>
+                    2,50 €
+                  </strong>
+                  <span>
+                    10,87 € pro Monat
+                  </span>
+                  <span class="subscription-card__cost-cycle">
+                    Wöchentlich
+                  </span>
+                </span>
+              </button>
+              <div class="row-actions subscription-card__actions">
+                <button aria-label="golden.sub.news als verlängert markieren" class="row-action" data-action="renew" type="button">
+                  <i aria-hidden="true" data-lucide="calendar-check">
+                  </i>
+                </button>
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.sub.news" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="subscription-menu-5" title="Weitere Aktionen für golden.sub.news" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="subscription-menu-5" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="renew" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="calendar-check">
+                      </i>
+                      <span>
+                        Als verlängert markieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div class="swipe-row" data-swipe-id="7">
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+              <i class="icon-md" data-lucide="calendar-check">
+              </i>
+              <span>
+                Als verlängert markieren
+              </span>
+            </div>
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+              <i class="icon-md" data-lucide="trash-2">
+              </i>
+              <span>
+                Löschen
+              </span>
+            </div>
+            <article class="subscription-card" data-id="7" style="--subscription-color: #0F766E;">
+              <button class="list-row__main--interactive subscription-card__main" data-action="view" type="button">
+                <span class="budget-tile subscription-card__brand">
+                  <span>
+                    GO
+                  </span>
+                </span>
+                <span class="subscription-card__body">
+                  <span class="subscription-card__title-row">
+                    <span class="subscription-card__name">
+                      golden.sub.private
+                    </span>
+                    <span class="subscription-card__desc">
+                      Nicht kategorisiert
+                    </span>
+                  </span>
+                  <span class="subscription-card__meta">
+                    <span class="subscription-card__meta-desc">
+                      Nicht kategorisiert
+                    </span>
+                    <span class="subscription-card__due">
+                      <i aria-hidden="true" data-lucide="calendar-clock">
+                      </i>
+                      <span>
+                        20.03. ·
+                      </span>
+                      <span>
+                        Fällig in 9 Tagen
+                      </span>
+                    </span>
+                    <span class="subscription-card__meta-cycle">
+                      Monatlich
+                    </span>
+                    <span>
+                      <i aria-hidden="true" data-lucide="calendar-x">
+                      </i>
+                      Endet am 31.12.
+                    </span>
+                  </span>
+                </span>
+                <span class="subscription-card__cost">
+                  <strong>
+                    4,99 €
+                  </strong>
+                  <span class="subscription-card__cost-cycle">
+                    Monatlich
+                  </span>
+                </span>
+              </button>
+              <div class="row-actions subscription-card__actions">
+                <button aria-label="golden.sub.private als verlängert markieren" class="row-action" data-action="renew" type="button">
+                  <i aria-hidden="true" data-lucide="calendar-check">
+                  </i>
+                </button>
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.sub.private" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="subscription-menu-7" title="Weitere Aktionen für golden.sub.private" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="subscription-menu-7" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="renew" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="calendar-check">
+                      </i>
+                      <span>
+                        Als verlängert markieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div class="swipe-row" data-swipe-id="6">
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+              <i class="icon-md" data-lucide="trash-2">
+              </i>
+              <span>
+                Löschen
+              </span>
+            </div>
+            <article class="subscription-card subscription-card--completed" data-id="6" style="--subscription-color: #0F766E;">
+              <button class="list-row__main--interactive subscription-card__main" data-action="view" type="button">
+                <span class="budget-tile subscription-card__brand">
+                  <span>
+                    GO
+                  </span>
+                </span>
+                <span class="subscription-card__body">
+                  <span class="subscription-card__title-row">
+                    <span class="subscription-card__name">
+                      golden.sub.magazine
+                    </span>
+                    <span class="subscription-card__desc">
+                      Versorgungsdienste
+                    </span>
+                    <span class="subscription-status subscription-status--completed">
+                      Abgeschlossen
+                    </span>
+                  </span>
+                  <span class="subscription-card__meta">
+                    <span class="subscription-card__meta-desc">
+                      Versorgungsdienste
+                    </span>
+                    <span class="subscription-card__meta-cycle">
+                      Monatlich
+                    </span>
+                    <span>
+                      <i aria-hidden="true" data-lucide="circle-check">
+                      </i>
+                      Abgeschlossen am 28.02.
+                    </span>
+                  </span>
+                </span>
+                <span class="subscription-card__cost">
+                  <strong>
+                    4,90 €
+                  </strong>
+                  <span class="subscription-card__cost-cycle">
+                    Monatlich
+                  </span>
+                </span>
+              </button>
+              <div class="row-actions subscription-card__actions">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.sub.magazine" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="subscription-menu-6" title="Weitere Aktionen für golden.sub.magazine" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="subscription-menu-6" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div class="swipe-row" data-swipe-id="2">
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+              <i class="icon-md" data-lucide="calendar-check">
+              </i>
+              <span>
+                Als verlängert markieren
+              </span>
+            </div>
+            <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+              <i class="icon-md" data-lucide="trash-2">
+              </i>
+              <span>
+                Löschen
+              </span>
+            </div>
+            <article class="subscription-card" data-id="2" style="--subscription-color: #2563EB;">
+              <button class="list-row__main--interactive subscription-card__main" data-action="view" type="button">
+                <span class="budget-tile subscription-card__brand">
+                  <img alt src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
+                </span>
+                <span class="subscription-card__body">
+                  <span class="subscription-card__title-row">
+                    <span class="subscription-card__name">
+                      golden.sub.cloud
+                    </span>
+                    <span class="subscription-card__desc">
+                      Produktivität
+                    </span>
+                  </span>
+                  <span class="subscription-card__meta">
+                    <span class="subscription-card__meta-desc">
+                      Produktivität
+                    </span>
+                    <span class="subscription-card__due">
+                      <i aria-hidden="true" data-lucide="calendar-clock">
+                      </i>
+                      <span>
+                        02.04. ·
+                      </span>
+                      <span>
+                        Fällig in 22 Tagen
+                      </span>
+                    </span>
+                    <span class="subscription-card__meta-cycle">
+                      Jährlich
+                    </span>
+                    <span class="subscription-card__meta-extra">
+                      <i aria-hidden="true" data-lucide="bell">
+                      </i>
+                      7 Tage vorher
+                    </span>
+                  </span>
+                </span>
+                <span class="subscription-card__cost">
+                  <strong>
+                    99,00 $
+                  </strong>
+                  <span>
+                    8,91 € pro Monat
+                  </span>
+                  <span class="subscription-card__cost-cycle">
+                    Jährlich
+                  </span>
+                </span>
+              </button>
+              <div class="row-actions subscription-card__actions">
+                <button aria-label="golden.sub.cloud als verlängert markieren" class="row-action" data-action="renew" type="button">
+                  <i aria-hidden="true" data-lucide="calendar-check">
+                  </i>
+                </button>
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.sub.cloud" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="subscription-menu-2" title="Weitere Aktionen für golden.sub.cloud" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="subscription-menu-2" popover role="menu">
+                  <template data-popover-entries>
+                    <button class="popover-menu__item" data-action="renew" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="calendar-check">
+                      </i>
+                      <span>
+                        Als verlängert markieren
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-action="delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Löschen
+                      </span>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div id="subscriptions-analytics">
+      <section class="subscriptions-analytics">
+        <article class="subscriptions-chart subscriptions-chart--area">
+          <h2 class="subscriptions-chart__title u-section-title">
+            Verlängerungsprognose
+          </h2>
+          <div class="subscriptions-chart__card">
+            <p class="subscriptions-chart__figure">
+              <span>
+                Höchster Monat: Apr
+              </span>
+              <strong>
+                154,80 €
+              </strong>
+            </p>
+            <svg aria-hidden="true" class="subscriptions-area-chart" preserveAspectRatio="none" viewBox="0 0 100 52">
+              <polygon points="0,52 0,33 20,12 40,35 60,33 80,35 100,35 100,52">
+              </polygon>
+              <polyline points="0,33 20,12 40,35 60,33 80,35 100,35" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <div aria-hidden="true" class="subscriptions-chart-axis">
+              <span>
+                Mär
+              </span>
+              <span>
+                Apr
+              </span>
+              <span>
+                Mai
+              </span>
+              <span>
+                Jun
+              </span>
+              <span>
+                Jul
+              </span>
+              <span>
+                Aug
+              </span>
+            </div>
+            <ul class="sr-only">
+              <li>
+                Mär: 58,87 €
+              </li>
+              <li>
+                Apr: 154,80 €
+              </li>
+              <li>
+                Mai: 47,88 €
+              </li>
+              <li>
+                Jun: 58,87 €
+              </li>
+              <li>
+                Jul: 47,88 €
+              </li>
+              <li>
+                Aug: 47,88 €
+              </li>
+            </ul>
+          </div>
+        </article>
+        <article class="subscriptions-chart">
+          <h2 class="subscriptions-chart__title u-section-title">
+            Nach Kategorie
+          </h2>
+          <div class="subscriptions-chart__card">
+            <ul class="subscriptions-chart-rows">
+              <li class="subscriptions-chart-row">
+                <span class="subscriptions-chart-row__label">
+                  Gesundheit
+                </span>
+                <span aria-hidden="true" class="subscriptions-chart-row__track">
+                  <span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale: 1.0000;">
+                  </span>
+                </span>
+                <strong>
+                  29,90 €
+                </strong>
+                <span class="subscriptions-chart-row__share">
+                  46 %
+                </span>
+              </li>
+              <li class="subscriptions-chart-row">
+                <span class="subscriptions-chart-row__label">
+                  Unterhaltung
+                </span>
+                <span aria-hidden="true" class="subscriptions-chart-row__track">
+                  <span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale: 0.5569;">
+                  </span>
+                </span>
+                <strong>
+                  16,65 €
+                </strong>
+                <span class="subscriptions-chart-row__share">
+                  25 %
+                </span>
+              </li>
+              <li class="subscriptions-chart-row">
+                <span class="subscriptions-chart-row__label">
+                  Produktivität
+                </span>
+                <span aria-hidden="true" class="subscriptions-chart-row__track">
+                  <span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale: 0.2980;">
+                  </span>
+                </span>
+                <strong>
+                  8,91 €
+                </strong>
+                <span class="subscriptions-chart-row__share">
+                  14 %
+                </span>
+              </li>
+              <li class="subscriptions-chart-row">
+                <span class="subscriptions-chart-row__label">
+                  Nicht kategorisiert
+                </span>
+                <span aria-hidden="true" class="subscriptions-chart-row__track">
+                  <span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale: 0.1669;">
+                  </span>
+                </span>
+                <strong>
+                  4,99 €
+                </strong>
+                <span class="subscriptions-chart-row__share">
+                  8 %
+                </span>
+              </li>
+              <li class="subscriptions-chart-row">
+                <span class="subscriptions-chart-row__label">
+                  Versorgungsdienste
+                </span>
+                <span aria-hidden="true" class="subscriptions-chart-row__track">
+                  <span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale: 0.1639;">
+                  </span>
+                </span>
+                <strong>
+                  4,90 €
+                </strong>
+                <span class="subscriptions-chart-row__share">
+                  7 %
+                </span>
+              </li>
+            </ul>
+          </div>
+        </article>
+        <article class="subscriptions-chart">
+          <h2 class="subscriptions-chart__title u-section-title">
+            Nach Zahlungsart
+          </h2>
+          <div class="subscriptions-chart__card">
+            <ul class="subscriptions-chart-rows">
+              <li class="subscriptions-chart-row">
+                <span class="subscriptions-chart-row__label">
+                  Banküberweisung
+                </span>
+                <span aria-hidden="true" class="subscriptions-chart-row__track">
+                  <span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale: 1.0000;">
+                  </span>
+                </span>
+                <strong>
+                  29,90 €
+                </strong>
+                <span class="subscriptions-chart-row__share">
+                  46 %
+                </span>
+              </li>
+              <li class="subscriptions-chart-row">
+                <span class="subscriptions-chart-row__label">
+                  Nicht angegeben
+                </span>
+                <span aria-hidden="true" class="subscriptions-chart-row__track">
+                  <span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale: 0.4532;">
+                  </span>
+                </span>
+                <strong>
+                  13,55 €
+                </strong>
+                <span class="subscriptions-chart-row__share">
+                  21 %
+                </span>
+              </li>
+              <li class="subscriptions-chart-row">
+                <span class="subscriptions-chart-row__label">
+                  Kreditkarte
+                </span>
+                <span aria-hidden="true" class="subscriptions-chart-row__track">
+                  <span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale: 0.4344;">
+                  </span>
+                </span>
+                <strong>
+                  12,99 €
+                </strong>
+                <span class="subscriptions-chart-row__share">
+                  20 %
+                </span>
+              </li>
+              <li class="subscriptions-chart-row">
+                <span class="subscriptions-chart-row__label">
+                  Debitkarte
+                </span>
+                <span aria-hidden="true" class="subscriptions-chart-row__track">
+                  <span class="budget-bar-row__fill budget-bar-row__fill--expenses" style="--bar-scale: 0.2980;">
+                  </span>
+                </span>
+                <strong>
+                  8,91 €
+                </strong>
+                <span class="subscriptions-chart-row__share">
+                  14 %
+                </span>
+              </li>
+            </ul>
+          </div>
+        </article>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--xl" data-popover-menus="true">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Kategorien und Zahlungsarten verwalten
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="subscriptions-metadata">
+        <section>
+          <h3>
+            Kategorien
+          </h3>
+          <ul id="subscription-category-list">
+            <li data-id="1" data-kind="categories">
+              <div class="subscriptions-metadata-row__view">
+                <i style="background: rgb(124, 58, 237);">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Kategorie Unterhaltung bearbeiten" type="button">
+                  Unterhaltung
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Unterhaltung" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-categories-1" title="Weitere Aktionen für Unterhaltung" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-categories-1" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Kategorie Unterhaltung bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" disabled role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Unterhaltung nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Unterhaltung nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Kategorie Unterhaltung löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Unterhaltung, Position 1 von 6" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Unterhaltung" aria-label="Kategorie bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Entertainment" maxlength="100">
+                <div class="color-picker subscriptions-metadata-row__color" data-color-picker>
+                  <div aria-label="Markenfarbe" class="color-picker__swatches" role="radiogroup">
+                    <button aria-checked="false" aria-label="Standardfarbe" class="color-swatch" data-color="#0F766E" role="radio" style="--swatch: #0F766E;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="true" aria-label="Eigene Farbe" class="color-swatch color-swatch--active" data-color="#7C3AED" data-color-custom role="radio" style="--swatch: #7C3AED;" tabindex="0" type="button">
+                    </button>
+                  </div>
+                  <span class="color-picker__custom">
+                    <input :value="#7c3aed" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                    </i>
+                  </span>
+                  <input class="subscriptions-metadata-edit-color" type="hidden" value="#7C3AED">
+                </div>
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="2" data-kind="categories">
+              <div class="subscriptions-metadata-row__view">
+                <i style="background: rgb(37, 99, 235);">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Kategorie Produktivität bearbeiten" type="button">
+                  Produktivität
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Produktivität" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-categories-2" title="Weitere Aktionen für Produktivität" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-categories-2" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Kategorie Produktivität bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Produktivität nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Produktivität nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Kategorie Produktivität löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Produktivität, Position 2 von 6" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Produktivität" aria-label="Kategorie bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Productivity" maxlength="100">
+                <div class="color-picker subscriptions-metadata-row__color" data-color-picker>
+                  <div aria-label="Markenfarbe" class="color-picker__swatches" role="radiogroup">
+                    <button aria-checked="false" aria-label="Standardfarbe" class="color-swatch" data-color="#0F766E" role="radio" style="--swatch: #0F766E;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="true" aria-label="Eigene Farbe" class="color-swatch color-swatch--active" data-color="#2563EB" data-color-custom role="radio" style="--swatch: #2563EB;" tabindex="0" type="button">
+                    </button>
+                  </div>
+                  <span class="color-picker__custom">
+                    <input :value="#2563eb" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                    </i>
+                  </span>
+                  <input class="subscriptions-metadata-edit-color" type="hidden" value="#2563EB">
+                </div>
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="3" data-kind="categories">
+              <div class="subscriptions-metadata-row__view">
+                <i style="background: rgb(15, 118, 110);">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Kategorie Versorgungsdienste bearbeiten" type="button">
+                  Versorgungsdienste
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Versorgungsdienste" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-categories-3" title="Weitere Aktionen für Versorgungsdienste" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-categories-3" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Kategorie Versorgungsdienste bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Versorgungsdienste nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Versorgungsdienste nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Kategorie Versorgungsdienste löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Versorgungsdienste, Position 3 von 6" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Versorgungsdienste" aria-label="Kategorie bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Utilities" maxlength="100">
+                <div class="color-picker subscriptions-metadata-row__color" data-color-picker>
+                  <div aria-label="Markenfarbe" class="color-picker__swatches" role="radiogroup">
+                    <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#0F766E" role="radio" style="--swatch: #0F766E;" tabindex="0" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                    </button>
+                  </div>
+                  <span class="color-picker__custom">
+                    <input :value="#0f766e" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                    </i>
+                  </span>
+                  <input class="subscriptions-metadata-edit-color" type="hidden" value="#0F766E">
+                </div>
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="4" data-kind="categories">
+              <div class="subscriptions-metadata-row__view">
+                <i style="background: rgb(220, 38, 38);">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Kategorie Gesundheit bearbeiten" type="button">
+                  Gesundheit
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Gesundheit" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-categories-4" title="Weitere Aktionen für Gesundheit" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-categories-4" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Kategorie Gesundheit bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Gesundheit nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Gesundheit nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Kategorie Gesundheit löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Gesundheit, Position 4 von 6" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Gesundheit" aria-label="Kategorie bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Health" maxlength="100">
+                <div class="color-picker subscriptions-metadata-row__color" data-color-picker>
+                  <div aria-label="Markenfarbe" class="color-picker__swatches" role="radiogroup">
+                    <button aria-checked="false" aria-label="Standardfarbe" class="color-swatch" data-color="#0F766E" role="radio" style="--swatch: #0F766E;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="true" aria-label="Eigene Farbe" class="color-swatch color-swatch--active" data-color="#DC2626" data-color-custom role="radio" style="--swatch: #DC2626;" tabindex="0" type="button">
+                    </button>
+                  </div>
+                  <span class="color-picker__custom">
+                    <input :value="#dc2626" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                    </i>
+                  </span>
+                  <input class="subscriptions-metadata-edit-color" type="hidden" value="#DC2626">
+                </div>
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="5" data-kind="categories">
+              <div class="subscriptions-metadata-row__view">
+                <i style="background: rgb(217, 119, 6);">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Kategorie Bildung bearbeiten" type="button">
+                  Bildung
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Bildung" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-categories-5" title="Weitere Aktionen für Bildung" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-categories-5" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Kategorie Bildung bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Bildung nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Bildung nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Kategorie Bildung löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Bildung, Position 5 von 6" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Bildung" aria-label="Kategorie bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Education" maxlength="100">
+                <div class="color-picker subscriptions-metadata-row__color" data-color-picker>
+                  <div aria-label="Markenfarbe" class="color-picker__swatches" role="radiogroup">
+                    <button aria-checked="false" aria-label="Standardfarbe" class="color-swatch" data-color="#0F766E" role="radio" style="--swatch: #0F766E;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="true" aria-label="Ocker" class="color-swatch color-swatch--active" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="0" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                    </button>
+                  </div>
+                  <span class="color-picker__custom">
+                    <input :value="#d97706" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                    </i>
+                  </span>
+                  <input class="subscriptions-metadata-edit-color" type="hidden" value="#D97706">
+                </div>
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="6" data-kind="categories">
+              <div class="subscriptions-metadata-row__view">
+                <i style="background: rgb(100, 116, 139);">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Kategorie Sonstiges bearbeiten" type="button">
+                  Sonstiges
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Sonstiges" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-categories-6" title="Weitere Aktionen für Sonstiges" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-categories-6" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Kategorie Sonstiges bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Sonstiges nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" disabled role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Sonstiges nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Kategorie Sonstiges löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Sonstiges, Position 6 von 6" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Sonstiges" aria-label="Kategorie bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Other" maxlength="100">
+                <div class="color-picker subscriptions-metadata-row__color" data-color-picker>
+                  <div aria-label="Markenfarbe" class="color-picker__swatches" role="radiogroup">
+                    <button aria-checked="false" aria-label="Standardfarbe" class="color-swatch" data-color="#0F766E" role="radio" style="--swatch: #0F766E;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                    </button>
+                    <button aria-checked="true" aria-label="Eigene Farbe" class="color-swatch color-swatch--active" data-color="#64748B" data-color-custom role="radio" style="--swatch: #64748B;" tabindex="0" type="button">
+                    </button>
+                  </div>
+                  <span class="color-picker__custom">
+                    <input :value="#64748b" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                    </i>
+                  </span>
+                  <input class="subscriptions-metadata-edit-color" type="hidden" value="#64748B">
+                </div>
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+          </ul>
+          <div class="subscriptions-metadata-add">
+            <input :value class="form-input" id="subscription-new-category" placeholder="Neue Kategorie">
+            <button class="btn btn--primary" id="subscription-add-category">
+              Hinzufügen
+            </button>
+            <div class="color-picker subscriptions-metadata-add__color" data-color-picker>
+              <div aria-label="Markenfarbe" class="color-picker__swatches" role="radiogroup">
+                <button aria-checked="true" aria-label="Standardfarbe" class="color-swatch color-swatch--active" data-color="#0F766E" role="radio" style="--swatch: #0F766E;" tabindex="0" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Grau" class="color-swatch" data-color="#78808C" role="radio" style="--swatch: #78808C;" tabindex="-1" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Blau" class="color-swatch" data-color="#3B82F6" role="radio" style="--swatch: #3B82F6;" tabindex="-1" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Grün" class="color-swatch" data-color="#16A34A" role="radio" style="--swatch: #16A34A;" tabindex="-1" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Ocker" class="color-swatch" data-color="#D97706" role="radio" style="--swatch: #D97706;" tabindex="-1" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Smaragdgrün" class="color-swatch" data-color="#059669" role="radio" style="--swatch: #059669;" tabindex="-1" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Fuchsia" class="color-swatch" data-color="#D946EF" role="radio" style="--swatch: #D946EF;" tabindex="-1" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Rot" class="color-swatch" data-color="#EF4444" role="radio" style="--swatch: #EF4444;" tabindex="-1" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Cyan" class="color-swatch" data-color="#0891B2" role="radio" style="--swatch: #0891B2;" tabindex="-1" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Orange" class="color-swatch" data-color="#EA580C" role="radio" style="--swatch: #EA580C;" tabindex="-1" type="button">
+                </button>
+                <button aria-checked="false" aria-label="Pink" class="color-swatch" data-color="#EC4899" role="radio" style="--swatch: #EC4899;" tabindex="-1" type="button">
+                </button>
+              </div>
+              <span class="color-picker__custom">
+                <input :value="#0f766e" aria-label="Eigene Farbe wählen" class="color-picker__native" data-dirty-ignore title="Eigene Farbe wählen" type="color">
+                <i aria-hidden="true" class="icon-sm" data-lucide="plus">
+                </i>
+              </span>
+              <input id="subscription-new-category-color" type="hidden" value="#0F766E">
+            </div>
+          </div>
+        </section>
+        <section>
+          <h3>
+            Zahlungsarten
+          </h3>
+          <ul id="subscription-method-list">
+            <li data-id="1" data-kind="methods">
+              <div class="subscriptions-metadata-row__view">
+                <i aria-hidden="true" data-lucide="credit-card">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Zahlungsart Kreditkarte bearbeiten" type="button">
+                  Kreditkarte
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Kreditkarte" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-methods-1" title="Weitere Aktionen für Kreditkarte" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-methods-1" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Zahlungsart Kreditkarte bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" disabled role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Kreditkarte nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Kreditkarte nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Zahlungsart Kreditkarte löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Kreditkarte, Position 1 von 7" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Kreditkarte" aria-label="Zahlungsart bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Credit Card" maxlength="100">
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="2" data-kind="methods">
+              <div class="subscriptions-metadata-row__view">
+                <i aria-hidden="true" data-lucide="credit-card">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Zahlungsart Debitkarte bearbeiten" type="button">
+                  Debitkarte
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Debitkarte" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-methods-2" title="Weitere Aktionen für Debitkarte" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-methods-2" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Zahlungsart Debitkarte bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Debitkarte nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Debitkarte nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Zahlungsart Debitkarte löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Debitkarte, Position 2 von 7" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Debitkarte" aria-label="Zahlungsart bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Debit Card" maxlength="100">
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="3" data-kind="methods">
+              <div class="subscriptions-metadata-row__view">
+                <i aria-hidden="true" data-lucide="credit-card">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Zahlungsart PayPal bearbeiten" type="button">
+                  PayPal
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für PayPal" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-methods-3" title="Weitere Aktionen für PayPal" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-methods-3" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Zahlungsart PayPal bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        PayPal nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        PayPal nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Zahlungsart PayPal löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: PayPal, Position 3 von 7" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="PayPal" aria-label="Zahlungsart bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="PayPal" maxlength="100">
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="4" data-kind="methods">
+              <div class="subscriptions-metadata-row__view">
+                <i aria-hidden="true" data-lucide="credit-card">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Zahlungsart Apple Pay bearbeiten" type="button">
+                  Apple Pay
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Apple Pay" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-methods-4" title="Weitere Aktionen für Apple Pay" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-methods-4" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Zahlungsart Apple Pay bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Apple Pay nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Apple Pay nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Zahlungsart Apple Pay löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Apple Pay, Position 4 von 7" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Apple Pay" aria-label="Zahlungsart bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Apple Pay" maxlength="100">
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="5" data-kind="methods">
+              <div class="subscriptions-metadata-row__view">
+                <i aria-hidden="true" data-lucide="credit-card">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Zahlungsart Google Pay bearbeiten" type="button">
+                  Google Pay
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Google Pay" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-methods-5" title="Weitere Aktionen für Google Pay" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-methods-5" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Zahlungsart Google Pay bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Google Pay nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Google Pay nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Zahlungsart Google Pay löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Google Pay, Position 5 von 7" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Google Pay" aria-label="Zahlungsart bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Google Pay" maxlength="100">
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="6" data-kind="methods">
+              <div class="subscriptions-metadata-row__view">
+                <i aria-hidden="true" data-lucide="credit-card">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Zahlungsart Banküberweisung bearbeiten" type="button">
+                  Banküberweisung
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Banküberweisung" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-methods-6" title="Weitere Aktionen für Banküberweisung" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-methods-6" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Zahlungsart Banküberweisung bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Banküberweisung nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Banküberweisung nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Zahlungsart Banküberweisung löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Banküberweisung, Position 6 von 7" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Banküberweisung" aria-label="Zahlungsart bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Bank Transfer" maxlength="100">
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+            <li data-id="7" data-kind="methods">
+              <div class="subscriptions-metadata-row__view">
+                <i aria-hidden="true" data-lucide="credit-card">
+                </i>
+                <button class="subscriptions-metadata-row__name" data-act="edit" title="Zahlungsart Sonstiges bearbeiten" type="button">
+                  Sonstiges
+                </button>
+                <div class="row-actions subscriptions-metadata-row__actions">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für Sonstiges" class="popover-menu__trigger row-action row-action--more" popovertarget="subscriptions-meta-menu-methods-7" title="Weitere Aktionen für Sonstiges" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                  <div class="popover-menu" id="subscriptions-meta-menu-methods-7" popover role="menu">
+                    <button class="popover-menu__item" data-act="edit" data-action="meta-edit" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                      </i>
+                      <span>
+                        Zahlungsart Sonstiges bearbeiten
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-up" data-move="-1" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-up">
+                      </i>
+                      <span>
+                        Sonstiges nach oben verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item" data-action="meta-down" data-move="1" disabled role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="chevron-down">
+                      </i>
+                      <span>
+                        Sonstiges nach unten verschieben
+                      </span>
+                    </button>
+                    <button class="popover-menu__item popover-menu__item--danger" data-act="delete" data-action="meta-delete" role="menuitem" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                      </i>
+                      <span>
+                        Zahlungsart Sonstiges löschen
+                      </span>
+                    </button>
+                  </div>
+                  <button aria-label="Reihenfolge ändern: Sonstiges, Position 7 von 7" class="list-row__drag row-action subscriptions-metadata-row__handle" data-meta-handle title="Ziehen oder mit den Pfeiltasten sortieren" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div class="subscriptions-metadata-row__edit" hidden>
+                <input :value="Sonstiges" aria-label="Zahlungsart bearbeiten" class="form-input subscriptions-metadata-edit-name" data-original-name="Other" maxlength="100">
+                <div class="subscriptions-metadata-row__actions">
+                  <button aria-label="Speichern" class="btn btn--icon" data-act="save">
+                    <i aria-hidden="true" data-lucide="check">
+                    </i>
+                  </button>
+                  <button aria-label="Abbrechen" class="btn btn--icon" data-act="cancel">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </div>
+              </div>
+            </li>
+          </ul>
+          <div class="subscriptions-metadata-add">
+            <input :value class="form-input" id="subscription-new-method" placeholder="Neue Zahlungsart">
+            <button class="btn btn--primary" id="subscription-add-method">
+              Hinzufügen
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="modal-panel__footer subscriptions-modal-footer">
+      <button class="btn btn--primary" id="subscriptions-metadata-close">
+        Schließen
+      </button>
+    </div>
+  </div>
+</dialog>

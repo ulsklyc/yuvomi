@@ -37,6 +37,7 @@
 //            treffen bei drei Bearbeitungen drei Sofortversuche ein, und alle
 //            drei wollen dasselbe - einmal nacharbeiten, was danach aussteht.
 import { runExternalJob } from './restore-state.js';
+import { runDbJob } from './db-job.ts';
 
 const locks = new Map();
 
@@ -65,7 +66,9 @@ async function drain(lock) {
       // Kalenderarbeit schreibt nach aussen und danach ihre Buchhaltung zurueck:
       // waehrend eines Restores beginnt sie nicht, und eine laufende wartet der
       // Restore ab, bevor er die Verbindung sperrt (Codex-Befund in #1431).
-      const value = await runExternalJob(entry.run);
+      // Mit Verbindung (runSerializedDb): erst der Riegel, dann einmal lesen -
+      // ein Nachlauf liest sie erst, wenn er beginnt, nicht beim Vormerken.
+      const value = await (entry.withDb ? runDbJob(entry.run) : runExternalJob(entry.run));
       for (const w of entry.waiters) w.resolve(value);
     } catch (err) {
       for (const w of entry.waiters) w.reject(err);
@@ -98,10 +101,35 @@ async function drain(lock) {
  * @returns {Promise<*>} was `run` zurückgibt
  */
 export function runSerialized(key, kind, run) {
+  return enqueue(key, kind, run, false);
+}
+
+/**
+ * Wie runSerialized, aber der Durchgang bekommt die Verbindung (Strang 4S,
+ * S-E3): gelesen wird sie erst, wenn er beginnt - nach dem Restore-Riegel,
+ * wie bei runDbJob (server/utils/db-job.ts). Ein vorgemerkter Nachlauf haelt
+ * also keine Verbindung, die ein Restore inzwischen ausgetauscht hat.
+ *
+ * @param {string}   key   Provider-Domäne
+ * @param {string}   kind  Art des Durchgangs ('sync' | 'flush')
+ * @param {(db: ReturnType<typeof import('../db.js').get>) => any} run
+ * @returns {Promise<*>} was `run` zurückgibt
+ */
+export function runSerializedDb(key, kind, run) {
+  return enqueue(key, kind, run, true);
+}
+
+/**
+ * @param {string} key
+ * @param {string} kind
+ * @param {Function} run
+ * @param {boolean} withDb
+ */
+function enqueue(key, kind, run, withDb) {
   const lock = lockFor(key);
 
   if (!lock.busy && lock.queue.length === 0) {
-    const entry = { kind, run, waiters: [] };
+    const entry = { kind, run, withDb, waiters: [] };
     const promise = entryPromise(entry);
     lock.queue.push(entry);
     drain(lock);
@@ -111,7 +139,7 @@ export function runSerialized(key, kind, run) {
   const waiting = lock.pending.get(kind);
   if (waiting) return entryPromise(waiting);
 
-  const entry = { kind, run, waiters: [] };
+  const entry = { kind, run, withDb, waiters: [] };
   lock.pending.set(kind, entry);
   lock.queue.push(entry);
   return entryPromise(entry);

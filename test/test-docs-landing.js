@@ -143,6 +143,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { dictBlock, dictValue, decodeEntities, stripTags, unescapeJs } from './docs-dict.js';
 import { eachRule } from './css-rules.js';
+import { probeAuth } from './helpers/auth-probe.js';
+import { PLACEHOLDER_PREFIX } from '../tools/installer/field-checks.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = resolve(ROOT, 'docs');
@@ -1478,8 +1480,12 @@ test('install.html: der Datenbank-Reset loescht den Ordner, den die Compose-Date
 
 test('install.html: Schritt 2 und die Neustart-Hilfe nennen den Platzhalter, an dem der Server stoppt', () => {
   const html = read(INSTALL);
-  const prefix = repo('server/auth.js').match(/SESSION_SECRET\.startsWith\('([A-Z_]+)'\)/)?.[1];
-  assert.ok(prefix, 'server/auth.js: Platzhalter-Pruefung nicht gefunden - Muster veraltet?');
+  // Der Praefix, an dem der Server stoppt, am laufenden Programm: server/auth.js
+  // (test/helpers/auth-probe.js) verweigert den Start mit jedem Wert, der mit
+  // dem Praefix des Installers beginnt, und startet mit einem echten Secret.
+  const prefix = PLACEHOLDER_PREFIX;
+  const { refused } = probeAuth({ secrets: [`${prefix}A_LONG_RANDOM_STRING`, `${prefix}SOMETHING_ELSE`, 'R+7k2wQmXn4pL9vTzYbF3jHsA6dEuGcK1oNrPiWxMlZ0'] });
+  assert.deepEqual(refused, [true, true, false], `server/auth.js stoppt nicht am Praefix ${prefix}`);
   assert.ok(repo('server/db.js').includes(`DB_KEY.startsWith('${prefix}')`), 'server/db.js prueft einen anderen Praefix');
   const example = repo('.env.example');
   for (const v of ['SESSION_SECRET', 'DB_ENCRYPTION_KEY']) {
@@ -1875,7 +1881,9 @@ const FAMILY_CLAIMS = [
   {
     key: 'fam_inv_2', what: 'ohne Passwort-Anmeldung fragt /join kein Passwort',
     says: { en: /single sign-on/, de: /Single Sign-on/ },
-    holds: (s) => /password_required: isPasswordLoginEnabled\(getDb\(\)\)/.test(s.auth),
+    // Der Anker ist die Route; dass `password_required` dem Schalter folgt,
+    // prueft test-sso-only.js an ihr ("kein Weg legt ein Konto an ...").
+    holds: (s) => s.auth.routes.has('GET /invites/preview'),
     where: 'server/auth.js GET /invites/preview password_required',
   },
 ];
@@ -1888,7 +1896,8 @@ function familySources() {
     permissions: src('server/authorize/catalog.ts'),
     spec: read('SPEC.md'),
     invites: src('server/services/invites.js'),
-    auth: src('server/auth.js'),
+    // Routen der Auth-Fassade am laufenden Programm (test/helpers/auth-probe.js).
+    auth: probeAuth(),
   };
 }
 
@@ -3076,13 +3085,13 @@ const R2_CLAIMS = [
     holds: (s) => s.totp && /user_recovery_codes/.test(s.twoFactor),
     what: 'TOTP und Wiederherstellungscodes (server/utils/totp.js, user_recovery_codes)' },
   { where: 'long_a4', says: { en: /invite link and pick their own password/, de: /Einladungslink und wählen ihr Passwort selbst/ },
-    holds: (s) => /\.post\('\/invites\/accept'/.test(s.auth),
+    holds: (s) => s.auth.routes.has('POST /invites/accept'),
     what: 'Einladung annehmen mit eigenem Passwort (server/auth.js POST /invites/accept)' },
   { where: 'long_a4', says: { en: /password login can be switched off for the household/, de: /Passwort-Anmeldung für den Haushalt abschalten/ },
-    holds: (s) => /export function isPasswordLoginEnabled/.test(s.auth) && /AUTH_ALLOW_PASSWORD_LOGIN=false/.test(s.envExample),
+    holds: (s) => s.auth.exports.has('isPasswordLoginEnabled') && /AUTH_ALLOW_PASSWORD_LOGIN=false/.test(s.envExample),
     what: 'SSO als einziger Weg (server/auth.js isPasswordLoginEnabled, .env.example AUTH_ALLOW_PASSWORD_LOGIN)' },
   { where: 'long_a4', says: { en: /signed out from any of your other devices/, de: /von jedem eurer anderen Geräte aus ab/ },
-    holds: (s) => /router\.post\('\/logout-others'/.test(s.auth),
+    holds: (s) => s.auth.routes.has('POST /logout-others'),
     what: 'andere Sitzungen beenden (server/auth.js POST /logout-others)' },
 ];
 
@@ -3105,7 +3114,8 @@ function r2Sources() {
     rewards: src('server/services/rewards.js'),
     twoFactor: src('server/services/two-factor.js'),
     totp: existsSync(resolve(ROOT, 'server/utils/totp.js')),
-    auth: src('server/auth.js'),
+    // Routen und Exporte der Auth-Fassade am laufenden Programm (test/helpers/auth-probe.js).
+    auth: probeAuth(),
     envExample: src('.env.example'),
     readmes: { 'README.md': src('README.md'), 'README.de.md': src('README.de.md') },
   };
@@ -3165,7 +3175,7 @@ test('der Guard aus (16) erkennt den Schaden, gegen den er gebaut ist', () => {
   assert.ok(hit(r2Findings(html, lowStock), /ho_4_d \(de\): haengt an Erinnerungen nur an Ablaufdaten/), 'Vorrats-Erinnerung blind');
   const assignee = { ...real, rewards: real.rewards.replace('if (doneByUserId) return enrolled.has(doneByUserId)', 'if (false) return null') };
   assert.ok(hit(r2Findings(html, assignee), /ho_2_d \(en\): haengt an/), 'Punkte-Guard blind');
-  const noLogout = { ...real, auth: real.auth.replace("router.post('/logout-others'", "router.post('/logout-all'") };
+  const noLogout = { ...real, auth: { ...real.auth, routes: new Set([...real.auth.routes].filter((r) => r !== 'POST /logout-others')) } };
   assert.ok(hit(r2Findings(html, noLogout), /long_a4 \(de\): haengt an andere Sitzungen beenden/), 'Abmelde-Guard blind');
   const no2fa = { ...real, twoFactor: real.twoFactor.replace('export function setRequiredForHousehold', 'function setRequiredForHousehold') };
   assert.ok(hit(r2Findings(html, no2fa), /long_k4 \(en\): haengt an haushaltsweite Pflicht/), '2FA-Guard blind');

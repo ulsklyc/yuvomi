@@ -28,7 +28,7 @@ function unescapeICSText(str) {
 // Maximal übernommene Tags je Aufgabe und Zeichen je Tag. Die Werte kommen von
 // fremden Servern; ohne Deckel wandert ein absurd getaggtes VTODO ungebremst in
 // die Datenbank und in jede Filterleiste. Beide Grenzen gelten identisch in der
-// Route (server/routes/tasks.js).
+// Route (server/routes/tasks/).
 const MAX_CATEGORIES = 32;
 const MAX_CATEGORY_LEN = 64;
 

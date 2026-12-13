@@ -1,0 +1,1765 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/family/members 200
+# GET /api/v1/health/activities 200
+# GET /api/v1/health/caregivers/me 200
+# GET /api/v1/health/cycle/logs?user_id=1 200
+# GET /api/v1/health/cycle/periods?user_id=1 200
+# GET /api/v1/health/cycle/settings 200
+# GET /api/v1/health/fasting/state 200
+# GET /api/v1/health/labs 200
+# GET /api/v1/health/medications?user_id=1&include=schedules,logs&logs_from=2026-02-10T00:00&logs_to=2026-03-11T23:59 200
+# GET /api/v1/health/nutrition/summary 200
+# GET /api/v1/health/prevention/due 200
+# GET /api/v1/health/visibility-defaults 200
+# GET /api/v1/health/vitals?user_id=1 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="app-page app-page--dashboard app-page--list-detail health-page" data-composition="dashboard">
+    <header class="health-toolbar page-toolbar page-toolbar--title-tools">
+      <a class="health-toolbar__back" hidden href="/health">
+        <i aria-hidden="true" class="health-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span>
+          Gesundheit
+        </span>
+      </a>
+      <h1 class="page-toolbar__title">
+        Gesundheit
+      </h1>
+      <div class="health-toolbar__person" data-health-person-slot data-popover-menus="true">
+        <div class="health-person-switcher">
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Person: Admin · Ich" class="health-person-switcher__trigger popover-menu__trigger" popovertarget="health-person-menu-cycle" type="button">
+            <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+              <span class="health-person-chip__initials">
+                A
+              </span>
+            </span>
+            <span class="health-person-switcher__name">
+              Admin · Ich
+            </span>
+            <i aria-hidden="true" class="health-person-switcher__chevron icon-sm" data-lucide="chevron-down">
+            </i>
+          </button>
+          <div aria-label="Person" class="popover-menu" id="health-person-menu-cycle" popover role="menu">
+            <button aria-checked="true" class="popover-menu__item" data-person-id="1" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(219, 39, 119);">
+              </span>
+              <span>
+                Admin · Ich
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="4" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(124, 58, 237);">
+              </span>
+              <span>
+                caregiver
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="3" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(217, 119, 6);">
+              </span>
+              <span>
+                child
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="2" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(5, 150, 105);">
+              </span>
+              <span>
+                member
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="5" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(8, 145, 178);">
+              </span>
+              <span>
+                member_none
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="6" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(220, 38, 38);">
+              </span>
+              <span>
+                member_read
+              </span>
+            </button>
+            <div class="popover-menu__separator" role="separator">
+            </div>
+            <a class="health-person-switcher__who popover-menu__item" data-health-who href="/settings/modules/health?option=settings.healthVisibilityTitle" role="menuitem">
+              <i aria-hidden="true" class="icon-md" data-lucide="eye">
+              </i>
+              <span>
+                Wer sieht das?
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="page-toolbar__actions">
+        <span class="health-toolbar__tools" id="health-tools">
+          <button aria-label="Export (CSV)" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--direct" data-action="health-export" title="Export (CSV)" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="download">
+            </i>
+          </button>
+        </span>
+      </div>
+    </header>
+    <div class="health-split split-view">
+      <div class="health-browse page-scrollport split-view__list" data-scroll-port="health">
+        <section aria-labelledby="health-priority-title" class="health-priority-region">
+          <h2 class="sr-only" id="health-priority-title">
+            Heute
+          </h2>
+          <div class="health-priority" data-health-priority data-popover-menus="true">
+          </div>
+          <div aria-hidden="true" class="health-priority-skeleton" data-health-priority-skeleton>
+            <div class="health-priority-skeleton__card health-priority-skeleton__card--due skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--full">
+              </div>
+            </div>
+          </div>
+        </section>
+        <nav aria-label="Gesundheit" class="health-areas">
+          <ul class="health-areas__group health-areas__overview row-divided" role="list">
+            <li>
+              <a class="health-area-row list-row" data-md-id="overview" href="/health">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="heart-pulse">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Übersicht
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="overview">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+          </ul>
+          <h2 class="health-areas__title u-section-title" id="health-areas-title">
+            Alle Bereiche
+          </h2>
+          <ul aria-labelledby="health-areas-title" class="health-areas__group health-areas__list row-divided" role="list">
+            <li>
+              <a class="health-area-row list-row" data-md-id="vitals" href="/health/vitals">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="activity">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Vitalwerte
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="vitals">
+                    Blutdruck 118/77 mmHg
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a aria-current="true" class="health-area-row is-selected list-row" data-md-id="cycle" href="/health/cycle">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="droplet">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Zyklus
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="cycle">
+                    Zyklustag 10 · Fruchtbares Fenster
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="fasting" href="/health/fasting">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="timer">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Fasten
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="fasting">
+                    Fastenzeit: 1 Std.
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="meds" href="/health/meds">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="pill">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Medikamente
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="meds">
+                    goldkiwi medication a, goldkiwi medication b, goldkiwi medication c, goldkiwi medication d, goldkiwi medication e, goldkiwi medication f, goldkiwi medication g, medication.admin.family mxmedadmin, medication.admin.private mxmedadmin
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="prevention" href="/health/prevention">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="syringe">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Vorsorge
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="prevention">
+                    golden.dental · Fällig in 82 Tagen
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="labs" href="/health/labs">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="flask-conical">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Laborwerte
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="labs">
+                    19.02. · 2 auffällig
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="activity" href="/health/activity">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="dumbbell">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Aktivität
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="activity">
+                    matrix · 11.03.
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="nutrition" href="/health/nutrition">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="salad">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Nährwerte
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="nutrition">
+                    Heute: 350 kcal
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+          </ul>
+        </nav>
+        <div class="health-stage" data-health-stage>
+        </div>
+      </div>
+      <section aria-label="Gesundheit" class="split-view__detail" id="health-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty hidden>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="heart-pulse">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Bereich
+            </h2>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body>
+          <header class="health-detail-head split-view__detail-head">
+            <span aria-hidden="true" class="health-area-row__icon health-detail-head__seal" data-health-detail-seal data-icon="droplet">
+              <i data-lucide="droplet">
+              </i>
+            </span>
+            <p aria-hidden="true" class="health-detail-head__title split-view__detail-title" data-health-detail-title>
+              Zyklus
+            </p>
+          </header>
+          <div class="health-panels">
+            <section aria-labelledby="health-panel-title-overview" class="health-panel" data-health-panel="/health" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-overview">
+                Übersicht
+              </h2>
+              <div class="health-overview" data-overview-root data-popover-menus="true">
+                <div class="health-person-switcher">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Person auswählen: Admin · Ich" class="health-person-switcher__trigger popover-menu__trigger" popovertarget="health-person-menu-overview" type="button">
+                    <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      <span class="health-person-chip__initials">
+                        A
+                      </span>
+                    </span>
+                    <span class="health-person-switcher__name">
+                      Admin · Ich
+                    </span>
+                    <i aria-hidden="true" class="health-person-switcher__chevron icon-sm" data-lucide="chevron-down">
+                    </i>
+                  </button>
+                  <div aria-label="Person auswählen" class="popover-menu" id="health-person-menu-overview" popover role="menu">
+                    <button aria-checked="true" class="popover-menu__item" data-person-id="1" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(219, 39, 119);">
+                      </span>
+                      <span>
+                        Admin · Ich
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="4" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(124, 58, 237);">
+                      </span>
+                      <span>
+                        caregiver
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="3" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(217, 119, 6);">
+                      </span>
+                      <span>
+                        child
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="2" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(5, 150, 105);">
+                      </span>
+                      <span>
+                        member
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="5" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(8, 145, 178);">
+                      </span>
+                      <span>
+                        member_none
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="6" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(220, 38, 38);">
+                      </span>
+                      <span>
+                        member_read
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <a class="health-person-switcher__who popover-menu__item" data-health-who href="/settings/modules/health?option=settings.healthVisibilityTitle" role="menuitem">
+                      <i aria-hidden="true" class="icon-md" data-lucide="eye">
+                      </i>
+                      <span>
+                        Wer sieht das?
+                      </span>
+                    </a>
+                  </div>
+                </div>
+                <p class="health-brief" role="status">
+                  Seit der letzten Messung: Blutdruck -3/-2 mmHg und Gewicht -0,7 kg.
+                </p>
+                <div class="health-overview__grid">
+                  <section class="health-overview__card health-overview__card--due">
+                    <header class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="calendar-check">
+                      </i>
+                      <h3 class="health-overview__card-title u-section-title">
+                        Heute fällig
+                      </h3>
+                    </header>
+                    <div class="health-overview__card-body">
+                      <ul class="health-meds__due-list">
+                        <li class="health-dose health-dose--check list-row">
+                          <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
+                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                            </i>
+                          </span>
+                          <span class="health-dose__time">
+                            08:00
+                          </span>
+                          <span class="health-dose__name list-row__name">
+                            medication.admin.private mxmedadmin · 1×
+                          </span>
+                        </li>
+                        <li class="health-dose health-dose--check list-row">
+                          <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
+                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                            </i>
+                          </span>
+                          <span class="health-dose__time">
+                            12:00
+                          </span>
+                          <span class="health-dose__name list-row__name">
+                            medication.admin.private mxmedadmin · 1×
+                          </span>
+                        </li>
+                        <li class="health-dose health-dose--check list-row">
+                          <button aria-label="medication.admin.private mxmedadmin einnehmen" class="check-ring health-dose__check" data-dose="1" data-log-id data-med-id="1" data-ov-dose-take data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" type="button">
+                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                            </i>
+                          </button>
+                          <span class="health-dose__time">
+                            20:00
+                          </span>
+                          <span class="health-dose__name list-row__name">
+                            medication.admin.private mxmedadmin · 1×
+                          </span>
+                          <div class="health-dose__actions">
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für medication.admin.private mxmedadmin" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="ov-dose-menu-1-2026-03-11T2000" title="Weitere Aktionen für medication.admin.private mxmedadmin" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="ov-dose-menu-1-2026-03-11T2000" popover role="menu">
+                              <button class="popover-menu__item" data-action="skip-dose" data-dose="1" data-log-id data-med-id="1" data-ov-dose-skip data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="skip-forward">
+                                </i>
+                                <span>
+                                  Überspringen
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+                  </section>
+                  <section class="health-overview__card">
+                    <header class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="trending-up">
+                      </i>
+                      <h3 class="health-overview__card-title u-section-title">
+                        Einnahmetreue
+                      </h3>
+                    </header>
+                    <div class="health-overview__card-body">
+                      <div class="health-overview__adherence">
+                        <div class="health-overview__stat">
+                          <span class="health-overview__stat-value">
+                            10%
+                          </span>
+                          <span class="health-overview__stat-label">
+                            Letzte 7 Tage
+                          </span>
+                          <div class="metric-card__progress">
+                            <span style="--fill: 0.1;">
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                  <section class="health-overview__card health-overview__card--vitals">
+                    <header class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="activity">
+                      </i>
+                      <h3 class="health-overview__card-title u-section-title">
+                        <button class="section-title-link" data-action="ov-go-vitals" type="button">
+                          Letzte Vitalwerte
+                          <i aria-hidden="true" data-lucide="chevron-right">
+                          </i>
+                        </button>
+                      </h3>
+                    </header>
+                    <div class="health-overview__card-body">
+                      <div class="health-overview__vitals-grid metric-rows">
+                        <button class="metric-card metric-card--inset metric-card--select" data-vital-nav="bp" type="button">
+                          <span class="metric-card__head">
+                            <i aria-hidden="true" class="metric-card__icon" data-lucide="heart-pulse">
+                            </i>
+                            <span class="metric-card__label">
+                              Blutdruck
+                            </span>
+                          </span>
+                          <span class="metric-card__body">
+                            <span class="metric-card__value">
+                              118/77
+                            </span>
+                            <span class="metric-card__unit">
+                              mmHg
+                            </span>
+                          </span>
+                          <svg aria-hidden="true" class="metric-card__spark" preserveAspectRatio="none" viewBox="0 0 100 26">
+                            <defs>
+                              <linearGradient id="metric-spark-bp" x1="0" x2="0" y1="0" y2="1">
+                                <stop class="metric-card__spark-from" offset="0">
+                                </stop>
+                                <stop class="metric-card__spark-to" offset="1">
+                                </stop>
+                              </linearGradient>
+                            </defs>
+                            <polygon class="metric-card__spark-area" fill="url(#metric-spark-bp)" points="3.0,26 3.0,3.0 26.5,8.7 50.0,13.0 73.5,18.7 97.0,23.0 97.0,26">
+                            </polygon>
+                            <polyline fill="none" points="3.0,3.0 26.5,8.7 50.0,13.0 73.5,18.7 97.0,23.0" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" vector-effect="non-scaling-stroke">
+                            </polyline>
+                            <line class="metric-card__spark-ring" vector-effect="non-scaling-stroke" x1="97.0" x2="97.0" y1="23.0" y2="23.0">
+                            </line>
+                            <line class="metric-card__spark-end" vector-effect="non-scaling-stroke" x1="97.0" x2="97.0" y1="23.0" y2="23.0">
+                            </line>
+                          </svg>
+                          <span class="metric-card__meta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                              </i>
+                              -3
+                            </span>
+                            <span>
+                              11.03.
+                            </span>
+                          </span>
+                        </button>
+                        <button class="health-overview__vital--extra metric-card metric-card--inset metric-card--select" data-vital-nav="glucose" type="button">
+                          <span class="metric-card__head">
+                            <i aria-hidden="true" class="metric-card__icon" data-lucide="droplet">
+                            </i>
+                            <span class="metric-card__label">
+                              Blutzucker
+                            </span>
+                          </span>
+                          <span class="metric-card__body">
+                            <span class="metric-card__value">
+                              96
+                            </span>
+                            <span class="metric-card__unit">
+                              mg/dL
+                            </span>
+                          </span>
+                          <span class="metric-card__meta">
+                            <span class="metric-card__trend">
+                            </span>
+                            <span>
+                              08.03.
+                            </span>
+                          </span>
+                        </button>
+                        <button class="metric-card metric-card--inset metric-card--select" data-vital-nav="weight" type="button">
+                          <span class="metric-card__head">
+                            <i aria-hidden="true" class="metric-card__icon" data-lucide="scale">
+                            </i>
+                            <span class="metric-card__label">
+                              Gewicht
+                            </span>
+                          </span>
+                          <span class="metric-card__body">
+                            <span class="metric-card__value">
+                              80,2
+                            </span>
+                            <span class="metric-card__unit">
+                              kg
+                            </span>
+                          </span>
+                          <svg aria-hidden="true" class="metric-card__spark" preserveAspectRatio="none" viewBox="0 0 100 26">
+                            <defs>
+                              <linearGradient id="metric-spark-weight" x1="0" x2="0" y1="0" y2="1">
+                                <stop class="metric-card__spark-from" offset="0">
+                                </stop>
+                                <stop class="metric-card__spark-to" offset="1">
+                                </stop>
+                              </linearGradient>
+                            </defs>
+                            <polygon class="metric-card__spark-area" fill="url(#metric-spark-weight)" points="3.0,26 3.0,3.0 50.0,11.3 97.0,23.0 97.0,26">
+                            </polygon>
+                            <polyline fill="none" points="3.0,3.0 50.0,11.3 97.0,23.0" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" vector-effect="non-scaling-stroke">
+                            </polyline>
+                            <line class="metric-card__spark-ring" vector-effect="non-scaling-stroke" x1="97.0" x2="97.0" y1="23.0" y2="23.0">
+                            </line>
+                            <line class="metric-card__spark-end" vector-effect="non-scaling-stroke" x1="97.0" x2="97.0" y1="23.0" y2="23.0">
+                            </line>
+                          </svg>
+                          <span class="metric-card__meta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                              </i>
+                              -0,7
+                            </span>
+                            <span>
+                              10.03.
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                  <button class="health-overview__card health-overview__card--link" data-action="ov-go-cycle" type="button">
+                    <span class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="droplet">
+                      </i>
+                      <span class="health-overview__card-title u-section-title">
+                        Nächste Periode
+                      </span>
+                    </span>
+                    <span class="health-overview__card-body">
+                      <span class="health-overview__cycle-value">
+                        30.03.
+                      </span>
+                      <span class="health-overview__cycle-sub">
+                        in 19 Tagen
+                      </span>
+                    </span>
+                  </button>
+                  <section class="health-overview__card">
+                    <header class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="bell">
+                      </i>
+                      <h3 class="health-overview__card-title u-section-title">
+                        Nächste Erinnerungen
+                      </h3>
+                    </header>
+                    <div class="health-overview__card-body">
+                      <ul class="health-overview__reminders-list">
+                        <li class="health-overview-reminder list-row">
+                          <span class="health-dose__time">
+                            20:00
+                          </span>
+                          <span class="health-dose__name list-row__name">
+                            medication.admin.private mxmedadmin · 1×
+                          </span>
+                        </li>
+                      </ul>
+                    </div>
+                  </section>
+                </div>
+                <p class="health-disclaimer">
+                  Nur zur persönlichen Dokumentation. Kein Ersatz für ärztliche Beratung, Diagnose oder Behandlung.
+                </p>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-vitals" class="health-panel" data-health-panel="/health/vitals" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-vitals">
+                Vitalwerte
+              </h2>
+              <div class="health-vitals" data-vitals-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-cycle" class="health-panel" data-health-panel="/health/cycle">
+              <h2 class="health-panel__title sr-only" id="health-panel-title-cycle">
+                Zyklus
+              </h2>
+              <div class="health-cycle" data-cycle-root data-popover-menus="true">
+                <div class="cycle-hero">
+                  <div class="cycle-ring" data-phase="fertile">
+                    <svg aria-label="Fruchtbares Fenster · Zyklustag 10 von 28" class="cycle-ring__svg" role="img" viewBox="0 0 220 220">
+                      <circle class="cycle-ring__track" cx="110" cy="110" fill="none" r="86" stroke-width="20">
+                      </circle>
+                      <circle cx="110" cy="110" fill="none" r="86" stroke="var(--cycle-period)" stroke-dasharray="96.49 443.86" stroke-dashoffset="0.00" stroke-width="20" transform="rotate(-90 110 110)">
+                      </circle>
+                      <circle cx="110" cy="110" fill="none" r="86" stroke="var(--cycle-fertile)" stroke-dasharray="115.79 424.56" stroke-dashoffset="-154.39" stroke-width="20" transform="rotate(-90 110 110)">
+                      </circle>
+                      <circle cx="110" cy="110" fill="none" r="86" stroke="var(--cycle-ovulation)" stroke-dasharray="19.30 521.06" stroke-dashoffset="-250.88" stroke-width="20" transform="rotate(-90 110 110)">
+                      </circle>
+                      <circle cx="119.6" cy="195.5" fill="var(--cycle-ovulation)" r="5.5" stroke="var(--color-surface)" stroke-width="2.5">
+                      </circle>
+                      <circle class="cycle-ring__now" cx="182.8" cy="155.8" fill="var(--module-health)" r="7.5" stroke="var(--color-surface)" stroke-width="3">
+                      </circle>
+                      <line class="cycle-ring__connector" stroke="var(--color-border)" stroke-width="1.5" x1="193.8" x2="207.4" y1="162.7" y2="171.2">
+                      </line>
+                    </svg>
+                    <div aria-hidden="true" class="cycle-ring__daybadge" style="left: 94.26%; top: 77.81%;">
+                      <span class="cycle-ring__daybadge-label">
+                        Tag 10
+                      </span>
+                    </div>
+                    <div class="cycle-ring__center">
+                      <span class="cycle-ring__phase">
+                        Fruchtbares Fenster
+                      </span>
+                      <span class="cycle-ring__status">
+                        Nächste Periode: in 19 Tagen
+                      </span>
+                    </div>
+                  </div>
+                  <div class="cycle-hero__side">
+                    <div class="cycle-stats">
+                      <div class="cycle-stat metric-card">
+                        <span class="cycle-stat__head metric-card__label">
+                          <i aria-hidden="true" data-lucide="sparkles">
+                          </i>
+                          Fruchtbares Fenster
+                        </span>
+                        <span class="cycle-stat__value metric-card__value">
+                          11.03. - 16.03.
+                        </span>
+                        <span class="cycle-stat__sub metric-card__note">
+                          Eisprung: 16.03.
+                        </span>
+                      </div>
+                      <div class="cycle-stat metric-card">
+                        <span class="cycle-stat__head metric-card__label">
+                          <i aria-hidden="true" data-lucide="activity">
+                          </i>
+                          Zyklusschwankung
+                        </span>
+                        <span class="cycle-stat__value metric-card__value">
+                          1 Tag
+                        </span>
+                        <span class="cycle-stat__sub metric-card__note">
+                          Regelmäßig
+                        </span>
+                      </div>
+                      <div class="cycle-stat cycle-stat--dual metric-card">
+                        <div class="cycle-stat__pair-row">
+                          <div class="cycle-stat__pair-item">
+                            <span class="cycle-stat__head metric-card__label">
+                              <i aria-hidden="true" data-lucide="repeat">
+                              </i>
+                              Ø Zykluslänge
+                            </span>
+                            <span class="cycle-stat__value metric-card__value">
+                              28 Tage
+                            </span>
+                          </div>
+                          <div class="cycle-stat__pair-item">
+                            <span class="cycle-stat__head metric-card__label">
+                              <i aria-hidden="true" data-lucide="droplet">
+                              </i>
+                              Ø Periodenlänge
+                            </span>
+                            <span class="cycle-stat__value metric-card__value">
+                              5 Tage
+                            </span>
+                          </div>
+                        </div>
+                        <span class="cycle-stat__sub metric-card__note">
+                          Vorerst ein Standardwert - noch 1 weitere Periode für eine persönliche Vorhersage
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="cycle-legend cycle-ring__legend">
+                  <span class="cycle-legend__item">
+                    <span class="cycle-legend__swatch is-menstruation">
+                    </span>
+                    Periode
+                  </span>
+                  <span class="cycle-legend__item">
+                    <span class="cycle-legend__swatch is-fertile">
+                    </span>
+                    Fruchtbar
+                  </span>
+                  <span class="cycle-legend__item">
+                    <span class="cycle-legend__swatch is-ovulation">
+                    </span>
+                    Eisprung
+                  </span>
+                </div>
+                <div class="cycle-today">
+                  <span class="cycle-today__label">
+                    Heute
+                  </span>
+                  <div class="cycle-today__actions">
+                    <button class="btn btn--secondary" data-action="cycle-start-period">
+                      <i aria-hidden="true" data-lucide="droplet">
+                      </i>
+                      Periode gestartet
+                    </button>
+                  </div>
+                </div>
+                <div class="cycle-pair">
+                  <div class="cycle-pair__cols">
+                    <section class="cycle-cal">
+                      <div class="cycle-cal__head">
+                        <h3 class="cycle-section__title u-section-title">
+                          Kalender
+                        </h3>
+                        <div class="cycle-cal__nav">
+                          <button aria-label="Vorheriger Monat" class="btn btn--icon" data-cycle-month="-1">
+                            <i aria-hidden="true" data-lucide="chevron-left">
+                            </i>
+                          </button>
+                          <span class="cycle-cal__month">
+                            März 2026
+                          </span>
+                          <button aria-label="Nächster Monat" class="btn btn--icon" data-cycle-month="1">
+                            <i aria-hidden="true" data-lucide="chevron-right">
+                            </i>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="cycle-cal__body">
+                        <div class="cycle-cal__main">
+                          <div aria-hidden="true" class="cycle-cal__weekdays">
+                            <span class="cycle-cal__wd">
+                              Mo
+                            </span>
+                            <span class="cycle-cal__wd">
+                              Di
+                            </span>
+                            <span class="cycle-cal__wd">
+                              Mi
+                            </span>
+                            <span class="cycle-cal__wd">
+                              Do
+                            </span>
+                            <span class="cycle-cal__wd">
+                              Fr
+                            </span>
+                            <span class="cycle-cal__wd">
+                              Sa
+                            </span>
+                            <span class="cycle-cal__wd">
+                              So
+                            </span>
+                          </div>
+                          <div class="cycle-cal__grid">
+                            <button aria-label="23, 23.02." class="cycle-cal__day is-out" data-cycle-day="2026-02-23" type="button">
+                              <span class="cycle-cal__num">
+                                23
+                              </span>
+                            </button>
+                            <button aria-label="24, 24.02." class="cycle-cal__day is-out" data-cycle-day="2026-02-24" type="button">
+                              <span class="cycle-cal__num">
+                                24
+                              </span>
+                            </button>
+                            <button aria-label="25, 25.02." class="cycle-cal__day is-out" data-cycle-day="2026-02-25" type="button">
+                              <span class="cycle-cal__num">
+                                25
+                              </span>
+                            </button>
+                            <button aria-label="26, 26.02." class="cycle-cal__day is-out" data-cycle-day="2026-02-26" type="button">
+                              <span class="cycle-cal__num">
+                                26
+                              </span>
+                            </button>
+                            <button aria-label="27, 27.02." class="cycle-cal__day is-out" data-cycle-day="2026-02-27" type="button">
+                              <span class="cycle-cal__num">
+                                27
+                              </span>
+                            </button>
+                            <button aria-label="28, 28.02." class="cycle-cal__day is-out" data-cycle-day="2026-02-28" type="button">
+                              <span class="cycle-cal__num">
+                                28
+                              </span>
+                            </button>
+                            <button aria-label="1, 01.03." class="cycle-cal__day" data-cycle-day="2026-03-01" type="button">
+                              <span class="cycle-cal__num">
+                                1
+                              </span>
+                            </button>
+                            <button aria-label="2, 02.03., Periode" class="cycle-cal__day is-menstruation" data-cycle-day="2026-03-02" type="button">
+                              <span class="cycle-cal__num">
+                                2
+                              </span>
+                            </button>
+                            <button aria-label="3, 03.03., Periode" class="cycle-cal__day is-menstruation" data-cycle-day="2026-03-03" type="button">
+                              <span class="cycle-cal__num">
+                                3
+                              </span>
+                            </button>
+                            <button aria-label="4, 04.03., Periode, Blutungsstärke: Leicht, Eintrag" class="cycle-cal__day has-log is-menstruation" data-cycle-day="2026-03-04" data-flow="light" type="button">
+                              <span class="cycle-cal__num">
+                                4
+                              </span>
+                              <span aria-hidden="true" class="cycle-cal__dot">
+                              </span>
+                            </button>
+                            <button aria-label="5, 05.03., Periode" class="cycle-cal__day is-menstruation" data-cycle-day="2026-03-05" type="button">
+                              <span class="cycle-cal__num">
+                                5
+                              </span>
+                            </button>
+                            <button aria-label="6, 06.03., Periode" class="cycle-cal__day is-menstruation" data-cycle-day="2026-03-06" type="button">
+                              <span class="cycle-cal__num">
+                                6
+                              </span>
+                            </button>
+                            <button aria-label="7, 07.03." class="cycle-cal__day" data-cycle-day="2026-03-07" type="button">
+                              <span class="cycle-cal__num">
+                                7
+                              </span>
+                            </button>
+                            <button aria-label="8, 08.03." class="cycle-cal__day" data-cycle-day="2026-03-08" type="button">
+                              <span class="cycle-cal__num">
+                                8
+                              </span>
+                            </button>
+                            <button aria-label="9, 09.03." class="cycle-cal__day" data-cycle-day="2026-03-09" type="button">
+                              <span class="cycle-cal__num">
+                                9
+                              </span>
+                            </button>
+                            <button aria-label="10, 10.03." class="cycle-cal__day" data-cycle-day="2026-03-10" type="button">
+                              <span class="cycle-cal__num">
+                                10
+                              </span>
+                            </button>
+                            <button aria-label="11, 11.03., Heute, Fruchtbar, Vorhergesagt" class="cycle-cal__day is-fertile is-predicted is-today" data-cycle-day="2026-03-11" type="button">
+                              <span class="cycle-cal__num">
+                                11
+                              </span>
+                            </button>
+                            <button aria-label="12, 12.03., Fruchtbar, Vorhergesagt" class="cycle-cal__day is-fertile is-predicted" data-cycle-day="2026-03-12" type="button">
+                              <span class="cycle-cal__num">
+                                12
+                              </span>
+                            </button>
+                            <button aria-label="13, 13.03., Fruchtbar, Vorhergesagt" class="cycle-cal__day is-fertile is-predicted" data-cycle-day="2026-03-13" type="button">
+                              <span class="cycle-cal__num">
+                                13
+                              </span>
+                            </button>
+                            <button aria-label="14, 14.03., Fruchtbar, Vorhergesagt" class="cycle-cal__day is-fertile is-predicted" data-cycle-day="2026-03-14" type="button">
+                              <span class="cycle-cal__num">
+                                14
+                              </span>
+                            </button>
+                            <button aria-label="15, 15.03., Fruchtbar, Vorhergesagt" class="cycle-cal__day is-fertile is-predicted" data-cycle-day="2026-03-15" type="button">
+                              <span class="cycle-cal__num">
+                                15
+                              </span>
+                            </button>
+                            <button aria-label="16, 16.03., Eisprung, Vorhergesagt" class="cycle-cal__day is-ovulation is-predicted" data-cycle-day="2026-03-16" type="button">
+                              <span class="cycle-cal__num">
+                                16
+                              </span>
+                            </button>
+                            <button aria-label="17, 17.03." class="cycle-cal__day" data-cycle-day="2026-03-17" type="button">
+                              <span class="cycle-cal__num">
+                                17
+                              </span>
+                            </button>
+                            <button aria-label="18, 18.03." class="cycle-cal__day" data-cycle-day="2026-03-18" type="button">
+                              <span class="cycle-cal__num">
+                                18
+                              </span>
+                            </button>
+                            <button aria-label="19, 19.03." class="cycle-cal__day" data-cycle-day="2026-03-19" type="button">
+                              <span class="cycle-cal__num">
+                                19
+                              </span>
+                            </button>
+                            <button aria-label="20, 20.03." class="cycle-cal__day" data-cycle-day="2026-03-20" type="button">
+                              <span class="cycle-cal__num">
+                                20
+                              </span>
+                            </button>
+                            <button aria-label="21, 21.03." class="cycle-cal__day" data-cycle-day="2026-03-21" type="button">
+                              <span class="cycle-cal__num">
+                                21
+                              </span>
+                            </button>
+                            <button aria-label="22, 22.03." class="cycle-cal__day" data-cycle-day="2026-03-22" type="button">
+                              <span class="cycle-cal__num">
+                                22
+                              </span>
+                            </button>
+                            <button aria-label="23, 23.03." class="cycle-cal__day" data-cycle-day="2026-03-23" type="button">
+                              <span class="cycle-cal__num">
+                                23
+                              </span>
+                            </button>
+                            <button aria-label="24, 24.03." class="cycle-cal__day" data-cycle-day="2026-03-24" type="button">
+                              <span class="cycle-cal__num">
+                                24
+                              </span>
+                            </button>
+                            <button aria-label="25, 25.03." class="cycle-cal__day" data-cycle-day="2026-03-25" type="button">
+                              <span class="cycle-cal__num">
+                                25
+                              </span>
+                            </button>
+                            <button aria-label="26, 26.03." class="cycle-cal__day" data-cycle-day="2026-03-26" type="button">
+                              <span class="cycle-cal__num">
+                                26
+                              </span>
+                            </button>
+                            <button aria-label="27, 27.03." class="cycle-cal__day" data-cycle-day="2026-03-27" type="button">
+                              <span class="cycle-cal__num">
+                                27
+                              </span>
+                            </button>
+                            <button aria-label="28, 28.03." class="cycle-cal__day" data-cycle-day="2026-03-28" type="button">
+                              <span class="cycle-cal__num">
+                                28
+                              </span>
+                            </button>
+                            <button aria-label="29, 29.03." class="cycle-cal__day" data-cycle-day="2026-03-29" type="button">
+                              <span class="cycle-cal__num">
+                                29
+                              </span>
+                            </button>
+                            <button aria-label="30, 30.03., Periode, Vorhergesagt" class="cycle-cal__day is-menstruation is-predicted" data-cycle-day="2026-03-30" type="button">
+                              <span class="cycle-cal__num">
+                                30
+                              </span>
+                            </button>
+                            <button aria-label="31, 31.03., Periode, Vorhergesagt" class="cycle-cal__day is-menstruation is-predicted" data-cycle-day="2026-03-31" type="button">
+                              <span class="cycle-cal__num">
+                                31
+                              </span>
+                            </button>
+                            <button aria-label="1, 01.04., Periode, Vorhergesagt" class="cycle-cal__day is-menstruation is-out is-predicted" data-cycle-day="2026-04-01" type="button">
+                              <span class="cycle-cal__num">
+                                1
+                              </span>
+                            </button>
+                            <button aria-label="2, 02.04., Periode, Vorhergesagt" class="cycle-cal__day is-menstruation is-out is-predicted" data-cycle-day="2026-04-02" type="button">
+                              <span class="cycle-cal__num">
+                                2
+                              </span>
+                            </button>
+                            <button aria-label="3, 03.04., Periode, Vorhergesagt" class="cycle-cal__day is-menstruation is-out is-predicted" data-cycle-day="2026-04-03" type="button">
+                              <span class="cycle-cal__num">
+                                3
+                              </span>
+                            </button>
+                            <button aria-label="4, 04.04." class="cycle-cal__day is-out" data-cycle-day="2026-04-04" type="button">
+                              <span class="cycle-cal__num">
+                                4
+                              </span>
+                            </button>
+                            <button aria-label="5, 05.04." class="cycle-cal__day is-out" data-cycle-day="2026-04-05" type="button">
+                              <span class="cycle-cal__num">
+                                5
+                              </span>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="cycle-cal__rail">
+                          <div class="cycle-legend">
+                            <span class="cycle-legend__item">
+                              <span class="cycle-legend__swatch cycle-legend__swatch--dot">
+                              </span>
+                              Eintrag
+                            </span>
+                            <span class="cycle-legend__item">
+                              <span class="cycle-legend__swatch is-menstruation">
+                              </span>
+                              Periode
+                            </span>
+                            <span class="cycle-legend__item">
+                              <span class="cycle-legend__swatch is-menstruation is-predicted">
+                              </span>
+                              Vorhergesagt
+                            </span>
+                            <span class="cycle-legend__item">
+                              <span class="cycle-legend__swatch is-fertile">
+                              </span>
+                              Fruchtbar
+                            </span>
+                            <span class="cycle-legend__item">
+                              <span class="cycle-legend__swatch is-ovulation is-predicted">
+                              </span>
+                              Eisprung
+                            </span>
+                            <span class="cycle-legend__item">
+                              <span class="cycle-legend__swatch is-today">
+                              </span>
+                              Heute
+                            </span>
+                            <div class="cycle-legend__flow-row">
+                              <span class="cycle-legend__flow-label">
+                                Blutungsstärke
+                              </span>
+                              <span class="cycle-legend__flow-step">
+                                <span class="cycle-legend__flow-dot" data-flow="light">
+                                </span>
+                                Leicht
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+                    <section class="cycle-trends">
+                      <h3 class="cycle-section__title u-section-title">
+                        Trends
+                      </h3>
+                      <div class="chart-host health-chart-section" style="--chart-label-width: measured;">
+                        <div class="health-chart-section__head">
+                          <div class="health-chart-section__title">
+                            Zykluslänge
+                          </div>
+                        </div>
+                        <p class="health-chart-section__caption">
+                          Allgemein üblicher Bereich: 24-38 Tage
+                        </p>
+                        <svg aria-label="Zykluslänge" class="chart health-chart" role="img" style="aspect-ratio: 600 / 260" viewBox="0 0 600 260">
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="14.0" y2="14.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="14.0">
+                            40
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="69.0" y2="69.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="69.0">
+                            30
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="124.0" y2="124.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="124.0">
+                            20
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="179.0" y2="179.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" text-anchor="end" x="50" y="179.0">
+                            10
+                          </text>
+                          <line class="chart__grid" vector-effect="non-scaling-stroke" x1="56" x2="588" y1="234.0" y2="234.0">
+                          </line>
+                          <text class="chart__axis chart__axis--y" dy="-0.6em" text-anchor="end" x="50" y="234.0">
+                            0
+                          </text>
+                          <rect class="health-chart__band" height="77.0" width="532.0" x="56" y="25.0">
+                          </rect>
+                          <line class="health-chart__band-line" x1="56" x2="588" y1="25.0" y2="25.0">
+                          </line>
+                          <line class="health-chart__band-line" x1="56" x2="588" y1="102.0" y2="102.0">
+                          </line>
+                          <rect class="chart__bar" fill="var(--module-health)" height="159.5" rx="2" width="28.0" x="175.0" y="74.5">
+                            <title>
+                              02.02.: 29 Tage (Typisch)
+                            </title>
+                          </rect>
+                          <rect class="chart__bar" fill="var(--module-health)" height="154.0" rx="2" width="28.0" x="441.0" y="80.0">
+                            <title>
+                              02.03.: 28 Tage (Typisch)
+                            </title>
+                          </rect>
+                          <text class="chart__axis" text-anchor="middle" x="189.0" y="253">
+                            02.02.
+                          </text>
+                          <text class="chart__axis" text-anchor="middle" x="455.0" y="253">
+                            02.03.
+                          </text>
+                        </svg>
+                        <div class="cycle-legend">
+                          <span class="cycle-legend__item">
+                            <span class="cycle-legend__swatch" style="background: var(--module-health);">
+                            </span>
+                            Typisch
+                          </span>
+                          <span class="cycle-legend__item">
+                            <span class="cycle-legend__swatch" style="background: var(--color-warning);">
+                            </span>
+                            Untypisch
+                          </span>
+                        </div>
+                        <table class="sr-only">
+                          <caption>
+                            Zykluslänge
+                          </caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">
+                                Datum
+                              </th>
+                              <th scope="col">
+                                Zykluslänge
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr>
+                              <th scope="row">
+                                02.02.
+                              </th>
+                              <td>
+                                29 Tage (Typisch)
+                              </td>
+                            </tr>
+                            <tr>
+                              <th scope="row">
+                                02.03.
+                              </th>
+                              <td>
+                                28 Tage (Typisch)
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+                <section class="cycle-history">
+                  <div class="cycle-history__head">
+                    <h3 class="cycle-section__title u-section-title">
+                      Verlauf
+                    </h3>
+                    <button class="btn btn--ghost btn--sm" data-action="cycle-add-period" type="button">
+                      <i aria-hidden="true" data-lucide="plus">
+                      </i>
+                      Periode nachtragen
+                    </button>
+                  </div>
+                  <ul class="cycle-history__list">
+                    <li class="cycle-history__row list-row">
+                      <span aria-hidden="true" class="cycle-history__dot">
+                      </span>
+                      <button class="cycle-history__body list-row__main list-row__main--interactive" data-cycle-edit="3" type="button">
+                        <span class="cycle-history__range">
+                          02.03. - 06.03.
+                        </span>
+                        <span class="cycle-history__meta">
+                          <span class="cycle-history__chip">
+                            5 Tage
+                          </span>
+                          <span class="cycle-history__chip">
+                            Max. Leicht
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                    <li class="cycle-history__row list-row">
+                      <span aria-hidden="true" class="cycle-history__dot">
+                      </span>
+                      <button class="cycle-history__body list-row__main list-row__main--interactive" data-cycle-edit="2" type="button">
+                        <span class="cycle-history__range">
+                          02.02. - 06.02.
+                        </span>
+                        <span class="cycle-history__meta">
+                          <span class="cycle-history__chip">
+                            5 Tage
+                          </span>
+                          <span class="cycle-history__chip">
+                            Zyklus 28 Tage
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                    <li class="cycle-history__row list-row">
+                      <span aria-hidden="true" class="cycle-history__dot">
+                      </span>
+                      <button class="cycle-history__body list-row__main list-row__main--interactive" data-cycle-edit="1" type="button">
+                        <span class="cycle-history__range">
+                          04.01. - 08.01.
+                        </span>
+                        <span class="cycle-history__meta">
+                          <span class="cycle-history__chip">
+                            5 Tage
+                          </span>
+                          <span class="cycle-history__chip">
+                            Zyklus 29 Tage
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  </ul>
+                </section>
+                <div class="cycle-footer">
+                  <a class="btn btn--ghost btn--sm" download href="/api/v1/health/export/cycle?user_id=1">
+                    <i aria-hidden="true" data-lucide="download">
+                    </i>
+                    Als CSV exportieren
+                  </a>
+                  <button class="btn btn--ghost btn--sm" data-action="cycle-import">
+                    <i aria-hidden="true" data-lucide="upload">
+                    </i>
+                    Importieren
+                  </button>
+                  <button class="btn btn--ghost btn--sm" data-action="cycle-settings">
+                    <i aria-hidden="true" data-lucide="settings-2">
+                    </i>
+                    Einstellungen
+                  </button>
+                </div>
+                <div class="cycle-discovery-hint cycle-hint">
+                  <a class="cycle-discovery-hint__link" data-cycle-feed-link href="/settings/modules/health?section=feed-cycle">
+                    Vorhergesagten Zyklus im Kalender abonnieren
+                  </a>
+                </div>
+                <p class="health-disclaimer">
+                  Die Angaben zu fruchtbarem Fenster und Eisprung beruhen auf der Kalendermethode. Sie ersetzen keine Verhütung und keine ärztliche Beratung.
+                </p>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-fasting" class="health-panel" data-health-panel="/health/fasting" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-fasting">
+                Fasten
+              </h2>
+              <div class="health-fasting" data-fasting-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-meds" class="health-panel" data-health-panel="/health/meds" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-meds">
+                Medikamente
+              </h2>
+              <div class="health-meds" data-meds-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-prevention" class="health-panel" data-health-panel="/health/prevention" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-prevention">
+                Vorsorge &amp; Impfungen
+              </h2>
+              <div class="health-prevention" data-prevention-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-labs" class="health-panel" data-health-panel="/health/labs" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-labs">
+                Laborwerte
+              </h2>
+              <div class="health-labs" data-labs-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-activity" class="health-panel" data-health-panel="/health/activity" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-activity">
+                Aktivität
+              </h2>
+              <div class="health-activity" data-activity-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-nutrition" class="health-panel" data-health-panel="/health/nutrition" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-nutrition">
+                Nährwerte
+              </h2>
+              <div class="health-nutrition" data-nutrition-root>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Tag protokollieren" class="page-fab" data-dock-label="Tag" id="health-fab" style type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+    <div aria-label="Schnell erfassen" class="health-capture-menu popover-menu" data-popover-menus="true" id="health-capture-menu" popover role="menu">
+      <button class="popover-menu__item" data-action="ov-add-vital" role="menuitem" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="heart-pulse">
+        </i>
+        <span>
+          Messwert
+        </span>
+      </button>
+      <button class="popover-menu__item" data-action="ov-add-activity" role="menuitem" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="dumbbell">
+        </i>
+        <span>
+          Training
+        </span>
+      </button>
+      <button class="popover-menu__item" data-action="ov-go-meds" role="menuitem" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="pill">
+        </i>
+        <span>
+          Einnahme
+        </span>
+      </button>
+      <button class="popover-menu__item" data-action="ov-go-cycle" role="menuitem" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="droplet">
+        </i>
+        <span>
+          Zyklus
+        </span>
+      </button>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Tag protokollieren · 11.03.
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <form class="form-stack" id="cycle-log-form" novalidate>
+        <div class="form-field">
+          <span class="form-label">
+            Blutungsstärke
+          </span>
+          <div aria-label="Blutungsstärke" class="health-choices" data-group="flow" role="group">
+            <button aria-pressed="true" class="health-choice" data-flow type="button">
+              Keine
+            </button>
+            <button aria-pressed="false" class="health-choice" data-flow="spotting" type="button">
+              Schmierblutung
+            </button>
+            <button aria-pressed="false" class="health-choice" data-flow="light" type="button">
+              Leicht
+            </button>
+            <button aria-pressed="false" class="health-choice" data-flow="medium" type="button">
+              Mittel
+            </button>
+            <button aria-pressed="false" class="health-choice" data-flow="heavy" type="button">
+              Stark
+            </button>
+          </div>
+        </div>
+        <div class="form-field">
+          <span class="form-label">
+            Symptome
+          </span>
+          <div class="health-choices health-choices--wrap" data-group="symptoms">
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="cramps" type="button">
+              <i aria-hidden="true" data-lucide="zap">
+              </i>
+              Krämpfe
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="headache" type="button">
+              <i aria-hidden="true" data-lucide="brain">
+              </i>
+              Kopfschmerz
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="backache" type="button">
+              <i aria-hidden="true" data-lucide="move-vertical">
+              </i>
+              Rückenschmerz
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="bloating" type="button">
+              <i aria-hidden="true" data-lucide="circle-dot">
+              </i>
+              Blähbauch
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="tender_breasts" type="button">
+              <i aria-hidden="true" data-lucide="heart">
+              </i>
+              Spannen der Brust
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="acne" type="button">
+              <i aria-hidden="true" data-lucide="sparkle">
+              </i>
+              Unreine Haut
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="fatigue" type="button">
+              <i aria-hidden="true" data-lucide="battery-low">
+              </i>
+              Müdigkeit
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="nausea" type="button">
+              <i aria-hidden="true" data-lucide="thermometer">
+              </i>
+              Übelkeit
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="cravings" type="button">
+              <i aria-hidden="true" data-lucide="cookie">
+              </i>
+              Heißhunger
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="insomnia" type="button">
+              <i aria-hidden="true" data-lucide="moon">
+              </i>
+              Schlaflosigkeit
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="constipation" type="button">
+              <i aria-hidden="true" data-lucide="circle-dashed">
+              </i>
+              Verstopfung
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="diarrhea" type="button">
+              <i aria-hidden="true" data-lucide="droplets">
+              </i>
+              Durchfall
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="joint_pain" type="button">
+              <i aria-hidden="true" data-lucide="bone">
+              </i>
+              Gelenkschmerzen
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="dizziness" type="button">
+              <i aria-hidden="true" data-lucide="waves">
+              </i>
+              Schwindel
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="hot_flashes" type="button">
+              <i aria-hidden="true" data-lucide="thermometer-sun">
+              </i>
+              Hitzewallungen
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="swelling" type="button">
+              <i aria-hidden="true" data-lucide="glass-water">
+              </i>
+              Wassereinlagerungen
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="libido_change" type="button">
+              <i aria-hidden="true" data-lucide="flame">
+              </i>
+              Veränderte Libido
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="discharge_change" type="button">
+              <i aria-hidden="true" data-lucide="droplet">
+              </i>
+              Veränderter Ausfluss
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="appetite_change" type="button">
+              <i aria-hidden="true" data-lucide="utensils">
+              </i>
+              Veränderter Appetit
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-intensity="0" data-symptom="concentration_difficulty" type="button">
+              <i aria-hidden="true" data-lucide="brain-circuit">
+              </i>
+              Konzentrationsschwierigkeiten
+            </button>
+          </div>
+          <div class="cycle-quick-links">
+            <button class="btn btn--ghost btn--sm" data-action="cycle-log-painkiller" type="button">
+              Schmerzmittel erfassen
+            </button>
+            <button class="btn btn--ghost btn--sm" data-action="cycle-log-weight" type="button">
+              Gewicht erfassen
+            </button>
+          </div>
+        </div>
+        <div class="form-field">
+          <span class="form-label">
+            Gefühle
+          </span>
+          <div class="health-choices health-choices--wrap" data-group="feelings">
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-feeling="great" type="button">
+              <i aria-hidden="true" data-lucide="smile">
+              </i>
+              Sehr gut
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-feeling="good" type="button">
+              <i aria-hidden="true" data-lucide="smile-plus">
+              </i>
+              Gut
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-feeling="neutral" type="button">
+              <i aria-hidden="true" data-lucide="meh">
+              </i>
+              Neutral
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-feeling="sensitive" type="button">
+              <i aria-hidden="true" data-lucide="cloud-drizzle">
+              </i>
+              Empfindlich
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-feeling="sad" type="button">
+              <i aria-hidden="true" data-lucide="frown">
+              </i>
+              Traurig
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-feeling="irritable" type="button">
+              <i aria-hidden="true" data-lucide="flame">
+              </i>
+              Gereizt
+            </button>
+            <button aria-pressed="false" class="health-choice health-choice--chip" data-feeling="anxious" type="button">
+              <i aria-hidden="true" data-lucide="wind">
+              </i>
+              Ängstlich
+            </button>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cycle-log-visibility">
+            Sichtbarkeit
+          </label>
+          <select class="form-input" id="cycle-log-visibility">
+            <option :selected value="private">
+              Privat
+            </option>
+            <option value="family">
+              Familie
+            </option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cycle-log-note">
+            Notiz
+          </label>
+          <textarea :value class="form-input" id="cycle-log-note" maxlength="2000" rows="2">
+          </textarea>
+        </div>
+        <details class="form-advanced">
+          <summary class="form-advanced__summary">
+            <span class="form-advanced__label">
+              <span>
+                Weitere Angaben
+              </span>
+              <span class="form-advanced__hint">
+                Basaltemperatur, Zervixschleim, Tests, Intimität
+              </span>
+            </span>
+            <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <div class="form-advanced__body">
+            <div class="modal-grid modal-grid--2">
+              <div class="form-field">
+                <label class="form-label" for="cycle-bbt">
+                  Basaltemperatur
+                </label>
+                <input :value class="form-input" id="cycle-bbt" inputmode="decimal" placeholder="z. B. 36,50" step="0.01" type="number">
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="cycle-bbt-unit">
+                  Einheit
+                </label>
+                <select class="form-input" id="cycle-bbt-unit">
+                  <option :selected value="c">
+                    °C
+                  </option>
+                  <option value="f">
+                    °F
+                  </option>
+                </select>
+              </div>
+            </div>
+            <p class="cycle-hint">
+              Optional. Bei regelmäßiger Messung kann ein Temperaturanstieg den Eisprung im aktuellen Zyklus bestätigen.
+            </p>
+            <div class="form-field">
+              <span class="form-label">
+                Zervixschleim
+              </span>
+              <div aria-label="Zervixschleim" class="health-choices" data-group="mucus" role="group">
+                <button aria-pressed="true" class="health-choice" data-mucus type="button">
+                  Keine
+                </button>
+                <button aria-pressed="false" class="health-choice" data-mucus="dry" type="button">
+                  Trocken
+                </button>
+                <button aria-pressed="false" class="health-choice" data-mucus="sticky" type="button">
+                  Zäh
+                </button>
+                <button aria-pressed="false" class="health-choice" data-mucus="creamy" type="button">
+                  Cremig
+                </button>
+                <button aria-pressed="false" class="health-choice" data-mucus="watery" type="button">
+                  Wässrig
+                </button>
+                <button aria-pressed="false" class="health-choice" data-mucus="eggwhite" type="button">
+                  Eiklar
+                </button>
+              </div>
+              <p class="cycle-hint">
+                Optional. Veränderungen der Konsistenz können helfen, das fruchtbare Fenster einzugrenzen.
+              </p>
+            </div>
+            <div class="form-field">
+              <span class="form-label">
+                Tests
+              </span>
+              <div class="modal-grid modal-grid--2">
+                <div>
+                  <span class="form-label">
+                    LH-Test
+                  </span>
+                  <div aria-label="LH-Test" class="health-choices" data-group="lh-test" role="group">
+                    <button aria-pressed="true" class="health-choice" data-lh-test type="button">
+                      Nicht getestet
+                    </button>
+                    <button aria-pressed="false" class="health-choice" data-lh-test="negative" type="button">
+                      Negativ
+                    </button>
+                    <button aria-pressed="false" class="health-choice" data-lh-test="positive" type="button">
+                      Positiv
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <span class="form-label">
+                    Schwangerschaftstest
+                  </span>
+                  <div aria-label="Schwangerschaftstest" class="health-choices" data-group="pregnancy-test" role="group">
+                    <button aria-pressed="true" class="health-choice" data-pregnancy-test type="button">
+                      Nicht getestet
+                    </button>
+                    <button aria-pressed="false" class="health-choice" data-pregnancy-test="negative" type="button">
+                      Negativ
+                    </button>
+                    <button aria-pressed="false" class="health-choice" data-pregnancy-test="positive" type="button">
+                      Positiv
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="form-field">
+              <span class="cycle-intimacy-label form-label">
+                <i aria-hidden="true" class="icon-sm" data-lucide="lock">
+                </i>
+                Intimität
+              </span>
+              <div aria-label="Intimität" class="health-choices" data-group="intimacy" role="group">
+                <button aria-pressed="true" class="health-choice" data-intimacy type="button">
+                  Keine Angabe
+                </button>
+                <button aria-pressed="false" class="health-choice" data-intimacy="protected" type="button">
+                  Geschützt
+                </button>
+                <button aria-pressed="false" class="health-choice" data-intimacy="unprotected" type="button">
+                  Ungeschützt
+                </button>
+                <button aria-pressed="false" class="health-choice" data-intimacy="solo" type="button">
+                  Solo
+                </button>
+              </div>
+              <p class="cycle-hint">
+                Bleibt privat, auch wenn dieser Tag mit der Familie geteilt wird.
+              </p>
+            </div>
+          </div>
+        </details>
+      </form>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <button class="btn btn--secondary" data-action="cancel" form="cycle-log-form" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="cycle-log-form" type="submit">
+        Speichern
+      </button>
+    </div>
+  </div>
+</dialog>

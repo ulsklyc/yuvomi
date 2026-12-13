@@ -187,7 +187,7 @@ function syncScheduleRemindersForUser(database, userId, now = new Date()) {
   const tz = householdTimeZone(database);
   const today = todayKey(database, now);
   const to = shiftDateKey(today, REMINDER_WINDOW_DAYS);
-  const { entries } = scheduleData(today, to, userId);
+  const { entries } = scheduleData(database, today, to, userId);
 
   // Extras werden UNABHAENGIG vom haushaltweiten Vorlauf synchronisiert (siehe
   // syncExtraRemindersForUser oben) - immer, gleich ob der primaere Pfad unten

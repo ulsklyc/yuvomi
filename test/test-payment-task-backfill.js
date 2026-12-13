@@ -28,7 +28,7 @@ import { createAuthApp } from './auth-app.js';
 
 const dbmod = await import('../server/db.js');
 const { requireAuth } = await import('../server/auth.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { router: authRouter } = await import('../server/auth.js');
 const { default: permissionsRouter } = await import('../server/routes/permissions.js');
 const db = dbmod.get();

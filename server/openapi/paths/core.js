@@ -17,7 +17,8 @@ const DOWNLOAD_PARAM = {
 /** Too many requests to the feeds: one count of 30 per minute and address for all six. */
 const FEED_RATE_LIMITED = { description: 'More than 30 feed requests per minute from this address, counted across all six feeds.' };
 
-export function corePaths() {
+/** `/health` to `/api/v1/version`. */
+function coreProbePaths() {
   return {
     '/health': {
       get: op({
@@ -82,6 +83,12 @@ export function corePaths() {
         },
       }),
     },
+  };
+}
+
+/** `/api/v1/openapi.json` to `/docs`. */
+function coreDocsPaths() {
+  return {
     '/api/v1/openapi.json': {
       get: withValidationRefusal(op({
         summary: 'Get OpenAPI specification',
@@ -115,6 +122,12 @@ export function corePaths() {
         responses: { 200: { description: 'API documentation response' } },
       }),
     },
+  };
+}
+
+/** `/feed/calendar/{token}.ics` to `/feed/birthdays/{token}.ics`. */
+function coreFeedPaths() {
+  return {
     '/feed/calendar/{token}.ics': {
       get: op({
         summary: 'Download personal calendar ICS feed',
@@ -247,6 +260,12 @@ export function corePaths() {
         },
       }),
     },
+  };
+}
+
+/** `/mcp`. */
+function coreMcpPaths() {
+  return {
     '/mcp': {
       get: op({
         summary: 'MCP endpoint method hint',
@@ -271,5 +290,14 @@ export function corePaths() {
         },
       }),
     },
+  };
+}
+
+export function corePaths() {
+  return {
+    ...coreProbePaths(),
+    ...coreDocsPaths(),
+    ...coreFeedPaths(),
+    ...coreMcpPaths(),
   };
 }

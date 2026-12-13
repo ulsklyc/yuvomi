@@ -159,7 +159,7 @@ export function detailRowEl({ icon, label, value, node, multiline = false, actio
  * abweichendem Modell baut seine Zeile über detailRowEl selbst, statt diese
  * Funktion um Sonderfälle zu erweitern.
  *
- * @param {string} visibility - 'all' | 'assignees' | 'private'
+ * @param {string|null|undefined} visibility - 'all' | 'assignees' | 'private'
  * @returns {{icon: string, label: string, value: string}}
  */
 export function visibilityRow(visibility) {
@@ -1118,9 +1118,10 @@ function openInPane(opts, token) {
  * @param {string} [opts.accentColor]    - Farbstreifen oben (Kalenderfarbe o. Ä.)
  * @param {Object} [opts.head]           - Kopf ueber den Zeilen: { media?, dot?, subtitle?, subtitleLabel?, facts?, people?, peopleLabel? },
  *                                         siehe detailHeadEl. Mit `dot` entfaellt der Farbstreifen.
- * @param {HTMLElement} [opts.anchor]    - Auslöser; ab 768px wird daran verankert
+ * @param {HTMLElement|null} [opts.anchor] - Auslöser; ab 768px wird daran verankert
  * @param {HTMLElement} [opts.pane]      - Koerper der Detailspalte (Liste + Detail); hat Vorrang
  * @param {Array}  [opts.sections]       - Metazeilen, siehe detailRowEl
+ * @param {'stacked'|'inline'} [opts.rowLayout] - schmal Label und Wert einer Zeile nebeneinander (R19), siehe detailBodyEl
  * @param {Array}  [opts.actions]        - Objektaktionen in der Fußzeile
  * @param {Object} [opts.edit]           - { label?, title?, ready?, mount(panel, pane), standalone() }
  * @param {boolean} [opts.keepPrimary]  - der eigene Primaerknopf der Aktionen bleibt, Bearbeiten

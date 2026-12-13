@@ -320,7 +320,7 @@ function planView(row) {
 /** Gibt es dieses Konto, und ist es deaktiviert? */
 export function isFormerMoneyAccount(d, userId) {
   if (!userId || !d.prepare('SELECT 1 AS yes FROM users WHERE id = ?').get(userId)) return false;
-  return !isActiveAccount(userId, { db: d });
+  return !isActiveAccount(d, userId);
 }
 
 /**
@@ -606,7 +606,7 @@ const CREDIT_SQL = `
  * @returns {{ credited: number, paused: boolean }}
  */
 function creditPlan(d, plan, today) {
-  if (!isHouseholdMember(plan.user_id, { db: d })) {
+  if (!isHouseholdMember(d, plan.user_id)) {
     closeFormerMoney(d, plan.user_id, { today });
     return { credited: 0, paused: true };
   }
