@@ -1,0 +1,423 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/contacts 200
+# GET /api/v1/contacts/1 200
+# GET /api/v1/contacts/categories 200
+# GET /api/v1/contacts/meta 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--list-detail app-page--reading contacts-page is-selecting page-measure--narrow" data-composition="reading">
+    <div class="contacts-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Kontakte
+      </h1>
+      <label class="contacts-toolbar__search page-search page-toolbar__center" for="contacts-search">
+        <span class="page-search__label sr-only">
+          Name, Telefon oder E-Mail suchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="contacts-search" placeholder="Name, Telefon oder E-Mail suchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button class="btn btn--secondary" id="contacts-select-cancel" type="button">
+          Abbrechen
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="contacts-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="contacts-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="select-mode" disabled role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list-checks">
+            </i>
+            <span>
+              Auswählen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="import-vcard" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="upload">
+            </i>
+            <span>
+              vCard importieren
+            </span>
+          </button>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Kategorien verwalten
+            </span>
+          </button>
+        </div>
+        <input accept=".vcf,text/vcard" hidden id="contacts-import-input" type="file">
+      </div>
+    </div>
+    <div aria-live="polite" class="sr-only" id="contacts-status" role="status">
+      15 Kontakte
+    </div>
+    <div class="contacts-split split-view">
+      <div class="contacts-list page-scrollport split-view__list" data-scroll-port="contacts" id="contacts-list">
+        <div aria-label="Kategorie" class="contacts-filters page-chip-row u-scroll-fade" data-chips id="contacts-filters" role="group">
+        </div>
+        <div class="contacts-rows" id="contacts-rows">
+          <div class="contact-group" style="--cat: var(--color-text-secondary); --cat-ink: var(--color-ink-on-vivid);">
+            <h2 class="contact-group__header list-group__title">
+              Sonstiges
+            </h2>
+            <div class="contact-group__list row-carrier">
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="1" data-md-id="1">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="Admin auswählen" aria-pressed="false" class="select-circle" data-select="1" disabled type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                    A
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      Admin
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="4" data-md-id="4">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="caregiver auswählen" aria-pressed="false" class="select-circle" data-select="4" disabled type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                    CA
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      caregiver
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="3" data-md-id="3">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="child auswählen" aria-pressed="false" class="select-circle" data-select="3" disabled type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                    CH
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      child
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="2" data-md-id="2">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="member auswählen" aria-pressed="false" class="select-circle" data-select="2" disabled type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                    ME
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      member
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="5" data-md-id="5">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="member_none auswählen" aria-pressed="false" class="select-circle" data-select="5" disabled type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                    MM
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      member_none
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="6" data-md-id="6">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="member_read auswählen" aria-pressed="false" class="select-circle" data-select="6" disabled type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                    MB
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      member_read
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="7" data-md-id="7">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="split_guest auswählen" aria-pressed="false" class="select-circle" data-select="7" disabled type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(75, 85, 99); color: var(--color-text-on-accent);">
+                    S
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      split_guest
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="contact-group">
+            <h2 class="contact-group__header list-group__title">
+              Sonstiges
+            </h2>
+            <div class="contact-group__list row-carrier">
+              <div class="contact-item contact-item--select contact-item--selected list-row list-row--tight" data-id="16" data-md-id="16">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="goldkiwi contact 0 auswählen" aria-pressed="true" class="select-circle select-circle--on" data-select="16" type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    G0
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact 0
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="9" data-md-id="9">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="goldkiwi contact a auswählen" aria-pressed="false" class="select-circle" data-select="9" type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GA
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact a
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="10" data-md-id="10">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="goldkiwi contact b auswählen" aria-pressed="false" class="select-circle" data-select="10" type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GB
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact b
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="11" data-md-id="11">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="goldkiwi contact c auswählen" aria-pressed="false" class="select-circle" data-select="11" type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GC
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact c
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="12" data-md-id="12">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="goldkiwi contact d auswählen" aria-pressed="false" class="select-circle" data-select="12" type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GD
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact d
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="13" data-md-id="13">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="goldkiwi contact e auswählen" aria-pressed="false" class="select-circle" data-select="13" type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GE
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact e
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="14" data-md-id="14">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="goldkiwi contact f auswählen" aria-pressed="false" class="select-circle" data-select="14" type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GF
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact f
+                    </span>
+                  </span>
+                </div>
+              </div>
+              <div class="contact-item contact-item--select list-row list-row--tight" data-id="15" data-md-id="15">
+                <div class="contact-item__open contact-item__select list-row__main--interactive">
+                  <button aria-label="goldkiwi contact g auswählen" aria-pressed="false" class="select-circle" data-select="15" type="button">
+                    <i aria-hidden="true" class="select-circle__check" data-lucide="check">
+                    </i>
+                  </button>
+                  <span aria-hidden="true" class="contact-item__icon contact-item__icon--initials">
+                    GG
+                  </span>
+                  <span class="contact-item__body">
+                    <span class="contact-item__name">
+                      goldkiwi contact g
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section aria-label="Kontaktdetails" class="is-selecting split-view__detail" id="contacts-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty hidden>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="contact-round">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Kontakt
+            </h2>
+            <p class="empty-state__description">
+              Nummern, Adressen und Notizen erscheinen dann hier.
+            </p>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body>
+          <div class="detail-view--in-pane detail-view__pane">
+            <header class="split-view__detail-head">
+              <h2 class="split-view__detail-title">
+                Admin
+              </h2>
+            </header>
+            <div class="contact-card" style="--cat: var(--color-text-secondary); --cat-ink: var(--color-ink-on-vivid);">
+              <span aria-hidden="true" class="contact-item__icon contact-item__icon--member" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                A
+              </span>
+            </div>
+            <div class="detail-view">
+              <div class="detail-view__rows">
+                <div class="detail-row detail-row--text">
+                  <i aria-hidden="true" class="detail-row__icon" data-lucide="folder">
+                  </i>
+                  <div class="detail-row__text">
+                    <span class="detail-row__label">
+                      Kategorie
+                    </span>
+                    <span class="detail-row__value">
+                      Sonstiges
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="detail-view__footer split-view__detail-footer" data-popover-menus="true">
+              <div class="detail-view__more">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--ghost btn--icon detail-view__more-btn popover-menu__trigger" popovertarget="detail-view-more-cx4dcpk" title="Weitere Aktionen" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div class="popover-menu" id="detail-view-more-cx4dcpk" popover role="menu">
+                  <button class="popover-menu__item" id="contact-detail-export" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="download">
+                    </i>
+                    <span>
+                      Als vCard exportieren
+                    </span>
+                  </button>
+                </div>
+              </div>
+              <button class="btn btn--primary" id="detail-pane-edit" title="Bearbeiten" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                </i>
+                <span class="btn__label">
+                  Bearbeiten
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="split-view__selection">
+          <div aria-labelledby="bulk-pane-subject" class="selection-pane" role="group">
+            <span aria-hidden="true" class="selection-pane__icon">
+              <i data-lucide="list-checks">
+              </i>
+            </span>
+            <h2 class="selection-pane__title" id="bulk-pane-subject">
+              1 ausgewählt
+            </h2>
+            <div class="selection-pane__actions">
+              <button class="btn btn--secondary selection-pane__action" type="button">
+                Alle auswählen
+              </button>
+              <button aria-label="1 Kontakt löschen?" class="btn btn--secondary selection-pane__action selection-pane__action--danger" type="button">
+                Löschen
+              </button>
+            </div>
+          </div>
+        </div>
+        <span aria-atomic="true" aria-live="polite" class="split-view__selection-live sr-only">
+          1 ausgewählt
+        </span>
+      </section>
+    </div>
+    <button aria-label="Neuer Kontakt" class="page-fab" data-dock-label="Kontakt" id="fab-new-contact">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
