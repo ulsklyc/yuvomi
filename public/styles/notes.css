@@ -747,7 +747,9 @@
    * Text (field-sizing) und traegt die Hoehe der Flaeche - der native Griff
    * war ein Bedienelement ohne Aufgabe in der Ecke der Arbeitsflaeche. */
   resize: none;
-  line-height: var(--line-height-relaxed);
+  /* Kein eigener Zeilenabstand: `textarea.form-input` (layout.css) setzt ihn,
+   * und so stand es schon im Legacy-Layer, wo die spezifischere Regel diese
+   * schlug (Notizen PR 2, @layer pages). */
 }
 
 /* Breiter Dialog (lg, 680px): das Modal hat die Hoehe, das Feld nimmt sie. */
