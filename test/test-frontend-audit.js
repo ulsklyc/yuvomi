@@ -10504,7 +10504,7 @@ test('audited profile, birthday, navigation, and budget controls meet mobile tou
   // D2 (Critique 2026-10-16): Chips einer Filterzeile sind immer `--sm` -
   // 40px am Zeiger wie in Notizen, Inventar und Dokumenten, am Finger
   // --target-base (48px) ueber die `(hover: none)`-Regel der Variante.
-  assert.match(read('../public/pages/contacts.js'), /class="filter-chip filter-chip--sm contact-filter-chip/);
+  assert.match(pageSource('contacts'), /class="filter-chip filter-chip--sm contact-filter-chip/);
   assert.match(read('../public/pages/pantry.js'), /class="filter-chip filter-chip--sm\$\{chip\.id === state\.filter/);
   assert.match(read('../public/styles/filter-chip.css'), /\.filter-chip\s*\{[\s\S]*min-height:\s*var\(--target-lg\)/);
   assert.match(read('../public/styles/filter-chip.css'), /@media \(hover: none\)\s*\{\s*\.filter-chip--sm\s*\{\s*min-height:\s*var\(--target-base\)/);
@@ -10593,14 +10593,14 @@ test('remaining audited mobile controls use 48px touch targets', () => {
 });
 
 test('contacts keep one primary call action and disclose the rest through a labeled More menu', () => {
-  const contactsPage = read('../public/pages/contacts.js');
+  const contactsPage = pageSource('contacts');
   const contactsCss = read('../public/styles/contacts.css');
 
   // Genau eine stets sichtbare Primäraktion pro Zeile: Anrufen (falls Telefon da).
   // Nutzt die geteilte .row-action-Grammatik, seit R23 (Ulas 25.10.) NEUTRAL wie
   // jede Zeilenaktion - kein Gruen mehr (Audit F1 abgeloest), die Leseansicht
   // traegt "Anrufen" in der Modulfarbe.
-  assert.match(contactsPage, /href="tel:[^`]*class="row-action" aria-label="\$\{esc\(t\('contacts\.callNamed'/);
+  assert.match(contactsPage, /href="tel:[^`]*class="row-action" aria-label="\$\{t\('contacts\.callNamed'/);
   assert.doesNotMatch(contactsPage, /row-action--success/, 'Anrufen in der Zeile ohne eigene Farbe');
   // Sekundäraktionen leben im „Mehr"-Menü als BESCHRIFTETE Einträge (Icon + Text),
   // identisch auf Desktop und Mobile. Seit R16 (Re-Critique 2026-09-28) ist es
@@ -10614,7 +10614,7 @@ test('contacts keep one primary call action and disclose the rest through a labe
 });
 
 test('contacts keyboard shortcut and aria-live result count are wired', () => {
-  const contactsPage = read('../public/pages/contacts.js');
+  const contactsPage = pageSource('contacts');
 
   // sr-only Live-Region sagt die Trefferzahl an
   assert.match(contactsPage, /id="contacts-status"[^>]*role="status"[^>]*aria-live="polite"/);
@@ -10624,7 +10624,7 @@ test('contacts keyboard shortcut and aria-live result count are wired', () => {
 });
 
 test('contacts bulk selection is opt-in and hidden by default', () => {
-  const contactsPage = read('../public/pages/contacts.js');
+  const contactsPage = pageSource('contacts');
   const contactsCss = read('../public/styles/contacts.css');
 
   // Einstieg im Werkzeugmenue des Kopfs (Kopfregel mobil, 2026-09-26), der
@@ -10648,20 +10648,20 @@ test('contacts bulk selection is opt-in and hidden by default', () => {
   assert.doesNotMatch(contactsCss, /\.contacts-selectbar/,
     'und ihre Regeln stehen nicht mehr im Modul-Stylesheet');
   // R19: ueber den Baustein Liste + Detail (Pille mobil, Spalte am Desktop).
-  assert.match(contactsPage, /setSelectionBulk\(md, \{ label: t\('contacts\.selectCount'/);
-  assert.match(contactsPage, /if \(!state\.selectMode\) \{ setSelectionBulk\(md, null\); return; \}/,
+  assert.match(contactsPage, /setSelectionBulk\(state\._md, \{ label: t\('contacts\.selectCount'/);
+  assert.match(contactsPage, /if \(!state\.selectMode\) \{ setSelectionBulk\(state\._md, null\); return; \}/,
     'ohne Auswahlmodus steht keine Pille');
 
   // Sammel-Löschen mit Undo-Toast
   assert.match(contactsPage, /async function deleteSelected/);
   assert.match(contactsPage, /bulkDeletedToast/);
   // Familien-Kontakte bleiben nicht wählbar (deaktivierte Checkbox)
-  assert.match(contactsPage, /c\.family_user_id \? ' disabled' : ''/);
+  assert.match(contactsPage, /\?disabled=\$\{!!c\.family_user_id\}/);
 });
 
 test('Inventar und Kontakte folgen der Kopfregel mobil: ein Werkzeugmenue, Suche als Slot, Chips im Port', () => {
   const inventoryPage = pageSource('inventory');
-  const contactsPage = read('../public/pages/contacts.js');
+  const contactsPage = pageSource('contacts');
   const contactsCss = read('../public/styles/contacts.css');
 
   // Inventar: die Suche IST der Slot. In einem `div.page-toolbar__center`
@@ -12954,7 +12954,7 @@ test('kein Nutzer des Category-Managers meldet sich vom Aenderungs-Ereignis ab',
 // die Liste filtert weiter jeden Kontakt weg: eine leere Seite ohne sichtbaren
 // Grund.
 test('der Kontakte-Filter loest sich von einer Kategorie, die geloescht wurde', () => {
-  const fn = read('../public/pages/contacts.js').match(/function openContactCategoryManager[\s\S]*?\n\}/)?.[0] ?? '';
+  const fn = pageSource('contacts').match(/function openContactCategoryManager[\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(fn, 'openContactCategoryManager nicht gefunden');
   assert.match(fn, /state\.activeCategory[\s\S]*?state\.categories\.some\([\s\S]*?state\.activeCategory\s*=\s*null/,
     'der Handler muss den aktiven Filter loesen, wenn seine Kategorie nicht mehr in der frischen Liste steht');
@@ -21458,7 +21458,7 @@ test('R16: der Pflichtstern ist ein Element (`REQUIRED_MARK`), nie Teil eines Lo
   mit('meals.js', /t\('common\.nameLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   mit('pantry.js', /t\('common\.nameLabel'\)\)\}\$\{REQUIRED_MARK\}/);
   mit('recipes.js', /t\('common\.nameLabel'\)\}\$\{REQUIRED_MARK\}/);
-  mit('contacts.js', /t\('contacts\.nameGroupLabel'\)\}\$\{REQUIRED_MARK\}/);
+  mit('contacts.js', /t\('contacts\.nameGroupLabel'\)\}\$\{foreign\(REQUIRED_MARK\)\}/);
   for (const key of ['loanPrincipalLabel', 'loanAmountLabel', 'loanInstallmentsLabel', 'loanStartMonthLabel']) {
     mit('budget.js', new RegExp(`t\\('budget\\.${key}'\\)\\}\\$\\{REQUIRED_MARK\\}`));
   }
@@ -22875,8 +22875,8 @@ test('Notizen: eine Kartenhaut fuer angepinnt und nicht angepinnt; Loeschen im M
 });
 
 test('D8: ein Listen-Gruppenkopf - Versal-Mikro-Label ohne Icon in Kontakten und Notizen', () => {
-  const contacts = read('../public/pages/contacts.js');
-  assert.match(contacts, /<h2 class="list-group__title contact-group__header">\$\{esc\(catLabel\(cat\)\)\}<\/h2>/,
+  const contacts = pageSource('contacts');
+  assert.match(contacts, /<h2 class="list-group__title contact-group__header">\$\{catLabel\(cat\)\}<\/h2>/,
     'Kontakte: der geteilte Gruppenkopf, ohne Kategorie-Zeichen davor');
   const notes = read('../public/pages/notes.js');
   assert.match(notes, /<h2 class="notes-group__title list-group__title">/, 'Notizen: „Angepinnt" ist ein Gruppenkopf, kein Abschnittstitel');

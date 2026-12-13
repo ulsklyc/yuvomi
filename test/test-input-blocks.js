@@ -169,7 +169,7 @@ test('Bild: das Vorschaubild ist der EINE Knopf, das Abzeichen sagt "aenderbar",
 });
 
 test('Kontakte: "+ Telefonnummer hinzufuegen" ist eine leise Zeilenaktion an der Feldkante, "Jahr unbekannt" ein Schalter', async () => {
-  const src = read('pages/contacts.js');
+  const src = pageSource('contacts');
   assert.match(src, /class="btn btn--ghost btn--sm contact-mv-add" data-mv-add/);
   const { eachRule } = await import('./css-rules.js');
   const add = [...eachRule(readFileSync(new URL('../public/styles/contacts.css', import.meta.url), 'utf8'))].find((r) => r.selector.trim() === '.contact-mv-add');

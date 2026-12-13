@@ -182,7 +182,7 @@ test('the running worker serves cached hashed chunks without the network and kee
     cdp.on('Network.requestWillBeSent', (/** @type {any} */ e) => workerRequests.push(new URL(e.request.url).pathname));
     await cdp.send('Network.enable');
 
-    const chunks = ['/pages/budget.js', '/pages/notes.js', '/pages/contacts.js'].map((source) => table[source]);
+    const chunks = ['/pages/budget.js', '/pages/notes.js', '/pages/contacts/index.ts'].map((source) => table[source]);
     assert.ok(chunks.every(Boolean), 'Seitenliste ohne die erwarteten Seiten');
     const statuses = await page.evaluate(async (/** @type {string[]} */ urls) => Promise.all(urls.map(async (u) => (await fetch(u)).status)), chunks);
     assert.deepEqual(statuses, chunks.map(() => 200));

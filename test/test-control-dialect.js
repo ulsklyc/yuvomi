@@ -2127,7 +2127,7 @@ const PENDING = {
   // Einladung widerrufen) ebenso.
   'row-danger-visible': {
     'public/components/task-detail.js': 1,
-    'public/pages/contacts.js': 1,
+    'public/pages/contacts/dialogs/form-parts.ts': 1,
     'public/pages/health/dialogs/lab.ts': 1,
     'public/pages/health/dialogs/med.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
@@ -2357,7 +2357,7 @@ test('R22 D20: die Formular-Fuesse von Notizen, Kontakten und Geburtstagen trage
   // drei Module dieses Schritts sind frei; die uebrigen (Budget, Abos,
   // Gesundheit, Entsorgung, Schnelllinks) folgen in ihren Schritten.
   // Geburtstage sind seit Phase 4 eine Ordnerseite: JS_PAGES fasst sie als einen Eintrag.
-  const PAGES = /pages\/(notes|contacts)\.js$|pages\/birthdays\/$/;
+  const PAGES = /pages\/notes\.js$|pages\/(birthdays|contacts)\/$/;
   const offenders = [];
   for (const { file, src } of JS_PAGES) {
     if (!PAGES.test(file)) continue;
@@ -2935,7 +2935,7 @@ test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des F
   const view = jsOf('public/components/detail-view.js');
   assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
   assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
-  assert.match(jsOf('public/pages/contacts.js'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);
+  assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);
   assert.match(jsOf('public/pages/recipes.js'), /id: 'recipe-detail-duplicate'[^}]*more: true/);
 });
 
