@@ -86,9 +86,10 @@ jobs:
             if [ -s "$RUNNER_TEMP/ohne-patch.tsv" ]; then
               kopf_sha=$(jq -r '.headRefOid' "$RUNNER_TEMP/pr.json")
               basis_sha=$(gh api "repos/$REPO/compare/$(jq -r '.baseRefOid' "$RUNNER_TEMP/pr.json")...$kopf_sha" --jq '.merge_base_commit.sha')
+              # stdin gehoert der Schleife (ohne-patch.tsv), nie dem gh-Aufruf.
               inhalt() {
                 gh api -H 'Accept: application/vnd.github.raw' \
-                  "repos/$REPO/contents/$(jq -rn --arg p "$1" '$p | split("/") | map(@uri) | join("/")')?ref=$2"
+                  "repos/$REPO/contents/$(jq -rn --arg p "$1" '$p | split("/") | map(@uri) | join("/")')?ref=$2" < /dev/null
               }
               while IFS=$'\t' read -r status alt neu; do
                 if [ "$nachgezogen" -ge 50 ]; then echo "$neu" >> "$RUNNER_TEMP/ohne-patch.txt"; continue; fi

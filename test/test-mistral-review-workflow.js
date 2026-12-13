@@ -320,6 +320,8 @@ function diffSchritt({ diff = '', diffFehler = '', dateien = [], geaendert = dat
       "api --paginate repos/o/r/pulls/7/files?per_page=100 --jq .[]") cat "$RUNNER_TEMP/api.jsonl" ;;
       "api repos/o/r/compare/main1...kopf1 --jq .merge_base_commit.sha") echo basis0 ;;
       "api -H Accept: application/vnd.github.raw repos/o/r/contents/"*)
+        # Ein gh, das stdin liest, darf der Schleife ihre Dateiliste nicht nehmen.
+        cat > /dev/null
         local rest="\${4#repos/o/r/contents/}"
         local datei="$RUNNER_TEMP/inhalt/\${rest##*?ref=}/\${rest%%\\?ref=*}"
         if [ -f "$datei" ]; then cat "$datei"; else echo "HTTP 404" >&2; return 1; fi ;;
