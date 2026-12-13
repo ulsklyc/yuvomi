@@ -140,7 +140,7 @@ export const shoppingSchemas = {
       seen_on_server: { type: 'integer' },
     },
     required: [
-      'id', 'list_id', 'name', 'quantity', 'category', 'is_checked', 'notes', 'url', 'price_cents', 'estimated_price_cents', 'store_id',
+      'id', 'list_id', 'name', 'quantity', 'category', 'is_checked', 'notes', 'url', 'price_cents', 'store_id',
       'sort_order', 'added_from_meal', 'created_at', 'updated_at',
     ],
   },

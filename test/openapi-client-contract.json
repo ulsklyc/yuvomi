@@ -1538,7 +1538,6 @@
       "response 200.data[].added_from_meal",
       "response 200.data[].category",
       "response 200.data[].created_at",
-      "response 200.data[].estimated_price_cents",
       "response 200.data[].id",
       "response 200.data[].is_checked",
       "response 200.data[].list_id",
@@ -1560,6 +1559,7 @@
       "response 200.version"
     ],
     "optional": [
+      "response 200.data[].estimated_price_cents",
       "response 200.data[].external_account_id",
       "response 200.data[].external_object_url",
       "response 200.data[].external_source",
@@ -1583,7 +1583,6 @@
       "response 201.data.added_from_meal",
       "response 201.data.category",
       "response 201.data.created_at",
-      "response 201.data.estimated_price_cents",
       "response 201.data.id",
       "response 201.data.is_checked",
       "response 201.data.list_id",
@@ -1601,6 +1600,7 @@
       "response 201.list_change.list_id"
     ],
     "optional": [
+      "response 201.data.estimated_price_cents",
       "response 201.data.external_account_id",
       "response 201.data.external_object_url",
       "response 201.data.external_source",
@@ -1624,7 +1624,6 @@
       "response 200.data.added_from_meal",
       "response 200.data.category",
       "response 200.data.created_at",
-      "response 200.data.estimated_price_cents",
       "response 200.data.id",
       "response 200.data.is_checked",
       "response 200.data.list_id",
@@ -1642,6 +1641,7 @@
       "response 200.list_change.list_id"
     ],
     "optional": [
+      "response 200.data.estimated_price_cents",
       "response 200.data.external_account_id",
       "response 200.data.external_object_url",
       "response 200.data.external_source",
