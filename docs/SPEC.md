@@ -6741,6 +6741,14 @@ see.
   immediately as a `redeem` ledger row, so a second request cannot spend the same balance; rejecting
   or cancelling books them back as a `reversal`. `rewards_require_approval = false` (Settings →
   Modules → Rewards) drops the approval step household-wide.
+- **The request date and the request note:** the pending row names the day the request arrived
+  (`created_at`, through the row's `dateText`). Behind the date of a booking, the history names the
+  free **text of the request**, which keeps it simple to tell two bookings of the same reward apart
+  when points are compared against what was actually used. The date stays the booking's own: the
+  day the request arrived is not carried into the history row.
+  `GET /rewards/ledger` answers `note` on an entry that came from a request; it follows the
+  request rule of `GET /rewards/redemptions`, not the task rule: an administrator and the member
+  the entry belongs to read it, everybody else gets `null`.
 - **Quantity (#1310):** a reward can carry a number of units for the household; the field is empty by
   default and empty means unlimited. A card shows "N left" while units remain and a "Sold out" tag
   once none do; a sold-out reward keeps its place in the catalog - the household should see that it
