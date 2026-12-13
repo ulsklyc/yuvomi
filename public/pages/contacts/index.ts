@@ -22,7 +22,7 @@ import { deleteContact } from './delete.ts';
 import { deleteSelected, toggleContactSelection, toolbarActionsHtml } from './select-mode.ts';
 import { buildContactForm, openContactModal } from './dialogs/contact-form.ts';
 import { contactCardEl, mountContactCard, openContactDetail, renderContactDetail } from './views/detail.ts';
-import { CONTACT_IMPORT_BYTES, importParsedContacts, openImportSelectionModal, showImportResult } from './dialogs/import.ts';
+import { CONTACT_IMPORT_BYTES, importParsedContacts, importSelectionRowMarkup, openImportSelectionModal, showImportResult } from './dialogs/import.ts';
 import { mountContactsDetail } from './master-detail.ts';
 import { bindChrome, bindListEvents, dropFiltersForDeepLink, renderPage } from './shell.ts';
 
@@ -72,6 +72,8 @@ export const __test = {
   // Der Import-Toast und sein Sprung (#1348): die Aussage ist ein Aufruf von
   // `showToast` und ein Flag in der sessionStorage, kein Markup.
   showImportResult, openBirthdayImport,
+  // Die Auswahlzeile des Imports: vorhandene Namen stehen abgewaehlt.
+  importSelectionRowMarkup,
   // Liste + Detail: Karte und Zeilen der Detailspalte.
   contactCardEl, renderContactDetail,
   // R9 M12: die Karte auch im mobilen Blatt.

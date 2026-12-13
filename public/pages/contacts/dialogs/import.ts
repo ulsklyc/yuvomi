@@ -75,7 +75,7 @@ function contactExistsByName(contact: ParsedContact): boolean {
 }
 
 /** Eine Auswahl-Zeile im Import-Modal. Bereits vorhandene Namen sind vorab abgewählt + markiert. */
-function importSelectionRowMarkup(contact: ParsedContact, index: number): Markup {
+export function importSelectionRowMarkup(contact: ParsedContact, index: number): Markup {
   const exists = contactExistsByName(contact);
   const detail = contact.phone || contact.email || '';
   return html`

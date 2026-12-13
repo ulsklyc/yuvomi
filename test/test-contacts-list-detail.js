@@ -814,3 +814,20 @@ test('R24 D4: Kontakte - Import nie gesperrt, Weitere Angaben benannt', () => {
   assert.match(imp, /reasonEl\.textContent = t\('birthdays\.importNothingSelected'\)/);
   assert.match(src, /advancedSectionMarkup\(advancedFieldsMarkup\([^)]*\), \{\s*open: advancedOpen,[\s\S]{0,120}hint: \[t\('contacts\.addressLabel'\)/);
 });
+
+test('vCard-Import: ein vorhandener Name steht abgewaehlt und markiert, ein neuer angehakt', () => {
+  const s = contacts.state;
+  const zuvor = s.contacts;
+  s.contacts = [{ id: 1, name: 'Ada Lovelace', category: 'other' }];
+  try {
+    const neu = markupOf(contacts.importSelectionRowMarkup({ name: 'Bea Meier', phone: '+49 1' }, 0));
+    assert.match(neu, /<input type="checkbox" value="0" checked>/, 'neu: angehakt, der Index als Wert');
+    assert.doesNotMatch(neu, /vcard-import-row--exists|vcard-import-row__badge/);
+    const da = markupOf(contacts.importSelectionRowMarkup({ name: 'ada lovelace' }, 1));
+    assert.match(da, /<input type="checkbox" value="1">/, 'vorhanden: nicht angehakt');
+    assert.match(da, /vcard-import-row vcard-import-row--exists/);
+    assert.match(da, /vcard-import-row__badge">contacts\.importExistsBadge</);
+  } finally {
+    s.contacts = zuvor;
+  }
+});
