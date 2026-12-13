@@ -354,7 +354,7 @@ export function mountContactCard(
  * Identitaetsfarbe fuer Mitglieder, Kategorie-Ton sonst).
  *
  * Nutzerdaten gehen ueber textContent und Attribute der DOM-API; das Bild
- * kommt aus `contactAvatar`, das jeden Wert durch esc() schickt.
+ * kommt aus `contactAvatar`, einer lit-Vorlage, die jeden Wert als Text bindet.
  */
 export function contactCardEl(c: Contact): HTMLElement {
   const card = document.createElement('div');
