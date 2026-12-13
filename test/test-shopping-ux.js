@@ -2723,3 +2723,200 @@ test('R22 D22: der Wisch-Hinweis liest den Viewport per Medienabfrage und zeigt 
     global.location = location0;
   }
 });
+
+// --------------------------------------------------------
+// Preisschätzung und Summenzeile (#1003)
+// --------------------------------------------------------
+/** Zustand als lose Struktur: die Tests setzen Artikel mit nur den Feldern, die sie brauchen. */
+const summaryState = /** @type {any} */ (__test.state);
+/**
+ * Ein Wert der Summenzeile: sichtbar (`aria-hidden`) und gesprochen (`.sr-only`)
+ * stehen getrennt, damit "~" nicht als "Tilde" vorgelesen wird.
+ */
+function makeSummaryValue() {
+  const shown = { textContent: '' };
+  const spoken = { textContent: '' };
+  return {
+    shown,
+    spoken,
+    get textContent() { return shown.textContent; },
+    /** @param {string} sel */
+    querySelector(sel) {
+      if (sel === '.shopping-price-summary__shown') return shown;
+      if (sel === '.sr-only') return spoken;
+      return null;
+    },
+  };
+}
+/** @returns {any} ein Attrappen-Container, der nur die Summenzeile kennt */
+function makeSummaryContainer() {
+  const pendingEl = makeSummaryValue();
+  const purchasedEl = makeSummaryValue();
+  const totalEl = makeSummaryValue();
+  const summaryRoot = {
+    hidden: false,
+    /** @param {string} sel */
+    querySelector(sel) {
+      if (sel === '[data-summary="pending"]') return pendingEl;
+      if (sel === '[data-summary="purchased"]') return purchasedEl;
+      if (sel === '[data-summary="total"]') return totalEl;
+      return null;
+    },
+  };
+  return {
+    pendingEl,
+    purchasedEl,
+    totalEl,
+    summaryRoot,
+    /** @param {string} sel */
+    querySelector(sel) {
+      if (sel === '#shopping-price-summary') return summaryRoot;
+      return null;
+    },
+  };
+}
+
+test('#1003: Summenzeile bleibt ausgeblendet (hidden), solange kein Artikel einen Preis oder Schätzpreis hat', () => {
+  resetShoppingState();
+  const c = makeSummaryContainer();
+
+  // Liste ohne Artikel
+  summaryState.items = [];
+  __test.renderShoppingSummary(c);
+  assert.equal(c.summaryRoot.hidden, true, 'ohne Artikel bleibt die Summenzeile verborgen');
+
+  // Artikel ohne Preis und ohne Schätzpreis
+  summaryState.items = [
+    { id: 1, name: 'Brot', quantity: '1', price_cents: null, estimated_price_cents: null },
+    { id: 2, name: 'Milch', quantity: '2', price_cents: null, estimated_price_cents: null },
+  ];
+  __test.renderShoppingSummary(c);
+  assert.equal(c.summaryRoot.hidden, true, 'ohne Preise bleibt die Summenzeile verborgen');
+
+  // Artikel mit Preis oder Schätzpreis
+  summaryState.items[0].price_cents = 250;
+  __test.renderShoppingSummary(c);
+  assert.equal(c.summaryRoot.hidden, false, 'mit Preis wird die Summenzeile sichtbar');
+});
+
+test('#1003: Summen wandern beim Abhaken/Wiedereröffnen zwischen Ausstehend und Gekauft', () => {
+  resetShoppingState();
+  const c = makeSummaryContainer();
+
+  summaryState.items = [
+    { id: 10, name: 'Kaffee', quantity: '1', price_cents: 600, is_checked: 0 },
+    { id: 11, name: 'Tee', quantity: '1', price_cents: 400, is_checked: 0 },
+  ];
+
+  // Beide offen
+  __test.renderShoppingSummary(c);
+  assert.equal(c.summaryRoot.hidden, false);
+  assert.match(c.pendingEl.textContent, /10[,.]00/);
+  assert.match(c.purchasedEl.textContent, /0[,.]00/);
+  assert.match(c.totalEl.textContent, /10[,.]00/);
+
+  // Kaffee abgehakt (über checkedOf / intents mit value = 1)
+  __test.intents.set(10, { value: 1 });
+  __test.renderShoppingSummary(c);
+  assert.match(c.pendingEl.textContent, /4[,.]00/);
+  assert.match(c.purchasedEl.textContent, /6[,.]00/);
+  assert.match(c.totalEl.textContent, /10[,.]00/);
+
+  // Kaffee wieder geöffnet
+  __test.intents.delete(10);
+  __test.renderShoppingSummary(c);
+  assert.match(c.pendingEl.textContent, /10[,.]00/);
+  assert.match(c.purchasedEl.textContent, /0[,.]00/);
+  assert.match(c.totalEl.textContent, /10[,.]00/);
+});
+
+test('#1003: Eingetippter Preis sticht den Schätzpreis', () => {
+  resetShoppingState();
+  const g = /** @type {any} */ (globalThis);
+  g.__tDict = {
+    ...(g.__tDict || {}),
+    'shopping.estimatedPrice': '~ {{price}}',
+    'shopping.estimatedPriceAria': 'about {{price}}',
+  };
+  const itemBoth = { id: 20, name: 'Butter', price_cents: 299, estimated_price_cents: 199 };
+  assert.equal(__test.itemPriceCents(itemBoth), 299, 'der tatsächliche Preis hat immer Vorrang');
+
+  const metaHtml = __test.renderItemDetailsMeta(itemBoth);
+  assert.doesNotMatch(metaHtml, /shopping-item__price--estimated/, 'keine Schätzpreis-Klasse, wenn ein echter Preis existiert');
+  assert.doesNotMatch(metaHtml, /~/, 'kein Tilde-Symbol, wenn ein echter Preis existiert');
+
+  const itemEstOnly = { id: 21, name: 'Butter', price_cents: null, estimated_price_cents: 199 };
+  assert.equal(__test.itemPriceCents(itemEstOnly), 199, 'fehlt der Preis, gilt der Schätzpreis');
+  const metaEstHtml = __test.renderItemDetailsMeta(itemEstOnly);
+  assert.match(metaEstHtml, /shopping-item__price--estimated/, 'Schätzpreis-Klasse vorhanden');
+  assert.match(metaEstHtml, /~/, 'Tilde-Präfix vorhanden');
+});
+
+test('#1003: Schätzpreis trägt kein aria-label auf einem rollenlosen span, der Screenreader liest den Wortlaut', () => {
+  resetShoppingState();
+  const g = /** @type {any} */ (globalThis);
+  g.__tDict = {
+    ...(g.__tDict || {}),
+    'shopping.estimatedPrice': '~ {{price}}',
+    'shopping.estimatedPriceAria': 'about {{price}}',
+  };
+  const html = __test.renderItemDetailsMeta({ price_cents: null, estimated_price_cents: 199 });
+  // aria-label auf einem span ohne Rolle ist nach ARIA 1.2 verboten und wird
+  // von VoiceOver/NVDA uebergangen: vorgelesen wuerde "Tilde 1,99".
+  assert.doesNotMatch(html, /aria-label=/, 'kein aria-label an einem rollenlosen Element');
+  assert.match(html, /<span aria-hidden="true">~ [^<]*<\/span>/, 'das sichtbare "~" ist dem Screenreader verborgen');
+  assert.match(html, /<span class="sr-only">about [^<]*<\/span>/, 'gesprochen wird "about …"');
+});
+
+test('#1003: Jeder Summenwert, in dem eine Schätzung steckt, trägt "~" - auch "Im Einkaufswagen"', () => {
+  resetShoppingState();
+  const g = /** @type {any} */ (globalThis);
+  g.__tDict = {
+    ...(g.__tDict || {}),
+    'shopping.estimatedPrice': '~ {{price}}',
+    'shopping.estimatedPriceAria': 'about {{price}}',
+  };
+  const c = makeSummaryContainer();
+  summaryState.items = [
+    { id: 40, name: 'Kaffee', price_cents: 600, estimated_price_cents: null, is_checked: 0 },
+    { id: 41, name: 'Tee', price_cents: null, estimated_price_cents: 400, is_checked: 1 },
+  ];
+  __test.renderShoppingSummary(c);
+  // Offen ist nur ein getippter Preis: kein "~".
+  assert.doesNotMatch(c.pendingEl.shown.textContent, /~/);
+  assert.doesNotMatch(c.pendingEl.spoken.textContent, /about/);
+  assert.match(c.pendingEl.spoken.textContent, /6[,.]00/);
+  // Im Wagen liegt ein Schaetzpreis: der Wert ist eine Schaetzung. (Die
+  // Test-Uebersetzung setzt {{price}} nicht ein, darum nur das Praefix.)
+  assert.match(c.purchasedEl.shown.textContent, /^~ /);
+  assert.match(c.purchasedEl.spoken.textContent, /^about /);
+  // Die Summe enthaelt eine Schaetzung.
+  assert.match(c.totalEl.shown.textContent, /^~ /);
+  assert.match(c.totalEl.spoken.textContent, /^about /);
+});
+
+test('#1003: Die Summenzeile benennt alle drei Werte, auch die Summe', () => {
+  const g = /** @type {any} */ (globalThis);
+  g.__tDict = {
+    ...(g.__tDict || {}),
+    'shopping.summaryRemaining': 'To buy',
+    'shopping.summaryPurchased': 'In cart',
+    'shopping.summaryTotal': 'Total',
+  };
+  const html = __test.renderShoppingSummaryShell();
+  const labels = [...html.matchAll(/class="shopping-price-summary__label">([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(labels, ['To buy', 'In cart', 'Total'], 'die Summe traegt ihr Label, sonst steht eine unbenannte Zahl am Ende');
+  assert.equal((html.match(/class="shopping-price-summary__shown" aria-hidden="true"/g) || []).length, 3);
+  assert.equal((html.match(/class="sr-only"/g) || []).length, 3);
+});
+
+test('#1003: Keine Mengenmultiplikation - Zeilenpreis bleibt wie eingetippt', () => {
+  resetShoppingState();
+  const itemWithQty = { id: 30, name: 'Äpfel', quantity: '3 kg', price_cents: 500 };
+  assert.equal(__test.itemPriceCents(itemWithQty), 500, 'itemPriceCents multipliziert nicht mit Menge');
+
+  const metaHtml = __test.renderItemDetailsMeta(itemWithQty);
+  assert.match(metaHtml, /<span class="shopping-item__quantity">3 kg<\/span>/, 'Menge bleibt im Original erhalten');
+  assert.match(metaHtml, /5[,.]00/, 'Preisanzeige entspricht dem Einzel-/Zeilenpreis ohne Multiplikation');
+  assert.doesNotMatch(metaHtml, /15[,.]00/, 'keine 3x-Multiplikation im Markup');
+});

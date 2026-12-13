@@ -265,8 +265,10 @@
                       golden.item.apples
                     </div>
                     <div class="list-row__meta">
-                      <span class="shopping-item__quantity">
-                        1 kg
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          1 kg
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -408,8 +410,16 @@
                       golden.item.milk
                     </div>
                     <div class="list-row__meta">
-                      <span class="shopping-item__quantity">
-                        2 l
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          2 l
+                        </span>
+                        <span aria-hidden="true" class="shopping-item__dot">
+                          ·
+                        </span>
+                        <span class="shopping-item__price">
+                          1,29 €
+                        </span>
                       </span>
                       <span class="list-row__tag tag">
                         golden.tag.a
@@ -497,6 +507,13 @@
                         </i>
                       </span>
                     </div>
+                    <div class="list-row__meta">
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__price">
+                          8,99 €
+                        </span>
+                      </span>
+                    </div>
                   </div>
                   <div class="list-row__actions">
                     <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.item.coffee" class="popover-menu__trigger row-action row-action--more" popovertarget="shopping-item-menu-904" title="Weitere Aktionen für golden.item.coffee" type="button">
@@ -571,8 +588,10 @@
                       golden.item.batteries
                     </div>
                     <div class="list-row__meta">
-                      <span class="shopping-item__quantity">
-                        4
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          4
+                        </span>
                       </span>
                       <span class="list-row__tag tag">
                         golden.tag.a
@@ -654,8 +673,10 @@
                       golden.item.butter
                     </div>
                     <div class="list-row__meta">
-                      <span class="shopping-item__quantity">
-                        250 g
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          250 g
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -718,8 +739,16 @@
                       golden.item.water
                     </div>
                     <div class="list-row__meta">
-                      <span class="shopping-item__quantity">
-                        6
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          6
+                        </span>
+                        <span aria-hidden="true" class="shopping-item__dot">
+                          ·
+                        </span>
+                        <span class="shopping-item__price">
+                          2,99 €
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -755,6 +784,53 @@
               </div>
             </div>
           </div>
+        </div>
+        <div class="shopping-price-summary" id="shopping-price-summary">
+          <span class="shopping-price-summary__item">
+            <span class="shopping-price-summary__label">
+              Noch zu kaufen
+            </span>
+            <span class="shopping-price-summary__value" data-summary="pending">
+              <span aria-hidden="true" class="shopping-price-summary__shown">
+                10,28 €
+              </span>
+              <span class="sr-only">
+                10,28 €
+              </span>
+            </span>
+          </span>
+          <span aria-hidden="true" class="shopping-price-summary__dot">
+            ·
+          </span>
+          <span class="shopping-price-summary__item">
+            <span class="shopping-price-summary__label">
+              Im Einkaufswagen
+            </span>
+            <span class="shopping-price-summary__value" data-summary="purchased">
+              <span aria-hidden="true" class="shopping-price-summary__shown">
+                2,99 €
+              </span>
+              <span class="sr-only">
+                2,99 €
+              </span>
+            </span>
+          </span>
+          <span aria-hidden="true" class="shopping-price-summary__dot">
+            ·
+          </span>
+          <span class="shopping-price-summary__item">
+            <span class="shopping-price-summary__label">
+              Summe
+            </span>
+            <span class="shopping-price-summary__value" data-summary="total">
+              <span aria-hidden="true" class="shopping-price-summary__shown">
+                13,27 €
+              </span>
+              <span class="sr-only">
+                13,27 €
+              </span>
+            </span>
+          </span>
         </div>
       </div>
       <div aria-live="polite" class="sr-only" id="items-reorder-announce" role="status">

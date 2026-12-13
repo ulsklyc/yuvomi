@@ -1611,15 +1611,25 @@ main#component-root.has-kitchen-tabs
                       font-size: 13px
                       line-height: 19.11px
                       overflow-wrap: break-word
-                      span.shopping-item__quantity
-                        display: block
+                      span.shopping-item__subtotal-group
+                        display: flex
                         box-sizing: border-box
                         min-width: auto
                         min-height: auto
                         flex-shrink: 0
                         order: 1
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
                         font-variant-numeric: tabular-nums
                         white-space: nowrap
+                        span.shopping-item__quantity
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          line-height: 13px
                   div.list-row__actions
                     display: flex
                     box-sizing: border-box
@@ -2272,15 +2282,38 @@ main#component-root.has-kitchen-tabs
                       font-size: 13px
                       line-height: 19.11px
                       overflow-wrap: break-word
-                      span.shopping-item__quantity
-                        display: block
+                      span.shopping-item__subtotal-group
+                        display: flex
                         box-sizing: border-box
                         min-width: auto
                         min-height: auto
                         flex-shrink: 0
                         order: 1
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
                         font-variant-numeric: tabular-nums
                         white-space: nowrap
+                        span.shopping-item__quantity
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          line-height: 13px
+                        span.shopping-item__dot
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          user-select: none
+                          color: rgb(107, 103, 95)
+                        span.shopping-item__price
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          line-height: 13px
                       span.list-row__tag.tag
                         display: flex
                         box-sizing: border-box
@@ -2700,6 +2733,38 @@ main#component-root.has-kitchen-tabs
                           min-width: auto
                           min-height: auto
                           font-style: italic
+                    div.list-row__meta
+                      display: flex
+                      box-sizing: border-box
+                      max-width: 100%
+                      min-height: auto
+                      overflow-x: hidden
+                      overflow-y: hidden
+                      align-items: center
+                      row-gap: 4px
+                      column-gap: 4px
+                      color: rgb(99, 97, 91)
+                      font-size: 13px
+                      line-height: 19.11px
+                      overflow-wrap: break-word
+                      span.shopping-item__subtotal-group
+                        display: flex
+                        box-sizing: border-box
+                        min-width: auto
+                        min-height: auto
+                        flex-shrink: 0
+                        order: 1
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
+                        font-variant-numeric: tabular-nums
+                        white-space: nowrap
+                        span.shopping-item__price
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          line-height: 13px
                   div.list-row__actions
                     display: flex
                     box-sizing: border-box
@@ -3065,15 +3130,25 @@ main#component-root.has-kitchen-tabs
                       font-size: 13px
                       line-height: 19.11px
                       overflow-wrap: break-word
-                      span.shopping-item__quantity
-                        display: block
+                      span.shopping-item__subtotal-group
+                        display: flex
                         box-sizing: border-box
                         min-width: auto
                         min-height: auto
                         flex-shrink: 0
                         order: 1
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
                         font-variant-numeric: tabular-nums
                         white-space: nowrap
+                        span.shopping-item__quantity
+                          display: block
+                          box-sizing: border-box
+                          min-width: auto
+                          min-height: auto
+                          flex-shrink: 0
+                          line-height: 13px
                       span.list-row__tag.tag
                         display: flex
                         box-sizing: border-box
@@ -3460,13 +3535,21 @@ main#component-root.has-kitchen-tabs
                       font-size: 13px
                       line-height: 19.11px
                       overflow-wrap: break-word
-                      span.shopping-item__quantity
-                        display: block
+                      span.shopping-item__subtotal-group
+                        display: flex
                         box-sizing: border-box
                         flex-shrink: 0
                         order: 1
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
                         font-variant-numeric: tabular-nums
                         white-space: nowrap
+                        span.shopping-item__quantity
+                          display: block
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          line-height: 13px
                   div.list-row__actions
                     display: flex
                     box-sizing: border-box
@@ -3743,13 +3826,30 @@ main#component-root.has-kitchen-tabs
                       font-size: 13px
                       line-height: 19.11px
                       overflow-wrap: break-word
-                      span.shopping-item__quantity
-                        display: block
+                      span.shopping-item__subtotal-group
+                        display: flex
                         box-sizing: border-box
                         flex-shrink: 0
                         order: 1
+                        align-items: center
+                        row-gap: 4px
+                        column-gap: 4px
                         font-variant-numeric: tabular-nums
                         white-space: nowrap
+                        span.shopping-item__quantity
+                          display: block
+                          box-sizing: border-box
+                          flex-shrink: 0
+                          line-height: 13px
+                        span.shopping-item__dot
+                          display: block
+                          box-sizing: border-box
+                          user-select: none
+                          color: rgb(107, 103, 95)
+                        span.shopping-item__price
+                          display: block
+                          box-sizing: border-box
+                          line-height: 13px
                   div.list-row__actions
                     display: flex
                     box-sizing: border-box
@@ -3866,6 +3966,139 @@ main#component-root.has-kitchen-tabs
                         box-sizing: border-box
                         flex-shrink: 0
                         font-style: italic
+        div#shopping-price-summary.shopping-price-summary
+          display: flex
+          box-sizing: border-box
+          min-width: auto
+          min-height: auto
+          margin-top: 16px
+          margin-bottom: 8px
+          padding-top: 8px
+          padding-right: 12px
+          padding-bottom: 8px
+          padding-left: 12px
+          flex-wrap: wrap
+          justify-content: center
+          align-items: center
+          row-gap: 8px
+          column-gap: 8px
+          color: rgb(99, 97, 91)
+          font-size: 12px
+          font-variant-numeric: tabular-nums
+          line-height: 17.64px
+          span.shopping-price-summary__item
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            span.shopping-price-summary__label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              color: rgb(107, 103, 95)
+            span.shopping-price-summary__value
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              font-weight: 500
+              span.shopping-price-summary__shown
+                box-sizing: border-box
+              span.sr-only
+                display: block
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                white-space: nowrap
+          span.shopping-price-summary__dot
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            color: rgb(107, 103, 95)
+          span.shopping-price-summary__item
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            span.shopping-price-summary__label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              color: rgb(107, 103, 95)
+            span.shopping-price-summary__value
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              font-weight: 500
+              span.shopping-price-summary__shown
+                box-sizing: border-box
+              span.sr-only
+                display: block
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                white-space: nowrap
+          span.shopping-price-summary__dot
+            display: block
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            user-select: none
+            color: rgb(107, 103, 95)
+          span.shopping-price-summary__item
+            display: flex
+            box-sizing: border-box
+            min-width: auto
+            min-height: auto
+            align-items: center
+            row-gap: 4px
+            column-gap: 4px
+            span.shopping-price-summary__label
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              color: rgb(107, 103, 95)
+            span.shopping-price-summary__value
+              display: block
+              box-sizing: border-box
+              min-width: auto
+              min-height: auto
+              font-weight: 500
+              span.shopping-price-summary__shown
+                box-sizing: border-box
+              span.sr-only
+                display: block
+                position: absolute
+                box-sizing: border-box
+                margin-top: -1px
+                margin-right: -1px
+                margin-bottom: -1px
+                margin-left: -1px
+                overflow-x: hidden
+                overflow-y: hidden
+                white-space: nowrap
       div#items-reorder-announce.sr-only
         position: absolute
         box-sizing: border-box
