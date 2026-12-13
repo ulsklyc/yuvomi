@@ -1078,15 +1078,18 @@ export function scanEditAutofocus(src) {
 export function scanAdvancedHint(src, file = '') {
   if (file === 'public/components/modal.js') return [];
   const found = [];
-  const re = /\badvancedSection\(/g;
+  // Seit 2c auch die lit-Zwillinge advancedSectionMarkup (utils/fold-markup.ts)
+  // und advancedSectionTemplate (pages/health/ui-parts.ts), #3251.
+  const re = /\badvancedSection(?:Markup|Template)?\(/g;
   let m;
   while ((m = re.exec(src))) {
     if (inComment(src, m.index)) continue;
     const before = src.slice(Math.max(0, m.index - 30), m.index);
+    if (/\bfunction\s+$/.test(before)) continue;
     if (/import\s*\{[^}]*$|,\s*$/.test(before) && !/\$\{\s*$/.test(before)) continue;
     const args = callArgs(src, m.index + m[0].length - 1);
     if (/\b(?:hint|label)\s*:/.test(args)) continue;
-    found.push({ line: lineOf(src, m.index), what: 'advancedSection ohne hint' });
+    found.push({ line: lineOf(src, m.index), what: `${m[0].slice(0, -1)} ohne hint` });
   }
   return found;
 }
@@ -1713,6 +1716,16 @@ test('Scanner: Dialogregeln - edit-autofocus, advanced-hint, primary-disabled, p
     \${advancedSection(fieldsHtml, { hint: t('x.topics'), open })}
     \${advancedSection(list, { label: t('x.fold') })}`;
   assert.deepEqual(scanAdvancedHint(adv, 'public/pages/x.js').map((h) => h.line), [2]);
+  // Die lit-Zwillinge seit 2c (#3251): fold-markup und health/ui-parts zeichnen
+  // denselben Falz als Vorlage. Ihre Definitionen sind kein Aufruf.
+  const lit = `import { advancedSectionMarkup } from '/utils/fold-markup.ts';
+    \${advancedSectionMarkup(html\`<p></p>\`, { open })}
+    \${advancedSectionMarkup(fields, { hint: t('x.topics') })}
+    cond ? advancedSectionTemplate(inner, { open: true }) : nothing
+    \${advancedSectionTemplate(inner, { label: t('x.fold') })}
+    export function advancedSectionMarkup(inner: unknown, { label, open = false, hint = '' }: { label?: string } = {}) {}
+    export function advancedSectionTemplate(inner: unknown, { label, open = false, hint = '' }: { label?: string } = {}) {}`;
+  assert.deepEqual(scanAdvancedHint(lit, 'public/pages/x/dialogs/y.ts').map((h) => h.line), [2, 4], 'beide Zwillinge, ohne ihre Definitionen');
   const prim = `saveBtn.disabled = true;
     saveBtn.disabled = false;
     save.disabled = !valid;
