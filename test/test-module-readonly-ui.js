@@ -61,6 +61,7 @@ import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { pageSource, tasksSource } from './page-files.js';
+import { getLocale } from '../public/i18n.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -2081,16 +2082,10 @@ test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblat
   assert.deepEqual(run('?open=404'), { result: false, steps: [['clear', { history: 'replace' }]] });
   assert.equal(birthdays.openBirthdayFromQueryNarrow(null, find, { loc: /** @type {Location} */ (/** @type {unknown} */ ({ search: '?open=9' })), openSheet() {} }), false);
 
-  // Die Seite ruft es nach dem Einhaengen, als eigene Anweisung, und laesst
-  // den Baustein unter der Schwelle NICHT selbst einloesen (sonst ginge das
-  // Blatt zweimal auf und der Parameter bliebe stehen).
-  const src = pageSource('birthdays');
-  const mount = src.slice(src.indexOf('function mountBirthdaysDetail(signal) {'));
-  const body = mount.slice(0, mount.indexOf('\n}\n'));
-  const mounted = body.indexOf('_md = mountMasterDetail({');
-  const called = body.search(/^ {2}openBirthdayFromQueryNarrow\(_md, find\);$/m);
-  assert.ok(mounted > 0 && called > mounted);
-  assert.doesNotMatch(body.replace(/^\s*\/\/.*$/gm, ''), /deepLinkNarrow/);
+  // Dass die Seite es nach dem Einhaengen ruft und den Baustein unter der
+  // Schwelle NICHT selbst einloesen laesst (sonst ginge das Blatt zweimal auf
+  // und der Parameter bliebe stehen), misst die gezeichnete Seite:
+  // test-birthdays-page.js ('`?open=` schmal ...').
 });
 
 test('Notiz-Dialog mit `notes: read`: Leseansicht, kein Editor, keine Fusszeile', () => {
@@ -2917,6 +2912,23 @@ test('Bild entfernen: der Fokus geht an "Bild waehlen", nicht an BODY', async ()
   });
   assert.equal(fokus, '#birthday-preview', 'der Fokus landet auf dem Bildwaehler daneben');
   assert.equal(body.photo_data, null, 'das Bild ist wirklich weg');
+});
+
+// Der Knopf folgt dem Bild, nicht nur dem Entfernen: tippt jemand den Namen,
+// zeichnet die Vorschau neu und mit ihr der Knopf (renderPreview).
+test('Bild entfernen: der Knopf folgt dem Bild, auch beim Tippen des Namens', async () => {
+  for (const [photo, hidden] of [['data:image/png;base64,AAAA', false], [null, true]]) {
+    /** @type {boolean | null} */
+    let gesehen = null;
+    await geburtstagSpeichern(geburtstag({ photo_data: photo }), {
+      bedienen: /** @type {any} */ (/** @param {Record<string, any>} el */ async (el) => {
+        el['#bd-remove-photo'].hidden = !hidden;
+        await mitLitDokument(() => el['#bd-name'].feuern('input'));
+        gesehen = el['#bd-remove-photo'].hidden;
+      }),
+    });
+    assert.equal(gesehen, hidden, `${photo ? 'mit' : 'ohne'} Bild: hidden=${hidden}`);
+  }
 });
 
 // #2095: "Jahr unbekannt" im Editor. Angehakt gehen Monat und Tag mit dem
@@ -5924,12 +5936,28 @@ test('D7/a3 Klein: das Datum im Detailkopf traegt sein Etikett', () => {
 // R23 S10 (Critique G1 P3): "Weitere Angaben" im Geburtstag nennt seinen
 // Inhalt, und der Import aus den Kontakten traegt das Zeichen der Kontakte.
 test('R23: Geburtstag - der Aufklapper sagt, was drin ist; der Import zeigt das Kontakte-Zeichen', () => {
-  const src = pageSource('birthdays');
-  assert.match(src, /hint: birthdayAdvancedTopics\(mayLinkContacts\(birthday\)\)/);
-  const fn = src.slice(src.indexOf('function birthdayAdvancedTopics('), src.indexOf('function birthdayPreviewHtml('));
-  for (const key of ['newLabel.contacts', 'birthdays.nameDayLabel', 'birthdays.notesLabel', 'reminders.sectionTitle']) assert.ok(fn.includes(`t('${key}')`), key);
-  assert.match(fn, /new Intl\.ListFormat\(getLocale\(\)/);
-  assert.match(src, /\{ action: 'import-contacts', label: t\('birthdays\.importButton'\), icon: 'book-user' \}/);
+  const themen = ['birthdays.nameDayLabel', 'birthdays.notesLabel', 'reminders.sectionTitle'];
+  /** @param {Record<string, string>} rechte */
+  const hinweis = (rechte) => {
+    const offen = withAccess(rechte, () => modalOptionen(() => birthdays.openBirthdayModal({ mode: 'create', birthday: null })));
+    assert.ok(offen, 'mit Schreibrecht geht der Editor auf');
+    const treffer = select(parseHtml(offen.content), 'details.form-advanced .form-advanced__hint');
+    assert.equal(treffer.length, 1, 'der Aufklapper traegt genau einen Hinweis');
+    return treffer[0].textContent;
+  };
+  const liste = (/** @type {string[]} */ teile) => new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(teile);
+  assert.equal(hinweis({ calendar: 'write', contacts: 'read' }), liste(['newLabel.contacts', ...themen]),
+    'mit Kontakte-Sicht: der Kontakt zuerst, als Satz der Sprache verbunden');
+  assert.equal(hinweis({ calendar: 'write', contacts: 'none' }), liste(themen), 'ohne Kontakte-Sicht kein Kontakt im Hinweis');
+
+  const menue = withAccess({ calendar: 'write', contacts: 'read' }, () => parseHtml(birthdays.importActionHtml()));
+  const eintraege = select(menue, '[data-action="import-contacts"]');
+  // Breit steht er als Direktknopf, unter 390px im "..." (pageToolsMenuHtml).
+  assert.ok(eintraege.length > 0, 'der Import steht im Werkzeug');
+  for (const eintrag of eintraege) {
+    assert.equal(select(eintrag, '[data-lucide="book-user"]').length, 1, 'mit dem Zeichen der Kontakte');
+    assert.match(eintrag.textContent + (eintrag.getAttribute('aria-label') ?? ''), /birthdays\.importButton/, 'und seinem Namen');
+  }
 });
 
 // R23 G5-P2 (Ulas 25.10.): heisst ein Kontakt anders, hat aber denselben

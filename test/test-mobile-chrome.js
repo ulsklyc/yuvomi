@@ -569,13 +569,10 @@ test('#2443: unter 390px falten Lupe und Werkzeug ins "...", eine Abfrage an der
   assert.equal(decl(direct?.body ?? '', 'display'), 'none', 'der Direktknopf weicht unter 390px');
 
   // Die drei Koepfe, die es gemessen brauchen. Nur-lesen hat kein Werkzeug, also
-  // nichts zu falten: dort bleibt die Lupe.
-  const birthdays = pageSource('birthdays');
+  // nichts zu falten: dort bleibt die Lupe. Die Geburtstage misst die
+  // gezeichnete Seite: test-birthdays-page.js ('Seitenwurzel ...', 'Kopf ...').
   const notes = read('../public/pages/notes.js');
   const documents = pageSource('documents');
-  assert.match(birthdays, /app-page--fold-head/, 'Geburtstage: Seitenwurzel');
-  assert.match(birthdays, /foldSearch: Boolean\(tools\)/, 'Geburtstage: faltet nur mit Werkzeug');
-  assert.match(birthdays, /foldSearch: \{ input: 'birthdays-search'/, 'Geburtstage: Eintrag');
   assert.match(notes, /notes-page app-page app-page--full app-page--fold-head/, 'Notizen: Seitenwurzel');
   assert.match(notes, /foldSearch: \{ input: 'notes-search'/, 'Notizen: Eintrag');
   assert.match(documents, /documents-page app-page app-page--full app-page--fold-head/, 'Dokumente: Seitenwurzel');
