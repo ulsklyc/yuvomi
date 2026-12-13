@@ -10,6 +10,7 @@
  * views/detail, dialogs/category-manager, dialogs/import, master-detail, shell, this entry.
  */
 
+import type { ContactsUser } from './types.ts';
 import { state } from './state.ts';
 import { readOnly } from './common.ts';
 import { loadContacts } from './data.ts';
@@ -25,7 +26,10 @@ import { CONTACT_IMPORT_BYTES, importParsedContacts, openImportSelectionModal, s
 import { mountContactsDetail } from './master-detail.ts';
 import { bindChrome, bindListEvents, dropFiltersForDeepLink, renderPage, toolbarActionsHtml } from './shell.ts';
 
-export async function render(container, { user, signal } = {}) {
+export async function render(
+  container: HTMLElement,
+  { user, signal }: { user?: ContactsUser | null; signal?: AbortSignal } = {},
+): Promise<void> {
   state._container = container;
   state.user = user ?? null;
   state._md = null;
@@ -82,7 +86,7 @@ export const __test = {
   openImportSelectionModal,
   // #2906: Happen nach Anzahl UND Groesse.
   importParsedContacts, CONTACT_IMPORT_BYTES,
-  setContainerForTest(container) { state._container = container; },
+  setContainerForTest(container: HTMLElement | null) { state._container = container; },
   // R21 S9b: Liste und Detail zeigen eine Nummer gleich.
   enhancePhones,
   // R22 D20: die Chipreihe und das Mausrad.

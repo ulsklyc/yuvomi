@@ -3,8 +3,9 @@
  */
 
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { filterButtonHtml, syncFilterButton } from '/utils/filter-sheet.js';
+import { html } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { catLabel, categoryIcon } from '../common.ts';
 
@@ -37,7 +38,7 @@ export function filterCategoryKeys() {
  */
 const CONTACT_CHIP_MAX = 4;
 
-function watchChipRow(bar) {
+function watchChipRow(bar: HTMLElement) {
   if (typeof ResizeObserver !== 'function' || state._chipRowObserved === bar) return;
   state._chipRowObserver?.disconnect();
   state._chipOverflowWidth = null;
@@ -52,7 +53,7 @@ function watchChipRow(bar) {
 }
 
 export function renderCategoryFilters() {
-  const bar = state._container?.querySelector('#contacts-filters');
+  const bar = state._container?.querySelector<HTMLElement>('#contacts-filters');
   if (!bar) return;
   // Die Reihe haelt ihren Platz, bis die Daten da sind (contacts.css, R23):
   // gerufen wird hier erst mit ihnen.
@@ -67,15 +68,14 @@ export function renderCategoryFilters() {
   // gerade fokussierten Chip den Fokus.
   const signature = `${asButton ? 'button:' : ''}${keys.join(',')}`;
   if (asButton) {
-    const button = bar.querySelector('#contacts-category-filter');
+    const button = bar.querySelector<HTMLElement>('#contacts-category-filter');
     if (bar.dataset.chips === signature && button) { syncFilterButton(button, active ? 1 : 0); return; }
     bar.dataset.chips = signature;
-    bar.replaceChildren();
-    bar.insertAdjacentHTML('beforeend', filterButtonHtml({ id: 'contacts-category-filter', count: active ? 1 : 0, showLabel: true }));
-    if (window.lucide) lucide.createIcons({ el: bar });
+    draw(bar, html`${foreign(filterButtonHtml({ id: 'contacts-category-filter', count: active ? 1 : 0, showLabel: true }))}`);
+    if (window.lucide) window.lucide.createIcons({ el: bar });
     return;
   }
-  const chips = () => bar.querySelectorAll('[data-cat]');
+  const chips = () => bar.querySelectorAll<HTMLElement>('[data-cat]');
   if (bar.dataset.chips === signature && (chips().length > 0) === (keys.length > 0)) {
     for (const chip of chips()) {
       const on = (chip.dataset.cat || null) === (active || null);
@@ -87,16 +87,15 @@ export function renderCategoryFilters() {
   }
   bar.dataset.chips = signature;
   // Stand der Fokus auf einem Chip, bekommt ihn derselbe Chip im Neubau.
-  const focusedCat = bar.contains(document.activeElement) ? document.activeElement?.dataset?.cat : undefined;
+  const focusedCat = bar.contains(document.activeElement) ? (document.activeElement as HTMLElement | null)?.dataset?.cat : undefined;
   if (!keys.length) { bar.replaceChildren(); return; }
-  const allChip = `<button class="filter-chip filter-chip--sm contact-filter-chip${active ? '' : ' filter-chip--active contact-filter-chip--active'}" data-cat="" aria-pressed="${active ? 'false' : 'true'}">${esc(t('contacts.filterAll'))}</button>`;
+  const allChip = html`<button class="filter-chip filter-chip--sm contact-filter-chip${active ? '' : ' filter-chip--active contact-filter-chip--active'}" data-cat="" aria-pressed="${active ? 'false' : 'true'}">${t('contacts.filterAll')}</button>`;
   const catChips = state.categories.filter((c) => keys.includes(c.key)).map((c) => {
     const on = active === c.key;
-    return `<button class="filter-chip filter-chip--sm contact-filter-chip${on ? ' filter-chip--active contact-filter-chip--active' : ''}" data-cat="${esc(c.key)}" aria-pressed="${on ? 'true' : 'false'}">${categoryIcon(c.key)} ${esc(catLabel(c.key))}</button>`;
-  }).join('');
-  bar.replaceChildren();
-  bar.insertAdjacentHTML('beforeend', allChip + catChips);
-  if (window.lucide) lucide.createIcons({ el: bar });
+    return html`<button class="filter-chip filter-chip--sm contact-filter-chip${on ? ' filter-chip--active contact-filter-chip--active' : ''}" data-cat=${c.key} aria-pressed="${on ? 'true' : 'false'}">${categoryIcon(c.key)} ${catLabel(c.key)}</button>`;
+  });
+  draw(bar, html`${allChip}${catChips}`);
+  if (window.lucide) window.lucide.createIcons({ el: bar });
   // Schneidet die Reihe, wird sie zum Knopf (siehe oben). Ohne Layout (Sonden,
   // verborgene Spalte) ist clientWidth 0 - dann bleibt es bei den Chips.
   if (bar.clientWidth > 0 && bar.scrollWidth > bar.clientWidth + 1) {
@@ -104,7 +103,7 @@ export function renderCategoryFilters() {
     renderCategoryFilters();
     return;
   }
-  if (focusedCat !== undefined) bar.querySelector(`[data-cat="${CSS.escape(focusedCat)}"]`)?.focus();
+  if (focusedCat !== undefined) bar.querySelector<HTMLElement>(`[data-cat="${CSS.escape(focusedCat)}"]`)?.focus();
 }
 
 /**
@@ -116,9 +115,8 @@ export function renderCategoryFilters() {
  * es in seiner Richtung noch etwas zu zeigen gibt. Am Ende der Reihe (und
  * mit Strg zum Zoomen, oder einer echten Waagerecht-Geste vom Trackpad) geht
  * das Rad an die Seite weiter; die Seite scrollt also nie fest.
- * @param {HTMLElement|null} row
  */
-export function wireWheelToRow(row) {
+export function wireWheelToRow(row: HTMLElement | null) {
   row?.addEventListener('wheel', (e) => {
     if (e.ctrlKey || e.deltaX !== 0 || e.deltaY === 0 || row.scrollWidth <= row.clientWidth) return;
     const before = row.scrollLeft;

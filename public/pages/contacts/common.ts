@@ -2,12 +2,15 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
+import type { Contact } from './types.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { initials } from '/utils/initials.js';
 import { getReadableTextColor, AVATAR_FALLBACK_COLOR } from '/utils/color.js';
 import { contactSortKey } from '/shared/contact-name.js';
 import { isNavModuleReadOnly } from '/permissions.js';
+import { html, nothing } from 'lit-html';
+import { draw, lazyImage } from '/utils/lit-draw.ts';
 import { state } from './state.ts';
 
 // Kategorien sind seit #357 benutzer-verwaltbar und werden aus
@@ -17,33 +20,33 @@ import { state } from './state.ts';
 // Migration 152 in der Kategorie selbst (siehe catTintStyle unten).
 export const FALLBACK_CATEGORY = 'misc';
 
-export function catByKey(key) {
+export function catByKey(key: string | null | undefined) {
   return state.categories.find((c) => c.key === key) || null;
 }
 
 // Label auflösen: Seed → i18n via label_key, Custom → name; unbekannt → key.
-export function catLabel(key) {
+export function catLabel(key: string) {
   const c = catByKey(key);
   if (!c) return key;
   return c.label_key ? t(c.label_key) : (c.name || c.key);
 }
 
 // Sortier-Index einer Kategorie (folgt sort_order); Unbekannte ans Ende.
-export function catSortIndex(key) {
+export function catSortIndex(key: string) {
   const i = state.categories.findIndex((c) => c.key === key);
   return i === -1 ? Number.MAX_SAFE_INTEGER : i;
 }
 
 // Namens-Sortierung wie der Server: Nachname zuerst, sonst der Anzeigename (#535).
-export function byName(a, b) {
+export function byName(a: Contact, b: Contact) {
   return contactSortKey(a).localeCompare(contactSortKey(b));
 }
 
 // Liefert das Lucide-Placeholder-Markup für eine Kategorie; aria-hidden, da stets
 // von einem Text-Label begleitet. lucide.createIcons() ersetzt den Platzhalter.
-export function categoryIcon(key, sizeClass = 'icon-md') {
+export function categoryIcon(key: string | null | undefined, sizeClass = 'icon-md') {
   const name = catByKey(key)?.icon || 'tag';
-  return `<i data-lucide="${esc(name)}" class="contact-cat-icon ${sizeClass}" aria-hidden="true"></i>`;
+  return html`<i data-lucide=${name} class="contact-cat-icon ${sizeClass}" aria-hidden="true"></i>`;
 }
 
 // DER TON EINER KATEGORIE STEHT IN IHREN DATEN, seit Migration 152.
@@ -58,11 +61,15 @@ export function categoryIcon(key, sizeClass = 'icon-md') {
 //
 // `--cat-ink` begleitet den Ton, weil die Tinte nur auf einer gefüllten Scheibe
 // gilt; ohne Ton bleibt die Marke neutral (contacts.css).
-export function catTintStyle(key) {
+//
+// Der Wert fuer `style=${...}`: der Ton kommt aus der Liste, die der Server
+// annimmt (GET /contacts/meta, categoryColors), kein Freitext. Ohne Ton
+// `nothing` - dann steht gar kein `style`.
+export function catTintStyle(key: string) {
   const color = catByKey(key)?.color;
   return color
-    ? ` style="--cat:${esc(color)};--cat-ink:var(--color-ink-on-vivid)"`
-    : '';
+    ? `--cat:${color};--cat-ink:var(--color-ink-on-vivid)`
+    : nothing;
 }
 
 // Avatar einer Zeile. Zwei Faelle, zwei Sprecher:
@@ -77,22 +84,24 @@ export function catTintStyle(key) {
 // ALLE ANDEREN nennen ihre KATEGORIE, und die traegt ihren kuratierten Ton als
 // Vollton-Scheibe; hat sie keinen (benutzerdefinierte Kategorie), bleibt die
 // Marke neutral. Beides steht in contacts.css an den Kategorie-Toenen.
-export function contactAvatar(c) {
+export function contactAvatar(c: Contact) {
   // DIE PERSON, NICHT IHRE KATEGORIE (R19, Critique 2026-10-16): hier stand
   // das Kategoriezeichen, und eine Liste aus zwoelf Arzt- und Familien-Glyphen
   // sagte, in welcher Schublade jemand liegt, nicht wer es ist. Wie in Apples
   // Kontakten traegt jede Scheibe die Initialen, ruhig auf neutraler Flaeche;
   // die Kategorie steht als Filter darueber und im Detail.
   if (!c.family_user_id) {
-    return `<span class="contact-item__icon contact-item__icon--initials" aria-hidden="true">${esc(initials(c.name, '?'))}</span>`;
+    return html`<span class="contact-item__icon contact-item__icon--initials" aria-hidden="true">${initials(c.name, '?')}</span>`;
   }
   const color = c.family_avatar_color || AVATAR_FALLBACK_COLOR;
   const name  = c.family_display_name || c.name;
+  // Die Avatarfarbe nimmt der Server nur als #RRGGBB an (COLOR_PATTERN), kein
+  // Freitext im `style`.
   const inner = c.family_avatar_data
-    ? `<img src="${esc(c.family_avatar_data)}" alt="" loading="lazy">`
-    : esc(initials(name, '?'));
-  return `<span class="contact-item__icon contact-item__icon--member"
-    style="background-color:${esc(color)};color:${getReadableTextColor(color)}"
+    ? lazyImage(c.family_avatar_data)
+    : initials(name, '?');
+  return html`<span class="contact-item__icon contact-item__icon--member"
+    style="background-color:${color};color:${getReadableTextColor(color)}"
     aria-hidden="true">${inner}</span>`;
 }
 
@@ -122,14 +131,19 @@ export function readOnly() {
  * (server/services/contact-identity.js). Das Formular zeigt die Adressen
  * deshalb nur-lesen und schickt sie beim Speichern gar nicht erst mit.
  */
-export function emailsLockedFor(contact) {
+export function emailsLockedFor(contact: Contact | null | undefined) {
   if (!contact?.family_user_id) return false;
   if (state.user?.role === 'admin') return false;
   return Number(state.user?.id) !== Number(contact.family_user_id);
 }
 
 /** Kontakt zu einer ID aus Adresse oder Markup (dort ist sie ein String). */
-export function contactById(id) {
-  const n = parseInt(id, 10);
+export function contactById(id: string | number | null | undefined) {
+  const n = parseInt(String(id), 10);
   return state.contacts.find((c) => c.id === n) ?? null;
+}
+
+/** The body of a dialog drawn by lit-html (`openModal({ mount })`). */
+export function dialogBody(markup: Markup) {
+  return (body: HTMLElement) => draw(body, markup);
 }

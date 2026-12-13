@@ -2,15 +2,19 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
+import type { Contact, ParsedContact } from '../types.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import { api } from '/api.js';
 import { openModal as openSharedModal, closeModal, captureModalContext } from '/components/modal.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { parseVCards } from '/utils/vcard.js';
 import { birthDateText } from '/utils/birth-date.js';
+import { showToast } from '/utils/toast-show.js';
+import { html, nothing } from 'lit-html';
+import { fieldDefault } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
-import { FALLBACK_CATEGORY, byName, catLabel, catSortIndex, readOnly } from '../common.ts';
+import { FALLBACK_CATEGORY, byName, catLabel, catSortIndex, dialogBody, readOnly } from '../common.ts';
 import { mayOpenBirthdayImport, openBirthdayImport } from '../birthday-link.ts';
 import { renderList } from '../views/list.ts';
 
@@ -25,7 +29,7 @@ const CONTACT_IMPORT_BATCH = 200;
 export const CONTACT_IMPORT_BYTES = 1024 * 1024;
 
 /** Ordnet einen rohen vCard-CATEGORIES-Wert einer bestehenden Kategorie zu (sonst null). */
-export function resolveVCardCategory(rawCategories) {
+function resolveVCardCategory(rawCategories: unknown): string | null {
   const lower = String(rawCategories || '').toLowerCase();
   if (!lower) return null;
   const matched = state.categories.find((c) =>
@@ -40,9 +44,9 @@ export function resolveVCardCategory(rawCategories) {
  * Verglichen werden Anzeigename, seine Komma-Umkehrung und - wo Namensteile
  * vorliegen - beide Reihenfolgen.
  */
-function nameVariants(c) {
-  const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  const out = new Set();
+function nameVariants(c: Contact | ParsedContact): Set<string> {
+  const norm = (s: unknown) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const out = new Set<string>();
 
   const display = norm(c.name);
   if (display) {
@@ -51,8 +55,9 @@ function nameVariants(c) {
     if (swapped) out.add(swapped);
   }
 
-  const first = norm(c.first_name ?? c.firstName);
-  const last  = norm(c.last_name  ?? c.lastName);
+  const n = c as Record<string, unknown>;
+  const first = norm(n.first_name ?? n.firstName);
+  const last  = norm(n.last_name  ?? n.lastName);
   if (first || last) {
     out.add(norm(`${first} ${last}`));
     out.add(norm(`${last} ${first}`));
@@ -63,59 +68,59 @@ function nameVariants(c) {
 }
 
 /** Prüft, ob bereits ein Kontakt mit diesem Namen existiert (Dedup-Hinweis, NOCASE). */
-function contactExistsByName(contact) {
+function contactExistsByName(contact: ParsedContact): boolean {
   const variants = nameVariants(contact);
   if (!variants.size) return false;
   return state.contacts.some((c) => [...nameVariants(c)].some((v) => variants.has(v)));
 }
 
 /** Eine Auswahl-Zeile im Import-Modal. Bereits vorhandene Namen sind vorab abgewählt + markiert. */
-function importSelectionRowHtml(contact, index) {
+function importSelectionRowMarkup(contact: ParsedContact, index: number): Markup {
   const exists = contactExistsByName(contact);
   const detail = contact.phone || contact.email || '';
-  return `
+  return html`
     <label class="vcard-import-row${exists ? ' vcard-import-row--exists' : ''}">
-      <input type="checkbox" value="${index}"${exists ? '' : ' checked'}>
-      <span class="vcard-import-row__name">${esc(contact.name)}</span>
-      ${detail ? `<span class="vcard-import-row__detail">${esc(detail)}</span>` : ''}
+      <input type="checkbox" ${fieldDefault(String(index))} ?checked=${!exists}>
+      <span class="vcard-import-row__name">${contact.name}</span>
+      ${detail ? html`<span class="vcard-import-row__detail">${detail}</span>` : nothing}
       ${contact.birthday
-        ? `<span class="vcard-import-row__bday" title="${esc(birthDateText(contact.birthday, contact.birthdayYearUnknown))}"><i data-lucide="cake" aria-hidden="true"></i></span>`
-        : ''}
-      ${exists ? `<span class="vcard-import-row__badge">${t('contacts.importExistsBadge')}</span>` : ''}
+        ? html`<span class="vcard-import-row__bday" title=${birthDateText(contact.birthday, contact.birthdayYearUnknown as number | boolean)}><i data-lucide="cake" aria-hidden="true"></i></span>`
+        : nothing}
+      ${exists ? html`<span class="vcard-import-row__badge">${t('contacts.importExistsBadge')}</span>` : nothing}
     </label>`;
 }
 
 /** Öffnet die Auswahl-Vorstufe: der Nutzer entscheidet, welche Kontakte angelegt werden. */
-export function openImportSelectionModal(named, skipped) {
-  const skippedHtml = skipped > 0
-    ? `<p class="vcard-import__skipped">${t('contacts.importSkippedNote', { count: skipped })}</p>`
-    : '';
+export function openImportSelectionModal(named: ParsedContact[], skipped: number): void {
+  const skippedNote = skipped > 0
+    ? html`<p class="vcard-import__skipped">${t('contacts.importSkippedNote', { count: skipped })}</p>`
+    : nothing;
 
   openSharedModal({
     title: t('contacts.importTitle'),
     size: 'md',
-    content: `
+    mount: dialogBody(html`
       <div class="vcard-import">
         <p class="vcard-import__intro">${t('contacts.importIntro')}</p>
         <div class="vcard-import__bar">
           <button type="button" class="vcard-import__toggle" id="vcard-import-toggle">${t('contacts.importDeselectAll')}</button>
           <span class="sr-only" role="status" aria-live="polite" id="vcard-import-status"></span>
         </div>
-        <div class="vcard-import__list">${named.map(importSelectionRowHtml).join('')}</div>
-        ${skippedHtml}
+        <div class="vcard-import__list">${named.map(importSelectionRowMarkup)}</div>
+        ${skippedNote}
         <p class="form-hint form-hint--danger vcard-import__reason" data-import-reason role="status" hidden></p>
         <div class="modal-panel__footer modal-panel__footer--plain">
           <button class="btn btn--secondary" type="button" id="vcard-import-cancel">${t('common.cancel')}</button>
           <button class="btn btn--primary" type="button" id="vcard-import-submit">${t('contacts.importSubmit', { count: 0 })}</button>
         </div>
       </div>
-    `,
-    onSave(panel) {
-      const submitBtn = panel.querySelector('#vcard-import-submit');
-      const toggleBtn = panel.querySelector('#vcard-import-toggle');
-      const status    = panel.querySelector('#vcard-import-status');
-      const boxes     = [...panel.querySelectorAll('.vcard-import__list input[type="checkbox"]')];
-      const reasonEl  = panel.querySelector('[data-import-reason]');
+    `),
+    onSave(panel: HTMLElement) {
+      const submitBtn = panel.querySelector<HTMLButtonElement>('#vcard-import-submit')!;
+      const toggleBtn = panel.querySelector<HTMLButtonElement>('#vcard-import-toggle')!;
+      const status    = panel.querySelector<HTMLElement>('#vcard-import-status');
+      const boxes     = [...panel.querySelectorAll<HTMLInputElement>('.vcard-import__list input[type="checkbox"]')];
+      const reasonEl  = panel.querySelector<HTMLElement>('[data-import-reason]')!;
 
       const selectedIndices = () => boxes.filter((b) => b.checked).map((b) => Number(b.value));
 
@@ -139,7 +144,7 @@ export function openImportSelectionModal(named, skipped) {
         refresh(true);
       });
 
-      panel.querySelector('#vcard-import-cancel').addEventListener('click', closeModal);
+      panel.querySelector('#vcard-import-cancel')!.addEventListener('click', () => closeModal());
 
       submitBtn.addEventListener('click', async () => {
         const chosen = selectedIndices().map((i) => named[i]);
@@ -168,14 +173,13 @@ export function openImportSelectionModal(named, skipped) {
  * und CONTACT_IMPORT_BYTES Bytes JSON. Ein einzelner Kontakt ist durch die
  * Feldgrenzen des Servers weit kleiner als die Byte-Grenze, bekommt aber zur
  * Not einen Happen fuer sich.
- * @param {any[]} list
- * @returns {{ batch: any[], contacts: any[] }[]}
  */
-function importBatches(list) {
+interface ImportBatch { batch: ParsedContact[]; contacts: Record<string, unknown>[] }
+
+function importBatches(list: ParsedContact[]): ImportBatch[] {
   const encoder = new TextEncoder();
-  /** @type {{ batch: any[], contacts: any[] }[]} */
-  const batches = [];
-  let current = { batch: /** @type {any[]} */ ([]), contacts: /** @type {any[]} */ ([]) };
+  const batches: ImportBatch[] = [];
+  let current: ImportBatch = { batch: [], contacts: [] };
   let bytes = 0;
   for (const entry of list) {
     // Der Parser spricht camelCase, die API `birthday_year_unknown` (#2095).
@@ -201,27 +205,27 @@ function importBatches(list) {
  * zusammengesetzten Toast. Fehlgeschlagene Anlagen können per Toast-Aktion
  * gezielt erneut versucht werden; sonst führt die Aktion ins Geburtstagsmodul.
  */
-export async function importParsedContacts(list) {
+export async function importParsedContacts(list: ParsedContact[]): Promise<void> {
   if (readOnly()) return;
   let imported = 0;
   let withBirthday = 0;
-  let lastName = null;
-  let lastError = null;
-  /** @type {any[]} */
-  const failedList = [];
+  let lastName: string | null = null;
+  let lastError: unknown = null;
+  const failedList: ParsedContact[] = [];
   // Eine Anfrage je Happen statt je Kontakt (#2906): einige hundert
   // Einzelanfragen liefen in das Limit von 300 pro Minute. Nacheinander, damit
   // ein grosser Import den Server nicht mit allen Happen zugleich belegt.
   for (const { batch, contacts } of importBatches(list)) {
     try {
       const res = await api.post('/contacts/import', { contacts });
-      for (const created of res.data.created) {
+      const data = res.data as { created: Contact[]; failed: { index: number; error: string }[] };
+      for (const created of data.created) {
         state.contacts.push(created);
         imported++;
         if (created.birthday) withBirthday++;
         lastName = created.name;
       }
-      for (const failure of res.data.failed) {
+      for (const failure of data.failed) {
         failedList.push(batch[failure.index]);
         // Dieselbe Form wie eine Absage von POST /contacts: errorSentence()
         // nennt das Feld und seine Grenze ueber `reason` und `params` (#1909).
@@ -249,11 +253,19 @@ export async function importParsedContacts(list) {
  * `importParsedContacts()` sich nicht messen laesst - sie rendert in den
  * Seitencontainer.
  */
-export function showImportResult({ imported, withBirthday, failedList, lastName, lastError }) {
+interface ImportResult {
+  imported: number;
+  withBirthday: number;
+  failedList: ParsedContact[];
+  lastName: string | null;
+  lastError: unknown;
+}
+
+export function showImportResult({ imported, withBirthday, failedList, lastName, lastError }: ImportResult): void {
   const failed = failedList.length;
 
   // Detail-Segmente im agreement-freien „phrase: n"-Muster (korrekt bei jeder Anzahl).
-  const details = [];
+  const details: string[] = [];
   if (withBirthday > 0) details.push(t('contacts.importDetailBirthday', { count: withBirthday }));
   if (failed > 0)       details.push(t('contacts.importDetailFailed',   { count: failed }));
 
@@ -267,8 +279,8 @@ export function showImportResult({ imported, withBirthday, failedList, lastName,
       ? { label: t('contacts.importOpenBirthdays'), onClick: openBirthdayImport }
       : null);
 
-  let message;
-  let type;
+  let message: string;
+  let type: 'danger' | 'success' | 'warning';
   if (imported === 0) {
     // Alles fehlgeschlagen: konkrete Ursache nennen (Recovery), Retry via Aktion.
     // Ein abgewiesenes Feld nennt der Server als `reason` (#1909), der Satz
@@ -286,30 +298,31 @@ export function showImportResult({ imported, withBirthday, failedList, lastName,
     message = [base, ...details].join(' · ');
     type = failed > 0 ? 'warning' : 'success';
   }
-  window.yuvomi?.showToast(message, type, action ? 6000 : 3000, action);
+  showToast(message, type, action ? 6000 : 3000, action);
 }
 
 /** Die gewaehlte vCard-Datei des Werkzeugmenues lesen und die Auswahl-Vorstufe zeigen. */
-export async function onImportFile(e) {
+export async function onImportFile(e: Event): Promise<void> {
   if (readOnly()) return;
-  const file = e.target.files[0];
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
   if (!file) return;
-  e.target.value = '';
-  let text;
+  input.value = '';
+  let text: string;
   try {
     text = await file.text();
   } catch {
     // Die Datei liess sich nicht lesen: der Satz des Browsers ist nicht
     // uebersetzt, also der allgemeine (#1909).
-    window.yuvomi?.showToast(t('contacts.importError', { error: t('common.errorGeneric') }), 'danger');
+    showToast(t('contacts.importError', { error: t('common.errorGeneric') }), 'danger');
     return;
   }
   const parsed  = parseVCards(text, {
     resolveCategory: resolveVCardCategory,
     fallbackCategory: FALLBACK_CATEGORY,
   });
-  const named   = parsed.filter((c) => c.name);
+  const named   = (parsed as ParsedContact[]).filter((c) => c.name);
   const skipped = parsed.length - named.length;
-  if (named.length === 0) { window.yuvomi?.showToast(t('contacts.vcardNoName'), 'warning'); return; }
+  if (named.length === 0) { showToast(t('contacts.vcardNoName'), 'warning'); return; }
   openImportSelectionModal(named, skipped);
 }

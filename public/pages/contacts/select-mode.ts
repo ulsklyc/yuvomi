@@ -6,6 +6,7 @@ import { errorSentence } from '/utils/friendly-error.js';
 import { vibrate, scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { setSelectionBulk } from '/utils/master-detail.js';
+import { showToast } from '/utils/toast-show.js';
 import { state } from './state.ts';
 import { byName, readOnly } from './common.ts';
 import { filterContacts, renderList } from './views/list.ts';
@@ -39,7 +40,7 @@ export function enterSelectMode() {
   state.selectMode = true;
   state.selected.clear();
   syncSelectChrome();
-  state._container.querySelector('.contacts-page')?.classList.add('is-selecting');
+  state._container!.querySelector('.contacts-page')?.classList.add('is-selecting');
   renderList();
   updateSelectUI();
 }
@@ -49,12 +50,12 @@ export function exitSelectMode() {
   state.selected.clear();
   // Der Fokus stand auf „Abbrechen", das gleich verschwindet: zurueck an den
   // Menue-Knopf, ueber den man hineingekommen ist - sonst faellt er auf <body>.
-  const refocus = state._container.querySelector('#contacts-select-cancel')?.contains(document.activeElement);
+  const refocus = state._container!.querySelector('#contacts-select-cancel')?.contains(document.activeElement);
   syncSelectChrome();
   // ERST die Klasse, DANN der Fokus: im Auswahlmodus ist das Menue
   // ausgeblendet (contacts.css, R23) und nimmt keinen Fokus an.
-  state._container.querySelector('.contacts-page')?.classList.remove('is-selecting');
-  if (refocus) state._container.querySelector('.contacts-toolbar .page-tools-btn')?.focus();
+  state._container!.querySelector('.contacts-page')?.classList.remove('is-selecting');
+  if (refocus) state._container!.querySelector<HTMLElement>('.contacts-toolbar .page-tools-btn')?.focus();
   setSelectionBulk(state._md, null);
   renderList();
 }
@@ -64,16 +65,16 @@ export function exitSelectMode() {
  * gesperrt (man ist schon drin) - dieselbe Paarung wie in den Dokumenten.
  */
 function syncSelectChrome() {
-  const cancel = state._container?.querySelector('#contacts-select-cancel');
+  const cancel = state._container?.querySelector<HTMLElement>('#contacts-select-cancel');
   if (cancel) cancel.hidden = !state.selectMode;
-  const item = state._container?.querySelector('#contacts-tools-menu [data-action="select-mode"]');
+  const item = state._container?.querySelector<HTMLButtonElement>('#contacts-tools-menu [data-action="select-mode"]');
   if (item) item.disabled = state.selectMode;
 }
 
 function updateSelectUI() {
   if (!state.selectMode) { setSelectionBulk(state._md, null); return; }
   const n = state.selected.size;
-  const actions = [{ label: t('contacts.selectAll'), onClick: () => toggleSelectAll() }];
+  const actions: Record<string, unknown>[] = [{ label: t('contacts.selectAll'), onClick: () => toggleSelectAll() }];
   // Ohne Auswahl gibt es nichts zu löschen, und die Kapsel steht dann gar nicht
   // da - dieselbe Sprache wie in der Küche, wo die ganze Pille erst mit dem
   // ersten Haken erscheint. Ein abgeschalteter Knopf wäre die dritte Antwort
@@ -96,9 +97,9 @@ function updateSelectUI() {
 }
 
 /** Ein Tipp im Auswahlmodus: den Kontakt in die Auswahl oder heraus. */
-export function toggleContactSelection(btn) {
+export function toggleContactSelection(btn: HTMLButtonElement | null) {
   if (!btn || btn.disabled) return;
-  const id = parseInt(btn.dataset.select, 10);
+  const id = parseInt(btn.dataset.select!, 10);
   const on = !state.selected.has(id);
   if (on) state.selected.add(id); else state.selected.delete(id);
   btn.setAttribute('aria-pressed', String(on));
@@ -132,17 +133,17 @@ export async function deleteSelected() {
     // Eine Anfrage je Happen statt je Kontakt (#2981): ~1100 Einzelanfragen
     // liefen in das Limit von 300 Anfragen pro Minute. Schon geloescht ist
     // ein Erfolg (#1909), ein Kontakt eines Haushaltsmitglieds bleibt.
-    commit: async (/** @type {{ keepalive?: boolean }} */ { keepalive }) => {
+    commit: async ({ keepalive }: { keepalive?: boolean }) => {
       const kept = await deleteManyOnServer(ids, { keepalive });
       if (!kept.length) return;
       const back = new Set(kept);
-      state.contacts = /** @type {any} */ ([...state.contacts, ...removed.filter((c) => back.has(c.id))].sort(byName));
+      state.contacts = [...state.contacts, ...removed.filter((c) => back.has(c.id))].sort(byName);
       renderList();
     },
-    restore: (err) => {
+    restore: (err: unknown) => {
       state.contacts = [...state.contacts, ...removed].sort(byName);
       renderList();
-      if (err) window.yuvomi?.showToast(errorSentence(err), 'danger');
+      if (err) showToast(errorSentence(err), 'danger');
     },
   });
 }

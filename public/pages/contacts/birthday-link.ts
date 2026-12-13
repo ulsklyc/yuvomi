@@ -2,15 +2,25 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
+import type { Contact, DetailRow, DetailRowAction, OnBirthdayLinked } from './types.ts';
 import { api } from '/api.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { leaveDetailTo } from '/components/detail-view.js';
 import { t } from '/i18n.js';
 import { mayWritePath, pathAccess } from '/utils/module-access.js';
+import { showToast } from '/utils/toast-show.js';
+import { navigate } from '/shell/navigation.ts';
+import { isModuleDisabled } from '/shell/modules.ts';
 import { state } from './state.ts';
 
+/** The button the row's action disables while it runs, and who hears of the link. */
+interface LinkOptions {
+  button?: HTMLButtonElement | null;
+  onLinked?: OnBirthdayLinked;
+}
+
 /** Die Adresse eines Geburtstags: dieselbe wie aus der Suche (`?open=`). */
-export function birthdayHref(id) {
+export function birthdayHref(id: number | string) {
   return `/birthdays?open=${encodeURIComponent(String(id))}`;
 }
 
@@ -31,13 +41,13 @@ export function birthdayHref(id) {
  * @param {object} contact
  * @param {((loaded: object) => void)|null} onLinked  bekommt den neu geladenen Kontakt
  */
-export function birthdayRowAction(contact, onLinked = null) {
+export function birthdayRowAction(contact: Contact, onLinked: OnBirthdayLinked = null): DetailRowAction | null {
   if (contact.birthday_id) {
     return mayOpenBirthdays() ? {
       id: 'contact-detail-birthday',
       label: t('contacts.showBirthday'),
       icon: 'cake',
-      onClick: () => leaveDetailTo(birthdayHref(contact.birthday_id)),
+      onClick: () => leaveDetailTo(birthdayHref(contact.birthday_id!)),
     } : null;
   }
   // Heisst schon ein Geburtstag so (Hinweis unten), legte "Hinzufuegen" einen
@@ -63,7 +73,7 @@ export function birthdayRowAction(contact, onLinked = null) {
  * @param {object} contact
  * @param {((loaded: object) => void)|null} onLinked
  */
-export function birthdaySuggestionRow(contact, onLinked = null) {
+export function birthdaySuggestionRow(contact: Contact, onLinked: OnBirthdayLinked = null): DetailRow | null {
   if (!contact.suggested_birthday_id || contact.birthday_id || !mayLinkBirthday()) return null;
   return {
     icon: 'cake',
@@ -77,14 +87,14 @@ export function birthdaySuggestionRow(contact, onLinked = null) {
       id: 'contact-detail-birthday-link',
       label: t('birthdays.linkContact'),
       icon: 'link',
-      onClick: ({ button } = {}) => linkContactToBirthday(contact, contact.suggested_birthday_id, { button, onLinked }),
+      onClick: ({ button } = {}) => linkContactToBirthday(contact, contact.suggested_birthday_id!, { button, onLinked }),
     },
   };
 }
 
 /** Darf der Hinweis verknuepfen? `PUT /birthdays/:id` gehoert `calendar`. */
 function mayLinkBirthday() {
-  return !globalThis.window?.yuvomi?.isModuleDisabled?.('birthdays') && mayWritePath('/birthdays');
+  return !isModuleDisabled('birthdays') && mayWritePath('/birthdays');
 }
 
 /**
@@ -95,21 +105,21 @@ function mayLinkBirthday() {
  *
  * @returns {Promise<object|null>} der neu geladene Kontakt, oder null
  */
-export async function linkContactToBirthday(contact, birthdayId, { button = null, onLinked = null } = {}) {
+export async function linkContactToBirthday(contact: Contact, birthdayId: number, { button = null, onLinked = null }: LinkOptions = {}) {
   if (!mayLinkBirthday()) return null;
   if (button) button.disabled = true;
   try {
     await api.put(`/birthdays/${birthdayId}`, { contact_id: contact.id });
-    const loaded = (await api.get(`/contacts/${contact.id}`)).data;
+    const loaded = (await api.get(`/contacts/${contact.id}`)).data as Contact | null;
     if (!loaded?.birthday_id) throw new Error('birthday not linked');
     const i = state.contacts.findIndex((c) => c.id === contact.id);
     if (i !== -1) state.contacts[i] = { ...state.contacts[i], birthday_id: loaded.birthday_id };
-    window.yuvomi?.showToast(t('contacts.linkedToBirthday'), 'success');
+    showToast(t('contacts.linkedToBirthday'), 'success');
     onLinked?.(loaded);
     return loaded;
   } catch (err) {
     if (button?.isConnected) button.disabled = false;
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
     return null;
   }
 }
@@ -124,21 +134,21 @@ export async function linkContactToBirthday(contact, birthdayId, { button = null
  *
  * @returns {Promise<object|null>} der neu geladene Kontakt, oder null
  */
-export async function addContactToBirthdays(contact, { button = null, onLinked = null } = {}) {
+export async function addContactToBirthdays(contact: Contact, { button = null, onLinked = null }: LinkOptions = {}) {
   if (!mayOpenBirthdayImport()) return null;
   if (button) button.disabled = true;
   try {
     await api.post('/birthdays/import', { contact_ids: [contact.id] });
-    const loaded = (await api.get(`/contacts/${contact.id}`)).data;
+    const loaded = (await api.get(`/contacts/${contact.id}`)).data as Contact | null;
     if (!loaded?.birthday_id) throw new Error('birthday not linked');
     const i = state.contacts.findIndex((c) => c.id === contact.id);
     if (i !== -1) state.contacts[i] = { ...state.contacts[i], birthday_id: loaded.birthday_id };
-    window.yuvomi?.showToast(t('contacts.addedToBirthdays'), 'success');
+    showToast(t('contacts.addedToBirthdays'), 'success');
     onLinked?.(loaded);
     return loaded;
   } catch (err) {
     if (button?.isConnected) button.disabled = false;
-    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    showToast(errorSentence(err), 'danger');
     return null;
   }
 }
@@ -150,7 +160,7 @@ export async function addContactToBirthdays(contact, { button = null, onLinked =
  * Sackgasse hinter dem Knopf.
  */
 export function mayOpenBirthdays() {
-  return !globalThis.window?.yuvomi?.isModuleDisabled?.('birthdays') && pathAccess('/birthdays') !== 'none';
+  return !isModuleDisabled('birthdays') && pathAccess('/birthdays') !== 'none';
 }
 
 /**
@@ -171,7 +181,7 @@ export function mayOpenBirthdays() {
  * Frage mit hier, in derselben Paarung wie in utils/kitchen-transfer.js.
  */
 export function mayOpenBirthdayImport() {
-  return !window.yuvomi?.isModuleDisabled?.('birthdays') && mayWritePath('/birthdays/import');
+  return !isModuleDisabled('birthdays') && mayWritePath('/birthdays/import');
 }
 
 /**
@@ -185,5 +195,5 @@ export function mayOpenBirthdayImport() {
 export function openBirthdayImport() {
   if (!mayOpenBirthdayImport()) return;
   try { sessionStorage.setItem('yuvomi:birthdays:autoImport', '1'); } catch { /* egal */ }
-  window.yuvomi?.navigate('/birthdays');
+  navigate('/birthdays');
 }

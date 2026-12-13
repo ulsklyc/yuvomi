@@ -2,6 +2,7 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
+import type { Contact } from './types.ts';
 import { api } from '/api.js';
 import { countryFromRegion } from '/utils/phone.js';
 import { state } from './state.ts';
@@ -26,7 +27,7 @@ export async function loadContacts() {
   // Änderung sortiert die Seite dagegen mit localeCompare. Damit die Reihenfolge
   // nicht zwischen Reload und Bearbeiten springt (Umlaut-Nachnamen), gilt hier
   // durchgehend die Locale-Sortierung (#535).
-  state.contacts   = [...res.data].sort((a, b) =>
+  state.contacts   = [...(res.data as Contact[])].sort((a, b) =>
     catSortIndex(a.category) - catSortIndex(b.category) || byName(a, b)
   );
 }

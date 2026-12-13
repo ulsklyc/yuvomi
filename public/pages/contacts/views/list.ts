@@ -2,13 +2,14 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
-import { api } from '/api.js';
+import type { Contact } from '../types.ts';
 import { stagger } from '/utils/ux.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { popoverMenuHtml } from '/utils/popover-menu.js';
 import { emptyStateHTML, searchEmptyHTML } from '/utils/empty-state.js';
 import { redrawList } from '/utils/list-motion.js';
+import { html, nothing } from 'lit-html';
+import { draw, foreign } from '/utils/lit-draw.ts';
 import { state } from '../state.ts';
 import { catLabel, catSortIndex, catTintStyle, contactAvatar, readOnly } from '../common.ts';
 import { enhancePhones } from '../phones.ts';
@@ -50,18 +51,18 @@ export function filterContacts() {
  * einer Handlung, die ihr fehlt. Der Titel bleibt: „Noch keine Kontakte" ist
  * die Auskunft ueber den Zustand (Regel fuer alle Pakete aus #1265).
  */
-export function contactsEmptyStateHtml(filtered) {
+export function contactsEmptyStateHtml(filtered: boolean) {
   // Der EINE Leerzustand einer leeren Suche (R19): Begriff und Kategorie als
   // Chips, „Suche zuruecksetzen" hebt beide auf (reset-filters).
   if (filtered) {
-    return searchEmptyHTML({
+    return html`${foreign(searchEmptyHTML({
       query: state.searchQuery,
       filters: state.activeCategory ? [catLabel(state.activeCategory)] : [],
       resetAttrs: { 'data-action': 'reset-filters' },
-    });
+    }))}`;
   }
   const ro = readOnly();
-  return emptyStateHTML({
+  return html`${foreign(emptyStateHTML({
     icon: 'users',
     title: t('contacts.emptyTitle'),
     description: ro ? '' : t('contacts.emptyDescription'),
@@ -72,7 +73,7 @@ export function contactsEmptyStateHtml(filtered) {
       icon: 'plus',
       attrs: { 'data-action': 'empty-cta' },
     },
-  });
+  }))}`;
 }
 
 export const CONTACT_ROW = '.contact-item[data-id]';
@@ -85,23 +86,23 @@ export const CONTACT_ROW = '.contact-item[data-id]';
 export function renderList({ animate = false, motion = false } = {}) {
   // Die Zeilen stehen in `#contacts-rows`, damit die Chipreihe davor im Port
   // (`#contacts-list`) bei jedem Render stehen bleibt und mit wegscrollt.
-  const container = state._container.querySelector('#contacts-rows');
+  const container = state._container!.querySelector<HTMLElement>('#contacts-rows');
   if (!container) return;
   if (motion) redrawList(container, () => drawList(container, { animate }), { selector: CONTACT_ROW, keyAttr: 'data-id' });
   else drawList(container, { animate });
 }
 
-function drawList(container, { animate = false } = {}) {
+function drawList(container: HTMLElement, { animate = false } = {}) {
   // Die Chipreihe folgt den BELEGTEN Kategorien: ein neuer Kontakt in einer
   // bisher leeren Kategorie bringt ihren Chip mit, der letzte nimmt ihn mit.
   renderCategoryFilters();
-  state._container.querySelector('#contacts-list')?.removeAttribute('aria-busy');
+  state._container!.querySelector('#contacts-list')?.removeAttribute('aria-busy');
 
   const contacts = filterContacts();
 
   // Ergebniszahl leise für Screenreader ansagen (Suche/Filter geben sonst
   // keine hörbare Rückmeldung über die Trefferzahl).
-  const statusEl = state._container.querySelector('#contacts-status');
+  const statusEl = state._container!.querySelector('#contacts-status');
   if (statusEl) {
     const n = contacts.length;
     statusEl.textContent = n === 0 ? t('contacts.noResultsTitle')
@@ -111,35 +112,33 @@ function drawList(container, { animate = false } = {}) {
 
   if (!contacts.length) {
     const filtered = Boolean(state.searchQuery || state.activeCategory);
-    container.replaceChildren();
-    container.insertAdjacentHTML('beforeend', contactsEmptyStateHtml(filtered));
-    if (window.lucide) lucide.createIcons({ el: container });
+    draw(container, contactsEmptyStateHtml(filtered));
+    if (window.lucide) window.lucide.createIcons({ el: container });
     state._md?.refresh();
     return;
   }
 
   // Nach Kategorie gruppieren
-  const groups = {};
+  const groups: Record<string, Contact[]> = {};
   for (const c of contacts) {
     if (!groups[c.category]) groups[c.category] = [];
     groups[c.category].push(c);
   }
 
-  container.replaceChildren();
-  container.insertAdjacentHTML('beforeend', Object.entries(groups)
+  // EIN LISTEN-GRUPPENKOPF (D8, Critique 2026-10-16): Versal-Mikro-Label ohne
+  // Zeichen wie in Aufgaben und Einkauf. Das Kategorie-Zeichen davor war der
+  // einzige Gruppenkopf der App mit Icon - jede Zeile darunter traegt es
+  // ohnehin in ihrer Marke.
+  draw(container, html`${Object.entries(groups)
     .sort(([a], [b]) => catSortIndex(a) - catSortIndex(b))
-    .map(([cat, items]) => `
-      <div class="contact-group"${catTintStyle(cat)}>
-        ${/* EIN LISTEN-GRUPPENKOPF (D8, Critique 2026-10-16): Versal-Mikro-
-              Label ohne Zeichen wie in Aufgaben und Einkauf. Das Kategorie-
-              Zeichen davor war der einzige Gruppenkopf der App mit Icon -
-              jede Zeile darunter traegt es ohnehin in ihrer Marke. */ ''}
-        <h2 class="list-group__title contact-group__header">${esc(catLabel(cat))}</h2>
-        <div class="contact-group__list row-carrier">${items.map((c) => renderContactItem(c)).join('')}</div>
+    .map(([cat, items]) => html`
+      <div class="contact-group" style=${catTintStyle(cat)}>
+        <h2 class="list-group__title contact-group__header">${catLabel(cat)}</h2>
+        <div class="contact-group__list row-carrier">${items.map((c) => renderContactItem(c))}</div>
       </div>
-    `).join(''));
+    `)}`);
 
-  if (window.lucide) lucide.createIcons({ el: container });
+  if (window.lucide) window.lucide.createIcons({ el: container });
   // Entrance-Stagger nur beim echten Erst-Load — nicht bei jedem Such-/Filter-
   // Render (sonst flackert die Liste bei jeder Tastatureingabe).
   if (animate) stagger(container.querySelectorAll('.contact-item'), { host: container });
@@ -152,17 +151,17 @@ function drawList(container, { animate = false } = {}) {
 
 // Meta-Zeile: Telefon (schrumpft nicht) · E-Mail (wird gekürzt), damit die
 // Telefonnummer auf schmalem Viewport nie verschwindet.
-function renderMeta(c) {
-  if (!c.phone && !c.email) return '';
+function renderMeta(c: Contact) {
+  if (!c.phone && !c.email) return nothing;
   // Rohwert steht im Markup UND in data-phone-raw: enhancePhones() ersetzt danach
   // nur den Anzeigetext (textContent) - der gespeicherte Wert bleibt unberührt.
-  const phone = c.phone ? `<span class="contact-item__meta-phone" data-phone-raw="${esc(c.phone)}">${esc(c.phone)}</span>` : '';
-  const email = c.email ? `<span class="contact-item__meta-email">${esc(c.email)}</span>` : '';
-  const sep   = c.phone && c.email ? `<span class="contact-item__meta-sep" aria-hidden="true">·</span>` : '';
-  return `<span class="contact-item__meta">${phone}${sep}${email}</span>`;
+  const phone = c.phone ? html`<span class="contact-item__meta-phone" data-phone-raw=${c.phone}>${c.phone}</span>` : nothing;
+  const email = c.email ? html`<span class="contact-item__meta-email">${c.email}</span>` : nothing;
+  const sep   = c.phone && c.email ? html`<span class="contact-item__meta-sep" aria-hidden="true">·</span>` : nothing;
+  return html`<span class="contact-item__meta">${phone}${sep}${email}</span>`;
 }
 
-export function renderContactItem(c) {
+export function renderContactItem(c: Contact) {
   const menuId  = `contact-more-${c.id}`;
 
   // Auswahl-Modus: die Zeile wird zum Umschalter (Familien-Kontakte
@@ -177,16 +176,16 @@ export function renderContactItem(c) {
   // Name und Telefonnummer fuer Hilfsmittel.
   if (state.selectMode) {
     const selected = state.selected.has(c.id);
-    return `
-      <div class="list-row list-row--tight contact-item contact-item--select${selected ? ' contact-item--selected' : ''}" data-id="${c.id}" data-md-id="${c.id}">
+    return html`
+      <div class="list-row list-row--tight contact-item contact-item--select${selected ? ' contact-item--selected' : ''}" data-id=${c.id} data-md-id=${c.id}>
         <div class="contact-item__open list-row__main--interactive contact-item__select">
-          <button type="button" class="select-circle${selected ? ' select-circle--on' : ''}" data-select="${c.id}"
-                  aria-pressed="${selected}" aria-label="${esc(t('contacts.selectNamed', { name: c.name }))}"${c.family_user_id ? ' disabled' : ''}>
+          <button type="button" class="select-circle${selected ? ' select-circle--on' : ''}" data-select=${c.id}
+                  aria-pressed="${selected}" aria-label="${t('contacts.selectNamed', { name: c.name })}" ?disabled=${!!c.family_user_id}>
             <i data-lucide="check" class="select-circle__check" aria-hidden="true"></i>
           </button>
           ${contactAvatar(c)}
           <span class="contact-item__body">
-            <span class="contact-item__name">${esc(c.name)}</span>
+            <span class="contact-item__name">${c.name}</span>
             ${renderMeta(c)}
           </span>
         </div>
@@ -200,10 +199,10 @@ export function renderContactItem(c) {
   // Der Name nennt die Person: zwoelf Zeilen, die alle "Anrufen" heissen, sind
   // fuer einen Screenreader eine Zeile.
   const callBtn = c.phone
-    ? `<a href="tel:${esc(c.phone)}" data-phone-raw="${esc(c.phone)}" class="row-action" aria-label="${esc(t('contacts.callNamed', { name: c.name }))}">
+    ? html`<a href="tel:${c.phone}" data-phone-raw=${c.phone} class="row-action" aria-label="${t('contacts.callNamed', { name: c.name })}">
          <i data-lucide="phone" aria-hidden="true"></i>
        </a>`
-    : '';
+    : nothing;
 
   // Sekundäre Aktionen als beschriftetes Menü (Icon + Textlabel), identisch auf
   // Desktop und Mobile. Export ist immer verfügbar → das Menü ist nie leer.
@@ -228,25 +227,25 @@ export function renderContactItem(c) {
     ...((!c.family_user_id && !readOnly())
       ? [{ separator: true }, { action: 'delete', id: c.id, icon: 'trash-2', label: t('common.delete'), danger: true }]
       : []),
-  ].filter(Boolean);
+  ].filter((item): item is NonNullable<typeof item> => item !== null);
 
-  return `
-    <div class="list-row list-row--tight contact-item" data-id="${c.id}" data-md-id="${c.id}">
-      <button type="button" class="contact-item__open list-row__main--interactive" data-open="${c.id}" data-md-focus>
+  return html`
+    <div class="list-row list-row--tight contact-item" data-id=${c.id} data-md-id=${c.id}>
+      <button type="button" class="contact-item__open list-row__main--interactive" data-open=${c.id} data-md-focus>
         ${contactAvatar(c)}
         <span class="contact-item__body">
-          <span class="contact-item__name">${esc(c.name)}</span>
+          <span class="contact-item__name">${c.name}</span>
           ${renderMeta(c)}
         </span>
       </button>
       <div class="row-actions contact-item__actions">
         ${callBtn}
-        ${popoverMenuHtml({
+        ${foreign(popoverMenuHtml({
           id: menuId,
           label: t('common.moreActionsNamed', { name: c.name }),
           items: menuItems,
           triggerClass: 'row-action contact-more-menu__trigger',
-        })}
+        }))}
       </div>
     </div>
   `;
@@ -260,11 +259,9 @@ export function renderContactItem(c) {
  * nicht hierher gehoert - Loeschen bleibt im Schreib-Zweig der Liste, hinter
  * dem Riegel fuer `contacts: read`.
  *
- * @param {string} action
- * @param {object|null} c
- * @returns {boolean} ob die Aktion hier behandelt wurde
+ * Liefert, ob die Aktion hier behandelt wurde.
  */
-export function runContactMenuAction(action, c) {
+export function runContactMenuAction(action: string, c: Contact | null) {
   if (!c) return false;
   if (action === 'contact-email' && c.email) {
     window.location.href = `mailto:${c.email}`;

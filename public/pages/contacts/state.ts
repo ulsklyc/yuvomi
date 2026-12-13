@@ -5,9 +5,9 @@
  * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
  */
 
+import type { ContactsState } from './types.ts';
 
-
-export const state = {
+export const state: ContactsState = {
   contacts:       [],
   categories:     [],
   // Die waehlbaren Kategorie-Toene, wie der Server sie ausliefert.

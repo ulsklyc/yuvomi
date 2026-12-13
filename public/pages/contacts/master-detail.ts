@@ -8,7 +8,7 @@ import { contactById, readOnly } from './common.ts';
 import { openContactModal } from './dialogs/contact-form.ts';
 import { openContactById, openContactDetail } from './views/detail.ts';
 
-export function mountContactsDetail(signal) {
+export function mountContactsDetail(signal?: AbortSignal) {
   // Liste + Detail einhaengen, sobald die Zeilen stehen: ein `?open=` in der
   // Adresse (Deep-Link, Zurueck-Taste) findet seine Zeile nur dann. Eine
   // Seite, die waehrend der Abrufe schon verlassen wurde, haengt nichts mehr an.
@@ -19,7 +19,7 @@ export function mountContactsDetail(signal) {
   // (`deepLinkNarrow`) - aus der Suche kommend will man den Treffer zuerst
   // sehen, nicht bearbeiten, derselbe Grund wie beim Antippen in der Liste.
   state._md = mountMasterDetail({
-    root: state._container.querySelector('.contacts-split'),
+    root: state._container!.querySelector<HTMLElement>('.contacts-split')!,
     signal,
     deepLinkNarrow: true,
     renderDetail: (id, body) => {
@@ -35,7 +35,7 @@ export function mountContactsDetail(signal) {
     onEnter: (id) => {
       const contact = contactById(id);
       if (contact && !readOnly()) openContactModal({ mode: 'edit', contact });
-      else state._container?.querySelector('#contacts-detail')?.focus();
+      else state._container?.querySelector<HTMLElement>('#contacts-detail')?.focus();
     },
   });
 }

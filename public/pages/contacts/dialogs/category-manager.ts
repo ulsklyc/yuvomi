@@ -7,6 +7,7 @@ import { api } from '/api.js';
 import { openModal as openSharedModal } from '/components/modal.js';
 import { loadErrorSentence } from '/utils/friendly-error.js';
 import { t } from '/i18n.js';
+import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { renderCategoryFilters } from '../views/filters.ts';
 import { renderList } from '../views/list.ts';
@@ -37,20 +38,20 @@ export function openContactCategoryManager() {
       // einziger, warum die Seite den alten Stand behaelt.
       console.error('[Contacts] Auffrischen nach Kategorie-Aenderung fehlgeschlagen:', err);
       // Ein Ladefehler: sein Satz, nie der Text des Servers (#1909).
-      window.yuvomi?.showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
+      showToast(loadErrorSentence(err) ?? t('common.errorGeneric'), 'danger');
     }
   };
   openSharedModal({
     title: t('contacts.manageCategories'),
     content: '<yuvomi-category-manager></yuvomi-category-manager>',
     size: 'lg',
-    onSave: (panel) => {
-      const manager = panel.querySelector('yuvomi-category-manager');
+    onSave: (panel: HTMLElement) => {
+      const manager = panel.querySelector('yuvomi-category-manager') as HTMLElement & { configure(opts: object): void };
       manager.addEventListener('category-manager-changed', onChanged);
       manager.configure({
         basePath: '/contacts/categories',
         groups: [{ key: '', addLabelKey: 'contacts.addCategory' }],
-        labelResolver: (item) => (item.label_key ? t(item.label_key) : (item.name || item.key)),
+        labelResolver: (item: { label_key?: string; name?: string; key: string }) => (item.label_key ? t(item.label_key) : (item.name || item.key)),
         titleKey: 'contacts.manageCategories',
         hintKey: 'category.manageHint',
         deleteDetailKey: 'category.deleteConfirmDetail',
