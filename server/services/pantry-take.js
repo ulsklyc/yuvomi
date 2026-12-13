@@ -127,7 +127,13 @@ export function takeIngredientsFromPantry(database, ingredients) {
     if (!item) { skipped.push({ name: ing.name, reason: 'not_matched' }); continue; }
 
     const need = neededFromPantry(ing.quantity, item.unit);
-    if ('reason' in need) { skipped.push({ name: ing.name, reason: need.reason }); continue; }
+    if ('reason' in need) {
+      // Als Literale: der Grund steht in der 200-Antwort, nie an einer Absage.
+      skipped.push(need.reason === 'no_amount'
+        ? { name: ing.name, reason: 'no_amount' }
+        : { name: ing.name, reason: 'unit_mismatch' });
+      continue;
+    }
 
     const before = Number(item.quantity) || 0;
     const remaining = normalizePantryQuantity(before - need.amount, { fallback: 0 });
