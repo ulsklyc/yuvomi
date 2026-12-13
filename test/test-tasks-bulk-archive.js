@@ -198,13 +198,13 @@ test('Erledigt-Spalte: abgebrochene Rueckfrage schickt nichts', async () => {
 test('Erledigt-Spalte: der Knopf steht nur am Kopf einer nicht leeren Erledigt-Spalte', () => {
   const cols = tasks.KANBAN_COLS();
   const grouped = Object.fromEntries(cols.map((c) => [c.status, [{ id: c.status.length, title: c.status, status: c.status, subtasks: [] }]]));
-  const html = markupOf(tasks.kanbanBoardHtml(cols, grouped));
+  const html = markupOf(tasks.kanbanBoard(cols, grouped));
   assert.equal(html.match(/data-kanban-archive-done/g)?.length, 1);
   const doneCol = html.slice(html.indexOf('data-status="done"'), html.indexOf('data-status="archived"'));
   assert.match(doneCol, /data-kanban-archive-done/);
 
   // Gegenfall: leere Erledigt-Spalte, kein Knopf ohne Gegenstand.
-  const empty = markupOf(tasks.kanbanBoardHtml(cols, { ...grouped, done: [] }));
+  const empty = markupOf(tasks.kanbanBoard(cols, { ...grouped, done: [] }));
   assert.doesNotMatch(empty, /data-kanban-archive-done/);
 });
 

@@ -21,7 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource, healthSource, tasksSource } from './page-files.js';
+import { pageSourceFiles, pageSource, healthSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -473,7 +473,7 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
 // der Filter steht im "...", seine Zahl am "..." (Regel 3). Ab 390px bleibt der
 // Knopf. JE BREITE EIN WEG: dieselbe eine Abfrage schaltet beide.
 test('#2425: unter 390px steht der Aufgabenfilter im Menue, seine Zahl am "..."', () => {
-  const tasksPage = tasksSource();
+  const tasksPage = pageSource('tasks');
   const tasksCss = read('../public/styles/tasks.css');
   const css = rules(tasksCss);
   const NARROW = /^@container\s+tasks-page\s*\(width < 390px\)/;
@@ -515,11 +515,11 @@ test('#2425: unter 390px steht der Aufgabenfilter im Menue, seine Zahl am "..."'
 
   // Regel 3: die Zahl bleibt sichtbar und im Namen, sie zieht bei jeder
   // Aenderung mit, und im Verlauf gibt es keinen Filter und damit keine Zahl.
-  const sync = tasksPage.match(/function syncFilterMenu\(container\) \{[\s\S]*?\n\}/)?.[0] ?? '';
+  const sync = tasksPage.match(/function syncFilterMenu\(container(?:: \w+)?\) \{[\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(sync, 'syncFilterMenu fehlt');
   assert.match(sync, /common\.filtersActive/, 'Eintrag und "..." nennen die Zahl');
   assert.match(sync, /state\.viewMode === 'history'/, 'im Verlauf gibt es keinen Filter');
-  assert.match(tasksPage, /function renderFilters\(container\) \{[\s\S]{0,160}syncFilterMenu\(container\)/,
+  assert.match(tasksPage, /function renderFilters\(container(?:: \w+)?\) \{[\s\S]{0,160}syncFilterMenu\(container\)/,
     'renderFilters zieht das Menue mit');
   assert.doesNotMatch(tasksPage, /matchMedia[^\n]*3[89]\dpx/, 'die Schwelle steht nur in tasks.css');
   assert.match(sync, /getComputedStyle\(badge\)\.display/, 'der Name folgt der Abfrage aus tasks.css');

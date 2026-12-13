@@ -414,7 +414,7 @@ test('Phase 4 (2c): der Seitenrahmen vor dem ersten Laden zeigt die gewaehlte An
   baseState();
   const frame = (/** @type {string} */ mode) => {
     tasks.state.viewMode = mode;
-    return parseHtml(markupOf(tasks.pageSkeletonHtml({ isKanban: mode === 'kanban', isHistory: mode === 'history' })));
+    return parseHtml(markupOf(tasks.pageSkeleton({ isKanban: mode === 'kanban', isHistory: mode === 'history' })));
   };
   const pressed = (/** @type {any} */ root) => Object.fromEntries(select(root, '#view-toggle [data-view]')
     .map((b) => [b.getAttribute('data-view'), b.getAttribute('aria-pressed')]));

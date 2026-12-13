@@ -1169,7 +1169,7 @@ test('Aufgaben und Kontakte setzen ihre Auswahl ueber den Baustein, nicht an ihm
     const text = file === 'tasks.js' ? pageSource('tasks') : readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8');
     const src = text.replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(src, /\b(setBulkPill|clearBulkPill)\(/, `${file} setzt die Pille selbst - am Desktop schwebte sie dann ueber dem Detail`);
-    assert.match(src, /setSelectionBulk\((taskMd|md), \{ label:/, `${file} reicht die Sammelaktionen an den Baustein`);
+    assert.match(src, /setSelectionBulk\(((?:taskState\.)?taskMd|md), \{ label:/, `${file} reicht die Sammelaktionen an den Baustein`);
   }
   const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   const hide = [...eachRule(css)].find((r) => /^\.split-view__detail\.is-selecting > :not\(\.split-view__selection\)/.test(r.selector.trim()));

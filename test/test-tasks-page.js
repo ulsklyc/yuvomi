@@ -5,9 +5,9 @@
  *
  * Die Faelle zeichnen die echte Seite (test/tasks-harness.js) und messen, was
  * ein Tipp, ein Wisch oder ein Druck dort tut. Bis Aufgaben PR 3 hielten
- * test-tasks-errors.js, test-task-series-feedback.js und
- * test-tasks-reorder-ui.js dieselben Zusagen als Schreibweise des Quelltexts
- * (tasksSource()).
+ * test-tasks-errors.js, test-task-series-feedback.js, test-tasks-reorder-ui.js
+ * und test-module-readonly-ui.js dieselben Zusagen als Schreibweise des
+ * Quelltexts (tasksSource(), mit PR 3b gefallen).
  *
  * Ausfuehren: npm run test:tasks-page
  */
@@ -576,6 +576,131 @@ test('R24 S13: im Brett auf der Spaltenflaeche scrollt die Liste selbst', async 
       }
       for (const [prop, want] of [['flex', '1 1 auto'], ['min-height', '0'], ['overflow-y', 'auto']]) {
         assert.equal(css.value(list, prop, { env: DESKTOP }), want, `${prop} in der Kette`);
+      }
+    });
+  }
+});
+
+// -------------------------------------------------------------------------
+// Der Riegel in der Liste (vorher Textleser in test:module-readonly-ui)
+//
+// Ausgeblendet ist nicht dasselbe wie unerreichbar: ein Knopf, den die Liste
+// vor einem Rechtewechsel gezeichnet hat oder den jemand per Devtools
+// wiederbelebt, erreicht denselben Handler. Gemessen wird der Handler selbst:
+// eingeschobene Knoepfe jeder schreibenden Aktion, angetippt mit Leserecht.
+// -------------------------------------------------------------------------
+
+/** Schiebt einen Knopf mit `action` in die Karte 7 und tippt ihn an; gibt die Schreibabrufe und offenen Dialoge zurueck. */
+async function antippen(/** @type {any} */ page, /** @type {string} */ action) {
+  const vorher = { writes: page.asked.filter((/** @type {string} */ a) => a.includes(' ')).length, opened: page.opened.length };
+  const card = one(page.container, '.task-card[data-task-id="7"]');
+  // `pick-doer` traegt die Person; die Aufgabe nennt das Menue, in dem er steht.
+  card.insertAdjacentHTML('beforeend', action === 'pick-doer'
+    ? '<div class="popover-menu" id="task-doer-7"><button type="button" data-action="pick-doer" data-id="2"></button></div>'
+    : `<button type="button" data-action="${action}" data-id="7" data-parent="7" data-status="open"></button>`);
+  const knopf = card.querySelectorAll(`[data-action="${action}"]`).at(-1);
+  knopf.click();
+  await page.quiet();
+  knopf.remove();
+  return {
+    writes: page.asked.filter((/** @type {string} */ a) => a.includes(' ')).slice(vorher.writes),
+    opened: page.opened.length - vorher.opened,
+  };
+}
+
+const LEUTE = [{ id: 1, display_name: 'Ana', role: 'member' }, { id: 2, display_name: 'Ben', role: 'member' }];
+const SCHREIBEND = ['toggle-status', 'toggle-subtask', 'edit-task', 'archive-task', 'add-subtask', 'pick-doer'];
+
+test('Riegel: mit Leserecht erreicht keine schreibende Aktion den Handler - mit Schreibrecht jede', async () => {
+  const g = /** @type {any} */ (globalThis);
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o); };
+  g.__promptModal = () => null;
+  try {
+    for (const access of /** @type {const} */ (['write', 'read'])) {
+      // Je Aktion eine frische Seite: ein offener Dialog oder ein offenes Blatt
+      // der vorigen Aktion soll die naechste nicht schlucken.
+      for (const action of SCHREIBEND) {
+        await withTasks({ access, users: LEUTE, tasks: [taskRow({ id: 7, subtasks: [{ id: 71, title: 'Teller', status: 'open' }], subtask_total: 1 })] }, async (page) => {
+          const viewsVorher = views.length;
+          const { writes, opened } = await antippen(page, action);
+          const wirkung = writes.length + opened + (views.length - viewsVorher);
+          if (access === 'write') assert.ok(wirkung > 0, `Gegenfall: ${action} wirkt mit Schreibrecht`);
+          else assert.equal(wirkung, 0, `${action} mit Leserecht: ${JSON.stringify(writes)}, Dialoge ${opened}`);
+        });
+      }
+    }
+  } finally {
+    delete g.__openDetailView;
+    delete g.__promptModal;
+  }
+});
+
+test('Riegel: Lesen bleibt mit Leserecht offen - die Aufgabe oeffnen, die Teilaufgaben aufklappen', async () => {
+  const g = /** @type {any} */ (globalThis);
+  const views = [];
+  g.__openDetailView = (/** @type {any} */ o) => { views.push(o.title); };
+  try {
+    await withTasks({ access: 'read', tasks: [taskRow({ id: 7, subtasks: [{ id: 71, title: 'Teller', status: 'open' }], subtask_total: 1 })] }, async (page) => {
+      const auf = one(page.container, '[data-action="toggle-subtasks"]');
+      auf.click();
+      await page.quiet();
+      assert.equal(auf.getAttribute('aria-expanded'), 'true', 'die Teilaufgaben klappen auf');
+      assert.ok(one(page.container, '#subtasks-7').classList.contains('subtask-list--visible'));
+      const { writes } = await antippen(page, 'open-task');
+      assert.equal(views.length, 1, 'die Leseansicht geht auf');
+      assert.deepEqual(writes, [], 'Lesen schreibt nichts');
+    });
+  } finally {
+    delete g.__openDetailView;
+  }
+});
+
+test('Riegel: die Display-Ausnahme haengt am Geraet, nicht an der Liste der Leseaktionen', async () => {
+  // Stuende `pick-doer` in READ_SAFE_ACTIONS, stuende es auch einem Menschen
+  // mit `tasks: read` offen. Am Display ist die Personenauswahl der eine
+  // erlaubte Schreibweg (#1209) - mit demselben Leserecht.
+  for (const [wer, user] of /** @type {const} */ ([['Mensch', { id: 1, role: 'member' }], ['Display', { id: 9, role: 'member', access_scope: 'display' }]])) {
+    await withTasks({ access: 'read', user, users: LEUTE, tasks: [taskRow({ id: 7 })] }, async (page) => {
+      page.state.displayPeople = LEUTE;
+      const { writes } = await antippen(page, 'pick-doer');
+      if (wer === 'Display') assert.ok(writes.some((/** @type {string} */ w) => w.includes('/tasks/7')), `am Display hakt die Personenauswahl ab: ${JSON.stringify(writes)}`);
+      else assert.deepEqual(writes, [], 'der Mensch mit Leserecht erreicht sie nicht');
+    });
+  }
+});
+
+test('Harness selbst: ein eigenes yuvomi ersetzt den Toast-Sammler nicht, ein scheiternder Aufbau raeumt ab', async () => {
+  const g = /** @type {any} */ (globalThis);
+  await withTasks({ yuvomi: { showToast() {} }, tasks: [taskRow({ id: 7 })], write: () => { throw Object.assign(new Error('weg'), { status: 500 }); } }, async (page) => {
+    one(page.container, '.task-card [data-action="toggle-status"]').click();
+    await page.quiet();
+    assert.ok(page.toasts.length > 0, 'der Fehlschlag kommt im Sammler an, obwohl der Aufrufer showToast mitgab');
+  });
+  const vorher = g.__apiStub;
+  await assert.rejects(withTasks({ tasks: [taskRow({ id: 7 })], computed: () => { throw new Error('Aufbau scheitert'); } }, async () => {}));
+  assert.equal(g.__apiStub, vorher, 'nach dem gescheiterten Aufbau steht der Stub nicht mehr');
+});
+
+test('R18: die Quittung startet der Tipp - am Haken und an der Teilaufgabe, aufs Abhaken gross, aufs Zuruecknehmen klein', async () => {
+  // Das Stylesheet traegt keine Animation an der Zustandsklasse mehr (test:display-task-entry-points,
+  // test:motion); der bedienbare Knopf behaelt seine Quittung, weil der Handler sie startet.
+  for (const [status, gross] of /** @type {const} */ ([['open', true], ['done', false]])) {
+    await withTasks({ tasks: [taskRow({ id: 7, status, subtasks: [{ id: 71, title: 'Teller', status }], subtask_total: 1, subtask_done: status === 'done' ? 1 : 0 })] }, async (page) => {
+      for (const sel of ['.task-card [data-action="toggle-status"]', '[data-action="toggle-subtask"]']) {
+        const knopf = one(page.container, sel);
+        /** @type {Array<{ checked?: boolean }>} */
+        const quittungen = [];
+        const g = /** @type {any} */ (globalThis);
+        g.__acknowledgeCheckStub = (/** @type {any} */ el, /** @type {any} */ opts) => { if (el === knopf) quittungen.push(opts ?? {}); };
+        try {
+          knopf.click();
+          await page.quiet();
+        } finally {
+          delete g.__acknowledgeCheckStub;
+        }
+        assert.equal(quittungen.length, 1, `${sel} (${status}): genau eine Quittung je Tipp, am getippten Knopf`);
+        assert.equal(quittungen[0].checked, gross, `${sel} (${status}): checked folgt der Richtung (utils/ux.js waehlt danach gross oder klein)`);
       }
     });
   }

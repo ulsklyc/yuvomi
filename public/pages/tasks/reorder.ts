@@ -12,7 +12,7 @@ import { showToast } from '/utils/toast-show.js';
 import { taskState, state } from './state.ts';
 import { reloadIfTaskGone, canReorderTasks } from './common.ts';
 import { loadTasks } from './data.ts';
-import { taskResetButtonHtml } from './views/card.ts';
+import { taskResetButton } from './views/card.ts';
 import { draw } from '/utils/lit-draw.ts';
 import type { SortableOptions } from './types.ts';
 
@@ -88,7 +88,7 @@ async function sendTaskOrder(groupEl: HTMLElement, container: HTMLElement): Prom
     const title = groupEl.querySelector('.list-group__title');
     if (title && !title.querySelector('[data-group-reset]')) {
       const label = groupEl.querySelector('.list-group__toggle span')?.textContent?.trim() ?? '';
-      draw(title, taskResetButtonHtml(groupEl.dataset.groupId!, label), 'beforeend');
+      draw(title, taskResetButton(groupEl.dataset.groupId!, label), 'beforeend');
     }
     return true;
   } catch (err) {

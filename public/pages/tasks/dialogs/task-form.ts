@@ -19,7 +19,7 @@ import { PRIORITIES, STATUSES, FALLBACK_CATEGORY } from '/utils/task-fields.js';
 import { state } from '../state.ts';
 import type { Task, TaskUser } from '../types.ts';
 import { catLabel } from '../common.ts';
-import { syncTargetFieldHtml } from './sync-target.ts';
+import { syncTargetField } from './sync-target.ts';
 import { renderReminderSection } from './reminder.ts';
 import { renderRotationSection } from './rotation.ts';
 
@@ -150,12 +150,12 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
     // sonst verspricht er einen Termin, den es hier nicht gibt.
     expandsFromStart: false,
   });
-  const reminderHtml = renderReminderSection(task, reminder);
+  const reminderSection = renderReminderSection(task, reminder);
   // Rotation und Wiederholung sind ein Paar: derselbe Platz, dasselbe Ein- und
   // Ausklappen (renderRotationSection erklaert die Regel).
-  const rotationHtml = renderRotationSection(users, task);
+  const rotationSection = renderRotationSection(users, task);
   const recurrenceTucked = !task?.recurrence_rule;
-  const reminderTucked = !reminder && reminderHtml !== nothing;
+  const reminderTucked = !reminder && reminderSection !== nothing;
   const advancedHint = taskAdvancedTopics({
     countdown: !task?.countdown,
     privacy: !hidesPrivacyControls('tasks'),
@@ -163,7 +163,7 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
     // Nur wenn der Abschnitt wirklich existiert (R16): der Hinweis nennt, was
     // dahinter IST - im Ein-Personen-Haushalt baut renderRotationSection kein
     // Feld, also darf die Zeile auch keines versprechen.
-    rotation: recurrenceTucked && rotationHtml !== nothing,
+    rotation: recurrenceTucked && rotationSection !== nothing,
     reminder: reminderTucked,
   });
 
@@ -174,7 +174,7 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
   // Gesetztes versteckt. #647 stellte ihn in den Hauptteil, damit man ihn
   // findet - das leistet jetzt die Zeile des Aufklappers, die ihn nennt.
   const countdownTucked = !task?.countdown;
-  const countdownHtml = html`
+  const countdownField = html`
       <!-- #647: die Haelfte, die @jamespurnama1 beschrieben hat. Fuehrerschein
            und Luftfilter sind keine Termine, und ihre Ruecksetzung haengt an
            einer DAUER, nicht an einem Datum - das ist genau eine wiederkehrende
@@ -195,9 +195,9 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
         <p class="task-field-hint field-hint--warn" id="task-countdown-warning" role="status" hidden><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('tasks.countdownNeedsDue')}</span></p>
       </div>`;
 
-  const advancedFieldsHtml = advancedFieldsSectionHtml({
+  const advancedFields = advancedFieldsSection({
     task, pointsValue, prefillPoints, statusValue, visibility, locked,
-    countdownTucked, countdownHtml, recurrenceTucked, recurrenceHtml, rotationHtml, reminderTucked, reminderHtml,
+    countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, rotationSection, reminderTucked, reminderSection,
   });
 
   return html`
@@ -248,7 +248,7 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
         ${foreign(renderUserMultiSelect(assigneePeople, selectedIds, 'task_assigned', 'tasks.assignedLabel'))}
       </div>
 
-      ${countdownTucked ? nothing : countdownHtml}
+      ${countdownTucked ? nothing : countdownField}
 
       ${/* PRIORITAET UND KATEGORIE IM HAUPTTEIL, als kompakte Zeile (A3 P1-2).
           * Die Liste ist standardmaessig nach Kategorie gruppiert; wer sie
@@ -284,11 +284,11 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
         <small class="form-hint">${t('tasks.descriptionMarkdownHint')}</small>
       </div>
 
-      ${advancedSectionMarkup(advancedFieldsHtml, { label: advancedLabel, hint: advancedHint })}
+      ${advancedSectionMarkup(advancedFields, { label: advancedLabel, hint: advancedHint })}
 
-      ${recurrenceTucked ? nothing : html`${foreign(recurrenceHtml)}${rotationHtml}`}
+      ${recurrenceTucked ? nothing : html`${foreign(recurrenceHtml)}${rotationSection}`}
 
-      ${reminderTucked ? nothing : reminderHtml}
+      ${reminderTucked ? nothing : reminderSection}
 
       <div id="task-form-error" class="form-error" role="alert" hidden></div>
 
@@ -307,13 +307,13 @@ export function renderModalContent({ task = null, users = [], reminder = null }:
 }
 
 /** Die Felder hinter dem Aufklapper "Mehr Details" (advancedSection in renderModalContent). */
-function advancedFieldsSectionHtml({
+function advancedFieldsSection({
   task, pointsValue, prefillPoints, statusValue, visibility, locked,
-  countdownTucked, countdownHtml, recurrenceTucked, recurrenceHtml, rotationHtml, reminderTucked, reminderHtml,
+  countdownTucked, countdownField, recurrenceTucked, recurrenceHtml, rotationSection, reminderTucked, reminderSection,
 }: {
   task: Task | null; pointsValue: number | string; prefillPoints: number; statusValue: string; visibility: string; locked: boolean;
-  countdownTucked: boolean; countdownHtml: unknown; recurrenceTucked: boolean; recurrenceHtml: string; rotationHtml: unknown;
-  reminderTucked: boolean; reminderHtml: unknown;
+  countdownTucked: boolean; countdownField: unknown; recurrenceTucked: boolean; recurrenceHtml: string; rotationSection: unknown;
+  reminderTucked: boolean; reminderSection: unknown;
 }) {
   return html`
       <div class="modal-grid modal-grid--2">
@@ -360,7 +360,7 @@ function advancedFieldsSectionHtml({
           )}
         </select>
       </div>
-${syncTargetFieldHtml(task)}
+${syncTargetField(task)}
       <!-- EINE QUELLE, NICHT ZWEI: die Bedingung war "users.length > 1" und
            beantwortete dieselbe Frage wie der Solo-Schalter, nur aus einer
            anderen Zahl - der geladenen Nutzerliste dieses Moduls statt der
@@ -404,7 +404,7 @@ ${syncTargetFieldHtml(task)}
         attachments: (task?.documents ?? []).map((doc: any) => ({ document_id: doc.id, name: doc.name, mime_type: doc.mime_type })),
         label: t('tasks.documentsLabel'),
       }))}
-${countdownTucked ? html`<div class="task-form__tucked">${countdownHtml}</div>` : nothing}
-${recurrenceTucked ? html`<div class="task-form__tucked">${foreign(recurrenceHtml)}${rotationHtml}</div>` : nothing}
-${reminderTucked ? html`<div class="task-form__tucked">${reminderHtml}</div>` : nothing}`;
+${countdownTucked ? html`<div class="task-form__tucked">${countdownField}</div>` : nothing}
+${recurrenceTucked ? html`<div class="task-form__tucked">${foreign(recurrenceHtml)}${rotationSection}</div>` : nothing}
+${reminderTucked ? html`<div class="task-form__tucked">${reminderSection}</div>` : nothing}`;
 }

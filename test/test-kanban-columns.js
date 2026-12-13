@@ -20,7 +20,7 @@
  * Spalten NICHT gegen eine Zahl im Stylesheet, sondern gegen `KANBAN_COLS()` -
  * sonst haelt sie nur die Schreibweise fest und geht beim naechsten Zuwachs
  * genauso still daneben wie beim letzten. Das Markup wird am Ergebnis von
- * `kanbanBoardHtml()` gemessen, nicht am Quelltext.
+ * `kanbanBoard()` gemessen, nicht am Quelltext.
  *
  * Ausfuehren: npm run test:kanban-columns
  */
@@ -29,8 +29,7 @@ import assert from 'node:assert/strict';
 import { parseHtml, select } from './fake-dom.js';
 import { markupOf } from './lit-markup.js';
 import { readFile } from 'node:fs/promises';
-import { eachRule } from './css-rules.js';
-import { tasksSource } from './page-files.js';
+import { sheet, elementOf, hasState, token, at, DESKTOP, PHONE } from './css-cascade.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -46,7 +45,8 @@ globalThis.document = globalThis.document ?? {
 };
 
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const tasksCss = await readFile(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
+/** Was am gezeichneten Element gilt (je Aufruf frisch gezeichnet: die Kaskade merkt sich Werte je Element). */
+const gilt = (/** @type {any} */ el, /** @type {string} */ prop, opts = {}) => sheet('tasks.css').value(el, prop, { env: DESKTOP, state: hasState(), ...opts });
 
 const AUFGABE = (id, status) => ({
   id, title: `Aufgabe ${id}`, status, visibility: 'all', subtasks: [],
@@ -57,7 +57,7 @@ function brett() {
   const cols = tasks.KANBAN_COLS();
   const grouped = {};
   cols.forEach((col, i) => { grouped[col.status] = [AUFGABE(i + 1, col.status)]; });
-  return markupOf(tasks.kanbanBoardHtml(cols, grouped));
+  return markupOf(tasks.kanbanBoard(cols, grouped));
 }
 
 /** Eine Spalte zuklappen und danach sauber zuruecklassen. */
@@ -66,32 +66,15 @@ function mitZugeklappt(status, fn) {
   try { return fn(); } finally { tasks.toggleKanbanCol(status); }
 }
 
-/**
- * Die Spaltenzahl der breitesten Rasterstufe von `.kanban-board`.
- *
- * Ueber `eachRule()` statt per eigenem Regex - ein selbstgebautes Muster liest
- * den Kommentar ueber der Regel mit und findet dort jede Zahl, die jemand
- * erwaehnt hat.
- */
-function breitesteRasterstufe() {
-  let beste = null;
-  for (const rule of eachRule(tasksCss)) {
-    if (!rule.selector.split(',').some((sel) => sel.trim() === '.kanban-board')) continue;
-    const spalten = /grid-template-columns:\s*repeat\(\s*(\d+)/.exec(rule.body);
-    if (!spalten) continue;
-    const mq = rule.at.map((a) => /min-width:\s*(\d+)px/.exec(a)).find(Boolean);
-    const ab = mq ? Number(mq[1]) : 0;
-    if (!beste || ab > beste.ab) beste = { ab, spalten: Number(spalten[1]) };
-  }
-  return beste;
-}
-
 test('das Raster legt so viele Spalten, wie das Brett fuehrt', () => {
-  const stufe = breitesteRasterstufe();
-  assert.ok(stufe, '.kanban-board hat keine repeat()-Rasterregel');
-  assert.equal(stufe.spalten, tasks.KANBAN_COLS().length,
-    `die breiteste Stufe (ab ${stufe.ab}px) legt ${stufe.spalten} Spalten, `
-    + `KANBAN_COLS() fuehrt ${tasks.KANBAN_COLS().length} - die ueberzaehligen fallen in eine zweite Rasterzeile`);
+  // Gemessen am gezeichneten Brett (jede Spalte gefuellt) in breiten Fenstern:
+  // dort stehen alle Spalten nebeneinander, keine faellt in eine zweite Rasterzeile.
+  for (const breite of [1024, 1280, 1920]) {
+    const raster = gilt(elementOf(brett(), '.kanban-board'), 'grid-template-columns', { env: at(DESKTOP, { width: breite }) }) ?? '';
+    const spalten = Number(/^repeat\(\s*(\d+)/.exec(raster)?.[1]);
+    assert.equal(spalten, tasks.KANBAN_COLS().length,
+      `bei ${breite}px legt das Raster "${raster}", KANBAN_COLS() fuehrt ${tasks.KANBAN_COLS().length} - die ueberzaehligen fallen in eine zweite Rasterzeile`);
+  }
 });
 
 test('jede Spalte traegt einen Knopf zum Zuklappen, keine anklickbare Ueberschrift', () => {
@@ -140,10 +123,8 @@ test('der Koerper ist ausblendbar, obwohl display: flex die UA-Regel sticht', as
   // Klassenregel sticht das `[hidden] { display: none }` des Browsers. Ohne
   // diese Regel traegt eine zugeklappte Spalte ihr Attribut und steht trotzdem
   // sichtbar da - fuer Screenreader zugleich als versteckt ausgewiesen.
-  const regeln = [...eachRule(tasksCss)];
-  const koerper = regeln.find((r) => r.selector === '.kanban-col__body');
-  assert.ok(koerper, '.kanban-col__body fehlt');
-  assert.match(koerper.body, /display:\s*flex/, 'der Koerper ist ein Flex-Container');
+  const koerper = elementOf(brett(), '.kanban-col__body');
+  assert.equal(gilt(koerper, 'display'), 'flex', 'der Koerper ist ein Flex-Container');
 
   // Seit R21 S9a die EINE globale Regel in reset.css statt einer je Klasse.
   const { globalHiddenRule } = await import('./css-rules.js');
@@ -222,13 +203,17 @@ test('alle Spaltenkoepfe gleich hoch: die Archiv-Aktion ist eine kompakte Zeilen
   assert.match(knopf, /class="row-action kanban-col__action"/, `Kanon row-action statt btn: ${knopf}`);
   assert.match(knopf, /aria-label="[^"]+"/, 'die Aktion hat einen Namen');
 
-  const regeln = [...eachRule(tasksCss)];
-  const kopf = regeln.find((r) => r.selector.trim() === '.kanban-col__header' && !r.at.length);
-  assert.match(kopf?.body ?? '', /min-height:\s*calc\(var\(--target-sm\)/, `jeder Kopf haelt die Aktionshoehe: ${kopf?.body}`);
-  const aktion = regeln.find((r) => r.selector.trim() === '.row-action.kanban-col__action' && !r.at.length);
-  assert.match(aktion?.body ?? '', /(?:^|[\s;])height:\s*var\(--target-sm\)/, `die Aktion ist sichtbar kompakt: ${aktion?.body}`);
-  const treffer = regeln.find((r) => r.selector.trim() === '.row-action.kanban-col__action::before');
-  assert.match(treffer?.body ?? '', /--target-base/, 'die Treffflaeche waechst auf die Zielgroesse');
+  const sm = token('--target-sm');
+  const base = token('--target-base');
+  // Jeder Kopf haelt die Aktionshoehe - auch die Koepfe ohne Aktion.
+  for (const sel of ['[data-status="open"] .kanban-col__header', '[data-status="done"] .kanban-col__header']) {
+    const hoehe = gilt(elementOf(brett(), sel), 'min-height') ?? '';
+    assert.ok(hoehe.startsWith(`calc(${sm} `), `${sel}: jeder Kopf haelt die Aktionshoehe: ${hoehe}`);
+  }
+  const aktion = elementOf(brett(), '[data-kanban-archive-done]');
+  assert.equal(gilt(aktion, 'height'), sm, 'die Aktion ist sichtbar kompakt');
+  assert.equal(gilt(aktion, 'inset', { pseudo: 'before' }), `calc((${sm} - ${base}) / 2)`, 'die Treffflaeche waechst auf die Zielgroesse');
+  assert.equal(gilt(aktion, 'position'), 'relative', 'die Aktion ist Bezugsrahmen ihrer Trefferflaeche');
 });
 
 // #1607: eine gesperrte Aufgabe (`task.locked`, "nur die Zugewiesenen duerfen
@@ -313,7 +298,7 @@ test('R22: eine Spalte zeigt hoechstens KANBAN_COL_CAP Karten, darunter "N weite
   for (const col of cols) grouped[col.status] = [];
   for (let i = 1; i <= cap + 12; i++) grouped.open.push(AUFGABE(i, 'open'));
   grouped.done.push(AUFGABE(900, 'done'));
-  const html = markupOf(tasks.kanbanBoardHtml(cols, grouped));
+  const html = markupOf(tasks.kanbanBoard(cols, grouped));
   const offen = html.match(/data-status="open"[\s\S]*?(?=<div class="kanban-col[ "])/)[0];
   assert.equal((offen.match(/class="kanban-card /g) ?? []).length, cap, 'mehr Karten als der Deckel');
   assert.match(offen, /<span class="kanban-col__count">62<\/span>/, 'der Spaltenkopf zaehlt alle Karten');
@@ -322,7 +307,7 @@ test('R22: eine Spalte zeigt hoechstens KANBAN_COL_CAP Karten, darunter "N weite
   assert.match(offen, /<button type="button" class="kanban-col__more" data-kanban-more="open">/, 'ohne Knopf bleibt der Rest unerreichbar');
   assert.doesNotMatch(html.replace(offen, ''), /kanban-col__more/, 'eine Spalte unter dem Deckel traegt keinen Knopf');
   tasks.showWholeKanbanCol('open');
-  const ganz = markupOf(tasks.kanbanBoardHtml(cols, grouped));
+  const ganz = markupOf(tasks.kanbanBoard(cols, grouped));
   assert.equal((ganz.match(/class="kanban-card /g) ?? []).length, cap + 13, 'nach dem Tipp steht die ganze Spalte');
   assert.doesNotMatch(ganz, /kanban-col__more/);
 });
@@ -331,10 +316,11 @@ test('R22: eine Spalte zeigt hoechstens KANBAN_COL_CAP Karten, darunter "N weite
 // trug das Abspielzeichen eines Medienspielers. Der Knopf sagt einen STATUS
 // an wie seine Geschwister (Haken = erledigt, Pfeil zurueck = wieder offen).
 test('R23: der Weiterschalt-Knopf der Karte traegt kein Abspielzeichen', async () => {
-  const src = tasksSource();
-  const line = src.split('\n').find((l) => /next === 'in_progress' \? '/.test(l)) ?? '';
-  assert.match(line, /next === 'in_progress' \? 'circle-dot-dashed'/, line);
-  assert.doesNotMatch(src, /'circle-play'/);
+  const zeichen = (/** @type {any} */ task) => elementOf(markupOf(tasks.renderKanbanCard(task)), 'button.kanban-card__status-btn [data-lucide]').getAttribute('data-lucide');
+  assert.equal(zeichen(AUFGABE(1, 'open')), 'circle-dot-dashed', 'offen -> in Bearbeitung: der Status, kein Abspielen');
+  for (const task of [AUFGABE(1, 'open'), AUFGABE(1, 'in_progress'), AUFGABE(1, 'done'), { ...AUFGABE(1, 'done'), archived_at: '2026-10-01T10:00:00Z' }]) {
+    assert.notEqual(zeichen(task), 'circle-play', `${task.status}${task.archived_at ? ' (abgelegt)' : ''}`);
+  }
 });
 
 // R24 (Critique G2-Aufgaben-P3-1): die LEERE Ablage nahm ein Viertel des
@@ -342,20 +328,20 @@ test('R23: der Weiterschalt-Knopf der Karte traegt kein Abspielzeichen', async (
 // sie am Desktop nur so breit wie ihr Kopf - und bleibt Ablageziel.
 test('R24: die leere Ablage ist nur ihr Kopf breit, die gefuellte eine volle Spalte', () => {
   const cols = tasks.KANBAN_COLS();
-  const grouped = {};
+  const grouped = /** @type {Record<string, any[]>} */ ({});
   for (const col of cols) grouped[col.status] = [];
   grouped.open.push(AUFGABE(1, 'open'));
-  const leer = markupOf(tasks.kanbanBoardHtml(cols, grouped));
+  const leer = markupOf(tasks.kanbanBoard(cols, grouped));
   assert.match(leer, /class="kanban-col kanban-col--vacant" data-status="archived"/, 'die leere Ablage traegt ihre Marke');
   assert.match(leer, /data-drop-zone="archived"/, 'und bleibt Ablageziel');
   assert.equal((leer.match(/kanban-col--vacant/g) ?? []).length, 1, 'nur die Ablage, keine leere Arbeitsspalte');
   grouped.archived.push({ ...AUFGABE(2, 'done'), archived_at: '2026-10-01T10:00:00Z' });
-  assert.doesNotMatch(markupOf(tasks.kanbanBoardHtml(cols, grouped)), /kanban-col--vacant/, 'mit Karte ist sie eine volle Spalte');
-  const regel = [...eachRule(tasksCss)].find((r) => r.selector.trim() === '.kanban-board:has(> .kanban-col--vacant)');
-  assert.ok(regel, 'Rasterregel fuer die leere Ablage fehlt');
-  assert.ok(regel.at.some((a) => /min-width:\s*1024px/.test(a)), 'nur dort, wo alle Spalten nebeneinander stehen');
-  assert.match(regel.body, new RegExp(`repeat\\(${cols.length - 1}, minmax\\(0, 1fr\\)\\) max-content`),
+  assert.doesNotMatch(markupOf(tasks.kanbanBoard(cols, grouped)), /kanban-col--vacant/, 'mit Karte ist sie eine volle Spalte');
+  const raster = (/** @type {number} */ breite) => gilt(elementOf(leer, '.kanban-board'), 'grid-template-columns', { env: at(DESKTOP, { width: breite }) });
+  assert.equal(raster(1280), `repeat(${cols.length - 1}, minmax(0, 1fr)) max-content`,
     'die arbeitenden Spalten teilen sich den Rest, die Ablage nimmt ihre Inhaltsbreite');
+  assert.equal(raster(1024), raster(1280), 'ab der Stufe, an der alle Spalten nebeneinander stehen');
+  assert.equal(raster(900), 'repeat(2, minmax(0, 1fr))', 'darunter gilt das Raster des Bretts');
 });
 
 // R24 (Critique G2-Aufgaben-P3-4): der Weiterschalt-Knopf war ein 24px-Kreis
@@ -369,7 +355,8 @@ test('R24: der Weiterschalt-Knopf traegt sein Verb sichtbar, der Name nennt weit
   assert.match(markupOf(tasks.renderKanbanCard(AUFGABE(1, 'open'))), /aria-label="[^"]*kanbanMoveToInProgressNamed/,
     'der Name nennt weiter Handlung UND Aufgabe (#1607)');
   // Mobil ist die Karte eine Zeile: dort bleibt der Kreis, das Verb geht.
-  const mobil = [...eachRule(tasksCss)].find((r) => r.selector.trim() === '.kanban-card__status-verb'
-    && r.at.some((a) => /max-width:\s*639px/.test(a)));
-  assert.ok(mobil && /display:\s*none/.test(mobil.body), 'unter 640px kostete das Verb dem Titel 90px');
+  const verbEl = () => elementOf(markupOf(tasks.renderKanbanCard(AUFGABE(1, 'open'))), '.kanban-card__status-verb');
+  assert.equal(gilt(verbEl(), 'display', { env: PHONE }), 'none', 'unter 640px kostete das Verb dem Titel 90px');
+  assert.equal(gilt(verbEl(), 'display', { env: at(PHONE, { width: 639 }) }), 'none');
+  assert.notEqual(gilt(verbEl(), 'display', { env: at(DESKTOP, { width: 640 }) }), 'none', 'ab 640px steht es da');
 });
