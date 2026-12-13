@@ -12,7 +12,7 @@ const EMPTY = { data: [] };
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/waste.js',
+  module: '/pages/waste/index.js',
   // The router loads /styles/<module>.css for /waste; the sheet imports nothing.
   style: '/styles/waste.css',
   states: {

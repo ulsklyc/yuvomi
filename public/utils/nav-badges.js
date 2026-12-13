@@ -53,7 +53,7 @@ const MAX_VISIBLE = 99;
 /**
  * Ab wie vielen Tagen Naehe ein Geburtstag ans Nav-Ziel gehoert.
  *
- * Hier und nicht in birthdays.js, obwohl sie dort gebraucht wird: den
+ * Hier und nicht in pages/birthdays/, obwohl sie dort gebraucht wird: den
  * Startwert setzt der Router aus der `/dashboard`-Antwort, und er darf dafuer
  * nicht das ganze Geburtstagsmodul laden. Zwei Literale liefen genau bei der
  * einen Aenderung auseinander, bei der es auffaellt.

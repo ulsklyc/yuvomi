@@ -1343,6 +1343,7 @@ main#component-root
       align-items: start
       row-gap: 16px
       column-gap: 16px
+      grid-template-columns: minmax(200px, 280px) minmax(0px, 1fr)
       aside.documents-folder-browser
         display: flex
         position: sticky
@@ -1472,6 +1473,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(66, 88, 126)
               cursor: pointer
               ::after content: ""
@@ -1587,6 +1589,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(99, 97, 91)
               cursor: pointer
               ::after content: ""
@@ -1724,6 +1727,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(99, 97, 91)
               cursor: pointer
               ::after content: ""
@@ -1931,6 +1935,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(66, 88, 126)
               cursor: pointer
               ::after content: ""
@@ -2038,6 +2043,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: auto minmax(0px, 1fr) auto
               color: rgb(99, 97, 91)
               cursor: pointer
               ::after content: ""

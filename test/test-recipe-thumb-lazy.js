@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageSource, mealsSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 
 // Ein Element, das jede Zuweisung an `src`, `loading` und `decoding` der Reihe
 // nach mitschreibt - genau die Reihenfolge, auf die es ankommt.
@@ -93,7 +93,7 @@ test('#2048 die Providerbild-Adresse traegt die Version, URL-kodiert', () => {
 });
 
 test('#2048 die echten Aufrufer reichen die Version durch', () => {
-  const read = (p) => (p === 'pages/dashboard/' ? pageSource('dashboard') : p === 'pages/meals/' ? mealsSource() : readFileSync(new URL(`../public/${p}`, import.meta.url), 'utf8'));
+  const read = (p) => (p === 'pages/dashboard/' ? pageSource('dashboard') : p === 'pages/meals/' ? pageSource('meals') : readFileSync(new URL(`../public/${p}`, import.meta.url), 'utf8'));
   const cases = [
     ['pages/recipes.js', /recipeThumbEl\(\{[^}]*imageVersion:\s*recipe\.provider_updated_at/],
     ['pages/meals/', /recipeThumbHtml\(\{[^}]*imageVersion:\s*meal\.recipe_image_version/],

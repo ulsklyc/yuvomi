@@ -60,8 +60,6 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  * @returns {string}
  */
 export function pageSource(module, dir = PAGES_DIR) {
-  // TRANSITIONAL (split expenses PR 3 removes it): the page as the text readers knew it.
-  if (module === 'split-expenses' && dir === PAGES_DIR) return splitExpensesSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -167,41 +165,7 @@ export function healthSource() {
 }
 
 /**
- * The parts of the split expenses page in the order their code first stood in
- * split-expenses.js before the cut (views/groups.ts ahead of index.ts: the group list head
- * stood before render()) (phase 4 C, split expenses PR 2). A part missing here
- * throws in splitExpensesSource().
- */
-export const SPLIT_EXPENSES_PART_ORDER = [
-  'state.ts', 'views/groups.ts', 'index.ts', 'common.ts', 'data.ts', 'shell.ts', 'views/summary.ts', 'views/main.ts',
-  'views/category-filter.ts', 'views/totals.ts', 'views/expenses.ts', 'recurring-model.ts', 'views/recurring.ts',
-  'dialogs/recurring-missed.ts', 'views/activity.ts', 'group-actions.ts', 'dialogs/split-form.ts', 'split-values.ts',
-  'dialogs/group-defaults.ts', 'dialogs/member.ts', 'dialogs/group.ts', 'dialogs/expense.ts', 'dialogs/recurring.ts',
-  'dialogs/settlement.ts', 'test-hooks.ts', 'types.ts',
-];
-
-/**
- * TRANSITIONAL: the split expenses page as the suites that read split-expenses.js as text
- * knew it, before it was cut into public/pages/split-expenses/ (phase 4 C, split expenses
- * PR 2). The parts in SPLIT_EXPENSES_PART_ORDER, typed code as Node runs it with the room
- * of the types closed up (typesClosedUp, as healthSource), the module lets read through
- * `splitState.` and the redraw through `splitHooks.` written bare again, and the `export `
- * the cut put before a shared name dropped. Goes with the split expenses text readers
- * (split expenses PR 3).
- * @returns {string}
- */
-export function splitExpensesSource() {
-  const dir = join(PAGES_DIR, 'split-expenses');
-  const missing = pageSourceFiles(dir).filter((file) => !SPLIT_EXPENSES_PART_ORDER.includes(file));
-  if (missing.length) throw new Error(`splitExpensesSource: parts without a place in SPLIT_EXPENSES_PART_ORDER: ${missing.join(', ')}`);
-  return SPLIT_EXPENSES_PART_ORDER.map((file) => typesClosedUp(readFileSync(join(dir, file), 'utf8')))
-    .join('\n')
-    .replace(/\bsplit(State|Hooks)\.(?=[A-Za-z_$])/g, '')
-    .replace(/^export (?!(async )?function (render|prefillSplitExpense|canAddSplitExpense|openNewSplitExpense|debtSentence)\b|const __test\b)/gm, '');
-}
-
-/**
- * TRANSITIONAL (goes with healthSource and splitExpensesSource): the code as Node runs it, with the room the types
+ * TRANSITIONAL (goes with healthSource): the code as Node runs it, with the room the types
  * took closed up. Node strips a type to blanks of the same length; here each blanked stretch
  * goes with the blanks around it on its line, one blank stays where two words or a `=`, `{`, `}`
  * meet, and a cast left alone in its parentheses (`(el as T).focus()`) drops them. Strings and
@@ -273,59 +237,4 @@ const HEALTH_PART_ORDER = [
   'views/overview.ts', 'views/overview-tiles.ts', 'views/cycle-model.ts', 'views/fasting-mount.ts', 'views/cycle.ts',
   'views/cycle-bubble.ts', 'views/cycle-calendar.ts', 'views/cycle-trends.ts', 'views/cycle-history.ts',
   'dialogs/period.ts', 'dialogs/cycle-import.ts', 'dialogs/day-log.ts', 'dialogs/cycle-settings.ts', 'test-hooks.ts',
-];
-
-/**
- * TRANSITIONAL: the meals page as the suites that read it as text knew it, before it was cut
- * into public/pages/meals/ (phase 4 C, meals PR 2). The parts in the order their code stood in
- * meals.js: an entry `file#name` is the stretch of `file` from its top-level declaration `name`
- * up to the next stretch of that file, so a reader that slices between two functions that stood
- * next to each other still finds them in that order. The module lets read through `mealsState.`
- * and the calls up to a higher layer through `mealsHooks.` are written bare again, and the
- * `export ` the cut put before a shared name is dropped; types go as in healthSource(). Goes
- * with the meals text readers (meals PR 3).
- * @returns {string}
- */
-export function mealsSource() {
-  const dir = join(PAGES_DIR, 'meals');
-  const named = MEALS_PART_ORDER.map((entry) => entry.split('#')[0]);
-  const missing = pageSourceFiles(dir).filter((file) => !named.includes(file));
-  if (missing.length) throw new Error(`mealsSource: parts without a place in MEALS_PART_ORDER: ${missing.join(', ')}`);
-  /** @type {Map<string, string[]>} the stretches of each file, in file order */
-  const stretches = new Map();
-  for (const file of new Set(named)) {
-    const text = typesClosedUp(readFileSync(join(dir, file), 'utf8'));
-    const cuts = MEALS_PART_ORDER.filter((entry) => entry.startsWith(`${file}#`)).map((entry) => {
-      const name = entry.slice(file.length + 1);
-      const at = text.search(new RegExp(`^(?:export )?(?:async )?(?:function|const|let|class) ${name}\\b`, 'm'));
-      if (at < 0) throw new Error(`mealsSource: ${entry} not found`);
-      return at;
-    });
-    const bounds = [0, ...cuts, text.length];
-    stretches.set(file, bounds.slice(0, -1).map((start, i) => text.slice(start, bounds[i + 1])));
-  }
-  const taken = new Map();
-  return MEALS_PART_ORDER.map((entry) => {
-    const file = entry.split('#')[0];
-    const n = taken.get(file) ?? 0;
-    taken.set(file, n + 1);
-    return /** @type {string[]} */ (stretches.get(file))[n];
-  })
-    .join('\n')
-    .replace(/\b([\w$]+): meals(?:State|Hooks)\.\1\b/g, '$1')
-    .replace(/\bmeals(State|Hooks)\.(?=[A-Za-z_$])/g, '')
-    .replace(/^export (?!async function render\b|const __test\b|\{ __test \})/gm, '');
-}
-
-/** The parts of the meals page in the order their code stood in meals.js; see mealsSource(). */
-const MEALS_PART_ORDER = [
-  'common.ts', 'state.ts', 'types.ts', 'access.ts', 'common.ts#getWeekStartOf', 'plan-model.ts', 'views/recipe-rail.ts',
-  'plan-model.ts#mealTitleSuggestions', 'dialogs/meal-title-combobox.ts', 'views/week-nav.ts', 'common.ts#isToday',
-  'plan-model.ts#buildRandomMealAssignments', 'data.ts', 'cook.ts', 'data.ts#loadPreferences', 'views/week-nav.ts#weekNavHtml',
-  'views/frame.ts', 'views/week-nav.ts#startWeek', 'index.ts', 'views/recipe-rail.ts#RAIL_STORAGE_KEY',
-  'views/week-nav.ts#updateWeekLabel', 'views/week-grid.ts', 'views/recipe-rail.ts#renderRecipeSidebar', 'views/meal-slot.ts',
-  'views/frame.ts#setWeekBusy', 'views/week-grid.ts#wireGrid', 'views/recipe-rail.ts#wireRecipeSidebar',
-  'views/week-grid.ts#clearRecipeDropTargets', 'meal-actions.ts', 'dialogs/randomize.ts', 'drag.ts',
-  'meal-actions.ts#_mealMoves', 'dialogs/read-rows.ts', 'dialogs/meal-read.ts', 'access.ts#mealCanTransfer', 'dialogs/meal.ts', 'dialogs/meal-cook.ts',
-  'dialogs/meal-form.ts', 'dialogs/meal-save.ts', 'meal-actions.ts#mealDeleteScopeQuestion', 'test-hooks.ts',
 ];

@@ -13,7 +13,7 @@ const VIEW_STREAM = '.subscription-card[data-id="1"] [data-action="view"]';
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/subscriptions.js',
+  module: '/pages/subscriptions/index.js',
   // The app draws the page only inside the budget (budget.js, tab "subscriptions"), so its
   // sheet arrives through budget.css's @import, with the budget's own rules after it.
   style: '/styles/budget.css',

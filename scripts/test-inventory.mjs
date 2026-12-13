@@ -15,7 +15,9 @@
  *   --phases         spelling blocks and suites per phase that removes them
  *   --target <file>  inventory entries that read this file (or a directory above it)
  *   --trace <dir>    compares the inventory with what the suites read at run time
- *                    (scripts/trace-test-reads.mjs wrote the directory); exit 1 on a gap
+ *                    (scripts/trace-test-reads.mjs wrote the directory); exit 1 on a gap,
+ *                    also on a target of a traced suite that nothing reads any more;
+ *                    with --update it drops those targets instead (#3224)
  *   --update         lowers the ceiling to the current sums and drops the lines of
  *                    suites that are gone or read nothing any more; it never raises
  *                    a value
@@ -901,10 +903,16 @@ export function readTrace(path) {
  * What test code read while the chain ran (scripts/trace-test-reads.mjs), against the
  * inventory: suites that read source text and have no entry, and entries whose targets
  * do not cover a read. Locale JSON is no source text here either.
+ * And the other way round (#3224): `stale` lists the targets of a traced suite that
+ * neither the trace nor the detector (`measured`) reads. verify() only asks that every
+ * detected read is named, so a target entered by hand (a walk at run time, a page view
+ * of test/page-files.js) outlived the read it stood for. A suite the run did not
+ * include is not judged.
  * @param {Inventory} inv
  * @param {string} trace lines `<suite>\t<path>`
+ * @param {Measured} [measured]
  */
-export function traceGaps(inv, trace) {
+export function traceGaps(inv, trace, measured = {}) {
   /** @type {Map<string, Set<string>>} */
   const read = new Map();
   for (const line of trace.split('\n')) {
@@ -916,6 +924,8 @@ export function traceGaps(inv, trace) {
   const unlisted = [];
   /** @type {{ suite: string, paths: string[] }[]} */
   const uncovered = [];
+  /** @type {{ suite: string, targets: string[] }[]} */
+  const stale = [];
   for (const [suite, paths] of [...read].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const entry = inv.suites[suite];
     if (!entry) {
@@ -924,8 +934,11 @@ export function traceGaps(inv, trace) {
     }
     const missing = [...paths].filter((p) => !entry.targets.some((t) => t === p || (t.endsWith('/') && p.startsWith(t)))).sort();
     if (missing.length > 0) uncovered.push({ suite, paths: missing });
+    const seen = [...paths, ...(measured[suite]?.targets ?? [])];
+    const unread = entry.targets.filter((t) => !seen.some((p) => p === t || (t.endsWith('/') && p.startsWith(t)))).sort();
+    if (unread.length > 0) stale.push({ suite, targets: unread });
   }
-  return { traced: read.size, unlisted, uncovered, silent: Object.keys(inv.suites).filter((f) => !read.has(f)).sort() };
+  return { traced: read.size, unlisted, uncovered, silent: Object.keys(inv.suites).filter((f) => !read.has(f)).sort(), stale };
 }
 
 /**
@@ -1041,13 +1054,29 @@ function main() {
   }
   const inv = readInventory(root);
   if (args.includes('--trace')) {
-    const gaps = traceGaps(inv, readTrace(String(value('--trace'))));
+    const gaps = traceGaps(inv, readTrace(String(value('--trace'))), measured);
+    if (args.includes('--update')) {
+      // Drops the targets nothing reads any more (#3224); an entry keeps at least one.
+      let dropped = 0;
+      for (const { suite, targets } of gaps.stale) {
+        const entry = inv.suites[suite];
+        if (!entry) continue;
+        const kept = entry.targets.filter((t) => !targets.includes(t));
+        if (kept.length === 0) continue;
+        dropped += entry.targets.length - kept.length;
+        entry.targets = kept;
+      }
+      writeFileSync(join(root, INVENTORY_FILE), formatInventory(inv));
+      console.log(`Inventory written: ${dropped} stale targets dropped.`);
+      return;
+    }
     const folders = (/** @type {string[]} */ paths) => [...new Set(paths.map((p) => p.replace(/[^/]*$/, '')))].join(' ');
     for (const g of gaps.unlisted) console.log(`no entry      ${g.suite}: ${g.paths.length} paths in ${folders(g.paths)}`);
     for (const g of gaps.uncovered) console.log(`not covered   ${g.suite}: ${g.paths.length <= 3 ? g.paths.join(' ') : `${g.paths.length} paths in ${folders(g.paths)}`}`);
-    console.log(`${gaps.traced} suites read source text in the trace: ${gaps.unlisted.length} without an entry, ${gaps.uncovered.length} with reads their targets do not cover; `
-      + `${gaps.silent.length} entries without a traced read (suites this run did not include).`);
-    if (gaps.unlisted.length + gaps.uncovered.length > 0) process.exitCode = 1;
+    for (const g of gaps.stale) console.log(`stale target  ${g.suite}: ${g.targets.length <= 3 ? g.targets.join(' ') : `${g.targets.length} targets in ${folders(g.targets)}`}`);
+    console.log(`${gaps.traced} suites read source text in the trace: ${gaps.unlisted.length} without an entry, ${gaps.uncovered.length} with reads their targets do not cover, `
+      + `${gaps.stale.length} with targets nothing reads (--update --trace drops them); ${gaps.silent.length} entries without a traced read (suites this run did not include).`);
+    if (gaps.unlisted.length + gaps.uncovered.length + gaps.stale.length > 0) process.exitCode = 1;
     return;
   }
   if (args.includes('--target')) {

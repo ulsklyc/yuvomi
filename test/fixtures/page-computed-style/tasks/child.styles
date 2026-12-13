@@ -1035,6 +1035,8 @@ main#component-root
         flex-direction: column
         flex-grow: 1
         column-gap: 24px
+        grid-template-columns: clamp(480px, 40%, 520px) minmax(0px, 1fr)
+        grid-template-rows: minmax(0px, 1fr)
         div#task-list.page-scrollport.split-view__list
           position: relative
           box-sizing: border-box
@@ -1197,6 +1199,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -1997,6 +2000,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -2467,6 +2471,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -2937,6 +2942,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -3407,6 +3413,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -3877,6 +3884,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -4363,6 +4371,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -4833,6 +4842,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -5303,6 +5313,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -5773,6 +5784,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -6243,6 +6255,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -6713,6 +6726,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -7183,6 +7197,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -7653,6 +7668,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -8593,6 +8609,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -9094,6 +9111,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -9660,6 +9678,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative
@@ -10603,6 +10622,7 @@ main#component-root
                     align-items: flex-start
                     row-gap: 0px
                     column-gap: 12px
+                    grid-template-columns: auto minmax(0px, 1fr) auto
                     button.check-ring.task-status-btn.task-status-btn--open
                       display: flex
                       position: relative

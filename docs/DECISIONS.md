@@ -205,7 +205,7 @@ head untouched - and only then did the jump stop, with the task rows still endin
 ### Where the rule lives
 
 - **The construction:** `app-page--full` on the page root, and `is-reading-measure` toggled
-  on that root per view (`public/pages/calendar/`, `public/pages/tasks.js`).
+  on that root per view (`public/pages/calendar/`, `public/pages/tasks/views/chrome.ts`).
   `.app-page.is-reading-measure` in `public/styles/layout.css` sets the measure, and rows and
   filter rows cap themselves at it; the head reads nothing from it.
 - **The guards** in `test/test-frontend-audit.js`. "EIN Kopf, EINE Breite" recognises the

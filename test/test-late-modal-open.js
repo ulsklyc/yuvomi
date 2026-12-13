@@ -41,16 +41,18 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 
 const { openTransferDialog } = await import('../public/components/budget-transfer-dialog.js');
-const { __test: birthdays } = await import('../public/pages/birthdays.js');
+const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 const { __test: contacts } = await import('../public/pages/contacts.js');
-const { __test: inventory } = await import('../public/pages/inventory.js');
+const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 const { __test: pantry } = await import('../public/pages/pantry.js');
 const { __test: recipes } = await import('../public/pages/recipes.js');
-const { __test: rewards } = await import('../public/pages/rewards.js');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
 const { __test: shopping } = await import('../public/pages/shopping.js');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
-const { __test: waste } = await import('../public/pages/waste.js');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
 const { __test: family } = await import('../public/settings/pages/admin-family.js');
 const { __test: health } = await import('../public/settings/pages/modules-health.js');
 const { __test: documents } = await import('../public/pages/documents/index.ts');

@@ -1,0 +1,813 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/birthdays 200
+# GET /api/v1/birthdays/import/candidates 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--fold-head app-page--list-detail app-page--reading birthdays-page" data-composition="reading" style="--birthdays-head-block: measured; --birthdays-detail-top: measured;">
+    <div class="birthdays-toolbar page-toolbar page-toolbar--fold-search page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Geburtstage
+      </h1>
+      <label class="birthdays-toolbar__search page-search page-toolbar__center" for="birthdays-search">
+        <span class="page-search__label sr-only">
+          Geburtstage durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="birthdays-search" placeholder="Geburtstage durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button aria-label="Aus Kontakten importieren" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--direct page-tools-btn--wide-only" data-action="import-contacts" title="Aus Kontakten importieren" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="book-user">
+          </i>
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--fold-only popover-menu__trigger" popovertarget="birthdays-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="birthdays-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="fold-search" data-fold-search="birthdays-search" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="search">
+            </i>
+            <span>
+              Geburtstage durchsuchen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="import-contacts" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="book-user">
+            </i>
+            <span>
+              Aus Kontakten importieren
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="app-page__body">
+      <section class="birthdays-list-section page-measure page-section page-section--list">
+        <div class="birthdays-split split-view">
+          <div class="birthdays-split__list split-view__list">
+            <div class="birthdays-list row-carrier" id="birthdays-list">
+              <div class="swipe-row" data-swipe-id="901">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item birthday-item--today list-row" data-id="901" data-md-id="901">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback" style="background-color: rgb(37, 99, 235); color: var(--color-text-on-accent);">
+                      G
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="901" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      golden.bd.member
+                      <svg aria-hidden="true" class="birthday-cake" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8">
+                        </path>
+                        <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1">
+                        </path>
+                        <path d="M2 21h20">
+                        </path>
+                        <path d="M7 8v3M12 8v3M17 8v3">
+                        </path>
+                        <path d="M7 4h.01M12 4h.01M17 4h.01">
+                        </path>
+                      </svg>
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--today">
+                        Heute
+                      </span>
+                      <span class="birthday-item__when">
+                        Mi, 11.03. · wird 36
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.bd.member" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-901" title="Weitere Aktionen für golden.bd.member" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-901" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="901" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="901" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="swipe-row" data-swipe-id="902">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item is-selected list-row" data-id="902" data-md-id="902">
+                  <div class="birthday-item__media">
+                    <img alt="golden.bd.rich" class="birthday-avatar" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
+                  </div>
+                  <button aria-current="true" class="list-row__main list-row__main--interactive" data-md-focus data-open="902" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      golden.bd.rich
+                    </strong>
+                    <span class="birthday-item__meta birthday-item__meta--with-name-day list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 9 Tagen
+                      </span>
+                      <span class="birthday-item__when">
+                        Fr, 20.03. · wird 42
+                      </span>
+                      <span class="birthday-item__name-day">
+                        in 4 Tagen · So, 15.03. · feiert Namenstag
+                      </span>
+                      <span class="birthday-item__notes">
+                        golden.bd.rich.notes
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.bd.rich" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-902" title="Weitere Aktionen für golden.bd.rich" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-902" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="902" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="902" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+              <div class="swipe-row" data-swipe-id="903">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
+                  <i class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Bearbeiten
+                  </span>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <i class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Löschen
+                  </span>
+                </div>
+                <article class="birthday-item list-row" data-id="903" data-md-id="903">
+                  <div class="birthday-item__media">
+                    <span class="birthday-avatar birthday-avatar--fallback">
+                      G
+                    </span>
+                  </div>
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="903" type="button">
+                    <strong class="birthday-item__name list-row__name">
+                      golden.bd.yearless
+                    </strong>
+                    <span class="birthday-item__meta list-row__meta">
+                      <span class="birthday-chip birthday-chip--default">
+                        in 3 Monaten
+                      </span>
+                      <span class="birthday-item__when">
+                        02.06.
+                      </span>
+                    </span>
+                  </button>
+                  <div class="birthday-item__actions row-actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.bd.yearless" class="popover-menu__trigger row-action row-action--more" popovertarget="birthday-menu-903" title="Weitere Aktionen für golden.bd.yearless" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="birthday-menu-903" popover role="menu">
+                      <button class="popover-menu__item" data-action="edit" data-id="903" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                        </i>
+                        <span>
+                          Bearbeiten
+                        </span>
+                      </button>
+                      <button class="popover-menu__item popover-menu__item--danger" data-action="delete" data-id="903" role="menuitem" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                        </i>
+                        <span>
+                          Löschen
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </div>
+          <section aria-label="Geburtstagsdetails" class="split-view__detail" id="birthdays-detail" tabindex="-1">
+            <div class="split-view__empty" data-md-empty hidden>
+              <div class="empty-state split-view__empty-state">
+                <i aria-hidden="true" class="empty-state__icon" data-lucide="cake">
+                </i>
+                <h2 class="empty-state__title">
+                  Wähle einen Geburtstag
+                </h2>
+                <p class="empty-state__description">
+                  Datum, Namenstag und Notizen erscheinen hier.
+                </p>
+              </div>
+            </div>
+            <div class="split-view__detail-body" data-md-body>
+              <div class="detail-view--in-pane detail-view__pane">
+                <header class="split-view__detail-head">
+                  <h2 class="split-view__detail-title">
+                    golden.bd.rich
+                  </h2>
+                </header>
+                <div class="detail-view">
+                  <div class="detail-head detail-head--media">
+                    <div class="detail-head__media">
+                      <div class="birthday-pane__photo">
+                        <img alt="golden.bd.rich" class="birthday-avatar birthday-avatar--pane" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
+                      </div>
+                    </div>
+                    <p class="detail-head__subtitle">
+                      <span>
+                        Nächster Geburtstag am Fr, 20.03.
+                      </span>
+                    </p>
+                    <p class="detail-head__facts">
+                      <span class="detail-head__fact">
+                        wird 42
+                      </span>
+                      <span class="detail-head__fact">
+                        in 9 Tagen
+                      </span>
+                    </p>
+                  </div>
+                  <div class="detail-view__rows">
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="cake">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Geburtsdatum
+                        </span>
+                        <span class="detail-row__value">
+                          20.03.1984
+                        </span>
+                      </div>
+                    </div>
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="book-user">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Kontakt
+                        </span>
+                        <span class="detail-row__value">
+                          Ein Kontakt heißt genauso, ist aber nicht verknüpft.
+                        </span>
+                      </div>
+                      <button class="btn btn--ghost btn--sm detail-row__action" id="birthday-detail-link" type="button">
+                        <i aria-hidden="true" class="icon-sm" data-lucide="link">
+                        </i>
+                        Verknüpfen
+                      </button>
+                    </div>
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar-heart">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Namenstag
+                        </span>
+                        <span class="detail-row__value">
+                          15. März · in 4 Tagen
+                        </span>
+                      </div>
+                    </div>
+                    <div class="detail-row detail-row--multiline detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="align-left">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Notizen
+                        </span>
+                        <span class="detail-row__value">
+                          golden.bd.rich.notes
+                        </span>
+                      </div>
+                    </div>
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="bell">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Erinnern
+                        </span>
+                        <span class="detail-row__value">
+                          3 Tage
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="detail-view__footer split-view__detail-footer">
+                  <button class="btn btn--danger-outline detail-view__action--start" id="birthday-detail-delete" title="Löschen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span class="btn__label">
+                      Löschen
+                    </span>
+                  </button>
+                  <button class="btn btn--primary" id="detail-pane-edit" title="Bearbeiten" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                    </i>
+                    <span class="btn__label">
+                      Bearbeiten
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Geburtstag hinzufügen" class="page-fab" data-dock-label="Geburtstag" id="fab-new-birthday">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay modal-overlay--docked" id="shared-modal-overlay" open style="--dock-top: measured; --dock-left: measured; --dock-width: measured; --dock-height: measured;">
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Geburtstag bearbeiten
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="birthday-modal">
+        <div class="birthday-modal__identity">
+          <div class="birthday-modal__photo-wrap">
+            <span class="media-picker">
+              <button aria-label="Profilbild" class="birthday-avatar-editor" id="birthday-preview" type="button">
+                <img alt="golden.bd.rich" class="birthday-preview__image" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
+              </button>
+              <span aria-hidden="true" class="media-picker__badge">
+                <i data-lucide="pencil">
+                </i>
+              </span>
+            </span>
+            <input accept="image/png,image/jpeg,image/webp" aria-label="Profilbild" class="sr-only" id="bd-photo" tabindex="-1" type="file">
+            <button class="btn btn--ghost btn--sm media-picker__remove" id="bd-remove-photo" type="button">
+              Bild entfernen
+            </button>
+          </div>
+          <div class="birthday-modal__fields">
+            <div class="form-group">
+              <label class="form-label" for="bd-name">
+                Name
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <input :value="golden.bd.rich" autocomplete="name" class="form-input" id="bd-name" required type="text">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="bd-birth-date" id="bd-birth-date-label">
+                Geburtsdatum
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <div class="birth-date-field" data-birth-date-field="bd-birth-date">
+                <yuvomi-datepicker id="bd-birth-date" max="2026-03-11" required type="date" value="1984-03-20">
+                </yuvomi-datepicker>
+                <div aria-labelledby="bd-birth-date-label" class="birth-date-field__yearless" hidden id="bd-birth-date-yearless" role="group">
+                  <select aria-label="Monat des Geburtstags" class="birth-date-field__select form-input" id="bd-birth-date-month">
+                    <option :selected value>
+                      Monat
+                    </option>
+                    <option value="01">
+                      Januar
+                    </option>
+                    <option value="02">
+                      Februar
+                    </option>
+                    <option value="03">
+                      März
+                    </option>
+                    <option value="04">
+                      April
+                    </option>
+                    <option value="05">
+                      Mai
+                    </option>
+                    <option value="06">
+                      Juni
+                    </option>
+                    <option value="07">
+                      Juli
+                    </option>
+                    <option value="08">
+                      August
+                    </option>
+                    <option value="09">
+                      September
+                    </option>
+                    <option value="10">
+                      Oktober
+                    </option>
+                    <option value="11">
+                      November
+                    </option>
+                    <option value="12">
+                      Dezember
+                    </option>
+                  </select>
+                  <select aria-label="Tag des Geburtstags" class="birth-date-field__select form-input" disabled id="bd-birth-date-day">
+                    <option :selected value>
+                      Tag
+                    </option>
+                  </select>
+                </div>
+                <label class="birth-date-field__toggle toggle">
+                  <input id="bd-birth-date-year-unknown" role="switch" type="checkbox">
+                  <span aria-hidden="true" class="toggle__track">
+                  </span>
+                  <span>
+                    Jahr unbekannt
+                  </span>
+                </label>
+              </div>
+              <p class="form-hint">
+                Jeder Geburtstag wird automatisch zum Kalender und Erinnerungssystem hinzugefügt.
+              </p>
+            </div>
+          </div>
+        </div>
+        <details class="form-advanced" open>
+          <summary class="form-advanced__summary">
+            <span class="form-advanced__label">
+              <span>
+                Weitere Angaben
+              </span>
+              <span class="form-advanced__hint">
+                Kontakt, Namenstag, Notizen und Erinnerung
+              </span>
+            </span>
+            <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <div class="form-advanced__body">
+            <div class="form-group" id="bd-contact-group">
+              <label class="form-label" for="bd-contact">
+                Mit Kontakt verknüpfen
+              </label>
+              <select aria-describedby="bd-contact-hint" class="birthday-modal__select form-input" id="bd-contact">
+                <option :selected value>
+                  Keiner
+                </option>
+                <option value="1">
+                  Admin
+                </option>
+                <option value="4">
+                  caregiver
+                </option>
+                <option value="3">
+                  child
+                </option>
+                <option value="16">
+                  goldkiwi contact 0
+                </option>
+                <option value="9">
+                  goldkiwi contact a
+                </option>
+                <option value="10">
+                  goldkiwi contact b
+                </option>
+                <option value="11">
+                  goldkiwi contact c
+                </option>
+                <option value="12">
+                  goldkiwi contact d
+                </option>
+                <option value="13">
+                  goldkiwi contact e
+                </option>
+                <option value="14">
+                  goldkiwi contact f
+                </option>
+                <option value="15">
+                  goldkiwi contact g
+                </option>
+                <option value="2">
+                  member
+                </option>
+                <option value="5">
+                  member_none
+                </option>
+                <option value="6">
+                  member_read
+                </option>
+                <option value="7">
+                  split_guest
+                </option>
+              </select>
+              <p class="form-hint" id="bd-contact-hint">
+                Beide Einträge führen dann zueinander. Das Datum bleibt getrennt.
+              </p>
+            </div>
+            <div class="birthday-name-day form-group">
+              <span class="form-label" id="bd-name-day-label">
+                Namenstag
+              </span>
+              <div aria-labelledby="bd-name-day-label" class="birthday-name-day__controls" role="group">
+                <select aria-label="Monat des Namenstags" class="birthday-modal__select form-input" id="bd-name-day-month">
+                  <option value>
+                    Monat
+                  </option>
+                  <option value="01">
+                    Januar
+                  </option>
+                  <option value="02">
+                    Februar
+                  </option>
+                  <option :selected value="03">
+                    März
+                  </option>
+                  <option value="04">
+                    April
+                  </option>
+                  <option value="05">
+                    Mai
+                  </option>
+                  <option value="06">
+                    Juni
+                  </option>
+                  <option value="07">
+                    Juli
+                  </option>
+                  <option value="08">
+                    August
+                  </option>
+                  <option value="09">
+                    September
+                  </option>
+                  <option value="10">
+                    Oktober
+                  </option>
+                  <option value="11">
+                    November
+                  </option>
+                  <option value="12">
+                    Dezember
+                  </option>
+                </select>
+                <select aria-label="Tag des Namenstags" class="birthday-modal__select form-input" id="bd-name-day-day">
+                  <option value>
+                    Tag
+                  </option>
+                  <option value="01">
+                    1
+                  </option>
+                  <option value="02">
+                    2
+                  </option>
+                  <option value="03">
+                    3
+                  </option>
+                  <option value="04">
+                    4
+                  </option>
+                  <option value="05">
+                    5
+                  </option>
+                  <option value="06">
+                    6
+                  </option>
+                  <option value="07">
+                    7
+                  </option>
+                  <option value="08">
+                    8
+                  </option>
+                  <option value="09">
+                    9
+                  </option>
+                  <option value="10">
+                    10
+                  </option>
+                  <option value="11">
+                    11
+                  </option>
+                  <option value="12">
+                    12
+                  </option>
+                  <option value="13">
+                    13
+                  </option>
+                  <option value="14">
+                    14
+                  </option>
+                  <option :selected value="15">
+                    15
+                  </option>
+                  <option value="16">
+                    16
+                  </option>
+                  <option value="17">
+                    17
+                  </option>
+                  <option value="18">
+                    18
+                  </option>
+                  <option value="19">
+                    19
+                  </option>
+                  <option value="20">
+                    20
+                  </option>
+                  <option value="21">
+                    21
+                  </option>
+                  <option value="22">
+                    22
+                  </option>
+                  <option value="23">
+                    23
+                  </option>
+                  <option value="24">
+                    24
+                  </option>
+                  <option value="25">
+                    25
+                  </option>
+                  <option value="26">
+                    26
+                  </option>
+                  <option value="27">
+                    27
+                  </option>
+                  <option value="28">
+                    28
+                  </option>
+                  <option value="29">
+                    29
+                  </option>
+                  <option value="30">
+                    30
+                  </option>
+                  <option value="31">
+                    31
+                  </option>
+                </select>
+                <button aria-label="Namenstag entfernen" class="birthday-name-day__clear btn btn--secondary" id="bd-name-day-clear" title="Namenstag entfernen" type="button">
+                  <i aria-hidden="true" data-lucide="x">
+                  </i>
+                  <span>
+                    Namenstag entfernen
+                  </span>
+                </button>
+              </div>
+              <div class="birthday-name-day__hint">
+                Verwendet dieselbe Erinnerung wie der Geburtstag.
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="bd-notes">
+                Notizen
+              </label>
+              <textarea :value="golden.bd.rich.notes" class="form-input" id="bd-notes" placeholder="Geschenkideen, Lieblingskuchen, Familiennotizen…" rows="3">
+              </textarea>
+            </div>
+            <div class="reminder-section">
+              <div class="form-group">
+                <label class="form-label" for="bd-reminder-offset">
+                  Erinnern
+                </label>
+                <select class="birthday-modal__select form-input" id="bd-reminder-offset">
+                  <option value>
+                    Keine
+                  </option>
+                  <option value="0">
+                    Am Tag selbst
+                  </option>
+                  <option value="1440">
+                    1 Tag vorher
+                  </option>
+                  <option value="2880">
+                    2 Tage vorher
+                  </option>
+                  <option value="10080">
+                    1 Woche vorher
+                  </option>
+                  <option :selected value="custom">
+                    Benutzerdefiniert...
+                  </option>
+                </select>
+              </div>
+              <div class="modal-grid modal-grid--2 reminder-custom" id="bd-reminder-custom">
+                <div class="form-group">
+                  <label class="form-label" for="bd-reminder-custom-amount">
+                    Anzahl
+                  </label>
+                  <input :value="3" class="form-input" id="bd-reminder-custom-amount" max="999" min="1" step="1" type="number">
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="bd-reminder-custom-unit">
+                    Einheit
+                  </label>
+                  <select class="form-input" id="bd-reminder-custom-unit">
+                    <option value="minutes">
+                      Minuten
+                    </option>
+                    <option value="hours">
+                      Stunden
+                    </option>
+                    <option :selected value="days">
+                      Tage
+                    </option>
+                    <option value="weeks">
+                      Wochen
+                    </option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--has-delete modal-panel__footer--one-row modal-panel__footer--plain">
+      <button aria-label="golden.bd.rich löschen" class="btn btn--danger-outline modal-panel__delete" id="bd-delete" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+        </i>
+        <span class="modal-panel__delete-label">
+          Löschen
+        </span>
+      </button>
+      <div class="birthday-modal__footer-actions">
+        <button class="btn btn--secondary" id="bd-cancel" type="button">
+          Abbrechen
+        </button>
+        <button class="btn btn--primary" id="bd-save" type="button">
+          Speichern
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>

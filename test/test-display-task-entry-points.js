@@ -20,6 +20,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -34,7 +35,7 @@ globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
 
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 
 const AUFGABE = {
   id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', points: 5,
@@ -50,8 +51,8 @@ function alsRolle(scope, fn) {
 }
 
 test('am Display ist die Teilaufgabe ein Zustandszeichen, kein Bedienelement', () => {
-  const amDisplay = alsRolle('display', () => tasks.renderTaskCard(AUFGABE));
-  const alsMensch = alsRolle(null, () => tasks.renderTaskCard(AUFGABE));
+  const amDisplay = alsRolle('display', () => markupOf(tasks.renderTaskCard(AUFGABE)));
+  const alsMensch = alsRolle(null, () => markupOf(tasks.renderTaskCard(AUFGABE)));
 
   // BEIM MENSCHEN ZUERST - eine Zusicherung ueber eine Abwesenheit braucht den
   // Gegenfall, sonst ist sie auch dann gruen, wenn die Teilaufgabe gar nicht
@@ -100,11 +101,11 @@ test('am Display faellt nur die SCHREIB-Seite der Wischgeste weg, die Lese-Seite
   // Display ueberall sonst darf.
   const liste = () => ({ querySelectorAll: () => [], querySelector: () => null, addEventListener() {} });
 
-  const amDisplay = alsRolle('display', () => tasks.wireSwipeGestures({ querySelector: liste }));
+  const amDisplay = alsRolle('display', () => tasks.wireSwipeGestures(/** @type {any} */ ({ querySelector: liste })));
   assert.equal(amDisplay.leading, null, 'am Display keine Schreib-Seite');
   assert.ok(amDisplay.trailing, 'aber die Lese-Seite bleibt - sie oeffnet nur die Detailansicht');
 
-  const alsMensch = alsRolle(null, () => tasks.wireSwipeGestures({ querySelector: liste }));
+  const alsMensch = alsRolle(null, () => tasks.wireSwipeGestures(/** @type {any} */ ({ querySelector: liste })));
   assert.ok(alsMensch.leading, 'beim Menschen bleiben beide Seiten');
   assert.ok(alsMensch.trailing);
 });
@@ -113,51 +114,43 @@ test('am Display faellt nur die SCHREIB-Seite der Wischgeste weg, die Lese-Seite
 // Die Darstellung dahinter - ein Guard, weil CSS still versagt
 // --------------------------------------------------------
 
-const { eachRule } = await import('./css-rules.js');
 const { readFileSync } = await import('node:fs');
-const TASKS_CSS = readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
+const { stylesheet, elementOf, select, parseHtml, token, DESKTOP } = await import('./css-cascade.js');
+const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const blatt = (/** @type {string} */ name) => readFileSync(new URL(`../public/styles/${name}`, import.meta.url), 'utf8');
+// Der Ring steht in list-row.css, Masse und Zustandszeichen in tasks.css -
+// gemessen wird die Kaskade in Ladereihenfolge (list-row.css vor dem Seitenblatt).
+const KASKADE = stylesheet('../public/styles/tasks.css', `${blatt('list-row.css')}\n${blatt('tasks.css')}`);
 
-/** Die Regeln zu einem Selektor, in Quellreihenfolge, mit ihrer At-Kette. */
-function regelnFuer(muster) {
-  const out = [];
-  let n = 0;
-  for (const regel of eachRule(TASKS_CSS)) {
-    n += 1;
-    if (muster.test(regel.selector)) out.push({ ...regel, nr: n });
-  }
-  return out;
+/** Die gezeichnete Karte in einer Rolle, als Baum (je Aufruf frisch: die Kaskade merkt sich Werte je Element). */
+const karte = (/** @type {string | null} */ scope, aufgabe = AUFGABE) => alsRolle(scope, () => markupOf(tasks.renderTaskCard(aufgabe)));
+/** Die Karte fuer einen Menschen mit Leserecht: dort steht der Statuskreis als Zeichen (#467). */
+function leseKarte(aufgabe = AUFGABE) {
+  setPermissions({ admin: false, modules: { tasks: 'read' }, widgets: {}, capabilities: {} });
+  try { return karte(null, aufgabe); } finally { clearPermissions(); }
 }
+/** Ein Element unter dem Zeiger. */
+const zeiger = (/** @type {any} */ el) => new Map([[el, new Set(['hover'])]]);
 
-test('das Zustandszeichen steht dort, wo es die Basisregeln ueberhaupt schlagen kann', () => {
-  // WARUM DAS EIN EIGENER FALL IST. Die drei Regeln haben DIESELBE
+test('das Zustandszeichen gewinnt gegen die Basisregeln - auf der Basisebene, fuer jeden', () => {
+  // WARUM DAS EIN EIGENER FALL IST. Die zwei Regeln des Zeichens haben DIESELBE
   // Spezifitaet wie die Basisregeln der Checkbox. Stehen sie davor, verlieren
   // sie nach Quellreihenfolge - und zwar lautlos: das Markup stimmt, die Regel
   // existiert, und der Kasten sieht trotzdem weiter aus wie ein Knopf. Genau
   // das ist beim ersten Anlauf passiert, als der Block versehentlich in der
-  // `prefers-reduced-motion`-Abfrage landete. Ein Guard auf die POSITION ist
-  // hier die einzige Messung, die das findet.
-  const basis = regelnFuer(/^\.subtask-item__checkbox(:hover|::before)?$/);
-  // NUR die Regeln mit EINER Klasse. Genau sie haengen an der Position - und
-  // nur um sie geht es hier. Der Ausdruck stand einmal offener
-  // (`/\.subtask-item__checkbox--static/`) und fing damit auch die
-  // Kombinations-Regel darunter, die ihre Wirkung ueber die Spezifitaet holt
-  // und nicht ueber die Reihenfolge: er zaehlte vier statt drei und meldete
-  // eine richtige Ergaenzung als Fehler (PR #1252).
-  const statisch = regelnFuer(/^\.subtask-item__checkbox--static(::before)?$/);
-
-  assert.equal(basis.length, 2, 'Basis und ::before - die Hover-Regel nimmt das Zeichen selbst aus');
-  assert.equal(statisch.length, 2, 'cursor und ::before des Zustandszeichens');
-
-  const letzteBasis = Math.max(...basis.map((r) => r.nr));
-  for (const regel of statisch) {
-    assert.ok(regel.nr > letzteBasis,
-      `${regel.selector} muss nach den Basisregeln stehen (ist ${regel.nr}, Basis endet ${letzteBasis})`);
-    // UND AUF DER BASISEBENE. In einer At-Abfrage gaelte sie nur fuer die
-    // Nutzer, die deren Bedingung erfuellen - am Wandtablett haengt das an
-    // niemandes Systemeinstellung.
-    assert.deepEqual(regel.at, [],
-      `${regel.selector} darf in keinem At-Block stehen, steht aber in ${JSON.stringify(regel.at)}`);
-  }
+  // `prefers-reduced-motion`-Abfrage landete. Gemessen wird, was am gezeichneten
+  // Zeichen am Ende gilt: davor stehend oder in einer At-Abfrage gewaenne die
+  // Basis (am Wandtablett haengt das an niemandes Systemeinstellung).
+  const zeichen = elementOf(karte('display'), '.subtask-item__checkbox--static');
+  assert.equal(KASKADE.value(zeichen, 'cursor', { env: DESKTOP }), 'default', 'kein Zeigerwechsel am Zeichen');
+  assert.equal(KASKADE.value(zeichen, 'content', { env: DESKTOP, pseudo: 'before' }), 'none',
+    'keine 15px-Trefflaeche um ein Element, das nichts tut');
+  // Der Gegenfall: beim Menschen bleibt der Knopf ein Knopf - sonst waere der
+  // Fall auch gruen, wenn die Basisregeln selbst fehlten.
+  const knopf = elementOf(karte(null), 'button.subtask-item__checkbox');
+  assert.equal(KASKADE.value(knopf, 'cursor', { env: DESKTOP }), 'pointer');
+  assert.equal(KASKADE.value(knopf, 'content', { env: DESKTOP, pseudo: 'before' }), "''");
+  assert.equal(KASKADE.value(knopf, 'inset', { env: DESKTOP, pseudo: 'before' }), '-15px');
 });
 
 test('die Hover-Reaktion nimmt das Zeichen aus, statt gegen es anzuschreiben', () => {
@@ -166,32 +159,52 @@ test('die Hover-Reaktion nimmt das Zeichen aus, statt gegen es anzuschreiben', (
   // trug (0,2,0) und schlug damit `--done` (0,1,0): beim Ueberfahren wurde der
   // gruene Rahmen einer erledigten Teilaufgabe grau - genau die Hover-Reaktion,
   // die das Zeichen nicht haben soll, nur in einer anderen Farbe (Review zu
-  // PR #1252). Ein `:not()` an der Basisregel sagt stattdessen, was gemeint
-  // ist, und laesst den Zustandsring in Ruhe.
-  assert.equal(regelnFuer(/^\.subtask-item__checkbox--static:hover$/).length, 0,
-    'keine eigene Hover-Farbe fuer das Zeichen');
-  // Seit R23 (D7) ist das Zeichen der geteilte Ring (`.check-ring--sm`): die
-  // Hover-Regel steht EINMAL in list-row.css und nimmt `--static` aus.
-  assert.equal(regelnFuer(/^\.subtask-item__checkbox[^,]*:hover$/).length, 0, 'keine eigene Hover-Regel mehr');
-  const ring = readFileSync(new URL('../public/styles/list-row.css', import.meta.url), 'utf8');
-  assert.match(ring, /\.check-ring:not\(\.check-ring--static\):hover::after\s*\{/,
-    'die Hover-Regel des Rings muss das Zeichen ausdruecklich ausnehmen');
+  // PR #1252). Gemessen wird der Ring unter dem Zeiger: am erledigten Zeichen
+  // bleibt er so, wie er ruhend ist; am Knopf des Menschen laedt er ein.
+  const erledigt = { ...AUFGABE, subtasks: [{ id: 71, title: 'Teller', status: 'done' }], subtask_done: 1 };
+  const zeichen = elementOf(karte('display', erledigt), '.subtask-item__checkbox--static');
+  const ruhend = KASKADE.value(zeichen, 'border-color', { env: DESKTOP, pseudo: 'after' });
+  assert.equal(ruhend, token('--color-success'), 'der Ring traegt den Zustand');
+  assert.equal(KASKADE.value(zeichen, 'border-color', { env: DESKTOP, pseudo: 'after', state: zeiger(zeichen) }), ruhend,
+    'unter dem Zeiger behaelt das Zeichen seine Zustandsfarbe');
+  assert.equal(KASKADE.value(zeichen, 'cursor', { env: DESKTOP, state: zeiger(zeichen) }), 'default');
+
+  const knopf = elementOf(karte(null), 'button.subtask-item__checkbox');
+  const ruhendKnopf = KASKADE.value(knopf, 'border-color', { env: DESKTOP, pseudo: 'after' });
+  const einladung = KASKADE.value(knopf, 'border-color', { env: DESKTOP, pseudo: 'after', state: zeiger(knopf) });
+  assert.notEqual(einladung, ruhendKnopf, 'der bedienbare Knopf reagiert weiter auf den Zeiger');
 });
 
 test('kein Abhak-Zeichen animiert aus dem Stylesheet heraus', () => {
   // R18: die Quittung startet der Klick-Handler (`acknowledgeCheck`,
   // utils/ux.js). Vorher hing `check-pop` an `--done`, und zwei Gegenregeln
-  // (`--done.--static { animation: none }`, dazu ein Block unter reduzierter
-  // Bewegung) mussten sie dort wieder ausschalten, wo niemand etwas beruehrt
-  // hatte - eine davon war schon einmal wirkungslos (Review zu PR #1252), die
-  // andere schon einmal versehentlich abgetrennt (Audit F-07). Ohne die
-  // Animation an der Zustandsklasse gibt es nichts mehr auszuschalten: das
-  // Zeichen ist ein `span` ohne Handler, und unter reduzierter Bewegung startet
-  // der Helfer nichts. Hier steht die Zusicherung fuer dieses Blatt; fuer alle
-  // Blaetter haelt sie test:motion.
-  const animiert = [...eachRule(TASKS_CSS)].filter((r) => /(?:^|[.\s,])\.?(?:task-status-btn|subtask-item__checkbox)/.test(r.selector)
-    && /(?:^|;)\s*animation(?:-name)?\s*:\s*(?!none)/.test(r.body));
-  assert.deepEqual(animiert.map((r) => r.selector), []);
+  // mussten sie dort wieder ausschalten, wo niemand etwas beruehrt hatte -
+  // eine davon war schon einmal wirkungslos (Review zu PR #1252), die andere
+  // schon einmal versehentlich abgetrennt (Audit F-07). Ohne die Animation an
+  // der Zustandsklasse gibt es nichts mehr auszuschalten. Gemessen an jedem
+  // gezeichneten Abhak-Element, erledigt und offen, als Knopf und als Zeichen,
+  // ruhend und unter dem Zeiger; fuer alle Blaetter haelt es test:motion.
+  const erledigt = { ...AUFGABE, status: 'done', subtasks: [{ id: 71, title: 'Teller', status: 'done' }], subtask_done: 1 };
+  /** @type {Set<string>} */
+  const lagen = new Set();
+  for (const [wer, zeichne] of /** @type {const} */ ([['Mensch', (/** @type {any} */ a) => karte(null, a)], ['Display', (/** @type {any} */ a) => karte('display', a)], ['Leserecht', leseKarte]])) {
+    for (const aufgabe of [AUFGABE, erledigt]) {
+      for (const el of select(parseHtml(zeichne(aufgabe)), '.task-status-btn, .subtask-item__checkbox')) {
+        for (const state of [undefined, zeiger(el)]) {
+          for (const prop of ['animation', 'animation-name']) {
+            const wert = KASKADE.value(el, prop, { env: DESKTOP, state });
+            assert.ok(wert === null || wert === 'none', `${el.getAttribute('class')} (${wer}) ${prop}: ${wert}`);
+          }
+        }
+        lagen.add(String(el.getAttribute('class')).replace(/ check-ring.*$/, ''));
+      }
+    }
+  }
+  // Reichweite: jede Form des Abhak-Elements kam vor - Knopf und Zeichen, offen und erledigt.
+  for (const form of ['task-status-btn task-status-btn--open', 'task-status-btn task-status-btn--done',
+    'task-status-btn task-status-btn--done task-status-btn--static', 'subtask-item__checkbox', 'subtask-item__checkbox subtask-item__checkbox--static']) {
+    assert.ok(lagen.has(form), `${form} gemessen (gemessen: ${[...lagen].join(' | ')})`);
+  }
 });
 
 // --------------------------------------------------------
@@ -257,7 +270,7 @@ test('der Seitenaufbau von Aufgaben und Kalender uebergeht am Display ein gespei
   const MENSCH = { id: 1 };
   const WAND = { id: 9, access_scope: 'display' };
   const { render: renderCalendar, __test: calendar } = await import('../public/pages/calendar/index.ts');
-  const tasksPage = await import('../public/pages/tasks.js');
+  const tasksPage = await import('../public/pages/tasks/index.ts');
   const vorher = { user: tasks.state.user, currentUserId: tasks.state.currentUserId, assigned: tasks.state.filters.assigned_to };
   try {
     // Aufgaben: der Schluessel setzt die eigene Id in den Personenfilter.

@@ -170,8 +170,9 @@ jobs:
   # (puppeteer, allowed under `allowScripts` in package.json), the harness starts
   # it headless with --no-sandbox (test/document-guards-harness.js).
   # 30 minutes, not 20 (08.12.2026, #3161): on the slower runner pool the job
-  # takes about 1210 s (fasting 680, probes 297, page golden master ~235) and was
-  # cut off in the golden master; on the faster pool it takes about 1050 s.
+  # took about 1210 s with the page golden master in it. The golden master grows
+  # by one page per Phase 4 step and pushed the job to 29m45s by 12.12.2026, then
+  # past the limit (#3248); it runs as its own job below since then.
   fasting-browser:
     name: Fasting browser suite (Node.js 24.x)
     runs-on: ubuntu-latest
@@ -204,10 +205,31 @@ jobs:
       - name: Run the renderer probe browser suites
         run: npm run --ignore-scripts test:quick-links-browser && npm run --ignore-scripts test:component-harness && npm run --ignore-scripts test:modal-signal-browser
 
-      # Phase 4, ticket 13: the markup each page draws per seed state. A page
-      # is cut only once its master stands here, green.
+  # Phase 4, ticket 13: the markup and computed style each page draws per seed
+  # state. A page is cut only once its master stands here, green. Its own job
+  # since 12.12.2026: inside the fasting job it grew with every page (about
+  # 1.5 minutes each) and pushed that job past its 30 minutes. Not a required
+  # check, like the fasting job's other suites; it builds the test layout
+  # through its own `pretest:` script.
+  page-golden:
+    name: Page golden master (Node.js 24.x)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 24.x
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.x
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Run the page golden master
-        run: npm run --ignore-scripts test:page-golden
+        run: npm run test:page-golden
 
   # Restore-Drill (Phase 1b, Abschnitt B): jede Korpus-DB der Releases ueber den
   # echten Restore-Weg einspielen und auf den Kopf DIESES Stands migrieren - eine

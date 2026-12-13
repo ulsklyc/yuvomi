@@ -6,7 +6,7 @@
 import { state, splitState } from './state.ts';
 import { groupTypeLabel, readOnly } from './common.ts';
 import { recurringSplitValues } from './recurring-model.ts';
-import { groupFromQuery, loadGroupData } from './data.ts';
+import { groupFromQuery, loadGroupData, loadInitial } from './data.ts';
 import { reportSplitProblem, validateSplitForm } from './dialogs/split-form.ts';
 import { updateGroupDefaults } from './dialogs/group-defaults.ts';
 import { openGroupModal } from './dialogs/group.ts';
@@ -31,6 +31,8 @@ import { bindShell, canAddSplitExpense } from './shell.ts';
 export const __test = {
   readOnly, canAddSplitExpense, groupToolsMenu, renderExpenses, state, expenseReadSections, openExpenseModal, groupMeta, openGroupModal,
   renderActivity, onActivityClick, loadGroupData, loadMoreActivity, groupFromQuery,
+  // Einstieg der Seite: leert ohne Gruppe die Salden (Review an #1767, test-split-activity-ui.js).
+  loadInitial,
   // Ausgabenliste seitenweise (#2108, test-split-activity-ui.js).
   onExpenseListClick, loadMoreExpenses,
   // Summen und Kategorien (#1888, #1941, test-split-totals-ui.js).

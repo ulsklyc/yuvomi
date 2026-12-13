@@ -1085,6 +1085,7 @@ main#component-root
       align-items: start
       row-gap: 16px
       column-gap: 16px
+      grid-template-columns: minmax(200px, 280px) minmax(0px, 1fr)
       aside.documents-folder-browser
         display: flex
         position: sticky
