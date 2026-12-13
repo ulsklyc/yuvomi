@@ -1572,6 +1572,7 @@
         "intervalYearly": "Éves",
         "confirmFirstLabel": "Csak megerősítés után könyvelje",
         "confirmFirstHint": "Minden létrehozott tétel a megerősítésedre vár. Addig szerepel a listában, de egyetlen összegbe sem számít bele - megerősítéskor az összeg és a dátum módosítható.",
+        "confirmFirstHintSingle": "Ez a tétel a megerősítésedre vár. Addig megjelenik a listában, de egyetlen összegbe sem számít bele - megerősítéskor módosíthatod az összeget és a dátumot.",
         "pendingBadge": "Várható",
         "upcomingLabel": "Még nem történt meg",
         "expectedSubscriptionOpen": "Megtekintés az Előfizetésekben",

@@ -125,7 +125,7 @@ const ENTRY_FIELDS = {
   is_recurring: FLAG,
   recurrence_virtual: FLAG,
   recurrence_confirm: FLAG,
-  is_pending: FLAG,
+  is_pending: { ...FLAG, description: 'A single entry waits for confirmation (PATCH /budget/{id}/confirm) and counts in no total until then. Ignored on a series anchor and on a loan repayment; a series sets it on its instances through `recurrence_confirm`.' },
   account_id: { ...ROW_ID_OR_NULL, description: '`null` books the entry without an account.' },
   responsible_user_ids: { ...ROW_IDS, maxItems: MAX_MEMBER_IDS, description: 'Household members responsible for the entry.' },
   visibility: ENTRY_VISIBILITY,
@@ -183,9 +183,11 @@ const TRANSFER_FIELDS = {
   recurrence_interval_count: NUMBER,
   is_recurring: FLAG,
   recurrence_confirm: FLAG,
-  is_pending: FLAG,
+  is_pending: { ...FLAG, description: 'A single transfer waits for confirmation on both legs and counts in no total or balance until then. Ignored on a recurring transfer, whose instances follow `recurrence_confirm`.' },
   visibility: ENTRY_VISIBILITY,
 };
+// Der Status gehoert der einzelnen Umbuchung, nicht der Serie.
+const { is_pending: _transferPending, ...TRANSFER_SERIES_FIELDS } = TRANSFER_FIELDS;
 
 const SUBSCRIPTION_FIELDS = {
   name: TEXT,
@@ -221,7 +223,7 @@ export function budgetPaths() {
     '/api/v1/budget/transfers': {
       post: op({
         summary: 'Transfer money between two budget accounts', tag: 'Budget', stateChanging: true,
-        requestBody: body(TRANSFER_FIELDS, { description: 'Required: title, positive amount matching the account currency precision (no silent rounding), date (YYYY-MM-DD), from_account_id and to_account_id (two different active accounts). Optional: outgoing expense category and subcategory (Financials / Savings when present, otherwise the first remaining expense category and its default subcategory), visibility, is_recurring, recurrence_interval, recurrence_interval_count and recurrence_confirm. Virtual recurrence and recurrence_rule are not supported; transfer_entry_id is read-only.' }),
+        requestBody: body(TRANSFER_FIELDS, { description: 'Required: title, positive amount matching the account currency precision (no silent rounding), date (YYYY-MM-DD), from_account_id and to_account_id (two different active accounts). Optional: outgoing expense category and subcategory (Financials / Savings when present, otherwise the first remaining expense category and its default subcategory), visibility, is_recurring, recurrence_interval, recurrence_interval_count, recurrence_confirm and is_pending. Virtual recurrence and recurrence_rule are not supported; transfer_entry_id is read-only.' }),
         description: 'Creates linked outgoing and incoming entries atomically. New transfers and account changes require active accounts (400 transfer_account_archived); existing bookings on archived accounts remain editable. Both accounts must have the same effective currency (account currency or household currency); currency exchange is not supported. This also applies when changing accounts through transfer, generic entry or series updates: a mismatch returns 400 with reason transfer_currency_mismatch. Existing bookings remain editable after account or household currency changes when their account assignments stay the same. Returns the outgoing entry in data, including from_account_id, to_account_id and transfer_entry_id. Transfers affect account balances but are excluded from income and expense totals.',
         responses: answers({
           201: { description: 'Transfer created' },
@@ -234,7 +236,7 @@ export function budgetPaths() {
       put: op({ summary: 'Update both entries of a transfer', tag: 'Budget', params: [transferId()], stateChanging: true, requestBody: body(TRANSFER_FIELDS, { description: 'Transfer fields as for POST /budget/transfers; omitted fields retain their stored values.' }), description: 'Updates both linked entries atomically. Requires edit permission for both. Changing recurrence fields here returns 400 with reason transfer_series_required; use the series endpoint. Invalid fields return 400 with reason transfer_invalid; an unknown transfer returns 404. A body outside the schema is a 400 with reason validation before the transfer is looked up.', responses: answers({ ...OK, 403: NO_RIGHT, 404: TRANSFER_NOT_FOUND }) }),
     },
     '/api/v1/budget/transfers/{id}/series': {
-      put: op({ summary: 'Update a recurring transfer series', tag: 'Budget', params: [transferId()], stateChanging: true, requestBody: body(TRANSFER_FIELDS, { description: 'Transfer fields as for POST /budget/transfers; date is the series start date. Omitted fields retain their current series values from both linked definitions, including the destination account.' }), description: 'Updates both series definitions and their future bookings atomically, preserving past bookings when the schedule changes. Visibility applies to the entire series, including its past. Requires edit permission for both linked entries. Returns the outgoing anchor in data. Returns 400 for a non-recurring transfer, invalid fields, an invalid start date, or is_recurring set to false; delete the series to end it. An unknown transfer returns 404. A body outside the schema is a 400 with reason validation before the transfer is looked up.', responses: answers({ ...OK, 403: NO_RIGHT, 404: TRANSFER_NOT_FOUND }) }),
+      put: op({ summary: 'Update a recurring transfer series', tag: 'Budget', params: [transferId()], stateChanging: true, requestBody: body(TRANSFER_SERIES_FIELDS, { description: 'Transfer fields as for POST /budget/transfers; date is the series start date. Omitted fields retain their current series values from both linked definitions, including the destination account.' }), description: 'Updates both series definitions and their future bookings atomically, preserving past bookings when the schedule changes. Visibility applies to the entire series, including its past. Requires edit permission for both linked entries. Returns the outgoing anchor in data. Returns 400 for a non-recurring transfer, invalid fields, an invalid start date, or is_recurring set to false; delete the series to end it. An unknown transfer returns 404. A body outside the schema is a 400 with reason validation before the transfer is looked up.', responses: answers({ ...OK, 403: NO_RIGHT, 404: TRANSFER_NOT_FOUND }) }),
     },
     '/api/v1/budget/summary': { get: op({ summary: 'Get budget summary', tag: 'Budget', description: '`byCategory` uses the reserved `__saving__` bucket for Financials / Savings; pass it as the entry-list category filter to drill down without colliding with a household category named `saving`. `transfers` is the sum of booked transfer outflows for the month, regardless of category; linked transfers are excluded from income, expenses and balance. With `account_id`, `transfers_in` is the sum of booked transfers arriving on that account; it is absent without the filter, where both halves of a transfer cancel out. `pending` (`count`, `income`, `expenses`) reports what is expected and in no total: expected bookings and the subscription payments projected for the month (see `GET /api/v1/budget`). `pending.expected_omitted: true` appears only when the projection hit its limit of 5000 lines; the figures then contain no subscription payment.', params: [
       MONTH_QUERY('the household\'s current month'),

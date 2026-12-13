@@ -45,15 +45,16 @@ export function transferFieldsHtml({ transfer = null, accounts, categories, mont
     <div class="form-group"><label class="form-label" for="bt-title">${t('budget.titleLabel')}</label><input class="form-input" id="bt-title" value="${esc(transfer?.title ?? '')}" placeholder="${esc(transferTitle(fromName, toName))}"></div>
     ${field('bt-date', 'budget.dateLabel', `<yuvomi-datepicker id="bt-date" type="date" value="${date}"></yuvomi-datepicker>`)}
     ${recurring ? field('bt-scope', 'budget.recurringSeriesScope', `<select class="form-input" id="bt-scope"><option value="this">${t('budget.recurringThisOnly')}</option><option value="series">${t('budget.recurringEditSeries')}</option></select>`) : ''}
-    <div class="form-group">${budgetToggleHtml('bt-confirm', 'budget.confirmFirstLabel', { checked: Boolean(recurring ? schedule?.recurrence_confirm : /** @type {any} */ (transfer)?.is_pending) })}</div>
     ${advancedSection(`
     ${field('bt-category', 'budget.categoryLabel', `<select class="form-input" id="bt-category">${categoryOptions}</select>`)}
     <div class="form-group" id="bt-subcategory-group" hidden><label class="form-label" for="bt-subcategory">${t('budget.subcategoryLabel')}</label><select class="form-input" id="bt-subcategory"></select></div>
     ${budgetMode === 'personal' ? field('bt-visibility', 'budget.visibilityLabel', `<select class="form-input" id="bt-visibility">${['private', 'shared', 'shared_amount'].map(v => `<option value="${v}"${v === (transfer?.visibility ?? 'private') ? ' selected' : ''}>${t(`budget.visibility_${v}`)}</option>`).join('')}</select>`) : ''}
+    ${/* Wie im Buchungsdialog (#2534): eigene Zeile vor "Wiederkehrend", hinter "Weitere Angaben". */ ''}
+    <div class="form-group">${budgetToggleHtml('bt-confirm', 'budget.confirmFirstLabel', { checked: Boolean(recurring ? schedule?.recurrence_confirm : /** @type {any} */ (transfer)?.is_pending) })}</div>
     <div class="form-group">${budgetToggleHtml('bt-recurring', 'budget.recurringLabel', { checked: recurring, disabled: Boolean(transfer) })}</div>
     <div class="form-group" id="bt-recurrence"${recurring ? '' : ' hidden'}>
       ${budgetIntervalFieldsHtml('bt', schedule?.recurrence_interval ?? 'monthly', schedule?.recurrence_interval_count ?? 1)}
-    </div>`, { hint: t('budget.transferMoreDetailsHint'), open: recurring })}
+    </div>`, { hint: t('budget.transferMoreDetailsHint'), open: recurring || Boolean(/** @type {any} */ (transfer)?.is_pending) })}
 `;
 }
 

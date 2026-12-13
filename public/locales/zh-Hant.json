@@ -1572,6 +1572,7 @@
         "intervalYearly": "每年",
         "confirmFirstLabel": "確認後再記帳",
         "confirmFirstHint": "每筆生成的記帳都會等待你確認。在此之前它顯示在列表中，但不計入任何合計；確認時可以調整金額和日期。",
+        "confirmFirstHintSingle": "這筆記錄會等待你確認。在此之前它會顯示在清單中，但不計入任何總額；確認時可以調整金額和日期。",
         "pendingBadge": "待確認",
         "upcomingLabel": "尚未發生",
         "expectedSubscriptionOpen": "在訂閱中檢視",

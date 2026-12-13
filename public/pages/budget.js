@@ -4494,6 +4494,16 @@ function openEntryReadView(entry, { editable = false } = {}) {
 }
 
 /**
+ * Hinweis unter "Erst nach Bestaetigung buchen" (#2534): an einer Serie wartet
+ * jede erzeugte Buchung, an einer Einzelbuchung (oder einem einzelnen
+ * Vorkommen) nur diese.
+ * @param {boolean} recurring
+ */
+function confirmFirstHint(recurring) {
+  return t(recurring ? 'budget.confirmFirstHint' : 'budget.confirmFirstHintSingle');
+}
+
+/**
  * Vorbelegtes Datum eines neuen Eintrags. `period` ist der Zeitraum, den der
  * Aufrufer gerade ZEIGT (die Statistik: Woche, Monat oder Jahr an
  * `state.reportAnchor`); fehlt er, gilt der Monat der Buchungsliste. Die
@@ -4662,17 +4672,6 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
       ${accountField}
     </div>
 
-    <div class="form-group js-entry-field"${isLoanPayment ? ' hidden' : ''}>
-      ${formSwitchRowHtml({
-        label: t('budget.confirmFirstLabel'),
-        checked: Boolean(isEdit && (/** @type {any} */ (entry).is_recurring ? /** @type {any} */ (entry).recurrence_confirm : entry.is_pending)),
-        disabled: isLoanPayment,
-        hint: t('budget.confirmFirstHint'),
-        hintId: 'bm-confirm-first-hint',
-        attrs: { id: 'bm-confirm-first' },
-      })}
-    </div>
-
     <div class="js-entry-field">
       ${advancedSection(`
         ${state.budgetMode === 'personal' ? `
@@ -4706,6 +4705,24 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
             * und beendete sie. Der Rhythmus wird an der ersten Buchung geaendert;
             * am Vorkommen bleibt das Feld weg (im DOM, versteckt, weil der
             * Speichern-Pfad es liest). */ ''}
+        ${/* ERST NACH BESTAETIGUNG (#637, #2534) steht hinter "Weitere Angaben",
+            * nicht im Hauptbereich: die meisten Buchungen brauchen ihn nicht, und
+            * im Hauptbereich schob er bei 375x812 den Riegel unter den Fuss
+            * (Impeccable-Entscheidung zu #2986). Eigene Zeile VOR "Wiederkehrend"
+            * und ausserhalb des Serienblocks, weil er auch fuer Einzelbuchungen
+            * gilt; der Hinweis folgt dem Schalter "Wiederkehrend" (Einzelbuchung:
+            * diese Buchung wartet, Serie: jede erzeugte Buchung wartet). */ ''}
+        <div class="form-group"${isLoanPayment ? ' hidden' : ''}>
+          ${formSwitchRowHtml({
+            label: t('budget.confirmFirstLabel'),
+            checked: Boolean(isEdit && (/** @type {any} */ (entry).is_recurring ? /** @type {any} */ (entry).recurrence_confirm : /** @type {any} */ (entry)?.is_pending)),
+            disabled: isLoanPayment,
+            hint: confirmFirstHint(Boolean(isEdit && /** @type {any} */ (entry)?.is_recurring)),
+            hintId: 'bm-confirm-first-hint',
+            attrs: { id: 'bm-confirm-first' },
+          })}
+        </div>
+
         <div class="form-group" ${isEdit && entry.recurrence_parent_id ? 'hidden' : ''}>
           ${budgetToggleHtml('bm-recurring', 'budget.recurringLabel', { checked: Boolean(isEdit && entry.is_recurring) })}
         </div>
@@ -4729,6 +4746,7 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
           // Beim Bearbeiten offen, sobald eine der Angaben gesetzt ist - ein
           // gesetzter Wert hinter einem geschlossenen Riegel waere unsichtbar.
           open: isEdit && (entry.is_recurring
+            || (/** @type {any} */ (entry)?.is_pending && !isLoanPayment)
             || (entry.attachments?.length ?? 0) > 0
             || (entry.responsible_users?.length ?? 0) > 0
             || (state.budgetMode === 'personal' && (entry.visibility ?? 'shared') !== 'shared')),
@@ -4942,6 +4960,7 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
       bindEntryAccountCurrency(panel);
       panel.querySelector('#bm-recurring').addEventListener('change', (e) => {
         panel.querySelector('#bm-recurrence-options').hidden = !e.target.checked;
+        panel.querySelector('#bm-confirm-first-hint').textContent = confirmFirstHint(e.target.checked);
       });
 
       /* Der Hilfetext gehoert zur gewaehlten Stufe, nicht zum Feld: die drei

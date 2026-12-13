@@ -2443,19 +2443,33 @@ test('was noch aussteht, steht unter den Summenkarten', () => {
   assert.ok(budgetCss.includes('.budget-pending-note'), 'Hinweiszeile ohne Stil');
 });
 
-test('die Bestätigungspflicht gilt für Einzelbuchungen und Serien und steht im Hauptbereich des Dialogs (#637, #2534)', () => {
-  const start = budget.indexOf('function openBudgetModal(');
-  const modal = budget.slice(start, budget.indexOf('\nfunction ', start + 10));
-  assert.ok(modal.indexOf('bm-confirm-first') > modal.indexOf('id="bm-date"'), 'Schalter folgt auf Datum und Konto');
-  assert.ok(modal.indexOf('bm-confirm-first') < modal.indexOf('${advancedSection(`'), 'Schalter steht im Hauptbereich vor „Weitere Angaben"');
-  const recurBlock = modal.slice(modal.indexOf('id="bm-recurrence-options"'), modal.indexOf('renderDocumentAttachField', modal.indexOf('id="bm-recurrence-options"')));
-  assert.ok(!recurBlock.includes('bm-confirm-first'), 'Schalter ist nicht mehr im Wiederholungs-Block versteckt');
-  assert.ok(modal.includes('budget.confirmFirstLabel'), 'Beschriftung fehlt');
-  assert.ok(budget.includes('recurrence_confirm: confirmFirst'), 'Serien-Feld reist zum Server');
-  assert.ok(budget.includes('is_pending: isPending'), 'Einzelbuchungs-Feld reist zum Server');
-  const pendingSingle = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 5, title: 'Handwerker', amount: -120, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 0, is_pending: 1 } })).content;
-  assert.match(pendingSingle, /id="bm-confirm-first"[^>]*checked/, 'erwartete Einzelbuchung öffnet mit gesetztem Schalter');
+test('die Bestätigungspflicht steht hinter „Weitere Angaben", vor „Wiederkehrend" und außerhalb des Serienblocks (#637, #2534)', (t) => {
+  // Der Loader-Stub von advancedSection reicht Inhalt und Optionen an diesen Haken.
+  const g = /** @type {any} */ (globalThis);
+  g.__advancedSection = (/** @type {string} */ inner, /** @type {{ open?: boolean }} */ opts = {}) => `<details class="form-advanced"${opts.open ? ' open' : ''}>${inner}</details>`;
+  t.after(() => { delete g.__advancedSection; });
+  const neu = /** @type {any} */ (buchungsDialog({ mode: 'create' })).content;
+  const fold = neu.indexOf('class="form-advanced"');
+  const schalter = neu.indexOf('id="bm-confirm-first"');
+  assert.ok(fold > 0 && schalter > fold, 'Schalter steht hinter „Weitere Angaben", nicht im Hauptbereich');
+  assert.ok(schalter < neu.indexOf('id="bm-recurring"'), 'Schalter steht vor „Wiederkehrend"');
+  const serienBlock = neu.slice(neu.indexOf('id="bm-recurrence-options"'), neu.indexOf('</div>', neu.indexOf('id="bm-virtual"')));
+  assert.ok(!serienBlock.includes('bm-confirm-first'), 'Schalter ist für Einzelbuchungen erreichbar, nicht im Serienblock versteckt');
+  assert.doesNotMatch(neu, /id="bm-confirm-first"[^>]*checked/, 'neue Buchung ist nicht erwartet');
+
+  const erwartet = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 5, title: 'Handwerker', amount: -120, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 0, is_pending: 1 } })).content;
+  assert.match(erwartet, /id="bm-confirm-first"[^>]*checked/, 'erwartete Einzelbuchung öffnet mit gesetztem Schalter');
+  assert.match(erwartet, /<details class="form-advanced"[^>]*\bopen\b/, 'ein gesetzter Schalter steht nicht hinter einem geschlossenen Riegel');
+  assert.match(erwartet, /id="bm-confirm-first-hint"[^>]*>[^<]*confirmFirstHintSingle|Diese Buchung wartet/, 'Einzelbuchung trägt den Einzel-Hinweis');
+
+  const serie = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 6, title: 'Strom', amount: -80, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 1, recurrence_confirm: 1, is_pending: 0 } })).content;
+  assert.match(serie, /id="bm-confirm-first"[^>]*checked/, 'Serie mit Bestätigungspflicht öffnet mit gesetztem Schalter');
+  assert.doesNotMatch(serie, /confirmFirstHintSingle|Diese Buchung wartet/, 'Serie trägt den Serien-Hinweis');
+
+  const rate = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 7, title: 'Rate', amount: -100, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 0, is_pending: 0, loan_payment_id: 3 } })).content;
+  assert.match(rate, /<div class="form-group" hidden>\s*<div[^>]*>[\s\S]{0,400}id="bm-confirm-first"/, 'Darlehensrate zeigt den Schalter nicht');
 });
+
 
 // --------------------------------------------------------
 // Rate eines Darlehens im Eintrags-Dialog (#638/#859)
@@ -7495,6 +7509,55 @@ test('Erfolg nach Dialogwechsel - jeder Weg schliesst nur mit dem Kontext von VO
     }
   } finally {
     globalThis.window.yuvomi.showToast = vorherToast;
+    Object.assign(s, zuvor);
+  }
+});
+
+test('der Schalter reist je nach „Wiederkehrend" als is_pending oder recurrence_confirm, der Hinweis folgt (#2534)', async () => {
+  const s = budgetUi.state;
+  const g = /** @type {any} */ (globalThis);
+  const zuvor = { ...s };
+  Object.assign(s, {
+    month: '2026-06', activeTab: 'budget', budgetMode: 'shared', currency: 'EUR', entries: [], accounts: [], members: [], loans: [],
+    meta: { expenseCategories: [{ key: 'misc', name: 'Sonstiges' }], incomeCategories: [], subcategories: {} },
+  });
+  const vorherToast = g.window.yuvomi.showToast;
+  g.window.yuvomi.showToast = () => {};
+  budgetUi.updateTabsForTest({ classList: { toggle() {} }, querySelector: () => null });
+  /** @type {Array<[string, any]>} */
+  const gesendet = [];
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    post: async (/** @type {string} */ path, /** @type {any} */ body) => { gesendet.push([path, body]); return { data: { id: 99 } }; },
+    put: async () => ({ data: {} }), patch: async () => ({ data: {} }), delete: async () => ({ data: {} }),
+  };
+  g.__closeModal = () => {};
+  g.__modalContextId = () => 'x';
+  try {
+    /** @type {Array<[boolean, { is_pending: number, recurrence_confirm: number }]>} */
+    const faelle = [[false, { is_pending: 1, recurrence_confirm: 0 }], [true, { is_pending: 0, recurrence_confirm: 1 }]];
+    for (const [wiederkehrend, erwartet] of faelle) {
+      gesendet.length = 0;
+      /** @type {any} */
+      let opts = null;
+      g.__openModal = (/** @type {any} */ o) => { opts = o; };
+      budgetUi.openBudgetModal({ mode: 'create' });
+      delete g.__openModal;
+      const { panel, ausloesen } = attrappenPanel({ ...BUDGET_BUCHUNG_WERTE, '#bm-recurring': { checked: wiederkehrend }, '#bm-confirm-first': { checked: true } });
+      opts.onSave(panel);
+      ausloesen('#bm-recurring', 'change');
+      const hinweis = panel.querySelector('#bm-confirm-first-hint').textContent;
+      assert.equal(/Single|Diese Buchung/.test(hinweis), !wiederkehrend, `Hinweis passt zu wiederkehrend=${wiederkehrend}: ${hinweis}`);
+      await ausloesen('#bm-save');
+      /** @type {any} */
+      const body = gesendet.find(([path]) => path === '/budget')?.[1];
+      assert.ok(body, `POST /budget ging raus (${JSON.stringify(gesendet.map(([p]) => p))})`);
+      assert.equal(body.is_pending, erwartet.is_pending, `is_pending bei wiederkehrend=${wiederkehrend}`);
+      assert.equal(body.recurrence_confirm, erwartet.recurrence_confirm, `recurrence_confirm bei wiederkehrend=${wiederkehrend}`);
+    }
+  } finally {
+    delete g.__apiStub; delete g.__closeModal; delete g.__modalContextId; delete g.__openModal;
+    g.window.yuvomi.showToast = vorherToast;
     Object.assign(s, zuvor);
   }
 });

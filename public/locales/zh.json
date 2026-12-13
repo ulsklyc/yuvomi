@@ -1572,6 +1572,7 @@
         "intervalYearly": "每年",
         "confirmFirstLabel": "确认后再记账",
         "confirmFirstHint": "每笔生成的记账都会等待你确认。在此之前它显示在列表中，但不计入任何合计；确认时可以调整金额和日期。",
+        "confirmFirstHintSingle": "这笔记录会等待你确认。在此之前它会显示在列表中，但不计入任何总额；确认时可以调整金额和日期。",
         "pendingBadge": "待确认",
         "upcomingLabel": "尚未发生",
         "expectedSubscriptionOpen": "在订阅中查看",
