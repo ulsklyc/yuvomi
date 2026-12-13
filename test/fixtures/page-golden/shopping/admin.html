@@ -1,0 +1,465 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/kitchen/summary?today=2026-03-11 200
+# GET /api/v1/preferences 200
+# GET /api/v1/shopping 200
+# GET /api/v1/shopping/1/items 200
+# GET /api/v1/shopping/categories 200
+# GET /api/v1/shopping/stores 200
+# GET /api/v1/shopping/versions 200
+<main class="has-kitchen-tabs" id="component-root">
+  <nav aria-label="Küche" class="has-seg-indicator kitchen-tabs-bar sub-tabs-bar u-scroll-fade">
+    <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+    </span>
+    <span aria-hidden="true" class="module-seal module-seal--head">
+      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+        <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+        </path>
+        <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+        </path>
+        <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+        </path>
+      </svg>
+    </span>
+    <span aria-hidden="true" class="sub-tabs-bar__title">
+      Küche
+    </span>
+    <a class="sub-tab" data-tab-id="/meals" href="/meals" id="sub-tabs-1-tab-meals">
+      <span class="sub-tab__label">
+        Mahlzeiten
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/recipes" href="/recipes" id="sub-tabs-1-tab-recipes">
+      <span class="sub-tab__label">
+        Rezepte
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a aria-current="page" class="sub-tab sub-tab--active" data-seg-active data-tab-id="/shopping" href="/shopping" id="sub-tabs-1-tab-shopping">
+      <span class="sub-tab__label">
+        Einkauf
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/pantry" href="/pantry" id="sub-tabs-1-tab-pantry">
+      <span class="sub-tab__label">
+        Vorrat
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <div class="kitchen-tabs-bar__trailing">
+    </div>
+  </nav>
+  <div class="page-measure--narrow shopping-page" data-events-wired="true" data-popover-menus="true">
+    <h1 class="sr-only">
+      Einkauf
+    </h1>
+    <div class="page-toolbar page-toolbar--in-group shopping-toolbar">
+      <div class="page-toolbar__center">
+        <div aria-label="Einkaufslisten" class="has-fade-end list-tabs-bar u-scroll-fade" data-active-list="1" data-fade-wired="1" id="list-tabs-bar" role="group">
+          <button aria-current="true" aria-label="golden.list.01, 1 offener Artikel" class="list-tab list-tab--active" data-action="switch-list" data-id="1" type="button">
+            golden.list.01
+            <span aria-hidden="true" class="list-tab__count">
+              1
+            </span>
+          </button>
+          <button aria-label="golden.list.02, 1 offener Artikel" class="list-tab" data-action="switch-list" data-id="2" type="button">
+            golden.list.02
+            <span aria-hidden="true" class="list-tab__count">
+              1
+            </span>
+          </button>
+          <button aria-label="golden.list.03, 1 offener Artikel" class="list-tab" data-action="switch-list" data-id="3" type="button">
+            golden.list.03
+            <span aria-hidden="true" class="list-tab__count">
+              1
+            </span>
+          </button>
+          <button aria-label="golden.list.04, 1 offener Artikel" class="list-tab" data-action="switch-list" data-id="4" type="button">
+            golden.list.04
+            <span aria-hidden="true" class="list-tab__count">
+              1
+            </span>
+          </button>
+          <button aria-label="golden.list.05, 8 offene Artikel" class="list-tab" data-action="switch-list" data-id="5" type="button">
+            golden.list.05
+            <span aria-hidden="true" class="list-tab__count">
+              8
+            </span>
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="6" type="button">
+            golden.list.06
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="7" type="button">
+            golden.list.07
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="8" type="button">
+            golden.list.08
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="9" type="button">
+            golden.list.09
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="10" type="button">
+            golden.list.10
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="11" type="button">
+            golden.list.11
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="12" type="button">
+            golden.list.12
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="13" type="button">
+            golden.list.13
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="14" type="button">
+            golden.list.14
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="15" type="button">
+            golden.list.15
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="16" type="button">
+            golden.list.16
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="17" type="button">
+            golden.list.17
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="18" type="button">
+            golden.list.18
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="19" type="button">
+            golden.list.19
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="20" type="button">
+            golden.list.20
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="21" type="button">
+            golden.list.21
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="22" type="button">
+            golden.list.22
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="23" type="button">
+            golden.list.23
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="24" type="button">
+            golden.list.24
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="25" type="button">
+            golden.list.25
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="26" type="button">
+            golden.list.26
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="27" type="button">
+            golden.list.27
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="28" type="button">
+            golden.list.28
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="29" type="button">
+            golden.list.29
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="30" type="button">
+            golden.list.30
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="31" type="button">
+            golden.list.31
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="32" type="button">
+            golden.list.32
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="33" type="button">
+            golden.list.33
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="34" type="button">
+            golden.list.34
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="35" type="button">
+            golden.list.35
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="36" type="button">
+            golden.list.36
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="37" type="button">
+            golden.list.37
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="38" type="button">
+            golden.list.38
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="39" type="button">
+            golden.list.39
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="40" type="button">
+            golden.list.40
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="41" type="button">
+            golden.list.41
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="42" type="button">
+            golden.list.42
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="43" type="button">
+            golden.list.43
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="44" type="button">
+            golden.list.44
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="45" type="button">
+            golden.list.45
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="46" type="button">
+            golden.list.46
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="47" type="button">
+            golden.list.47
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="48" type="button">
+            golden.list.48
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="49" type="button">
+            golden.list.49
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="50" type="button">
+            golden.list.50
+          </button>
+          <button aria-label="golden.list.51, 0 offene Artikel" class="list-tab" data-action="switch-list" data-id="51" type="button">
+            golden.list.51
+            <span aria-hidden="true" class="list-tab__count">
+              ✓
+            </span>
+          </button>
+          <button aria-label="Neue Liste erstellen" class="list-tab__new" data-action="new-list">
+            <i aria-hidden="true" class="icon-md" data-lucide="plus">
+            </i>
+          </button>
+        </div>
+      </div>
+      <div class="page-toolbar__actions">
+        <div class="shopping-tools" id="shopping-tools">
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Aktionen für golden.list.01" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="list-actions-menu" title="Aktionen für golden.list.01" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+            </i>
+          </button>
+          <div class="popover-menu" id="list-actions-menu" popover role="menu">
+            <button class="popover-menu__item" data-action="rename-list" data-id="1" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+              </i>
+              <span>
+                Liste umbenennen
+              </span>
+            </button>
+            <button class="popover-menu__item" data-action="duplicate-list" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="copy">
+              </i>
+              <span>
+                Liste duplizieren
+              </span>
+            </button>
+            <button class="popover-menu__item" data-action="import-meals" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="utensils">
+              </i>
+              <span>
+                Aus dem Essensplan
+              </span>
+            </button>
+            <button class="popover-menu__item" data-action="send-list" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="mail">
+              </i>
+              <span>
+                Liste senden
+              </span>
+            </button>
+            <div class="popover-menu__separator" role="separator">
+            </div>
+            <button aria-checked="false" class="popover-menu__item" data-action="sort-mode" role="menuitemcheckbox" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="arrow-up-down">
+              </i>
+              <span>
+                Reihenfolge ändern
+              </span>
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden popover-menu__item-trail" data-lucide="check">
+              </i>
+            </button>
+            <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="tags">
+              </i>
+              <span>
+                Kategorien verwalten
+              </span>
+            </button>
+            <button class="popover-menu__item" data-action="manage-stores" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="store">
+              </i>
+              <span>
+                Läden verwalten
+              </span>
+            </button>
+            <div class="popover-menu__separator" role="separator">
+            </div>
+            <button class="popover-menu__item popover-menu__item--danger" data-action="delete-list" data-id="1" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="trash">
+              </i>
+              <span>
+                Liste löschen
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="list-content" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;">
+      <div class="quick-add">
+        <form autocomplete="off" class="quick-add__form" id="quick-add-form" novalidate>
+          <div class="quick-add__input-wrap">
+            <input :value aria-label="Artikelname" autocomplete="off" class="quick-add__input" id="item-name-input" placeholder="Artikel hinzufügen…" type="text">
+            <div class="autocomplete-dropdown" hidden id="autocomplete-dropdown">
+            </div>
+          </div>
+          <input :value aria-label="Menge" autocomplete="off" class="quick-add__qty" id="item-qty-input" placeholder="Menge" type="text">
+          <select aria-label="Kategorie" class="quick-add__cat" id="item-cat-select">
+            <option value="Obst &amp; Gemüse">
+              Obst &amp; Gemüse
+            </option>
+            <option value="Backwaren">
+              Backwaren
+            </option>
+            <option value="Milchprodukte">
+              Milchprodukte
+            </option>
+            <option value="Fleisch &amp; Fisch">
+              Fleisch &amp; Fisch
+            </option>
+            <option value="Tiefkühl">
+              Tiefkühl
+            </option>
+            <option value="Getränke">
+              Getränke
+            </option>
+            <option value="Haushalt">
+              Haushalt
+            </option>
+            <option value="Drogerie">
+              Drogerie
+            </option>
+            <option :selected value="Sonstiges">
+              Sonstiges
+            </option>
+          </select>
+          <button class="btn btn--secondary btn--sm quick-add__btn" type="submit">
+            Hinzufügen
+          </button>
+        </form>
+      </div>
+      <div class="items-list list-scroller page-scrollport" data-reorder-wired="1" data-scroll-port="shopping" id="items-list">
+        <div class="is-sized items-lanes">
+          <div class="item-category list-group" data-category="Sonstiges">
+            <h2 class="list-group__title">
+              <button aria-controls="shopping-category-rows-0" aria-expanded="true" class="list-group__toggle" data-category-toggle="id:9" type="button">
+                <i aria-hidden="true" class="list-group__chevron" data-lucide="chevron-down">
+                </i>
+                <span>
+                  Sonstiges
+                </span>
+              </button>
+              <span class="list-group__count">
+                1
+              </span>
+            </h2>
+            <div class="row-carrier" id="shopping-category-rows-0">
+              <div class="swipe-row" data-swipe-checked="0" data-swipe-id="10">
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--done swipe-reveal--leading">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="check">
+                    </i>
+                    <span>
+                      Abhaken
+                    </span>
+                  </template>
+                </div>
+                <div aria-hidden="true" class="swipe-reveal swipe-reveal--delete swipe-reveal--trailing">
+                  <template data-swipe-reveal>
+                    <i aria-hidden="true" class="icon-xl" data-lucide="trash-2">
+                    </i>
+                    <span>
+                      Löschen
+                    </span>
+                  </template>
+                </div>
+                <div class="list-row shopping-item" data-item-id="10">
+                  <button aria-label="golden.item.list-1 abhaken" class="item-check" data-action="toggle-item" data-checked="0" data-id="10">
+                    <i aria-hidden="true" class="item-check__icon" data-lucide="check">
+                    </i>
+                  </button>
+                  <div class="list-row__main">
+                    <div class="list-row__name">
+                      golden.item.list-1
+                    </div>
+                    <div class="list-row__meta">
+                      <span class="shopping-item__quantity">
+                        1
+                      </span>
+                    </div>
+                  </div>
+                  <div class="list-row__actions">
+                    <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für golden.item.list-1" class="popover-menu__trigger row-action row-action--more" popovertarget="shopping-item-menu-10" title="Weitere Aktionen für golden.item.list-1" type="button">
+                      <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                      </i>
+                    </button>
+                    <div class="popover-menu" id="shopping-item-menu-10" popover role="menu">
+                      <template data-popover-entries>
+                        <button class="popover-menu__item" data-action="item-details" data-id="10" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                          </i>
+                          <span>
+                            Bearbeiten
+                          </span>
+                        </button>
+                        <button class="popover-menu__item popover-menu__item--danger" data-action="delete-item" data-id="10" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                          </i>
+                          <span>
+                            Löschen
+                          </span>
+                        </button>
+                      </template>
+                    </div>
+                    <button aria-label="Reihenfolge ändern: golden.item.list-1, Position 1 von 1" class="list-row__drag row-action" data-action="reorder-handle" data-id="10" title="Ziehen oder mit den Pfeiltasten sortieren">
+                      <i aria-hidden="true" class="icon-md" data-lucide="grip-vertical">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="item-ticked list-group" hidden>
+            <h2 class="list-group__title">
+              <button aria-controls="shopping-ticked-rows" aria-expanded="false" aria-labelledby="shopping-ticked-label shopping-ticked-count" class="list-group__toggle" data-ticked-toggle type="button">
+                <i aria-hidden="true" class="list-group__chevron list-group__chevron--collapsed" data-lucide="chevron-down">
+                </i>
+                <span id="shopping-ticked-label">
+                  Abgehakt
+                </span>
+              </button>
+              <span class="list-group__count" id="shopping-ticked-count">
+                0
+              </span>
+            </h2>
+            <div class="row-carrier" hidden id="shopping-ticked-rows">
+            </div>
+          </div>
+        </div>
+      </div>
+      <div aria-live="polite" class="sr-only" id="items-reorder-announce" role="status">
+      </div>
+    </div>
+    <button aria-label="Artikel hinzufügen" class="page-fab" data-dock-label="Artikel" id="fab-new-item">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
