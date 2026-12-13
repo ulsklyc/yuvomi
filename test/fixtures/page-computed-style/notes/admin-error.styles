@@ -466,6 +466,7 @@ main#component-root
         align-content: start
         row-gap: 12px
         column-gap: 12px
+        grid-template-columns: repeat(4, minmax(0px, 1fr))
         div.skeleton-list
           display: flex
           box-sizing: border-box

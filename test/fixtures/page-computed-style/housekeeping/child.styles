@@ -308,6 +308,7 @@ main#component-root
           align-items: center
           row-gap: 12px
           column-gap: 12px
+          grid-template-columns: 48px minmax(0px, 1fr) auto
           div.housekeeping-avatar
             display: grid
             box-sizing: border-box
@@ -495,6 +496,7 @@ main#component-root
         align-items: start
         row-gap: 16px
         column-gap: 16px
+        grid-template-columns: minmax(0px, 1fr)
         section.housekeeping-section
           box-sizing: border-box
           min-height: auto

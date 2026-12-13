@@ -1125,6 +1125,7 @@ main#component-root
             align-items: start
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: repeat(4, minmax(0px, 1fr))
             div.kanban-col
               display: flex
               box-sizing: border-box
