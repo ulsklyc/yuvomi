@@ -1023,7 +1023,7 @@
         "toPantryAllToPlaceholder": "Wybierz miejsce …",
         "summaryRemaining": "Do kupienia",
         "summaryPurchased": "W koszyku",
-        "summaryTotal": "Szacowana suma",
+        "summaryTotal": "Razem",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "około {{price}}",
         "metaSeparator": " · "

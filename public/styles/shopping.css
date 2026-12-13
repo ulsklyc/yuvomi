@@ -1061,10 +1061,6 @@
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
   white-space: nowrap;
-  /* Die Menge ist das letzte Glied: ihre rechte Kante ist die der Spalte, das
-   * Etikett steht davor (im Markup steht sie zuerst - so liest der
-   * Screenreader "Name, Menge, Etikett"). */
-  order: 1;
 }
 
 /* DAS ETIKETT IST EINE FRAGE DER BREITE, NICHT DES GERÄTS - dieselbe Regel und
@@ -1259,30 +1255,32 @@
 
 .shopping-price-summary__value {
   color: var(--color-text-secondary);
-  font-weight: var(--font-weight-medium, 500);
+  font-weight: var(--font-weight-medium);
 }
 
-.shopping-price-summary__dot {
-  opacity: 0.6;
+/* Strukturtrenner wie `.contact-item__meta-sep`: eine Stufe leiser ueber die
+ * Token-Rolle, nie ueber `opacity` - die Deckung multipliziert den Kontrast
+ * herunter (DESIGN.md, Zuruecknahme-Regel). */
+.shopping-price-summary__dot,
+.shopping-item__dot {
+  color: var(--color-text-tertiary);
   user-select: none;
 }
 
+/* Menge und Zeilenpreis als EIN Glied der Metazeile (#1003). Die Gruppe ist
+ * das letzte Glied: ihre rechte Kante ist die der Spalte, das Etikett steht
+ * davor (im Markup steht sie zuerst - so liest der Screenreader "Name, Menge,
+ * Preis, Etikett"). Das `order` sitzt an der Gruppe, nicht an der Menge darin:
+ * dort schob es die Menge hinter den Preis ("· 1,29 € 2"). Schrift und Farbe
+ * erbt sie von der Metazeile, wie vorher die Menge allein. */
 .shopping-item__subtotal-group {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex-shrink: 0;
   order: 1;
-}
-
-.shopping-item__dot {
-  opacity: 0.6;
-  user-select: none;
-  font-weight: var(--font-weight-regular);
 }
 
 .shopping-item__quantity,

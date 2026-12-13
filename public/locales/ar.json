@@ -1075,7 +1075,7 @@
         "toPantryAllToPlaceholder": "اختر مكانًا …",
         "summaryRemaining": "للشراء",
         "summaryPurchased": "في السلة",
-        "summaryTotal": "الإجمالي التقديري",
+        "summaryTotal": "الإجمالي",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "حوالي {{price}}",
         "metaSeparator": " · "

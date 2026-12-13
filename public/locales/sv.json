@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "Välj en plats …",
         "summaryRemaining": "Att köpa",
         "summaryPurchased": "I varukorgen",
-        "summaryTotal": "Uppskattad summa",
+        "summaryTotal": "Totalt",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "cirka {{price}}",
         "metaSeparator": " · "

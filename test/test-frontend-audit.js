@@ -22157,7 +22157,13 @@ test('R18: die Einkaufszeile fuehrt die Menge in der Namenszeile und kappt den N
   assert.match(main.body, /align-items:\s*baseline/, 'Name und Menge stehen auf einer Grundlinie');
   const qty = rules.find((rule) => rule.at.length === 0 && rule.selector.trim() === '.shopping-item__quantity');
   assert.match(qty.body, /font-variant-numeric:\s*tabular-nums/);
-  assert.match(qty.body, /order:\s*1/, 'die Menge schliesst die Zeile rechts ab, das Etikett steht davor');
+  // Seit #1003 stehen Menge und Preis in EINER Gruppe; sie schliesst die
+  // Zeile rechts ab. Ein `order` an der Menge schoebe sie IN der Gruppe hinter
+  // den Preis.
+  const group = rules.find((rule) => rule.at.length === 0 && rule.selector.trim() === '.shopping-item__subtotal-group');
+  assert.ok(group, '.shopping-item__subtotal-group fehlt');
+  assert.match(group.body, /order:\s*1/, 'Menge und Preis schliessen die Zeile rechts ab, das Etikett steht davor');
+  assert.doesNotMatch(qty.body, /(?:^|[;\s])order\s*:/, 'die Menge traegt kein eigenes order, sonst steht sie hinter dem Preis');
   // Der P0 "Broc..." (Critique 2026-07-30): keine Regel kappt den Artikelnamen.
   const cut = rules.filter((rule) => r18Parts(rule).some((p) => /\.shopping-item(?:--[\w-]+)? .*\.list-row__name$|\.shopping-item \.list-row__name$/.test(p))
     && /text-overflow:\s*ellipsis|white-space:\s*nowrap|line-clamp/.test(rule.body));

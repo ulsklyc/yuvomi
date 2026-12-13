@@ -753,23 +753,25 @@ test('Der Listen-Scroller traegt einen duennen, getoenten Scrollbalken (#1039)',
   }
 });
 
-// --------------------------------------------------------
-// Preisschätzung und Summenzeile (#1003)
-// --------------------------------------------------------
-test('Preisschätzung und Summenzeile im Markup und Styling (#1003)', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
-  assert(/function itemPriceCents\(item\)/.test(source), 'itemPriceCents muss als Preisfunktion existieren');
-  assert(/item\.price_cents \?\? item\.estimated_price_cents/.test(source), 'getippter Preis sticht Schätzpreis');
-  assert(!/parseItemQuantity/.test(source), 'keine automatische Mengenmultiplikation');
-  assert(/renderShoppingSummary\(container\)/.test(source), 'renderShoppingSummary muss existieren');
-  assert(/t\('shopping\.estimatedPrice'/.test(source), 'Schätzpreis muss lokalisiertes Format nutzen');
-  assert(/t\('shopping\.estimatedPriceAria'/.test(source), 'Schätzpreis muss barrierefreies Aria-Label nutzen');
-  assert(/t\('shopping\.metaSeparator'/.test(source), 'Trennzeichen muss lokalisiert sein');
-
+test('Menge und Preis stehen in der Metazeile in Lesereihenfolge, Trenner ohne Deckung (#1003)', () => {
   const css = readFileSync(new URL('../public/styles/shopping.css', import.meta.url), 'utf8');
-  assert(/\.shopping-price-summary\s*\{[^}]*display:\s*flex;/s.test(css), 'Summenzeile ist als ruhige Flex-Zeile gestaltet');
-  assert(/\.shopping-item__price--estimated\s*\{[^}]*color:\s*var\(--color-text-tertiary\);/s.test(css),
-    'Schätzpreis nutzt var(--color-text-tertiary) für barrierefreien Kontrast (WCAG AA)');
+  const rules = [...eachRule(css)];
+  /** @param {string} sel */
+  const bodiesOf = (sel) => rules.filter((r) => r.selector.split(',').map((x) => x.trim()).includes(sel)).map((r) => r.body);
+  // Die Menge steht IN der Gruppe aus Menge und Preis. Ein `order` an ihr
+  // schob sie hinter den Preis: gemessen "· ~1,29 € | 2" bei 375px.
+  for (const body of bodiesOf('.shopping-item__quantity')) {
+    assert(!/(^|[;\s])order\s*:/.test(body), '.shopping-item__quantity traegt kein order - es gehoert an .shopping-item__subtotal-group');
+  }
+  assert(bodiesOf('.shopping-item__subtotal-group').some((b) => /(^|[;\s])order:\s*1\b/.test(b)),
+    'die Gruppe bleibt das letzte Glied der Metazeile, das Etikett steht davor');
+  for (const sel of ['.shopping-item__dot', '.shopping-price-summary__dot']) {
+    const bodies = bodiesOf(sel);
+    assert(bodies.length > 0, `${sel} hat eine Regel`);
+    for (const body of bodies) {
+      assert(!/(^|[;\s])opacity\s*:/.test(body), `${sel}: Zuruecknahme ueber die Token-Rolle, nie ueber opacity`);
+    }
+  }
 });
 
 // --------------------------------------------------------

@@ -938,7 +938,7 @@
         "toPantryAllToPlaceholder": "Vyberte místo …",
         "summaryRemaining": "K nákupu",
         "summaryPurchased": "V košíku",
-        "summaryTotal": "Odhadovaný součet",
+        "summaryTotal": "Celkem",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "přibližně {{price}}",
         "metaSeparator": " · "

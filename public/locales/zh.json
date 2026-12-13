@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "选择位置 …",
         "summaryRemaining": "待买",
         "summaryPurchased": "在购物车",
-        "summaryTotal": "预估总计",
+        "summaryTotal": "合计",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "约 {{price}}",
         "metaSeparator": " · "

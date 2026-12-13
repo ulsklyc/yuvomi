@@ -883,7 +883,7 @@
         "toPantryAllToPlaceholder": "Pilih tempat …",
         "summaryRemaining": "Perlu dibeli",
         "summaryPurchased": "Di keranjang",
-        "summaryTotal": "Perkiraan total",
+        "summaryTotal": "Total",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "sekitar {{price}}",
         "metaSeparator": " · "

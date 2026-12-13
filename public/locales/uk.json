@@ -1005,7 +1005,7 @@
         "toPantryAllToPlaceholder": "Виберіть місце …",
         "summaryRemaining": "До покупки",
         "summaryPurchased": "У кошику",
-        "summaryTotal": "Орієнтовна сума",
+        "summaryTotal": "Разом",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "приблизно {{price}}",
         "metaSeparator": " · "

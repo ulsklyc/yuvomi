@@ -883,7 +883,7 @@
         "toPantryAllToPlaceholder": "Ort wählen …",
         "summaryRemaining": "Noch zu kaufen",
         "summaryPurchased": "Im Einkaufswagen",
-        "summaryTotal": "Geschätzte Summe",
+        "summaryTotal": "Summe",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "ungefähr {{price}}",
         "metaSeparator": " · "

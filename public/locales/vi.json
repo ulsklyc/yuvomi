@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "Chọn nơi …",
         "summaryRemaining": "Cần mua",
         "summaryPurchased": "Trong giỏ",
-        "summaryTotal": "Ước tính tổng",
+        "summaryTotal": "Tổng cộng",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "khoảng {{price}}",
         "metaSeparator": " · "

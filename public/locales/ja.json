@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "場所を選択 …",
         "summaryRemaining": "購入予定",
         "summaryPurchased": "カート内",
-        "summaryTotal": "見積もり合計",
+        "summaryTotal": "合計",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "約{{price}}",
         "metaSeparator": " · "

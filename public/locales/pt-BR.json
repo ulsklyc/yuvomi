@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "Escolha um local …",
         "summaryRemaining": "A comprar",
         "summaryPurchased": "No carrinho",
-        "summaryTotal": "Total estimado",
+        "summaryTotal": "Total",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "cerca de {{price}}",
         "metaSeparator": " · "

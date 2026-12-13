@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "Válassz helyet …",
         "summaryRemaining": "Megveendő",
         "summaryPurchased": "A kosárban",
-        "summaryTotal": "Becsült összeg",
+        "summaryTotal": "Összesen",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "körülbelül {{price}}",
         "metaSeparator": " · "

@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "Bir yer seç …",
         "summaryRemaining": "Alınacaklar",
         "summaryPurchased": "Sepette",
-        "summaryTotal": "Tahmini toplam",
+        "summaryTotal": "Toplam",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "yaklaşık {{price}}",
         "metaSeparator": " · "

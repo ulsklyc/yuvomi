@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "Επιλέξτε θέση …",
         "summaryRemaining": "Προς αγορά",
         "summaryPurchased": "Στο καλάθι",
-        "summaryTotal": "Εκτιμώμενο σύνολο",
+        "summaryTotal": "Σύνολο",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "περίπου {{price}}",
         "metaSeparator": " · "

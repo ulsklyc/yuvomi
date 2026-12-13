@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "जगह चुनें …",
         "summaryRemaining": "खरीदने के लिए",
         "summaryPurchased": "कार्ट में",
-        "summaryTotal": "अनुमानित कुल",
+        "summaryTotal": "कुल",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "लगभग {{price}}",
         "metaSeparator": " · "

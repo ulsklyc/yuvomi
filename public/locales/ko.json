@@ -883,7 +883,7 @@
         "toPantryAllToPlaceholder": "장소 선택 …",
         "summaryRemaining": "구매 예정",
         "summaryPurchased": "장바구니",
-        "summaryTotal": "예상 합계",
+        "summaryTotal": "합계",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "약 {{price}}",
         "metaSeparator": " · "

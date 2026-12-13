@@ -883,7 +883,7 @@
         "toPantryAllToPlaceholder": "Pumili ng lugar …",
         "summaryRemaining": "Bibilhin",
         "summaryPurchased": "Nasa cart",
-        "summaryTotal": "Tinatayang kabuuan",
+        "summaryTotal": "Kabuuan",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "humigit-kumulang {{price}}",
         "metaSeparator": " · "

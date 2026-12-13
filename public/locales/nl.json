@@ -865,7 +865,7 @@
         "toPantryAllToPlaceholder": "Kies een plek …",
         "summaryRemaining": "Nog kopen",
         "summaryPurchased": "In winkelmand",
-        "summaryTotal": "Geschat totaal",
+        "summaryTotal": "Totaal",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "ongeveer {{price}}",
         "metaSeparator": " · "

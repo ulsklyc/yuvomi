@@ -883,7 +883,7 @@
         "toPantryAllToPlaceholder": "یک مکان انتخاب کنید …",
         "summaryRemaining": "برای خرید",
         "summaryPurchased": "در سبد",
-        "summaryTotal": "مجموع تخمینی",
+        "summaryTotal": "مجموع",
         "estimatedPrice": "~ {{price}}",
         "estimatedPriceAria": "حدود {{price}}",
         "metaSeparator": " · "
