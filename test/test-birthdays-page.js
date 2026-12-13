@@ -152,8 +152,13 @@ test('Loeschen: ist die Seite inzwischen eine andere, zeichnet die alte Liste ni
   await withBirthdays({}, async (page) => {
     page.motion.length = 0;
     page.birthdays.deleteBirthday(9);
-    page.birthdays.setContainerForTest(/** @type {any} */ (page.doc.createElement('div')));
+    // Die naechste Seite hat wieder eine Liste: zeichnete der alte Weg nach,
+    // landete der Bestand in ihr.
+    const next = page.doc.createElement('div');
+    next.insertAdjacentHTML('beforeend', '<div id="birthdays-list"></div>');
+    page.birthdays.setContainerForTest(/** @type {any} */ (next));
     await settle(10);
     assert.deepEqual(page.motion.map(([name]) => name), ['collapseRow'], 'nach dem Ausklappen kein Neuzeichnen in eine fremde Seite');
+    assert.equal(next.querySelectorAll('[data-swipe-id]').length, 0, 'die neue Seite bleibt, wie sie ist');
   });
 });
