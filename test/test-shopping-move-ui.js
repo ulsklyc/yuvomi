@@ -27,7 +27,7 @@ const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
 globalThis.document.getElementById = () => null;
 
-const { __test: shopping } = await import('../public/pages/shopping.js');
+const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 
 const item = (over = {}) => ({
   id: 10, list_id: 1, name: 'Dübel', quantity: '20', category: 'Sonstiges', is_checked: 0,

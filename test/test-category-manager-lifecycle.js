@@ -4,7 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageSourceFiles } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = class CustomEvent extends Event {
@@ -462,9 +462,8 @@ test('ohne errorFallbackKey sagt der Verwalter den allgemeinen Satz, nie den des
 });
 
 test('der Einkauf verlangt den allgemeinen Satz an beiden Verwaltern', async () => {
-  const { readFileSync } = await import('node:fs');
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
-  const page = withoutCommentsKeepingLines(readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8'));
+  const page = withoutCommentsKeepingLines(pageSource('shopping'));
   const calls = [...page.matchAll(/manager\.configure\(\{[\s\S]*?\n\s*\}\);/g)].map((m) => m[0]);
   assert.equal(calls.length, 2, 'Laeden und Kategorien');
   for (const call of calls) assert.match(call, /errorFallbackKey:\s*'common\.errorGeneric'/);
@@ -632,8 +631,8 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
     'inventory/dialogs/managers.ts: inventory_location_not_found',
     'notes.js: notes_category_not_found',
     'pantry.js: pantry_location_not_found',
-    'shopping.js: shopping_category_not_found',
-    'shopping.js: shopping_store_not_found',
+    'shopping/dialogs/managers.ts: shopping_category_not_found',
+    'shopping/dialogs/managers.ts: shopping_store_not_found',
     'tasks/dialogs/tags.ts: tasks_category_not_found',
   ]);
 });
@@ -815,5 +814,5 @@ test('numericKeys: only the managers keyed by row ids switch it on (pantry and i
       if (/numericKeys:\s*true/.test(m[0])) found.push(`${file}: ${m[1]}`);
     }
   }
-  assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry.js: /pantry/locations', 'shopping.js: /shopping/categories']);
+  assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry.js: /pantry/locations', 'shopping/dialogs/managers.ts: /shopping/categories']);
 });

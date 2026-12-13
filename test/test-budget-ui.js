@@ -983,7 +983,7 @@ const withoutComments = (src) => {
 // Waehrung gibt es auch ausserhalb von Budget (Hauspflege rechnet Tages- und
 // Stundensaetze ab, das Inventar fuehrt Kaufpreise, der Einkauf Preise).
 const inventory = pageSource('inventory');
-const shoppingPage = read('../public/pages/shopping.js');
+const shoppingPage = pageSource('shopping');
 const transferDialog = read('../public/components/budget-transfer-dialog.js');
 const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],
   ['budget-transfer-dialog.js', transferDialog]];
@@ -1179,7 +1179,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // nur ungesehen: unter en-US wurde "1,000 g" zur Menge 1 (Faktor 1000), unter ar-EG
   // oder fa kam eine Eingabe in oestlichen Ziffern gar nicht erst an, weil `\d` ASCII
   // ist. Ein Guard, der eine bekannte Fundstelle ausnimmt, haelt genau sie offen.
-  const einkauf = withoutComments(read('../public/pages/shopping.js'));
+  const einkauf = withoutComments(pageSource('shopping'));
   assert.doesNotMatch(einkauf, /function (centsToInput|inputToCents)\b/,
     'shopping.js rechnet Preise wieder selbst um');
   assert.match(einkauf, /amountInputToCents\(priceRoh/,
