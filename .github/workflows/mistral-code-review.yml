@@ -53,9 +53,75 @@ jobs:
         run: |
           set -euo pipefail
           gh pr view "$PR" --repo "$REPO" \
-            --json number,title,body,author,headRefOid,headRefName,baseRefName \
+            --json number,title,body,author,headRefOid,headRefName,baseRefName,baseRefOid,changedFiles \
             > "$RUNNER_TEMP/pr.json"
-          gh pr diff "$PR" --repo "$REPO" > "$RUNNER_TEMP/diff.patch"
+          # UEBER 20000 DIFF-ZEILEN (#3103) antwortet die API auf `gh pr diff`
+          # mit HTTP 406 too_large (Golden-Master-PRs mit ihren Fixtures). Dann
+          # entsteht der Diff aus der Dateiliste, ohne test/fixtures/ (erzeugt,
+          # die Suiten pruefen sie) und ohne Dateien, zu denen die API keinen
+          # Patch liefert. Was fehlt, steht in teil.txt und damit im Prompt und
+          # in der Kopfzeile des Reviews: teilweise geprueft, nie stilles Gruen.
+          # Jeder andere Fehler bleibt ein Fehler.
+          # DIFF-ANFANG
+          teilweise=no
+          if ! gh pr diff "$PR" --repo "$REPO" > "$RUNNER_TEMP/diff.patch" 2> "$RUNNER_TEMP/diff.err"; then
+            cat "$RUNNER_TEMP/diff.err" >&2
+            grep -qE 'exceeded the maximum number of lines|too_large' "$RUNNER_TEMP/diff.err" || exit 1
+            echo "::notice::Der Diff von PR #$PR ist zu gross fuer gh pr diff; er entsteht aus der Dateiliste, ohne test/fixtures/."
+            gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[]' > "$RUNNER_TEMP/dateien.jsonl"
+            jq -rs '.[] | select((.filename | startswith("test/fixtures/") | not) and (.patch != null))
+              | (.previous_filename // .filename) as $alt
+              | "diff --git a/\($alt) b/\(.filename)\n--- a/\($alt)\n+++ b/\(.filename)\n\(.patch)"' \
+              "$RUNNER_TEMP/dateien.jsonl" > "$RUNNER_TEMP/diff.patch"
+            # OHNE PATCH: Bei grossen PRs laesst die API den Patch gerade bei
+            # den Code-Dateien weg (gemessen an #3102: page-golden.js,
+            # test-page-golden.js, golden-server.js). Bis zu 50 davon entstehen
+            # aus den Dateiinhalten (Merge-Basis gegen Head, Contents-API, kein
+            # Checkout); Binaerdateien und der Rest bleiben genannt.
+            jq -rs '.[] | select((.filename | startswith("test/fixtures/") | not) and (.patch == null))
+              | [.status, (.previous_filename // .filename), .filename] | @tsv' \
+              "$RUNNER_TEMP/dateien.jsonl" > "$RUNNER_TEMP/ohne-patch.tsv"
+            : > "$RUNNER_TEMP/ohne-patch.txt"
+            nachgezogen=0
+            if [ -s "$RUNNER_TEMP/ohne-patch.tsv" ]; then
+              kopf_sha=$(jq -r '.headRefOid' "$RUNNER_TEMP/pr.json")
+              basis_sha=$(gh api "repos/$REPO/compare/$(jq -r '.baseRefOid' "$RUNNER_TEMP/pr.json")...$kopf_sha" --jq '.merge_base_commit.sha')
+              inhalt() {
+                gh api -H 'Accept: application/vnd.github.raw' \
+                  "repos/$REPO/contents/$(jq -rn --arg p "$1" '$p | split("/") | map(@uri) | join("/")')?ref=$2"
+              }
+              while IFS=$'\t' read -r status alt neu; do
+                if [ "$nachgezogen" -ge 50 ]; then echo "$neu" >> "$RUNNER_TEMP/ohne-patch.txt"; continue; fi
+                : > "$RUNNER_TEMP/vorher" ; : > "$RUNNER_TEMP/nachher"
+                if { [ "$status" = added ] || inhalt "$alt" "$basis_sha" > "$RUNNER_TEMP/vorher"; } \
+                  && { [ "$status" = removed ] || inhalt "$neu" "$kopf_sha" > "$RUNNER_TEMP/nachher"; }; then
+                  rc=0
+                  diff -u --label "a/$alt" --label "b/$neu" "$RUNNER_TEMP/vorher" "$RUNNER_TEMP/nachher" > "$RUNNER_TEMP/stueck" || rc=$?
+                  if [ "$rc" -le 1 ] && ! grep -q '^Binary files' "$RUNNER_TEMP/stueck"; then
+                    { echo "diff --git a/$alt b/$neu"; cat "$RUNNER_TEMP/stueck"; } >> "$RUNNER_TEMP/diff.patch"
+                    nachgezogen=$((nachgezogen + 1))
+                    continue
+                  fi
+                fi
+                echo "$neu" >> "$RUNNER_TEMP/ohne-patch.txt"
+              done < "$RUNNER_TEMP/ohne-patch.tsv"
+            fi
+            gelistet=$(jq -s 'length' "$RUNNER_TEMP/dateien.jsonl")
+            geaendert=$(jq -r '.changedFiles // 0' "$RUNNER_TEMP/pr.json")
+            fixtures=$(jq -s '[.[] | select(.filename | startswith("test/fixtures/"))] | length' "$RUNNER_TEMP/dateien.jsonl")
+            ohne=$(paste -sd ',' "$RUNNER_TEMP/ohne-patch.txt" | sed 's/,/, /g')
+            {
+              echo "Der volle Diff hat mehr als 20000 Zeilen; geprueft wird ein Teil-Diff aus der Dateiliste."
+              [ "$fixtures" -gt 0 ] && echo "- test/fixtures/: $fixtures Datei(en) nicht im Diff (erzeugte Fixtures)."
+              [ "$nachgezogen" -gt 0 ] && echo "- $nachgezogen Datei(en) ohne Patch der API aus den Dateiinhalten verglichen."
+              [ -n "$ohne" ] && echo "- ohne Patch, nicht im Diff: $ohne"
+              [ "$gelistet" -lt "$geaendert" ] && echo "- die Dateiliste der API endet bei $gelistet von $geaendert Dateien; der Rest fehlt."
+              true
+            } > "$RUNNER_TEMP/teil.txt"
+            teilweise=yes
+          fi
+          echo "teilweise=$teilweise" >> "$GITHUB_OUTPUT"
+          # DIFF-ENDE
           # Riesige Diffs (Lockfiles) werden abgeschnitten; der Prompt sagt es.
           # Geschnitten wird an der letzten vollen Zeile, bei einer einzigen
           # riesigen Zeile (minifizierte Datei) an der letzten vollen
@@ -81,6 +147,7 @@ jobs:
         if: env.MISTRAL_KONFIGURIERT == 'true'
         env:
           ABGESCHNITTEN: ${{ steps.daten.outputs.abgeschnitten }}
+          TEILWEISE: ${{ steps.daten.outputs.teilweise }}
         run: |
           set -euo pipefail
           titel=$(jq -r '.title // ""' "$RUNNER_TEMP/pr.json")
@@ -101,6 +168,7 @@ jobs:
           - Danach konkrete Befunde mit Datei und Zeilennummer aus dem Diff (z. B. "server/auth.js:42"), gruppiert in "Blocker", "Hinweise" und "Fragen". Nur Befunde, die du am Diff belegen kannst; keine Stilpredigten.
           - Gibt es nichts zu beanstanden, sage das in einem Satz.
           - Ist der Diff abgeschnitten, bewerte nur, was du siehst, und weise am Ende darauf hin.
+          - Ist der Diff nur ein Teil-Diff (Abschnitt "Nicht im Diff"), bewerte nur die enthaltenen Dateien und behaupte nichts ueber die fehlenden.
 
           Pruefe besonders:
           - Sicherheit: Auth und Rechte, Secrets, SQL-Injection, XSS, Pfad-Traversal.
@@ -121,6 +189,7 @@ jobs:
           zaun=$(printf '%*s' "$zaunlaenge" '' | tr ' ' '`')
           # ZAUN-ENDE
 
+          # NUTZER-ANFANG
           {
             echo "Repository: $REPO"
             echo "Pull Request: #$PR - $titel"
@@ -132,6 +201,12 @@ jobs:
             cat "$RUNNER_TEMP/body.txt"
             echo "$zaun"
             echo
+            if [ "$TEILWEISE" = "yes" ]; then
+              echo "## Nicht im Diff"
+              echo
+              cat "$RUNNER_TEMP/teil.txt"
+              echo
+            fi
             echo "## Diff"
             if [ "$ABGESCHNITTEN" = "yes" ]; then
               echo
@@ -142,11 +217,13 @@ jobs:
             cat "$RUNNER_TEMP/diff.patch"
             echo "$zaun"
           } > "$RUNNER_TEMP/nutzer.txt"
+          # NUTZER-ENDE
 
       - name: Mistral API aufrufen
         if: env.MISTRAL_KONFIGURIERT == 'true'
         env:
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          TEILWEISE: ${{ steps.daten.outputs.teilweise }}
         run: |
           set -euo pipefail
           jq -n \
@@ -214,12 +291,22 @@ jobs:
             exit 1
           fi
           # ANTWORT-ENDE
+          # Die Luecke eines Teil-Diffs schreibt der Workflow selbst in die
+          # Kopfzeile, nicht das Modell: sie steht da, was es auch antwortet.
+          # KOPF-ANFANG
           kopf=$(jq -r '.headRefOid // ""' "$RUNNER_TEMP/pr.json")
           {
-            echo "#### Mistral Code Review ($MISTRAL_MODELL, Commit \`${kopf:0:12}\`)"
+            if [ "$TEILWEISE" = "yes" ]; then
+              echo "#### Mistral Code Review ($MISTRAL_MODELL, Commit \`${kopf:0:12}\`) - teilweise geprueft"
+              echo
+              cat "$RUNNER_TEMP/teil.txt"
+            else
+              echo "#### Mistral Code Review ($MISTRAL_MODELL, Commit \`${kopf:0:12}\`)"
+            fi
             echo
             printf '%s\n' "$text"
           } > "$RUNNER_TEMP/review.md"
+          # KOPF-ENDE
 
       - name: Review als PR-Review posten
         if: env.MISTRAL_KONFIGURIERT == 'true'

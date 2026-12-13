@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tempDir } from './tmp-dir.js';
 import { execFileSync } from 'node:child_process';
@@ -288,4 +288,165 @@ test('die Antwort kommt gestreamt, eine lange Denkphase laeuft nicht ins Zeitlim
   assert.equal(lauf([denken, stueck('halber Befu', 'length')]), null, 'finish_reason length wurde gepostet');
   assert.equal(lauf([denken, stueck('', 'stop')]), null, 'nur Denkspur wurde gepostet');
   assert.equal(lauf([denken, stueck('halber Befu'), { object: 'error', message: 'overloaded' }]), null, 'ein Fehler mitten im Stream wurde gepostet');
+});
+
+/**
+ * Fuehrt den Diff-Schritt (DIFF-ANFANG..DIFF-ENDE) mit einem gestellten `gh`
+ * aus: `gh pr diff` liefert `diff` oder scheitert mit `diffFehler`, `gh api`
+ * liefert die Dateiliste als JSON-Zeilen, `gh api .../compare/...` die
+ * Merge-Basis `basis0`, `gh api ... contents/<pfad>?ref=<sha>` den Inhalt aus
+ * `inhalte[sha][pfad]` (der Pfad so, wie die URL ihn traegt), sonst 404.
+ * @param {{ diff?: string, diffFehler?: string, dateien?: object[], geaendert?: number,
+ *   inhalte?: Record<string, Record<string, string | Buffer>> }} lage
+ */
+function diffSchritt({ diff = '', diffFehler = '', dateien = [], geaendert = dateien.length, inhalte = {} }) {
+  const skript = workflow.match(/# DIFF-ANFANG\n([\s\S]*?)\n\s*# DIFF-ENDE/)?.[1];
+  assert.ok(skript, 'Diff-Schritt (DIFF-ANFANG..DIFF-ENDE) nicht gefunden');
+  const dir = tempDir('yuvomi-mistral-diff-');
+  writeFileSync(join(dir, 'pr.json'), JSON.stringify({ changedFiles: geaendert, headRefOid: 'kopf1', baseRefOid: 'main1' }));
+  for (const [sha, pfade] of Object.entries(inhalte)) {
+    for (const [pfad, text] of Object.entries(pfade)) {
+      mkdirSync(join(dir, 'inhalt', sha, pfad, '..'), { recursive: true });
+      writeFileSync(join(dir, 'inhalt', sha, pfad), text);
+    }
+  }
+  writeFileSync(join(dir, 'diff.ok'), diff);
+  writeFileSync(join(dir, 'diff.fehler'), diffFehler);
+  writeFileSync(join(dir, 'api.jsonl'), dateien.map((d) => JSON.stringify(d)).join('\n') + (dateien.length ? '\n' : ''));
+  writeFileSync(join(dir, 'out'), '');
+  const gh = `gh() {
+    case "$*" in
+      "pr diff "*) if [ -s "$RUNNER_TEMP/diff.fehler" ]; then cat "$RUNNER_TEMP/diff.fehler" >&2; return 1; fi; cat "$RUNNER_TEMP/diff.ok" ;;
+      "api --paginate repos/o/r/pulls/7/files?per_page=100 --jq .[]") cat "$RUNNER_TEMP/api.jsonl" ;;
+      "api repos/o/r/compare/main1...kopf1 --jq .merge_base_commit.sha") echo basis0 ;;
+      "api -H Accept: application/vnd.github.raw repos/o/r/contents/"*)
+        local rest="\${4#repos/o/r/contents/}"
+        local datei="$RUNNER_TEMP/inhalt/\${rest##*?ref=}/\${rest%%\\?ref=*}"
+        if [ -f "$datei" ]; then cat "$datei"; else echo "HTTP 404" >&2; return 1; fi ;;
+      *) echo "unerwarteter gh-Aufruf: $*" >&2; return 2 ;;
+    esac
+  }`;
+  let ok = true;
+  try {
+    execFileSync('bash', ['-euo', 'pipefail', '-c', `${gh}\n${skript}`], {
+      env: { ...process.env, RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, 'out'), REPO: 'o/r', PR: '7' },
+      stdio: 'ignore',
+    });
+  } catch {
+    ok = false;
+  }
+  const lies = (/** @type {string} */ name) => { try { return readFileSync(join(dir, name), 'utf8'); } catch { return ''; } };
+  return { ok, patch: lies('diff.patch'), teil: lies('teil.txt'), out: lies('out') };
+}
+
+const PATCH_SRC = '@@ -1 +1 @@\n-a\n+b';
+const ZU_GROSS = 'could not find pull request diff: HTTP 406: Sorry, the diff exceeded the maximum number of lines (20000)\nPullRequest.diff too_large';
+
+test('ein Diff ueber 20000 Zeilen wird aus der Dateiliste gebaut, ohne test/fixtures, und als teilweise geprueft markiert (#3103)', (t) => {
+  try {
+    execFileSync('bash', ['--version'], { stdio: 'ignore' });
+    execFileSync('jq', ['--version'], { stdio: 'ignore' });
+  } catch {
+    t.skip('bash oder jq ist nicht installiert');
+    return;
+  }
+  // Der Normalfall bleibt: gh pr diff, nichts teilweise.
+  const normal = diffSchritt({ diff: 'diff --git a/x b/x\n+1\n' });
+  assert.equal(normal.ok, true);
+  assert.equal(normal.patch, 'diff --git a/x b/x\n+1\n');
+  assert.match(normal.out, /^teilweise=no$/m);
+
+  const gross = diffSchritt({
+    diffFehler: ZU_GROSS,
+    dateien: [
+      { filename: 'server/a.js', status: 'modified', patch: PATCH_SRC },
+      { filename: 'server/neu.js', previous_filename: 'server/alt.js', status: 'renamed', patch: PATCH_SRC },
+      { filename: 'test/fixtures/page-golden/x/y.html', status: 'modified', patch: '@@ -1 +1 @@\n-FIXTURE\n+FIXTURE2' },
+      { filename: 'public/bild.png', status: 'added' },
+    ],
+  });
+  assert.equal(gross.ok, true, 'der Fallback endet nicht im roten Schritt');
+  assert.match(gross.out, /^teilweise=yes$/m);
+  assert.match(gross.patch, /^diff --git a\/server\/a\.js b\/server\/a\.js\n--- a\/server\/a\.js\n\+\+\+ b\/server\/a\.js\n@@ -1 \+1 @@\n-a\n\+b$/m);
+  assert.match(gross.patch, /^diff --git a\/server\/alt\.js b\/server\/neu\.js$/m);
+  assert.doesNotMatch(gross.patch, /FIXTURE/, 'test/fixtures landen nicht im Diff');
+  assert.doesNotMatch(gross.patch, /bild\.png/);
+  // Die Luecke steht ausdruecklich da, nie stilles Gruen.
+  assert.match(gross.teil, /test\/fixtures\/: 1 Datei/);
+  assert.match(gross.teil, /ohne Patch[^\n]*: public\/bild\.png/);
+
+  // Ohne Patch der API (grosse PRs, gerade die Code-Dateien): der Diff
+  // entsteht aus den Inhalten an Merge-Basis und Head; eine Binaerdatei oder
+  // ein Inhalt, den die API nicht liefert, bleibt genannt.
+  const ohnePatch = diffSchritt({
+    diffFehler: ZU_GROSS,
+    dateien: [
+      { filename: 'test/page-golden.js', status: 'modified' },
+      { filename: 'docs/neu doc.md', status: 'added' },
+      { filename: 'public/logo.png', status: 'modified' },
+      { filename: 'server/weg.js', status: 'modified' },
+    ],
+    inhalte: {
+      basis0: { 'test/page-golden.js': 'eins\nzwei\n', 'public/logo.png': Buffer.from([0x89, 0x50, 0, 1]) },
+      kopf1: { 'test/page-golden.js': 'eins\ndrei\n', 'docs/neu%20doc.md': 'neu\n', 'public/logo.png': Buffer.from([0x89, 0x50, 0, 2]) },
+    },
+  });
+  assert.equal(ohnePatch.ok, true);
+  assert.match(ohnePatch.patch, /^diff --git a\/test\/page-golden\.js b\/test\/page-golden\.js\n--- a\/test\/page-golden\.js\n\+\+\+ b\/test\/page-golden\.js\n@@ -1,2 \+1,2 @@\n eins\n-zwei\n\+drei$/m);
+  assert.match(ohnePatch.patch, /^\+\+\+ b\/docs\/neu doc\.md\n@@ -0,0 \+1 @@\n\+neu$/m, 'eine neue Datei ohne Patch gegen leer, der Pfad URL-kodiert geholt');
+  assert.doesNotMatch(ohnePatch.patch, /logo\.png|weg\.js/);
+  assert.match(ohnePatch.teil, /2 Datei\(en\) ohne Patch der API aus den Dateiinhalten verglichen/);
+  assert.match(ohnePatch.teil, /ohne Patch, nicht im Diff: public\/logo\.png, server\/weg\.js/);
+
+  // Die Dateiliste der API endet bei 3000 Dateien: was fehlt, wird genannt.
+  const gekappt = diffSchritt({ diffFehler: ZU_GROSS, dateien: [{ filename: 'a.js', patch: PATCH_SRC }], geaendert: 3500 });
+  assert.equal(gekappt.ok, true);
+  assert.match(gekappt.teil, /1 von 3500 Dateien/);
+
+  // Jeder andere Fehler bleibt ein Fehler.
+  const kaputt = diffSchritt({ diffFehler: 'HTTP 502: Bad Gateway' });
+  assert.equal(kaputt.ok, false, 'ein anderer Fehler von gh pr diff wurde verschluckt');
+});
+
+test('ein teilweise geprueftes Review sagt es im Prompt und in der Kopfzeile (#3103)', (t) => {
+  const kopf = workflow.match(/# KOPF-ANFANG\n([\s\S]*?)\n\s*# KOPF-ENDE/)?.[1];
+  assert.ok(kopf, 'Kopfzeile (KOPF-ANFANG..KOPF-ENDE) nicht gefunden');
+  const nutzer = workflow.match(/# NUTZER-ANFANG\n([\s\S]*?)\n\s*# NUTZER-ENDE/)?.[1];
+  assert.ok(nutzer, 'Prompt-Block (NUTZER-ANFANG..NUTZER-ENDE) nicht gefunden');
+  try {
+    execFileSync('bash', ['--version'], { stdio: 'ignore' });
+  } catch {
+    t.skip('bash ist nicht installiert');
+    return;
+  }
+  const dir = tempDir('yuvomi-mistral-kopf-');
+  writeFileSync(join(dir, 'pr.json'), '{"headRefOid":"0123456789abcdef"}');
+  writeFileSync(join(dir, 'teil.txt'), '- test/fixtures/: 196 Dateien nicht im Diff\n');
+  /** @param {string} teilweise */
+  const review = (teilweise) => {
+    execFileSync('bash', ['-euo', 'pipefail', '-c', `text='Befund A'\n${kopf}`], {
+      env: { ...process.env, RUNNER_TEMP: dir, TEILWEISE: teilweise, MISTRAL_MODELL: 'm' },
+      stdio: 'ignore',
+    });
+    return readFileSync(join(dir, 'review.md'), 'utf8');
+  };
+  // Der Prompt bekommt die Luecke als eigenen Abschnitt vor dem Diff.
+  writeFileSync(join(dir, 'body.txt'), 'Beschreibung');
+  writeFileSync(join(dir, 'diff.patch'), '+x\n');
+  /** @param {string} teilweise */
+  const prompt = (teilweise) => {
+    execFileSync('bash', ['-euo', 'pipefail', '-c', `titel=T autor=A branch=b basis=main kopf=k zaun='\`\`\`'\n${nutzer}`], {
+      env: { ...process.env, RUNNER_TEMP: dir, TEILWEISE: teilweise, ABGESCHNITTEN: 'no', REPO: 'o/r', PR: '7' },
+      stdio: 'ignore',
+    });
+    return readFileSync(join(dir, 'nutzer.txt'), 'utf8');
+  };
+  assert.doesNotMatch(prompt('no'), /Nicht im Diff/);
+  assert.match(prompt('yes'), /## Nicht im Diff\n\n- test\/fixtures\/: 196 Dateien nicht im Diff\n\n## Diff\n/);
+  const voll = review('no');
+  assert.match(voll, /^#### Mistral Code Review \(m, Commit `0123456789ab`\)\n\nBefund A\n$/);
+  const teil = review('yes');
+  assert.match(teil, /^#### Mistral Code Review \(m, Commit `0123456789ab`\) - teilweise geprueft\n/);
+  assert.match(teil, /test\/fixtures\/: 196 Dateien nicht im Diff/);
+  assert.match(teil, /Befund A\n$/);
 });
