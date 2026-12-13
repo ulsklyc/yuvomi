@@ -1,0 +1,189 @@
+/**
+ * Part of the contacts page; the entry and the order of the parts: contacts/index.ts.
+ */
+
+import { api } from '/api.js';
+import { errorSentence } from '/utils/friendly-error.js';
+import { leaveDetailTo } from '/components/detail-view.js';
+import { t } from '/i18n.js';
+import { mayWritePath, pathAccess } from '/utils/module-access.js';
+import { state } from './state.ts';
+
+/** Die Adresse eines Geburtstags: dieselbe wie aus der Suche (`?open=`). */
+export function birthdayHref(id) {
+  return `/birthdays?open=${encodeURIComponent(String(id))}`;
+}
+
+/**
+ * Die Folgeaktion der Geburtstagszeile (Critique R21 D7, #2149): EIN Platz,
+ * zwei Zustaende. Verknuepft fuehrt sie zum Eintrag, unverknuepft legt sie
+ * ihn an - genau den, den der Import aus diesem Kontakt anlegen wuerde
+ * (`POST /birthdays/import` mit einer id, server/services/birthdays.js). Nach
+ * dem Anlegen wird aus "Hinzufuegen" an derselben Stelle "Anzeigen"; eine
+ * zweite Stelle (Fuss, Karte) haette zwei Wege fuer einen Wert gebaut.
+ *
+ * Ohne Geburtsdatum gibt es keine Zeile (detailRowEl wirft sie weg) und
+ * nichts zu importieren. Angeboten wird nur, was der Server annimmt: die
+ * Frage stellt `mayOpenBirthdayImport()` mit dem Pfad, den der Knopf
+ * schreibt (`calendar: write`, Modul nicht abgeschaltet). Kontakte-Leserecht
+ * verlangt der Import auch - wer diese Ansicht sieht, hat es.
+ *
+ * @param {object} contact
+ * @param {((loaded: object) => void)|null} onLinked  bekommt den neu geladenen Kontakt
+ */
+export function birthdayRowAction(contact, onLinked = null) {
+  if (contact.birthday_id) {
+    return mayOpenBirthdays() ? {
+      id: 'contact-detail-birthday',
+      label: t('contacts.showBirthday'),
+      icon: 'cake',
+      onClick: () => leaveDetailTo(birthdayHref(contact.birthday_id)),
+    } : null;
+  }
+  // Heisst schon ein Geburtstag so (Hinweis unten), legte "Hinzufuegen" einen
+  // zweiten fuer denselben Menschen an - dann ist "Verknuepfen" der Weg.
+  if (!contact.birthday || contact.suggested_birthday_id || !mayOpenBirthdayImport()) return null;
+  return {
+    id: 'contact-detail-birthday-add',
+    label: t('contacts.addToBirthdays'),
+    icon: 'calendar-plus',
+    onClick: ({ button } = {}) => addContactToBirthdays(contact, { button, onLinked }),
+  };
+}
+
+/**
+ * Der ruhige Hinweis auch im Kontakt (Critique R22, D7): der Geburtstag zeigt
+ * "Ein Kontakt heisst genauso" (birthdays.js, contactSuggestionRow), und
+ * dasselbe Paar steht jetzt auch hier - `suggested_birthday_id` liefert der
+ * Server nur mit Kalender-Leserecht und nur fuer genau einen unverknuepften
+ * Geburtstag dieses Namens. Eine Zeile wie jede andere der Ansicht, mit
+ * "Verknuepfen" als Folgeaktion (dieselben Worte wie dort). Ohne das Recht,
+ * den Geburtstag zu schreiben, gibt es nichts zu tun, also auch keine Zeile.
+ *
+ * @param {object} contact
+ * @param {((loaded: object) => void)|null} onLinked
+ */
+export function birthdaySuggestionRow(contact, onLinked = null) {
+  if (!contact.suggested_birthday_id || contact.birthday_id || !mayLinkBirthday()) return null;
+  return {
+    icon: 'cake',
+    label: t('nav.birthdays'),
+    // Gleicher Tag, anderer Name (R23): der Satz nennt den Geburtstag, weil
+    // der Leser ihn sonst nicht wiedererkennt.
+    value: contact.suggested_birthday_name
+      ? t('contacts.birthdaySuggestSameDate', { name: contact.suggested_birthday_name })
+      : t('contacts.birthdaySuggestValue'),
+    action: {
+      id: 'contact-detail-birthday-link',
+      label: t('birthdays.linkContact'),
+      icon: 'link',
+      onClick: ({ button } = {}) => linkContactToBirthday(contact, contact.suggested_birthday_id, { button, onLinked }),
+    },
+  };
+}
+
+/** Darf der Hinweis verknuepfen? `PUT /birthdays/:id` gehoert `calendar`. */
+function mayLinkBirthday() {
+  return !globalThis.window?.yuvomi?.isModuleDisabled?.('birthdays') && mayWritePath('/birthdays');
+}
+
+/**
+ * Verknuepft den gleichnamigen Geburtstag mit diesem Kontakt und laedt den
+ * Kontakt neu - danach traegt die Geburtstagszeile "In Geburtstagen anzeigen"
+ * (samt Datum des Eintrags, wo der Kontakt keins hat), und der Hinweis ist weg.
+ * Wie beim Anlegen zaehlt der neu gelesene Kontakt, nicht die Antwort.
+ *
+ * @returns {Promise<object|null>} der neu geladene Kontakt, oder null
+ */
+export async function linkContactToBirthday(contact, birthdayId, { button = null, onLinked = null } = {}) {
+  if (!mayLinkBirthday()) return null;
+  if (button) button.disabled = true;
+  try {
+    await api.put(`/birthdays/${birthdayId}`, { contact_id: contact.id });
+    const loaded = (await api.get(`/contacts/${contact.id}`)).data;
+    if (!loaded?.birthday_id) throw new Error('birthday not linked');
+    const i = state.contacts.findIndex((c) => c.id === contact.id);
+    if (i !== -1) state.contacts[i] = { ...state.contacts[i], birthday_id: loaded.birthday_id };
+    window.yuvomi?.showToast(t('contacts.linkedToBirthday'), 'success');
+    onLinked?.(loaded);
+    return loaded;
+  } catch (err) {
+    if (button?.isConnected) button.disabled = false;
+    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    return null;
+  }
+}
+
+/**
+ * Legt den verknuepften Geburtstag an und laedt den Kontakt neu.
+ *
+ * Gelesen wird danach der KONTAKT, nicht die Antwort des Imports: die meldet
+ * nur Zahlen, und ein `skipped` heisst auch "jemand war schneller" - dann
+ * traegt der Kontakt die `birthday_id` trotzdem, und das ist ein Erfolg. Nur
+ * ein Kontakt, der danach immer noch keinen Eintrag hat, ist ein Fehlschlag.
+ *
+ * @returns {Promise<object|null>} der neu geladene Kontakt, oder null
+ */
+export async function addContactToBirthdays(contact, { button = null, onLinked = null } = {}) {
+  if (!mayOpenBirthdayImport()) return null;
+  if (button) button.disabled = true;
+  try {
+    await api.post('/birthdays/import', { contact_ids: [contact.id] });
+    const loaded = (await api.get(`/contacts/${contact.id}`)).data;
+    if (!loaded?.birthday_id) throw new Error('birthday not linked');
+    const i = state.contacts.findIndex((c) => c.id === contact.id);
+    if (i !== -1) state.contacts[i] = { ...state.contacts[i], birthday_id: loaded.birthday_id };
+    window.yuvomi?.showToast(t('contacts.addedToBirthdays'), 'success');
+    onLinked?.(loaded);
+    return loaded;
+  } catch (err) {
+    if (button?.isConnected) button.disabled = false;
+    window.yuvomi?.showToast(errorSentence(err), 'danger');
+    return null;
+  }
+}
+
+/**
+ * Darf die Leseansicht zum Geburtstag springen? (Critique R21, D7) Dieselbe
+ * Paarung wie beim Import unten: `/birthdays` gehoert `calendar`, und ein
+ * haushaltweit abgeschaltetes Modul leitet der Router um - beides waere eine
+ * Sackgasse hinter dem Knopf.
+ */
+export function mayOpenBirthdays() {
+  return !globalThis.window?.yuvomi?.isModuleDisabled?.('birthdays') && pathAccess('/birthdays') !== 'none';
+}
+
+/**
+ * Darf der Import-Toast in den Geburtstags-Import springen? (#1348)
+ *
+ * DER SPRUNG FUEHRT IN EIN FREMDES MODUL. `/birthdays` gehoert `calendar`
+ * (server/permissions.js), und am Ziel wartet ein Dialog, der
+ * `POST /birthdays/import` schreibt. Dass diese Seite `contacts: write` hat,
+ * sagt darueber nichts - `readOnly()` oben fragt das eigene Modul und saehe
+ * das Ziel nie. Gefragt wird deshalb mit dem Pfad, den die Handlung schreibt
+ * (Regel 1 in utils/module-access.js).
+ *
+ * Ohne die Frage bot der Toast zwei Sackgassen an: bei `calendar: read` ging
+ * die Seite auf und der Dialog nicht (birthdays.js verwirft das Flag bei
+ * `read`), bei `calendar: none` warf der Router auf `/`, und das Flag blieb in
+ * der sessionStorage liegen. Ein haushaltweit abgeschaltetes Modul ist dieselbe
+ * zweite Sackgasse - der Router leitet es genauso um -, deshalb steht diese
+ * Frage mit hier, in derselben Paarung wie in utils/kitchen-transfer.js.
+ */
+export function mayOpenBirthdayImport() {
+  return !window.yuvomi?.isModuleDisabled?.('birthdays') && mayWritePath('/birthdays/import');
+}
+
+/**
+ * Springt ins Geburtstagsmodul und öffnet dort direkt das Kandidaten-Modal.
+ *
+ * Der Riegel steht VOR dem Flag, als zweite Linie hinter dem Toast, der die
+ * Aktion gar nicht erst anbietet: ein Toast lebt sechs Sekunden, und ein
+ * Rechtewechsel kommt ohne Reload an. Ein Flag, dessen Seite nie rendert,
+ * bliebe liegen und oeffnete den Dialog beim naechsten Besuch unaufgefordert.
+ */
+export function openBirthdayImport() {
+  if (!mayOpenBirthdayImport()) return;
+  try { sessionStorage.setItem('yuvomi:birthdays:autoImport', '1'); } catch { /* egal */ }
+  window.yuvomi?.navigate('/birthdays');
+}
