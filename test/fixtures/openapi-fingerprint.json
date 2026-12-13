@@ -117,7 +117,7 @@
 ["paths /api/v1/rewards/participants/{userId}","25cf8ac3adc817a7fb9a592e44cb50449588d184b7ce527c0a82cd44ca137944"],
 ["paths /api/v1/rewards/catalog","35e5b131a117be3253d0ccc6ad861a3bb7a7877f586432ac182c35688d117bbb"],
 ["paths /api/v1/rewards/catalog/{id}","9725c68a015929753e54c15fef51c44aa1356c7ba7dca34fe804049accff6707"],
-["paths /api/v1/rewards/ledger","b1296cedd266f59d47554f94952974fd1a7a9761a88a787770ec4decc77c53bd"],
+["paths /api/v1/rewards/ledger","07b22ef8bb9800df44b70fbd45dd4f602269086c8a6d3de1bf780f59f709c17d"],
 ["paths /api/v1/rewards/redemptions","34bb1858f02526ef0ae1440d000d3ff6123dfe9707b43d0e056637fea675f569"],
 ["paths /api/v1/rewards/redemptions/{id}","b19130b691c466b556d025b3a341f56915d767795fd4156c04f91d3369914cdd"],
 ["paths /api/v1/rewards/bonus","0cf8455c1cd78bd665b818a01a51170beede1980b54094254ef354e9d7ca7045"],
