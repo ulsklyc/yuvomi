@@ -50,7 +50,7 @@ const { __test: pantry } = await import('../public/pages/pantry.js');
 const { __test: recipes } = await import('../public/pages/recipes.js');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
-const { __test: shopping } = await import('../public/pages/shopping.js');
+const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 // The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
 const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));

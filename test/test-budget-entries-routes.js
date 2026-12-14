@@ -1241,6 +1241,65 @@ test('POST: recurrence_confirm reist mit und gilt nur für Serien', async () => 
   assert.equal(single.body.data.recurrence_confirm, 0, 'ohne Serie gibt es nichts zu bestätigen');
 });
 
+test('POST & PUT: eine Einzelbuchung kann als erwartet gespeichert, bestätigt und zurückgestellt werden (#2534)', async () => {
+  const acc = db.prepare("INSERT INTO budget_accounts (name, starting_balance, created_by) VALUES ('Giro 2534', 1000, ?)").run(A).lastInsertRowid;
+  const created = await call('POST', '/', /** @type {any} */ ({ body: {
+    title: 'Handwerker', amount: -250, category: 'housing', date: '2038-10-05',
+    account_id: acc, is_pending: 1,
+  } }));
+  assert.equal(created.status, 201);
+  assert.equal(created.body.data.is_pending, 1);
+  assert.equal(created.body.data.recurrence_confirm, 0);
+  const id = created.body.data.id;
+
+  // Zählt in keiner Summe und keinem Kontostand, steht aber unter pending.
+  const sumBefore = (await call('GET', '/summary?month=2038-10')).body.data;
+  assert.equal(sumBefore.expenses, 0);
+  assert.equal(sumBefore.balance, 0);
+  assert.deepEqual(sumBefore.byCategory, []);
+  assert.equal(sumBefore.pending.count, 1);
+  assert.equal(sumBefore.pending.expenses, -250);
+  const accBefore = (await call('GET', '/accounts')).body.data.accounts.find((/** @type {any} */ a) => a.id === acc);
+  assert.equal(accBefore.current_balance, 1000);
+  assert.equal(accBefore.projected_balance, 1000);
+
+  // Teil-Update ohne is_pending behält den erwarteten Status bei.
+  const renamed = await call('PUT', `/${id}`, /** @type {any} */ ({ body: { title: 'Handwerker Rechnung' } }));
+  assert.equal(renamed.status, 200);
+  assert.equal(renamed.body.data.is_pending, 1);
+
+  // Bestätigen über PATCH /:id/confirm bucht den Eintrag mit korrigiertem Betrag.
+  const confirmed = await call('PATCH', `/${id}/confirm`, /** @type {any} */ ({ body: { amount: 240, date: '2038-10-06' } }));
+  assert.equal(confirmed.status, 200);
+  assert.equal(confirmed.body.data.is_pending, 0);
+  assert.equal(confirmed.body.data.amount, -240);
+  const sumBooked = (await call('GET', '/summary?month=2038-10')).body.data;
+  assert.equal(sumBooked.expenses, -240);
+  assert.equal(sumBooked.pending.count, 0);
+
+  // Eine bereits gebuchte Einzelbuchung lässt sich per PUT wieder auf erwartet stellen (1A).
+  const reverted = await call('PUT', `/${id}`, /** @type {any} */ ({ body: { is_pending: true } }));
+  assert.equal(reverted.status, 200);
+  assert.equal(reverted.body.data.is_pending, 1);
+  assert.equal((await call('GET', '/summary?month=2038-10')).body.data.expenses, 0);
+
+  // Und per PUT auch wieder direkt als gebucht speichern.
+  const rebooked = await call('PUT', `/${id}`, /** @type {any} */ ({ body: { is_pending: 0 } }));
+  assert.equal(rebooked.status, 200);
+  assert.equal(rebooked.body.data.is_pending, 0);
+  assert.equal((await call('GET', '/summary?month=2038-10')).body.data.expenses, -240);
+
+  // Eine Darlehensrate ist bereits gezahlt und bleibt auch bei is_pending: 1 gebucht.
+  const loan = db.prepare(`INSERT INTO budget_loans (title, borrower, total_amount, installment_count, start_month, created_by)
+                           VALUES ('Kredit 2534','Bank',1000,10,'2038-01',?)`).run(A).lastInsertRowid;
+  const rateEntryId = insertEntry({ title: 'Rate 1', amount: -100, category: 'financial_other', date: '2038-10-10' });
+  db.prepare(`INSERT INTO budget_loan_payments (loan_id, installment_number, amount, paid_date, budget_entry_id, created_by)
+              VALUES (?,1,100,'2038-10-10',?,?)`).run(loan, rateEntryId, A);
+  const rateEdit = await call('PUT', `/${rateEntryId}`, /** @type {any} */ ({ body: { is_pending: 1 } }));
+  assert.equal(rateEdit.status, 200);
+  assert.equal(rateEdit.body.data.is_pending, 0, 'Darlehensrate darf nicht in den erwarteten Zustand wechseln');
+});
+
 // --------------------------------------------------------
 // Zustaendige je Buchung (#1057) - ein Etikett, das kein Geld bewegt
 // --------------------------------------------------------

@@ -141,7 +141,7 @@ test('die Module mit Leseansicht nutzen genau diese Abbrechen-API (#738)', async
   for (const [name, src] of [
     ['tasks.js', await tasksJs()],
     ['recipes.js', await read('public/pages/recipes.js')],
-    ['shopping.js', await read('public/pages/shopping.js')],
+    ['shopping.js', await pageSource('shopping')],
   ]) {
     assert.match(src, /data-action="close-modal"/, `${name} baut sein Abbrechen über die geteilte API`);
   }

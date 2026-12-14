@@ -2746,7 +2746,7 @@ test('R23 D13: Einkauf - die Spaltenzuordnung friert beim Laden ein und folgt be
   const css = rulesOf('styles/shopping.css').find((r) => r.selector.includes('.items-lanes.is-frozen > .list-group[data-lane-break]'));
   assert.ok(css && /break-before:\s*column/.test(css.body), 'der eingefrorene Umbruch fehlt');
   assert.ok(css.at.some((a) => /shopping-surface \(min-width: 60rem\)/.test(a)), 'nur in den Spalten');
-  const js = readPub('pages/shopping.js');
+  const js = pageSource('shopping');
   const mount = fnBody(js, 'function mountItems(', '\n}\n');
   assert.match(mount, /applyLaneFreeze\(lanes\)/, 'jeder Neubau setzt den gemerkten Umbruch wieder');
   assert.match(mount, /afterNextPaint\(\)\.then\(\(\) => \{[\s\S]*freezeLanes\(lanes\)/, 'gemessen wird nach dem ersten Bild');
@@ -2763,8 +2763,8 @@ test('R23 D13: am Finger steht der Griff nur im Sortiermodus (Aufgaben, Einkauf)
   const item = rulesOf('styles/layout.css').find((x) => x.selector.includes('[data-action="sort-mode"]'));
   assert.ok(item && item.at.some((a) => /hover:\s*hover/.test(a)), 'am Zeiger hat der Menueeintrag keine Wirkung und fehlt');
   assert.match(pageSource('tasks'), /action: 'sort-mode'/);
-  assert.match(readPub('pages/shopping.js'), /action: 'sort-mode'/);
-  assert.match(readPub('pages/shopping.js'), /action === 'sort-mode'/);
+  assert.match(pageSource('shopping'), /action: 'sort-mode'/);
+  assert.match(pageSource('shopping'), /action === 'sort-mode'/);
   assert.match(pageSource('tasks'), /case 'sort-mode':/);
 });
 
@@ -2828,7 +2828,7 @@ test('R23 D13: Aufteilung mobil - die offene Gruppensuche nimmt die zweite Zeile
 });
 
 test('R23 D13: Einkauf - Quick-Add meldet einen Artikel ausserhalb des Bilds, die Listenleiste traegt den Anriss', () => {
-  const js = readPub('pages/shopping.js');
+  const js = pageSource('shopping');
   assert.match(fnBody(js, 'function announceAddedOutOfSight(', '\n}\n'), /if \(inSight\) return;/, 'kein Toast je Artikel, wenn die Zeile im Bild steht');
   assert.match(js, /announceAddedOutOfSight\(container, data\.data\)/);
   assert.match(fnBody(js, 'function renderTabs(', '\n}\n'), /wireScrollFade\(bar\)/);
@@ -2958,7 +2958,7 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
   assert.match(tag[0].body, /border-radius:\s*var\(--radius-full\)/);
   const uses = [
     ['public/pages/tasks/views/card.ts', /class="tag task-tag task-tag--filter"/],
-    ['public/pages/shopping.js', /class="tag list-row__tag"/],
+    ['public/pages/shopping/views/item-row.ts', /class="tag list-row__tag"/],
     ['public/pages/notes/views/read.ts', /class="tag note-category-badge/],
     ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
     ['public/pages/health/views/meds.ts', /<span class="tag">/],
@@ -3002,7 +3002,7 @@ test('R24 S9: "Diese Woche geplant" steht nur, wenn nicht alle Rezepte geplant s
 });
 
 test('R24 S9: der Artikel-Dialog des Einkaufs faltet Preis, Laden, Link, Notiz und holt keine Tastatur', () => {
-  const shopping = readPub('pages/shopping.js');
+  const shopping = pageSource('shopping');
   const start = shopping.indexOf('function openItemDetails(');
   const body = shopping.slice(start, shopping.indexOf('\nfunction ', start + 10));
   assert.match(body, /initialFocus: 'edit'/, 'Bearbeiten holt am Finger keine Tastatur');
