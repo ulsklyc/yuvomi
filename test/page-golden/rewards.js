@@ -41,7 +41,7 @@ const CHILD_READ_ME = {
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/rewards.js',
+  module: '/pages/rewards/index.js',
   style: '/styles/rewards.css',
   states: {
     // Points: the pending requests to decide, the money accounts, every standing and

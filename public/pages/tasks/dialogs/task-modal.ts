@@ -5,6 +5,7 @@
 import { bindRRuleEvents } from '/rrule-ui.js';
 import { openModal as openSharedModal, wireBlurValidation, dialogInitialFocus } from '/components/modal.js';
 import { t } from '/i18n.js';
+import { draw } from '/utils/lit-draw.ts';
 import { wireMarkdownToolbar } from '/utils/markdown-toolbar.js';
 import { getSelectedUserIds, bindUserMultiSelect } from '/components/user-multi-select.js';
 import { bindDocumentAttachField } from '/components/document-attach.js';
@@ -32,7 +33,7 @@ export function openTaskModal({ task = null, users = [], reminder = null, onChan
     title: isEdit ? t('tasks.editTask') : t('tasks.newTask'),
     // Erst die Buehne, dann das Formular (modal.js `staged`, Critique R21 a6):
     // das Markup entsteht erst im zweiten Schritt.
-    content: () => renderModalContent({ task, users, reminder }),
+    mount(body: HTMLElement) { draw(body, renderModalContent({ task, users, reminder })); },
     staged: !isEdit,
     size: 'lg',
     // Eine neue Aufgabe startet weiterhin mit dem Fokus im Titelfeld - hier ist

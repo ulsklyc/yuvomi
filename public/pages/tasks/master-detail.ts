@@ -2,7 +2,9 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
+import { html } from 'lit-html';
 import { flushRowFill } from '/utils/row-fill.js';
+import { draw } from '/utils/lit-draw.ts';
 import { t } from '/i18n.js';
 import { mountMasterDetail, releaseAddressOnClose } from '/utils/master-detail.js';
 import { normalizeTagList } from '/utils/task-fields.js';
@@ -57,7 +59,7 @@ export function openTaskView(task: Task, reminder: object | object[] | null, con
         // Working-Set VOR dem Rendern setzen: renderTagChips in wireTaskForm
         // liest ihn direkt danach.
         taskState.modalTags = normalizeTagList(task.tags);
-        pane.insertAdjacentHTML('beforeend', renderModalContent({ task, users: state.users, reminder }));
+        draw(pane, renderModalContent({ task, users: state.users, reminder }), 'beforeend');
         wireTaskForm(panel, { task, container });
       },
       // Aus der Detailspalte: das regulaere Formular-Modal, mit Fusszeile,
@@ -117,8 +119,7 @@ export async function openTaskSheet(id: number | string, container: HTMLElement,
 export async function renderTaskPane(id: number | string, body: HTMLElement, signal: AbortSignal, container: HTMLElement) {
   const slow = setTimeout(() => {
     if (signal.aborted) return;
-    body.replaceChildren();
-    body.insertAdjacentHTML('beforeend', `
+    draw(body, html`
       <div class="tasks-pane-skeleton" aria-hidden="true">
         <div class="skeleton skeleton-line skeleton-line--medium"></div>
         <div class="skeleton skeleton-line skeleton-line--full"></div>

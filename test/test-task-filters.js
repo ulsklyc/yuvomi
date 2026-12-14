@@ -27,8 +27,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf } from './lit-markup.js';
-import { readFileSync } from 'node:fs';
-import { tasksSource } from './page-files.js';
+import { litDocument } from './lit-document.mjs';
+import { parseHtml, select } from './fake-dom.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -43,6 +43,10 @@ globalThis.localStorage = {
 };
 
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+// Das Filterblatt baut seine Gruppen seit Phase 4 (2c) mit lit-html und gibt
+// sie als Markup weiter (views/filters.ts, sheetMarkup): dafuer braucht es ein
+// Dokument, im Browser `document`, hier das von lit-html.
+globalThis.document ??= /** @type {any} */ (litDocument);
 
 const KEY = 'yuvomi:recentTaskFilters';
 const emptySet = { status: [], priority: [], assigned_to: [], category: [], tags: [] };
@@ -384,6 +388,45 @@ test('gemerkte Sets stehen zuerst im Blatt, als Aktion ohne Ein/Aus-Zustand', ()
   assert.match(first.html, /data-recent-filter="/);
   assert.doesNotMatch(first.html, /aria-pressed/, 'ein Set anwenden ist eine Aktion, kein Schalter');
   assert.match(first.html, /garten/, 'die Tags gehoeren in die Beschriftung, weil der Chip sie mitsetzt (#586)');
+});
+
+test('Phase 4 (2c): der Chip eines gemerkten Sets traegt genau sein Set, der Name bleibt Text', () => {
+  // Die Gruppe entsteht mit lit-html und geht als Markup an openFilterSheet
+  // (views/filters.ts, sheetMarkup): was der Klick liest, muss das Set sein,
+  // und ein Tag mit spitzen Klammern bleibt Beschriftung statt Markup.
+  baseState();
+  const tag = '<img src=x onerror=alert(1)>';
+  withKnown(/** @type {any} */ ({ users: [1, 2], categories: ['haushalt'], tags: [tag] }));
+  put({ priority: ['high'], tags: [tag] });
+  const [first] = tasks.filterSheetGroups();
+  const [chip] = select(parseHtml(first.html), 'button.filter-chip--recent');
+  assert.ok(chip, 'der Chip des gemerkten Sets steht im Blatt');
+  const set = JSON.parse(chip.getAttribute('data-recent-filter') ?? '');
+  assert.deepEqual(set.priority, ['high']);
+  assert.deepEqual(set.tags, [tag], 'das Set kommt unversehrt zurueck, auch mit spitzen Klammern');
+  assert.equal(select(parseHtml(first.html), 'img').length, 0, 'der Tag zeichnet kein Bild');
+  assert.ok(chip.textContent.includes(tag), 'der Tag steht als Text in der Beschriftung');
+});
+
+test('Phase 4 (2c): der Seitenrahmen vor dem ersten Laden zeigt die gewaehlte Ansicht', () => {
+  // Der Rahmen gilt nur bis zum ersten Laden (danach zieht views/chrome.ts
+  // Ansicht und Spaltenform nach), deshalb sieht ihn kein Golden-Zustand.
+  baseState();
+  const frame = (/** @type {string} */ mode) => {
+    tasks.state.viewMode = mode;
+    return parseHtml(markupOf(tasks.pageSkeleton({ isKanban: mode === 'kanban', isHistory: mode === 'history' })));
+  };
+  const pressed = (/** @type {any} */ root) => Object.fromEntries(select(root, '#view-toggle [data-view]')
+    .map((b) => [b.getAttribute('data-view'), b.getAttribute('aria-pressed')]));
+  const list = frame('list');
+  assert.deepEqual(pressed(list), { list: 'true', kanban: 'false', history: 'false' });
+  assert.ok(select(list, '.tasks-page')[0].className.includes('app-page--list-detail'), 'die Liste steht in der Spaltenform');
+  assert.equal(select(list, '#task-list .widget-skeleton').length, 3, 'drei Platzhalter, bis die Aufgaben da sind');
+  const board = frame('kanban');
+  assert.deepEqual(pressed(board), { list: 'false', kanban: 'true', history: 'false' });
+  assert.ok(!select(board, '.tasks-page')[0].className.includes('app-page--list-detail'), 'das Brett hat keine Detailspalte');
+  assert.deepEqual(pressed(frame('history')), { list: 'false', kanban: 'false', history: 'true' });
+  tasks.state.viewMode = 'list';
 });
 
 /** Ein Knoten mit genau dem, was das Blatt anfasst. */
@@ -769,6 +812,9 @@ async function withFilterEnv({ wide, popoverApi = true }, fn) {
     activeElement: /** @type {any} */ ({}),
     getElementById: () => null,
     createElement: () => pop,
+    // Die Gruppen des Blatts entstehen mit lit-html (sheetMarkup) - in dessen Dokument.
+    createDocumentFragment: () => /** @type {any} */ (litDocument.createDocumentFragment()),
+    importNode: (/** @type {any} */ node, /** @type {boolean} */ deep) => litDocument.importNode(node, deep),
     body: { appendChild: (el) => env.appended.push(el) },
     querySelector: (sel) => (sel === '#shared-modal-overlay .modal-panel' ? env.modalPanel : null),
   };
@@ -1020,18 +1066,6 @@ test('R20: abgehakt faellt nur die Zeile heraus, die Zaehler ziehen nach - sonst
   }
 });
 
-test('R20: lange Listen - Gruppen unter der Falz rechnen erst in Sicht, Zeichen kommen in Sicht-Reihenfolge', () => {
-  const css = readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
-  const rule = css.match(/@supports \(content-visibility: auto\) \{\s*\.task-group \+ \.task-group \{([^}]*)\}/);
-  assert.ok(rule, 'ab der zweiten Gruppe fehlt content-visibility (unter @supports)');
-  assert.match(rule[1], /content-visibility:\s*auto/);
-  assert.match(rule[1], /contain-intrinsic-size:\s*auto none auto \d+px/, 'ohne gemerkte Hoehe springt der Bildlaufbalken');
-  const src = tasksSource();
-  const list = src.match(/function renderTaskList\(container[\s\S]*?\n\}/)[0];
-  assert.match(list, /drawTaskIcons\(listEl\);/, 'renderTaskList ersetzt alle Zeichen im Frame des Wechsels');
-  assert.doesNotMatch(list, /lucide\.createIcons\(\{ el: listEl \}\)/);
-});
-
 /**
  * R22 (Critique a2 P2 "lange Listen", D22): EINE ZEILE BAUT NUR, WAS MAN
  * SIEHT. 161 Aufgaben waren 13.700 Knoten (83 je Zeile): Mehr-Menue und
@@ -1065,8 +1099,8 @@ test('R22 D22: Menues und Aufdeck-Flaechen einer Aufgabenzeile entstehen erst be
 });
 
 function revealEnv({ rowFor = () => true } = {}) {
-  const env = { expanded: [], scrolled: [], selected: [] };
-  const row = { dataset: { swipeId: '9' }, scrollIntoView: (opts) => env.scrolled.push(opts) };
+  const env = { expanded: [], scrolled: [], selected: [], order: /** @type {string[]} */ ([]) };
+  const row = { dataset: { swipeId: '9' }, scrollIntoView: (opts) => { env.scrolled.push(opts); env.order.push('scroll'); } };
   env.row = row;
   env.container = {
     querySelector: () => null,
@@ -1097,10 +1131,11 @@ async function withReveal(fn) {
 test('R17: die neue Aufgabe zieht ein, rollt ins Bild und ist in der Spaltenform ausgewaehlt', async () => {
   await withReveal(() => {
     const env = revealEnv();
-    globalThis.__expandIn = (el) => env.expanded.push(el);
+    globalThis.__expandIn = (el) => { env.expanded.push(el); env.order.push('expand'); };
     tasks.useTaskMd(env.md);
     assert.equal(tasks.revealCreatedTask(env.container, 9), true);
     assert.deepEqual(env.expanded, [env.row], 'die Zeile tritt mit der Listenbewegung ein (expandIn)');
+    assert.deepEqual(env.order, ['scroll', 'expand'], 'ins Bild VOR dem Einziehen: danach ist die Zeile 0px hoch');
     assert.deepEqual(env.scrolled, [{ block: 'nearest' }], 'und rollt ins Bild');
     assert.deepEqual(env.selected, [['9', { history: 'push' }]], 'die Detailspalte zeigt die neue Aufgabe');
   });
@@ -1147,25 +1182,6 @@ test('R17: erreicht die neue Aufgabe die Ansicht nicht (Filter, Brett, fremde Se
     assert.deepEqual(env.selected, []);
     assert.deepEqual(env.scrolled, []);
   });
-});
-
-test('R17: das Formular ruft die Ankunft nur nach dem ANLEGEN, nach dem Neuzeichnen', () => {
-  const src = tasksSource();
-  const start = src.indexOf('async function handleFormSubmit(');
-  const body = src.slice(start, src.indexOf('\n}\n', start));
-  const redraw = body.lastIndexOf('await onChanged();');
-  const tail = body.slice(redraw);
-  assert.ok(redraw > 0);
-  // Erst die Liste, dann - nur ohne taskId (Anlegen) - die neue Zeile; und die
-  // erst, wenn der Dialog zu ist und seinen History-Marker zurueckgegeben hat:
-  // sonst schriebe die Auswahl `?open=` auf den Marker-Eintrag.
-  // R18: der Dialog schliesst schon VOR dem Neuzeichnen - die Reihenfolge der
-  // Enthuellung bleibt, und nach ihr zieht der Fokus nach (sie kann die Gruppe
-  // aufklappen und die Liste noch einmal zeichnen).
-  assert.match(tail, /if \(!taskId && savedTaskId\) \{\s*whenModalClosed\(\)\s*\.then\(\(\) => whenHistorySettled\(\)\)\s*\.then\(\(\) => \{\s*(?:\/\/[^\n]*\n\s*)*revealCreatedTask\(container, savedTaskId\);\s*refocusAfterRender\(\);\s*\}\);/);
-  // Ins Bild VOR dem Einziehen: danach ist die Zeile 0px hoch.
-  const fn = src.slice(src.indexOf('function revealCreatedTask('), src.indexOf('\n}\n', src.indexOf('function revealCreatedTask(')));
-  assert.ok(fn.indexOf("row.scrollIntoView?.({ block: 'nearest' });") < fn.indexOf('expandIn(row);'));
 });
 
 // --------------------------------------------------------

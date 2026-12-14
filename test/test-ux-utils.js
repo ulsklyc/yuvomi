@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { tasksSource as tasksPageSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 
 // Minimales Window/Navigator-Mock für Node
 const { stagger, vibrate, withBusy, scheduleUndoableDelete, wireSwipeToDismiss, wireCollapsingHeader, requestHeadCollapse, HEAD_COLLAPSE_EVENT, collapseOut, expandIn, watchNavCapsuleHeight, wireScrollFade, nextNavMinimized, NAV_MINIMIZE_DOWN, NAV_MINIMIZE_UP, bindNavMinimize, navPillGeometry, NAV_PILL_MAX_INNER, STAGGER_ROWS, durationToken, isImeComposing, drawIconsInSightOrder } = await (async () => {
@@ -80,15 +80,15 @@ test('date inputs: accept hyphen separators for YMD dates', () => {
 });
 
 test('task + recurrence date fields use the shared yuvomi-datepicker', () => {
-  const tasksSource = tasksPageSource();
+  const tasksPage = pageSource('tasks');
   const rruleSource = readFileSync(new URL('../public/rrule-ui.js', import.meta.url), 'utf8');
   // Freies Tippen (inkl. Trennzeichen, #442) lebt jetzt im Component; die
   // Formulare binden nur noch das gemeinsame Element ein.
-  assert.match(tasksSource, /<yuvomi-datepicker type="date"[\s\S]*?name="start_date"/);
-  assert.match(tasksSource, /<yuvomi-datepicker type="date"[\s\S]*?name="due_date"/);
-  assert.match(tasksSource, /<yuvomi-datepicker type="time"[\s\S]*?name="due_time"/);
+  assert.match(tasksPage, /<yuvomi-datepicker type="date"[\s\S]*?name="start_date"/);
+  assert.match(tasksPage, /<yuvomi-datepicker type="date"[\s\S]*?name="due_date"/);
+  assert.match(tasksPage, /<yuvomi-datepicker type="time"[\s\S]*?name="due_time"/);
   assert.match(rruleSource, /<yuvomi-datepicker type="date"[\s\S]*?id="\$\{prefix\}-rrule-until"/);
-  assert.doesNotMatch(tasksSource, /js-date-input|js-time-input/);
+  assert.doesNotMatch(tasksPage, /js-date-input|js-time-input/);
 });
 
 /*

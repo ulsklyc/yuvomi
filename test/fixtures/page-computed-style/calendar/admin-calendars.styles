@@ -995,6 +995,7 @@ main#component-root
             border-bottom-color: rgb(228, 224, 215)
             background-color: rgb(255, 255, 255)
             flex-shrink: 0
+            grid-template-columns: repeat(7, 1fr)
             div.month-weekday
               box-sizing: border-box
               min-width: auto
@@ -1099,12 +1100,15 @@ main#component-root
             flex-basis: 0%
             row-gap: 1px
             column-gap: 1px
+            grid-template-columns: minmax(0px, 1fr)
             div.month-grid__row
               display: grid
               box-sizing: border-box
               min-width: auto
               row-gap: 1px
               column-gap: 1px
+              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-rows: minmax(0px, 1fr)
               div.month-day.month-day--outside
                 box-sizing: border-box
                 min-width: auto
@@ -1500,6 +1504,8 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
+              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-rows: minmax(0px, 1fr)
               div.month-day
                 box-sizing: border-box
                 min-width: auto
@@ -1895,6 +1901,8 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
+              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-rows: minmax(0px, 1fr)
               div.month-day
                 box-sizing: border-box
                 min-width: auto
@@ -3504,6 +3512,8 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
+              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-rows: minmax(0px, 1fr)
               div.month-day
                 box-sizing: border-box
                 min-width: auto
@@ -3957,6 +3967,8 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
+              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-rows: minmax(0px, 1fr)
               div.month-day
                 box-sizing: border-box
                 min-width: auto
@@ -4410,6 +4422,8 @@ main#component-root
               min-width: auto
               row-gap: 1px
               column-gap: 1px
+              grid-template-columns: repeat(7, minmax(0px, 1fr))
+              grid-template-rows: minmax(0px, 1fr)
               div.month-day
                 box-sizing: border-box
                 min-width: auto

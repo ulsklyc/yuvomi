@@ -212,6 +212,8 @@
  "POST /api/v1/pantry [validateRequestMiddleware, <anonymous>]",
  "PUT /api/v1/pantry/:itemId [validateRequestMiddleware, <anonymous>]",
  "PATCH /api/v1/pantry/:itemId [validateRequestMiddleware, <anonymous>]",
+ "POST /api/v1/pantry/:itemId/take [validateRequestMiddleware, <anonymous>]",
+ "POST /api/v1/pantry/:itemId/take/undo [validateRequestMiddleware, <anonymous>]",
  "DELETE /api/v1/pantry/:itemId [validateRequestMiddleware, <anonymous>]",
  "ROUTER /api/v1/inventory router",
  "ROUTER /api/v1/inventory/locations router",

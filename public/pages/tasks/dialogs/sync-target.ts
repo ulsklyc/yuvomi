@@ -2,6 +2,7 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { state } from '../state.ts';
@@ -25,11 +26,11 @@ import type { Task } from '../types.ts';
  *   steht dort ein Satz, der sagt, dass sie abgeglichen wird - sonst sieht die
  *   Maske aus, als haette man die Wahl vergessen.
  */
-export function syncTargetFieldHtml(task: Task | null) {
-  if (task?.parent_task_id) return '';
+export function syncTargetField(task: Task | null) {
+  if (task?.parent_task_id) return nothing;
 
   if (task?.external_source === 'caldav') {
-    return `
+    return html`
       <div class="form-group">
         <span class="label">${t('tasks.syncTargetLabel')}</span>
         <p class="form-hint">${t('tasks.syncTargetMirrored')}</p>
@@ -37,7 +38,7 @@ export function syncTargetFieldHtml(task: Task | null) {
 `;
   }
 
-  return `
+  return html`
       <div class="form-group">
         <label class="label" for="task-sync-target">${t('tasks.syncTargetLabel')}</label>
         <select class="input" id="task-sync-target" name="sync_target">

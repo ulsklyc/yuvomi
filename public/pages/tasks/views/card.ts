@@ -437,7 +437,7 @@ export function renderTaskCard(task: Task, opts: TaskCardOptions = {}): Markup {
 }
 
 /** Der Knopf am Gruppenkopf, der die Gruppe zur automatischen Reihenfolge zurueckbringt. */
-export function taskResetButtonHtml(id: string | number, label: string): Markup {
+export function taskResetButton(id: string | number, label: string): Markup {
   return html`
         <button type="button" class="list-group__reset" data-group-reset="${id}"
                 aria-label="${t('tasks.resetOrderAria', { group: label })}">

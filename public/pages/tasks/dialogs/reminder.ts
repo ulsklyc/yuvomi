@@ -2,9 +2,10 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
+import { html, nothing } from 'lit-html';
 import { t, formatTime, timeSuffix, parseDateInput, parseTimeInput } from '/i18n.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
+import { fieldDefault, foreign } from '/utils/lit-draw.ts';
 import { getSelectedUserIds } from '/components/user-multi-select.js';
 import { resolveReminderPreset, remindAtFromPreset, parseRemindAtAsUtc } from '/utils/reminder-offset.js';
 import { formSwitchRowHtml } from '/settings/components.js';
@@ -55,7 +56,7 @@ export function renderReminderSection(task: Task | null = null, reminder: any = 
   // ebenso an einer Aufgabe, an der nie eine Erinnerung hing. Beide Faelle
   // messbar in test:module-readonly-ui, beide waren in der ersten Fassung
   // dieses Riegels da (Review-Runde 1).
-  if (access === 'none' || (access === 'read' && !reminder)) return '';
+  if (access === 'none' || (access === 'read' && !reminder)) return nothing;
   // Ein gesperrter Abschnitt zeigt weiter, WAS eingestellt ist, und nimmt
   // nichts an: `disabled` an jedem Bedienelement. Der Riegel im Formular
   // (handleFormSubmit) haengt nicht daran - `checked` liesse sich auch an einem
@@ -76,8 +77,7 @@ export function renderReminderSection(task: Task | null = null, reminder: any = 
   // tasks.css mitbringen - die Route /tasks laedt es als Seiten-Blatt, und
   // `openTaskById()` (Dashboard, Kalender) awaitet vorher `ensureTaskStyles()`.
   const locked = access === 'read';
-  const off = locked ? ' disabled' : '';
-  // `off` haengt auch am versteckten Transportfeld weiter unten, obwohl das
+  // `disabled` haengt auch am versteckten Transportfeld weiter unten, obwohl das
   // nichts annimmt. Der Riegel aus #1253 prueft die REGEL („jedes Feld des
   // Abschnitts"), nicht eine gepflegte Aufzaehlung - und genau deshalb hat er
   // das neu dazugekommene Feld gefunden. Ihn dafuer aufzuweichen hiesse, ihn
@@ -90,49 +90,54 @@ export function renderReminderSection(task: Task | null = null, reminder: any = 
   // Abschnitt mit, weil es ihn genau dann gibt, wenn eine gesperrte Erinnerung
   // haengt - kein zusaetzlicher Modulzustand, der neben dem Dialog altern
   // koennte.
-  const lockedDue = locked ? ` data-locked-due="${esc(task?.due_date ?? '')}"` : '';
+  const lockedDue = locked ? (task?.due_date ?? '') : undefined;
   const hasReminder = !!reminder;
   const resolved = resolveReminderPreset(task, reminder);
   const showCustom = hasReminder && resolved.preset === 'offset_custom';
   const afterDue = hasReminder && resolved.preset === 'offset_after_due';
   const whenText = afterDue ? reminderWhenText(reminder) : '';
 
-  return `
-    <div class="reminder-section"${lockedDue}>
+  const opt = (value: string, key: string) =>
+    html`<option value="${value}" ?selected=${resolved.preset === value}>${t(key)}</option>`;
+  const unit = (value: string, key: string) =>
+    html`<option value="${value}" ?selected=${resolved.unit === value}>${t(key)}</option>`;
+
+  return html`
+    <div class="reminder-section" data-locked-due=${lockedDue ?? nothing}>
       <div class="reminder-section__header">
-        ${formSwitchRowHtml({ label: t('reminders.enableLabel'), checked: hasReminder, disabled: Boolean(off), attrs: { id: 'reminder-toggle' } })}
+        ${foreign(formSwitchRowHtml({ label: t('reminders.enableLabel'), checked: hasReminder, disabled: locked, attrs: { id: 'reminder-toggle' } }))}
       </div>
-      ${locked ? `<p class="task-field-hint">${t('reminders.readOnlyNotice')}</p>` : ''}
-      <div id="reminder-fields" class="reminder-fields" ${hasReminder ? '' : 'style="display:none"'}>
+      ${locked ? html`<p class="task-field-hint">${t('reminders.readOnlyNotice')}</p>` : nothing}
+      <div id="reminder-fields" class="reminder-fields" style=${hasReminder ? nothing : 'display:none'}>
         <div class="form-group">
           <label class="label" for="reminder-offset">${t('reminders.offsetLabel')}</label>
-          <select class="input" id="reminder-offset"${off}>
+          <select class="input" id="reminder-offset" ?disabled=${locked}>
             <option value="offset_none">${t('reminders.offsetNone')}</option>
-            ${afterDue ? `<option value="offset_after_due" selected>${t('reminders.offsetAfterDue')}</option>` : ''}
-            <option value="offset_at_time" ${resolved.preset === 'offset_at_time' ? 'selected' : ''}>${t('reminders.offsetAtTime')}</option>
-            <option value="offset_15m" ${resolved.preset === 'offset_15m' ? 'selected' : ''}>${t('reminders.offset15min')}</option>
-            <option value="offset_1h" ${resolved.preset === 'offset_1h' ? 'selected' : ''}>${t('reminders.offset1hour')}</option>
-            <option value="offset_1d" ${resolved.preset === 'offset_1d' ? 'selected' : ''}>${t('reminders.offset1day')}</option>
-            <option value="offset_2d" ${resolved.preset === 'offset_2d' ? 'selected' : ''}>${t('reminders.offset2days')}</option>
-            <option value="offset_1w" ${resolved.preset === 'offset_1w' ? 'selected' : ''}>${t('reminders.offset1week')}</option>
-            <option value="offset_2w" ${resolved.preset === 'offset_2w' ? 'selected' : ''}>${t('reminders.offset2weeks')}</option>
-            <option value="offset_custom" ${resolved.preset === 'offset_custom' ? 'selected' : ''}>${t('reminders.offsetCustom')}</option>
+            ${afterDue ? html`<option value="offset_after_due" selected>${t('reminders.offsetAfterDue')}</option>` : nothing}
+            ${opt('offset_at_time', 'reminders.offsetAtTime')}
+            ${opt('offset_15m', 'reminders.offset15min')}
+            ${opt('offset_1h', 'reminders.offset1hour')}
+            ${opt('offset_1d', 'reminders.offset1day')}
+            ${opt('offset_2d', 'reminders.offset2days')}
+            ${opt('offset_1w', 'reminders.offset1week')}
+            ${opt('offset_2w', 'reminders.offset2weeks')}
+            ${opt('offset_custom', 'reminders.offsetCustom')}
           </select>
-          <p class="task-field-hint field-hint--warn" id="reminder-after-due-warning" role="status" ${afterDue ? '' : 'hidden'}><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('reminders.afterDueHint', { when: esc(whenText) })}</span></p>
-          <input type="hidden" id="reminder-stored-at" value="${esc(reminder?.remind_at ?? '')}"${off}>
+          <p class="task-field-hint field-hint--warn" id="reminder-after-due-warning" role="status" ?hidden=${!afterDue}><i data-lucide="alert-triangle" aria-hidden="true"></i><span>${t('reminders.afterDueHint', { when: whenText })}</span></p>
+          <input type="hidden" id="reminder-stored-at" ${fieldDefault(reminder?.remind_at ?? '')} ?disabled=${locked}>
         </div>
         <div class="modal-grid modal-grid--2" id="reminder-custom-fields" style="${showCustom ? '' : 'display:none'};margin-top:var(--space-3)">
           <div class="form-group">
             <label class="label" for="reminder-custom-amount">${t('reminders.customAmountLabel')}</label>
-            <input class="input" type="number" min="1" step="1" id="reminder-custom-amount" value="${resolved.amount}"${off}>
+            <input class="input" type="number" min="1" step="1" id="reminder-custom-amount" ${fieldDefault(String(resolved.amount))} ?disabled=${locked}>
           </div>
           <div class="form-group">
             <label class="label" for="reminder-custom-unit">${t('reminders.customUnitLabel')}</label>
-            <select class="input" id="reminder-custom-unit"${off}>
-              <option value="minutes" ${resolved.unit === 'minutes' ? 'selected' : ''}>${t('reminders.customMinutes')}</option>
-              <option value="hours" ${resolved.unit === 'hours' ? 'selected' : ''}>${t('reminders.customHours')}</option>
-              <option value="days" ${resolved.unit === 'days' ? 'selected' : ''}>${t('reminders.customDays')}</option>
-              <option value="weeks" ${resolved.unit === 'weeks' ? 'selected' : ''}>${t('reminders.customWeeks')}</option>
+            <select class="input" id="reminder-custom-unit" ?disabled=${locked}>
+              ${unit('minutes', 'reminders.customMinutes')}
+              ${unit('hours', 'reminders.customHours')}
+              ${unit('days', 'reminders.customDays')}
+              ${unit('weeks', 'reminders.customWeeks')}
             </select>
           </div>
         </div>

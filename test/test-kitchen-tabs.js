@@ -590,7 +590,7 @@ test('Trailing-Zone: Rezepte und Vorrat fuellen die Zone, Mahlzeiten und Einkauf
   const recipes  = readSrc('../public/pages/recipes.js');
   const pantry   = readSrc('../public/pages/pantry.js');
   const meals    = pageSource('meals');
-  const shopping = readSrc('../public/pages/shopping.js');
+  const shopping = pageSource('shopping');
 
   assert.match(recipes,  /mountKitchenSearchTrailing\b/, 'Rezepte: mountKitchenSearchTrailing setzt den Suchschalter in die Zone');
   assert.match(pantry,   /mountKitchenSearchTrailing\b/, 'Vorrat: mountKitchenSearchTrailing setzt den Suchschalter in die Zone');

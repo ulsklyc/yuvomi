@@ -13,7 +13,7 @@ import { renderTaskCard, renderDoerPicker } from './views/card.ts';
 import { neighborMdId, syncPaneAfterRender, syncHistoryPane } from './pane-sync.ts';
 import { patchRowRemoval, revealCreatedTask } from './row-motion.ts';
 import { acknowledgeStatusToggle, toggleFailedSentence, completeTaskFor } from './status-toggle.ts';
-import { KANBAN_COLS, runColumnMove, renderKanbanCard, kanbanPagerHtml, wireKanbanPager, KANBAN_COL_CAP, showWholeKanbanCol, kanbanBoardHtml, archiveDoneColumn, wireKanbanSortable } from './views/kanban.ts';
+import { KANBAN_COLS, runColumnMove, renderKanbanCard, kanbanPager, wireKanbanPager, KANBAN_COL_CAP, showWholeKanbanCol, kanbanBoard, archiveDoneColumn, wireKanbanSortable } from './views/kanban.ts';
 import { renderHistoryEntry, openHistoryEntry } from './views/history.ts';
 import { activeFilterCount, toolsMenuItems, filterSheetGroups, syncFilterSheet, renderFilters, openTaskFilters, wireGroupMode, onFilterSheetChange, onFilterSheetClick, resetTaskFilters } from './views/filters.ts';
 import { renderReminderSection, afterDueResolution, reminderRemindAtFromForm, wireVisibilityWarning, wireCountdownGate, syncReminderAfterDue, wireReminderAfterDue } from './dialogs/reminder.ts';
@@ -28,6 +28,7 @@ import { syncViewChrome, setViewMode } from './views/chrome.ts';
 import { onPaneActionClosed, openTaskSheet, renderTaskPane, mountTaskSplit } from './master-detail.ts';
 import { wireSwipeGestures, wireDoerContextMenu } from './list-events.ts';
 import { renderTaskGroups, renderTaskList } from './views/list.ts';
+import { pageSkeleton } from './views/skeleton.ts';
 
 // Testfläche: nur reine Funktionen, deren Vertrag außerhalb dieser Datei zählt.
 export const __test = {
@@ -36,6 +37,9 @@ export const __test = {
   toggleFailedSentence,
   // E13: am Desktop haengen die Filter als Popover am Knopf (utils/filter-sheet.js).
   openTaskFilters,
+  // Phase 4 (2c): der Seitenrahmen vor dem ersten Laden - er gilt nur bis dahin,
+  // danach zieht views/chrome.ts Ansicht und Spaltenform nach.
+  pageSkeleton,
   // R17: die neue Aufgabe kommt an (Gruppe auf, Zeile zieht ein, rollt ins Bild, ausgewaehlt).
   revealCreatedTask, toggleGroup,
   // R20: nach dem Abhaken faellt nur die Zeile, die Liste bleibt stehen.
@@ -54,13 +58,13 @@ export const __test = {
   // muss so viele Spalten legen, wie diese Liste fuehrt, und genau dort ist es
   // einmal auseinandergelaufen. `toggleKanbanCol` kommt mit, damit der
   // eingeklappte Zustand gesetzt werden kann, ohne in den Speicher zu greifen.
-  kanbanBoardHtml, KANBAN_COLS, toggleKanbanCol, taskAdvancedTopics,
+  kanbanBoard, KANBAN_COLS, toggleKanbanCol, taskAdvancedTopics,
   // R22 (D17): eine Spalte zeigt hoechstens KANBAN_COL_CAP Karten, bis
   // "N weitere anzeigen" sie ganz zeigt.
   KANBAN_COL_CAP, showWholeKanbanCol,
   // Mobil blaettert das Brett (R9 M2): die Punkte ueber den Spalten und ihr
   // Tipp, der zur Spalte fuehrt.
-  kanbanPagerHtml, wireKanbanPager,
+  kanbanPager, wireKanbanPager,
   // Das Einhaengen des Ziehens einzeln, weil sein Riegel KEIN Markup hat: eine
   // Ablegezone, die gar nicht erst verdrahtet wird, sieht im HTML aus wie jede
   // andere. SortableJS liest keine Sichtbarkeit - eine Instanz auf einem

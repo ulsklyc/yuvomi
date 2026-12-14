@@ -278,6 +278,7 @@ main#component-root
         align-items: start
         row-gap: 16px
         column-gap: 24px
+        grid-template-columns: minmax(0px, 720px) minmax(360px, 1fr)
         div.page-columns__main
           display: flex
           box-sizing: border-box
@@ -1477,6 +1478,7 @@ dialog#shared-modal-overlay.modal-overlay
             box-sizing: border-box
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: repeat(auto-fill, minmax(152px, 1fr))
             user-select: text
             button.housekeeping-template
               display: grid
@@ -1503,6 +1505,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-content: center
               row-gap: 2px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               user-select: text
               font-size: 14px
               line-height: 20.58px
@@ -1562,6 +1565,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-content: center
               row-gap: 2px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               user-select: text
               font-size: 14px
               line-height: 20.58px
@@ -1621,6 +1625,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-content: center
               row-gap: 2px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               user-select: text
               font-size: 14px
               line-height: 20.58px
@@ -1680,6 +1685,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-content: center
               row-gap: 2px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               user-select: text
               font-size: 14px
               line-height: 20.58px
@@ -1739,6 +1745,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-content: center
               row-gap: 2px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               user-select: text
               font-size: 14px
               line-height: 20.58px
@@ -1798,6 +1805,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-content: center
               row-gap: 2px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               user-select: text
               font-size: 14px
               line-height: 20.58px
@@ -1857,6 +1865,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-content: center
               row-gap: 2px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               user-select: text
               font-size: 14px
               line-height: 20.58px
@@ -1916,6 +1925,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-content: center
               row-gap: 2px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               user-select: text
               font-size: 14px
               line-height: 20.58px
@@ -2028,6 +2038,7 @@ dialog#shared-modal-overlay.modal-overlay
             align-items: end
             row-gap: 12px
             column-gap: 12px
+            grid-template-columns: minmax(0px, 1fr) minmax(0px, 1fr)
             user-select: text
             label.housekeeping-field
               display: grid

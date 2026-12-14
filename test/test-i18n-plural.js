@@ -691,12 +691,16 @@ test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async (
   assert.equal(pantryQuantityLabel(3, 'jar', { t, formatNumber: fmt('de') }), '3 Gläser');
   assert.equal(pantryQuantityLabel(1.5, 'pkg', { t, formatNumber: fmt('de') }), '1,5 Packungen');
   assert.equal(pantryQuantityLabel(250, 'g', { t, formatNumber: fmt('de') }), '250 g');
+  assert.equal(pantryQuantityLabel(3, 'roll', { t, formatNumber: fmt('de') }), '3 Rollen');
+  assert.equal(pantryQuantityLabel(1, 'tube', { t, formatNumber: fmt('de') }), '1 Tube');
   // Der Basisschluessel bleibt der Name der Einheit (Auswahlfeld ohne Menge).
   assert.equal(t('pantry.units.can'), 'Dose');
   // Unbekannte Einheit: Rohwert statt Schluessel.
   assert.equal(pantryQuantityLabel(2, 'Kiste', { t, formatNumber: fmt('de') }), '2 Kiste');
   await setLocale('en');
   assert.equal(pantryQuantityLabel(2, 'bottle', { t, formatNumber: fmt('en') }), '2 bottles');
+  assert.equal(pantryQuantityLabel(3, 'roll', { t, formatNumber: fmt('en') }), '3 rolls');
+  assert.equal(pantryQuantityLabel(2, 'box', { t, formatNumber: fmt('en') }), '2 boxes');
   await setLocale('pl');
   assert.equal(pantryQuantityLabel(2, 'can', { t, formatNumber: fmt('pl') }), '2 puszki');
   assert.equal(pantryQuantityLabel(5, 'can', { t, formatNumber: fmt('pl') }), '5 puszek');
@@ -706,6 +710,23 @@ test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async (
   const units = localeFile('de').pantry.units;
   for (const unit of PANTRY_UNITS.filter((u) => !['g', 'kg', 'ml', 'l'].includes(u))) {
     assert.ok(units[`${unit}_one`] && units[`${unit}_other`], `pantry.units.${unit}_one/_other fehlt`);
+  }
+});
+
+// #2607: Karton (box) hiess in ar/fr/hi/vi wie die Dose (can) - im Auswahlfeld
+// zwei gleiche Eintraege, und die Einkaufsmenge las das Wort als die erste.
+test('Vorrat: jede Einheit traegt in jeder Sprache einen eigenen Namen', async () => {
+  const { PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
+  const dir = new URL('../public/locales/', import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+    const units = JSON.parse(readFileSync(new URL(file, dir), 'utf8')).pantry.units;
+    const seen = new Map();
+    for (const unit of PANTRY_UNITS) {
+      const name = String(units[unit] ?? '').toLocaleLowerCase();
+      assert.ok(name, `${file}: pantry.units.${unit} fehlt`);
+      assert.ok(!seen.has(name), `${file}: ${unit} heisst wie ${seen.get(name)} („${units[unit]}")`);
+      seen.set(name, unit);
+    }
   }
 });
 

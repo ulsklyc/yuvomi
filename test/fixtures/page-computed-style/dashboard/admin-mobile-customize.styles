@@ -66,6 +66,7 @@ main#component-root
             align-items: center
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: minmax(0px, 1fr) auto
             span.dashboard-overview__date
               display: block
               box-sizing: border-box
@@ -134,6 +135,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr) auto
                 span.dashboard-customize-toolbar__title
                   display: block
                   box-sizing: border-box
@@ -338,6 +340,7 @@ main#component-root
             box-shadow: rgba(0, 0, 0, 0.12) 0px 8px 28px 0px, rgba(0, 0, 0, 0.04) 0px 2px 6px 0px
             overflow-x: hidden
             overflow-y: hidden
+            grid-template-columns: minmax(0px, 1fr)
             div.today-timeline-peek.today-timeline-peek--action
               display: grid
               position: relative
@@ -354,6 +357,7 @@ main#component-root
                 padding-left: 16px
                 align-items: center
                 row-gap: 4px
+                grid-template-columns: 28px minmax(0px, 1fr)
                 div.today-timeline__axis
                   position: relative
                   box-sizing: border-box
@@ -543,6 +547,7 @@ main#component-root
               border-top-width: 1px
               border-top-style: solid
               border-top-color: rgb(237, 234, 227)
+              grid-template-columns: minmax(0px, 1fr)
               a.today-cockpit-card.today-cockpit-card--event
                 display: grid
                 box-sizing: border-box
@@ -554,6 +559,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -628,6 +634,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -749,6 +756,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -823,6 +831,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -955,6 +964,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1027,6 +1037,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1099,6 +1110,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1163,6 +1175,7 @@ main#component-root
               border-top-width: 1px
               border-top-style: solid
               border-top-color: rgb(237, 234, 227)
+              grid-template-columns: minmax(0px, 1fr)
               a.today-cockpit-card.today-cockpit-card--task
                 display: grid
                 box-sizing: border-box
@@ -1174,6 +1187,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1246,6 +1260,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1318,6 +1333,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1390,6 +1406,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1476,6 +1493,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1562,6 +1580,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1648,6 +1667,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1734,6 +1754,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1820,6 +1841,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1906,6 +1928,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -1978,6 +2001,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2050,6 +2074,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2122,6 +2147,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2194,6 +2220,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2266,6 +2293,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2338,6 +2366,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2404,6 +2433,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2478,6 +2508,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2558,6 +2589,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -2684,6 +2716,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -2812,6 +2845,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -2902,6 +2936,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span.seal-pair
@@ -3030,6 +3065,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -3110,6 +3146,7 @@ main#component-root
                 align-items: center
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: 44px minmax(0px, 1fr) auto
                 text-align: left
                 cursor: pointer
                 span
@@ -3196,6 +3233,7 @@ main#component-root
               align-items: center
               row-gap: 12px
               column-gap: 12px
+              grid-template-columns: 44px minmax(0px, 1fr) auto
               color: rgb(99, 97, 91)
               font-size: 13px
               font-variant-numeric: tabular-nums
@@ -4848,6 +4886,7 @@ main#component-root
         border-bottom-left-radius: 10px
         row-gap: 8px
         column-gap: 8px
+        grid-template-columns: 1fr
         grid-auto-flow: dense
         div.widget-size--1x2.widget-wrapper.widget-wrapper--editing
           display: flex
@@ -7701,6 +7740,7 @@ main#component-root
               align-content: start
               row-gap: 12px
               column-gap: 12px
+              grid-template-columns: 1fr
               div.note-item
                 box-sizing: border-box
                 padding-top: 12px
@@ -8140,6 +8180,7 @@ main#component-root
             align-content: start
             row-gap: 16px
             column-gap: 16px
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr))
             a.metric-card.metric-card--balance-positive.metric-card--tile
               display: grid
               position: relative
@@ -8171,6 +8212,8 @@ main#component-root
               align-content: start
               row-gap: 4px
               column-gap: 4px
+              grid-template-columns: minmax(0px, 1fr)
+              grid-template-rows: subgrid
               grid-row-start: span 3
               cursor: pointer
               span.metric-card__tile-head
@@ -8270,6 +8313,8 @@ main#component-root
               align-content: start
               row-gap: 4px
               column-gap: 4px
+              grid-template-columns: minmax(0px, 1fr)
+              grid-template-rows: subgrid
               grid-row-start: span 3
               cursor: pointer
               span.metric-card__tile-head
