@@ -11,10 +11,9 @@ import { setInitialsRoster, clearInitialsRoster } from '/utils/initials.js';
 import { forgetLayoutHint } from '/utils/dashboard-layout-hint.js';
 import { t } from '/i18n.js';
 import { REFUSAL_MESSAGES } from '/utils/friendly-error.js';
-import { currentPushFingerprint } from '/utils/push-fingerprint.js';
+import { currentPushFingerprint, SIGN_IN_CHANGE_PATH } from '/utils/push-fingerprint.js';
 
 const API_BASE = '/api/v1';
-const SIGN_IN_CHANGE_PATH = /^\/auth\/(?:me\/password|reset-password|users\/\d+|2fa\/(?:enable|disable)|passkeys\/(?:register\/verify|\d+))$/;
 
 /** Der Grund, mit dem `server/middleware/csrf.js` ein ungueltiges Token ablehnt. */
 const CSRF_INVALID_REASON = 'csrf_invalid';

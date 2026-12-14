@@ -1,3 +1,12 @@
+/**
+ * Requests that may change a sign-in method and therefore send the push notice
+ * to the account's devices (server/services/sign-in-changes.js). api.js adds
+ * this device's fingerprint to them, so the device that made the change does
+ * not receive its own notice. Every server route that reads
+ * `X-Push-Subscription-Fingerprint` needs its path here (test:push holds it).
+ */
+export const SIGN_IN_CHANGE_PATH = /^\/auth\/(?:me\/password|reset-password|users\/\d+(?:\/devices\/sign-out)?|2fa\/(?:enable|disable|recovery-codes)|oidc\/link|passkeys\/(?:register\/verify|\d+))$/;
+
 /** Identify the current push subscription without sending its private endpoint. */
 export async function currentPushFingerprint() {
   if (!globalThis.navigator?.serviceWorker || !globalThis.crypto?.subtle) return undefined;

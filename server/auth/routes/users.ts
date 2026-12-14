@@ -491,6 +491,11 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
             .run(haLinkChange, haLinkChange ? homeAssistantProviderKey() : null, userId);
           const before = linkedRow?.oidc_sub ?? null;
           if ((haLinkChange || null) !== before) {
+            // Eine neue ID ueber einer bestehenden Bindung (eine andere HA-ID oder
+            // ein frueherer OIDC-Anbieter) loest die alte: beides kommt in den
+            // Verlauf, sonst stuende dort nur "verknuepft", waehrend die alte
+            // Anmeldung weg ist. Die Meldung an die Geraete bleibt eine.
+            if (haLinkChange && before) recordSignInChange(database, userId, 'oidc_unlinked', userAgent, actor);
             const kind = haLinkChange ? 'oidc_linked' : 'oidc_unlinked';
             recordSignInChange(database, userId, kind, userAgent, actor);
             notices.push(kind);

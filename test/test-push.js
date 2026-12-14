@@ -1024,3 +1024,29 @@ test('a private push skips the originating subscription and subscriptions moved 
   assert.equal(await service.sendPushToUser(db, 1, { title: 'Account change' }, { excludeFingerprint: origin }), 1);
   assert.deepEqual(webpush.calls.map(call => call.endpoint), ['https://push/other']);
 });
+
+// Review zur Uebernahme von #3002: jede Route, die den Fingerabdruck des
+// ausloesenden Geraets liest, muss ihn auch bekommen - api.js haengt den
+// Header nur an Pfade aus SIGN_IN_CHANGE_PATH. Fehlt ein Pfad, faellt der
+// Server still auf "an alle" zurueck, und genau das Geraet, das die Aenderung
+// gemacht hat, bekommt seine eigene Meldung. Die Liste nennt jede Stelle in
+// server/auth/routes, die `X-Push-Subscription-Fingerprint` liest.
+test('#3002: der Client schickt den Fingerabdruck an jede Route, die ihn liest', async () => {
+  const { SIGN_IN_CHANGE_PATH } = await import('../public/utils/push-fingerprint.js');
+  const readers = [
+    ['passkeys.ts', '/auth/passkeys/register/verify'],
+    ['passkeys.ts', '/auth/passkeys/12'],
+    ['two-factor.ts', '/auth/2fa/enable'],
+    ['two-factor.ts', '/auth/2fa/disable'],
+    ['two-factor.ts', '/auth/2fa/recovery-codes'],
+    ['profile.ts', '/auth/me/password'],
+    ['reset.ts', '/auth/reset-password'],
+    ['users.ts', '/auth/users/7'],
+    ['devices.ts', '/auth/users/7/devices/sign-out'],
+    ['oidc.ts', '/auth/oidc/link'],
+  ];
+  for (const [file, path] of readers) assert.match(path, SIGN_IN_CHANGE_PATH, `${file}: ${path}`);
+  for (const path of ['/auth/me', '/auth/2fa/status', '/auth/users', '/auth/users/7/devices', '/auth/oidc/link/extra']) {
+    assert.doesNotMatch(path, SIGN_IN_CHANGE_PATH, `kein Fingerabdruck an ${path}`);
+  }
+});
