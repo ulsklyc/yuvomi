@@ -56,7 +56,7 @@ const NONE = { data: [] };
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/notes.js',
+  module: '/pages/notes/index.js',
   style: '/styles/notes.css',
   states: {
     // Pinned and others as two groups, the person and category filters (three creators,

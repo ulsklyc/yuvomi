@@ -1559,6 +1559,7 @@
       "response 200.version"
     ],
     "optional": [
+      "response 200.data[].estimated_price_cents",
       "response 200.data[].external_account_id",
       "response 200.data[].external_object_url",
       "response 200.data[].external_source",
@@ -1599,6 +1600,7 @@
       "response 201.list_change.list_id"
     ],
     "optional": [
+      "response 201.data.estimated_price_cents",
       "response 201.data.external_account_id",
       "response 201.data.external_object_url",
       "response 201.data.external_source",
@@ -1639,6 +1641,7 @@
       "response 200.list_change.list_id"
     ],
     "optional": [
+      "response 200.data.estimated_price_cents",
       "response 200.data.external_account_id",
       "response 200.data.external_object_url",
       "response 200.data.external_source",
