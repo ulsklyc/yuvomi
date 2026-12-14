@@ -437,8 +437,20 @@ test('tools/call create_task: eigene Kategorie erlaubt, gelöschter Standard-Key
 // ── list_tasks ───────────────────────────────────────────────────────────────
 
 test('tools/call list_tasks: enthält den neu angelegten Task, auch hinter 100 erledigten (#3082)', async (/** @type {import('node:test').TestContext} */ t) => {
-  const insert = db.prepare(`INSERT INTO tasks (title, created_by, status, visibility, due_date) VALUES (?, ?, 'done', 'all', '2020-01-01')`);
-  for (let i = 0; i < 101; i += 1) insert.run(`Erledigt ${i}`, uid);
+  // `created_at` ausdruecklich und absteigend je Zeile setzen (#3082,
+  // Codex-Review): ohne das teilen sich alle 101 Zeilen die Sekunden-Aufloesung
+  // der Spalte, und "Erledigt 0" waere als zuerst eingefuegte Zeile die mit dem
+  // fruehesten `created_at` - genau die, die `ORDER BY created_at DESC LIMIT
+  // 100` als erste wegliesse, sollte die Schleife zufaellig eine Sekundengrenze
+  // ueberschreiten. Mit expliziten, absteigenden Zeitstempeln bekommt "Erledigt
+  // 0" deterministisch den juengsten und bleibt so unabhaengig von echter Zeit
+  // garantiert unter den obersten 100.
+  const insert = db.prepare(`INSERT INTO tasks (title, created_by, status, visibility, due_date, created_at) VALUES (?, ?, 'done', 'all', '2020-01-01', ?)`);
+  const base = Date.now();
+  for (let i = 0; i < 101; i += 1) {
+    const createdAt = new Date(base - i * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    insert.run(`Erledigt ${i}`, uid, createdAt);
+  }
   t.after(() => db.prepare(`DELETE FROM tasks WHERE title LIKE 'Erledigt %'`).run());
   const res = await toolCall('list_tasks', {});
   assert.equal(res.result.isError, false);
