@@ -932,55 +932,91 @@ UNIQUE partial index on `(provider_account_id, provider_recipe_id)` where `provi
 **The rows are replaced, not updated.** Saving a recipe (`PUT /recipes/:id`) and every recipe
 provider sync delete all of a recipe's ingredient rows and insert them again, so `recipe_ingredients.id`
 is not stable across a save. Anything that wants to remember something about an ingredient has to
-anchor on `(recipe_id, name)` - see Recipe Ingredient Pantry Matches below.
+anchor on its name - see Pantry Product Matches below.
 
-### Recipe Ingredient Pantry Matches (migration v222, #1314)
-The household's own confirmed statement that one ingredient of one recipe means one row of its
-pantry. Stage 1 of #1314; it stores the match and nothing else - no quantity arithmetic, no "what
-can I cook" reading.
+### Pantry Product Matches (migration v288, #1314, #1448 step 4)
+The household's own confirmed statement that one ingredient wording means one product of its
+pantry. It stores the match and nothing else - no quantity arithmetic, no "what can I cook" reading.
+
+**For the household, not for one recipe.** The row is keyed by the wording alone: confirming
+"chopped tomatoes" once covers every recipe that names the ingredient the same way (trimmed,
+whitespace collapsed, case-insensitive), a later confirmation from any recipe replaces it, and
+clearing it clears it everywhere. The recipe a match is confirmed from must carry the ingredient
+(404 `recipes_ingredient_not_found` otherwise): that is where the household looks at it.
+
+**It names a product, not a batch.** A product outlives its last batch (Pantry Products), so using
+up or deleting a batch keeps the match; a product without batches is still matched. Deleting the
+product deletes its matches (CASCADE), and the ingredients stay in their recipes, unmatched; the undo
+toast of the stock page says how many links go with it (`match_count` on the product). When a
+batch move (a rename, a changed unit) leaves its product without batches, the product's matches move
+to the product the batch went to, in the same transaction and by the same rule as the minimum
+(`assignPantryProduct()`): renaming the only "Milch" to "Vollmilch" keeps the recipes pointing at
+the milk the household has. A merge of two products (a later step of #1448) is the same single
+`UPDATE ... SET product_id`.
 
 **Written only on confirmation.** No import, no recipe save and no name similarity ever creates a
-row here, not even when a stock row is spelled exactly like the ingredient. That is the line from
-[DECISIONS.md](DECISIONS.md) section 7: a match between two rows the household created itself stays
+row here, not even when a product is spelled exactly like the ingredient. That is the line from
+[DECISIONS.md](DECISIONS.md) section 7: a match between two things the household named itself stays
 true with nobody tending it, while a catalogue of ingredient identities would have to be kept
 correct here forever (#714). An ingredient without a row is **unknown, not missing** - the API
-reports `pantry_item_id: null` and carries no stock verdict at all.
+reports `pantry_product_id: null` and carries no stock verdict at all.
 
-**Dropped when its ingredient goes.** A save rewrites `recipe_ingredients` wholesale, which is why the
-match hangs on the normalised name and not on a row id - but it also means a renamed ingredient
-leaves its match behind, pointing at a name this recipe no longer carries. Invisible is not gone: the
-moment an ingredient normalising to the same key reappears, the read side would reattach that pantry
-row, a match nobody confirmed for it. Both writers therefore reconcile the table **inside the same
-transaction** that rewrites the ingredients - `PUT /api/v1/recipes/:id` and the provider mirror
-(`server/services/recipe-provider-sync.js`) delete this recipe's rows whose `ingredient_key` is no
-longer among its ingredients. Deleting is the only direction the mirror knows: an import never writes
-a match. Reconciling needs no pantry right, because it removes a statement about an ingredient that no
-longer exists rather than naming a pantry row; demanding one would stop a member with `pantry: none`
-from saving their own recipe.
+**Never pruned.** Until v288 a recipe save (`PUT /api/v1/recipes/:id`) and the provider mirror
+(`server/services/recipe-provider-sync.js`) deleted a recipe's matches whose ingredient it no longer
+carried, so that a wording coming back could not revive a confirmation given for another one. A
+household match belongs to no recipe, and the wording is what the household confirmed: both writers
+leave the table alone, and an ingredient renamed to a confirmed wording, or back to one, shows that
+match. A match whose wording no recipe uses any more stays, invisible: it is cleared from a recipe
+that carries the wording, so with none left only deleting its product removes it. One row per
+wording, so nothing accumulates per recipe.
 
-**Who may read it.** `pantry_item_id` and `pantry_item_name` name a row of the **pantry**, while the
-path `/recipes` belongs to the scope module `meals` - the global gate in `server/index.js` judges by
-the first path segment and never asks about `pantry`. Every read path therefore asks itself
-(`mayReadModule(req, 'pantry')`, both axes: member right and token scope) and reports both fields
-as `null` for a viewer whose pantry is `none` or whose token carries no pantry scope; the ingredient
-itself stays, unmatched. The same mixing point as the birthday import candidates
-(`server/routes/birthdays.js`, path `calendar`, content from `contacts`), closed the same way. Writing
-or clearing a match needs `mayWriteModule(req, 'pantry')`. Hiding the control in the client is a
-rendering choice, not the boundary.
+**Who may read it.** `pantry_product_id` and `pantry_product_name` (and the deprecated
+`pantry_item_id` / `pantry_item_name`) name a product of the **pantry**, while the path
+`/recipes` belongs to the scope module `meals` - the global gate in `server/index.js` judges by the
+first path segment and never asks about `pantry`. Every read path therefore asks itself
+(`mayReadModule(req, 'pantry')`, both axes: member right and token scope) and reports all four
+fields as `null` for a viewer whose pantry is `none` or whose token carries no pantry scope; the
+ingredient itself stays, unmatched. Writing or clearing a match needs `mayWriteModule(req,
+'pantry')`. Hiding the control in the client is a rendering choice, not the boundary.
+
+**The deprecated batch fields.** Until the first minor release on or after 2027-04-01 every
+ingredient also carries `pantry_item_id` / `pantry_item_name`: the batch of the matched product
+with the lowest id, `null` when there is no match or the product has no batch left. `PUT
+/recipes/:id/ingredient-match` still takes `pantryItemId` and confirms that batch's product.
+
+| Column | Type | Constraint |
+|--------|------|-----------|
+| ingredient_key | TEXT | PRIMARY KEY, NOT NULL, CHECK not empty - the ingredient name trimmed, whitespace-collapsed and lowercased (`public/shared/ingredient-match-key.js`, shared by server and client), the key v222 used. **Not** a foreign key to `recipe_ingredients`: those rows are replaced on every save |
+| product_id | INTEGER | FK → Pantry Products (**CASCADE delete**), NOT NULL, indexed |
+| confirmed_by | INTEGER | nullable, FK → Users (SET NULL) - provenance only, the one who confirmed last |
+| created_at / updated_at | TEXT | NOT NULL, ISO 8601 (`updated_at` via trigger) |
+
+**Migration v288 carried the batch matches over** (#1448, point 2): a match on a batch became a match
+on that batch's product. Where one wording pointed at different products in different recipes, the
+most recently confirmed one was kept (`updated_at`; within the same second the row inserted later into
+the old table, which is not necessarily the one re-confirmed later, since a re-confirmation updated
+its row in place), and the migration log names how many matches it found and carried and how many
+wordings had a conflict. A row with an empty wording is left out. A batch without a
+product (written by an older version under `DB_ALLOW_NEWER_SCHEMA`) is looked up by its wording and
+unit among the products with a frozen copy of the key; when none exists yet the match is not
+carried and is counted in the same log line. The entry is a frozen JS step that reads only the
+tables of v222 and v253.
+
+### Recipe Ingredient Pantry Matches (migration v222, #1314) - unread since v288
+The table of stage 1 of #1314: one ingredient of one recipe meant one batch. **Nothing reads or
+writes it since v288** (#1448, step 4): its rows were carried over to Pantry Product Matches, and the
+table stays for one release so that the previous version, started again on this database, still
+finds its matches (the answer on #1448). A later migration drops it. Its cascades still run (a
+deleted recipe or batch removes its rows), and what a previous version writes into it after v288 is
+not carried over again.
 
 | Column | Type | Constraint |
 |--------|------|-----------|
 | recipe_id | INTEGER | FK → Recipes (CASCADE delete), NOT NULL, part of the primary key |
-| ingredient_key | TEXT | NOT NULL, part of the primary key - the ingredient name trimmed, whitespace-collapsed and lowercased (`public/shared/ingredient-match-key.js`, shared by server and client). **Not** a foreign key to `recipe_ingredients.id`: that id does not survive the next save. Renaming an ingredient therefore drops its match, which is correct - it is a different ingredient now, and the row is deleted rather than orphaned (see above) |
-| pantry_item_id | INTEGER | FK → Pantry Items (**CASCADE delete**), NOT NULL |
-| confirmed_by | INTEGER | nullable, FK → Users (SET NULL) - provenance only, same reasoning as `pantry_items.created_by` after v109 |
+| ingredient_key | TEXT | NOT NULL, part of the primary key - the normalised ingredient name |
+| pantry_item_id | INTEGER | FK → Pantry Items (CASCADE delete), NOT NULL |
+| confirmed_by | INTEGER | nullable, FK → Users (SET NULL) |
 | created_at / updated_at | TEXT | NOT NULL, ISO 8601 |
-
-`ON DELETE CASCADE` on `pantry_item_id` is the exception in a schema that otherwise prefers SET NULL
-(`meals.recipe_id`, `pantry_items.location_id`, `pantry_items.created_by`). Those rows still mean
-something without their reference; this row is nothing but the reference, and a pantry row is a
-batch rather than a product, so once it is gone the statement has no subject left. Because the link
-lives in its own table, the cascade can never reach the ingredient: the recipe keeps it, unmatched.
 
 ### Recipe Provider Accounts (migration v118, v119, v134, v255)
 Connections to a self-hosted recipe provider instance ([Mealie](https://mealie.io) or [Tandoor](https://tandoor.dev))
@@ -1134,10 +1170,14 @@ them with 400 (see the Reminders section), because the run would recreate them w
 ### Pantry Products (migration v253, #1448)
 A household product above the batches. Identity is the household's own wording, not a guess
 (DECISIONS.md, section 7): a batch whose name and unit match a product joins it, a new name or unit
-creates one. A product outlives its last batch. The minimum moved here in v276 (#1448, step 3); the
-target and the preferred shop follow in later steps. A product without batches can be deleted
-(`DELETE /api/v1/pantry/products/:productId`); one that still has batches is refused with 409 and
-`reason` `pantry_product_has_batches`, so the cascade to `pantry_items` never takes stock with it.
+creates one. A product outlives its last batch. The minimum moved here in v276 (#1448, step 3), the
+confirmed recipe matches in v288 (step 4, Pantry Product Matches); the target and the preferred shop
+follow in later steps. A product without batches can be deleted
+(`DELETE /api/v1/pantry/products/:productId`), which deletes its recipe matches with it (CASCADE). The
+products in `GET /api/v1/pantry` carry `match_count`, the number of wordings confirmed for each, and the
+stock page's undo toast names them ("Toothpaste deleted, with its 3 recipe links."); the delete is sent
+only when the undo window ends, so undo keeps the links. One that still has batches is refused with 409 and `reason` `pantry_product_has_batches`, so the cascade to
+`pantry_items` never takes stock with it.
 
 | Column | Type | Constraint |
 |--------|------|-----------|
@@ -6275,8 +6315,8 @@ Reusable recipe cards linked to meal slots.
 - **Row actions collapse on narrow rows (v1.59.0):** edit, duplicate and delete take 152 px of a 262 px row at 320 px width; below 30 rem **row** width (a container query, not a viewport breakpoint) they move into the shared overflow menu with labels, and the ingredient count drops below the title. Without this the recipe name fell to `min-content` — with `overflow-wrap: anywhere` that is the width of the widest single character: 8 px, one character per line, a 448 px tall row, one recipe per screen. Measured after: 182 px name, 69 px row height.
 - **Recipe provider mirrors (#530):** with a recipe provider account connected (Settings → Kitchen - Mealie or Tandoor), its recipes appear in the same list as native ones, carrying a source badge in the collapsed row and a thumbnail, so a mixed list is readable without opening each entry. A source filter (all / native / one entry per connected provider) sits in the header as a menu button - the same popover component the row overflow actions use - and only appears once a mirrored recipe exists. Mirrored recipes are read-only: the UI drops the edit affordance and the server returns 403, so the two cannot drift. "Duplicate" forks one into an editable native recipe. They behave like any other recipe everywhere else: meal-plan picker (grouped by source when a mirror exists), shopping-list transfer, scaling. A rename at the source updates the mirrored copy in place instead of replacing it, so its meal-plan links survive. **A Mealie mirror carries its preparation steps (#2363):** Yuvomi recipes have no steps field, so `notes` holds Mealie's description, a blank line, then one plain-text line per step (`N. Heading: Text` from Mealie's `summary`, no Markdown, since notes render as text), with a step's section (`title`) as its own line before it (#2822); empty steps are left out. An ingredient that links another Mealie recipe takes that recipe's name, and an ingredient note follows the name in brackets (`Onion (red, small)`), so it reaches the shopping list too (#2823, #2875). Mealie's Markdown and embedded HTML become plain text on the server (`recipe-providers/markup-text.js`, #2558): tags, emphasis and entities are resolved, links keep an absolute URL in brackets, images are dropped (their path is on the Mealie server and not loadable in the browser). Mealie's `recipeServings` and Tandoor's `servings` fill `recipes.servings` when they are a whole number from 1 to 99 (#2355). Each provider plugs in behind a shared adapter interface (`server/services/recipe-providers/`), the same pattern the DMS module uses for Paperless/Papra - adding a third provider needs a new adapter, not new sync/route/frontend logic.
 - **"Planned this week" note:** every recipe that appears in the current week's meal plan carries a quiet secondary note - since R24 only while not every recipe is planned (a note on every row says nothing) - next to its ingredient count, separated by the shared midpoint divider. Derived client-side from `meals.recipe_id` over the server's current week - no schema change, and a load error simply drops the note. The recipe list finally shows its own connection to the plan; on narrow rows the note yields and the ingredient count keeps its place.
-- **Confirmed pantry matches (#1314, stage 1):** in the unfolded recipe every ingredient shows which row of the pantry it means, or "not matched", and a tap opens a picker over the household's own stock (name, location and best-before date, because one pantry row is one batch). Nothing is ever proposed: Yuvomi does not match by name, so a match exists only where somebody chose one. Unmatched reads as **unknown, never as missing** - stage 1 knows what the household pointed at and nothing about stock, and a "missing" would dress half an answer as a whole one. The match hangs on the ingredient name rather than its database row, because saving a recipe replaces every ingredient row; it therefore survives editing and reordering the ingredient list, and deleting the pantry row removes the match while leaving the recipe untouched. Writing one needs `pantry` write access on top of `meals` - members who may only read the pantry see the match and cannot change it, and members who may not see the pantry at all are not offered it.
-- REST API: `GET/POST /api/v1/recipes`, `PUT/DELETE /api/v1/recipes/:id` with ingredient sync (`meal_types` included), `POST /api/v1/recipes/:id/to-shopping-list` (needs `meals` read and `shopping` write - the one write under `/recipes` that the module gate judges as a read, because it only reads the recipe; members and token scopes alike, #1290), `PUT /api/v1/recipes/:id/ingredient-match` (`{ name, pantryItemId }`; `pantryItemId: null` clears it), `GET /api/v1/recipes/:id/provider-thumbnail` (proxy), `GET /api/v1/recipes/:id/image` (own picture, migration v192). Recipes report `source: native | mealie | tandoor`, and every ingredient carries `pantry_item_id` / `pantry_item_name` (both `null` when unmatched - and likewise for a viewer whose pantry access is `none` or whose token carries no pantry scope, since the fields name a row of another module).
+- **Confirmed pantry matches (#1314, stage 1; for the household since #1448 step 4):** in the unfolded recipe a matched ingredient shows the product of the pantry it means, and one quiet button under the list opens a picker for the open ones; tapping a match opens the picker for that ingredient. The picker lists the household's **products**, not batches (name and total, with its place, or "2 l in all · 2 places" for a product kept in several, like the product row of the pantry; a product without batches reads "0 pcs"), and the dialog says that the choice holds for every recipe with the same wording. Nothing is ever proposed: Yuvomi does not match by name, so a match exists only where somebody chose one. Unmatched reads as **unknown, never as missing** - the match says what the household pointed at and nothing about stock, and a "missing" would dress half an answer as a whole one. The match hangs on the ingredient wording rather than its database row or its recipe (Pantry Product Matches): it survives editing and reordering the ingredient list, it shows in every recipe with the same wording, and using up a batch keeps it. After a save the page updates every loaded recipe with that wording. Writing one needs `pantry` write access on top of `meals` - members who may only read the pantry see the match and cannot change it, and members who may not see the pantry at all are not offered it.
+- REST API: `GET/POST /api/v1/recipes`, `PUT/DELETE /api/v1/recipes/:id` with ingredient sync (`meal_types` included), `POST /api/v1/recipes/:id/to-shopping-list` (needs `meals` read and `shopping` write - the one write under `/recipes` that the module gate judges as a read, because it only reads the recipe; members and token scopes alike, #1290), `PUT /api/v1/recipes/:id/ingredient-match` (`{ name, pantryProductId }`, for every recipe with that wording; neither `pantryProductId` nor the deprecated `pantryItemId` clears it), `GET /api/v1/recipes/:id/provider-thumbnail` (proxy), `GET /api/v1/recipes/:id/image` (own picture, migration v192). Recipes report `source: native | mealie | tandoor`, and every ingredient carries `pantry_product_id` / `pantry_product_name` and the deprecated `pantry_item_id` / `pantry_item_name` (all `null` when unmatched - and likewise for a viewer whose pantry access is `none` or whose token carries no pantry scope, since the fields name a product of another module).
 
 ### Pantry (`/pantry`) (v1.55.0)
 
@@ -6286,13 +6326,14 @@ soon" (#596).
 
 - CRUD: name, quantity + unit, storage location, category, best-before date, minimum stock, note. One row is one batch; a second pack with a different date is a second row.
 - **Numeric quantity with a per-unit step:** the ± stepper books stock in and out in one tap. Countable units step by 1, grams/millilitres by 100, kilograms/litres by 0.5, so "+" on flour is not a whole kilo. Updates are optimistic and the PATCH is debounced (450 ms); each request carries a sequence number so a slow response cannot overwrite a newer tap. **On narrow rows the value moves above the buttons (v1.59.0)** — a container query on the **row**, not a viewport breakpoint, because the same row is 720 px wide in the desktop reading column and 286 px on a 320 px phone. Horizontally the stepper took 167 px of a 262 px row (71 px of it the quantity field alone), leaving 31 px for the name: "Olivenöl extra vergine" ran to eight lines and rows to 369 px. Measured after: 106 px name, rows 85–155 px. The value stays with the buttons that change it rather than moving into the meta line.
+- **Take an amount (#1891).** 30 g of butter from a batch of 250 g is typed, not worked out: the item dialog has "Take an amount" under Quantity and Unit (only while the batch holds something), which opens a small dialog with one number field in the unit of the batch ("Amount taken", the unit after the field, inflected with the number, and what is in stock below the label). The **server subtracts** (`POST /api/v1/pantry/:itemId/take` with `{ amount }`): the request carries the amount taken, not the new quantity, so two people taking from the same batch at once both count. More than the batch holds sets it to 0 instead of being refused - what was taken is gone from the shelf - and the answer's `taken` says how much really went; the dialog warns before the tap ("More than is in stock"), the toast says the batch is used up. The field is text with `inputmode="decimal"`, read like a money field (`parseAmountInput()`: the household region's separator, a device's decimal comma, a grouped "1.000" refused), not `type="number"`, whose separator is the browser's. The amount is rounded to two decimals like every quantity; 0, a negative amount and one that is not a number are refused (400 `validation`), and there is no conversion between units. Each dialog sends one `Idempotency-Key` (the rule of a dose, #2069): a second tap after an answer that never came (network, 5xx, still running) keeps it, so the server answers with the first take instead of taking twice; a clear refusal or another amount gets a new one. Taking the last of a batch clears its best-before reminder like the stepper does. The toast offers undo (R23, D6), which sends the `taken` to `POST /api/v1/pantry/:itemId/take/undo`: it is added to what is stored then, so a change made in between stays. The row itself is unchanged - no more button, no second inline field - and the fixed steps of plus and minus stay the fast path. A product row with several batches has no take: an amount comes from one batch, and which one a product-level take would use is a question for #1448.
 - **Status is derived, never stored:** expired, expiring within seven days (per batch), running low (the product's total at or below the product's minimum) and out of stock (the product's total is 0; a product without batches only when it has a minimum above 0, #2118), per product since #1448 step 3. Badges appear **only** on rows that carry one of these states, so the rows that need attention stand out instead of every row wearing a pill.
 - **Filter chips** for expired / expiring soon / running low, each with a count. A chip is only rendered when it has hits, and the active filter resets itself when it loses its last one, so a chip can never lead to an empty list. Expired and expiring soon go flat and sort by date, one row per batch, with its location in the meta line and, for a product with several batches, the product's total ("4 l in all"); those batch rows carry no "Running low" of their own. **Running low lists products** (#1448, step 3): it answers "what do I need to buy", so it shows each product that is out or running low once, out first, then by the lowest share of its minimum (total / minimum, units do not compare), in the shape of the unfiltered list (one batch: its row; several: the product row with its batches; none: the empty product), and its count counts products. The bulk action of that chip adds each product once with its shortfall. **One chip per storage location (#1448)** follows in the same bar, in the order of the locations, for each location that holds a batch (also when it is the only one; none for batches without a location); it lists the batches there by name, without repeating the location in the meta line. The bar is single-select: a location replaces a status filter and the other way round; the search narrows whichever chip is active. Under a place chip a batch of a product with several batches shows its expiry but no "Running low": low is a fact of the product, which the "Running low" chip and the unfiltered list show; a product's only batch stands for its product there as everywhere and carries its "Running low".
 - **Grouped by product (#1448, step 2).** Without a filter the list shows products, in sections by category in the order of Shopping (no category: "Other"); the category is the product's, which the food / household view (#1756) will key on. A product with one batch is the familiar row with its location in the meta line. A product with several batches is one row with the total and "N places" (or "N batches" in one place), collapsed by default; it opens like the dashboard's overdue group (a button with `aria-expanded`/`aria-controls`, the open state kept for the visit) and shows each batch as the usual row with stepper, cart and swipe, named by its location with the best-before date in the meta line, or by its best-before date ("No best-before date" without one) when all batches of the product share one location, which the product row then names once. The product row shows, after its total in the meta line like a batch row's status after its quantity (R24), the most urgent expiry of its batches ("Expired yesterday", "3 days left") and, since step 3, the product's "Running low" or "Out of stock", with a cart beside the toggle (not inside it) that hands the product to Shopping with the shortfall of its total to its minimum (`pantry_product_id` with `quantity` in `import-pantry`); it has no stepper and no swipe. On a narrow row with a status its places take a line of their own, as a batch row's best-before and place do, so the second status is not cut off. The batches under it keep their expiry badge but carry no "Running low" and no cart: low is a fact of the product. A product with one batch is the familiar row, whose "Running low" and cart are the product's. A product whose last batch is gone stays in its category with 0. With a minimum it is out of stock and shows it ("0 pcs · Out of stock · min. 3 pcs": the status after the quantity, the minimum as the second half of the meta line, which moves to a line of its own on a narrow row like a batch row's best-before and place), and its cart hands it to Shopping with that shortfall; without a minimum it is listed plainly, with no badge and no cart, and counts nowhere (#2118): it tells nobody that something is missing. A rename or a changed unit that leaves a product without batches takes its minimum along (see Pantry Products), so the product left behind is listed plainly and a rename does not change the pantry number. It can be deleted like a batch, with the same undo window: the swipe to the row end on touch, and "Delete" in the row's more button (it has no dialog whose footer would be the fixed place). The minimum is edited in the item dialog ("Minimum stock", with a hint that it applies to the product with all its batches); the dialog shows the product's minimum and sends it only when it was changed, so a new batch or a rename never overwrites a product's minimum with what the field happened to show. The search matches product names and, as before, the name, note and location of a batch; a product found through one of its batches is shown whole and opened.
 - **Storage locations** are their own table, renameable, sortable and deletable through the shared category-manager component. Deleting one keeps the stock and leaves those items location-less.
 - **Two-way handover with the shopping list.** Pantry → Shopping: a per-row action on low/empty products and a bulk action in the "running low" filter; the quantity is pre-filled with the shortfall of the product's total to its minimum, or left open when none is set. Shopping → Pantry: everything ticked off after a shop is booked in through a dialog with a storage location **per row** (R23, D3: preset from a stock item of the same name, else from the location most items of that shopping category already sit in, else from the header choice "All to ...", which sets every row) and a per-item quantity/unit, parsed from the free-text shopping quantity for the metric units (g, kg, ml, l), the app language's unit words (`pantry.units.*`: pack, piece, can, bottle, jar ...) and their English short forms. **Merge instead of a second batch:** a row joins an existing item with the same product name, the same location, a compatible unit (g/kg and ml/l are converted) and the same best-before date or one of them empty; anything else becomes its own batch. The answer lists `changes` (`added` or `merged` with `quantity_added` and `expires_set`), and the toast's undo sends them to `POST /api/v1/pantry/import-shopping/undo`, which deletes the new batches (with their reminders) and subtracts exactly the merged amount - a change made in between is kept, a batch that is gone is skipped. The same undo also brings the cleared items back to the shopping list: clearing runs through the undoable delete with its grace period. The number is read with the region's separators and digit system, so "1,000 g" under en-US arrives as 1000 g rather than 1 g, and a quantity typed in the region's own digits is recognised instead of falling back to one piece.
 - **Scope separation:** `POST /api/v1/pantry/import-shopping` deliberately does not clear the shopping list - the client calls the existing `DELETE /api/v1/shopping/:listId/items/checked` afterwards, so a `pantry:write` token can never delete shopping data. Both imports also read the other module and therefore need its read access, on both axes: `import-shopping` needs `shopping` (a token `shopping:read`), `import-pantry` needs `pantry` (a token `pantry:read`); without it the answer is 403 before any list lookup.
-- REST API: `GET/POST /api/v1/pantry`, `PUT/PATCH/DELETE /api/v1/pantry/:itemId`, `DELETE /api/v1/pantry/products/:productId` (a product without batches), `GET/POST /api/v1/pantry/locations`, `PUT/DELETE /api/v1/pantry/locations/:locId`, `PATCH /api/v1/pantry/locations/reorder`, `POST /api/v1/pantry/import-shopping`, `POST /api/v1/pantry/import-shopping/undo` (R23, pantry write only - it reads nothing from Shopping), plus `POST /api/v1/shopping/:listId/import-pantry` on the shopping side.
+- REST API: `GET/POST /api/v1/pantry`, `PUT/PATCH/DELETE /api/v1/pantry/:itemId`, `POST /api/v1/pantry/:itemId/take` and `POST /api/v1/pantry/:itemId/take/undo` (#1891), `DELETE /api/v1/pantry/products/:productId` (a product without batches), `GET/POST /api/v1/pantry/locations`, `PUT/DELETE /api/v1/pantry/locations/:locId`, `PATCH /api/v1/pantry/locations/reorder`, `POST /api/v1/pantry/import-shopping`, `POST /api/v1/pantry/import-shopping/undo` (R23, pantry write only - it reads nothing from Shopping), plus `POST /api/v1/shopping/:listId/import-pantry` on the shopping side.
 
 ### Calendar (`/calendar`)
 

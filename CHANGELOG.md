@@ -14,10 +14,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under Planned with the Expected badge and reported in the outstanding line under the summary cards,
   but stays out of every total and account balance until it is confirmed with an optional corrected
   amount and date; on a transfer pair, both legs wait and are confirmed together.
+- **Stock: take an amount from an item by typing it** (#1891). 30 g of butter for a roux from
+  250 g: the item dialog has "Take an amount" under the quantity, you type 30, and the item goes
+  to 220 g, without doing the sum yourself. The amount is in the unit of the item, and the server
+  subtracts it, so two people taking from the same item at the same time both count. Taking more
+  than there is sets the item to 0; the dialog warns before, and the message says the item is used
+  up. The message offers undo, which puts back exactly what was taken, also when someone changed
+  the item in between. Taking the last of an item stops its best-before reminder, as the minus
+  button does. The amount is read in your region's writing, so "0,5" is half a kilo also in a
+  browser set to English, and a second tap after a lost answer does not take twice. Plus and
+  minus keep their fixed steps. For API clients,
+  `POST /api/v1/pantry/{itemId}/take` takes `{ amount }` and answers with the item and `taken`,
+  the amount really taken; `POST /api/v1/pantry/{itemId}/take/undo` puts it back. `PATCH` with
+  `quantity` works as before.
 - **Shopping: price estimation and cost calculator** (part 2 of #1003). Open items without a
   typed price show an estimate based on the last purchase of an item with the same name. One
   quiet line at the end of the list shows what is still to buy, what is in the cart and the
   total, updates as items are ticked off or priced, and stays hidden while no item has a price.
+
+### Changed
+- **Recipes: a confirmed pantry link holds for the whole household** (part 4 of #1448). Linking
+  "chopped tomatoes" to your tomatoes once now links it in every recipe that names the ingredient
+  the same way, and removing the link removes it everywhere; the dialog says so. The link names
+  the product, not one pack, so using up the last tin no longer takes it away, and a product whose
+  last batch is gone stays linked. The picker lists your products with their total and place, as
+  the pantry shows them, instead of every single batch. Saving a recipe or a sync with a recipe
+  provider no longer removes a link: an ingredient renamed to a wording you have linked elsewhere
+  shows that link. Renaming the only item of a product (or changing its unit) takes its links
+  along, like its minimum. Existing links move to the product of their item once on update; where
+  the same wording pointed at different products in different recipes, the link confirmed last is
+  kept, and the update log says how many wordings that affected. Deleting a product without items
+  deletes its links, and the message with the undo button says how many. The old table of
+  per-recipe links stays unread for one release, so the previous version still finds them, and goes
+  in a later release. For API clients, every recipe ingredient additionally returns
+  `pantry_product_id` and `pantry_product_name`, `PUT /api/v1/recipes/{id}/ingredient-match` takes
+  `pantryProductId`, and `products` in `GET /api/v1/pantry` returns `match_count`.
+
+### Deprecated
+- **The batch fields of a recipe's pantry link (`/api/v1/recipes`) are deprecated and will be
+  removed in the first minor release on or after 2027-04-01** (part 4 of #1448), at least 90 days
+  after this release, as MODULES.md promises for `/api/v1`. A link names a household product now.
+  Until the fields go, `pantry_item_id` and `pantry_item_name` on every ingredient name one item
+  of the linked product (the one with the lowest id), and are `null` when the product has no item
+  left, and `pantryItemId` on `PUT /api/v1/recipes/{id}/ingredient-match` links the product the
+  item belongs to, so a client that worked yesterday keeps working. Sending both `pantryItemId`
+  and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
+  `pantryProductId` instead.
 
 ## [2.100.0] - 2026-12-13
 

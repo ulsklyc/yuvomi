@@ -10,7 +10,6 @@
 
 import os from 'node:os';
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
 import { createContactsMealsApp } from './contacts-meals-app.js';
 
 import {
@@ -30,6 +29,7 @@ function eq(actual, expected, msg) {
 console.log('\n[Contact-Names-Test] Strukturierte Namensteile (#535)\n');
 
 import { freshTestDbPath } from './tmp-db.js';
+import { pageSource } from './page-files.js';
 freshTestDbPath('contact-names');
 process.env.SESSION_SECRET = 'contact-names-test-secret-32bytes-long';
 
@@ -251,7 +251,7 @@ try {
   // ------------------------------------------------------------------
 
   await asyncTest('Import-Dublettenprüfung erkennt umformatierte Namen', () => {
-    const src = readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8');
+    const src = pageSource('contacts');
     // nameVariants ist modul-lokal (keine Export-Fläche); die Regel wird hier über
     // eine wortgleiche Kopie geprüft, der Quell-Guard darunter hält beide synchron.
     const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -275,15 +275,15 @@ try {
     assert(!hit({ name: 'AutoHaus König' }, { name: 'Malerbetrieb Bunt' }),
       'verschiedene Firmen dürfen nicht als Dublette gelten');
 
-    assert(/function nameVariants\(c\) \{/.test(src), 'nameVariants fehlt in contacts.js');
+    assert(/function nameVariants\(c[:)][^{]*\{/.test(src), 'nameVariants fehlt in der Kontakte-Seite');
     assert(/const exists = contactExistsByName\(contact\);/.test(src),
       'Dublettenprüfung bekommt den ganzen Kontakt, nicht nur den Namen');
   });
 
   await asyncTest('Kontaktliste wird nach dem Laden locale-sortiert (nicht SQLite-NOCASE)', () => {
-    const src = readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8');
+    const src = pageSource('contacts');
     assert(
-      /state\.contacts\s+= \[\.\.\.res\.data\]\.sort\(\(a, b\) =>\s*\n\s*catSortIndex\(a\.category\) - catSortIndex\(b\.category\) \|\| byName\(a, b\)/.test(src),
+      /state\.contacts\s+= \[\.\.\.\(res\.data as Contact\[\]\)\]\.sort\(\(a, b\) =>\s*\n\s*catSortIndex\(a\.category\) - catSortIndex\(b\.category\) \|\| byName\(a, b\)/.test(src),
       'Initiale Liste wird nicht mit byName nachsortiert - Reihenfolge springt nach dem ersten Edit'
     );
   });
@@ -306,9 +306,9 @@ try {
   });
 
   await asyncTest('Kontakt-Dialog bietet die Ist-Kategorie als Option an und sendet sie unverändert nicht mit', () => {
-    const src = readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8');
+    const src = pageSource('contacts');
     assert(
-      /const orphanCat = isEdit && contact\.category && !catByKey\(contact\.category\)/.test(src),
+      /const orphanCat = isEdit && contact!\.category && !catByKey\(contact!\.category\)/.test(src),
       'Erkennung der nicht verwalteten Kategorie fehlt - das Select fiele auf die erste Option zurück'
     );
     assert(
@@ -318,10 +318,10 @@ try {
   });
 
   await asyncTest('Kontakt-Dialog sendet Namensteile nur bei vorhandener oder berührter Struktur', () => {
-    const src = readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8');
+    const src = pageSource('contacts');
     assert(/let nameTouched = false;/.test(src), 'Dirty-Flag für die Namensfelder fehlt');
     assert(
-      /const structured = !isEdit \|\| hadStructure \|\| nameTouched;/.test(src),
+      /const structured = !isEdit \|\| hadStructure \|\| ctx\.nameTouched\(\);/.test(src),
       'structured-Bedingung fehlt oder wurde umgeschrieben'
     );
     assert(

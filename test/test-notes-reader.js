@@ -12,10 +12,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { renderMarkdownLight } from '../public/utils/html.js';
+import { pageSource } from './page-files.js';
 
 const NEW_KEYS = ['viewNote', 'modeRead', 'modeEdit', 'modeSwitchLabel', 'readEmpty'];
 
-const notesSrc = () => readFile(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+// The page as one text: notes.js until phase 4, the folder notes/ since (page-files.js).
+const notesSrc = async () => pageSource('notes');
 const notesCss = () => readFile(new URL('../public/styles/notes.css', import.meta.url), 'utf8');
 
 test('renderMarkdownLight renders markdown blocks used by the reader view', () => {
@@ -50,7 +52,7 @@ test('existing notes default to the read view, new notes to the editor', async (
   const src = await notesSrc();
   assert.match(
     src,
-    /initialView\s*=\s*isEdit\s*\?\s*'read'\s*:\s*'edit'/,
+    /initialView(?::\s*\w+)?\s*=\s*isEdit\s*\?\s*'read'\s*:\s*'edit'/,
     'default view must be read for existing notes and edit for new notes',
   );
 });

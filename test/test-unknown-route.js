@@ -444,7 +444,7 @@ test('ein Seitenabbruch traegt einen festen Grund statt einer neuen Ausnahme mit
   const vt = readFileSync(new URL('../public/utils/view-transition.js', import.meta.url), 'utf8');
   assert.match(vt, /oldToolbar\.style\.viewTransitionName = '';\s*oldToolbar = null;/, 'der Tausch-Rueckruf haelt den alten Kopf (und mit ihm den alten Baum)');
   for (const [file, destroy] of [['pages/tasks/index.ts', /signal\?\.addEventListener\('abort', \(\) => \{ destroyTaskSortables\(\); destroyKanbanSortables\(\); \}/],
-    ['pages/shopping.js', /routeSignal\?\.addEventListener\('abort', destroyItemSortables/]]) {
+    ['pages/shopping/index.ts', /routeSignal\?\.addEventListener\('abort', destroyItemSortables/]]) {
     assert.match(readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8'), destroy, `${file}: die Zieh-Instanzen ueberleben das Verlassen der Seite`);
   }
 });

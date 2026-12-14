@@ -49,7 +49,7 @@ const item = (fields) => ({
   list_id: 1, quantity: null, category: 'Sonstiges', is_checked: 0, added_from_meal: null,
   created_at: STAMP, updated_at: STAMP, external_uid: null, external_source: 'local',
   external_account_id: null, notes: null, url: null, external_object_url: null, outbound_dirty: 0,
-  outbound_attempts: 0, sort_order: 0, price_cents: null, store_id: null, outbound_move: 0,
+  outbound_attempts: 0, sort_order: 0, price_cents: null, estimated_price_cents: null, store_id: null, outbound_move: 0,
   outbound_move_attempts: 0, outbound_move_since: null, outbound_move_by: null, seen_on_server: 0,
   tags: [], ...fields,
 });
@@ -101,6 +101,26 @@ const FULL = [
 ];
 
 /**
+ * The full list with estimates (#1003): the bananas (open) and the butter (ticked) have
+ * no price of their own but a last purchase of the same name, so the row, the cart and
+ * the total carry "~". The other states keep the plain list, their masters show typed
+ * prices only.
+ */
+/** @type {Map<number, number>} */
+const ESTIMATED = new Map([[902, 149], [906, 219]]);
+/** @type {Array<[string, string, unknown, number]>} */
+const FULL_ESTIMATED = [
+  ['GET', '/api/v1/shopping', LISTS, 200],
+  ['GET', '/api/v1/shopping/1/items', {
+    ...ITEMS,
+    data: ITEMS.data.map((row) => {
+      const estimate = ESTIMATED.get(/** @type {{ id: number }} */ (/** @type {unknown} */ (row)).id);
+      return estimate == null ? row : { ...row, estimated_price_cents: estimate };
+    }),
+  }, 200],
+];
+
+/**
  * The menu of a row is drawn when it opens (rowMenuHtml `defer`): open it, then the entry.
  * @param {number} id
  */
@@ -108,7 +128,7 @@ const editItem = (id) => [`[popovertarget="shopping-item-menu-${id}"]`, `#shoppi
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/shopping.js',
+  module: '/pages/shopping/index.js',
   style: '/styles/shopping.css',
   states: {
     // The seed as it is: 51 list tabs, the first list with its one item, the tools menu
@@ -137,7 +157,7 @@ export const spec = {
     // No list at all: the empty state and its call to make one.
     'admin-no-lists': { role: 'admin', stubs: [['GET', '/api/v1/shopping', { data: [] }, 200]] },
     // The full list with its ticked section opened.
-    'admin-rich': { role: 'admin', stubs: FULL, actions: ['[data-ticked-toggle]'] },
+    'admin-rich': { role: 'admin', stubs: FULL_ESTIMATED, actions: ['[data-ticked-toggle]'] },
     // A list without items (list 06 of the seed): the empty list and its hint.
     'admin-empty-list': { role: 'admin', actions: ['.list-tab[data-id="6"]'] },
     // The page's own dialogs (plan E3).

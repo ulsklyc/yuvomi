@@ -112,7 +112,7 @@ const NONE = { data: [] };
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/contacts.js',
+  module: '/pages/contacts/index.js',
   style: '/styles/contacts.css',
   states: {
     // The desktop selects the first row itself: the admin's own contact (category `misc`

@@ -40,6 +40,7 @@ import { dirname, resolve } from 'node:path';
 import { dictBlock, dictKeysMatching, dictValue, stripTags, unescapeJs } from './docs-dict.js';
 import { TOGGLEABLE_MODULES } from '../server/settings/values.ts';
 import { probeAuth } from './helpers/auth-probe.js';
+import { pageSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const READMES = { en: 'README.md', de: 'README.de.md' };
@@ -729,7 +730,7 @@ function factSources() {
   const src = (p) => read(p);
   return {
     readmes: { en: readme('en'), de: readme('de') },
-    shoppingPage: src('public/pages/shopping.js'),
+    shoppingPage: pageSource('shopping'),
     shoppingRoutes: src('server/routes/shopping/handover.ts'),
     // Seit R23 (D2) liest der Import den Essensplan ueber die geteilte Quelle.
     kitchenHandover: src('server/services/kitchen-handover.js'),
