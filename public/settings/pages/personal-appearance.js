@@ -19,6 +19,7 @@ import {
   applyModuleColorOverrides,
   builtinModuleColors,
   moduleColorReadable,
+  oneAfterAnother,
   readThemeDeclarations,
   surfaceColors,
 } from '/utils/module-color-overrides.js';
@@ -1042,6 +1043,10 @@ function bindModuleColors(container) {
   // versteckten Feld mit der `id`, das `input`/`change` bubbelnd meldet.
   wireColorPicker(container);
   const { defaults, surfaces } = moduleColorTokens();
+  // Alle Zeilen speichern in EINER Reihe: jede Antwort ersetzt das ganze
+  // Override-Blatt, eine spaete aeltere naehme sonst die neuere Wahl zurueck.
+  // Gelesen wird der Wert erst beim Start, also immer der aktuelle.
+  const enqueueSave = oneAfterAnother();
 
   for (const id of BUILTIN_COLOR_MODULES) {
     const defLight = defaults[id]?.light ?? null;
@@ -1091,8 +1096,8 @@ function bindModuleColors(container) {
       }
     }
 
-    light.addEventListener('change', saveColors);
-    dark.addEventListener('change', saveColors);
+    light.addEventListener('change', () => enqueueSave(saveColors));
+    dark.addEventListener('change', () => enqueueSave(saveColors));
 
     light.addEventListener('input', updateWarn);
     dark.addEventListener('input', updateWarn);

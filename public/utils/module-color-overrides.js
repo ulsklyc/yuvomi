@@ -33,12 +33,23 @@ export function applyModuleColorOverrides(colors) {
     if (existing) existing.remove();
     return;
   }
+  // JEDE SEITE NUR IN IHREM DESIGN (Codex auf #2406). Eine Seite ohne eigene
+  // Wahl folgt dem Token - das gelingt nur, wenn die andere Seite dort nicht
+  // greift: die Dark-Bloecke in tokens.css setzen allein `--_family-*` neu, ein
+  // unbedingter `:root`-Block hielte die helle Wahl also auch im Dunkeln fest.
+  // Dunkel ist, was tokens.css dunkel macht (beides nur auf `screen`); alles
+  // andere ist hell, der Druck eingeschlossen, der bewusst helle Tokens nimmt.
   const blocks = [];
-  if (lightDecls.length) blocks.push(`:root {\n${lightDecls.join('\n')}\n}`);
+  if (lightDecls.length) {
+    const body = lightDecls.join('\n');
+    blocks.push(`@media print { :root {\n${body}\n} }`);
+    blocks.push(`@media not screen and (prefers-color-scheme: dark) { :root:not([data-theme="dark"]) {\n${body}\n} }`);
+    blocks.push(`@media screen and (prefers-color-scheme: dark) { :root[data-theme="light"] {\n${body}\n} }`);
+  }
   if (darkDecls.length) {
     const body = darkDecls.join('\n');
-    blocks.push(`@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {\n${body}\n} }`);
-    blocks.push(`:root[data-theme="dark"] {\n${body}\n}`);
+    blocks.push(`@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {\n${body}\n} }`);
+    blocks.push(`@media screen { :root[data-theme="dark"] {\n${body}\n} }`);
   }
   const style = existing ?? document.createElement('style');
   style.id = 'module-color-overrides';
@@ -241,4 +252,22 @@ const ICON_CONTRAST = 3;
 export function moduleColorReadable(hex, surfaces) {
   if (!HEX_RE.test(hex) || surfaces.length === 0) return true;
   return lowestContrast(hex, surfaces.slice(0, 2)) >= TEXT_CONTRAST && lowestContrast(hex, surfaces) >= ICON_CONTRAST;
+}
+
+/**
+ * Eine Reihe fuer Speicherungen (Codex auf #2406): jede Antwort von PUT
+ * /preferences traegt die ganze Farbkarte und ersetzt das ganze Override-Blatt.
+ * Liefen zwei Speicherungen nebeneinander, nahm eine spaete aeltere Antwort die
+ * neuere Wahl zurueck. In der Reihe beginnt die naechste erst nach der Antwort
+ * der vorigen, ein Fehler haelt die Reihe nicht an.
+ * @returns {(task: () => Promise<void>) => Promise<void>}
+ */
+export function oneAfterAnother() {
+  /** @type {Promise<void>} */
+  let tail = Promise.resolve();
+  return (task) => {
+    const run = tail.then(task, task);
+    tail = run.catch(() => {});
+    return run;
+  };
 }

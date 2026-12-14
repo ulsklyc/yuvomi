@@ -341,3 +341,111 @@ test('#2406: der Kontrasthinweis der Seite prueft mit moduleColorReadable, nicht
   assert.match(page, /!moduleColorReadable\(dark\.value, surfaces\.dark\)/);
   assert.doesNotMatch(page, /MIN_CONTRAST|lowestContrast\(/, 'keine zweite Schwelle in der Seite');
 });
+
+/**
+ * Welcher Override-Wert fuer `--module-<id>` in einer Umgebung gilt - der Block
+ * aus applyModuleColorOverrides(), ausgewertet wie der Browser: Media-Bedingung,
+ * Selektor, Spezifitaet, dann Reihenfolge. null = kein Override, das Token gilt.
+ * @param {string} css
+ * @param {string} name
+ * @param {{ media: 'screen'|'print', prefersDark: boolean, theme: null|'light'|'dark' }} env
+ */
+function overrideIn(css, name, env) {
+  /** @param {string} query */
+  const mediaOk = (query) => query.replace(/^@media\s+/, '').split(',').some((part) => {
+    let q = part.trim();
+    const negated = q.startsWith('not ');
+    if (negated) q = q.slice(4);
+    const ok = q.split(/\s+and\s+/).every((term) => {
+      if (term === 'screen' || term === 'print') return env.media === term;
+      if (term === 'all') return true;
+      const m = /^\(prefers-color-scheme:\s*(dark|light)\)$/.exec(term);
+      if (m) return (m[1] === 'dark') === env.prefersDark;
+      throw new Error(`unbekannte Bedingung: ${term}`);
+    });
+    return negated ? !ok : ok;
+  });
+  /** @param {string} sel */
+  const selectorOk = (sel) => {
+    const m = /^:root(?:\[data-theme="(light|dark)"\]|:not\(\[data-theme="(light|dark)"\]\))?$/.exec(sel);
+    if (!m) throw new Error(`unbekannter Selektor: ${sel}`);
+    if (m[1]) return env.theme === m[1];
+    if (m[2]) return env.theme !== m[2];
+    return true;
+  };
+  /** @type {{ value: string, spec: number }|null} */
+  let best = null;
+  for (const rule of eachRule(css)) {
+    if (!rule.at.every(mediaOk) || !selectorOk(rule.selector)) continue;
+    const decl = new RegExp(`${name}:\\s*([^;]+);`).exec(rule.body);
+    if (!decl) continue;
+    const spec = (rule.selector.match(/:root|\[/g) ?? []).length;
+    if (!best || spec >= best.spec) best = { value: decl[1].trim(), spec };
+  }
+  return best?.value ?? null;
+}
+
+// Codex auf #2406 (a8cba991a): eine nur fuer Hell gewaehlte Farbe galt auch im
+// dunklen Design (der :root-Block greift dort weiter, die Dark-Bloecke setzen nur
+// --_family-*), und ein Dark-Override galt beim Drucken, das bewusst helle Tokens
+// nimmt (tokens.css: beide Dark-Bloecke unter `screen`).
+test('#2406: jede Seite gilt nur in ihrem Design, und gedruckt wird hell', () => {
+  const doc = /** @type {any} */ (fakeDocument());
+  const saved = globalThis.document;
+  globalThis.document = doc;
+  try {
+    overrides.applyModuleColorOverrides({ tasks: { light: '#111111' }, budget: { dark: '#222222' } });
+    const css = doc.getElementById('module-color-overrides')?.textContent ?? '';
+    /** @type {Array<{ media: 'screen'|'print', prefersDark: boolean, theme: null|'light'|'dark' }>} */
+    const envs = [];
+    for (const media of /** @type {const} */ (['screen', 'print'])) {
+      for (const prefersDark of [false, true]) {
+        for (const theme of /** @type {const} */ ([null, 'light', 'dark'])) envs.push({ media, prefersDark, theme });
+      }
+    }
+    for (const env of envs) {
+      const dark = env.media === 'screen' && (env.theme === 'dark' || (env.prefersDark && env.theme !== 'light'));
+      const label = JSON.stringify(env);
+      assert.equal(overrideIn(css, '--module-tasks', env), dark ? null : '#111111', `tasks (nur hell) ${label}`);
+      assert.equal(overrideIn(css, '--module-budget', env), dark ? '#222222' : null, `budget (nur dunkel) ${label}`);
+    }
+  } finally {
+    globalThis.document = saved;
+  }
+});
+
+// Codex auf #2406 (a8cba991a): zwei Farbwahlen kurz hintereinander liefen als
+// zwei PUT nebeneinander, und jede Antwort ersetzt das GANZE Override-Blatt. Kam
+// die aeltere zuletzt, nahm sie die neuere Wahl wieder zurueck. Die Seite stellt
+// die Speicherungen deshalb in EINE Reihe: die naechste beginnt erst, wenn die
+// vorige geantwortet hat - die letzte Antwort kennt dann alle Wahlen.
+test('#2406: Farbwahlen speichern nacheinander, die spaete Antwort ist die neueste', async () => {
+  const enqueue = overrides.oneAfterAnother();
+  /** @type {string[]} */
+  const log = [];
+  /** @type {(v?: unknown) => void} */
+  let releaseFirst = () => {};
+  const first = enqueue(async () => {
+    log.push('tasks: start');
+    await new Promise((resolve) => { releaseFirst = resolve; });
+    log.push('tasks: antwort');
+  });
+  const second = enqueue(async () => { log.push('calendar: start'); log.push('calendar: antwort'); });
+  await Promise.resolve();
+  assert.deepEqual(log, ['tasks: start'], 'die zweite Speicherung wartet auf die erste');
+  releaseFirst();
+  await Promise.all([first, second]);
+  assert.deepEqual(log, ['tasks: start', 'tasks: antwort', 'calendar: start', 'calendar: antwort']);
+  // Ein Fehler haelt die Reihe nicht an.
+  await enqueue(async () => { throw new Error('netz'); }).catch(() => {});
+  let ran = false;
+  await enqueue(async () => { ran = true; });
+  assert.equal(ran, true, 'nach einem Fehler laeuft die naechste');
+});
+
+test('#2406: die Seite speichert jede Modulfarbe ueber die eine Reihe', () => {
+  const page = readFileSync(new URL('../public/settings/pages/personal-appearance.js', import.meta.url), 'utf8');
+  assert.match(page, /const enqueueSave = oneAfterAnother\(\);/, 'eine Reihe fuer den ganzen Abschnitt');
+  assert.match(page, /light\.addEventListener\('change', \(\) => enqueueSave\(saveColors\)\)/);
+  assert.match(page, /dark\.addEventListener\('change', \(\) => enqueueSave\(saveColors\)\)/);
+});
