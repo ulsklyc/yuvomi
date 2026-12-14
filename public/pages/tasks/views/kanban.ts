@@ -212,7 +212,7 @@ export function renderKanban(container: HTMLElement) {
     return;
   }
 
-  draw(listEl, html`${kanbanPagerHtml(cols, grouped)}${kanbanBoardHtml(cols, grouped)}`);
+  draw(listEl, html`${kanbanPager(cols, grouped)}${kanbanBoard(cols, grouped)}`);
 
   if (window.lucide) window.lucide.createIcons({ el: listEl });
   wireKanbanSortable(container);
@@ -226,7 +226,7 @@ export function renderKanban(container: HTMLElement) {
  * Reiter seine Spalte und ihre Zahl - "Offen 11", "In Bearbeitung 1" - wie
  * die Kapseln eines Segments; die Zeile scrollt, wenn eine Sprache sie
  * sprengt. `grouped` fehlt nur im Test, dann ohne Zahl. */
-export function kanbanPagerHtml(cols: KanbanCol[], grouped: Record<string, Task[]> | null = null): Markup {
+export function kanbanPager(cols: KanbanCol[], grouped: Record<string, Task[]> | null = null): Markup {
   const current = cols.some((col) => col.status === taskState.kanbanPage) ? taskState.kanbanPage : cols[0]?.status;
   return html`
     <div class="kanban-pager" role="group" aria-label="${t('tasks.kanbanView')}">
@@ -354,7 +354,7 @@ function kanbanColCards(status: string, tasks: Task[]): Markup {
             </button>`;
 }
 
-export function kanbanBoardHtml(cols: KanbanCol[], grouped: Record<string, Task[]>): Markup {
+export function kanbanBoard(cols: KanbanCol[], grouped: Record<string, Task[]>): Markup {
   return html`
     <div class="kanban-board">
       ${cols.map((col) => {

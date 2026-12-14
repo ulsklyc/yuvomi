@@ -231,14 +231,11 @@ test('entries: the ledger, the dialog, the series and the confirmation pass', as
   const id = created.body.data.id;
   assertPassed(await call('PUT', `/${id}`, { json: { ...body, is_recurring: 1, account_id: null } }), 'dialog edit, account cleared');
   assertPassed(await call('PUT', `/${id}/series`, { json: { title: 'Kaltmiete', amount: -750, start_date: '2030-03-02' } }), 'series edit (changed fields)');
-  const pending = await newEntry({ recurrence_confirm: 1 });
-  db.prepare('UPDATE budget_entries SET is_pending = 1 WHERE id = ?').run(pending);
+  const pending = await newEntry({ is_pending: 1 });
   assertPassed(await call('PATCH', `/${pending}/confirm`, { json: { amount: -49.5, date: '2030-03-06' } }), 'confirm with values');
-  const pending2 = await newEntry();
-  db.prepare('UPDATE budget_entries SET is_pending = 1 WHERE id = ?').run(pending2);
+  const pending2 = await newEntry({ is_pending: true });
   assertPassed(await call('PATCH', `/${pending2}/confirm`, { json: { amount: -50 } }), 'confirm, date left out');
-  const pending3 = await newEntry();
-  db.prepare('UPDATE budget_entries SET is_pending = 1 WHERE id = ?').run(pending3);
+  const pending3 = await newEntry({ is_pending: 1 });
   assertStatus(200, await call('PATCH', `/${pending3}/confirm`), 'confirm without a body');
   const loan = await newLoan();
   for (const route of [
@@ -277,10 +274,10 @@ test('loans, plans and transfers: the loan dialog, the plan page and the transfe
   assertStatus(201, made, 'transfer');
   assertStatus(200, await call('GET', `/transfers/${made.body.data.id}`), 'transfer read');
   assertPassed(await call('PUT', `/transfers/${made.body.data.id}/series`, { json: { ...transfer, amount: 120 } }), 'transfer series');
-  const once = await call('POST', '/transfers', { json: { ...transfer, is_recurring: false } });
+  const once = await call('POST', '/transfers', { json: { ...transfer, is_recurring: false, is_pending: true } });
   assertStatus(201, once, 'single transfer');
   const { is_recurring: _r, recurrence_interval: _i, recurrence_interval_count: _c, recurrence_confirm: _f, ...plain } = transfer;
-  assertStatus(200, await call('PUT', `/transfers/${once.body.data.id}`, { json: { ...plain, amount: 90 } }), 'transfer edit');
+  assertStatus(200, await call('PUT', `/transfers/${once.body.data.id}`, { json: { ...plain, amount: 90, is_pending: false } }), 'transfer edit');
 });
 
 test('subscriptions: the page, its dialogs and the meta manager pass', async () => {
@@ -350,6 +347,7 @@ test('garbage in a body field is a 400 that names the field, before the handler 
     ['POST', '', { title: 'T', amount: '-5', date: '2030-03-01' }, 'body/amount', 'type'],
     ['POST', '', { title: 'T', amount: [5], date: '2030-03-01' }, 'body/amount', 'type'],
     ['POST', '', { title: 'T', amount: -5, date: '2030-03-01', is_recurring: 'false' }, 'body/is_recurring', 'anyOf'],
+    ['POST', '', { title: 'T', amount: -5, date: '2030-03-01', is_pending: 'false' }, 'body/is_pending', 'anyOf'],
     ['POST', '', { title: 'T', amount: -5, date: '2030-03-01', visibility: 'bad' }, 'body/visibility', 'enum'],
     ['POST', '', { title: 'T', amount: -5, date: '2030-03-01', account_id: '' }, 'body/account_id', 'type'],
     ['POST', '', { title: 'T', amount: -5, date: '2030-03-01', account_id: '1' }, 'body/account_id', 'type'],
@@ -375,6 +373,7 @@ test('garbage in a body field is a 400 that names the field, before the handler 
     ['PUT', '/plans/food', { amount: true }, 'body/amount', 'type'],
     ['POST', '/transfers', { title: {}, amount: 5, date: '2030-03-10', category: 'financial_other', from_account_id: account, to_account_id: other }, 'body/title', 'type'],
     ['POST', '/transfers', { title: 'T', amount: 5, date: '2030-03-10', category: 'financial_other', from_account_id: true, to_account_id: other }, 'body/from_account_id', 'type'],
+    ['POST', '/transfers', { title: 'T', amount: 5, date: '2030-03-10', category: 'financial_other', from_account_id: account, to_account_id: other, is_pending: 'false' }, 'body/is_pending', 'anyOf'],
     ['PUT', `/transfers/${transfer}`, { visibility: 5 }, 'body/visibility', 'type'],
     ['PUT', '/subscriptions/settings', { monthly_budget: null, base_currency: 'EUR' }, 'body/monthly_budget', 'type'],
     ['POST', '/subscriptions/categories', { name: {} }, 'body/name', 'type'],

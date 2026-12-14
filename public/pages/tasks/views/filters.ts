@@ -2,8 +2,8 @@
  * Part of the tasks page; the entry and the order of the layers: tasks/index.ts.
  */
 
+import { html } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
 import { syncFilterButton, openFilterSheet, filterChipsHtml, personChipsHtml } from '/utils/filter-sheet.js';
 import { toggleRowHtml } from '/settings/components.js';
 import { wireTablist } from '/utils/tablist.js';
@@ -14,7 +14,27 @@ import { readOnly, actingAsDisplay } from '../access.ts';
 import { catLabel, canReorderTasks } from '../common.ts';
 import { setDueToday, writeDueTodayToUrl, activeCreatorFilter, setGroupMode, isAssignedToMe, hasTagFilter, toggleTagFilter, normalizeFilterSet, hasFilter, toggleValueFilter, getRecentFilters } from '../filters-store.ts';
 import { loadTasks } from '../data.ts';
+import { draw, elementsOf } from '/utils/lit-draw.ts';
+import type { Markup } from '/utils/lit-draw.ts';
 import type { TaskFilters } from '../types.ts';
+
+/**
+ * A lit template as the markup string `openFilterSheet` takes for a group
+ * (utils/filter-sheet.js builds the whole sheet as one string and hands it to
+ * the dialog or the popover). lit binds the values and the DOM serialises
+ * them, so nothing is escaped by hand - the same bridge as `emptyStateHTML()`
+ * (`emptyStateEl(...).outerHTML`). lit's part markers are comments; they are
+ * taken out as nodes before the elements are serialised.
+ */
+function sheetMarkup(value: Markup): string {
+  const dropComments = (node: Node) => {
+    for (const child of [...node.childNodes]) {
+      if (child.nodeType === 8) child.remove();
+      else if (child.nodeType === 1) dropComments(child);
+    }
+  };
+  return elementsOf(value).map((el) => { dropComments(el); return el.outerHTML; }).join('');
+}
 
 /**
  * Wie viele Filter gerade wirken - die ZAHL am Knopf „Filter (n)".
@@ -173,9 +193,9 @@ export function filterSheetGroups() {
   if (recent.length) {
     groups.push({
       heading: t('tasks.filterGroupRecent'),
-      html: `<div class="filter-panel__chips">${recent.map((r) => `
+      html: sheetMarkup(html`<div class="filter-panel__chips">${recent.map((r) => html`
         <button type="button" class="filter-chip filter-chip--sm filter-chip--recent"
-                data-recent-filter="${esc(JSON.stringify(r.set))}">${esc(r.label)}</button>`).join('')}</div>`,
+                data-recent-filter="${JSON.stringify(r.set)}">${r.label}</button>`)}</div>`),
     });
   }
 
@@ -268,15 +288,15 @@ export function filterSheetGroups() {
   const viewRows: string[] = [];
   if (state.viewMode === 'list') {
     const modes = [['category', 'tasks.categoryLabel', 'folder'], ['due', 'tasks.dueDateLabel', 'calendar-clock']];
-    viewRows.push(`
-        <div class="segmented tasks-group-mode" id="group-mode-toggle" role="radiogroup" aria-label="${esc(t('tasks.groupToggleLabel'))}">
+    viewRows.push(sheetMarkup(html`
+        <div class="segmented tasks-group-mode" id="group-mode-toggle" role="radiogroup" aria-label="${t('tasks.groupToggleLabel')}">
           ${modes.map(([mode, key, icon]) => {
             const on = state.groupMode === mode;
-            return `<button type="button" class="segmented__item${on ? ' is-active' : ''}" role="radio"
+            return html`<button type="button" class="segmented__item${on ? ' is-active' : ''}" role="radio"
                     data-tab-id="${mode}" aria-checked="${on}" tabindex="${on ? '0' : '-1'}">
-              <i data-lucide="${icon}" aria-hidden="true"></i>${esc(t(key))}</button>`;
-          }).join('')}
-        </div>`);
+              <i data-lucide="${icon}" aria-hidden="true"></i>${t(key)}</button>`;
+          })}
+        </div>`));
   }
   viewRows.push(toggleRowHtml({ label: t('tasks.showFuture'), icon: 'calendar-clock', checked: state.showFuture,
     control: 'switch', attrs: { 'data-filter-future': 'true' } }));
@@ -363,7 +383,7 @@ export function syncFilterMenu(container: HTMLElement) {
   }
 
   if (!trigger.querySelector('.tasks-tools-btn__count')) {
-    trigger.insertAdjacentHTML('beforeend', '<span class="page-filter-btn__count tasks-tools-btn__count" aria-hidden="true" hidden></span>');
+    draw(trigger, html`<span class="page-filter-btn__count tasks-tools-btn__count" aria-hidden="true" hidden></span>`, 'beforeend');
   }
   const badge = trigger.querySelector<HTMLElement>('.tasks-tools-btn__count')!;
   badge.hidden = count === 0;

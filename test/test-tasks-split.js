@@ -27,9 +27,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { markupOf, litDocument, nodesMarkup } from './lit-markup.js';
-import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
-import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -303,10 +301,6 @@ test('openTaskSheet oeffnet nach dem Laden nur, solange das Signal des Bausteins
     delete globalThis.__apiStub;
     delete globalThis.__openDetailView;
   }
-  // Der Aufrufer reicht das Signal des Bausteins durch.
-  const src = tasksSource();
-  assert.match(src, /openNarrow: \(id, _trigger, \{ signal \}\) => openTaskSheet\(id, container, signal\)/,
-    'mountTaskSplit gibt das Signal aus openNarrow an openTaskSheet weiter');
 });
 
 test('renderTaskPane: nur 404/403 heisst „gibt es nicht"; ein Netz- oder Serverfehler wirft', async () => {
@@ -333,33 +327,9 @@ test('renderTaskPane: nur 404/403 heisst „gibt es nicht"; ein Netz- oder Serve
   }
 });
 
-test('der Rueckfall fuer ?open= auf eine Aufgabe ausserhalb der Liste haengt am Seiten-Signal', () => {
-  // Archiviert oder weggefiltert: das Blatt statt einer Auswahl. Es laedt erst -
-  // verlaesst der Nutzer die Seite vorher, darf es nicht ueber der Zielseite
-  // aufgehen (openTaskSheet prueft das Signal nach dem Laden, Test oben).
-  const src = tasksSource();
-  const mount = src.slice(src.indexOf('function mountTaskSplit('));
-  const body = mount.slice(0, mount.indexOf('\n}\n'));
-  assert.match(body, /if \(sheetFor\) \{\s*openTaskSheet\(sheetFor, container, signal\);/,
-    'mountTaskSplit reicht das Signal der Seite an den Rueckfall weiter');
-  // R22, D2: das Blatt schliesst - `?open=` geht mit ihm, ebenfalls am Seiten-Signal.
-  assert.match(body, /releaseAddressOnClose\(TASK_DETAIL_PARAM, sheetFor, \{ signal \}\);/,
-    'der Link bleibt, solange das Blatt offen ist, und geht mit ihm');
-});
-
-test('Wiederholen nach dem Ladefehler baut mit dem Seiten-Signal neu auf', () => {
-  // Ohne Signal haengte ein Wiederholen, dessen Antwort erst nach dem
-  // Wegnavigieren kommt, den Baustein gegen den alten Baum ein - und
-  // raeumte die Instanz der Zielseite ab.
-  const src = tasksSource();
-  assert.match(src, /onRetry: \(\) => render\(container, \{ user: state\.user, signal: pageSignal \}\)/,
-    'der Wiederholen-Weg reicht das Signal der Seite weiter');
-  const render = src.slice(src.indexOf('export async function render('));
-  const head = render.slice(0, render.indexOf('taskMd?.destroy();'));
-  assert.match(head, /if \(signal\?\.aborted\) return;/,
-    'ein Neuaufbau fuer eine verlassene Seite bricht ab, bevor er die lebende Instanz abraeumt');
-  assert.match(head, /pageSignal = signal \?\? null;/, 'render merkt sich das Signal fuer den Wiederholen-Weg');
-});
+// Seiten-Signal fuer den Rueckfall unter ?open= und fuer Wiederholen nach dem
+// Ladefehler, onStale der Spalte, das Warten des Verlaufs und die Kette des
+// Bretts: test:tasks-page misst sie an der gezeichneten Seite.
 
 // ── Der Rueckfall fuer ?open= ausserhalb der Liste behaelt die Adresse ─────
 
@@ -479,11 +449,6 @@ test('Status in der Spalte bestaetigt, Nachladen scheitert: die alten Knoepfe ko
     globalThis.document.getElementById = savedGet;
     globalThis.window.yuvomi.showToast = savedToast;
   }
-  // Die Aufgaben-Seite gibt der Spalte den Weg zurueck: neu zeichnen (frisch
-  // vom Server oder der Fehlerzustand mit Erneut versuchen, master-detail.js).
-  const src = tasksSource();
-  assert.match(src, /onStale: pane \? \(\) => taskMd\?\.refresh\(\{ repaint: true \}\) : undefined/,
-    'openTaskView reicht onStale fuer die Spalte durch');
 });
 
 test('Sammel-Loeschen mit der angezeigten Aufgabe: die Spalte rueckt sofort weiter, Rueckgaengig holt sie zurueck', () => {
@@ -637,9 +602,6 @@ test('R24 S13: das Brett behaelt die Hoehenkette der Spaltenform - Liste -> Kanb
     globalThis.getComputedStyle = saved.gcs;
     globalThis.window.matchMedia = saved.mm;
   }
-  const css = readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
-  assert.match(css, /\.tasks-page--split:not\(\.app-page--list-detail\) \.split-view__list \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;/,
-    'im Brett scrollt die Liste selbst - ohne die Regel waechst sie ueber die Kette hinaus');
 });
 
 test('ein Ansichtswechsel raeumt die Auswahl der alten Ansicht ab und stellt die Vorwahl wieder scharf', () => {
@@ -797,9 +759,26 @@ test('der Verlauf zeichnet seine Zeilen, BEVOR Liste + Detail eingehaengt wird (
     tasks.state.viewMode = before;
     tasks.state.history = history;
   }
-  const src = tasksSource();
-  const render = src.slice(src.indexOf('export async function render('));
-  const awaitAt = render.indexOf("if (state.viewMode === 'history') await firstPaint;");
-  const mountAt = render.indexOf('mountTaskSplit(container, signal);');
-  assert.ok(awaitAt > 0 && mountAt > awaitAt, 'render() wartet im Verlauf auf die Zeilen, bevor es den Baustein einhaengt');
+});
+
+test('Phase 4 (2c): dauert das Laden, weicht der alte Inhalt der Spalte einem Skelett', async () => {
+  /** @type {(v: unknown) => void} */
+  let release = () => {};
+  const gate = new Promise((resolve) => { release = resolve; });
+  /** @type {any} */ (globalThis).__apiStub = { get: () => gate.then(() => Promise.reject(Object.assign(new Error('x'), { status: 404 }))) };
+  const body = /** @type {any} */ (litDocument.createElement('div'));
+  body.append(litDocument.createElement('p'));
+  const controller = new AbortController();
+  try {
+    const pending = tasks.renderTaskPane('7', body, controller.signal, /** @type {any} */ ({}));
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const html = nodesMarkup([...body.childNodes]);
+    assert.doesNotMatch(html, /<p>/, 'der alte Inhalt ist weg');
+    assert.match(html, /^<div class="tasks-pane-skeleton" aria-hidden="true">/, 'das Skelett steht allein');
+    assert.equal((html.match(/class="skeleton skeleton-line skeleton-line--(medium|full|short)"/g) ?? []).length, 3, 'drei Zeilen');
+    release(undefined);
+    assert.equal(await pending, false);
+  } finally {
+    delete (/** @type {any} */ (globalThis)).__apiStub;
+  }
 });

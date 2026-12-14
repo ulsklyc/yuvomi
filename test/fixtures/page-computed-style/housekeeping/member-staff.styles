@@ -278,6 +278,7 @@ main#component-root
         align-items: start
         row-gap: 16px
         column-gap: 24px
+        grid-template-columns: minmax(0px, 720px) minmax(360px, 1fr)
         div.page-columns__main
           display: flex
           box-sizing: border-box
@@ -360,6 +361,7 @@ main#component-root
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
+                  grid-template-columns: 48px 1fr auto
                   cursor: pointer
                   div.housekeeping-avatar
                     display: grid

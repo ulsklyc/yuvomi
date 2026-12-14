@@ -15,7 +15,7 @@ import { readOnly } from '../access.ts';
 import { taskSortNow, sortTasks, sortTasksManual, canReorderTasks } from '../common.ts';
 import { isGroupCollapsed, groupBy } from '../groups.ts';
 import { filteredTasks } from '../data.ts';
-import { renderSwipeRow, renderTaskCard, taskResetButtonHtml, wireTaskSearchReset } from './card.ts';
+import { renderSwipeRow, renderTaskCard, taskResetButton, wireTaskSearchReset } from './card.ts';
 import { mdRowIds, syncPaneAfterRender } from '../pane-sync.ts';
 import { renderKanban } from './kanban.ts';
 import { loadHistory } from './history.ts';
@@ -89,7 +89,7 @@ export function renderTaskGroups(tasks: Task[], groupMode: string, rowsMarkup: R
           <span>${label}</span>
         </button>
         <span class="list-group__count">${groupTasks.length}</span>
-        ${reorderable && groupTasks.some((x) => x.sort_order != null) ? taskResetButtonHtml(id, label) : nothing}
+        ${reorderable && groupTasks.some((x) => x.sort_order != null) ? taskResetButton(id, label) : nothing}
       </h2>
       ${collapsed ? nothing : html`<div class="row-carrier">
         ${rowsMarkup(sorted, (t: Task) => renderSwipeRow(t, renderTaskCard(t, {

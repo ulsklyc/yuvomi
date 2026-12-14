@@ -26,7 +26,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
-import { tasksSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -215,24 +214,6 @@ test('Liste, Haken und Wisch: die Quittung nennt die Aufgabe, ohne Titel bleibt 
     assert.equal(typeof toasts[0].onUndo, 'function', 'Rueckgaengig bleibt angeboten');
   } finally {
     tasks.state.tasks = [];
-  }
-});
-
-test('Liste: Haken und Wisch reichen die ANTWORT ihres Schreibvorgangs an die Quittung', () => {
-  // Der Klick-Handler und die Wischgeste haengen an echtem DOM; was sie mit der
-  // Antwort tun, laesst sich hier nur lesen. Die Quittung selbst ist oben am
-  // laufenden Aufruf gemessen.
-  const src = tasksSource();
-  // Je Aufrufstelle: im Abschnitt davor steht der Schreibvorgang, dessen
-  // Antwort in `response` landet - und genau die geht in die Quittung.
-  // Seit R24 (G0-Shell-P1-2) die LAUFENDE Anfrage: die Quittung steht im Tipp,
-  // die Serie traegt ihren Satz nach, sobald die Antwort da ist (Test unten).
-  const sites = [...src.matchAll(/(?<!function )acknowledgeStatusToggle\(container, \w+, nextStatus, pending, before\)/g)];
-  assert.equal(sites.length, 2, 'Haken und Wisch rufen beide die geteilte Quittung');
-  for (const site of sites) {
-    const before = src.slice(Math.max(0, site.index - 600), site.index);
-    assert.match(before, /const pending = toggleTaskStatus\(\w+, \w+\);/,
-      'die Quittung bekommt die Anfrage von toggleTaskStatus');
   }
 });
 

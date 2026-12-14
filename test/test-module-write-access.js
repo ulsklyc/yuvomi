@@ -35,6 +35,7 @@
  *
  * Ausführen: npm run test:module-write-access
  */
+import { markupOf } from './lit-markup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -571,7 +572,7 @@ test('Aufgaben-Dialog (fertige Seite): das Feld folgt dem Dokumente-Recht, nicht
     id: 7, title: 'Steuer', status: 'open', category: 'household', due_date: null,
     subtasks: [], documents: [{ id: 5, name: 'Anleitung.pdf', mime_type: 'application/pdf' }],
   };
-  const dialog = () => tasks.renderModalContent({ task: aufgabeMitBeleg, users: [], reminder: null });
+  const dialog = () => markupOf(tasks.renderModalContent({ task: aufgabeMitBeleg, users: [], reminder: null }));
 
   withAccess({ tasks: 'write', documents: 'read' }, () => {
     const html = dialog();

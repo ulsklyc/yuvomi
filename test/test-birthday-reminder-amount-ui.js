@@ -18,7 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
-const { reminderToSave } = await import('../public/pages/birthdays.js');
+const { reminderToSave } = await import('../public/pages/birthdays/index.ts');
 
 const custom = (amount) => ({
   reminder_offset: 'custom', reminder_custom_amount: amount, reminder_custom_unit: 'days',
@@ -46,12 +46,9 @@ test('Vorgabe gewaehlt: eine gueltige verborgene Anzahl bleibt, wie sie ist', ()
   assert.deepEqual(reminderToSave(reminder), { reminder, invalid: false });
 });
 
-test('der Speichern-Weg des Editors fragt reminderToSave() und meldet ueber t()', () => {
-  const source = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
-  const save = source.slice(source.indexOf("panel.querySelector('#bd-save').addEventListener"));
-  assert.match(save, /reminderToSave\(readReminder\(\)\)/, 'der Editor liest die Erinnerung ueber den Pruefer');
-  assert.match(save, /t\('birthdays\.reminderAmountInvalid'/, 'der Hinweis kommt aus t(), nicht vom Server');
-});
+// Dass der Speichern-Weg des Editors reminderToSave() fragt und ueber t()
+// meldet, misst der verdrahtete Editor: test-module-readonly-ui.js, 'eigene
+// Angabe mit ungueltiger Anzahl: der Editor speichert nicht und sagt es ueber t()'.
 
 test('birthdays.reminderAmountInvalid steht in jeder Sprache', () => {
   const dir = new URL('../public/locales/', import.meta.url);
