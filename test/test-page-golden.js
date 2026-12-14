@@ -123,18 +123,22 @@ function cookiesOf(role) {
  * Draws one state in a fresh page and returns its master text.
  * @param {PageSpec} spec
  * @param {State} state
+ * Both masters draw with the app's stylesheets and the page's own (the order
+ * of public/index.html, then the router's page sheet): a page reads its own
+ * layout (the list-detail split asks the detail pane for `display`,
+ * utils/master-detail.js isSplit), and without its CSS a phone state drew the
+ * desktop split instead of the sheet the app opens (#3245).
  * @param {{ systemFonts?: Record<string, string>, styled?: boolean }} [opts] `systemFonts`: the
  *   browser's generic font families (CDP Page.setFontFamilies), to stand in
- *   for a machine with other default fonts; `styled`: draw with the app's
- *   stylesheets and the page's own (the order of public/index.html, then the
- *   router's page sheet) and return the computed-style master instead
+ *   for a machine with other default fonts; `styled`: return the
+ *   computed-style master instead of the markup master
  */
 export async function drawState(spec, state, { systemFonts, styled = false } = {}) {
   const context = await browser.createBrowserContext();
   try {
     const components = await openComponentPage(
       { baseUrl: golden.baseUrl, context, cookies: cookiesOf(state.role) },
-      { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW, styles: styled ? [...APP_STYLES, spec.style] : [] },
+      { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW, styles: [...APP_STYLES, spec.style] },
     );
     const { page } = components;
     // Each state is one client: its reads count against its own address, as
@@ -145,12 +149,10 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     drawCount += 1;
     // A running transition or animation would be caught at a machine-dependent frame.
     // The colour scheme is the machine's too: a Mac in dark mode drew the dark tokens.
-    if (styled) {
-      await page.emulateMediaFeatures([
-        { name: 'prefers-reduced-motion', value: 'reduce' },
-        { name: 'prefers-color-scheme', value: 'light' },
-      ]);
-    }
+    await page.emulateMediaFeatures([
+      { name: 'prefers-reduced-motion', value: 'reduce' },
+      { name: 'prefers-color-scheme', value: 'light' },
+    ]);
     if (systemFonts) await (await page.createCDPSession()).send('Page.setFontFamilies', { fontFamilies: systemFonts });
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
     // The page lays out at the width of the device it names: a phone state

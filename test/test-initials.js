@@ -500,28 +500,28 @@ test('Dienstplan: die Kopfzeile einer Spur', async () => {
 });
 
 test('Kontakte: ein verknuepftes Haushaltsmitglied', async () => {
-  const { __test: contacts } = await import('../public/pages/contacts.js');
-  const html = contacts.renderContactItem({
+  const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
+  const html = markupOf(contacts.renderContactItem({
     id: 1, name: MINSU, category: 'family', family_user_id: 5, family_display_name: MINSU, family_avatar_color: '#34C759',
-  });
+  }));
   assertShows(html, '민수', 'Kontaktzeile');
   // Erstes und letztes Wort - die Regel, die die Kontakte schon hatten und die
   // jetzt ueberall gilt.
-  const latin = contacts.renderContactItem({
+  const latin = markupOf(contacts.renderContactItem({
     id: 2, name: 'Anna Maria Schmidt', category: 'family', family_user_id: 6, family_display_name: 'Anna Maria Schmidt',
-  });
+  }));
   assert.ok(SHOWS(latin, 'AS'), 'drei Woerter: das erste und das letzte, wie ueberall');
 });
 
 // R19 (Critique 2026-10-16): "Die Kontakte-Avatare zeigen die Kategorie statt
 // der Person." Ein Kontakt ohne Konto traegt jetzt seine Initialen.
 test('R19: Kontakte ohne Konto - die Scheibe zeigt die Person, nicht die Kategorie', async () => {
-  const { __test: contacts } = await import('../public/pages/contacts.js');
-  const html = contacts.renderContactItem({ id: 3, name: 'Anna Maria Schmidt', category: 'doctor' });
+  const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
+  const html = markupOf(contacts.renderContactItem({ id: 3, name: 'Anna Maria Schmidt', category: 'doctor' }));
   assert.ok(SHOWS(html, 'AS'), 'die Initialen der Person');
   assert.match(html, /class="contact-item__icon contact-item__icon--initials" aria-hidden="true">AS</);
   assert.doesNotMatch(html.slice(0, html.indexOf('contact-item__body')), /data-lucide|contact-cat-icon|<svg/, 'kein Kategoriezeichen in der Scheibe');
-  assertShows(contacts.renderContactItem({ id: 4, name: MINSU, category: 'family' }), '민수', 'Kontaktzeile ohne Konto');
+  assertShows(markupOf(contacts.renderContactItem({ id: 4, name: MINSU, category: 'family' })), '민수', 'Kontaktzeile ohne Konto');
 });
 
 test('Geburtstage: Zeile und Vorschau', async () => {
@@ -694,7 +694,7 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
   const permissions = await import('../public/settings/pages/admin-permissions.js');
   const { __test: calendar } = await import('../public/pages/calendar/index.ts');
   const { __test: schedule } = await import('../public/pages/schedule.js');
-  const { __test: contacts } = await import('../public/pages/contacts.js');
+  const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
   const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
   const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
   const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
@@ -719,9 +719,9 @@ test('mit Haushalt: JEDER Aufrufer zeigt fuer Linda LI und fuer Leo LE', async (
     'Kalender Filterblatt': (name) => calendar.personFilterChipsHtml([person(name)]),
     'Dienstplan Spur': (name) => withState(schedule.scheduleState(), { users: [{ id: 5, display_name: name }] },
       () => schedule.overviewLaneHeader(5)),
-    Kontaktzeile: (name) => contacts.renderContactItem({
+    Kontaktzeile: (name) => markupOf(contacts.renderContactItem({
       id: 1, name, category: 'family', family_user_id: 5, family_display_name: name, family_avatar_color: '#34C759',
-    }),
+    })),
     Geburtstagszeile: (name) => markupOf(birthdays.birthdayItemHtml({
       id: 9, name, birth_date: '1990-10-06', next_birthday: '2026-10-06', next_age: 36, days_until: 10,
       family_user_id: 5, family_display_name: name,

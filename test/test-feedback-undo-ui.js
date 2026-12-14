@@ -89,5 +89,5 @@ test('Inventar, Konto, geteilte Ausgabe, Notiz: Loeschen mit Rueckgaengig und Na
   const del = split.slice(split.indexOf("#split-delete-expense')?.addEventListener"), split.indexOf("#split-expense-form')?.addEventListener('submit'"));
   assert.doesNotMatch(del, /confirmOverModal\(/);
   assert.match(del, /scheduleUndoableDelete\(/);
-  assert.match(body(read('public/pages/notes.js'), 'async function deleteNote('), /common\.deletedNamed/);
+  assert.match(body(pageSource('notes'), 'async function deleteNote('), /common\.deletedNamed/);
 });
