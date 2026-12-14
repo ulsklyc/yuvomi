@@ -1,6 +1,6 @@
 import { op, idParam, stringPathParam, withCaseReasons, withValidationRefusal } from '../helpers.js';
 import { OPTIONAL_DATE_PATTERN } from '../../utils/datetime-pattern.js';
-import { CONTACT_CATEGORY_COLORS } from '../../services/contacts-fields.js';
+import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../../services/contacts-fields.js';
 import { MAX_CONTACT_ENTRIES, MAX_ORDER_ROWS, MAX_CONTACT_DELETE, MAX_CONTACT_IMPORT } from '../array-limits.js';
 
 // ---------------------------------------------------------------------------
@@ -125,6 +125,15 @@ const CONTACT_PROPERTIES = {
   phones: multi('contacts_phone_entry_invalid', valueEntry('phone number'), 'Phone numbers. On update the list replaces all stored ones.'),
   emails: multi('contacts_email_entry_invalid', valueEntry('email address'), 'Email addresses. On update the list replaces all stored ones.'),
   addresses: multi('contacts_address_entry_invalid', ADDRESS_ENTRY, 'Postal addresses. On update the list replaces all stored ones.'),
+  photo: {
+    type: ['string', 'null'],
+    maxLength: CONTACT_PHOTO_MAX_LENGTH,
+    pattern: CONTACT_PHOTO_PATTERN,
+    'x-reason': { maxLength: 'contacts_photo_too_large', default: 'contacts_photo_not_an_image' },
+    description: 'The photo as a `data:` URL of a JPEG, PNG, WebP or GIF image (about 5 MB at most); `null` or `""` means none. '
+      + 'Bytes that do not match the declared type are refused by the route with `contacts_photo_type_mismatch`. '
+      + 'Read it back through GET /api/v1/contacts/{id}/photo.',
+  },
 };
 
 /** A category colour: one of the curated tones, `null` or `""` for neutral. */

@@ -695,6 +695,25 @@ try {
     assert(item?.has_photo === 1, 'die Liste nennt das Foto weiter - nur das Bild selbst fehlt');
   });
 
+  await asyncTest('das Schema prueft photo: Typ, Gestalt und Laenge, mit dem Grund der Route (#2128)', async () => {
+    // Eingaben prueft das Schema, nicht der Handler: die Ablehnung nennt das Feld.
+    for (const [photo, reason] of /** @type {Array<[unknown, string]>} */ ([
+      ['kein-bild', 'contacts_photo_not_an_image'],
+      [42, 'contacts_photo_not_an_image'],
+      ['data:image/svg+xml;base64,PHN2Zz4=', 'contacts_photo_not_an_image'],
+    ])) {
+      const res = await jsend(base, 'POST', { name: 'Schema-Foto', photo });
+      assert(res.status === 400, `${JSON.stringify(photo)}: Status ${res.status}`);
+      assert(res.body.reason === reason, `${JSON.stringify(photo)}: reason ${res.body.reason}`);
+      assert(res.body.fields?.some((/** @type {any} */ f) => f.path === 'body/photo'), `${JSON.stringify(photo)}: das Feld ist nicht benannt`);
+    }
+    // null und "" heissen "kein Foto" und gehen durch.
+    for (const photo of [null, '']) {
+      const res = await jsend(base, 'POST', { name: 'Ohne Foto', photo });
+      assert(res.status === 201 || res.status === 200, `${JSON.stringify(photo)}: Status ${res.status}`);
+    }
+  });
+
   await asyncTest('der Content-Type kommt nur aus der Allowlist, nie aus dem Spaltenwert (#2128)', async () => {
     // Ein SVG aus derselben Origin waere ein Skript-Traeger; der Leser darf den
     // deklarierten Typ einer data-URL nicht ungeprueft in den Kopf schreiben.

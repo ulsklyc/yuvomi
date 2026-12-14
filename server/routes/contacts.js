@@ -20,7 +20,7 @@ import {
   contactActorFromRequest, mayChangeContactEmails, bodyChangesContactEmails,
   emailsTakenByOtherAccounts, EMAIL_IN_USE_MESSAGE,
 } from '../services/contact-identity.js';
-import { CONTACT_CATEGORY_COLORS } from '../services/contacts-fields.js';
+import { CONTACT_CATEGORY_COLORS, CONTACT_PHOTO_MAX_LENGTH, CONTACT_PHOTO_PATTERN } from '../services/contacts-fields.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -94,8 +94,11 @@ function namePartChecks(parts) {
 }
 
 /** Foto-Validierung (wie Geburtstage): data-URL, Inhalt und Größe stimmt. */
-const MAX_PHOTO_LENGTH = 6_990_507;
-const PHOTO_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+// Laenge und Gestalt prueft schon das Anfrage-Schema (dieselbe Quelle,
+// services/contacts-fields.js); hier stehen sie fuer Wege ohne Schema (Import
+// je Eintrag) und weil der Handler nach dem Trimmen zaehlt.
+const MAX_PHOTO_LENGTH = CONTACT_PHOTO_MAX_LENGTH;
+const PHOTO_RE = new RegExp(CONTACT_PHOTO_PATTERN);
 // Dieselbe Liste wie in PHOTO_RE, als Werte: `decodeStoredPhoto()` probiert sie
 // der Reihe nach an der Signatur durch. Reihenfolge nach Haeufigkeit; jeder
 // Eintrag hat eine bekannte Signatur (utils/file-signature.js), sonst wuerde
