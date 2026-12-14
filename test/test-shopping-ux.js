@@ -531,6 +531,21 @@ test('parseShoppingQuantity: Tube, Rolle, Karton und Portion als englische Kurzf
   assert.deepEqual(p('4 portions', words), { quantity: 4, unit: 'portion' });
 });
 
+// Codex zu #3306: ja.json hatte fuer box "筱" (Bambus) statt "箱"; "2 箱" fiel
+// bei der Uebernahme auf Stueck zurueck. Gelesen wird mit den Locale-Werten,
+// aus denen pantryUnitWords() die Woerter holt.
+test('parseShoppingQuantity: die japanischen Namen der vier Einheiten (#2607)', () => {
+  const p = __test.parseShoppingQuantity;
+  const units = JSON.parse(readFileSync(new URL('../public/locales/ja.json', import.meta.url), 'utf8')).pantry.units;
+  const ja = new Map(Object.entries(units)
+    .filter(([key]) => ['tube', 'roll', 'box', 'portion'].includes(key.split('_')[0]))
+    .map(([key, word]) => [word, key.split('_')[0]]));
+  assert.deepEqual(p('2 箱', ja), { quantity: 2, unit: 'box' });
+  assert.deepEqual(p('1 チューブ', ja), { quantity: 1, unit: 'tube' });
+  assert.deepEqual(p('3 ロール', ja), { quantity: 3, unit: 'roll' });
+  assert.deepEqual(p('2 人前', ja), { quantity: 2, unit: 'portion' });
+});
+
 test('parseShoppingQuantity: Einheiten als Wort, mit und ohne Leerzeichen (R23, D3)', () => {
   const p = __test.parseShoppingQuantity;
   const de = new Map([['dose', 'can'], ['dosen', 'can'], ['packung', 'pkg'], ['packungen', 'pkg'], ['stück', 'pcs'], ['flaschen', 'bottle'], ['g', 'g'], ['l', 'l']]);
