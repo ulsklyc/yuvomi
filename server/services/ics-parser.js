@@ -475,7 +475,7 @@ function applyDuration(dtstart, dur, allDay) {
     // hatte - die Expansion rechnete die Dauer dann zwischen Wanduhr und UTC
     // (Codex-Review zu #3142).
     const wall = new Date(Date.parse(`${dtstart}Z`));
-    if (isNaN(wall)) return null;
+    if (Number.isNaN(wall.getTime())) return null;
     wall.setUTCDate(wall.getUTCDate() + weeks * 7 + days);
     wall.setUTCHours(wall.getUTCHours() + hours, wall.getUTCMinutes() + mins, wall.getUTCSeconds() + secs);
     return wall.toISOString().slice(0, 19);
