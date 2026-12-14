@@ -175,5 +175,6 @@ export const taskRequired = [
   'countdown', 'locked', 'archived_at', 'created_at', 'updated_at', 'external_source',
   'rotation_mode', 'rotation_last_user', 'rotation_last_position',
   'assigned_name', 'assigned_color', 'assigned_avatar', 'assigned_users', 'tags',
-  'created_by_name', 'created_by_color', 'created_by_avatar',
+  // created_by_name/_color/_avatar (2.100.0, #2451) stay optional although the server always
+  // sends them: an app built against this spec still talks to older servers (DECISIONS.md).
 ];

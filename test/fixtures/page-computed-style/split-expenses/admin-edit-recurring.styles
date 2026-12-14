@@ -39,6 +39,7 @@ main#component-root
       flex-basis: 0%
       row-gap: 16px
       column-gap: 16px
+      grid-template-columns: minmax(240px, 320px) minmax(0px, 1fr)
       aside.split-groups-panel
         box-sizing: border-box
         border-top-width: 1px
@@ -768,6 +769,7 @@ main#component-root
           flex-shrink: 0
           row-gap: 8px
           column-gap: 8px
+          grid-template-columns: repeat(3, minmax(0px, 1fr))
           div.metric-card
             display: flex
             position: relative
@@ -1129,6 +1131,7 @@ main#component-root
             align-items: start
             row-gap: 16px
             column-gap: 16px
+            grid-template-columns: minmax(0px, 1.4fr) minmax(300px, 1fr)
             section.split-section.split-section--balances
               box-sizing: border-box
               min-height: auto
@@ -1902,6 +1905,7 @@ main#component-root
                       align-items: baseline
                       row-gap: 2px
                       column-gap: 0px
+                      grid-template-columns: auto auto minmax(0px, 1fr)
                       text-align: left
                       cursor: pointer
                       span.budget-entry__indicator.budget-entry__indicator--expenses.split-expense__dot
@@ -3912,6 +3916,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) minmax(96px, 132px)
               user-select: text
               label.user-ms__option
                 display: flex
@@ -4031,6 +4036,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) minmax(96px, 132px)
               user-select: text
               label.user-ms__option
                 display: flex
@@ -4150,6 +4156,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) minmax(96px, 132px)
               user-select: text
               label.user-ms__option
                 display: flex

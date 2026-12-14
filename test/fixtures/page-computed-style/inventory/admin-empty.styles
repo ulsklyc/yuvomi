@@ -359,6 +359,8 @@ main#component-root
       flex-grow: 1
       align-items: start
       column-gap: 24px
+      grid-template-columns: clamp(480px, 40%, 520px) minmax(0px, 1fr)
+      grid-template-rows: minmax(0px, 1fr)
       div#inventory-list.inventory-list.split-view__list
         display: grid
         box-sizing: border-box

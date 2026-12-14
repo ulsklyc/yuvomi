@@ -52,6 +52,7 @@ main#component-root
           min-height: auto
           align-items: start
           column-gap: 12px
+          grid-template-columns: minmax(0px, 1fr) auto
           span.dashboard-overview__date
             display: block
             box-sizing: border-box

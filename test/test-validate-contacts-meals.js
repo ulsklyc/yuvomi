@@ -48,11 +48,15 @@ process.env.MODULES_DIR = tempDir('yuvomi-validate-contacts-meals-');
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createContactsMealsApp } from './contacts-meals-app.js';
 import { assertArrayLimit } from './array-limit-cases.js';
 import { MAX_CONTACT_ENTRIES, MAX_MEAL_ASSIGNMENTS } from '../server/openapi/array-limits.js';
+import { pageSource } from './page-files.js';
+import { stripTypeScriptTypes } from 'node:module';
+
+/** The contacts page as JavaScript: the readers below evaluate literals of its save handler. */
+const contactsSource = () => stripTypeScriptTypes(pageSource('contacts'));
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const dbmod = await import('../server/db.js');
@@ -446,12 +450,12 @@ function literalKeys(/** @type {string} */ literal) {
  * The name parts the save handler of the contact form puts into the body of
  * its PUT: the literal it assigns on `structured`, spreads resolved through
  * the `const` literal of the same handler.
- * @param {string} source public/pages/contacts.js
+ * @param {string} source the contacts page (public/pages/contacts/), types stripped
  */
 function formNameParts(source) {
-  const start = source.indexOf("panel.querySelector('#cm-save').addEventListener('click'");
+  const start = source.indexOf('async function saveContact(');
   assert.ok(start !== -1, 'the save handler of the form');
-  const handler = literalAt(source, source.indexOf('{', source.indexOf('=>', start)));
+  const handler = literalAt(source, source.indexOf('{', start));
   const assign = /if \(structured\) Object\.assign\(body, \{/.exec(handler);
   assert.ok(assign, 'the name parts go into the body when structured');
   const keys = literalKeys(literalAt(handler, assign.index + assign[0].length - 1));
@@ -470,7 +474,7 @@ test('the own caller: the contact form sends every name part of the group the sc
   const members = [...new Set(Object.entries(group).flatMap(([key, others]) => [key, ...others]))].sort();
   assert.deepEqual(members, [...NAME_PART_KEYS].sort(), 'the group is the five name parts');
   for (const key of NAME_PART_KEYS) assert.deepEqual([...group[key]].sort(), NAME_PART_KEYS.filter((k) => k !== key).sort(), `${key} needs the other four`);
-  const sent = formNameParts(readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8'));
+  const sent = formNameParts(contactsSource());
   assert.deepEqual(members.filter((key) => !sent.includes(key)), [], `the form sends ${JSON.stringify(sent)}`);
 });
 
@@ -478,15 +482,15 @@ test('the own caller: the contact form sends every name part of the group the sc
  * The name parts #cm-save puts into the body for a stored contact, computed by
  * the page's own code: `hadStructure` of buildContactForm() and the
  * `keptParts` literal of the save handler, evaluated on the contact.
- * @param {string} source public/pages/contacts.js
+ * @param {string} source the contacts page (public/pages/contacts/), types stripped
  * @returns {(contact: Record<string, unknown>|null, typed: { firstName: string, lastName: string }) => Record<string, unknown>}
  */
 function formNameBody(source) {
   const structure = /const hadStructure = (isEdit && [^;]+);/.exec(source);
   assert.ok(structure, 'hadStructure of the form');
-  const start = source.indexOf("panel.querySelector('#cm-save').addEventListener('click'");
-  const handler = literalAt(source, source.indexOf('{', source.indexOf('=>', start)));
-  const stored = /const stored = [^;]*\(contact\);/.exec(handler);
+  const start = source.indexOf('async function saveContact(');
+  const handler = literalAt(source, source.indexOf('{', start));
+  const stored = /const stored = [^;]*\bcontact\)?;/.exec(handler);
   assert.ok(stored, 'the handler reads the stored parts from the contact');
   const at = handler.indexOf('const keptParts = {');
   assert.ok(at !== -1, 'the keptParts literal of the handler');
@@ -502,7 +506,7 @@ function formNameBody(source) {
 
 test('the contact form keeps the middle name, prefix and suffix of an imported contact', async () => {
   const id = await importedContact();
-  const nameBody = formNameBody(readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8'));
+  const nameBody = formNameBody(contactsSource());
   const { firstName: _f, lastName: _l, middleName: _m, namePrefix: _p, nameSuffix: _s, ...rest } = FORM_CONTACT({
     name: 'Augusta King Lovelace', phones: [], emails: [], phone: null, email: null,
   });

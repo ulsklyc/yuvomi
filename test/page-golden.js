@@ -264,7 +264,8 @@ export const STYLE_PROPS = [
   'overflow-x', 'overflow-y', 'text-overflow', 'content-visibility', 'contain',
   'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'order',
   'justify-content', 'align-items', 'align-content', 'align-self', 'justify-self', 'justify-items',
-  'row-gap', 'column-gap', 'grid-column-start', 'grid-column-end', 'grid-row-start', 'grid-row-end', 'grid-auto-flow',
+  'row-gap', 'column-gap', 'grid-template-columns', 'grid-template-rows',
+  'grid-column-start', 'grid-column-end', 'grid-row-start', 'grid-row-end', 'grid-auto-flow',
   'aspect-ratio', 'object-fit', 'vertical-align', 'pointer-events', 'user-select', 'appearance',
   'text-decoration-line', 'text-decoration-color',
   'color', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant-numeric', 'font-feature-settings',
@@ -299,7 +300,9 @@ export function serializeComputedStyle(props, inherited) {
   // come back as the pixels the layout made of them, which hang on the viewport, the text
   // and the font of the machine. computedStyleMap() keeps the computed value (`auto`, `10%`).
   // Sizes keep their `ch` values stable only because the harness pins the font (PIN_FONT).
-  const usedValue = /^(?:margin|padding)-/;
+  // The track lists of a grid container come back as used pixels too (`400px 400px`); the
+  // computed value (`repeat(2, minmax(0px, 1fr))`) is what a container-query step changes (#3243).
+  const usedValue = /^(?:margin-|padding-|grid-template-)/;
   /** @param {Element} el @param {CSSStyleDeclaration} cs @param {string} p */
   const valueOf = (el, cs, p) => (usedValue.test(p) && typeof el.computedStyleMap === 'function'
     ? String(el.computedStyleMap().get(p) ?? cs.getPropertyValue(p))

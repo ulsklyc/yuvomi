@@ -27,7 +27,7 @@ const toasts = [];
 globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast: (text, kind) => { toasts.push([text, kind]); } };
 globalThis.document.getElementById = () => null;
 
-const { __test: shopping } = await import('../public/pages/shopping.js');
+const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 
 const item = (over = {}) => ({
   id: 10, list_id: 1, name: 'Dübel', quantity: '20', category: 'Sonstiges', is_checked: 0,
@@ -399,4 +399,16 @@ test('Scheitert das Nachlesen, bleiben die Reiter mit der eigenen Buchung stehen
   await speichere(felder({ 'item-details-list': '2' }), umzugsAntwort);
   assert.equal(shopping.state.listsError, null, 'kein Fehlerbild fuer ein stilles Nachlesen');
   assert.deepEqual(shopping.state.lists.map((l) => l.item_total), [1, 5]);
+});
+
+// ── Die Ordnerseite haelt zusammen (pages/shopping/) ──────────────────────
+
+test('index.ts setzt jeden Aufruf nach oben (shopHooks), keiner bleibt null', async () => {
+  // Die Teile unter index.ts rufen Laden, Zeichnen und die Dialoge ueber
+  // shopHooks; ein vergessener Eintrag fiele erst beim Klick als TypeError.
+  const { shopHooks } = await import('../public/pages/shopping/state.ts');
+  const entries = Object.entries(shopHooks);
+  assert.ok(entries.length > 0, 'shopHooks hat Eintraege');
+  const fehlend = entries.filter(([, fn]) => typeof fn !== 'function').map(([name]) => name);
+  assert.deepEqual(fehlend, [], `nicht gesetzt: ${fehlend.join(', ')}`);
 });

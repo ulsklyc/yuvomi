@@ -2,7 +2,7 @@
 # GET /api/v1/birthdays 200
 # GET /api/v1/preferences 200
 <main data-popover-menus="true" id="component-root">
-  <div class="app-page app-page--fold-head app-page--list-detail app-page--reading birthdays-page" data-composition="reading" style="--birthdays-head-block: measured; --birthdays-detail-top: measured;">
+  <div class="app-page app-page--fold-head app-page--list-detail app-page--reading birthdays-page" data-composition="reading" style="--birthdays-head-block: measured;">
     <div class="birthdays-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
       <h1 class="page-toolbar__title">
         Geburtstage
@@ -67,11 +67,11 @@
                 </article>
               </div>
               <div class="swipe-row swipe-row--static" data-swipe-id="902">
-                <article class="birthday-item is-selected list-row" data-id="902" data-md-id="902">
+                <article class="birthday-item list-row" data-id="902" data-md-id="902">
                   <div class="birthday-item__media">
                     <img alt="golden.bd.rich" class="birthday-avatar" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
                   </div>
-                  <button aria-current="true" class="list-row__main list-row__main--interactive" data-md-focus data-open="902" type="button">
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="902" type="button">
                     <strong class="birthday-item__name list-row__name">
                       golden.bd.rich
                     </strong>
@@ -123,7 +123,7 @@
             </div>
           </div>
           <section aria-label="Geburtstagsdetails" class="split-view__detail" id="birthdays-detail" tabindex="-1">
-            <div class="split-view__empty" data-md-empty hidden>
+            <div class="split-view__empty" data-md-empty>
               <div class="empty-state split-view__empty-state">
                 <i aria-hidden="true" class="empty-state__icon" data-lucide="cake">
                 </i>
@@ -135,86 +135,7 @@
                 </p>
               </div>
             </div>
-            <div class="split-view__detail-body" data-md-body>
-              <div class="detail-view--in-pane detail-view__pane">
-                <header class="split-view__detail-head">
-                  <h2 class="split-view__detail-title">
-                    golden.bd.rich
-                  </h2>
-                </header>
-                <div class="detail-view">
-                  <div class="detail-head detail-head--media">
-                    <div class="detail-head__media">
-                      <div class="birthday-pane__photo">
-                        <img alt="golden.bd.rich" class="birthday-avatar birthday-avatar--pane" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
-                      </div>
-                    </div>
-                    <p class="detail-head__subtitle">
-                      <span>
-                        Nächster Geburtstag am Fr, 20.03.
-                      </span>
-                    </p>
-                    <p class="detail-head__facts">
-                      <span class="detail-head__fact">
-                        wird 42
-                      </span>
-                      <span class="detail-head__fact">
-                        in 9 Tagen
-                      </span>
-                    </p>
-                  </div>
-                  <div class="detail-view__rows">
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="cake">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Geburtsdatum
-                        </span>
-                        <span class="detail-row__value">
-                          20.03.1984
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar-heart">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Namenstag
-                        </span>
-                        <span class="detail-row__value">
-                          15. März · in 4 Tagen
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--multiline detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="align-left">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Notizen
-                        </span>
-                        <span class="detail-row__value">
-                          golden.bd.rich.notes
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="bell">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Erinnern
-                        </span>
-                        <span class="detail-row__value">
-                          3 Tage
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div class="split-view__detail-body" data-md-body hidden>
             </div>
           </section>
         </div>
@@ -226,3 +147,83 @@
     </button>
   </div>
 </main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        golden.bd.rich
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="birthday-modal birthday-modal--read" data-birthday-id="902" data-view="read">
+        <div class="birthday-modal__identity">
+          <div aria-hidden="true" class="birthday-modal__photo-wrap">
+            <span class="birthday-avatar-editor birthday-avatar-editor--static">
+              <img alt="golden.bd.rich" class="birthday-preview__image" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
+            </span>
+          </div>
+          <div class="birthday-modal__fields detail-view">
+            <div class="detail-view__rows">
+              <div class="detail-row">
+                <i aria-hidden="true" class="detail-row__icon" data-lucide="cake">
+                </i>
+                <div class="detail-row__text">
+                  <span class="detail-row__label">
+                    Geburtsdatum
+                  </span>
+                  <span class="detail-row__value">
+                    20.03.1984
+                  </span>
+                </div>
+              </div>
+              <div class="detail-row">
+                <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar-heart">
+                </i>
+                <div class="detail-row__text">
+                  <span class="detail-row__label">
+                    Namenstag
+                  </span>
+                  <span class="detail-row__value">
+                    15. März
+                  </span>
+                </div>
+              </div>
+              <div class="detail-row detail-row--multiline">
+                <i aria-hidden="true" class="detail-row__icon" data-lucide="align-left">
+                </i>
+                <div class="detail-row__text">
+                  <span class="detail-row__label">
+                    Notizen
+                  </span>
+                  <span class="detail-row__value">
+                    golden.bd.rich.notes
+                  </span>
+                </div>
+              </div>
+              <div class="detail-row">
+                <i aria-hidden="true" class="detail-row__icon" data-lucide="bell">
+                </i>
+                <div class="detail-row__text">
+                  <span class="detail-row__label">
+                    Erinnern
+                  </span>
+                  <span class="detail-row__value">
+                    3 Tage
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>

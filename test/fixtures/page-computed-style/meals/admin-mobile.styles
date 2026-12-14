@@ -798,6 +798,7 @@ main#component-root.has-kitchen-tabs
             overflow-y: hidden
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: 1fr
             div.meal-slot.meal-slot--empty
               display: none
               box-sizing: border-box
@@ -1424,6 +1425,7 @@ main#component-root.has-kitchen-tabs
             overflow-y: hidden
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: 1fr
             div.meal-slot.meal-slot--empty
               display: none
               box-sizing: border-box
@@ -1949,6 +1951,7 @@ main#component-root.has-kitchen-tabs
             overflow-y: hidden
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: 1fr
             div.meal-slot.meal-slot--has-meal
               display: flex
               box-sizing: border-box
@@ -2566,6 +2569,7 @@ main#component-root.has-kitchen-tabs
             overflow-y: hidden
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: 1fr
             div.meal-slot.meal-slot--has-meal
               display: flex
               box-sizing: border-box
@@ -3135,6 +3139,7 @@ main#component-root.has-kitchen-tabs
             overflow-y: hidden
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: 1fr
             div.meal-slot.meal-slot--empty
               display: none
               box-sizing: border-box
@@ -3709,6 +3714,7 @@ main#component-root.has-kitchen-tabs
             overflow-y: hidden
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: 1fr
             div.meal-slot.meal-slot--empty
               display: none
               box-sizing: border-box
@@ -4324,6 +4330,7 @@ main#component-root.has-kitchen-tabs
             overflow-y: hidden
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: 1fr
             div.meal-slot.meal-slot--empty
               display: none
               box-sizing: border-box
