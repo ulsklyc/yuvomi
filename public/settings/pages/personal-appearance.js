@@ -13,7 +13,14 @@ import { currencyName, currencyShortLabel, persistCurrencySelection } from '/set
 import { CURRENCY_CODES } from '/shared/currency-codes.js';
 import { getPreferences, resetPreferencesCache, savePreferences } from '/settings/preferences-cache.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
-import { applyModuleColorOverrides } from '/utils/module-color-overrides.js';
+import {
+  BUILTIN_COLOR_MODULES,
+  applyModuleColorOverrides,
+  builtinModuleColors,
+  lowestContrast,
+  readThemeDeclarations,
+  surfaceColors,
+} from '/utils/module-color-overrides.js';
 import { colorPickerHtml, wireColorPicker, setColorPickerValue } from '/utils/color-picker.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
@@ -57,57 +64,19 @@ const THEME_OPTIONS = [
   { value: 'dark', icon: 'moon', labelKey: 'settings.themeDark' },
 ];
 
-// Built-in modules that support per-user colour overrides (#1115).
-// Order matches the navigation sections; `navKey` is the i18n key for the label.
-// `light`/`dark` defaults mirror tokens.css `--_family-*` values and are used
-// only when no saved colour exists - they give the pickers a meaningful starting
-// point without reading computed styles.
-const BUILTIN_MODULES = [
-  { id: 'dashboard',    light: '#6C3AED', dark: '#A78BFA' },
-  { id: 'tasks',        light: '#157F3D', dark: '#4ADE80' },
-  { id: 'calendar',     light: '#00668F', dark: '#4CB8F0' },
-  { id: 'schedule',     light: '#00668F', dark: '#4CB8F0' },
-  { id: 'meals',        light: '#C2410C', dark: '#FB923C' },
-  { id: 'recipes',      light: '#C2410C', dark: '#FB923C' },
-  { id: 'shopping',     light: '#C2410C', dark: '#FB923C' },
-  { id: 'pantry',       light: '#C2410C', dark: '#FB923C' },
-  { id: 'notes',        light: '#42587E', dark: '#7E9BCC' },
-  { id: 'contacts',     light: '#CE2A63', dark: '#FB7185' },
-  { id: 'birthdays',    light: '#CE2A63', dark: '#FB7185' },
-  { id: 'budget',       light: '#0F766E', dark: '#2DD4BF' },
-  { id: 'documents',    light: '#42587E', dark: '#7E9BCC' },
-  { id: 'housekeeping', light: '#157F3D', dark: '#4ADE80' },
-  { id: 'waste',        light: '#157F3D', dark: '#4ADE80' },
-  { id: 'rewards',      light: '#157F3D', dark: '#4ADE80' },
-  { id: 'health',       light: '#9E1E88', dark: '#DB60CB' },
-  { id: 'inventory',    light: '#42587E', dark: '#7E9BCC' },
-];
-
-// WCAG relative luminance and contrast ratio for the contrast check (#1115).
-/** @param {string} hex */
-function _luminance(hex) {
-  const r = parseInt(hex.slice(1, 3), 16) / 255;
-  const g = parseInt(hex.slice(3, 5), 16) / 255;
-  const b = parseInt(hex.slice(5, 7), 16) / 255;
-  /** @param {number} c */
-  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-}
+// Mindestkontrast einer Modulfarbe (Icon, Siegel) zu ihrer Flaeche: 3:1 fuer
+// Nicht-Text (WCAG 1.4.11, #1115). Die Standardfarben und die Flaechen liest
+// moduleColorTokens() aus tokens.css (Uebernahme #2406), keine Hex-Kopie hier.
+const MIN_CONTRAST = 3.0;
 
 /**
- * @param {string} hex1
- * @param {string} hex2
+ * Standardfarben je Modul und Flaechen je Theme, frisch aus den Stylesheets.
+ * @returns {{ defaults: ReturnType<typeof builtinModuleColors>, surfaces: { light: string[], dark: string[] } }}
  */
-function contrastRatio(hex1, hex2) {
-  const l1 = _luminance(hex1);
-  const l2 = _luminance(hex2);
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+function moduleColorTokens() {
+  const maps = readThemeDeclarations();
+  return { defaults: builtinModuleColors(maps), surfaces: surfaceColors(maps) };
 }
-
-// Surfaces module colours appear on (icons / badge seals — 3:1 non-text minimum).
-const LIGHT_SURFACE = '#FFFFFF';
-const DARK_SURFACE  = '#191816';
-const MIN_CONTRAST  = 3.0;
 
 const DATE_FORMATS = [
   ['mdy', 'MM/DD/YYYY'],
@@ -694,15 +663,16 @@ function renderPage(container, preferences, isAdmin) {
  * @param {any} preferences
  */
 function moduleColorsSectionHtml(preferences) {
+  const { defaults } = moduleColorTokens();
   return `
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.sectionModuleColors')}</h2>
       <p class="form-hint settings-group__footer">${esc(t('settings.moduleColorsHint'))}</p>
       <div class="row-carrier settings-group" id="module-colors-group">
-        ${BUILTIN_MODULES.map(({ id, light: defLight, dark: defDark }) => {
+        ${BUILTIN_COLOR_MODULES.map((id) => {
           const saved = preferences.module_colors?.[id];
-          const lVal = saved?.light || defLight;
-          const dVal = saved?.dark  || defDark;
+          const lVal = saved?.light || defaults[id]?.light || '';
+          const dVal = saved?.dark  || defaults[id]?.dark || '';
           const hasCustom = !!(saved?.light && saved?.dark);
           return settingRowHtml({
             label: t(`nav.${id}`),
@@ -1048,8 +1018,11 @@ function bindModuleColors(container) {
   // eine Verdrahtung fuer alle Waehler im Blatt. Der Wert steht wie zuvor im
   // versteckten Feld mit der `id`, das `input`/`change` bubbelnd meldet.
   wireColorPicker(container);
+  const { defaults, surfaces } = moduleColorTokens();
 
-  for (const { id, light: defLight, dark: defDark } of BUILTIN_MODULES) {
+  for (const id of BUILTIN_COLOR_MODULES) {
+    const defLight = defaults[id]?.light ?? null;
+    const defDark = defaults[id]?.dark ?? null;
     const lightInput = /** @type {HTMLInputElement | null} */ (container.querySelector(`#module-color-${id}-light`));
     const darkInput  = /** @type {HTMLInputElement | null} */ (container.querySelector(`#module-color-${id}-dark`));
     const resetBtn   = /** @type {HTMLElement | null} */ (container.querySelector(`#module-color-${id}-reset`));
@@ -1063,8 +1036,9 @@ function bindModuleColors(container) {
 
     function updateWarn() {
       if (!warnEl) return;
-      const lRatio = contrastRatio(light.value, LIGHT_SURFACE);
-      const dRatio = contrastRatio(dark.value,  DARK_SURFACE);
+      // Gegen die schwaechere der beiden Flaechen (Grund, Karte) je Theme.
+      const lRatio = lowestContrast(light.value, surfaces.light);
+      const dRatio = lowestContrast(dark.value, surfaces.dark);
       const parts = [];
       if (lRatio < MIN_CONTRAST) parts.push(t('settings.moduleColorsLowContrastLight'));
       if (dRatio < MIN_CONTRAST) parts.push(t('settings.moduleColorsLowContrastDark'));
@@ -1098,8 +1072,8 @@ function bindModuleColors(container) {
         const saved = await savePreferences({ module_colors: { [id]: null } });
         // Restore the pickers to the built-in defaults, without re-emitting
         // change (that would save the default back as a custom choice).
-        setColorPickerValue(light, defLight);
-        setColorPickerValue(dark, defDark);
+        if (defLight) setColorPickerValue(light, defLight);
+        if (defDark) setColorPickerValue(dark, defDark);
         resetBtn.hidden = true;
         applyModuleColorOverrides(saved?.data?.module_colors);
         if (warnEl) { warnEl.textContent = ''; warnEl.hidden = true; }
