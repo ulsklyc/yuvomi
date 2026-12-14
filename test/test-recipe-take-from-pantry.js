@@ -23,6 +23,7 @@ const { resolvePermissions, buildSessionModuleAccess } = await import('../server
 const { ingredientMatchKey } = await import('../public/shared/ingredient-match-key.js');
 const { pantryUnitFromText, ingredientAmountInPantryUnit } = await import('../public/shared/pantry-units.js');
 const { parseIngredientAmount, neededFromPantry } = await import('../server/services/pantry-take.js');
+const { assignPantryProduct } = await import('../server/services/pantry-products.js');
 const db = dbmod.get();
 
 const U = Number(db.prepare(`
@@ -76,26 +77,34 @@ function asMember(modules) {
 }
 
 /**
+ * Eine Charge, eingeordnet in ihr Produkt wie bei jedem Schreibweg der Routen.
  * @param {string} name
  * @param {number} quantity
  * @param {string} unit
+ * @param {string | null} [expiresOn]
  */
-function seedPantry(name, quantity, unit) {
-  return Number(db.prepare('INSERT INTO pantry_items (name, quantity, unit, created_by) VALUES (?, ?, ?, ?)')
-    .run(name, quantity, unit, U).lastInsertRowid);
+function seedPantry(name, quantity, unit, expiresOn = null) {
+  const id = Number(db.prepare('INSERT INTO pantry_items (name, quantity, unit, expires_on, created_by) VALUES (?, ?, ?, ?, ?)')
+    .run(name, quantity, unit, expiresOn, U).lastInsertRowid);
+  assignPantryProduct(db, id, { userId: U });
+  return id;
 }
 
 /**
- * Ein Rezept mit Zutaten; `pantry` ordnet eine Zutat einer Vorratszeile zu.
+ * Ein Rezept mit Zutaten; `pantry` ordnet eine Zutat dem Produkt dieser Charge
+ * zu (pantry_product_matches, #1448 Teil 4: die Zuordnung nennt ein Produkt).
  * @param {{ name: string, quantity: string | null, pantry?: number }[]} ingredients
  */
 function seedRecipe(ingredients) {
   const id = Number(db.prepare('INSERT INTO recipes (title, servings, created_by) VALUES (?, 2, ?)').run('Kuchen', U).lastInsertRowid);
   const ins = db.prepare('INSERT INTO recipe_ingredients (recipe_id, name, quantity, category) VALUES (?, ?, ?, ?)');
-  const match = db.prepare('INSERT INTO recipe_ingredient_pantry_matches (recipe_id, ingredient_key, pantry_item_id, confirmed_by) VALUES (?, ?, ?, ?)');
+  const match = db.prepare(`
+    INSERT OR REPLACE INTO pantry_product_matches (ingredient_key, product_id, confirmed_by)
+    VALUES (?, (SELECT product_id FROM pantry_items WHERE id = ?), ?)
+  `);
   for (const ing of ingredients) {
     ins.run(id, ing.name, ing.quantity, 'Sonstiges');
-    if (ing.pantry) match.run(id, ingredientMatchKey(ing.name), ing.pantry, U);
+    if (ing.pantry) match.run(ingredientMatchKey(ing.name), ing.pantry, U);
   }
   return id;
 }
@@ -186,6 +195,38 @@ test('two ingredients on one pantry item are taken one after the other', async (
   assert.equal(qty(butter), 0);
   assert.deepEqual(res.body.data.taken.map((/** @type {any} */ t) => [t.quantity_taken, t.short]), [[200, false], [100, true]]);
   assert.deepEqual(res.body.data.changes, [{ pantry_item_id: butter, quantity_taken: 300 }]);
+});
+
+test('a match names a product: its batches are taken, the one that expires first first', async () => {
+  asMember({});
+  // Die aelteste Zeile ist leer (die erste Packung ist aufgebraucht), die
+  // beiden anderen haben Bestand - die mit dem frueheren MHD geht zuerst.
+  const empty = seedPantry('Haferflocken', 0, 'g', '2026-01-01');
+  const later = seedPantry('Haferflocken', 500, 'g', '2027-06-01');
+  const sooner = seedPantry('Haferflocken', 300, 'g', '2027-01-01');
+  const undated = seedPantry('Haferflocken', 1000, 'g');
+  const recipeId = seedRecipe([{ name: 'Haferflocken', quantity: '600 g', pantry: later }]);
+
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(qty(empty), 0);
+  assert.equal(qty(sooner), 0);
+  assert.equal(qty(later), 200);
+  assert.equal(qty(undated), 1000, 'a batch without a best-before date comes last');
+  const [entry] = res.body.data.taken;
+  assert.equal(entry.short, false, 'enough across the batches is not short');
+  assert.equal(entry.quantity_taken, 600);
+  assert.equal(entry.remaining, 1200);
+  assert.equal(entry.pantry_product_name, 'Haferflocken');
+  assert.deepEqual(res.body.data.changes, [
+    { pantry_item_id: sooner, quantity_taken: 300 },
+    { pantry_item_id: later, quantity_taken: 300 },
+  ]);
+
+  const undo = await call('POST', '/pantry/take/undo', { changes: res.body.data.changes });
+  assert.equal(undo.status, 200, JSON.stringify(undo.body));
+  assert.equal(qty(sooner), 300);
+  assert.equal(qty(later), 500);
 });
 
 test('scaled quantities replace the stored ones, and need their ingredient ids', async () => {

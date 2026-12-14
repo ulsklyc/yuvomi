@@ -157,7 +157,7 @@
 ["paths /api/v1/recipes","b91b8904f696fa83470e43f22e6b72ec41096486c359b96d6f63841294e34db5"],
 ["paths /api/v1/recipes/{id}","a2ee1114ec6e77fc0661353e1c20bfd651ae7c25114f0b490fc7e5f999c916cf"],
 ["paths /api/v1/recipes/{id}/to-shopping-list","aa5430c38c9d06336071cae564842254fdd995776276d072e76ff8391751c2d7"],
-["paths /api/v1/recipes/{id}/take-from-pantry","d6cf21948bfd187a02c217bb55cf6bf50a84eed4ab6d6c7baad2bbca72b2b150"],
+["paths /api/v1/recipes/{id}/take-from-pantry","af0604093fcd4e45993232e4ea5b0cae0227309c8fd0531ba5a700315a491b40"],
 ["paths /api/v1/recipes/{id}/ingredient-match","dec9dce8b63ecf1473c469667efa7326a50b4b3c40f582a1a5ae7f100acdfdb9"],
 ["paths /api/v1/recipes/{id}/image","d29940d94501ba9eb306b55dc6f47b1cf026d82156e758cca7dd848f88efc53d"],
 ["paths /api/v1/recipes/{id}/provider-thumbnail","35f71c5f94b61c95b430f42dbe2bf09d0934351b0967b525cc3c1f471873d795"],

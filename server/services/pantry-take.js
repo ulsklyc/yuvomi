@@ -1,26 +1,27 @@
 /**
  * Modul: Aus dem Vorrat nehmen (Rezept -> Vorrat)
  * Zweck: Die Zutaten eines gekochten Rezepts vom Vorrat abziehen - ueber die
- *        bestaetigten Zuordnungen Zutat -> Vorratszeile (#1314, Migration 222).
+ *        bestaetigten Zuordnungen Zutat -> Produkt des Haushalts (#1314,
+ *        #1448 Teil 4) und ueber die Chargen dieses Produkts.
  * Abhaengigkeiten: public/shared/pantry-units.js, public/shared/digits.js,
  *        server/services/shopping-import.js (parseQuantity),
  *        server/services/pantry-reminders.js
  *
- * NUR WAS DER HAUSHALT ZUGEORDNET HAT. Eine Zutat ohne bestaetigte Vorratszeile
+ * NUR WAS DER HAUSHALT ZUGEORDNET HAT. Eine Zutat ohne bestaetigtes Produkt
  * wird nicht angefasst - auch nicht, wenn eine Zeile genauso heisst. Dieselbe
  * Grenze wie bei der Zuordnung selbst (docs/DECISIONS.md Abschnitt 7): geraten
  * wird nichts.
  *
  * NUR WAS SICH RECHNEN LAESST. Die Menge einer Zutat ist Freitext. Abgezogen
  * wird, wenn vorne eine Zahl steht und die geschriebene Einheit zur Einheit der
- * Vorratszeile passt - gleich, umrechenbar (g/kg, ml/l) oder ohne Einheit bei
+ * Produkts passt - gleich, umrechenbar (g/kg, ml/l) oder ohne Einheit bei
  * einer zaehlenden Zeile („3" Eier von „10 Stueck"). „1 EL", „eine Prise" oder
  * „200 g" gegen eine Dose bleiben stehen und kommen als `skipped` zurueck,
  * damit die Oberflaeche sie nennen kann.
  *
- * NICHT GENUG DA HEISST: AUF 0, UND SAGEN. Eine Zeile geht nie unter 0; reicht
- * der Bestand nicht, steht sie danach auf 0 und die Antwort markiert die Zutat
- * mit `short: true`. Die Zeile bleibt dabei stehen (Menge 0 ist im Vorrat
+ * NICHT GENUG DA HEISST: AUF 0, UND SAGEN. Eine Charge geht nie unter 0; reicht
+ * der Bestand aller Chargen des Produkts nicht, stehen sie danach auf 0 und die
+ * Antwort markiert die Zutat mit `short: true`. Die Zeile bleibt dabei stehen (Menge 0 ist im Vorrat
  * „aufgebraucht", nicht „geloescht") - so ueberlebt auch die Zuordnung.
  *
  * `changes` traegt das Rueckgaengig (POST /pantry/take/undo): je Zeile, wie viel
@@ -94,20 +95,31 @@ const round2 = (/** @type {number} */ n) => Math.round(n * 100) / 100;
 /**
  * Zieht die Zutaten vom Vorrat ab. Laeuft in der Transaktion des Aufrufers.
  *
- * Mehrere Zutaten koennen auf dieselbe Zeile zeigen („Butter" im Teig und in
+ * EINE ZUORDNUNG NENNT EIN PRODUKT, KEINE CHARGE (#1448 Teil 4): abgezogen
+ * wird ueber die Chargen des Produkts, die zuerst ablaufende zuerst (ohne MHD
+ * zuletzt, dann die aeltere Zeile) - so geht nichts als „nicht genug da"
+ * durch, solange eine zweite Packung Bestand hat, und das Angebrochene mit dem
+ * naechsten MHD wird zuerst leer. Alle Chargen eines Produkts tragen dessen
+ * Einheit (pantry-products.js: Name UND Einheit machen das Produkt).
+ *
+ * Mehrere Zutaten koennen auf dasselbe Produkt zeigen („Butter" im Teig und in
  * der Fuellung): sie werden nacheinander vom JEWEILS aktuellen Stand
  * abgezogen, die zweite sieht also, was die erste uebrig liess.
  *
  * @param {any} database
- * @param {{ name: string, quantity: string|null, pantry_item_id: number|null }[]} ingredients
+ * @param {{ name: string, quantity: string|null, pantry_product_id: number|null }[]} ingredients
  * @returns {{
- *   taken: { name: string, pantry_item_id: number, pantry_item_name: string, quantity_taken: number, unit: string, remaining: number, short: boolean }[],
+ *   taken: { name: string, pantry_product_id: number, pantry_product_name: string, quantity_taken: number, unit: string, remaining: number, short: boolean }[],
  *   skipped: { name: string, reason: 'not_matched' | 'no_amount' | 'unit_mismatch' }[],
  *   changes: { pantry_item_id: number, quantity_taken: number }[],
  * }}
  */
 export function takeIngredientsFromPantry(database, ingredients) {
-  const read = database.prepare('SELECT * FROM pantry_items WHERE id = ?');
+  const readProduct = database.prepare('SELECT id, name, unit FROM pantry_products WHERE id = ?');
+  const readBatches = database.prepare(`
+    SELECT * FROM pantry_items WHERE product_id = ?
+    ORDER BY CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END, expires_on ASC, id ASC
+  `);
   const write = database.prepare('UPDATE pantry_items SET quantity = ? WHERE id = ?');
   // Rechte und „heute" EINMAL fuer den ganzen Lauf (wie /pantry/import-shopping).
   /** @type {any} */
@@ -123,10 +135,10 @@ export function takeIngredientsFromPantry(database, ingredients) {
   const takenPerItem = new Map();
 
   for (const ing of ingredients) {
-    const item = ing.pantry_item_id ? read.get(ing.pantry_item_id) : null;
-    if (!item) { skipped.push({ name: ing.name, reason: 'not_matched' }); continue; }
+    const product = ing.pantry_product_id ? readProduct.get(ing.pantry_product_id) : null;
+    if (!product) { skipped.push({ name: ing.name, reason: 'not_matched' }); continue; }
 
-    const need = neededFromPantry(ing.quantity, item.unit);
+    const need = neededFromPantry(ing.quantity, product.unit);
     if ('reason' in need) {
       // Als Literale: der Grund steht in der 200-Antwort, nie an einer Absage.
       skipped.push(need.reason === 'no_amount'
@@ -135,28 +147,35 @@ export function takeIngredientsFromPantry(database, ingredients) {
       continue;
     }
 
-    const before = Number(item.quantity) || 0;
-    const remaining = normalizePantryQuantity(before - need.amount, { fallback: 0 });
-    const quantityTaken = round2(before - remaining);
-    // Kleiner als die kleinste Menge, die der Vorrat fuehrt (0,01), zaehlt als
-    // gedeckt: sonst machte ein Rundungsrest aus „genau aufgebraucht" ein
-    // „nicht genug da".
-    const short = round2(need.amount) > round2(before);
-
-    if (quantityTaken > 0) {
-      write.run(remaining, item.id);
-      takenPerItem.set(item.id, round2((takenPerItem.get(item.id) ?? 0) + quantityTaken));
+    /** @type {any[]} */
+    const batches = readBatches.all(product.id);
+    let open = round2(need.amount);
+    let quantityTaken = 0;
+    let remaining = 0;
+    for (const batch of batches) {
+      const before = Number(batch.quantity) || 0;
+      // Kleiner als die kleinste Menge, die der Vorrat fuehrt (0,01), zaehlt
+      // als gedeckt: sonst machte ein Rundungsrest aus „genau aufgebraucht"
+      // ein „nicht genug da".
+      const after = open > 0 ? normalizePantryQuantity(before - open, { fallback: 0 }) : before;
+      const fromBatch = round2(before - after);
+      remaining = round2(remaining + after);
+      if (fromBatch <= 0) continue;
+      open = round2(open - fromBatch);
+      quantityTaken = round2(quantityTaken + fromBatch);
+      write.run(after, batch.id);
+      takenPerItem.set(batch.id, round2((takenPerItem.get(batch.id) ?? 0) + fromBatch));
       // Leer heisst: keine MHD-Erinnerung mehr (dieselbe Regel wie der Stepper).
-      syncPantryExpiryReminder(database, { ...item, quantity: remaining }, now, access, { clampToNextMorning: true, today });
+      syncPantryExpiryReminder(database, { ...batch, quantity: after }, now, access, { clampToNextMorning: true, today });
     }
     taken.push({
       name: ing.name,
-      pantry_item_id: item.id,
-      pantry_item_name: item.name,
+      pantry_product_id: product.id,
+      pantry_product_name: product.name,
       quantity_taken: quantityTaken,
-      unit: item.unit,
+      unit: product.unit,
       remaining,
-      short,
+      short: open > 0,
     });
   }
 

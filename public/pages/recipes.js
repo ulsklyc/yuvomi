@@ -2371,10 +2371,10 @@ function mayTakeFromPantry(recipeId) {
  * nichts ausloesen koennte: ohne Recht oder ohne eine einzige zugeordnete
  * Zutat (dann fuehrt der Weg erst ueber „mit dem Vorrat verknuepfen").
  * @param {{ id: number }} recipe
- * @param {{ pantry_item_id?: number | null }[]} ingredients
+ * @param {{ pantry_product_id?: number | null }[]} ingredients
  */
 function pantryTakeButton(recipe, ingredients) {
-  if (!ingredients.some((ing) => ing.pantry_item_id)) return null;
+  if (!ingredients.some((ing) => ing.pantry_product_id)) return null;
   if (!mayTakeFromPantry(recipe.id)) return null;
   const btn = document.createElement('button');
   btn.className = 'btn btn--secondary';
@@ -2399,7 +2399,7 @@ function listOfNames(names) {
 }
 
 /**
- * @typedef {{ name: string, pantry_item_name: string, quantity_taken: number, short: boolean }} PantryTaken
+ * @typedef {{ name: string, pantry_product_name: string, quantity_taken: number, short: boolean }} PantryTaken
  * @typedef {{ name: string, reason: string }} PantrySkipped
  */
 
@@ -2414,8 +2414,8 @@ function takeFromPantryMessage({ taken = [], skipped = [] }) {
   // Wort; genannt wird nur, was zugeordnet ist und trotzdem stehen blieb.
   const unclear = skipped.filter((entry) => entry.reason !== 'not_matched');
   const parts = [];
-  if (done.length) parts.push(t('recipes.takeFromPantryDone', { items: listOfNames(done.map((e) => e.pantry_item_name)) }));
-  if (short.length) parts.push(t('recipes.takeFromPantryShort', { items: listOfNames(short.map((e) => e.pantry_item_name)) }));
+  if (done.length) parts.push(t('recipes.takeFromPantryDone', { items: listOfNames(done.map((e) => e.pantry_product_name)) }));
+  if (short.length) parts.push(t('recipes.takeFromPantryShort', { items: listOfNames(short.map((e) => e.pantry_product_name)) }));
   if (unclear.length) parts.push(t('recipes.takeFromPantrySkipped', { items: listOfNames(unclear.map((e) => e.name)) }));
   if (!done.length && !short.length) parts.unshift(t('recipes.takeFromPantryNone'));
   return { message: parts.join(' '), warn: short.length > 0 || unclear.length > 0 };

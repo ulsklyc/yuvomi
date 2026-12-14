@@ -620,7 +620,8 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
 /**
  * POST /api/v1/recipes/:id/take-from-pantry
  * Zieht die Zutaten eines Rezepts vom Vorrat ab - ueber die bestaetigten
- * Zuordnungen Zutat -> Vorratszeile (PUT /:id/ingredient-match).
+ * Zuordnungen Zutat -> Produkt (PUT /:id/ingredient-match) und die Chargen
+ * des Produkts, die zuerst ablaufende zuerst.
  * Body: { quantities?: (string|null)[], ingredientIds?: number[] }
  * Response: { data: { taken, skipped, changes } }
  *
@@ -631,7 +632,7 @@ router.post('/:id/to-shopping-list', requireShoppingWrite, validateRequest(), (r
  *
  * WAS ABGEZOGEN WIRD, sagt server/services/pantry-take.js: nur zugeordnete
  * Zutaten mit rechenbarer Menge und passender Einheit; nie unter 0 - reicht der
- * Bestand nicht, steht die Zeile auf 0 und die Zutat traegt `short: true`.
+ * Bestand nicht, stehen die Chargen auf 0 und die Zutat traegt `short: true`.
  * `changes` traegt das Rueckgaengig (POST /pantry/take/undo).
  *
  * DAS RECHT wie bei der Zuordnung nebenan: der Pfad gehoert dem Scope-Modul
@@ -645,7 +646,7 @@ router.post('/:id/take-from-pantry', requirePantryWrite, validateRequest(), (/**
   const recipe = db.get().prepare('SELECT id FROM recipes WHERE id = ?').get(id);
   if (!recipe) return res.status(404).json({ error: 'Recipe not found.', code: 404, reason: 'recipes_recipe_not_found' });
 
-  /** @type {{ id: number, name: string, quantity: string | null, pantry_item_id: number | null }[]} */
+  /** @type {{ id: number, name: string, quantity: string | null, pantry_product_id: number | null }[]} */
   const ingredients = attachPantryMatches(req, db.get().prepare(
     'SELECT id, recipe_id, name, quantity FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id ASC',
   ).all(id));
