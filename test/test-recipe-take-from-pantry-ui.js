@@ -23,6 +23,7 @@ globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast() {} };
 /** The page reads its API stub from here (test-browser-loader.mjs). */
 const G = /** @type {any} */ (globalThis);
 
+globalThis.CSS = globalThis.CSS ?? { escape: (/** @type {string} */ value) => String(value) };
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
@@ -183,6 +184,78 @@ test('#3288: 409 recipes_ingredients_changed - the changed recipe is shown, and 
   } finally {
     pageState.recipes = savedRecipes;
     G.__apiStub = before;
+    clearPermissions();
+  }
+});
+
+test('Codex P2: other servings never send a quantity the scaler could not scale ("½ l" stays unscaled)', async () => {
+  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
+  /** @type {any[]} */
+  const bodies = [];
+  const before = G.__apiStub;
+  G.__apiStub = {
+    post: async (/** @type {string} */ _path, /** @type {any} */ body) => { bodies.push(body); return ok(); },
+    get: async () => ({ data: [] }),
+  };
+  recipes.setContainerForTest(document.createElement('div'));
+  const recipe = {
+    id: 10, servings: 2,
+    ingredients: [
+      { id: 101, name: 'Milch', quantity: '½ l', pantry_product_id: 5 },
+      { id: 102, name: 'Mehl', quantity: '1 1/2 kg', pantry_product_id: 6 },
+      { id: 103, name: 'Salz', quantity: 'eine Prise', pantry_product_id: 7 },
+    ],
+  };
+  try {
+    recipes.state.servingsChoice.set(recipe.id, 4);
+    await recipes.takeRecipeFromPantry(recipe, null);
+    // "½ l" bleibt beim Umrechnen stehen; abgezogen wuerde sonst ein halber
+    // Liter statt einem. Was nicht umgerechnet wurde, geht als null hinaus
+    // (der Server ueberspringt es als no_amount) - nichts wird geraten.
+    assert.deepEqual(bodies[0].quantities, [null, '3 kg', null]);
+  } finally {
+    recipes.state.servingsChoice.delete(recipe.id);
+    G.__apiStub = before;
+    clearPermissions();
+  }
+});
+
+test('Codex P2: the first confirmed match puts "take from pantry" into the open detail', () => {
+  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
+  /** @type {{ id: number, servings: number, ingredients: { id: number, name: string, quantity: string, pantry_product_id: number | null }[] }} */
+  const recipe = { id: 11, servings: 2, ingredients: [{ id: 111, name: 'Reis', quantity: '200 g', pantry_product_id: null }] };
+  /** @type {any[]} */
+  const children = [];
+  const link = { tagName: 'A' };
+  const bar = {
+    querySelector: (/** @type {string} */ sel) => (sel.includes('take-from-pantry')
+      ? children.find((c) => c.dataset?.action === 'take-from-pantry') ?? null
+      : sel.startsWith('a') ? link : null),
+    insertBefore: (/** @type {any} */ node, /** @type {any} */ ref) => { children.push(node); assert.equal(ref, link); },
+    appendChild: (/** @type {any} */ node) => { children.push(node); },
+  };
+  /** A stand-in container: only the two lookups the sync makes. */
+  const container = /** @type {any} */ ({
+    isConnected: true,
+    querySelectorAll: (/** @type {string} */ sel) => {
+      return sel.startsWith('.recipe-detail__actions') && sel.includes('"11"') ? [bar] : [];
+    },
+  });
+  recipes.setContainerForTest(container);
+  try {
+    recipe.ingredients[0].pantry_product_id = 4;
+    recipes.renderIngredientSections(recipe);
+    const added = children.find((c) => c.dataset?.action === 'take-from-pantry');
+    assert.ok(added, 'the button appears with the first match');
+    assert.equal(added.dataset.id, '11');
+
+    // Ohne Zuordnung geht er wieder.
+    let removed = false;
+    added.remove = () => { removed = true; children.splice(children.indexOf(added), 1); };
+    recipe.ingredients[0].pantry_product_id = null;
+    recipes.renderIngredientSections(recipe);
+    assert.equal(removed, true, 'and goes with the last one');
+  } finally {
     clearPermissions();
   }
 });

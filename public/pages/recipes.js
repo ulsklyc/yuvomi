@@ -1232,6 +1232,8 @@ function fillRecipeDetail(detail, recipe) {
   // scanbar und auf 393px ohne fünf konkurrierende Bedienelemente.
   const detailActions = document.createElement('div');
   detailActions.className = 'recipe-detail__actions';
+  // Fuer syncPantryTakeButton(): die erste Zuordnung bringt den Knopf mit.
+  detailActions.dataset.recipeId = String(recipe.id);
 
   // „In den Essensplan" legt eine Mahlzeit an - ohne Schreibrecht entfaellt
   // der Knopf (Regel 2), der Riegel dazu steht in planRecipe().
@@ -1381,6 +1383,30 @@ function renderIngredientSections(recipe) {
     `.recipe-detail__ingredients-section[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
   for (const el of sections) el.replaceWith(ingredientsSectionEl(recipe));
   if (sections.length && window.lucide) window.lucide.createIcons({ el: _container });
+  syncPantryTakeButton(recipe);
+}
+
+/**
+ * „Aus dem Vorrat nehmen" steht nur da, wo eine Zutat zugeordnet ist
+ * (pantryTakeButton). Die Zuordnung zeichnet aber nur die Zutatenliste neu,
+ * nicht die Leiste darunter - ohne diesen Abgleich erschiene der Knopf nach der
+ * ersten Zuordnung erst beim naechsten Oeffnen des Details (und ginge nach der
+ * letzten nicht weg). Ein Knopf, der schon steht, bleibt (samt `disabled`).
+ * @param {any} recipe
+ */
+function syncPantryTakeButton(recipe) {
+  const bars = _container?.querySelectorAll(
+    `.recipe-detail__actions[data-recipe-id="${CSS.escape(String(recipe.id))}"]`) ?? [];
+  for (const bar of bars) {
+    const current = bar.querySelector('[data-action="take-from-pantry"]');
+    const wanted = pantryTakeButton(recipe, recipe.ingredients ?? []);
+    if (current && !wanted) current.remove();
+    if (current || !wanted) continue;
+    // Vor dem Link zur Quelle, wie beim ersten Zeichnen (fillRecipeDetail).
+    const link = bar.querySelector('a.btn');
+    if (link) bar.insertBefore(wanted, link);
+    else bar.appendChild(wanted);
+  }
 }
 
 /* DIE BESTAETIGTE ZUORDNUNG ZU EINEM PRODUKT DES HAUSHALTS (#1314, #1448 Teil 4).
@@ -2452,7 +2478,14 @@ async function takeRecipeFromPantry(recipe, btn) {
     /** @type {{ quantities?: (string | null)[], ingredientIds?: number[] }} */
     const body = {};
     if (factor !== 1) {
-      body.quantities = scaledIngredients(recipe.ingredients, factor).map((/** @type {any} */ ing) => ing.quantity);
+      // Was der Skalierer nicht umrechnen konnte („½ l", „1,000 g", „eine
+      // Prise"), bleibt bei ihm unveraendert stehen. Als Menge hinausgeschickt
+      // zoege der Server die UNGESKALIERTE Zahl ab - bei doppelten Portionen
+      // einen halben statt einen Liter. Solche Zutaten gehen als null hinaus,
+      // der Server ueberspringt sie (`no_amount`): nichts wird geraten.
+      const scaled = scaledIngredients(recipe.ingredients, factor);
+      body.quantities = scaled.map((/** @type {any} */ ing, /** @type {number} */ i) => (
+        ing.quantity && ing.quantity !== (recipe.ingredients[i]?.quantity ?? null) ? ing.quantity : null));
       body.ingredientIds = recipe.ingredients.map((/** @type {any} */ ing) => ing.id);
     }
     // Dieselbe Abbuchung heisst: derselbe Rumpf UND dieselben Zutaten. Bei
@@ -2634,4 +2667,5 @@ export const __test = {
   // #3288: aus dem Vorrat nehmen, mit einem Idempotency-Key je Versuch
   // (test-recipe-take-from-pantry-ui.js).
   takeRecipeFromPantry,
+  renderIngredientSections,
 };
