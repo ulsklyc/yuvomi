@@ -2688,7 +2688,7 @@ test('Shopping uses the shared category manager component (Audit F-15)', () => {
   assert.match(component, /removeEventListener/);
   assert.doesNotMatch(component, /#[0-9a-f]{6}/i);
 
-  const shopping = read('../public/pages/shopping.js');
+  const shopping = pageSource('shopping');
   assert.match(shopping, /components\/category-manager\.js/);
   assert.match(shopping, /<yuvomi-category-manager>/);
   assert.match(shopping, /basePath: '\/shopping\/categories'/);
@@ -4555,7 +4555,9 @@ test('wer eine Pille zeigt, markiert seinen Scrollport', () => {
     const src = read(page);
     if (!/\bsetBulkPill\s*\(/.test(src)) continue;
     if (STANDARD_PORT.some((name) => page.endsWith(name))) continue;
-    assert.match(src, /page-scrollport/,
+    // A folder page marks its scrollport in another part than the one that shows the pill.
+    const folder = /\/pages\/([^/]+)\//.exec(page)?.[1];
+    assert.match(folder ? pageSource(folder) : src, /page-scrollport/,
       `${page}: zeigt eine Sammelaktions-Pille, markiert aber seinen Scrollport nicht - `
       + 'sie verdeckt dann am Listenende die Zeilen, auf die sie sich bezieht');
   }
@@ -5444,14 +5446,16 @@ test('jeder Ein-Tipp-Transfer in eine fremde Liste ist rücknehmbar', () => {
  * 11 Tabstops.
  */
 test('der Einkaufs-Kopf trägt mobil keine unbeschrifteten Aktionen', () => {
-  const page = read('../public/pages/shopping.js');
+  const page = pageSource('shopping');
   const css = read('../public/styles/shopping.css');
   const menu = read('../public/utils/popover-menu.js');
   const layout = read('../public/styles/layout.css');
 
   // Das Menü ist der geteilte Baustein, keine vierte private Kopie.
-  assert.match(page, /import \{[^}]*\bpageToolsMenuHtml\b[^}]*\binstallPopoverMenus\b[^}]*\} from '\/utils\/popover-menu\.js'/,
-    'shopping.js muss das geteilte Werkzeugmenü nutzen (Kopfregel mobil: pageToolsMenuHtml)');
+  for (const name of ['pageToolsMenuHtml', 'installPopoverMenus']) {
+    assert.match(page, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '/utils/popover-menu\\.js'`),
+      'shopping.js muss das geteilte Werkzeugmenü nutzen (Kopfregel mobil: pageToolsMenuHtml)');
+  }
   assert.match(layout, /^\.popover-menu \{/m, '.popover-menu muss in layout.css stehen, nicht im Modul-CSS');
   assert.match(layout, /\.popover-menu:popover-open\s*\{\s*display:\s*flex/,
     'das Panel braucht display erst bei :popover-open, sonst schlägt es das UA-display:none');
@@ -5650,7 +5654,7 @@ test('die Sammelaktions-Pille wohnt in der Shell und kostet die Liste keine Zeil
   // Die Seite muss sie an der Aktion setzen, bei der ein fehlendes Objekt teuer
   // ist. Geprüft an der Sache, nicht am Wort: die Kapsel mit dem `aria-label`
   // der Sammellöschung trägt sie.
-  const shoppingSrc = read('../public/pages/shopping.js');
+  const shoppingSrc = pageSource('shopping');
   const loeschAktion = shoppingSrc.match(/actions\.push\(\{[\s\S]*?clearChecked[\s\S]*?\n {2}\}\);/);
   assert.ok(loeschAktion, 'die Löschen-Aktion der Einkaufs-Pille nicht gefunden');
   // AUF EINER EIGENEN ZEILE, und das ist keine Formfrage. Eine erste Fassung
@@ -6496,7 +6500,7 @@ test('die Küche benutzt ein Vokabular für eine Sache', () => {
  * Löschen / Abbrechen / Speichern.
  */
 test('die beiden Küchen-Editoren sind derselbe Dialog', () => {
-  const shopping = read('../public/pages/shopping.js');
+  const shopping = pageSource('shopping');
   const pantry = read('../public/pages/pantry.js');
   const de = JSON.parse(read('../public/locales/de.json'));
 
@@ -6506,7 +6510,8 @@ test('die beiden Küchen-Editoren sind derselbe Dialog', () => {
   for (const [name, src] of [['shopping', shopping], ['pantry', pantry]]) {
     assert.ok(src.includes("t('common.editItem')"), `${name}.js muss den geteilten Dialog-Titel nutzen`);
   }
-  const details = shopping.slice(shopping.indexOf('function openItemDetails'), shopping.indexOf('function updateItemsList'));
+  const detailsStart = shopping.indexOf('function openItemDetails');
+  const details = shopping.slice(detailsStart, shopping.indexOf('\n}\n', detailsStart) + 2);
   assert.doesNotMatch(details, /title: item\.name/,
     'der Datenwert ist kein Dialogtitel - er sagt nicht, was der Dialog tut');
 
@@ -6800,7 +6805,7 @@ test('phase 3 high-frequency controls use tokenized touch targets', () => {
   // („tokenisierte Trefferfläche, nicht kleiner als --target-base") gilt
   // dadurch strenger, aber an einer anderen Stelle. Deshalb hier auf die
   // Komponente geprüft statt auf die entfallenen Modul-Klassen.
-  const shoppingPage = read('../public/pages/shopping.js');
+  const shoppingPage = pageSource('shopping');
   // Seit R18 (2026-10-07, "zwei sichtbar, Rest im Mehr-Knopf") stehen
   // Bearbeiten und Loeschen als Eintraege im Mehr-Knopf der Zeile. Der Knopf
   // ist selbst eine `.row-action` (rowMenuHtml), die Trefferflaeche also
@@ -7348,7 +7353,7 @@ test('phase 3 Tasks bulk actions appear only in select mode, in the shell pill (
 });
 
 test('phase 3 mobile Shopping quick-add separates name, quantity, category, and add controls', () => {
-  const shoppingPage = read('../public/pages/shopping.js');
+  const shoppingPage = pageSource('shopping');
   const shoppingCss = read('../public/styles/shopping.css');
 
   assert.match(shoppingPage, /<div class="quick-add__input-wrap">[\s\S]*id="item-name-input"[\s\S]*id="autocomplete-dropdown" hidden[\s\S]*<\/div>\s*<input class="quick-add__qty"/);
@@ -11597,7 +11602,7 @@ test('shopping hides its FAB exactly where the quick-add row opens', () => {
 
   // Der Knoten bleibt: zwei Aufrufer druecken die Primaeraktion ueber
   // `.page-fab`.click(), und ein JS-Klick feuert auch auf display:none.
-  const page = read('../public/pages/shopping.js');
+  const page = pageSource('shopping');
   assert.match(page, /class="page-fab" id="fab-new-item"/,
     'der FAB wird versteckt, nicht entfernt - sonst stirbt der click()-Aufruf still');
 });
@@ -12980,7 +12985,7 @@ test('der Aufgaben-Filter loest sich von einer Kategorie, die geloescht wurde', 
 // Zwei Fallen des Einkaufs-Handlers, beide erst dadurch erreichbar, dass er
 // jetzt NACH dem Schliessen des Modals laeuft.
 test('der Einkaufs-Handler schreibt nicht in einen abgehaengten Container', () => {
-  const fn = read('../public/pages/shopping.js').match(/async function openCategoryManager[\s\S]*?\n\}/)?.[0] ?? '';
+  const fn = pageSource('shopping').match(/async function openCategoryManager[\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(fn, 'openCategoryManager nicht gefunden');
   // Der Deep-Link `?manage=categories` navigiert in onClose sofort weg, und der
   // Router baut die Seite neu auf - beim Loeschen laeuft dieser Handler danach.
@@ -12997,7 +13002,7 @@ test('der Einkaufs-Handler schreibt nicht in einen abgehaengten Container', () =
 // alle Aufrufer laden die GERADE aktive Liste, also deckt eine Stelle sie alle
 // ab (auch `switchList` und den Laden-Manager, die aelter sind als #1066).
 test('shopping: eine ueberholte Artikel-Antwort fasst den Stand nicht mehr an', () => {
-  const src = read('../public/pages/shopping.js');
+  const src = pageSource('shopping');
   const fn  = src.match(/async function loadItems\(listId[^)]*\)[\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(fn, 'loadItems nicht gefunden');
   // Vor JEDER Zuweisung an den geteilten Stand, nicht irgendwo in der Funktion.
@@ -13465,7 +13470,7 @@ test('Die Handsortierung der Einkaufsliste sichert über einen gemeinsamen Pfad'
   // die Tastatur über eine eigene Schreibweise, driftete sie beim nächsten Fix
   // still am Drag-Pfad vorbei - der Fehlerfall (Rollback-Render) ist der Teil,
   // der dabei zuerst verloren geht.
-  const source = read('../public/pages/shopping.js');
+  const source = pageSource('shopping');
   const persistCalls = source.match(/persistItemOrder\s*\(/g) ?? [];
 
   assert.ok(persistCalls.length >= 3,
@@ -13487,7 +13492,7 @@ test('Der Sortiergriff nimmt sich die Geste aus der Wischbedienung', () => {
   // ZWEI Ebenen, und beide werden hier geprueft: das Modul benennt den Griff,
   // der geteilte Helfer nimmt ihn im touchstart aus. Vorher stand beides in
   // shopping.js - der Guard prueft die Zusage, nicht ihren Ort.
-  assert.match(read('../public/pages/shopping.js'), /ignore:\s*'\.list-row__drag'/,
+  assert.match(pageSource('shopping'), /ignore:\s*'\.list-row__drag'/,
     'Die Einkaufsliste muss ihren Sortiergriff als Ausnahme benennen.');
   assert.match(read('../public/utils/swipe-row.js'), /touchstart[\s\S]{0,600}ignore[\s\S]{0,120}closest/,
     'Der geteilte Wisch-Helfer muss die Ausnahme im touchstart auswerten.');
@@ -13614,7 +13619,7 @@ test('Die Einkaufsliste sagt Umsortierungen über eine Live-Region an', () => {
   // Wie im Kategorie-Manager: das aria-label des Griffs allein ist keine
   // verlässliche Rückmeldung - ob ein Screenreader die Label-Änderung am
   // fokussierten Element vorliest, unterscheidet sich von Programm zu Programm.
-  const source = read('../public/pages/shopping.js');
+  const source = pageSource('shopping');
   assert.match(source, /role="status" aria-live="polite" id="items-reorder-announce"/,
     'Die Live-Region muss im Listen-Markup stehen.');
   assert.match(source, /announceItemMove\(container, movedRow\)/,
@@ -13629,7 +13634,7 @@ test('Die Handsortierung schickt je Kategorie nur eine Anfrage gleichzeitig', ()
   // Bedienreihenfolge: traf der erste zuletzt ein, schrieb er den Zwischenstand
   // fest, während das DOM den zweiten Zug zeigte. Der Nutzer sah seine
   // Reihenfolge und bekam beim nächsten Laden eine andere.
-  const source = read('../public/pages/shopping.js');
+  const source = pageSource('shopping');
 
   assert.match(source, /orderRuns\s*=\s*new Map\(\)/,
     'Es braucht eine Buchführung über laufende Sicherungen je Kategorie.');
@@ -13652,7 +13657,7 @@ test('Die Handsortierung bindet ihre Anfrage an die Liste, in der gezogen wurde'
   // Gruppen-Element noch die abgehängten Zeilen der alten Liste. Deren IDs
   // gegen die inzwischen aktive Liste zu schicken, quittiert die Route zu Recht
   // mit 400 - und die Antwort dürfte den State der neuen Liste nie überschreiben.
-  const source = read('../public/pages/shopping.js');
+  const source = pageSource('shopping');
 
   assert.match(source, /const listId = state\.activeListId;/,
     'Die Listen-ID muss beim Einreihen feststehen, nicht beim Senden gelesen werden.');
@@ -23859,7 +23864,7 @@ test('R22-F F2.1: Aufgaben und Einkauf bauen ihre Zeilen ueber row-fill, Platzha
     'Aufgaben: nachgekommene Zeilen brauchen Zeichen und Wischgeste');
   assert.match(tasks, /if \(initial\) flushRowFill\(container\.querySelector\('#task-list'\)\);/, 'Aufgaben: ein Deep-Link findet seine Zeile nicht');
 
-  const shop = read('../public/pages/shopping.js');
+  const shop = pageSource('shopping');
   const mount = shop.slice(shop.indexOf('function mountItems('), shop.indexOf('function renderItems('));
   assert.match(mount, /const fill = beginRowFill\(listEl, \{ group: '\.list-group' \}\);/, 'Einkauf: der Aufbau der Liste beginnt keine Fuellung');
   assert.match(mount, /renderItems\(fill\.rows\)/);
@@ -23924,7 +23929,7 @@ test('R22-F F2.2: Einkaufsspalten schieben erst nach dem ersten Bild auf, mit ge
   assert.doesNotMatch(remember.body, /content-visibility/, 'aufgeschoben vor dem ersten Bild: es gaebe keine gemerkte Hoehe');
   const lazy = rules.find((r) => wide(r) && /content-visibility:\s*auto/.test(r.body));
   assert.equal(lazy?.selector.trim(), '.shopping-page .items-lanes.is-sized > .list-group + .list-group');
-  const shop = read('../public/pages/shopping.js');
+  const shop = pageSource('shopping');
   const mount = shop.slice(shop.indexOf('function mountItems('), shop.indexOf('function renderItems('));
   assert.match(mount, /afterNextPaint\(\)\.then\(\(\) => \{\s*if \(!lanes\?\.isConnected\) return;\s*lanes\.classList\.add\('is-sized'\);/,
     'die Huelle bekommt is-sized nicht nach dem ersten Bild');

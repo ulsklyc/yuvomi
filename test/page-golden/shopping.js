@@ -128,7 +128,7 @@ const editItem = (id) => [`[popovertarget="shopping-item-menu-${id}"]`, `#shoppi
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/shopping.js',
+  module: '/pages/shopping/index.js',
   style: '/styles/shopping.css',
   states: {
     // The seed as it is: 51 list tabs, the first list with its one item, the tools menu
