@@ -166,7 +166,13 @@ export function filterSheetGroups() {
       const u = /** @type {{id: number, display_name: string}|undefined} */ (
         state.users.find((/** @type {{id: number, display_name: string}} */ user) => user.id === f.creator)
       );
+      // Ein deaktiviertes Mitglied steht nicht mehr in state.users (#2451-Folge:
+      // Codex-Review zu #3223), bleibt aber Ersteller seiner Aufgaben - derselbe
+      // Name, den creatorMap unten aus der geladenen Liste zieht.
+      const fallbackTask = !u && (state.tasks as Array<{ created_by?: number, created_by_name?: string }>)
+        .find((task) => task.created_by === f.creator && task.created_by_name);
       if (u) parts.push(u.display_name);
+      else if (fallbackTask) parts.push(fallbackTask.created_by_name!);
     }
     return parts.length ? { set: f, label: parts.join(' · ') } : null;
   }).filter(Boolean) as Array<{ set: TaskFilters; label: string }>;
