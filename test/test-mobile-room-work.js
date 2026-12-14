@@ -307,11 +307,11 @@ test('M5: Termintitel der Woche brechen nach Blockhoehe um statt nowrap', () => 
 // M13 Notizen mobil
 // --------------------------------------------------------------------------
 
-const { __test: notes } = await import('../public/pages/notes.js');
+const { __test: notes } = await import('../public/pages/notes/index.ts');
 const notesCss = css('notes.css');
 
 test('M13: die Karte oeffnet selbst - der Oeffnen-Knopf ist kein Kreis in der Fusszeile mehr', () => {
-  const html = notes.renderNoteCard({ id: 5, title: 'Einkauf', content: 'Milch', color: '#ffcc00', pinned: 0 });
+  const html = markupOf(notes.renderNoteCard({ id: 5, title: 'Einkauf', content: 'Milch', color: '#ffcc00', pinned: 0 }));
   const open = /<button type="button" class="note-card__open" data-action="open" data-id="5"\s+aria-label="([^"]+)"><\/button>/.exec(html);
   assert.ok(open, 'ein leerer Knopf ohne Icon - er traegt nur Namen und Flaeche');
   assert.ok(open[1].length > 0, 'sein Name nennt die Notiz fuer Tastatur und Vorlesehilfe');
@@ -357,7 +357,7 @@ test('R22-F F2.3: mobil drei Textzeilen je Karte - mit Titel zwei Zeilen Vorscha
   assert.equal(declarations(notesCss, '.note-card__content', { media: MOBILE })['-webkit-line-clamp'], '3', 'ohne Titel bleibt es bei drei');
   assert.equal(declarations(notesCss, '.note-card__title + .note-card__content')['-webkit-line-clamp'], undefined, 'nur mobil');
   // Die Regel greift nur, wenn der Inhalt dem Titel unmittelbar folgt.
-  const html = notes.renderNoteCard({ id: 6, title: 'Einkauf', content: 'Milch', color: '#ffcc00', pinned: 0 });
+  const html = markupOf(notes.renderNoteCard({ id: 6, title: 'Einkauf', content: 'Milch', color: '#ffcc00', pinned: 0 }));
   assert.match(html, /<\/h2>\s*<div class="note-card__content">/, 'zwischen Titel und Vorschau steht nichts');
 });
 

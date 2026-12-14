@@ -1,0 +1,94 @@
+/**
+ * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
+ */
+
+import { t } from '/i18n.js';
+import { esc } from '/utils/html.js';
+import { state } from '../state.ts';
+import { checkedOf } from '../sync.ts';
+import { priceReadText, itemPriceCents } from '../prices.ts';
+
+/**
+ * Ein geschaetzter Betrag (#1003): sichtbar "~ 3,00 €", gesprochen
+ * "ungefaehr 3,00 €". Ein `aria-label` an einem rollenlosen `<span>` ist nach
+ * ARIA 1.2 verboten und wird von Screenreadern uebergangen - sie laesen
+ * "Tilde 3,00 €". Darum stehen Anzeige und Wortlaut getrennt.
+ * @param {string} formatted
+ */
+export function estimatedPriceHtml(formatted: string) {
+  return `<span aria-hidden="true">${esc(t('shopping.estimatedPrice', { price: formatted }))}</span>`
+    + `<span class="sr-only">${esc(t('shopping.estimatedPriceAria', { price: formatted }))}</span>`;
+}
+
+/**
+ * Die Huelle der Summenzeile (#1003): drei benannte Werte, ausgeblendet, bis
+ * `renderShoppingSummary()` sie fuellt. Jeder Wert hat eine sichtbare und eine
+ * gesprochene Fassung (siehe `estimatedPriceHtml`).
+ */
+export function renderShoppingSummaryShell() {
+  /** @param {string} key @param {string} part */
+  const item = (key: string, part: string) => `
+      <span class="shopping-price-summary__item">
+        <span class="shopping-price-summary__label">${esc(t(key))}</span>
+        <span class="shopping-price-summary__value" data-summary="${part}"><span class="shopping-price-summary__shown" aria-hidden="true"></span><span class="sr-only"></span></span>
+      </span>`;
+  const dot = `
+      <span class="shopping-price-summary__dot" aria-hidden="true">${esc(t('shopping.metaSeparator'))}</span>`;
+  return `
+    <div class="shopping-price-summary" id="shopping-price-summary" hidden>${item('shopping.summaryRemaining', 'pending')}${dot}${item('shopping.summaryPurchased', 'purchased')}${dot}${item('shopping.summaryTotal', 'total')}
+    </div>`;
+}
+
+/**
+ * Schreibt einen Summenwert: mit "~", sobald eine Schaetzung darin steckt.
+ * @param {Element|null} el
+ * @param {number} cents
+ * @param {boolean} estimated
+ */
+function setSummaryValue(el: Element|null, cents: number, estimated: boolean) {
+  if (!el) return;
+  const formatted = priceReadText(cents);
+  const shown = el.querySelector<HTMLElement>('.shopping-price-summary__shown');
+  const spoken = el.querySelector<HTMLElement>('.sr-only');
+  if (shown) shown.textContent = estimated ? t('shopping.estimatedPrice', { price: formatted }) : formatted;
+  if (spoken) spoken.textContent = estimated ? t('shopping.estimatedPriceAria', { price: formatted }) : formatted;
+}
+
+/**
+ * Summenzeile fuer die Einkaufsliste (#1003): Ausstehend, Gekauft und Gesamt.
+ * Bleibt ausgeblendet (hidden), solange kein Artikel einen Preis oder
+ * Schaetzpreis hat, um die Oberflaeche sauber zu halten. Abgehakte Artikel
+ * zaehlen mit ihrem Schaetzpreis in "Im Einkaufswagen": der Wagen ist, was an
+ * der Kasse ansteht, und die Summe sprang sonst beim Abhaken nach unten.
+ * @param {Element} container
+ */
+export function renderShoppingSummary(container: Element) {
+  const root = /** @type {HTMLElement|null} */ (container.querySelector<HTMLElement>('#shopping-price-summary'));
+  if (!root) return;
+  let pending = 0;
+  let purchased = 0;
+  let pendingEstimated = false;
+  let purchasedEstimated = false;
+  /** @type {ShoppingPriceItem[]} */
+  const items = state.items;
+  for (const item of items) {
+    const price = itemPriceCents(item);
+    if (price == null) continue;
+    const estimated = item.price_cents == null && item.estimated_price_cents != null;
+    if (checkedOf(item)) {
+      purchased += price;
+      purchasedEstimated ||= estimated;
+    } else {
+      pending += price;
+      pendingEstimated ||= estimated;
+    }
+  }
+  if (pending === 0 && purchased === 0) {
+    root.hidden = true;
+    return;
+  }
+  root.hidden = false;
+  setSummaryValue(root.querySelector<HTMLElement>('[data-summary="pending"]'), pending, pendingEstimated);
+  setSummaryValue(root.querySelector<HTMLElement>('[data-summary="purchased"]'), purchased, purchasedEstimated);
+  setSummaryValue(root.querySelector<HTMLElement>('[data-summary="total"]'), pending + purchased, pendingEstimated || purchasedEstimated);
+}

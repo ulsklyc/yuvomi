@@ -145,6 +145,7 @@ import { dictBlock, dictValue, decodeEntities, stripTags, unescapeJs } from './d
 import { eachRule } from './css-rules.js';
 import { probeAuth } from './helpers/auth-probe.js';
 import { PLACEHOLDER_PREFIX } from '../tools/installer/field-checks.js';
+import { pageSource } from './page-files.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = resolve(ROOT, 'docs');
@@ -3109,7 +3110,7 @@ function r2Sources() {
   const src = (p) => readFileSync(resolve(ROOT, p), 'utf8');
   return {
     pantryPage: src('public/pages/pantry.js'),
-    shoppingPage: src('public/pages/shopping.js'),
+    shoppingPage: pageSource('shopping'),
     pantryReminders: src('server/services/pantry-reminders.js'),
     rewards: src('server/services/rewards.js'),
     twoFactor: src('server/services/two-factor.js'),

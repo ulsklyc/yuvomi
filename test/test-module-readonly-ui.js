@@ -90,7 +90,11 @@ const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 /** @typedef {import('../public/pages/calendar/series-scope.ts').AttachmentState} AttachmentState */
 /** @typedef {import('../public/pages/documents/types.ts').FamilyDocument} FamilyDocument */
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
-const { __test: notes } = await import('../public/pages/notes.js');
+const { __test: notes } = await import('../public/pages/notes/index.ts');
+// Die Notizseite zeichnet seit Phase 4 mit lit-html: ihre Bausteine liefern Templates, die Faelle lesen das Markup.
+const notesCard = (/** @type {any} */ note, /** @type {any} */ opts = undefined) => markupOf(notes.renderNoteCard(note, opts));
+const notesPin = (/** @type {any} */ note) => markupOf(notes.pinMarkup(note));
+const notesEmpty = (/** @type {boolean} */ searching) => markupOf(notes.notesEmptyStateHtml(searching));
 const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 // #1265 P2: Gesundheit (acht Tabs).
@@ -1830,7 +1834,7 @@ function mitEchtemMarkdown(fn) {
 
 test('Notizkarte mit Schreibrecht: Nadel, Loeschen und das antippbare Kaestchen', () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'write' }, () => {
-    const html = notes.renderNoteCard(notiz());
+    const html = notesCard(notiz());
     assert.match(html, /data-action="pin"/);
     assert.match(html, /data-action="delete"/);
     assert.match(html, /data-action="open"/);
@@ -1842,13 +1846,13 @@ test('Notizkarte mit Schreibrecht: Nadel, Loeschen und das antippbare Kaestchen'
 
 test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, ohne neue Optik', async () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'read' }, () => {
-    const html = notes.renderNoteCard(notiz({ title: 'Einkauf' }));
+    const html = notesCard(notiz({ title: 'Einkauf' }));
     assert.match(html, /<h2 class="note-card__title">Einkauf<\/h2>/,
       'ohne Gruppenkoepfe steht die Notiz direkt unter dem Seitentitel (h1)');
     assert.doesNotMatch(html, /<div class="note-card__title">/, 'ein `div` findet die Ueberschriften-Navigation nicht');
-    assert.match(notes.renderNoteCard(notiz({ title: 'Einkauf' }), { headingLevel: 3 }), /<h3 class="note-card__title">/,
+    assert.match(notesCard(notiz({ title: 'Einkauf' }), { headingLevel: 3 }), /<h3 class="note-card__title">/,
       'unter "Angeheftet"/"Weitere" (h2) eine Ebene tiefer');
-    assert.doesNotMatch(notes.renderNoteCard(notiz({ title: '' })), /note-card__title/, 'ohne Titel keine leere Ueberschrift');
+    assert.doesNotMatch(notesCard(notiz({ title: '' })), /note-card__title/, 'ohne Titel keine leere Ueberschrift');
   }));
   // Die Optik haengt an der Klasse, nicht am Element: die Rolle setzt die
   // Groesse, sonst griffe die UA-Groesse eines h2.
@@ -1858,13 +1862,13 @@ test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, oh
     && /font-size\s*:/.test(r.body)), '.note-card__title bringt seine Schriftgroesse selbst mit');
   // Der Aufruf mit `map()` reichte den Index als zweites Argument durch - die
   // Ebene kommt deshalb als benanntes Objekt, und das Raster ruft sie so auf.
-  const src = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const src = pageSource('notes');
   assert.doesNotMatch(src, /\.map\(renderNoteCard\)/, 'map() darf renderNoteCard keinen Index als Optionen geben');
 });
 
 test('Notizkarte mit `notes: read`: das Kaestchen wird zum Zustandszeichen', () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'read' }, () => {
-    const html = notes.renderNoteCard(notiz());
+    const html = notesCard(notiz());
 
     // Zustand ANZEIGEN: das Kaestchen bleibt - als span mit role="img", dessen
     // Beschriftung den Zustand nennt, nicht als gesperrter Knopf.
@@ -1894,20 +1898,20 @@ test('Notizkarte mit `notes: read`: das Kaestchen wird zum Zustandszeichen', () 
 
 test('Nadel bei `notes: read`: gesetzt bleibt als Zeichen, nicht gesetzt faellt weg', () => {
   withAccess({ notes: 'read' }, () => {
-    const angepinnt = notes.pinMarkup(notiz({ pinned: 1 }));
+    const angepinnt = notesPin(notiz({ pinned: 1 }));
     assert.match(angepinnt, /<span class="note-card__pin note-card__pin--static" role="img"/);
     assert.match(angepinnt, /aria-label="notes\.pinnedState"/,
       'die Beschriftung nennt den ZUSTAND, nicht „Anpinnen aufheben"');
     assert.doesNotMatch(angepinnt, /notes\.unpinAction/);
     assert.doesNotMatch(angepinnt, /<button/);
 
-    assert.equal(notes.pinMarkup(notiz({ pinned: 0 })), '',
+    assert.equal(notesPin(notiz({ pinned: 0 })), '',
       'ein leerer Schalter ist kein Zustand, den man anzeigen koennte');
   });
   // Und mit Schreibrecht ist beides ein Knopf.
   withAccess({ notes: 'write' }, () => {
-    assert.match(notes.pinMarkup(notiz({ pinned: 1 })), /<button class="note-card__pin" data-action="pin"/);
-    assert.match(notes.pinMarkup(notiz({ pinned: 0 })), /<button class="note-card__pin" data-action="pin"/);
+    assert.match(notesPin(notiz({ pinned: 1 })), /<button class="note-card__pin" data-action="pin"/);
+    assert.match(notesPin(notiz({ pinned: 0 })), /<button class="note-card__pin" data-action="pin"/);
   });
 });
 
@@ -1929,10 +1933,10 @@ test('Leere Pinnwand mit `notes: read`: kein Anlegen-CTA, der den FAB klickt', (
   Object.assign(notes.state, { notes: [], filterQuery: '', filterCreator: '', filterCategoryIds: [] });
   try {
     withAccess({ notes: 'write' }, () => {
-      assert.match(notes.notesEmptyStateHtml(false), /id="empty-cta-notes"/);
+      assert.match(notesEmpty(false), /id="empty-cta-notes"/);
     });
     withAccess({ notes: 'read' }, () => {
-      const html = notes.notesEmptyStateHtml(false);
+      const html = notesEmpty(false);
       assert.doesNotMatch(html, /empty-cta-notes/,
         'der CTA klickt den FAB, und .click() erreicht auch ein display:none-Element');
       assert.match(html, /notes\.emptyTitle/, 'der Leerzustand selbst bleibt - er erklaert ja etwas');
@@ -2008,7 +2012,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
   // Und die Seite ruft es auch: NACH dem Laden der Notizen, sonst suchte der
   // Link in einer leeren Liste.
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/pages/notes/index.ts', import.meta.url), 'utf8');
   const render = src.slice(src.indexOf('export async function render('));
   const loaded = render.indexOf('state.notes = notesRes.data');
   // Der Aufruf steht als EIGENE Anweisung auf der Ebene von render() - ein
@@ -3242,7 +3246,7 @@ test('Leerzustaende bei `read`: kein Satz, der zu einem fehlenden Knopf schickt'
   birthdays.state.query = '';
   const seiten = [
     ['contacts', 'calendar', () => markupOf(contacts.contactsEmptyStateHtml(false)), 'contacts'],
-    ['notes', 'calendar', () => notes.notesEmptyStateHtml(false), 'notes'],
+    ['notes', 'calendar', () => notesEmpty(false), 'notes'],
     ['calendar', 'contacts', () => markupOf(birthdays.emptyStateHtml()), 'birthdays'],
   ];
   try {
@@ -5719,7 +5723,7 @@ test('Kanon R5: der Lesedialog einer Notiz fuehrt "Bearbeiten" als Primaerknopf,
 
 test('Kanon R5: Notizkarte nennt die Notiz an Oeffnen und Loeschen', () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'write' }, () => {
-    const html = notes.renderNoteCard(notiz({ title: '' }));
+    const html = notesCard(notiz({ title: '' }));
     // Ohne Titel nennt sie die erste Zeile, ohne Markdown-Zeichen.
     assert.match(html, /class="note-card__open"[^>]*aria-label="notes\.openNamed\{&quot;name&quot;:&quot;Milch&quot;\}"/);
     // Seit D6 (Critique 2026-10-16) loescht die Karte ueber ihren Mehr-Knopf:

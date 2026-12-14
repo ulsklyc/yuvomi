@@ -313,7 +313,7 @@ test('to-shopping-list: listId a whole number, quantities texts or null, ingredi
   assertPassed(await call('POST', route, { json: { listId: LIST } }), 200);
 });
 
-test('ingredient-match: name text, pantryItemId a whole number or null and not required; 400 before 404', async () => {
+test('ingredient-match: name text, pantryProductId and pantryItemId each a whole number or null and not required; 400 before 404', async () => {
   const recipe = await newRecipe('Zuordnung');
   const item = await newPantryItem('Nudeln');
   const route = `/recipes/${recipe.id}/ingredient-match`;
@@ -324,6 +324,11 @@ test('ingredient-match: name text, pantryItemId a whole number or null and not r
     [{ name: 'Nudeln', pantryItemId: String(item.id) }, { path: 'body/pantryItemId', rule: 'type' }],
     [{ name: 'Nudeln', pantryItemId: '' }, { path: 'body/pantryItemId', rule: 'type' }],
     [{ name: 'Nudeln', pantryItemId: true }, { path: 'body/pantryItemId', rule: 'type' }],
+    // #1448 part 4: the product, by the same rule.
+    [{ name: 'Nudeln', pantryProductId: String(item.product_id) }, { path: 'body/pantryProductId', rule: 'type' }],
+    [{ name: 'Nudeln', pantryProductId: '' }, { path: 'body/pantryProductId', rule: 'type' }],
+    [{ name: 'Nudeln', pantryProductId: 1.5 }, { path: 'body/pantryProductId', rule: 'type' }],
+    [{ name: 'Nudeln', pantryProductId: [item.product_id] }, { path: 'body/pantryProductId', rule: 'type' }],
   ])) {
     assertRefused(await call('PUT', route, { json }), [field]);
   }
@@ -333,6 +338,16 @@ test('ingredient-match: name text, pantryItemId a whole number or null and not r
   assertPassed(cleared, 200);
   assert.equal(cleared.body.data.pantry_item_id, null, 'left out clears, as documented');
   assertPassed(await call('PUT', route, { json: { name: ' NUDELN ', pantryItemId: null } }), 200);
+
+  // The new shape passes and names the product; both numbers at once is the handler's English 400.
+  const byProduct = await call('PUT', route, { json: { name: 'Nudeln', pantryProductId: item.product_id } });
+  assertPassed(byProduct, 200);
+  assert.equal(byProduct.body.data.pantry_product_id, item.product_id);
+  assert.equal(byProduct.body.data.pantry_product_name, 'Nudeln');
+  assertPassed(await call('PUT', route, { json: { name: 'Nudeln', pantryProductId: null, pantryItemId: null } }), 200);
+  const both = await call('PUT', route, { json: { name: 'Nudeln', pantryProductId: item.product_id, pantryItemId: item.id } });
+  assert.deepEqual(both, { status: 400, body: { error: 'Send pantryProductId or pantryItemId, not both.', code: 400 } });
+  assertRefused(await call('PUT', '/recipes/999999/ingredient-match', { json: { name: 'Nudeln', pantryProductId: 'x' } }), [{ path: 'body/pantryProductId', rule: 'type' }]);
 });
 
 // ── RECIPE PROVIDERS ────────────────────────────────────────────────────────
@@ -644,8 +659,9 @@ const FRONTEND_CALLS = [
   ['recipe-thumb.js provider image', 'GET', R, '/:id/provider-thumbnail', { params: { id: '7' }, query: { v: '2026-11-18T10:00:00Z' } }],
   ['kitchen-transfer.js to the list', 'POST', R, '/:id/to-shopping-list', { params: { id: '7' }, body: { listId: 3 } }],
   ['recipes.js scaled to the list', 'POST', R, '/:id/to-shopping-list', { params: { id: '7' }, body: { listId: 3, quantities: ['1 kg', null], ingredientIds: [11, 12] } }],
-  ['recipes.js confirm a match', 'PUT', R, '/:id/ingredient-match', { params: { id: '7' }, body: { name: 'Reis', pantryItemId: 4 } }],
-  ['recipes.js clear a match', 'PUT', R, '/:id/ingredient-match', { params: { id: '7' }, body: { name: 'Reis', pantryItemId: null } }],
+  ['recipes.js confirm a match', 'PUT', R, '/:id/ingredient-match', { params: { id: '7' }, body: { name: 'Reis', pantryProductId: 4 } }],
+  ['recipes.js clear a match', 'PUT', R, '/:id/ingredient-match', { params: { id: '7' }, body: { name: 'Reis', pantryProductId: null } }],
+  ['an API client of before #1448 part 4 (deprecated batch)', 'PUT', R, '/:id/ingredient-match', { params: { id: '7' }, body: { name: 'Reis', pantryItemId: 4 } }],
   ['modules-kitchen.js status', 'GET', RP, '/status', {}],
   ['modules-kitchen.js delete', 'DELETE', RP, '/accounts/:id', { params: { id: '2' } }],
   ['modules-kitchen.js sync', 'POST', RP, '/accounts/:id/sync', { params: { id: '2' }, body: {} }],
@@ -660,6 +676,9 @@ const FRONTEND_CALLS = [
   ['pantry.js create without place and day, minimum changed', 'POST', P, '/', { body: { ...PANTRY_FORM, location_id: null, expires_on: null, min_quantity: 2 } }],
   ['pantry.js edit, minimum cleared', 'PUT', P, '/:itemId', { params: { itemId: '9' }, body: { ...PANTRY_FORM, min_quantity: null } }],
   ['pantry.js stepper', 'PATCH', P, '/:itemId', { params: { itemId: '9' }, body: { quantity: 2.5 } }],
+  ['pantry.js take an amount', 'POST', P, '/:itemId/take', { params: { itemId: '9' }, body: { amount: 30 } }],
+  ['pantry.js take a decimal amount', 'POST', P, '/:itemId/take', { params: { itemId: '9' }, body: { amount: 0.25 } }],
+  ['pantry.js undo a take', 'POST', P, '/:itemId/take/undo', { params: { itemId: '9' }, body: { amount: 20 } }],
   ['pantry.js delete', 'DELETE', P, '/:itemId', { params: { itemId: '9' } }],
   ['pantry.js delete product', 'DELETE', P, '/products/:productId', { params: { productId: '9' } }],
   ['category-manager.js locations', 'GET', P, '/locations', {}],
@@ -773,6 +792,20 @@ test('pantry: the kind enum of the undo is exactly the kinds a take-over answers
   const schema = bodySchema('/api/v1/pantry/import-shopping/undo', 'post').properties.changes.items;
   assert.deepEqual(asSet(schema.properties.kind.enum), asSet([...kinds]), 'added on the first take-over, merged on the second');
   assert.deepEqual(asSet(schema.required), ['kind', 'pantry_item_id']);
+});
+
+test('pantry: the amount of a take and its undo is at least 0.01 and at most MAX_PANTRY_QUANTITY (#1891)', async () => {
+  const { MAX_PANTRY_QUANTITY, normalizePantryQuantity } = await import('../public/shared/pantry-units.js');
+  for (const path of ['/api/v1/pantry/{itemId}/take', '/api/v1/pantry/{itemId}/take/undo']) {
+    const schema = bodySchema(path, 'post');
+    assert.deepEqual(schema.required, ['amount'], path);
+    assert.equal(schema.properties.amount.type, 'number', path);
+    assert.equal(schema.properties.amount.maximum, MAX_PANTRY_QUANTITY, `${path}: the cap of every quantity`);
+    // The smallest amount is the smallest step a quantity keeps: below it,
+    // rounding to two decimals would take nothing.
+    assert.equal(normalizePantryQuantity(schema.properties.amount.minimum), schema.properties.amount.minimum, path);
+    assert.equal(normalizePantryQuantity(schema.properties.amount.minimum / 2.1), 0, path);
+  }
 });
 
 test('pantry: quantity and min_quantity are refused below 0 by the document', () => {
