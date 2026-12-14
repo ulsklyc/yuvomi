@@ -86,6 +86,10 @@ export function neededFromPantry(quantityText, pantryUnit) {
   if (!parsed || !Number.isFinite(parsed.amount) || parsed.amount <= 0) return { reason: 'no_amount' };
   const amount = ingredientAmountInPantryUnit(parsed.amount, parsed.unit, pantryUnit);
   if (amount === null || !Number.isFinite(amount)) return { reason: 'unit_mismatch' };
+  // Weniger als die kleinste Menge, die der Vorrat fuehrt (0,01 nach derselben
+  // Rundung wie jede Vorratsmenge): nichts, was sich abziehen liesse - eine
+  // Menge, die sich nicht rechnen laesst, keine Abbuchung von 0.
+  if (normalizePantryQuantity(amount, { fallback: 0 }) <= 0) return { reason: 'no_amount' };
   return { amount };
 }
 

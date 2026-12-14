@@ -267,6 +267,62 @@ test('a batch whose unit is not the product\'s is left alone, never converted by
   assert.equal(res.body.data.taken[0].remaining, 100, 'remaining counts the product\'s unit only');
 });
 
+test('fractional batches: the hundredths add up, no float rest makes "enough" short', async () => {
+  asMember({});
+  // Je Fall: Chargen (in Ablaufreihenfolge) und der Bedarf, der sie genau aufbraucht.
+  const cases = [
+    { name: 'Hefe A', batches: [0.33, 0.34], need: '0,67 kg' },
+    { name: 'Hefe B', batches: [0.1, 0.2], need: '0,3 kg' },
+    { name: 'Hefe C', batches: [0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07, 0.07], need: '0,7 kg' },
+    { name: 'Hefe D', batches: [1.15, 2.3, 0.01], need: '3,46 kg' },
+  ];
+  for (const c of cases) {
+    const ids = c.batches.map((q, i) => seedPantry(c.name, q, 'kg', `2027-0${i % 9 + 1}-01`));
+    const recipeId = seedRecipe([{ name: c.name, quantity: c.need, pantry: ids[0] }]);
+    const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const [entry] = res.body.data.taken;
+    assert.equal(entry.short, false, `${c.name}: exactly enough is not short`);
+    assert.equal(entry.remaining, 0, `${c.name}: nothing left`);
+    for (const id of ids) assert.equal(qty(id), 0, `${c.name}: batch ${id} used up`);
+    const sumHundredths = res.body.data.changes.reduce((/** @type {number} */ n, /** @type {any} */ ch) => n + Math.round(ch.quantity_taken * 100), 0);
+    assert.equal(sumHundredths, Math.round(entry.quantity_taken * 100), `${c.name}: changes add up to what was taken`);
+    assert.equal(Math.round(entry.quantity_taken * 100), Math.round(c.batches.reduce((a, b) => a + b, 0) * 100));
+  }
+});
+
+test('an amount that rounds to 0 is skipped as no_amount, not taken as nothing', async () => {
+  asMember({});
+  const salt = seedPantry('Meersalz', 500, 'g');
+  const recipeId = seedRecipe([{ name: 'Meersalz', quantity: '0,004 g', pantry: salt }]);
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual(res.body.data.taken, []);
+  assert.deepEqual(res.body.data.skipped, [{ name: 'Meersalz', reason: 'no_amount' }]);
+  assert.equal(qty(salt), 500);
+});
+
+test('reminders across batches: an emptied batch loses its best-before reminder, the undo brings it back', async () => {
+  asMember({});
+  const first = seedPantry('Joghurt', 2, 'pcs', '2027-05-01');
+  const second = seedPantry('Joghurt', 4, 'pcs', '2027-06-01');
+  const reminder = (/** @type {number} */ id) => db.prepare(
+    "SELECT COUNT(*) AS n FROM reminders WHERE entity_type = 'pantry_item' AND entity_id = ?",
+  ).get(id).n;
+  const recipeId = seedRecipe([{ name: 'Joghurt', quantity: '3', pantry: first }]);
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(qty(first), 0);
+  assert.equal(qty(second), 3);
+  assert.equal(reminder(first), 0, 'used up: no reminder');
+  assert.equal(reminder(second), 1, 'still there: the reminder stays');
+
+  const undo = await call('POST', '/pantry/take/undo', { changes: res.body.data.changes });
+  assert.equal(undo.status, 200, JSON.stringify(undo.body));
+  assert.equal(reminder(first), 1, 'back in stock: the reminder is due again');
+  assert.equal(reminder(second), 1);
+});
+
 test('#3288: a retry with the same Idempotency-Key answers the first take and takes nothing again', async () => {
   asMember({});
   const pasta = seedPantry('Spaghetti', 500, 'g');

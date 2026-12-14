@@ -145,3 +145,44 @@ test('#3288: a kept key is not reused for an edited recipe, nor after the retry 
     clearPermissions();
   }
 });
+
+test('#3288: 409 recipes_ingredients_changed - the changed recipe is shown, and the next tap is a new take', async () => {
+  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
+  /** @type {Array<string | undefined>} */
+  const keys = [];
+  const recipe = structuredClone(RECIPE);
+  recipe.id = 9;
+  // Dieselben Zutaten: der neue Schluessel kommt aus der klaren Antwort, nicht
+  // aus einem anderen Rumpf.
+  const fresh = structuredClone(recipe);
+  /** @type {Array<() => any>} */
+  const answers = [fail(409, { reason: 'recipes_ingredients_changed', recipe: fresh }), ok];
+  const before = G.__apiStub;
+  G.__apiStub = {
+    post: async (/** @type {string} */ _path, /** @type {any} */ _body, /** @type {any} */ opts) => {
+      keys.push(opts?.headers?.['Idempotency-Key']);
+      return answers.shift()?.();
+    },
+    get: async () => ({ data: [] }),
+  };
+  const container = document.createElement('div');
+  // Die Seite steht noch (stillShown): nur dann zeigt sie das neue Rezept.
+  Object.defineProperty(container, 'isConnected', { value: true, configurable: true });
+  recipes.setContainerForTest(container);
+  /** The page state, loose like the `__test` surface it comes from. */
+  const pageState = /** @type {any} */ (recipes.state);
+  const savedRecipes = pageState.recipes;
+  pageState.recipes = [recipe];
+  try {
+    await recipes.takeRecipeFromPantry(recipe, null);
+    assert.equal(pageState.recipes[0], fresh, 'the list holds the recipe as the server has it now');
+    // A 409 is a known answer: nothing was taken, the next tap is its own take.
+    await recipes.takeRecipeFromPantry(fresh, null);
+    assert.equal(keys.length, 2);
+    assert.notEqual(keys[1], keys[0]);
+  } finally {
+    pageState.recipes = savedRecipes;
+    G.__apiStub = before;
+    clearPermissions();
+  }
+});
