@@ -74,7 +74,7 @@ test('isKitchenRoute: lehnt Nicht-Kitchen-Routen ab', () => {
 // kitchen-tabs.js herausgeloest.
 // --------------------------------------------------------
 import { readFileSync } from 'node:fs';
-import { mealsSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 
 const readSrc = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const seg = await import('../public/utils/segment-indicator.js');
@@ -589,8 +589,8 @@ test('Trailing-Zone: Desktop-Hide >= 640px via CSS, RTL-sicheres Sticky', async 
 test('Trailing-Zone: Rezepte und Vorrat fuellen die Zone, Mahlzeiten und Einkauf leeren sie', () => {
   const recipes  = readSrc('../public/pages/recipes.js');
   const pantry   = readSrc('../public/pages/pantry.js');
-  const meals    = mealsSource();
-  const shopping = readSrc('../public/pages/shopping.js');
+  const meals    = pageSource('meals');
+  const shopping = pageSource('shopping');
 
   assert.match(recipes,  /mountKitchenSearchTrailing\b/, 'Rezepte: mountKitchenSearchTrailing setzt den Suchschalter in die Zone');
   assert.match(pantry,   /mountKitchenSearchTrailing\b/, 'Vorrat: mountKitchenSearchTrailing setzt den Suchschalter in die Zone');

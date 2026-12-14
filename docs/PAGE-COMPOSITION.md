@@ -291,7 +291,7 @@ in the kitchen consolidation and in the budget guards.
 
 ### Worked example
 
-[`public/pages/birthdays.js`](../public/pages/birthdays.js) is the cleanest page
+[`public/pages/birthdays/shell.ts`](../public/pages/birthdays/shell.ts) is the cleanest page shell
 to read if you want to see the composition in one piece. It carries no special
 marker: it is audited by exactly the same rules as every other page, and nothing
 in the production markup says otherwise.

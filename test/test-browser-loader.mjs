@@ -342,11 +342,15 @@ const STUBS = {
     };
     // Der Router reicht hier sein Seitensignal herein; ohne Router nichts zu tun.
     export const bindModalsToPage = () => {};
-    // Ob der festgehaltene Dialog noch offen ist (#1997). Ohne Sonde: ja - wer
-    // die spaete Antwort messen will, setzt globalThis.__isOwnModalOpen.
-    export const isOwnModalOpen = (context) => (
-      typeof globalThis.__isOwnModalOpen === 'function' ? globalThis.__isOwnModalOpen(context) : true
-    );
+    // Ob der festgehaltene Dialog noch offen ist (#1997). Wer die spaete
+    // Antwort messen will, setzt globalThis.__isOwnModalOpen. Sonst wie das
+    // Original: hat __modalContextId inzwischen gewechselt (ein anderer Dialog
+    // hat den Slot), ist der eigene nicht mehr offen; ohne Sonde: ja.
+    export const isOwnModalOpen = (context) => {
+      if (typeof globalThis.__isOwnModalOpen === 'function') return globalThis.__isOwnModalOpen(context);
+      const current = globalThis.__modalContextId?.();
+      return current === undefined || typeof context !== 'string' || current === context;
+    };
     export const focusFirstField = () => null;
     export const updateHeaderAction = () => null;
     export const validateAll = () => true;
@@ -439,7 +443,9 @@ const STUBS = {
     };
     // Im Test gibt es keine Animation, die ausspielen koennte - der Aufrufer
     // awaitet das Ergebnis, also loest der Stub sofort auf.
-    export const acknowledgeCheck = () => Promise.resolve();
+    // Suiten, die die Quittung eines Tipps messen, setzen
+    // globalThis.__acknowledgeCheckStub = (el, opts) => {}.
+    export const acknowledgeCheck = (el, opts) => { globalThis.__acknowledgeCheckStub?.(el, opts); return Promise.resolve(); };
     // Austritt und Aufziehen (Abhaken, Gruppen) - ohne Layout gibt es nichts
     // zu bewegen, der Aufrufer wartet nur auf das Ende.
     export const collapseOut = () => Promise.resolve();
@@ -537,10 +543,17 @@ const STUBS = {
     export const isDragActive = () => false;
     // Der Merker der Dialog-Instanzen (#2152): reicht an makeSortable unten
     // durch, damit __sortableCalls auch diese Aufrufe sieht. Sein eigenes
-    // Verhalten misst test:manager-endzone am echten Modul.
+    // Verhalten misst test:manager-endzone am echten Modul. Wer sehen will, WANN
+    // eine Seite ihren Merker fuellt und freigibt, setzt globalThis.__sortableSetLog
+    // auf ein Array und bekommt 'add' und 'clear' in ihrer Folge.
     export const sortableSet = () => ({
-      add: (listEl, opts) => makeSortable(listEl, opts),
-      clear() {},
+      add: (listEl, opts) => {
+        if (Array.isArray(globalThis.__sortableSetLog)) globalThis.__sortableSetLog.push('add');
+        return makeSortable(listEl, opts);
+      },
+      clear() {
+        if (Array.isArray(globalThis.__sortableSetLog)) globalThis.__sortableSetLog.push('clear');
+      },
       size: () => 0,
     });
     // Wie das Original: gespeicherte Folge nach einem gescheiterten Zug.
@@ -584,8 +597,10 @@ const STUBS = {
     export const DEFAULT_CATEGORY_NAME = 'Sonstiges';
     export const categoryLabel = (category) => category?.name ?? String(category ?? '');
   `,
+  // renderKitchenTabsBar: der Essensplan-Harness (test/meals-harness.js) haengt
+  // ueber __renderKitchenTabsBar die ECHTE Funktion ein; sonst bleibt sie still.
   '/utils/kitchen-tabs.js': `
-    export const renderKitchenTabsBar = () => {};
+    export const renderKitchenTabsBar = (...args) => globalThis.__renderKitchenTabsBar?.(...args);
     export const refreshKitchenBadges = () => {};
     export const setKitchenTabsTrailing = () => {};
     export const mountKitchenSearchTrailing = () => {};

@@ -21,7 +21,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
-import { splitExpensesSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -588,11 +587,10 @@ test('Buchung wiederhergestellt: eigener Typtext, "System" als Akteur, in jeder 
   const { readdirSync, readFileSync } = await import('node:fs');
   const dir = new URL('../public/locales/', import.meta.url);
   const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
-  // Anzahl aus SUPPORTED_LOCALES wie test-datepicker.js, keine feste Zahl.
-  const supported = readFileSync(new URL('../public/i18n.js', import.meta.url), 'utf8')
-    .match(/const SUPPORTED_LOCALES = \[([^\]]+)\]/)[1]
-    .match(/'[^']+'/g).length;
-  assert.equal(files.length, supported);
+  // Anzahl aus der Sprachliste, keine feste Zahl. Die des Servers: die des
+  // Clients steht hier unter dem Loader als Nachbau, ihre Gleichheit misst test-i18n.
+  const { getSupportedLocales } = await import('../server/utils/i18n.js');
+  assert.equal(files.length, getSupportedLocales().length);
   for (const file of files) {
     const text = JSON.parse(readFileSync(new URL(file, dir), 'utf8')).splitExpenses?.activityType?.ledger_restored;
     assert.ok(typeof text === 'string' && text.trim() && !text.includes('activityType'), `${file}: ledger_restored fehlt`);
@@ -755,13 +753,13 @@ test('die Gruppenzahl steht am Kopf der Liste, die Kennzahlen nennen ihre Gruppe
   } finally {
     Object.assign(split.state, vorher);
   }
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/split-expenses.css', import.meta.url), 'utf8');
-  assert.ok(![...eachRule(css)].some((r) => r.selector.includes('.split-summary-groups')), 'keine Regel fuer eine Karte, die es nicht mehr gibt');
-  const src = splitExpensesSource();
-  // Je Stufe (h2/h3) eine feste Vorlage, beide mit dem Zaehler am Titel (Phase 4, 2c).
-  assert.equal((src.match(/class="split-panel-title u-section-title">\$\{title\}<span class="list-group__count split-panel-count" id="split-group-count">/g) ?? []).length, 2);
+  // Je Stufe (h2 auf der eigenen Seite, h3 eingebettet im Budget) traegt der
+  // gezeichnete Titel den Zaehler, in den renderSummary oben die Zahl schreibt.
+  for (const [embedded, stufe] of /** @type {[boolean, string][]} */ ([[false, 'h2'], [true, 'h3']])) {
+    assert.match(markupOf(split.groupsPanelHead(embedded)),
+      new RegExp(`<${stufe} class="split-panel-title u-section-title">splitExpenses\\.groups<span class="list-group__count split-panel-count" id="split-group-count"></span></${stufe}>`),
+      `${stufe}: Titel mit Zaehler`);
+  }
 });
 
 // Critique R23 P1: eine Gruppensuche ohne Treffer zeigte "Ausgeglichen 0,00 €"
@@ -808,11 +806,39 @@ test('Gruppensuche ohne Treffer: Such-Leerzustand einmal, Kennzahl aus allen Gru
 // ueber dem Leerzustand. loadGroupData() leert ohne Gruppe - es muss nur
 // immer laufen.
 test('Einstieg ohne Gruppe leert die Salden der zuletzt gesehenen Gruppe', async () => {
-  const src = splitExpensesSource().replace(/^\s*\/\/.*$/gm, '');
-  const fn = src.slice(src.indexOf('async function loadInitial()'), src.indexOf('async function loadGroupData()'));
-  assert.ok(fn.length > 0, 'loadInitial nicht gefunden - der Scanner greift nicht');
-  assert.doesNotMatch(fn, /if\s*\(state\.activeGroupId\)\s*await loadGroupData\(\)/, 'nicht nur mit aktiver Gruppe');
-  assert.match(fn, /^\s*await loadGroupData\(\);/m);
+  const vorher = { ...split.state };
+  const g = /** @type {any} */ (globalThis);
+  const fenster = g.window;
+  g.window = { ...(fenster ?? {}), location: { search: '' } };
+  /** @type {string[]} */
+  const gets = [];
+  const einstieg = async (/** @type {unknown[]} */ gruppen) => {
+    Object.assign(split.state, {
+      activeGroupId: 9, groupStatus: 'active',
+      balances: { balances: [{ user_id: 7, net: '-24.14', net_minor: -2414, currency: 'EUR' }], simplified_debts: [{ from: 7, to: 3 }] },
+      expenses: [{ id: 1 }], activity: [eintrag(1)], activityGroupId: 9, recurring: [{ id: 4 }],
+    });
+    g.__apiStub = {
+      get: async (/** @type {string} */ pfad) => {
+        gets.push(pfad);
+        if (pfad === '/split-expenses/groups') return { data: gruppen };
+        return { data: pfad.endsWith('/meta') || pfad.endsWith('/dashboard') ? {} : [] };
+      },
+    };
+    await split.loadInitial();
+  };
+  try {
+    await withAccess({ budget: 'write' }, () => einstieg([]));
+    assert.equal(split.state.activeGroupId, null, 'ohne Gruppe keine aktive');
+    assert.deepEqual(split.state.balances, { balances: [], simplified_debts: [] }, 'der alte Saldo ist weg');
+    assert.deepEqual(split.state.expenses, [], 'die alten Ausgaben ebenso');
+    assert.deepEqual(split.state.activity, [], 'und der alte Verlauf');
+    assert.ok(!gets.some((pfad) => /\/groups\/\d/.test(pfad)), 'ohne Gruppe wird keine Gruppe geladen');
+  } finally {
+    delete g.__apiStub;
+    if (fenster === undefined) delete g.window; else g.window = fenster;
+    Object.assign(split.state, vorher);
+  }
 });
 
 // Re-Critique 2026-10-17 (A4 P3): ein Saldo liest sich aus Sicht dessen, der

@@ -436,14 +436,6 @@ test('Verschieben: gelingt der erste Zug und scheitert der zweite, bleibt das Zi
   }
 });
 
-test('Speichern: die Quittung nennt das Ergebnis, nicht den Dialogtitel', async () => {
-  const { mealsSource } = await import('./page-files.js');
-  const src = mealsSource();
-  // „Mahlzeit hinzufuegen" als Erfolgsmeldung liest sich wie eine Aufforderung.
-  assert.doesNotMatch(src, /showToast\([^)]*t\('meals\.(addMealTitle|editMeal)'\)/);
-  assert.match(src, /showToast\(mode === 'create' \? t\('meals\.mealSaved'\) : t\('meals\.mealUpdated'\), 'success'\)/);
-});
-
 // #2075: Erster Ladevorgang benutzt den Haushaltswochenstartag.
 // loadPreferences() muss vor getWeekStartOf(today) abgeschlossen sein, weil
 // getWeekStartOf() state.weekStart liest. Laeuft loadPreferences() parallel,

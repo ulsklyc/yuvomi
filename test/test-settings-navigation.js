@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { eachRule } from './css-rules.js';
@@ -2938,20 +2939,20 @@ test('Aufgaben-Standardwerte: Aenderung der Sperre speichert per PUT /preference
 test('Aufgaben-Standardwerte: neue Aufgabe belegt Sichtbarkeit und Sperre aus den Einstellungen vor (#2125)', async () => {
   globalThis.HTMLElement    ??= class {};
   globalThis.customElements ??= { define() {}, get() {} };
-  const { __test: tasks } = await import('../public/pages/tasks.js');
+  const { __test: tasks } = await import('../public/pages/tasks/index.ts');
   const prevVisibility = tasks.state.defaultVisibility;
   const prevLocked    = tasks.state.defaultLocked;
   try {
     // Neue Aufgabe: gespeicherte Einstellungen vorbelegen.
     tasks.state.defaultVisibility = 'private';
     tasks.state.defaultLocked     = true;
-    const htmlNew = tasks.renderModalContent({ task: null, users: [], reminder: null });
+    const htmlNew = markupOf(tasks.renderModalContent({ task: null, users: [], reminder: null }));
     assert.match(htmlNew, /value="private"\s+selected/, 'neue Aufgabe: gespeicherte Sichtbarkeit "private" ist nicht vorbelegt');
     assert.match(htmlNew, /id="task-locked"[^>]*checked/, 'neue Aufgabe: gespeicherter Sperr-Wert ist nicht angehakt');
 
     // Bestehende Aufgabe: eigener Wert der Aufgabe, nicht die Einstellung.
     const task = { id: 1, title: 'T', visibility: 'assignees', locked: 0 };
-    const htmlEdit = tasks.renderModalContent({ task, users: [], reminder: null });
+    const htmlEdit = markupOf(tasks.renderModalContent({ task: /** @type {any} */ (task), users: [], reminder: null }));
     assert.match(htmlEdit, /value="assignees"\s+selected/, 'bearbeitete Aufgabe: Sichtbarkeit aus der Aufgabe, nicht aus der Einstellung');
     assert.doesNotMatch(htmlEdit, /id="task-locked"[^>]*checked/, 'bearbeitete Aufgabe: locked=0 darf kein checked setzen');
   } finally {

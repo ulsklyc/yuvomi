@@ -28,6 +28,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import express from 'express';
 import Database from 'better-sqlite3-multiple-ciphers';
+import { litDocument, markupOf, nodesMarkup } from './lit-markup.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'inventory-notes-errors-test-secret';
@@ -54,10 +55,10 @@ const { default: birthdaysRouter } = await import('../server/routes/birthdays.js
 const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { setPermissions } = await import('../public/permissions.js');
-const { __test: inventory } = await import('../public/pages/inventory.js');
-const { __test: notes } = await import('../public/pages/notes.js');
-const { __test: contacts } = await import('../public/pages/contacts.js');
-const { __test: birthdays } = await import('../public/pages/birthdays.js');
+const { __test: inventory } = await import('../public/pages/inventory/index.ts');
+const { __test: notes } = await import('../public/pages/notes/index.ts');
+const { __test: contacts } = await import('../public/pages/contacts/index.ts');
+const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
 
 // ---------------------------------------------------------------------------
@@ -370,9 +371,11 @@ function feld(wert = '') {
   const el = {
     value: wert, checked: false, disabled: false, hidden: false, textContent: '', html: null, focused: 0, clicked: 0,
     dataset: {}, style: {}, handlers: {}, isConnected: true,
+    // Die Ortsauswahl zeichnet lit-html (draw): in dieses Dokument, als Fragment.
+    ownerDocument: litDocument,
     focus() { this.focused += 1; },
     click() { this.clicked += 1; this.handlers.click?.({ target: this, preventDefault() {} }); },
-    replaceChildren() { this.html = ''; },
+    replaceChildren(/** @type {any[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
     insertAdjacentHTML(_where, html) { this.html = (this.html ?? '') + html; },
     addEventListener(type, fn) { this.handlers[type] = fn; },
     setAttribute() {}, removeAttribute() {}, appendChild() {}, remove() {}, closest: () => null,
@@ -519,8 +522,8 @@ test('Inventar: eine Frist erledigen - Gegenstand oder Frist weg schliesst die K
 async function mitNotizen(fn) {
   const s = notes.state;
   const zuvor = { notes: s.notes };
-  s.notes = [{ id: 5, content: 'Milch', pinned: 0 }, { id: 6, content: 'Brot', pinned: 0 }];
-  notes.setContainerForTest(shownPage());
+  s.notes = /** @type {any[]} */ ([{ id: 5, content: 'Milch', pinned: 0 }, { id: 6, content: 'Brot', pinned: 0 }]);
+  notes.setContainerForTest(/** @type {any} */ (shownPage()));
   try {
     return await fn();
   } finally {
@@ -568,8 +571,8 @@ test('Notizen: loeschen mit Ruecknahme - "schon geloescht" ist ein Erfolg ohne T
 async function mitKontakten(fn) {
   const s = contacts.state;
   const zuvor = { contacts: s.contacts, selected: s.selected };
-  s.contacts = [{ id: 5, name: 'Ada' }, { id: 6, name: 'Bea' }];
-  contacts.setContainerForTest(shownPage());
+  s.contacts = /** @type {any} */ ([{ id: 5, name: 'Ada' }, { id: 6, name: 'Bea' }]);
+  contacts.setContainerForTest(/** @type {any} */ (shownPage()));
   try {
     return await fn();
   } finally {
@@ -815,8 +818,8 @@ test('Kontakte: speichern - ein abgewiesener Eintrag der Mehrfachfelder sagt sei
 // Telefonzeile) und schickt sie, wie das Formular sie schickt, an den ECHTEN
 // Server: genau so lang geht durch, ein Zeichen mehr nennt dieselbe Zahl.
 test('Kontakte: die Telefonzeile des Formulars laesst genau so viele Zeichen zu, wie der Server fuer Einzelfeld und Liste annimmt', async () => {
-  const content = contacts.buildContactForm({ mode: 'create' }).content;
-  const tel = content.match(/<input type="tel"[^>]*>/)?.[0];
+  const content = markupOf(contacts.buildContactForm({ mode: 'create' }).content);
+  const tel = content.match(/<input\b[^>]*\btype="tel"[^>]*>/)?.[0];
   assert.ok(tel, 'die Telefonzeile steht im Formular');
   const max = Number(tel.match(/\smaxlength="(\d+)"/)?.[1]);
   assert.ok(Number.isInteger(max) && max > 0, `maxlength der Telefonzeile: ${tel}`);

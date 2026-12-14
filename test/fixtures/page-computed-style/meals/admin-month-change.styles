@@ -663,6 +663,8 @@ main#component-root.has-kitchen-tabs
       align-content: start
       row-gap: 12px
       column-gap: 12px
+      grid-template-columns: minmax(0px, 1fr)
+      grid-template-rows: minmax(0px, max-content) auto
       div#week-grid.page-scrollport.u-scroll-fade.week-grid
         display: grid
         position: relative
@@ -676,6 +678,7 @@ main#component-root.has-kitchen-tabs
         align-content: start
         row-gap: 8px
         column-gap: 8px
+        grid-template-columns: 116px repeat(7, minmax(140px, 1fr))
         ::before content: ""
           position: sticky
           box-sizing: border-box
@@ -920,6 +923,7 @@ main#component-root.has-kitchen-tabs
             padding-left: 16px
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: repeat(4, 1fr)
             div.meal-slot.meal-slot--empty
               display: flex
               box-sizing: border-box
@@ -1387,6 +1391,7 @@ main#component-root.has-kitchen-tabs
             padding-left: 16px
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: repeat(4, 1fr)
             div.meal-slot.meal-slot--empty
               display: flex
               box-sizing: border-box
@@ -1854,6 +1859,7 @@ main#component-root.has-kitchen-tabs
             padding-left: 16px
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: repeat(4, 1fr)
             div.meal-slot.meal-slot--empty
               display: flex
               box-sizing: border-box
@@ -2353,6 +2359,7 @@ main#component-root.has-kitchen-tabs
             padding-left: 16px
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: repeat(4, 1fr)
             div.meal-slot.meal-slot--empty
               display: flex
               box-sizing: border-box
@@ -2820,6 +2827,7 @@ main#component-root.has-kitchen-tabs
             padding-left: 16px
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: repeat(4, 1fr)
             div.meal-slot.meal-slot--empty
               display: flex
               box-sizing: border-box
@@ -3287,6 +3295,7 @@ main#component-root.has-kitchen-tabs
             padding-left: 16px
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: repeat(4, 1fr)
             div.meal-slot.meal-slot--empty
               display: flex
               box-sizing: border-box
@@ -3751,6 +3760,7 @@ main#component-root.has-kitchen-tabs
             padding-left: 16px
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: repeat(4, 1fr)
             div.meal-slot.meal-slot--empty
               display: flex
               box-sizing: border-box
@@ -4148,6 +4158,7 @@ main#component-root.has-kitchen-tabs
         border-top-color: rgb(237, 234, 227)
         align-items: baseline
         column-gap: 12px
+        grid-template-columns: auto minmax(0px, 1fr)
         h2.recipe-sidebar__title.u-section-title
           box-sizing: border-box
           min-width: auto

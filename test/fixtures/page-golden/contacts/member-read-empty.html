@@ -1,0 +1,68 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/contacts 200
+# GET /api/v1/contacts/categories 200
+# GET /api/v1/contacts/meta 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--list-detail app-page--reading contacts-page page-measure--narrow" data-composition="reading">
+    <div class="contacts-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Kontakte
+      </h1>
+      <label class="contacts-toolbar__search page-search page-toolbar__center" for="contacts-search">
+        <span class="page-search__label sr-only">
+          Name, Telefon oder E-Mail suchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="contacts-search" placeholder="Name, Telefon oder E-Mail suchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+      </div>
+    </div>
+    <div aria-live="polite" class="sr-only" id="contacts-status" role="status">
+      Keine Treffer
+    </div>
+    <div class="contacts-split split-view">
+      <div class="contacts-list page-scrollport split-view__list" data-scroll-port="contacts" id="contacts-list">
+        <div aria-label="Kategorie" class="contacts-filters page-chip-row u-scroll-fade" data-chips id="contacts-filters" role="group">
+        </div>
+        <div class="contacts-rows" id="contacts-rows">
+          <div class="empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="users">
+            </i>
+            <h2 class="empty-state__title">
+              Noch keine Kontakte
+            </h2>
+          </div>
+        </div>
+      </div>
+      <section aria-label="Kontaktdetails" class="split-view__detail" id="contacts-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="contact-round">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Kontakt
+            </h2>
+            <p class="empty-state__description">
+              Nummern, Adressen und Notizen erscheinen dann hier.
+            </p>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body hidden>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Neuer Kontakt" class="page-fab" data-dock-label="Kontakt" id="fab-new-contact">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { eachRule } from './css-rules.js';
-import { healthSource, mealsSource } from './page-files.js';
+import { healthSource, pageSource } from './page-files.js';
 
 // /i18n.js wird durch test-browser-loader.mjs gemockt (--loader Flag)
 const {
@@ -1658,7 +1658,7 @@ test('Erstfokus "edit": am Finger der Titel (ohne Ring), am Zeiger das erste Fel
       global.matchMedia = vorherMM;
     }
   }
-  const meals = mealsSource();
+  const meals = pageSource('meals');
   const budget = readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8');
   assert.match(meals, /initialFocus: isEdit \? 'edit' : 'first-field'/, 'die Mahlzeit-Karte oeffnet das Bearbeiten mit der Regel');
   assert.match(budget, /initialFocus: isEdit \? 'edit' : 'first-field'/, 'die Buchung ebenso - kein Eigenbau mehr');
@@ -2110,7 +2110,7 @@ test('#1775: der Schnappschuss des Verwerfen-Schutzes unterscheidet gesetzte von
 // Schnappschuss oben fragte sein Schliessen sonst nach einem Verlust, den es
 // nicht gibt. Die Teilnehmer der Belohnungen sind so ein Blatt (PUT je Haken).
 test('#1775: das Teilnehmer-Blatt der Belohnungen ist ein Ansichtsblatt (dirtyGuard: false)', () => {
-  const rewards = readFileSync(fileURLToPath(new URL('../public/pages/rewards.js', import.meta.url)), 'utf8');
+  const rewards = pageSource('rewards');
   const start = rewards.indexOf("title: t('rewards.manageParticipants'),");
   assert.ok(start > 0, 'das Blatt heisst noch so');
   const sheet = rewards.slice(start, rewards.indexOf('async function openMemberDetail', start));

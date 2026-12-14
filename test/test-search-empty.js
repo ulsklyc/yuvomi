@@ -62,7 +62,7 @@ test('jede Seite mit Suche nimmt den Baustein, kein eigener Dialekt', () => {
     assert.doesNotMatch(page, /variant: 'no-results',\s*(?:icon: '[^']+',\s*)?title: t\('(?:tasks|pantry|recipes|inventory|notes|search)\.no?Results?/,
       `${name}: eigener Titel fuer die leere Suche`);
   }
-  const tasks = read('../public/pages/tasks.js');
+  const tasks = pageSource('tasks');
   assert.equal((tasks.match(/searchEmptyHTML\(/g) || []).length, 2, 'Aufgaben: Liste UND Brett');
   assert.doesNotMatch(tasks, /kanban-reset-search/, 'das Brett hat keinen eigenen Knopf mehr');
   // R23 (Critique G1): der Kalender baute einen eigenen Satz plus "Neuer Termin"

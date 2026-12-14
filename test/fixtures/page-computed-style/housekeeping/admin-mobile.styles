@@ -310,6 +310,7 @@ main#component-root
           align-items: center
           row-gap: 12px
           column-gap: 12px
+          grid-template-columns: 48px 1fr
           div.housekeeping-avatar
             display: grid
             box-sizing: border-box
@@ -1195,6 +1196,7 @@ main#component-root
                 justify-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: minmax(0px, 1fr)
                 color: rgb(99, 97, 91)
                 font-size: 12px
                 line-height: 17.64px
@@ -1232,6 +1234,7 @@ main#component-root
                 justify-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: minmax(0px, 1fr)
                 color: rgb(99, 97, 91)
                 font-size: 12px
                 line-height: 17.64px
@@ -1269,6 +1272,7 @@ main#component-root
                 justify-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: minmax(0px, 1fr)
                 color: rgb(99, 97, 91)
                 font-size: 12px
                 line-height: 17.64px
@@ -1306,6 +1310,7 @@ main#component-root
                 justify-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: minmax(0px, 1fr)
                 color: rgb(99, 97, 91)
                 font-size: 12px
                 line-height: 17.64px
@@ -1343,6 +1348,7 @@ main#component-root
                 justify-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: minmax(0px, 1fr)
                 color: rgb(99, 97, 91)
                 font-size: 12px
                 line-height: 17.64px
@@ -1387,6 +1393,7 @@ main#component-root
                 justify-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: minmax(0px, 1fr)
                 color: rgb(99, 97, 91)
                 font-size: 12px
                 line-height: 17.64px

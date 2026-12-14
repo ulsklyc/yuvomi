@@ -114,10 +114,10 @@
                 <span class="today-timeline__hour" data-minute="720" style="--tl-at: 0.375;">
                   12
                 </span>
-                <span class="today-timeline__hour today-timeline__hour--odd" data-minute="780" style="--tl-at: 0.4375;">
+                <span class="today-timeline__hour today-timeline__hour--flagged today-timeline__hour--odd" data-minute="780" style="--tl-at: 0.4375;">
                   13
                 </span>
-                <span class="today-timeline__hour" data-minute="840" style="--tl-at: 0.5;">
+                <span class="today-timeline__hour today-timeline__hour--flagged" data-minute="840" style="--tl-at: 0.5;">
                   14
                 </span>
                 <span class="today-timeline__hour today-timeline__hour--odd" data-minute="900" style="--tl-at: 0.5625;">
@@ -138,7 +138,7 @@
                 <span class="today-timeline__hour" data-minute="1200" style="--tl-at: 0.875;">
                   20
                 </span>
-                <span class="today-timeline__hour today-timeline__hour--flagged today-timeline__hour--odd" data-minute="1260" style="--tl-at: 0.9375;">
+                <span class="today-timeline__hour today-timeline__hour--odd" data-minute="1260" style="--tl-at: 0.9375;">
                   21
                 </span>
                 <span aria-hidden="true" class="today-timeline__flag" data-flag-at="750" data-flag-clock="12:30" data-timeline-flag style="--tl-at: 0.40625; --c: var(--module-meals); --tl-now-half: measured; --tl-flag-w: measured;">
@@ -1353,8 +1353,16 @@
           </div>
         </div>
       </section>
+      <div class="dashboard-grid-hint" role="status">
+        <p class="dashboard-grid-hint__text">
+          Im Raster bleibt eine Lücke - Kennzahlen in der Größe „Klein (1×1)“ schließt sie.
+        </p>
+        <button class="btn btn--ghost" data-grid-hint-apply data-size="1x1" data-widget-id="metrics" type="button">
+          Größe übernehmen
+        </button>
+      </div>
       <div aria-labelledby="dashboard-widgets-title" class="dashboard__grid dashboard__grid--editing" data-tile-stage="wide" id="dashboard-widget-grid" role="region">
-        <div class="widget-size--1x2 widget-wrapper widget-wrapper--editing" data-fill-steps="107,120,134" data-span-rows="93" data-span-sizes="1x1:66,2x1:66,1x2:93,2x2:93" data-widget-id="birthdays" style="--tile-rows: 93; --tile-block-size: measured;">
+        <div class="widget-size--1x2 widget-wrapper widget-wrapper--editing" data-col-fill data-fill-shown="3" data-fill-steps="107,120,134" data-ghost-block data-span-rows="93" data-span-sizes="1x1:66,2x1:66,1x2:93,2x2:93" data-widget-id="birthdays" style="--tile-rows: 93; --tile-block-size: measured; --widget-fill-rows: 209; --tile-ghost-rows: 70;">
           <div aria-label="Geburtstage" class="widget-edit-controls" data-widget-controls role="group">
             <span aria-hidden="true" class="widget-edit-controls__caption">
               Geburtstage
@@ -1605,7 +1613,7 @@
                     wird 76
                   </div>
                 </div>
-                <div class="birthday-widget-item list-row" data-fill-row data-route="/birthdays?open=4" role="button" tabindex="0">
+                <div class="birthday-widget-item list-row" data-fill-on data-fill-row data-route="/birthdays?open=4" role="button" tabindex="0">
                   <div class="birthday-widget-item__avatar list-row__lead">
                     <span>
                       GD
@@ -1623,7 +1631,7 @@
                     wird 76
                   </div>
                 </div>
-                <div class="birthday-widget-item list-row" data-fill-row data-route="/birthdays?open=5" role="button" tabindex="0">
+                <div class="birthday-widget-item list-row" data-fill-on data-fill-row data-route="/birthdays?open=5" role="button" tabindex="0">
                   <div class="birthday-widget-item__avatar list-row__lead">
                     <span>
                       GE
@@ -1641,7 +1649,7 @@
                     wird 76
                   </div>
                 </div>
-                <div class="birthday-widget-item list-row" data-fill-row data-route="/birthdays?open=6" role="button" tabindex="0">
+                <div class="birthday-widget-item list-row" data-fill-on data-fill-row data-route="/birthdays?open=6" role="button" tabindex="0">
                   <div class="birthday-widget-item__avatar list-row__lead">
                     <span>
                       GF
@@ -1660,8 +1668,8 @@
                   </div>
                 </div>
               </div>
-              <p class="widget-list-more" data-fill-more data-more-key="dashboard.birthdaysMore" data-more-rest="9">
-                +9 weitere
+              <p class="widget-list-more" data-fill-more data-more-base="+9 weitere" data-more-key="dashboard.birthdaysMore" data-more-rest="9">
+                +6 weitere
               </p>
             </div>
           </div>
@@ -1860,7 +1868,7 @@
             </div>
           </div>
         </div>
-        <div class="widget-size--1x2 widget-wrapper widget-wrapper--editing" data-span-rows="108" data-span-sizes="1x1:108,2x1:108,1x2:108,2x2:108" data-widget-id="family" style="--tile-rows: 108; --tile-block-size: measured;">
+        <div class="widget-size--1x2 widget-wrapper widget-wrapper--editing" data-col-fill data-ghost-block data-span-rows="108" data-span-sizes="1x1:108,2x1:108,1x2:108,2x2:108" data-widget-id="family" style="--tile-rows: 108; --tile-block-size: measured; --widget-fill-rows: 209; --tile-ghost-rows: 96;">
           <div aria-label="Familie" class="widget-edit-controls" data-widget-controls role="group">
             <span aria-hidden="true" class="widget-edit-controls__caption">
               Familie
@@ -2386,7 +2394,7 @@
             </p>
           </div>
         </div>
-        <div class="widget-size--2x1 widget-wrapper widget-wrapper--editing" data-span-rows="30" data-span-sizes="1x1:30,2x1:30,1x2:30,2x2:30" data-widget-id="metrics" style="--tile-rows: 30; --tile-block-size: measured;">
+        <div class="widget-size--2x1 widget-wrapper widget-wrapper--editing" data-col-lock data-row-fill data-span-rows="30" data-span-sizes="1x1:30,2x1:30,1x2:30,2x2:30" data-widget-id="metrics" style="--tile-rows: 30; --tile-block-size: measured; --tile-col: 1; --tile-span-cols: 2; --widget-fill-span: 3;">
           <div aria-label="Kennzahlen" class="widget-edit-controls" data-widget-controls role="group">
             <span aria-hidden="true" class="widget-edit-controls__caption">
               Kennzahlen

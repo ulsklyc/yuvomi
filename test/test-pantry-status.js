@@ -18,7 +18,7 @@ const {
 
 const {
   PANTRY_UNITS, DEFAULT_PANTRY_UNIT, MAX_PANTRY_QUANTITY,
-  normalizePantryUnit, normalizePantryQuantity, pantryUnitStep,
+  normalizePantryUnit, normalizePantryQuantity, pantryUnitStep, convertPantryQuantity,
 } = await import('../public/shared/pantry-units.js');
 
 const TODAY = '2026-07-29';
@@ -244,4 +244,16 @@ test('jede Einheit hat eine Schrittweite; Gewicht und Volumen schreiten in Haush
 
 test('PANTRY_UNITS ist eingefroren (kanonische Einheiten-Liste)', () => {
   assert.equal(Object.isFrozen(PANTRY_UNITS), true);
+});
+
+// #2607: Tube, Rolle, Karton und Portion sind feste Einheiten - gezaehlt in
+// Einerschritten, ohne Umrechnung in eine andere Einheit.
+test('Tube, Rolle, Karton und Portion sind kanonische Zaehleinheiten (#2607)', () => {
+  for (const unit of ['tube', 'roll', 'box', 'portion']) {
+    assert.ok(PANTRY_UNITS.includes(unit), `${unit} fehlt in PANTRY_UNITS`);
+    assert.equal(normalizePantryUnit(unit), unit, `${unit} faellt auf Stueck zurueck`);
+    assert.equal(pantryUnitStep(unit), 1, `${unit} schreitet nicht um 1`);
+    assert.equal(convertPantryQuantity(2, unit, 'pcs'), null, `${unit} rechnet sich nicht in Stueck um`);
+    assert.equal(convertPantryQuantity(2, unit, unit), 2);
+  }
 });

@@ -1,0 +1,59 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/rewards/ledger?limit=6 200
+# GET /api/v1/rewards/money 200
+# GET /api/v1/rewards/overview 500
+<main id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard rewards-page" data-composition="dashboard">
+    <header class="page-toolbar page-toolbar--narrow page-toolbar--tabs-title rewards-toolbar">
+      <h1 class="page-toolbar__title" id="rewards-title">
+        Belohnungen
+      </h1>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Belohnungen" class="has-seg-indicator page-toolbar__bar rewards-tabs u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="rewards-content" aria-current="page" aria-selected="true" class="rw-tab sub-tab sub-tab--active" data-seg-active data-tab-id="overview" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Punkte
+          </span>
+        </button>
+        <button aria-controls="rewards-content" aria-selected="false" class="rw-tab sub-tab" data-tab-id="catalog" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Prämien
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="rewards-content" id="rewards-content">
+      <div class="empty-state" role="alert">
+        <i aria-hidden="true" class="empty-state__icon" data-lucide="triangle-alert">
+        </i>
+        <h2 class="empty-state__title">
+          Belohnungen konnten nicht geladen werden.
+        </h2>
+        <p class="empty-state__description">
+          Serverfehler. Bitte versuche es später erneut.
+        </p>
+        <details class="empty-state__details">
+          <summary>
+            Technische Details
+          </summary>
+          <pre>
+            HTTP 500
+          </pre>
+        </details>
+        <button class="btn btn--primary empty-state__cta" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="refresh-cw">
+          </i>
+          Erneut versuchen
+        </button>
+      </div>
+    </div>
+    <button class="page-fab" data-dock-label="Prämie" hidden id="rewards-fab" style="display: none;" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

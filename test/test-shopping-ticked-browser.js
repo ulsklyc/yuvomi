@@ -109,7 +109,7 @@ async function setup(items, { tickedOpen = false, pause = PAUSE, reducedMotion =
   api.patch = 'ok';
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reducedMotion ? 'reduce' : 'no-preference' }]);
   await page.evaluate(async (list, open, pauseMs) => {
-    const { __test: s } = await import('/pages/shopping.js');
+    const { __test: s } = await import('/pages/shopping/index.ts');
     window.s = s;
     window.yuvomi = { ...window.yuvomi, showToast: (text, kind) => { (window.toasts ??= []).push([text, kind]); } };
     window.toasts = [];
