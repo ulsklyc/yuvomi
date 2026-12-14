@@ -3988,12 +3988,14 @@ describe('Migration: Bestandsfotos ohne data-Praefix (#2128)', () => {
   // liegt als nackte Base64-Zeichen da. Sie findet sich ueber ihre Beschreibung,
   // weil die Nummer erst beim Merge feststeht.
   const migration = MIGRATIONS.find((m) => String(m.description).includes('#2128'));
+  // `up` ist SQL-Text oder eine Funktion; diese Migration ist eine Funktion.
+  const up = /** @type {(db: unknown) => void} */ (/** @type {unknown} */ (migration?.up));
   const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]).toString('base64');
   const GIF = Buffer.from('GIF89a\x01\x00\x01\x00', 'binary').toString('base64');
 
   it('setzt den erkannten Typ davor, laesst Fertiges und Unbekanntes stehen und ist wiederholbar', () => {
-    assert.ok(migration && typeof migration.up === 'function', 'Migration fuer #2128 fehlt');
+    assert.ok(migration && typeof up === 'function', 'Migration fuer #2128 fehlt');
     const mdb = new Database(':memory:');
     mdb.exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, photo TEXT)');
     const rows = {
@@ -4008,7 +4010,7 @@ describe('Migration: Bestandsfotos ohne data-Praefix (#2128)', () => {
     const insert = mdb.prepare('INSERT INTO contacts (id, photo) VALUES (?, ?)');
     for (const [id, photo] of Object.entries(rows)) insert.run(Number(id), photo);
 
-    migration.up(mdb);
+    up(mdb);
     const read = () => Object.fromEntries(
       /** @type {Array<{ id: number, photo: string | null }>} */ (mdb.prepare('SELECT id, photo FROM contacts').all())
         .map((r) => [r.id, r.photo]),
@@ -4022,7 +4024,7 @@ describe('Migration: Bestandsfotos ohne data-Praefix (#2128)', () => {
     assert.equal(after[6], rows[6]);
     assert.equal(after[7], null);
 
-    migration.up(mdb);
+    up(mdb);
     assert.deepEqual(read(), after, 'ein zweiter Lauf aendert nichts');
     mdb.close();
   });
@@ -4030,7 +4032,7 @@ describe('Migration: Bestandsfotos ohne data-Praefix (#2128)', () => {
   it('tut nichts, wenn die Tabelle keine Foto-Spalte hat', () => {
     const mdb = new Database(':memory:');
     mdb.exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT)');
-    assert.doesNotThrow(() => migration?.up(mdb));
+    assert.doesNotThrow(() => up(mdb));
     mdb.close();
   });
 });
