@@ -268,10 +268,18 @@
  * 360px: zwei Zeilen, Name 262px breit. Die erste Fassung (`flex: 1 1 100%`
  * am Namen) brach in vier Zeilen, der Griff stand allein.
  * Ein komponenteninterner Umbruch ist eine Container-Query, kein neuer
- * Viewport-Breakpoint (DESIGN.md, Breakpoints). Die Schwelle 30rem laesst den
- * Desktop-Dialog (Liste 486px) einzeilig wie bisher. Der Container ist
- * `.schedule-type-fields-rows` (oben). */
-@container schedule-type-fields (max-width: 30rem) {
+ * Viewport-Breakpoint (DESIGN.md, Breakpoints). Der Container ist
+ * `.schedule-type-fields-rows` (oben).
+ * DIE SCHWELLE IN PX, NICHT REM. Dialog (520px), Innenabstand, Knoepfe (44px)
+ * und Abstaende sind px; mit der Grundschrift waechst nur das Label. Gemessen
+ * ohne den Namen: einzeilig 387px bei 16px Grundschrift, 401px bei 18px (fr,
+ * das laengste Label). Die Desktop-Liste hat 486px, mit 17px Scrollbar 469px.
+ * 30rem kippte schon bei 16px mit Scrollbar (480 > 469) in zwei Zeilen; eine
+ * rem-Schwelle, die bei 18px unter 469 bleibt (<= 26rem), liesse bei 16px
+ * knapp darueber kaum Platz fuer den Namen (26rem = 416px - 387 = 29px).
+ * 440px: 29px Reserve zur Liste mit Scrollbar, knapp darueber noch rund 40px
+ * fuer den Namen in jeder Sprache und Grundschrift, ohne Ueberlauf. */
+@container schedule-type-fields (max-width: 440px) {
   .schedule-type-field-row {
     display: grid;
     grid-template-columns: auto 1fr auto auto auto;

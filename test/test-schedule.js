@@ -3894,3 +3894,30 @@ test('#3130: die Feldzeile bricht per Container-Query in zwei Zeilen, Griff + Na
     state.customFields = savedFields;
   }
 });
+
+// #3130, Folge: DIE SCHWELLE. Die Desktop-Liste hat 486px, mit einer 17px-
+// Scrollbar im Dialogkoerper 469px - auch dort bleibt die Zeile einzeilig.
+// 30rem (480px) kippte sie dort in zwei Zeilen. Nach unten haelt die
+// Messung: Griff, Schalter samt Label, drei Knoepfe und Abstaende brauchen
+// einzeilig 401px bei 18px Grundschrift (fr, laengstes Label); bei 420px
+// blieben dem Namen 19px, dort ist die Zeile darum schon ein Raster. Die
+// Schwelle liegt dazwischen (schedule.css: 440px, in px, weil Dialog und
+// Knoepfe px sind und nur das Label mit der Grundschrift waechst).
+test('#3130: die Feldzeile bleibt im Desktop-Dialog mit Scrollbar einzeilig und bricht, bevor der Name verschwindet', async () => {
+  const { __test } = await import('../public/pages/schedule.js');
+  const { elementOf, parseHtml, sheet, PHONE, DESKTOP } = await import('./css-cascade.js');
+  const css = sheet('schedule.css');
+  const state = /** @type {{ customFields: Array<{ id: number, name: string }> }} */ (/** @type {unknown} */ (__test.scheduleState()));
+  const savedFields = state.customFields;
+  state.customFields = [{ id: 11, name: 'Station' }];
+  try {
+    const editor = parseHtml(__test.shiftTypeFieldsEditor({ id: 5, fields: [{ id: 11, name: 'Station', show_in_overlay: 1 }] }));
+    const row = elementOf(editor, '.schedule-type-field-row');
+    const at = (/** @type {number} */ width, /** @type {import('./css-cascade.js').CssEnv} */ base) => css.value(row, 'display', { env: { ...base, containers: { 'schedule-type-fields': width } } });
+    assert.notEqual(at(469, DESKTOP), 'grid', 'Desktop-Dialog mit 17px-Scrollbar: einzeilig');
+    assert.notEqual(at(486, DESKTOP), 'grid', 'Desktop-Dialog ohne Scrollbar: einzeilig');
+    assert.equal(at(420, PHONE), 'grid', 'bei 420px bliebe dem Namen einzeilig kaum Platz: zwei Zeilen');
+  } finally {
+    state.customFields = savedFields;
+  }
+});
