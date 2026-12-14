@@ -75,6 +75,12 @@ test('Am Finger geht das Blatt ohne Tastatur auf (je Tipp entschieden)', () => {
   assert(/sub\.input\.addEventListener\('pointerdown'[\s\S]*?e\.preventDefault\(\); \/\/ kein Fokus/.test(comp),
     'Finger-Tipp darf das Feld nicht fokussieren');
 });
+test('Wer schon im Feld tippt, setzt mit dem Finger den Cursor, statt das Blatt zu holen', () => {
+  const down = comp.match(/sub\.input\.addEventListener\('pointerdown',[\s\S]*?\n {4}\}\);/)?.[0] ?? '';
+  assert(down, 'pointerdown-Handler am Feld nicht gefunden');
+  assert(/document\.activeElement !== sub\.input/.test(down),
+    'ein Tipp ins schon fokussierte Feld (nach "Eintippen") darf kein Finger-Tipp sein, sonst geht die Tastatur weg');
+});
 test('Eine abgebrochene Finger-Geste (pointercancel) zaehlt nicht als Tipp', () => {
   assert(/sub\.input\.addEventListener\('pointercancel', \(\) => \{ tap = false; \}\)/.test(comp),
     'pointercancel muss den Finger-Tipp zuruecksetzen, sonst oeffnet ein spaeterer Klick das Blatt als Tipp');

@@ -351,7 +351,9 @@ class YuvomiDatepicker extends HTMLElement {
     // Popover-API (#2107) bleibt es ein Feld.
     let tap = false;
     sub.input.addEventListener('pointerdown', (/** @type {PointerEvent} */ e) => {
-      tap = e.pointerType === 'touch' || e.pointerType === 'pen';
+      // Wer schon im Feld tippt (nach "Eintippen"), setzt mit dem Finger den
+      // Cursor: das ist kein Tipp, der das Blatt holt und die Tastatur nimmt.
+      tap = (e.pointerType === 'touch' || e.pointerType === 'pen') && document.activeElement !== sub.input;
       if (!tap || this._activeSub === sub || this.hasAttribute('disabled') || !this._supportsPopover()) return;
       e.preventDefault(); // kein Fokus, also keine Tastatur
     });
