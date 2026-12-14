@@ -180,6 +180,50 @@ test('Codex P2: the retry window starts at the last unknown outcome, not at the 
   }
 });
 
+test('overlapping takes: the first answer never touches the entry of the second take', async () => {
+  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
+  /** @type {Array<string | undefined>} */
+  const keys = [];
+  /** @type {Array<(fn: () => any) => void>} */
+  const settle = [];
+  const before = G.__apiStub;
+  G.__apiStub = {
+    post: (/** @type {string} */ _path, /** @type {any} */ _body, /** @type {any} */ opts) => {
+      keys.push(opts?.headers?.['Idempotency-Key']);
+      return new Promise((resolve, reject) => {
+        settle.push((fn) => { try { resolve(fn()); } catch (err) { reject(err); } });
+      });
+    },
+    get: async () => ({ data: [] }),
+  };
+  recipes.setContainerForTest(document.createElement('div'));
+  const first = structuredClone(RECIPE);
+  first.id = 13;
+  const second = structuredClone(first);
+  second.ingredients[0].quantity = '300 g';
+  try {
+    // Zwei Abbuchungen desselben Rezepts mit verschiedenen Mengen laufen
+    // gleichzeitig (zwei Knoepfe). Die erste wird klar abgelehnt, die zweite
+    // endet offen: ihr Schluessel muss bleiben.
+    const a = recipes.takeRecipeFromPantry(first, null);
+    const b = recipes.takeRecipeFromPantry(second, null);
+    await Promise.resolve();
+    settle[0](fail(400));
+    await a;
+    settle[1](fail(0));
+    await b;
+    const c = recipes.takeRecipeFromPantry(second, null);
+    await Promise.resolve();
+    settle[2](ok);
+    await c;
+    assert.notEqual(keys[1], keys[0]);
+    assert.equal(keys[2], keys[1], 'the open second take keeps its key');
+  } finally {
+    G.__apiStub = before;
+    clearPermissions();
+  }
+});
+
 test('#3288: 409 recipes_ingredients_changed - the changed recipe is shown, and the next tap is a new take', async () => {
   setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
   /** @type {Array<string | undefined>} */

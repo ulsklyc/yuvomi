@@ -68,6 +68,11 @@ export function parseIngredientAmount(text) {
   // parseQuantity() liest sie richtig - nach toAsciiDigits() saehen sie aus
   // wie die mehrdeutigen ASCII-Zeichen.
   const digitsOnly = [...raw].map((char) => asciiDigit(char) ?? char).join('');
+  // EIN VORZEICHEN IST KEINE MENGE: „-200 g" laesst sich nicht abziehen, und
+  // ein „+" vorne fiele an der verankerten Pruefung unten vorbei („+1,000 g"
+  // waere wieder ein Gramm). Beides wird nicht gedeutet, die Zutat zaehlt als
+  // `no_amount`.
+  if (/^[+\-\u2212]/.test(digitsOnly)) return null;
   if (/^[1-9]\d{0,2}(?:[.,]\d{3})+(?!\d)/.test(digitsOnly)) return null;
 
   const vulgar = ascii.match(/^(\d+)?\s*([½⅓⅔¼¾⅕⅙⅛])\s*(.*)$/);

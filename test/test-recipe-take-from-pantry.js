@@ -356,6 +356,21 @@ test('Codex P2: Arabic separators are unambiguous - "١٫٢٥٠ l" is 1.25 l, "�
   assert.equal(qty(milk), 0.75);
 });
 
+test('a signed amount ("+1,000 g", "-200 g") is no amount and never slips past the grouping check', async () => {
+  assert.equal(parseIngredientAmount('+1,000 g'), null);
+  assert.equal(parseIngredientAmount('+200 g'), null);
+  assert.equal(parseIngredientAmount('-200 g'), null);
+  assert.equal(parseIngredientAmount('+½ l'), null);
+
+  asMember({});
+  const flour = seedPantry('Dinkelmehl', 2000, 'g');
+  const recipeId = seedRecipe([{ name: 'Dinkelmehl', quantity: '+1,000 g', pantry: flour }]);
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual(res.body.data.skipped, [{ name: 'Dinkelmehl', reason: 'no_amount' }]);
+  assert.equal(qty(flour), 2000, 'nothing taken by guess');
+});
+
 test('Codex P2: a take whose undo would not fit into one request is refused before anything is written', async () => {
   asMember({});
   const LIMIT = 1000;

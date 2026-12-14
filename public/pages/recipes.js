@@ -2474,6 +2474,12 @@ async function takeRecipeFromPantry(recipe, btn) {
   if (!mayTakeFromPantry(recipe.id)) return;
   if (btn) btn.disabled = true;
   const owner = _container;
+  // Der Versuch DIESES Aufrufs. Antworten raeumen nur ihn ab: laufen zwei
+  // Abbuchungen desselben Rezepts mit verschiedenen Mengen gleichzeitig, darf
+  // die Absage der ersten nicht den Schluessel der zweiten loeschen, die noch
+  // offen enden kann.
+  /** @type {{ key: string, body: string, failedAt: number | null } | undefined} */
+  let attempt;
   try {
     // Die gewaehlten Portionen gehen mit, samt der Zeile je Menge - wie bei
     // transferRecipe(), und aus demselben Grund (409 statt falscher Zutat).
@@ -2496,7 +2502,7 @@ async function takeRecipeFromPantry(recipe, btn) {
     // wurde - der Server saehe dann denselben Fingerabdruck und spielte die
     // alte Antwort zurueck, statt die neuen Mengen abzuziehen.
     const sameRequest = JSON.stringify([body, (recipe.ingredients ?? []).map((/** @type {any} */ ing) => [ing.id, ing.quantity])]);
-    let attempt = takeAttempts.get(recipe.id);
+    attempt = takeAttempts.get(recipe.id);
     if (!attempt || attempt.body !== sameRequest
       || (attempt.failedAt !== null && Date.now() - attempt.failedAt > DOSE_RETRY_WINDOW_MS)) {
       attempt = { key: randomIdempotencyKey(), body: sameRequest, failedAt: null };
@@ -2510,7 +2516,7 @@ async function takeRecipeFromPantry(recipe, btn) {
     // Ausgang (Status 0), der Schluessel bleibt fuer den naechsten Tipp.
     if (!res?.data) throw Object.assign(new Error('The take answered without a readable receipt.'), { status: 0 });
     // Abgebucht und beantwortet: ein weiterer Tipp ist ein weiteres Kochen.
-    takeAttempts.delete(recipe.id);
+    if (takeAttempts.get(recipe.id) === attempt) takeAttempts.delete(recipe.id);
     const changes = res.data?.changes ?? [];
     const { message, warn } = takeFromPantryMessage(res.data ?? {});
     refreshKitchenBadges();
@@ -2532,10 +2538,9 @@ async function takeRecipeFromPantry(recipe, btn) {
   } catch (/** @type {any} */ err) {
     // Nur ein offener Ausgang (Netz, 5xx, 408/429, „laeuft noch") haelt den
     // Schluessel; jede andere Absage hat nichts gebucht.
-    if (!outcomeUnknown(err)) takeAttempts.delete(recipe.id);
-    else {
-      const kept = takeAttempts.get(recipe.id);
-      if (kept) kept.failedAt = Date.now();
+    if (attempt && takeAttempts.get(recipe.id) === attempt) {
+      if (outcomeUnknown(err)) attempt.failedAt = Date.now();
+      else takeAttempts.delete(recipe.id);
     }
     reportError(err, { owner, recipeId: recipe.id });
     if (err?.data?.reason === 'recipes_ingredients_changed') showChangedRecipe(err.data.recipe, owner);
