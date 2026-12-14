@@ -767,6 +767,23 @@
                 In geteilte Ausgaben übernehmen
               </button>
             </div>
+            <div class="form-group">
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    Erst nach Bestätigung buchen
+                  </span>
+                  <span class="toggle">
+                    <input aria-describedby="bm-confirm-first-hint" id="bm-confirm-first" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+                <p class="form-hint form-switch__hint" id="bm-confirm-first-hint">
+                  Diese Buchung wartet auf deine Bestätigung. Bis dahin steht sie in der Liste, zählt aber in keiner Summe mit - Betrag und Datum lassen sich beim Bestätigen anpassen.
+                </p>
+              </div>
+            </div>
             <div class="form-group" hidden>
               <div class="form-switch">
                 <label class="toggle-row toggle-row--switch">
@@ -818,21 +835,6 @@
                 </label>
                 <p class="form-hint form-switch__hint" id="bm-virtual-hint">
                   Verteilt den Betrag gleichmäßig über die Monate - z. B. 1.200 €/Jahr werden als 100 €/Monat angezeigt.
-                </p>
-              </div>
-              <div class="form-switch">
-                <label class="toggle-row toggle-row--switch">
-                  <span class="toggle-row__label">
-                    Erst nach Bestätigung buchen
-                  </span>
-                  <span class="toggle">
-                    <input aria-describedby="bm-confirm-first-hint" id="bm-confirm-first" role="switch" type="checkbox">
-                    <span aria-hidden="true" class="toggle__track">
-                    </span>
-                  </span>
-                </label>
-                <p class="form-hint form-switch__hint" id="bm-confirm-first-hint">
-                  Jede erzeugte Buchung wartet auf deine Bestätigung. Bis dahin steht sie in der Liste, zählt aber in keiner Summe mit - Betrag und Datum lassen sich beim Bestätigen anpassen.
                 </p>
               </div>
             </div>

@@ -42,7 +42,7 @@ globalThis.window.innerWidth = 1280;
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { readRowHtml, readRowHintHtml, readRowHintEl, readDetailsLabel } = await import('../public/utils/read-row.js');
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
-const { __test: shopping } = await import('../public/pages/shopping.js');
+const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 const { __test: pantry } = await import('../public/pages/pantry.js');
 
 function withAccess(modules, fn) {

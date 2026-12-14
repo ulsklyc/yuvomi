@@ -549,10 +549,12 @@ const renewBooking = (current, { completed, nextDate, occurrencesDone }) => with
     // hat, bekommt die bezahlte Zahlung nicht fuer den Haushalt geoeffnet
     // (Codex zu #2008). Enger als das Abo ist sie damit hoechstens; weiter
     // nicht, denn jedes Privatstellen des Abos engt sie im selben synchronen
-    // Schritt ein (applyBooking).
+    // Schritt ein (applyBooking). Verlaengern heisst bezahlt: eine im
+    // Budget-Dialog auf "erst nach Bestaetigung" gestellte Buchung (#2534)
+    // zaehlt ab hier in Summen und Kontostand.
     database.prepare(`
       UPDATE budget_entries
-      SET title = ?, amount = ?, category = 'subscriptions', subcategory = ?, date = ?
+      SET title = ?, amount = ?, category = 'subscriptions', subcategory = ?, date = ?, is_pending = 0
       WHERE id = ?
     `).run(
       subscriptionBudgetTitle(current, paidCur), -(paidAmount ?? Math.abs(Number(linked.amount))),
