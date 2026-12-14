@@ -345,10 +345,6 @@
   object-fit: cover;
 }
 
-.contact-item__icon--photo img[hidden] {
-  display: none;
-}
-
 .contact-item__body {
   flex: 1;
   min-width: 0;

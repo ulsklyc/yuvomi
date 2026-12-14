@@ -29,6 +29,7 @@ const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../pu
 
 import { pageSource } from './page-files.js';
 import { markupOf, litDocument } from './lit-markup.js';
+const { initials } = /** @type {{ initials: (name: string, fallback: string) => string }} */ (await import('../public/utils/initials.js'));
 
 /**
  * Runs `fn` with lit-html's document: the card draws its picture with lit (a fragment).
@@ -96,7 +97,7 @@ test('ein Foto, das nicht laedt, gibt die Initialen frei, in Zeile und Karte', (
   const img = disc.querySelector('img');
   assert.ok(img, 'das Foto steht in der Scheibe');
   assert.equal(img.getAttribute('src'), '/api/v1/contacts/42/photo');
-  assert.match(disc.textContent, /DW|AW/, 'die Initialen liegen unter dem Foto bereit');
+  assert.equal(disc.textContent.trim(), initials(KONTAKT.name, '?'), 'die Initialen liegen unter dem Foto bereit');
   assert.ok(!img.hidden, 'vor dem Fehler ist das Foto sichtbar');
   img.dispatchEvent({ type: 'error' });
   assert.ok(img.hidden, 'ein Foto, das nicht laedt, tritt zurueck und zeigt die Initialen');
@@ -104,7 +105,7 @@ test('ein Foto, das nicht laedt, gibt die Initialen frei, in Zeile und Karte', (
   const row = markupOf(contacts.renderContactItem(mitFoto));
   const rowDisc = row.match(/<span class="contact-item__icon[^"]*contact-item__icon--photo[^"]*"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? '';
   assert.match(rowDisc, /<img [^>]*src="\/api\/v1\/contacts\/42\/photo"/, 'auch die Zeile zeigt das Foto');
-  assert.match(rowDisc.replace(/<[^>]+>/g, ''), /DW|AW/, 'und hat die Initialen darunter');
+  assert.equal(rowDisc.replace(/<[^>]+>/g, '').trim(), initials(KONTAKT.name, '?'), 'und hat die Initialen darunter');
 }));
 
 test('die Karte der Spalte bietet nur an, was der Kontakt hat, und setzt Daten als Text', () => withLitDocument(() => {

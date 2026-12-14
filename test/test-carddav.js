@@ -4042,7 +4042,7 @@ describe('Migration: Bestandsfotos ohne data-Praefix (#2128)', () => {
     const bulkWithPhoto = [];
     const watched = new Proxy(mdb, {
       get(target, prop) {
-        if (prop !== 'prepare') return Reflect.get(target, prop).bind?.(target) ?? Reflect.get(target, prop);
+        if (prop !== 'prepare') { const v = Reflect.get(target, prop); return typeof v === 'function' ? v.bind(target) : v; }
         return (/** @type {string} */ sql) => {
           const stmt = target.prepare(sql);
           return new Proxy(stmt, {
