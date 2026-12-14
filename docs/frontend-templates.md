@@ -1,6 +1,6 @@
 # Frontend templates with lit-html
 
-How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user is the quick-links manager (`public/components/quick-links-manager.ts`); Phase 4 moves the other dialogs one at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
+How Yuvomi draws a component with [lit-html](https://lit.dev/docs/libraries/standalone-templates/) instead of markup strings. The first user was the quick-links manager (`public/components/quick-links-manager.ts`); since Phase 4 the pages cut into folders under `public/pages/<module>/` draw with it too, one page at a time. Most conventions below are held by a lint rule (seen red against a fixture) or by a browser test, named with the convention. Two are prose only, marked as such: no free text in `style`, and no `value=` attribute on a field.
 
 lit-html is a template library, not a framework: no virtual DOM, no components, no build step of its own. It is pinned exactly (`package.json`, `IMPORTED_PACKAGES` in `test/test-vendor-policy.js`) and bundled by Vite like any other import.
 
@@ -59,7 +59,7 @@ Do not bind `value=` as an attribute on a field: it sets the default value, not 
 
 `t('key')` is bound as text: `${t('quickLinks.add')}`, never `esc(t(...))`. Attributes are quoted (`aria-label="${t('...')}"`); `test:control-dialect` reads quoted attribute bindings. Property, boolean and event bindings (`.value=`, `?hidden=`, `@click=`) stay unquoted.
 
-A `style` binding takes only values the schema already restricts (the quick-link colour is `#RRGGBB` in `server/openapi/schemas.js`); a free-text value never goes into `style` (prose only: no rule holds this; the CSP stops script, not CSS `style-src` allows inline styles, which lit's `style` bindings also rely on).
+A `style` binding takes only values the schema already restricts (the quick-link colour is `#RRGGBB`, `optionalHexColor` in `server/openapi/schemas/quicklinks.ts`); a free-text value never goes into `style` (prose only: no rule holds this; the CSP stops script, not CSS `style-src` allows inline styles, which lit's `style` bindings also rely on).
 
 ## Foreign markup
 
@@ -87,7 +87,7 @@ SortableJS moves the dragged row in the DOM itself; `repeat()` keeps two markers
 
 ## Tests run in a browser
 
-lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by lit is tested in a browser suite on the built app (`test:quick-links-browser`, `test:modal-signal-browser`, `test:dialog-a11y-browser`, all in the CI job `fasting-browser` and in `test:document-guards`) or in the component harness (`test:component-harness`). Node suites that read markup strings do not cover it.
+lit-html needs a real DOM; `test/mini-dom.js` is not one. A component drawn by lit is tested in a browser suite on the built app (`test:quick-links-browser`, `test:modal-signal-browser`, `test:dialog-a11y-browser`, all in `test:document-guards`; the first two also in the CI job `fasting-browser`) or in the component harness (`test:component-harness`, in both as well). A page drawn by lit is held by its golden master (`test:page-golden`, CI job `page-golden`: markup and computed style per seed state) and by behaviour suites that run the page. Node suites that read markup strings do not cover it.
 
 ## Not covered by a rule
 

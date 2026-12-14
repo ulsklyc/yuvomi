@@ -27,7 +27,7 @@ the guarantees are what did not change:
    SortableJS, libphonenumber) and `public/lucide.min.js` stay until phase 4 of the
    architecture roadmap moves them.
 4. **Markup is the DOM.** Pages build their markup with `insertAdjacentHTML`,
-   `replaceChildren()` and the DOM API, and user data goes through `esc()`; a component may
+   `replaceChildren()` and the DOM API, and user data goes through `esc()`; a page or component may
    instead draw with lit-html templates, which bind values without a markup string
    ([docs/frontend-templates.md](docs/frontend-templates.md)). No virtual DOM, no component
    framework, no `innerHTML` assignment.
@@ -211,7 +211,8 @@ lit escapes already (`LIT-ESC`); no second writer on an element given to `render
 The same script runs dependency-cruiser with the layer rules in `.dependency-cruiser.mjs`: no
 import cycles; `services/`, `utils/`, `middleware/` and `mcp/` never import `routes/`; only four
 named files import `server/services/push.js`, and only that file imports `web-push`; the server
-reads nothing from `public/` but `utils/` and `locales/`; `public/` never imports `server/`.
+imports nothing from `public/` but `public/shared/` (it reads `public/locales/` as files);
+`public/` never imports `server/`.
 The rights rules keep the visibility rules and the module verdict in `server/authorize/`:
 outside it no module imports anything but `server/authorize/index.ts`
 (`rights-only-through-authorize`, tests apart), the permission module never reaches
@@ -328,11 +329,14 @@ Understanding where things live helps you find the right place for your changes:
 server/
   index.js             # Express entry point, middleware chain
   db.js                # SQLite connection, encryption key, get
-  db/                  # Migration runner, backup and restore (used through db.js)
-  migrations/          # One file per migration (append-only)
-  auth.js              # Session auth + user management
-  routes/              # API route handlers - one file per module
-  services/            # Business logic (calendar sync, recurrence engine)
+  db/                  # Migration runner, baseline, transactions (withTx), backup and restore
+  migrations/          # One file per migration (append-only) plus the schema baseline
+  auth/                # Sessions, requireAuth, tokens and the auth routes (auth.js is the facade)
+  authorize/           # Rights: module verdict and row visibility, one entry index.ts
+  api/                 # validateRequest() and the formats of the schema check
+  openapi/             # The API schema, one operation per route (paths/, schemas/)
+  routes/              # API route handlers - one file per module, a folder for large ones
+  services/            # Business logic (calendar sync, recurrence engine, overview slices)
 public/                  # The source of the web app (what you edit)
   index.html           # SPA shell (single entry point)
   router.js            # Client-side History API router
@@ -340,7 +344,11 @@ public/                  # The source of the web app (what you edit)
   styles/
     tokens.css         # Design tokens - all colors, radii, shadows, fonts
   components/          # Reusable UI building blocks (modal, pickers, detail views); the Web Components among them use the yuvomi-* prefix
-  pages/               # Page modules - each exports a render() function
+  pages/               # Page modules - each exports a render() function; a cut page is a folder <module>/ with index.ts
+  shell/               # Navigation, module switches and the app frame
+  shared/              # Code that runs in the browser and on the server (dates, currencies)
+  utils/               # Browser helpers (esc(), safeUrl(), toasts, layout)
+  settings/            # The settings leaves
   sw.js                # Service worker source; the build fills in the precache list and the release
   offline.html         # Offline fallback page (served by service worker)
   browser-too-old.html # Notice for a browser below the floor, reached by the ES5 probe browser-floor.js
@@ -353,7 +361,7 @@ docs/                  # Product spec, screenshots
 **Key patterns:**
 
 - Every API route lives in `server/routes/` and answers JSON; an error it does not expect is not caught there but reaches the central error handler (see [Backend](#backend))
-- Every frontend page is an ES module in `public/pages/` that exports `render()`
+- Every frontend page is an ES module in `public/pages/` that exports `render()`: a single file, or since phase 4 a folder `public/pages/<module>/` whose `index.ts` is the entry
 - All design values come from `tokens.css` - never hardcode colors, radii, or shadows
 - Database migrations are appended as a new file `server/migrations/NNNN.ts` plus its line at the end of `server/migrations/index.ts` - never modify existing entries
 
