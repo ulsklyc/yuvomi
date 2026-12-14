@@ -3,12 +3,13 @@
  * Zweck: Was eine Buchung wirklich vom Bestand abzog, steht in der Zeile
  *        (`medication_logs.stock_deducted`, v291), und genau das geht beim
  *        Zuruecknehmen wieder zurueck - ueber PATCH (Dialog "Dosis-Eintrag")
- *        wie ueber /undo (Toast): hoechstens er, auch wenn der Client mehr
- *        verlangt. Bis hierher deckelte die Gutschrift nur auf die Dosis: bei
- *        0,5 Tabletten Rest und einer Dosis von 1 ging 0,5 ab, der Dialog
- *        schrieb beim Wieder-Oeffnen aber die volle Dosis gut, und der Bestand
- *        stand danach hoeher als vorher. Altzeilen (Spalte NULL) behalten den
- *        Deckel auf die Dosis.
+ *        wie ueber /undo (Toast), skip und ein wiederholtes POST: genau er,
+ *        gleich was der Client als `stock_credit` schickt. Bis hierher
+ *        deckelte die Gutschrift nur auf die Dosis: bei 0,5 Tabletten Rest und
+ *        einer Dosis von 1 ging 0,5 ab, der Dialog schrieb beim Wieder-Oeffnen
+ *        aber die volle Dosis gut, und der Bestand stand danach hoeher als
+ *        vorher. Altzeilen (Spalte NULL) nehmen den Client-Wert, auf die Dosis
+ *        gedeckelt.
  * Ausfuehren: node --test test/test-health-dose-stock.js (Teil von test:health-api)
  */
 import assert from 'node:assert/strict';
@@ -89,7 +90,7 @@ test('Dialog: abhaken bei 0,5 Rest und Dosis 1, wieder offen - der Bestand steht
 
   const reopened = await call('PATCH', `/logs/${lid}`, { status: 'pending', stock_credit: 1 });
   assert.equal(reopened.status, 200);
-  assert.equal(reopened.body.stock_credited, 0.5, 'gedeckelt auf den gespeicherten Abzug, nicht auf die Dosis');
+  assert.equal(reopened.body.stock_credited, 0.5, 'gutgeschrieben wird der gespeicherte Abzug, nicht die Dosis');
   assert.equal(stockOf(id), 0.5, 'kein Bestand aus dem Nichts');
   assert.equal(storedOf(lid), null, 'nach der Gutschrift ist nichts mehr offen');
 
@@ -99,14 +100,14 @@ test('Dialog: abhaken bei 0,5 Rest und Dosis 1, wieder offen - der Bestand steht
   assert.equal(storedOf(lid), 0.5, 'die Zeile haelt den echten Abzug');
   await call('PATCH', `/logs/${lid}`, { status: 'skipped', stock_credit: 1 });
   assert.equal(stockOf(id), 0.5);
-  // Weniger als abging verlangt: nur das geht zurueck.
+  // Weniger als abging verlangt: trotzdem geht der ganze Abzug zurueck.
   await call('PATCH', `/logs/${lid}`, { status: 'taken', stock_deduct: 1 });
   const partial = await call('PATCH', `/logs/${lid}`, { status: 'pending', stock_credit: 0.25 });
-  assert.equal(partial.body.stock_credited, 0.25);
-  assert.equal(stockOf(id), 0.25);
+  assert.equal(partial.body.stock_credited, 0.5);
+  assert.equal(stockOf(id), 0.5);
 });
 
-test('Undo: abhaken bei 0,5 Rest und Dosis 1, zuruecknehmen - die Zeile deckelt die Gutschrift', async () => {
+test('Undo: abhaken bei 0,5 Rest und Dosis 1, zuruecknehmen - die Gutschrift kommt aus der Zeile', async () => {
   const { id, lid } = await pendingEntry('Rest-Undo', 0.5);
   const taken = await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
   assert.equal(taken.body.stock_deducted, 0.5);
@@ -125,12 +126,6 @@ test('Undo: abhaken bei 0,5 Rest und Dosis 1, zuruecknehmen - die Zeile deckelt 
   await call('POST', `/logs/${lid}/undo`, { stock_credit: again.body.stock_deducted });
   assert.equal(stockOf(id), 0.5);
 
-  // `{}` schreibt wie bisher nichts gut: die Zeile ist Obergrenze, nicht Auftrag.
-  await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
-  await call('POST', `/logs/${lid}/undo`, {});
-  assert.equal(stockOf(id), 0, 'ohne verlangte Gutschrift keine');
-  assert.equal(storedOf(lid), null);
-  db.prepare('UPDATE medications SET stock_qty = 0.5 WHERE id = ?').run(id);
 
   // Bedarfsdosis: POST .../logs schreibt den Abzug ebenso in die neue Zeile.
   const prn = await call('POST', `/medications/${id}/logs`, { status: 'taken', dose_qty: 1, stock_deduct: 1 });
@@ -221,4 +216,28 @@ test('Ein wiederholtes POST .../logs, das einen genommenen Eintrag verlaesst, sc
   await call('POST', `/medications/${id}/logs`, { ...occurrence, status: 'taken', stock_deduct: 1 });
   assert.equal(stockOf(id), 0);
   assert.equal(storedOf(lid), 0.5);
+});
+
+// --------------------------------------------------------
+// DER GESPEICHERTE ABZUG IST DER BETRAG, NICHT NUR DIE OBERGRENZE
+// (Koordination zu #3232). "`{}` schreibt nichts gut" war eine Kruecke aus der
+// Zeit, als der Server den Abzug nicht kannte. Steht er in der Zeile, geht er
+// auf jedem Weg weg von `taken` genau zurueck, gleich was `stock_credit` sagt.
+// --------------------------------------------------------
+
+test('Gefuellte Zeile: PATCH auf pending ohne stock_credit schreibt den gespeicherten Abzug gut', async () => {
+  const { id, lid } = await pendingEntry('Ohne-Betrag', 0.5);
+  await call('PATCH', `/logs/${lid}`, { status: 'taken', stock_deduct: 1 });
+  assert.equal(stockOf(id), 0);
+  const reopened = await call('PATCH', `/logs/${lid}`, { status: 'pending' });
+  assert.equal(reopened.body.stock_credited, 0.5);
+  assert.equal(stockOf(id), 0.5, 'der Bestand steht wieder bei 0,5');
+
+  // Ebenso undo mit `{}` und mit einem kleineren Betrag als dem Abzug.
+  await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  await call('POST', `/logs/${lid}/undo`, {});
+  assert.equal(stockOf(id), 0.5, 'undo {} schreibt den Abzug gut');
+  await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  await call('POST', `/logs/${lid}/undo`, { stock_credit: 0.1 });
+  assert.equal(stockOf(id), 0.5, 'der Client-Betrag zaehlt nicht, wo der Abzug bekannt ist');
 });

@@ -86,57 +86,45 @@ function bookDose(logId, medId, qty) {
 }
 
 /**
- * Nimmt die Buchung eines genommenen Eintrags zurueck: schreibt gut, was
- * verlangt ist, nie mehr als sie abzog, und raeumt den Abzug in der Zeile ab
- * (NULL). JEDER Wechsel WEG von `taken` laeuft hierueber (PATCH, undo, skip,
- * ein wiederholtes POST .../logs), in der Transaktion des Aufrufers: der
- * Bestand bildet ab, was eingenommen wurde, gleich auf welchem Weg - auch ueber
- * API und MCP. Gibt den gutgeschriebenen Betrag zurueck.
+ * Nimmt die Buchung eines genommenen Eintrags zurueck: schreibt gut, was sie
+ * abzog, und raeumt den Abzug in der Zeile ab (NULL). JEDER Wechsel WEG von
+ * `taken` laeuft hierueber (PATCH, undo, skip, ein wiederholtes POST
+ * .../logs), in der Transaktion des Aufrufers: der Bestand bildet ab, was
+ * eingenommen wurde, gleich auf welchem Weg - auch ueber API und MCP. Gibt den
+ * gutgeschriebenen Betrag zurueck.
  *
- * Wege ohne eigenen Betrag (skip, POST) verlangen den gespeicherten Abzug
- * selbst (`creditTaken`); PATCH und undo reichen `stock_credit` des Clients
- * durch.
- *
- * Steht der Abzug in der Zeile, ist ER DIE OBERGRENZE: gutgeschrieben wird
- * `clientCredit`, hoechstens der gespeicherte Abzug. Der Client bleibt der, der
- * die Gutschrift verlangt (`{}` schreibt wie bisher nichts gut), aber er kennt
- * oft nur die Dosis (der Dialog "Dosis-Eintrag"), und mehr als abging darf nie
- * zurueckkommen.
+ * Steht der Abzug in der Zeile, geht GENAU ER zurueck; `clientCredit` zaehlt
+ * dann nicht. Die fruehere Regel "`{}` schreibt nichts gut" war eine Kruecke,
+ * solange der Server den Abzug nicht kannte: der Client musste ihn aus der
+ * Antwort der Buchung mitbringen, und der Dialog "Dosis-Eintrag", der nur die
+ * Dosis kennt, schrieb bei 0,5 Rest und einer Dosis von 1 eine ganze Tablette
+ * gut (Codex an #3232).
  *
  * ALTZEILE (stock_deducted NULL, vor v291 gebucht): die Zeile weiss nicht, was
  * abging. Dann bleibt die Regel von R23: der Betrag des Clients, gedeckelt auf
  * die Dosis des Eintrags (oder seines Zeitfensters) - ohne Deckel liesse sich
- * ueber das Zuruecknehmen ein beliebiger Bestand buchen.
+ * ueber das Zuruecknehmen ein beliebiger Bestand buchen. Wege ohne eigenen
+ * Betrag (skip, POST) reichen null durch und schreiben dort nichts gut.
  * @param {Record<string, any>} logRow die Zeile, wie ownLogRow sie liest
- * @param {number | null} clientCredit
+ * @param {number | null} clientCredit `stock_credit`, nur fuer Altzeilen
  */
 function creditDose(logRow, clientCredit) {
-  let cap;
+  let amount;
   if (logRow.stock_deducted != null) {
-    cap = Number(logRow.stock_deducted) || 0;
+    amount = Number(logRow.stock_deducted) || 0;
   } else {
     const planned = logRow.schedule_id
       ? db.get().prepare('SELECT dose_qty FROM medication_schedules WHERE id = ?').get(logRow.schedule_id)?.dose_qty
       : null;
-    cap = Number(logRow.dose_qty ?? planned ?? 0) || 0;
+    const cap = Number(logRow.dose_qty ?? planned ?? 0) || 0;
+    amount = clientCredit != null && clientCredit > 0 ? Math.min(clientCredit, cap) : 0;
   }
-  const amount = clientCredit != null && clientCredit > 0 ? Math.min(clientCredit, cap) : 0;
   if (amount > 0) {
     db.get().prepare('UPDATE medications SET stock_qty = stock_qty + ? WHERE id = ? AND stock_qty IS NOT NULL')
       .run(amount, logRow.medication_id);
   }
   db.get().prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(logRow.id);
   return amount;
-}
-
-/**
- * Die Gutschrift eines Weges ohne eigenen Betrag (skip, wiederholtes POST):
- * genau der gespeicherte Abzug. Eine Altzeile ohne ihn bucht nichts - wie bis
- * hierher, kein Betrag ist bekannt.
- * @param {Record<string, any>} logRow
- */
-function creditTaken(logRow) {
-  return creditDose(logRow, logRow.stock_deducted ?? null);
 }
 
 /**
@@ -547,7 +535,7 @@ router.post('/medications/:id/logs', validateRequest(), (req, res) => {
       const deducted = nextStatus === 'taken' && existing.status !== 'taken' ? bookDose(existing.id, medId, b.stock_deduct) : 0;
       // Verlaesst die Wiederholung `taken`, geht der Abzug zurueck wie bei
       // skip und undo (creditDose).
-      if (existing.status === 'taken' && nextStatus !== 'taken') creditTaken(existing);
+      if (existing.status === 'taken' && nextStatus !== 'taken') creditDose(existing, null);
       return { row: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(existing.id), created: false, deducted };
     }
     const result = db.get().prepare(`
@@ -589,7 +577,7 @@ function updateLogStatus(req, res, newStatus) {
   // (creditDose) - in derselben Transaktion wie der Statuswechsel.
   withTx(db.get(), () => {
     db.get().prepare('UPDATE medication_logs SET status = ?, taken_at = NULL WHERE id = ?').run('skipped', id);
-    if (logRow.status === 'taken') creditTaken(logRow);
+    if (logRow.status === 'taken') creditDose(logRow, null);
   });
   res.json({ data: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id), stock_deducted: 0 });
 }
@@ -631,9 +619,9 @@ function ownLogRow(id, viewer) {
 // benutzte, um vergessene Einnahmen nachzutragen, musste den Bestand von Hand
 // nachrechnen. Jetzt zieht ein Wechsel NACH `taken` ab (wie POST/take) und
 // haelt den Abzug in der Zeile fest, und ein Wechsel WEG von `taken` schreibt
-// `stock_credit` gut, hoechstens diesen Abzug (wie undo; eine Altzeile ohne
-// ihn deckelt auf die Dosis) - beides in derselben Transaktion wie der
-// Statuswechsel.
+// genau diesen Abzug gut (wie undo; nur eine Altzeile ohne ihn nimmt
+// `stock_credit`, auf die Dosis gedeckelt) - beides in derselben Transaktion
+// wie der Statuswechsel.
 // --------------------------------------------------------
 router.patch('/logs/:id', validateRequest(), (req, res) => {
   const viewer = viewerId(req);
@@ -682,8 +670,8 @@ router.patch('/logs/:id', validateRequest(), (req, res) => {
       return { deducted: bookDose(id, logRow.medication_id, b.stock_deduct), credited: 0 };
     }
     if (wasTaken && !willBeTaken) {
-      // `stock_credit`, gedeckelt auf den Abzug aus der Zeile; eine Altzeile
-      // ohne ihn deckelt auf die Dosis (creditDose, R23 D6).
+      // Der Abzug aus der Zeile; nur eine Altzeile ohne ihn nimmt
+      // `stock_credit`, auf die Dosis gedeckelt (creditDose, R23 D6).
       return { deducted: 0, credited: creditDose(logRow, b.stock_credit ?? null) };
     }
     return { deducted: 0, credited: 0 };
@@ -723,7 +711,7 @@ router.delete('/logs/:id', validateRequest(), (req, res) => {
 
 // --------------------------------------------------------
 // POST /logs/:id/undo (R23, D6)
-// Body: { stock_credit? }  - was die Buchung abgezogen hat (`stock_deducted`)
+// Body: { stock_credit? }  - nur fuer Altzeilen ohne gespeicherten Abzug
 //
 // DER RUECKWEG DES TOASTS nach "Eingenommen"/"Ausgelassen". Bis R23 korrigierte
 // das Zuruecknehmen nur den Eintrag, nie den Bestand (#701) - eine versehentlich
@@ -732,10 +720,10 @@ router.delete('/logs/:id', validateRequest(), (req, res) => {
 //  - ein geplanter Eintrag steht wieder aus (`pending`, ohne Einnahmezeit) -
 //    loeschen hiesse, der Scheduler legte ihn beim naechsten Lauf neu an;
 //  - ein Eintrag ohne Plan (Bedarfsdosis) geht ganz, er war die Tat selbst;
-//  - der Bestand bekommt `stock_credit` gut, aber nur, wo einer gefuehrt wird,
-//    und nie mehr als den Abzug, den die Buchung in der Zeile festhielt (v291,
-//    #3176); eine Altzeile ohne ihn deckelt auf die Dosis des Eintrags
-//    (creditDose).
+//  - der Bestand bekommt den Abzug gut, den die Buchung in der Zeile
+//    festhielt (v291, #3176), aber nur, wo einer gefuehrt wird; nur eine
+//    Altzeile ohne ihn nimmt `stock_credit`, auf die Dosis des Eintrags
+//    gedeckelt (creditDose).
 // Nur, wer das Medikament schreiben darf, kommt hierher (writableChild).
 // --------------------------------------------------------
 router.post('/logs/:id/undo', validateRequest(), (req, res) => {
@@ -749,11 +737,11 @@ router.post('/logs/:id/undo', validateRequest(), (req, res) => {
   if (logRow.status === 'pending') {
     return res.status(409).json({ error: 'This dose is not recorded.', code: 409, reason: 'health_dose_pending' });
   }
-  // Ein ausgelassener Eintrag hat nichts abgezogen, also nichts gutzuschreiben.
-  // Fuer einen genommenen NIE MEHR ALS DER ABZUG AUS DER ZEILE, bei einer
-  // Altzeile ohne ihn nie mehr als die Dosis des Eintrags (Sicherheitspruefung
-  // zu R23, creditDose): die Gutschrift kommt vom Client, und ohne Deckel
-  // liesse sich ueber das Zuruecknehmen ein beliebiger Bestand buchen.
+  // Ein ausgelassener Eintrag hat nichts abgezogen, also nichts gutzuschreiben
+  // (skip hat einen Abzug schon zurueckgegeben). Fuer einen genommenen geht der
+  // Abzug aus der Zeile zurueck; nur bei einer Altzeile ohne ihn kommt der
+  // Betrag vom Client, NIE MEHR ALS DIE DOSIS DES EINTRAGS (Sicherheitspruefung
+  // zu R23, creditDose).
   const removed = withTx(db.get(), () => {
     if (logRow.status === 'taken') creditDose(logRow, credit);
     if (!logRow.schedule_id) {

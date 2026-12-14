@@ -2488,11 +2488,14 @@ test('Logs: PATCH auf taken bucht ab, PATCH weg von taken schreibt gut (#3176)',
   assert.equal(back.body.data.taken_at, null);
   assert.equal(stockOf(id), 10, 'der Bestand ist wieder voll');
 
-  // Ohne stock_credit schreibt die Korrektur nichts gut.
+  // ALTZEILE (vor v291 gebucht, stock_deducted NULL): ohne stock_credit
+  // schreibt die Korrektur nichts gut, die Zeile kennt den Abzug nicht. Eine
+  // gefuellte Zeile schreibt ihn auch ohne gut (test-health-dose-stock.js).
   await call('PATCH', `/logs/${lid}`, { status: 'taken', stock_deduct: 2 });
   assert.equal(stockOf(id), 8);
+  db.prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(lid);
   await call('PATCH', `/logs/${lid}`, { status: 'skipped' });
-  assert.equal(stockOf(id), 8, 'kein stock_credit mitgeschickt: kein Bestand geht zurueck');
+  assert.equal(stockOf(id), 8, 'Altzeile, kein stock_credit mitgeschickt: kein Bestand geht zurueck');
 });
 
 test('Logs: PATCH schreibt nie mehr gut als die Dosis des Eintrags (#3176)', async () => {
