@@ -50,8 +50,8 @@ console.log('\n[Google Multi] Selection helpers\n');
 
 test('setCalendarEnabled inserts an enabled selection row', () => {
   db.prepare('DELETE FROM google_calendar_selection').run();
-  __test.setCalendarEnabled('fam@group.calendar.google.com', true, { name: 'Familie', color: '#34A853' });
-  const rows = __test.listSelection();
+  __test.setCalendarEnabled(db, 'fam@group.calendar.google.com', true, { name: 'Familie', color: '#34A853' });
+  const rows = __test.listSelection(db);
   assertEqual(rows.length, 1);
   assertEqual(rows[0].calendar_id, 'fam@group.calendar.google.com');
   assertEqual(rows[0].enabled, 1);
@@ -62,14 +62,14 @@ test('setCalendarEnabled(false) clears the calendar sync_token and removes its e
   db.prepare('DELETE FROM google_calendar_selection').run();
   db.prepare("DELETE FROM external_calendars").run();
   db.prepare("DELETE FROM calendar_events").run();
-  const calRefId = __test.upsertExternalCalendar('google', 'kids@g', 'Kids', '#FF0000');
-  __test.setCalendarEnabled('kids@g', true, { name: 'Kids', color: '#FF0000' });
+  const calRefId = __test.upsertExternalCalendar(db, 'google', 'kids@g', 'Kids', '#FF0000');
+  __test.setCalendarEnabled(db, 'kids@g', true, { name: 'Kids', color: '#FF0000' });
   db.prepare("UPDATE google_calendar_selection SET sync_token = 'tok' WHERE calendar_id = 'kids@g'").run();
   db.prepare(`INSERT INTO calendar_events
     (title, start_datetime, external_calendar_id, external_source, calendar_ref_id, created_by)
     VALUES ('X', '2026-06-01T10:00', 'gev1', 'google', ?, 1)`).run(calRefId);
 
-  __test.setCalendarEnabled('kids@g', false);
+  __test.setCalendarEnabled(db, 'kids@g', false);
 
   const row = db.prepare("SELECT enabled, sync_token FROM google_calendar_selection WHERE calendar_id = 'kids@g'").get();
   assertEqual(row.enabled, 0);
@@ -80,8 +80,8 @@ test('setCalendarEnabled(false) clears the calendar sync_token and removes its e
 
 test('recordSyncToken persists a per-calendar token + last_sync', () => {
   db.prepare('DELETE FROM google_calendar_selection').run();
-  __test.setCalendarEnabled('a@g', true, { name: 'A', color: null });
-  __test.recordSyncToken('a@g', 'newtoken');
+  __test.setCalendarEnabled(db, 'a@g', true, { name: 'A', color: null });
+  __test.recordSyncToken(db, 'a@g', 'newtoken');
   const row = db.prepare("SELECT sync_token, last_sync FROM google_calendar_selection WHERE calendar_id = 'a@g'").get();
   assertEqual(row.sync_token, 'newtoken');
   assert(row.last_sync, 'last_sync muss gesetzt sein');

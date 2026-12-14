@@ -65,7 +65,7 @@ test('the shipped build starts, switches pages through its chunks and warms them
     assert.ok(head.table, '#yuvomi-page-urls fehlt');
     assert.deepEqual(head.sourceScripts, [], 'Modulskripte mit Quellpfad im ausgelieferten Dokument');
 
-    for (const [route, source] of [['/tasks', '/pages/tasks.js'], ['/calendar', '/pages/calendar.js']]) {
+    for (const [route, source] of [['/tasks', '/pages/tasks/index.ts'], ['/calendar', '/pages/calendar/index.ts']]) {
       await page.evaluate((/** @type {string} */ r) => window.yuvomi.navigate(r), route);
       await settle(page);
       assert.equal(await page.evaluate(() => location.pathname), route);
@@ -144,7 +144,7 @@ test('the service worker registers and precaches the hashed chunks', async () =>
       }
     });
     assert.ok(cached.urls.length >= 150, `nur ${cached.urls.length} Eintraege im Shell-Cache`);
-    for (const source of ['/pages/dashboard/index.ts', '/pages/calendar.js', '/pages/tasks.js']) {
+    for (const source of ['/pages/dashboard/index.ts', '/pages/calendar/index.ts', '/pages/tasks/index.ts']) {
       assert.ok(cached.urls.includes(table[source]), `${table[source]} (${source}) fehlt im Precache`);
     }
     assert.ok(cached.urls.some((/** @type {string} */ u) => /^\/assets\/index-[\w-]+\.js$/.test(u)), 'der gebaute Eintrag fehlt im Precache');
@@ -182,7 +182,7 @@ test('the running worker serves cached hashed chunks without the network and kee
     cdp.on('Network.requestWillBeSent', (/** @type {any} */ e) => workerRequests.push(new URL(e.request.url).pathname));
     await cdp.send('Network.enable');
 
-    const chunks = ['/pages/budget.js', '/pages/notes.js', '/pages/contacts.js'].map((source) => table[source]);
+    const chunks = ['/pages/budget.js', '/pages/notes/index.ts', '/pages/contacts/index.ts'].map((source) => table[source]);
     assert.ok(chunks.every(Boolean), 'Seitenliste ohne die erwarteten Seiten');
     const statuses = await page.evaluate(async (/** @type {string[]} */ urls) => Promise.all(urls.map(async (u) => (await fetch(u)).status)), chunks);
     assert.deepEqual(statuses, chunks.map(() => 200));

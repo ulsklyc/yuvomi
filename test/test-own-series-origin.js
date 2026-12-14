@@ -110,7 +110,7 @@ function reset() {
     INSERT INTO sync_config (key, value) VALUES ('household_timezone', ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
   `).run(ZONE);
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
 }
 
@@ -244,7 +244,7 @@ const PROVIDERS = {
     setup() {
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_access_token','a')").run();
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_refresh_token','r')").run();
-      google.__test.setCalendarEnabled('family', true, { name: 'Family' });
+      google.__test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
       this.calendar = fakeGoogle();
       this.target = { target_google_calendar_id: 'family' };
     },
@@ -363,7 +363,7 @@ const PROVIDERS = {
   iCloud: {
     setup() {
       this.url = dav.addCollection('icloud', { name: 'iCloud', components: ['VEVENT'] });
-      appleCalendar.saveCredentials(dav.url, 'u', 'p');
+      appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
       // Die alte iCloud-Verbindung kennt kein Ziel am Termin: hinauf geht, was
       // in keinem oder im Standardkalender liegt.
       this.target = {};
@@ -558,7 +558,7 @@ for (const name of Object.keys(PROVIDERS)) {
   });
 
   test(`${name} [${ZONE}] Sekunden im eingelesenen Start: das Formular kann sie nicht halten, verfasst ist damit nichts`, async () => {
-    // Der Dialog schickt `YYYY-MM-DDTHH:MM` (public/pages/calendar.js,
+    // Der Dialog schickt `YYYY-MM-DDTHH:MM` (public/pages/calendar/,
     // `eventStartFromForm`). Ein eingelesener Start mit Sekunden kommt deshalb
     // bei JEDER Bearbeitung ohne sie zurück. Das ist keine Entscheidung des
     // Nutzers über den Start, und die Serie bleibt die des Anbieters.

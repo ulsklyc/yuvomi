@@ -341,8 +341,7 @@ test('GET /reminders und /all: wer das Dokument nicht oeffnen darf, liest auch d
 async function deliver() {
   const push = [];
   const channel = [];
-  await processDueNotifications({
-    database: get(),
+  await processDueNotifications(get(), {
     channelStore: createNotificationChannelStore({ db: get() }),
     pushService: { sendPushToUser: async (_db, userId, message) => { push.push({ userId, ...message }); return 1; } },
     providers: {

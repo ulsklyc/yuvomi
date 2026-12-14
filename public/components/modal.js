@@ -60,7 +60,7 @@ let _modalFormSeq = 0;
  * NICHT JEDES MODAL IST EIN FORMULAR. Der Dirty-Guard vergleicht stumpf alle
  * `input/select/textarea` im Kasten gegen ihren Stand beim Oeffnen - fuer ein
  * Formular mit „Speichern" genau richtig, fuer ein ANSICHTSBLATT falsch: die
- * Filter des Kalenders (pages/calendar.js, openCalendarFilters) sind eine Reihe
+ * Filter des Kalenders (pages/calendar/filters-sheet.ts, openCalendarFilters) sind eine Reihe
  * Schalter, die SOFORT wirken und sofort gespeichert sind. Es gibt dort weder
  * einen Speichern-Knopf noch etwas zu verwerfen - trotzdem fragte jedes
  * Schliessen nach dem Umlegen einer Ebene „Aenderungen verwerfen?", und ein
@@ -2525,6 +2525,9 @@ function wireConfirmation(panel, finish, onConfirm) {
  * Angabe steht dort weiterhin „Abbrechen".
  * Optionales `onConfirm` wird vor dem Schliessen abgewartet. Bei einem Fehler
  * bleibt der Dialog fuer einen erneuten Versuch offen und zeigt die Meldung.
+ * @param {string} message
+ * @param {{ confirmLabel?: string, cancelLabel?: string, danger?: boolean, detail?: string | null, onConfirm?: () => unknown }} [options]
+ * @returns {Promise<boolean>}
  */
 export function confirmModal(message, { confirmLabel, cancelLabel, danger = false, detail = null, onConfirm } = {}) {
   return new Promise((resolve) => {
@@ -2664,7 +2667,10 @@ function createAskOverModal({
   };
 }
 
-export const askOverModal = createAskOverModal();
+// Wie confirmOverModal: die Form der gelieferten Funktion fuer Aufrufer mit Typen.
+export const askOverModal = /** @type {<T>(ask: () => Promise<T>) => Promise<T>} */ (
+  /** @type {unknown} */ (createAskOverModal())
+);
 
 /** Nur fuer Tests: Gesten und Bestaetigungen ohne echtes Panel treiben. */
 export const __test = {

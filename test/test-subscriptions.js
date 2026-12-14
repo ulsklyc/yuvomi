@@ -439,6 +439,10 @@ try {
     assert.equal(renew1.body.data.occurrences_remaining, 1);
     const countedEntryId = renew1.body.data.budget_entry_id;
     assert.ok(countedEntryId, 'aktives Abo hält Budget-Eintrag');
+    // Die verknuepfte Buchung laesst sich im Budget-Dialog auf "erst nach
+    // Bestaetigung buchen" stellen (#2534). Verlaengern heisst bezahlt: die
+    // bezahlte Buchung zaehlt danach in Summen und Kontostand.
+    database.prepare('UPDATE budget_entries SET is_pending = 1 WHERE id = ?').run(countedEntryId);
 
     const renew2 = await jsonReq('POST', `/${countedId}/renew`, {});
     assert.equal(renew2.body.data.status, 'completed');
@@ -449,8 +453,8 @@ try {
     // sie bleibt am bezahlten Tag stehen und ist nicht mehr verknuepft; eine
     // naechste entsteht nicht. Die Erinnerung geht (#594).
     assert.deepEqual(
-      { ...database.prepare('SELECT date, amount FROM budget_entries WHERE id = ?').get(countedEntryId) },
-      { date: '2027-02-15', amount: -100 },
+      { ...database.prepare('SELECT date, amount, is_pending FROM budget_entries WHERE id = ?').get(countedEntryId) },
+      { date: '2027-02-15', amount: -100, is_pending: 0 },
       'die letzte bezahlte Zahlung steht im Budget',
     );
     assert.equal(renew2.body.data.budget_entry_id, null, 'nicht mehr verknuepft');

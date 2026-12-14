@@ -1,0 +1,114 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/notes 403
+# GET /api/v1/notes/categories 403
+# GET /api/v1/preferences 200
+# render rejected: ApiError: Du hast keinen Zugriff auf dieses Modul.
+<main id="component-root">
+  <div class="app-page app-page--fold-head app-page--full notes-page" data-composition="full">
+    <div class="notes-toolbar page-toolbar page-toolbar--fold-search page-toolbar--title-tools">
+      <h1 class="page-toolbar__title">
+        Notizen
+      </h1>
+      <label class="notes-toolbar__search page-search page-toolbar__center" for="notes-search">
+        <span class="page-search__label sr-only">
+          Notizen durchsuchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="notes-search" placeholder="Notizen durchsuchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <div class="notes-manage-categories notes-toolbar__tools">
+          <button aria-label="Kategorien verwalten" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--direct page-tools-btn--wide-only" data-action="manage-categories" title="Kategorien verwalten" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+          </button>
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--fold-only popover-menu__trigger" popovertarget="notes-tools-menu" title="Weitere Aktionen" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+            </i>
+          </button>
+          <div class="popover-menu" id="notes-tools-menu" popover role="menu">
+            <button class="popover-menu__item" data-action="fold-search" data-fold-search="notes-search" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="search">
+              </i>
+              <span>
+                Notizen durchsuchen
+              </span>
+            </button>
+            <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="tags">
+              </i>
+              <span>
+                Kategorien verwalten
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes-scroll page-scrollport" data-scroll-port="notes">
+      <div aria-hidden="true" class="notes-filters page-chip-row" data-pending id="notes-filters">
+        <span class="notes-filters__skeleton skeleton">
+        </span>
+        <span class="notes-filters__skeleton skeleton">
+        </span>
+        <span class="notes-filters__skeleton skeleton">
+        </span>
+      </div>
+      <div aria-busy="true" class="notes-grid" id="notes-grid">
+        <div aria-hidden="true" class="skeleton-list">
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-line skeleton-line--title">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--medium">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--full">
+            </div>
+          </div>
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-line skeleton-line--title">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--medium">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--full">
+            </div>
+          </div>
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-line skeleton-line--title">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--medium">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--full">
+            </div>
+          </div>
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-line skeleton-line--title">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--medium">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--full">
+            </div>
+          </div>
+          <div class="skeleton-card">
+            <div class="skeleton skeleton-line skeleton-line--title">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--medium">
+            </div>
+            <div class="skeleton skeleton-line skeleton-line--full">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Neue Notiz" class="page-fab" data-dock-label="Notiz" id="fab-new-note">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

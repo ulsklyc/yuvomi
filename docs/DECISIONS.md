@@ -205,7 +205,7 @@ head untouched - and only then did the jump stop, with the task rows still endin
 ### Where the rule lives
 
 - **The construction:** `app-page--full` on the page root, and `is-reading-measure` toggled
-  on that root per view (`public/pages/calendar.js`, `public/pages/tasks.js`).
+  on that root per view (`public/pages/calendar/`, `public/pages/tasks/views/chrome.ts`).
   `.app-page.is-reading-measure` in `public/styles/layout.css` sets the measure, and rows and
   filter rows cap themselves at it; the head reads nothing from it.
 - **The guards** in `test/test-frontend-audit.js`. "EIN Kopf, EINE Breite" recognises the
@@ -455,10 +455,13 @@ Not in one function, because it is a rule about which columns get written at all
 consequences: `recipe_ingredients` keeps a quantity as free text and `pantry_items` keeps a number
 plus a unit, and the comment above `pantry_items.quantity` (`server/migrations/0108.ts`) says why - a stepper and
 a minimum need a number. Bridging the two is a household statement, not a computation over a
-catalogue. Since migration 222 (#1335) that statement has a table of its own,
-`recipe_ingredient_pantry_matches`, and it is written on confirmation only:
-`PUT /recipes/:id/ingredient-match` in `server/routes/recipes.js` is the one route that creates a
-match.
+catalogue. Since migration 222 (#1335) that statement has a table of its own, and it is written on
+confirmation only: `PUT /recipes/:id/ingredient-match` in `server/routes/recipes.js` is the one
+route that creates a match. Since migration 288 (#1448, step 4) the table is
+`pantry_product_matches`, and the statement is the household's: "this wording means this product",
+confirmed once for every recipe that uses the wording. That is still the household's own word
+about its own wording and its own products, not an identity Yuvomi infers; the same wording in
+another recipe is the same statement, not a guess.
 
 ### What counts as undoing it
 
@@ -1093,8 +1096,8 @@ it before the data arrives.
 ### Where the rule lives
 
 - `contentSpanRows` and `TILE_GEOMETRY` in `public/utils/dashboard-widgets.js`: rows times row
-  height plus header and padding, in tracks of `--dashboard-row-unit` (4px). Each renderer in
-  `public/pages/dashboard.js` describes its content as a function of size (`tileSpanAttrs`,
+  height plus header and padding, in tracks of `--dashboard-row-unit` (4px). Each renderer under
+  `public/pages/dashboard/` describes its content as a function of size (`tileSpanAttrs`,
   `TILE_PARTS` for tiles that are not lists) and writes `data-span-rows`; `dashboard.css` turns
   `--tile-rows` into the span. A row in a tile has one fixed height from tablet width up, so its
   title stays on one line there.

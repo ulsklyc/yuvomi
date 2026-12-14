@@ -28,9 +28,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 globalThis.window = globalThis.window ?? {};
-globalThis.window.yuvomi = { showToast: () => {} };
+globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ showToast: () => {} }));
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 
 // --------------------------------------------------------------------------
 // Ein Formular-Doppel
@@ -242,7 +242,7 @@ async function openForm({ mode = 'create', event = null, targets = TARGETS, defa
   globalThis.__apiStub = {
     get: async (path) => (path === '/calendar/sync-targets' ? { data: targets } : { data: [] }),
   };
-  calendar.wireEventForm(panel, { mode, event, reminder: [] });
+  calendar.wireEventForm(/** @type {HTMLElement} */ (/** @type {unknown} */ (panel)), /** @type {Parameters<typeof calendar.wireEventForm>[1]} */ (/** @type {unknown} */ ({ mode, event, reminder: [] })));
   delete globalThis.__apiStub;
   await settle();
   return panel;
@@ -352,6 +352,25 @@ test('#1332: nennen zwei Kalender dieselbe Person, bleibt es beim eigenen Wortla
   assert.equal(hint(panel, AMBIGUOUS).hidden, false);
   assert.equal(hint(panel, AMBIGUOUS).textContent, 'calendar.syncTargetAssigneeAmbiguous');
   assert.equal(hint(panel, SEVERAL).hidden, true, 'keine zweite Erklaerung daneben');
+});
+
+test('#1125: ein mehrdeutiges Ziel klappt die Einstellungen auf, und eine Wahl von Hand nimmt den Hinweis zurueck', async () => {
+  const doppelt = {
+    ...TARGETS,
+    caldav: [...TARGETS.caldav, {
+      accountId: 5, accountName: 'Mailbox', calendarUrl: 'https://dav.example.org/cal/emma/',
+      calendarName: 'Emma Sport', defaultAssigneeUserId: 3,
+    }],
+  };
+  const panel = await openForm({ targets: doppelt });
+  await userAssigns(panel, 3);
+  assert.equal(hint(panel, AMBIGUOUS).hidden, false);
+  assert.equal(advancedOpen(panel), true, 'der Hinweis steht in den Einstellungen - zu hiesse ungesagt');
+
+  const select = panel.querySelector('#event-sync-target');
+  select.value = LEO;
+  select.dispatch('change');
+  assert.equal(hint(panel, AMBIGUOUS).hidden, true, 'die eigene Wahl erklaert sich selbst');
 });
 
 // --------------------------------------------------------------------------

@@ -343,6 +343,7 @@ describe('supportsComponent: Termine und Aufgaben teilen eine Regel (#617)', () 
 // caldav_calendar_selection schreibt, laeuft ueber eventCalendars() - Lint-Regel CAL-SELECTION (F16).
 
 describe('Aufgabenlisten erscheinen ohne Knopfdruck (#617)', () => {
+  /** @type {any} */
   let db;
 
   function stubClient(components) {
@@ -399,7 +400,7 @@ describe('Aufgabenlisten erscheinen ohne Knopfdruck (#617)', () => {
     // Das Anlegen eines Kontos entdeckt nur Kalender. Ohne diesen Griff zum
     // Server blieb die Seite leer, bis jemand "Aktualisieren" fand - und der
     // Abgleich sah kaputt aus, obwohl er nur nichts zu tun hatte.
-    const lists = await getReminderLists(1, { createClient: stubClient(['VTODO']) });
+    const lists = await getReminderLists(db, 1, { createClient: stubClient(['VTODO']) });
 
     assert.strictEqual(lists.length, 1);
     assert.strictEqual(lists[0].listName, 'Aufgaben');
@@ -408,13 +409,13 @@ describe('Aufgabenlisten erscheinen ohne Knopfdruck (#617)', () => {
 
   it('liest danach aus der Datenbank, ohne den Server erneut zu fragen', async () => {
     const explode = async () => { throw new Error('darf den Server nicht erneut fragen'); };
-    const lists = await getReminderLists(1, { createClient: explode });
+    const lists = await getReminderLists(db, 1, { createClient: explode });
     assert.strictEqual(lists.length, 1);
   });
 
   it('behält eine eingeschaltete Liste über eine erneute Suche hinweg', async () => {
     db.prepare('UPDATE caldav_reminder_selection SET enabled = 1').run();
-    const lists = await getReminderLists(1, { refresh: true, createClient: stubClient(['VTODO']) });
+    const lists = await getReminderLists(db, 1, { refresh: true, createClient: stubClient(['VTODO']) });
     assert.strictEqual(lists[0].enabled, true, 'die Auswahl des Nutzers darf eine Suche nicht zurücksetzen');
   });
 
@@ -430,7 +431,7 @@ describe('Aufgabenlisten erscheinen ohne Knopfdruck (#617)', () => {
     });
 
     db.prepare('DELETE FROM caldav_reminder_selection').run();
-    const lists = await getReminderLists(1, { refresh: true, createClient: silentServer });
+    const lists = await getReminderLists(db, 1, { refresh: true, createClient: silentServer });
     assert.deepStrictEqual(lists.map(l => l.listName), ['Eins', 'Zwei']);
   });
 
@@ -444,13 +445,13 @@ describe('Aufgabenlisten erscheinen ohne Knopfdruck (#617)', () => {
     let calls = 0;
     const emptyServer = async () => { calls++; return { fetchCalendars: async () => [] }; };
 
-    assert.deepStrictEqual(await getReminderLists(1, { createClient: emptyServer }), []);
-    assert.deepStrictEqual(await getReminderLists(1, { createClient: emptyServer }), []);
-    assert.deepStrictEqual(await getReminderLists(1, { createClient: emptyServer }), []);
+    assert.deepStrictEqual(await getReminderLists(db, 1, { createClient: emptyServer }), []);
+    assert.deepStrictEqual(await getReminderLists(db, 1, { createClient: emptyServer }), []);
+    assert.deepStrictEqual(await getReminderLists(db, 1, { createClient: emptyServer }), []);
     assert.strictEqual(calls, 1, 'ein leeres Ergebnis muss gemerkt werden');
 
     // Der Knopf sucht weiterhin auf Zuruf.
-    await getReminderLists(1, { refresh: true, createClient: emptyServer });
+    await getReminderLists(db, 1, { refresh: true, createClient: emptyServer });
     assert.strictEqual(calls, 2);
   });
 
@@ -494,6 +495,7 @@ describe('VTODO-Hierarchie über RELATED-TO (#671)', () => {
 });
 
 describe('applyTaskRelations (#671)', () => {
+  /** @type {any} */
   let db;
 
   const seed = (rows) => {
@@ -530,7 +532,7 @@ describe('applyTaskRelations (#671)', () => {
       ['nether', 'AOS4 Nether', 'aos-4', []],
       ['end', 'AOS4 End', 'aos-4', []],
     ]);
-    applyTaskRelations(map);
+    applyTaskRelations(db, map);
     assert.strictEqual(parentOf(map, 'aos-4'), null);
     assert.strictEqual(parentOf(map, 'nether'), map.get('aos-4').taskId);
     assert.strictEqual(parentOf(map, 'end'), map.get('aos-4').taskId);
@@ -545,7 +547,7 @@ describe('applyTaskRelations (#671)', () => {
       ['nether', 'AOS4 Nether', 'aos-4', []],
       ['aos-4', 'AOS 4', null, []],
     ]);
-    applyTaskRelations(map);
+    applyTaskRelations(db, map);
     assert.strictEqual(parentOf(map, 'nether'), map.get('aos-4').taskId);
     _resetTestDatabase();
   });
@@ -555,7 +557,7 @@ describe('applyTaskRelations (#671)', () => {
       ['aos-4', 'AOS 4', null, ['nether']],
       ['nether', 'AOS4 Nether', null, []],
     ]);
-    applyTaskRelations(map);
+    applyTaskRelations(db, map);
     assert.strictEqual(parentOf(map, 'nether'), map.get('aos-4').taskId);
     _resetTestDatabase();
   });
@@ -568,7 +570,7 @@ describe('applyTaskRelations (#671)', () => {
       ['b', 'Mitte', 'a', []],
       ['c', 'Unten', 'b', []],
     ]);
-    applyTaskRelations(map);
+    applyTaskRelations(db, map);
     assert.strictEqual(parentOf(map, 'b'), map.get('a').taskId);
     assert.strictEqual(parentOf(map, 'c'), map.get('a').taskId);
     _resetTestDatabase();
@@ -576,7 +578,7 @@ describe('applyTaskRelations (#671)', () => {
 
   it('lässt einen unbekannten Elternteil flach, statt zu raten', () => {
     const map = seed([['waise', 'Kind ohne Eltern', 'nicht-abgerufen', []]]);
-    applyTaskRelations(map);
+    applyTaskRelations(db, map);
     assert.strictEqual(parentOf(map, 'waise'), null);
     _resetTestDatabase();
   });
@@ -586,7 +588,7 @@ describe('applyTaskRelations (#671)', () => {
       ['a', 'A', 'b', []],
       ['b', 'B', 'a', []],
     ]);
-    applyTaskRelations(map);
+    applyTaskRelations(db, map);
     assert.strictEqual(parentOf(map, 'a'), null);
     assert.strictEqual(parentOf(map, 'b'), null);
     _resetTestDatabase();
@@ -600,14 +602,14 @@ describe('applyTaskRelations (#671)', () => {
       ['nether', 'AOS4 Nether', null, [], 'aos-4'],
     ]);
     assert.strictEqual(parentOf(map, 'nether'), map.get('aos-4').taskId, 'Vorbedingung');
-    applyTaskRelations(map);
+    applyTaskRelations(db, map);
     assert.strictEqual(parentOf(map, 'nether'), null);
     _resetTestDatabase();
   });
 
   it('ignoriert den Selbstbezug', () => {
     const map = seed([['a', 'A', 'a', []]]);
-    applyTaskRelations(map);
+    applyTaskRelations(db, map);
     assert.strictEqual(parentOf(map, 'a'), null);
     _resetTestDatabase();
   });

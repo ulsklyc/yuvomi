@@ -21,12 +21,150 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   time field now says when the reminder will arrive. A message about the due date (a reminder
   without a date, a date or time it cannot read) stands under that field, and the dialog moves
   there, instead of at the bottom below the fold; the other messages at the bottom scroll into view.
+- **Stock: four more units, tube, roll, box and portion (#2607).** Toothpaste, kitchen roll,
+  a box of tea and a portion of frozen soup no longer have to be counted as pieces. The units
+  count in steps of one, show in every language with their plural, and a shopping quantity like
+  "2 rolls" or "3 Rollen" is read as that unit when it moves to the pantry. For API clients,
+  `unit` on the pantry endpoints additionally accepts `tube`, `roll`, `box` and `portion`.
+- **Single budget entries and transfers can wait for confirmation before they count (#2534).** The
+  "Book only after confirmation" switch in the entry and transfer dialogs now applies to one-off
+  entries and transfers as well as recurring series. An expected entry (`is_pending = 1`) is listed
+  under Planned with the Expected badge and reported in the outstanding line under the summary cards,
+  but stays out of every total and account balance until it is confirmed with an optional corrected
+  amount and date; on a transfer pair, both legs wait and are confirmed together.
+- **Stock: take an amount from an item by typing it** (#1891). 30 g of butter for a roux from
+  250 g: the item dialog has "Take an amount" under the quantity, you type 30, and the item goes
+  to 220 g, without doing the sum yourself. The amount is in the unit of the item, and the server
+  subtracts it, so two people taking from the same item at the same time both count. Taking more
+  than there is sets the item to 0; the dialog warns before, and the message says the item is used
+  up. The message offers undo, which puts back exactly what was taken, also when someone changed
+  the item in between. Taking the last of an item stops its best-before reminder, as the minus
+  button does. The amount is read in your region's writing, so "0,5" is half a kilo also in a
+  browser set to English, and a second tap after a lost answer does not take twice. Plus and
+  minus keep their fixed steps. For API clients,
+  `POST /api/v1/pantry/{itemId}/take` takes `{ amount }` and answers with the item and `taken`,
+  the amount really taken; `POST /api/v1/pantry/{itemId}/take/undo` puts it back. `PATCH` with
+  `quantity` works as before.
+- **Shopping: price estimation and cost calculator** (part 2 of #1003). Open items without a
+  typed price show an estimate based on the last purchase of an item with the same name. One
+  quiet line at the end of the list shows what is still to buy, what is in the cart and the
+  total, updates as items are ticked off or priced, and stays hidden while no item has a price.
+
+### Changed
+- **Recipes: a confirmed pantry link holds for the whole household** (part 4 of #1448). Linking
+  "chopped tomatoes" to your tomatoes once now links it in every recipe that names the ingredient
+  the same way, and removing the link removes it everywhere; the dialog says so. The link names
+  the product, not one pack, so using up the last tin no longer takes it away, and a product whose
+  last batch is gone stays linked. The picker lists your products with their total and place, as
+  the pantry shows them, instead of every single batch. Saving a recipe or a sync with a recipe
+  provider no longer removes a link: an ingredient renamed to a wording you have linked elsewhere
+  shows that link. Renaming the only item of a product (or changing its unit) takes its links
+  along, like its minimum. Existing links move to the product of their item once on update; where
+  the same wording pointed at different products in different recipes, the link confirmed last is
+  kept, and the update log says how many wordings that affected. Deleting a product without items
+  deletes its links, and the message with the undo button says how many. The old table of
+  per-recipe links stays unread for one release, so the previous version still finds them, and goes
+  in a later release. For API clients, every recipe ingredient additionally returns
+  `pantry_product_id` and `pantry_product_name`, `PUT /api/v1/recipes/{id}/ingredient-match` takes
+  `pantryProductId`, and `products` in `GET /api/v1/pantry` returns `match_count`.
+
+### Deprecated
+- **The batch fields of a recipe's pantry link (`/api/v1/recipes`) are deprecated and will be
+  removed in the first minor release on or after 2027-04-01** (part 4 of #1448), at least 90 days
+  after this release, as MODULES.md promises for `/api/v1`. A link names a household product now.
+  Until the fields go, `pantry_item_id` and `pantry_item_name` on every ingredient name one item
+  of the linked product (the one with the lowest id), and are `null` when the product has no item
+  left, and `pantryItemId` on `PUT /api/v1/recipes/{id}/ingredient-match` links the product the
+  item belongs to, so a client that worked yesterday keeps working. Sending both `pantryItemId`
+  and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
+  `pantryProductId` instead.
+
+## [2.100.0] - 2026-12-13
+
+### Added
+- **Tasks can show who created them (#2451).** Administrators turn on Settings > Tasks >
+  "Show creator in task list"; the task list then names the creator next to each title and in
+  the task's details, and a filter narrows the list to one creator. The household's own tasks
+  are unaffected when the setting is off, and a one-person household never shows it.
+  For API clients, task responses gain three optional fields, `created_by_name`,
+  `created_by_color` and `created_by_avatar`.
 
 ### Fixed
+- **The server no longer crashes when a calendar or address book server closes a large
+  response early.** The image runs on Node.js 24.24.0, whose bundled HTTP client fixes a check
+  that stopped the whole process when a server closed the connection while a large response
+  was still being read (GHSA-h5rf-4xrf-76mc). Reported on Home Assistant with a Radicale
+  server: opening Calendar or Tasks crashed Yuvomi (#3244).
+- **Removing a birthday photo no longer loses keyboard focus.** In the birthday editor,
+  "Remove photo" disappears once the photo is gone; focus now moves to the photo picker next to
+  it instead of falling back to the start of the page.
+- **A document dialog whose item disappeared closes even when a question lay on top of it.** If
+  you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
+  an answer that the document or folder no longer exists left the dialog open after Cancel, still
+  showing the item that was gone. The dialog now closes as soon as it comes back, as it already
+  did after a successful save.
+- **Going to another page while the current one still loads keeps the new address.** With a
+  dialog open on a page that was still loading, tapping another page closed the dialog, and
+  the browser's step back for that dialog landed after the new page's address: the new page was
+  drawn under the old address, and Back led somewhere unexpected. The new page now waits for
+  that step before it writes its address (#3161).
+- **A reminders sync that cannot read its waiting local deletions and edits stops instead of
+  undoing them.** When the list of tasks and shopping items deleted or edited here but not yet
+  sent to the CalDAV server could not be read, the sync treated it as empty: it could bring a
+  deleted task back or overwrite a local edit with the server's copy. That account's sync now
+  stops before it writes anything for the list, logs the error, and tries again on the next
+  run (#3154).
+
+### Security
+- **The household's own meal names show as text in the week plan.** Any member can rename the
+  four meals for the whole household. In the week plan the name sat unescaped in the row label
+  and in the label of every slot, so a name containing HTML was drawn as markup for everyone in
+  the household. The name is now escaped there, as it already was in the meal dialog, the
+  recipes page, the dashboard and the settings.
+
+## [2.99.0] - 2026-12-07
+
+### Added
+- **Calendar and task lists show a bell when a reminder of yours will notify for an entry**
+  (#2687). Until now a reminder only showed at the bottom of the edit form and in the detail
+  view, so a list did not tell which appointments and tasks would notify you. The bell stands
+  before the title in the agenda, in the day list under the month, in search results and in the
+  day view, and next to the recurrence mark on task rows and Kanban cards. The month and week
+  grids leave it out, because every mark there costs the title characters. It shows your own
+  reminders only. On a series it marks the one occurrence the reminder belongs to, the first
+  that starts at or after it, and the detail view of the other occurrences no longer lists a
+  reminder that stays silent there. Done and archived tasks carry no bell. API answers for
+  tasks and events carry the same information as `has_reminder`.
+- **Deleting a calendar asks whether its events go with it or move** (#2570). The confirmation
+  now names the number of events and offers a choice: delete them too, or move them to another
+  calendar (the default calendar preselected). With no events, it stays the plain confirmation
+  it was before. Moving never pushes a synced event anywhere - a local calendar move isn't a
+  change to what the event looks like at Google, CalDAV or iCloud - and only deleting the events,
+  or moving them to a calendar other than the default, stops the "also uploads to iCloud" note
+  from applying. Deleting takes only the events you could delete one by one; another member's
+  private event, or one you may not edit, moves to the default calendar instead. Existing API
+  callers that send no body keep today's behavior unchanged.
+- **Serbian dinar (RSD) as a currency.** A household in Serbia can now keep its budget, accounts,
+  subscriptions and split expenses in RSD instead of converting every amount by hand (D#3136).
+
+### Fixed
+- **A hidden birthday layer hides every birthday of a day.** With the birthday layer switched
+  off, a day with two or more birthdays still showed all of them except the first in the month,
+  week and day views. Now none of them shows until the layer is switched on again.
+- **Switching off a reminder list no longer empties it in Yuvomi.** With a second list
+  of the same account still syncing into Tasks or Shopping, the next sync deleted every task or
+  item of a list that was switched off or had disappeared from the server. A sync now removes
+  only entries of the lists it has just read; a list that is switched off keeps its entries,
+  as it already did when it was the only list.
 - **A newer iOS app keeps working against an older server.** The API description no longer
   marks `familyStatuses` in the dashboard response as required; the server still sends it.
   A field added to a response the app uses now always stays optional, so an app built against
   a newer server version does not fail to read an older server's dashboard.
+
+### Security
+- **The container image runs Node.js 24.23.0.** The image was still pinned to Node.js 24.22.2,
+  which misses the HTTP/2 and TLS fixes of Node.js 24.22.3 (#2859). Both stages of the
+  `Dockerfile` now pin the current `node:24-slim` digest.
 
 ## [2.98.0] - 2026-12-02
 

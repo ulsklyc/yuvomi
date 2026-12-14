@@ -1,7 +1,6 @@
 import { t, getLocale, formatTime, timeSuffix, getNumberFormat } from '/i18n.js';
 import { relativeDateLabel } from '/utils/day-label.js';
 import { dateText } from '/utils/date-format.js';
-import { esc } from '/utils/html.js';
 import { nowFields, zonedUTCProxy } from '/shared/timezone.js';
 import { mealTypeList } from '/utils/meal-types.js';
 
@@ -26,9 +25,10 @@ export function firstName(displayName: string | null | undefined) {
   return String(displayName ?? '').trim().split(/\s+/)[0] || String(displayName ?? '');
 }
 
+/** Der Gruss als Text (nicht Markup): die Vorlage bindet ihn, lit maskiert den Namen. */
 export function greeting(displayName: string | null | undefined) {
   const h = nowFields().hour;
-  const name = esc(firstName(displayName));
+  const name = firstName(displayName);
   if (h >= 5 && h < 12) return t('dashboard.greetingMorning', { name });
   if (h >= 12 && h < 18) return t('dashboard.greetingDay',    { name });
   return t('dashboard.greetingEvening', { name });

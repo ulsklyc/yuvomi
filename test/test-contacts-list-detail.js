@@ -25,8 +25,29 @@ globalThis.customElements = globalThis.customElements ?? { define() {}, get() {}
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
 
-const { __test: contacts } = await import('../public/pages/contacts.js');
+const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
 
+import { pageSource } from './page-files.js';
+import { markupOf, litDocument } from './lit-markup.js';
+
+/**
+ * Runs `fn` with lit-html's document: the card draws its picture with lit (a fragment).
+ * @template T
+ * @param {() => T} fn
+ * @returns {T}
+ */
+const withLitDocument = (fn) => {
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try { return fn(); } finally { Object.defineProperty(globalThis, 'document', /** @type {PropertyDescriptor} */ (own)); }
+};
+
+/**
+ * The body of one function of the page, wherever in the folder it stands.
+ * @param {string} src
+ * @param {string} head
+ */
+const fnOf = (src, head) => { const at = src.indexOf(head); assert.ok(at > -1, `${head} not found`); return src.slice(at, src.indexOf('\n}\n', at) + 2); };
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 const KONTAKT = {
@@ -39,7 +60,7 @@ contacts.state.categories = [{ key: 'doctor', icon: 'stethoscope', name: 'Arzt' 
 
 test('jede Kontaktzeile ist fuer den Baustein waehlbar (data-md-id) und fokussierbar (data-md-focus)', () => {
   contacts.state.selectMode = false;
-  const html = contacts.renderContactItem(KONTAKT);
+  const html = markupOf(contacts.renderContactItem(KONTAKT));
   const row = html.match(/<div class="list-row[^"]*contact-item"[^>]*>/)?.[0];
   assert.ok(row, 'Zeile nicht gefunden - der Test liest das Markup nicht mehr');
   assert.match(row, /data-md-id="42"/, 'die Zeile traegt ihre ID fuer utils/master-detail.js');
@@ -54,7 +75,7 @@ test('im Auswahlmodus bleibt die Zeile bekannt, aber die Pfeiltasten gehoeren de
   // Auswahlmodus betritt - der Kontakt rechts verschwaende ohne Grund.
   contacts.state.selectMode = true;
   try {
-    const html = contacts.renderContactItem(KONTAKT);
+    const html = markupOf(contacts.renderContactItem(KONTAKT));
     assert.match(html, /data-md-id="42"/);
     assert.doesNotMatch(html, /data-md-focus/, 'kein Fokusziel: die Pfeile bewegen hier keine Auswahl');
   } finally {
@@ -62,13 +83,13 @@ test('im Auswahlmodus bleibt die Zeile bekannt, aber die Pfeiltasten gehoeren de
   }
 });
 
-test('die Karte der Spalte bietet nur an, was der Kontakt hat, und setzt Daten als Text', () => {
+test('die Karte der Spalte bietet nur an, was der Kontakt hat, und setzt Daten als Text', () => withLitDocument(() => {
   const card = contacts.contactCardEl(KONTAKT);
-  const sub = card.childNodes.find((n) => n.className === 'contact-card__sub');
+  const sub = card.childNodes.find((/** @type {any} */ n) => n.className === 'contact-card__sub');
   assert.equal(sub?.textContent, 'Praxis am Markt · Allgemeinmedizin', 'Organisation und Position unter dem Bild');
-  const bar = card.childNodes.find((n) => n.className === 'contact-card__actions');
-  const hrefs = bar.childNodes.map((a) => a.href);
-  assert.deepEqual(hrefs.map((h) => h.split(':')[0]), ['tel', 'mailto', 'https'],
+  const bar = card.childNodes.find((/** @type {any} */ n) => n.className === 'contact-card__actions');
+  const hrefs = bar.childNodes.map((/** @type {any} */ a) => a.href);
+  assert.deepEqual(hrefs.map((/** @type {string} */ h) => h.split(':')[0]), ['tel', 'mailto', 'https'],
     'Anrufen, E-Mail, Karte - in dieser Reihenfolge');
   assert.equal(bar.childNodes[0].dataset.phoneRaw, KONTAKT.phone,
     'der tel:-Link bekommt die E.164-Aufbereitung der Liste (enhancePhones)');
@@ -78,11 +99,11 @@ test('die Karte der Spalte bietet nur an, was der Kontakt hat, und setzt Daten a
   assert.doesNotMatch(boese.outerHTML, /<img src=x/, 'kein Markup-Pfad fuer Kontaktdaten');
 
   const nackt = contacts.contactCardEl({ id: 7, name: 'Leer', category: 'doctor' });
-  assert.equal(nackt.childNodes.find((n) => n.className === 'contact-card__actions'), undefined,
+  assert.equal(nackt.childNodes.find((/** @type {any} */ n) => n.className === 'contact-card__actions'), undefined,
     'ohne Nummer, Mail und Adresse gibt es keine Aktionsreihe - keinen Knopf ins Leere');
-  assert.equal(nackt.childNodes.find((n) => n.className === 'contact-card__sub'), undefined,
+  assert.equal(nackt.childNodes.find((/** @type {any} */ n) => n.className === 'contact-card__sub'), undefined,
     'ohne Organisation keine Unterzeile (die Kategorie steht als Zeile darunter)');
-});
+}));
 
 test('die Organisation steht einmal - in der Karte, in Spalte und Blatt (R9 M12)', () => {
   // Bis R9 bekam nur die Spalte die Karte, das Blatt fuehrte die Organisation
@@ -93,7 +114,7 @@ test('die Organisation steht einmal - in der Karte, in Spalte und Blatt (R9 M12)
     'die Karte traegt sie - zweimal dieselbe Zeile waere Rauschen');
 });
 
-test('das mobile Blatt bekommt dieselbe Karte mit Schnellaktionen wie die Spalte (R9 M12)', () => {
+test('das mobile Blatt bekommt dieselbe Karte mit Schnellaktionen wie die Spalte (R9 M12)', () => withLitDocument(() => {
   // Gemessen vorher im Blatt `hasTiles: false`: Anrufen hiess, die Nummer in
   // den Zeilen zu suchen - genau das, wofuer die Karte da ist.
   const vorn = [];
@@ -107,22 +128,22 @@ test('das mobile Blatt bekommt dieselbe Karte mit Schnellaktionen wie die Spalte
   assert.equal(vorn[0], card, 'zuoberst in den Zeilen - dort blendet das Formular sie mit aus');
   assert.match(card.className, /\bcontact-card\b/);
   assert.match(card.className, /\bcontact-card--sheet\b/, 'mit der Blatt-Variante (kein eigener Luftraum ueber dem Kopf)');
-  const bar = card.childNodes.find((n) => n.className === 'contact-card__actions');
+  const bar = card.childNodes.find((/** @type {any} */ n) => n.className === 'contact-card__actions');
   assert.equal(bar?.childNodes.length, 3, 'Anrufen, E-Mail und Karte auch im Blatt');
 
   assert.equal(contacts.mountContactCard(KONTAKT, null, { getElementById: () => null }), null,
     'ohne offenes Blatt haengt sie nirgends');
-});
+}));
 
 test('die Seite haengt Liste + Detail ein: Klick ueber den Baustein, Signal des Routers, Leerzustand', () => {
-  const src = read('../public/pages/contacts.js');
+  const src = pageSource('contacts');
   assert.match(src, /app-page--list-detail/, 'die Wurzel ist der Container der Schwelle');
   assert.match(src, /class="split-view contacts-split">\s*<div id="contacts-list" class="[^"]*\bsplit-view__list\b/,
     'der bisherige Scrollport ist die linke Spalte');
   assert.match(src, /splitViewDetailHtml\(\{[\s\S]*?label: t\('contacts\.detailPaneLabel'\)[\s\S]*?t\('contacts\.pickOne'\)/,
     'die Spalte hat einen Namen und einen Leerzustand');
   assert.match(src, /mountMasterDetail\(\{[\s\S]*?signal,/, 'der Baustein baut mit der Seite ab');
-  assert.match(src, /if \(md\) md\.open\(open\.dataset\.open, open\)/,
+  assert.match(src, /if \(state\._md\) state\._md\.open\(open\.dataset\.open, open\)/,
     'der Zeilen-Klick geht ueber den Baustein: in der Spalte auswaehlen, darunter oeffnen');
   // Jeder Neuaufbau der Liste meldet sich beim Baustein - sonst stuende rechts
   // ein geloeschter oder weggefilterter Kontakt.
@@ -137,7 +158,7 @@ test('die Seite haengt Liste + Detail ein: Klick ueber den Baustein, Signal des 
 });
 
 test('Deep-Link ?open= (globale Suche): EIN Leser, der Baustein, in beiden Regimen', () => {
-  const src = read('../public/pages/contacts.js');
+  const src = pageSource('contacts');
   const mount = src.slice(src.indexOf('mountMasterDetail({'));
   const opts = mount.slice(0, mount.indexOf('\n    });'));
   // Kein eigener Parameter: `open` ist der Standard des Bausteins und die
@@ -179,7 +200,7 @@ test('Deep-Link gegen gemerkten Filter: ein benanntes Ziel schlaegt Suche und Ka
   }
   // Der Aufrufer: vor dem Bau des Suchfelds, das `state.searchQuery` als Wert
   // uebernimmt - sonst zeigte das Feld einen Begriff, nach dem nicht gefiltert wird.
-  const src = read('../public/pages/contacts.js');
+  const src = pageSource('contacts');
   const render = src.slice(src.indexOf('export async function render('));
   const call = render.indexOf('dropFiltersForDeepLink();');
   assert.ok(call > 0, 'render() setzt den Filter bei einem Deep-Link zurueck');
@@ -256,11 +277,11 @@ test('in die Spalte befoerdert: das offene Blatt DIESES Eintrags geht zu, ein fr
   }
   // Die drei Leseansichten mit Blatt UND Spalte nennen ihren Schluessel.
   for (const [file, pattern] of [
-    ['../public/pages/contacts.js', /openDetailView\(\{[\s\S]{0,200}?key: `contact:\$\{contact\.id\}`/],
+    ['contacts', /openDetailView\(\{[\s\S]{0,200}?key: `contact:\$\{contact\.id\}`/],
     ['../public/components/task-detail.js', /openDetailView\(\{[\s\S]{0,200}?key: `task:\$\{task\.id\}`/],
-    ['../public/pages/inventory.js', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
+    ['inventory', /openDetailView\(\{[\s\S]{0,200}?key: `inventory:\$\{item\.id\}`/],
   ]) {
-    assert.match(read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
+    assert.match(file === 'inventory' || file === 'contacts' ? pageSource(file) : read(file), pattern, `${file}: die Leseansicht nennt ihren Eintrag (key)`);
   }
 });
 
@@ -324,7 +345,7 @@ test('Kontaktfilter: nur belegte Kategorien, die aktive bleibt, und mit einer Ka
 });
 
 test('Kontaktfilter: die Gruppe heisst nach ihrer Frage, und die Reihe bleibt EINE Reihe - auch am Zeigergeraet (R22 D20)', () => {
-  const js = read('../public/pages/contacts.js');
+  const js = pageSource('contacts');
   assert.match(js, /id="contacts-filters" role="group" aria-label="\$\{t\('contacts\.categoryLabel'\)\}"/,
     'die Gruppe hiess „Alle" - der Name des ersten Chips, nicht der Frage');
   const css = read('../public/styles/contacts.css');
@@ -332,7 +353,7 @@ test('Kontaktfilter: die Gruppe heisst nach ihrer Frage, und die Reihe bleibt EI
     && (/flex-wrap:\s*wrap/.test(r.body) || /overflow-x:\s*visible/.test(r.body)));
   assert.deepEqual(wrap.map((r) => r.selector), [],
     'am Desktop brach die Reihe in zwei um (1280: rund 48px mehr Kopf) - sie scrollt jetzt mit Fade wie mobil');
-  assert.match(js, /wireScrollFade\(_container\.querySelector\('#contacts-filters'\)\);\s*wireWheelToRow\(_container\.querySelector\('#contacts-filters'\)\)/,
+  assert.match(js, /const filters = root\.querySelector<HTMLElement>\('#contacts-filters'\)!;\s*wireScrollFade\(filters\);\s*wireWheelToRow\(filters\)/,
     'Fade an der Kante und das Mausrad bewegt die Reihe');
 });
 
@@ -378,7 +399,7 @@ test('R22 D7: ein ueber den Geburtstag verknuepfter Kontakt ohne eigenes Datum z
 // Text mit dem Weg nach Geburtstage, ohne Eingabefeld, das es doppeln koennte.
 test('#2773: bearbeiten - ein ueber den Geburtstag verknuepfter Kontakt ohne eigenes Datum zeigt das verknuepfte, ohne Feld', () => {
   const verknuepft = { id: 9, name: 'Mike', birthday: null, birthday_id: 4, birthday_link_date: '1985-11-02', birthday_link_year_unknown: 0 };
-  const { content } = contacts.buildContactForm({ mode: 'edit', contact: verknuepft });
+  const content = markupOf(contacts.buildContactForm({ mode: 'edit', contact: verknuepft }).content);
   assert.match(content, /id="cm-birthday-linked"/, 'das verknuepfte Datum steht im Formular');
   assert.match(content, /1985/, 'mit seinem Jahr');
   assert.match(content, /contacts\.birthdayLinkedHint/, 'der Hinweis nennt, wo es geaendert wird');
@@ -388,7 +409,7 @@ test('#2773: bearbeiten - ein ueber den Geburtstag verknuepfter Kontakt ohne eig
   const yuvomi = globalThis.window.yuvomi;
   globalThis.window.yuvomi = { ...yuvomi, isModuleDisabled: (/** @type {string} */ m) => m === 'birthdays' };
   try {
-    const aus = contacts.buildContactForm({ mode: 'edit', contact: verknuepft }).content;
+    const aus = markupOf(contacts.buildContactForm({ mode: 'edit', contact: verknuepft }).content);
     assert.match(aus, /id="cm-birthday-linked"/, 'das Datum bleibt sichtbar');
     assert.doesNotMatch(aus, /id="cm-birthday-open"/, 'ohne Modul kein Weg dorthin');
   } finally {
@@ -396,18 +417,18 @@ test('#2773: bearbeiten - ein ueber den Geburtstag verknuepfter Kontakt ohne eig
   }
 
   const eigen = contacts.buildContactForm({ mode: 'edit', contact: { ...verknuepft, birthday: '1985-11-03', birthday_year_unknown: 0 } });
-  assert.match(eigen.content, /id="cm-birthday"/, 'ein eigenes Datum bleibt im Feld bearbeitbar');
-  assert.doesNotMatch(eigen.content, /id="cm-birthday-linked"/);
+  assert.match(markupOf(eigen.content), /id="cm-birthday"/, 'ein eigenes Datum bleibt im Feld bearbeitbar');
+  assert.doesNotMatch(markupOf(eigen.content), /id="cm-birthday-linked"/);
   const lose = contacts.buildContactForm({ mode: 'edit', contact: { id: 8, name: 'Onkel', birthday: null, birthday_id: null } });
-  assert.match(lose.content, /id="cm-birthday"/, 'ohne Verknuepfung bleibt das leere Feld');
+  assert.match(markupOf(lose.content), /id="cm-birthday"/, 'ohne Verknuepfung bleibt das leere Feld');
 });
 
 test('Neuer Kontakt ist nicht als „Arzt" vorbelegt: aktive Filterkategorie, sonst misc (Re-Critique 2026-09-28 P2-5)', () => {
   // `state.categories[0]` war die Vorbelegung - das Formular oeffnete auch
   // unter „Alle" mit Arzt samt Stethoskop, und der Nachbar wurde zum Arzt.
   const saved = { categories: contacts.state.categories, active: contacts.state.activeCategory, user: contacts.state.user };
-  const gewaehlt = (html) => {
-    const select = html.match(/<select[^>]*id="cm-category"[^>]*>([\s\S]*?)<\/select>/)?.[1];
+  const gewaehlt = (content) => {
+    const select = markupOf(content).match(/<select[^>]*id="cm-category"[^>]*>([\s\S]*?)<\/select>/)?.[1];
     assert.ok(select, 'Kategorie-Select nicht gefunden');
     return [...select.matchAll(/<option value="([^"]*)"([^>]*)>/g)].filter(([, , attrs]) => /\bselected\b/.test(attrs)).map(([, v]) => v);
   };
@@ -731,7 +752,7 @@ test('R23: im Auswahlmodus tritt das Menue ab, der Name meldet sich am Feld', ()
   const css = read('../public/styles/contacts.css');
   const hide = [...eachRule(css)].find((r) => r.selector.trim() === '.contacts-page.is-selecting .contacts-toolbar .page-tools-btn');
   assert.ok(hide && /display:\s*none/.test(hide.body), 'das Menue weicht im Auswahlmodus');
-  const js = read('../public/pages/contacts.js');
+  const js = pageSource('contacts');
   const exit = js.slice(js.indexOf('function exitSelectMode()'), js.indexOf('function syncSelectChrome()'));
   assert.ok(exit.indexOf("classList.remove('is-selecting')") > -1
     && exit.indexOf("classList.remove('is-selecting')") < exit.indexOf(".page-tools-btn')?.focus()"),
@@ -748,9 +769,9 @@ test('R23: die Chipreihe haelt ihren Platz, bis die Kontakte geladen sind', () =
   assert.ok(!rules.some((r) => r.selector.trim() === '.contacts-filters:empty' && /display:\s*none/.test(r.body)), 'leer heisst nicht weg, solange geladen wird');
   const hide = rules.find((r) => r.selector.trim() === '.contacts-filters:empty:not([data-pending])');
   assert.ok(hide && /display:\s*none/.test(hide.body), 'erst nach dem Laden faellt eine leere Reihe weg');
-  const js = read('../public/pages/contacts.js');
+  const js = pageSource('contacts');
   assert.match(js, /id="contacts-filters" role="group" aria-label="\$\{t\('contacts\.categoryLabel'\)\}" data-pending><\/div>/, 'die Marke steht im ersten Bild');
-  const fn = js.slice(js.indexOf('function renderCategoryFilters()'), js.indexOf('function openContactCategoryManager()'));
+  const fn = fnOf(js, 'function renderCategoryFilters(');
   assert.match(fn, /bar\.removeAttribute\('data-pending'\);/, 'und faellt beim ersten Zeichnen mit Daten');
 });
 
@@ -760,7 +781,7 @@ test('R23: die Chipreihe haelt ihren Platz, bis die Kontakte geladen sind', () =
 // detail-view.js) - dann ist es der Weg zurueck in die Leseansicht, und das
 // Kopf-"Zurueck" faellt weg, wie in Rezepten, Notizen und Inventar.
 test('Kontakt bearbeiten: Abbrechen ist der eine Rueckweg in die Leseansicht', () => {
-  const js = read('../public/pages/contacts.js');
+  const js = pageSource('contacts');
   assert.match(js, /<button type="button" class="btn btn--secondary" id="cm-cancel" data-action="close-modal">/);
   const dv = read('../public/components/detail-view.js');
   assert.match(dv, /state\.formCancel = state\.formFooter\?\.querySelector\('\[data-action="close-modal"\]'\)/, 'daran erkennt die Detailansicht das Abbrechen');
@@ -772,24 +793,41 @@ test('Kontakt bearbeiten: Abbrechen ist der eine Rueckweg in die Leseansicht', (
 // „Filter", Blatt/Popover mit 5 Chips, Wahl „Arzt" -> 2 Zeilen, „1 Filter
 // aktiv"; 1024 (Lesemass, Reihe passt) bleiben die Chips.
 test('R24 Kontakte-P3-2: passt die Kategoriereihe nicht oder sind es mehr als vier, steht ein Filterknopf', () => {
-  const src = read('../public/pages/contacts.js');
-  const fn = src.slice(src.indexOf('function renderCategoryFilters()'), src.indexOf('function openContactCategoryManager()'));
+  const src = pageSource('contacts');
+  const fn = fnOf(src, 'function renderCategoryFilters(');
   assert.match(src, /const CONTACT_CHIP_MAX = 4;/);
-  assert.match(fn, /const asButton = keys\.length > CONTACT_CHIP_MAX \|\| _chipOverflowWidth != null;/, 'Zahl ODER gemessene Enge');
+  assert.match(fn, /const asButton = keys\.length > CONTACT_CHIP_MAX \|\| state\._chipOverflowWidth != null;/, 'Zahl ODER gemessene Enge');
   assert.match(fn, /filterButtonHtml\(\{ id: 'contacts-category-filter', count: active \? 1 : 0, showLabel: true \}\)/, 'der geteilte Filterknopf mit Zaehler');
-  assert.match(fn, /if \(bar\.clientWidth > 0 && bar\.scrollWidth > bar\.clientWidth \+ 1\) \{\s*_chipOverflowWidth = bar\.clientWidth;/, 'schneidet die Reihe, wird sie zum Knopf');
-  const sheet = src.slice(src.indexOf('function openContactCategoryFilter()'), src.indexOf('function renderCategoryFilters()'));
+  assert.match(fn, /if \(bar\.clientWidth > 0 && bar\.scrollWidth > bar\.clientWidth \+ 1\) \{\s*state\._chipOverflowWidth = bar\.clientWidth;/, 'schneidet die Reihe, wird sie zum Knopf');
+  const sheet = fnOf(src, 'function openContactCategoryFilter(');
   assert.match(sheet, /openFilterSheet\(\{/, 'die Kategorien im geteilten Filterblatt');
   assert.match(sheet, /filterChipHtml\(\{ filter: 'contacts-category', value: '', label: t\('contacts\.filterAll'\)/);
-  assert.match(src, /if \(e\.target\.closest\('#contacts-category-filter'\)\) \{ openContactCategoryFilter\(\); return; \}/);
+  assert.match(src, /if \(target\.closest\('#contacts-category-filter'\)\) \{ openContactCategoryFilter\(\); return; \}/);
 });
 
 // R24 D4: der vCard-Import sperrt seinen Primaerknopf nicht mehr; ohne Wahl
 // sagt er am Dialog, was fehlt. Weitere Angaben nennt, was dahinter liegt.
 test('R24 D4: Kontakte - Import nie gesperrt, Weitere Angaben benannt', () => {
-  const src = read('../public/pages/contacts.js');
+  const src = pageSource('contacts');
   const imp = src.slice(src.indexOf('<div class="vcard-import">'), src.indexOf('importParsedContacts(chosen)'));
   assert.doesNotMatch(imp, /submitBtn\.disabled = n === 0/);
   assert.match(imp, /reasonEl\.textContent = t\('birthdays\.importNothingSelected'\)/);
-  assert.match(src, /advancedSection\(advancedFieldsHtml, \{\s*open: advancedOpen,[\s\S]{0,120}hint: \[t\('contacts\.addressLabel'\)/);
+  assert.match(src, /advancedSectionMarkup\(advancedFieldsMarkup\([^)]*\), \{\s*open: advancedOpen,[\s\S]{0,120}hint: \[t\('contacts\.addressLabel'\)/);
+});
+
+test('vCard-Import: ein vorhandener Name steht abgewaehlt und markiert, ein neuer angehakt', () => {
+  const s = contacts.state;
+  const zuvor = s.contacts;
+  s.contacts = [{ id: 1, name: 'Ada Lovelace', category: 'other' }];
+  try {
+    const neu = markupOf(contacts.importSelectionRowMarkup({ name: 'Bea Meier', phone: '+49 1' }, 0));
+    assert.match(neu, /<input type="checkbox" value="0" checked>/, 'neu: angehakt, der Index als Wert');
+    assert.doesNotMatch(neu, /vcard-import-row--exists|vcard-import-row__badge/);
+    const da = markupOf(contacts.importSelectionRowMarkup({ name: 'ada lovelace' }, 1));
+    assert.match(da, /<input type="checkbox" value="1">/, 'vorhanden: nicht angehakt');
+    assert.match(da, /vcard-import-row vcard-import-row--exists/);
+    assert.match(da, /vcard-import-row__badge">contacts\.importExistsBadge</);
+  } finally {
+    s.contacts = zuvor;
+  }
 });

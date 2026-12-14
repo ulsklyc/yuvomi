@@ -19,7 +19,7 @@
  *          - die Liste traegt ihn mit, die Serie bleibt unpausiert.
  *
  *        Die Fehlerrichtung kommt ueber die Naht `book` von
- *        processDueRecurringExpenses(today, book), wie in der Suite der Routen.
+ *        processDueRecurringExpenses(db, today, book), wie in der Suite der Routen.
  *
  * Ausfuehren: npm run test:split-recurring-failed
  */
@@ -111,19 +111,19 @@ test('Migration 263: frische Datenbank und Bestand auf 262 bekommen die Spalte, 
 
 test('Unerwarteter Fehler: die Serie bleibt unpausiert und merkt sich den ERSTEN Fehlschlag', async () => {
   const { id } = await faelligeSerie('fehler');
-  assert.deepEqual(processDueRecurringExpenses('2026-03-01', kaputt), { generated: 0, paused: 0, failed: 1 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-03-01', kaputt), { generated: 0, paused: 0, failed: 1 });
   const erst = stand(id);
   assert.equal(erst.paused_at, null, 'ein Bug haelt die Serie nicht an');
   assert.match(erst.failed_at ?? '', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   db.prepare("UPDATE recurring_expenses SET failed_at = '2026-03-01T08:00:00Z' WHERE id = ?").run(id);
-  assert.deepEqual(processDueRecurringExpenses('2026-03-01', kaputt), { generated: 0, paused: 0, failed: 1 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-03-01', kaputt), { generated: 0, paused: 0, failed: 1 });
   assert.equal(stand(id).failed_at, '2026-03-01T08:00:00Z', 'der zweite Fehlschlag laesst das "seit" stehen');
   assert.equal(stand(id).next_run_date, '2026-03-01', 'der Termin bleibt, der naechste Lauf versucht ihn wieder');
 });
 
 test('Die Liste traegt failed_at mit', async () => {
   const { gid, id } = await faelligeSerie('liste');
-  processDueRecurringExpenses('2026-03-01', kaputt);
+  processDueRecurringExpenses(db, '2026-03-01', kaputt);
   const r = await call('GET', `/groups/${gid}/recurring`);
   assert.equal(r.status, 200);
   const zeile = r.body.data.find((row) => row.id === id);
@@ -133,16 +133,16 @@ test('Die Liste traegt failed_at mit', async () => {
 
 test('Eine Buchung leert den Fehlschlag', async () => {
   const { id } = await faelligeSerie('erholt');
-  processDueRecurringExpenses('2026-03-01', kaputt);
+  processDueRecurringExpenses(db, '2026-03-01', kaputt);
   assert.ok(stand(id).failed_at);
-  assert.deepEqual(processDueRecurringExpenses('2026-03-01', generateRecurringExpense), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-03-01', generateRecurringExpense), { generated: 1, paused: 0, failed: 0 });
   assert.equal(stand(id).failed_at, null);
   assert.equal(stand(id).next_run_date, '2026-04-01');
 });
 
 test('Ein Bearbeiten leert den Fehlschlag, auch eines, das nur den Titel aendert', async () => {
   const { id } = await faelligeSerie('bearbeitet');
-  processDueRecurringExpenses('2026-03-01', kaputt);
+  processDueRecurringExpenses(db, '2026-03-01', kaputt);
   assert.ok(stand(id).failed_at);
   const r = await call('PUT', `/recurring/${id}`, { title: 'Miete neu' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -152,10 +152,10 @@ test('Ein Bearbeiten leert den Fehlschlag, auch eines, das nur den Titel aendert
 
 test('Eine Pause aus bekanntem Grund leert den Fehlschlag: dann gilt der Grund', async () => {
   const { id } = await faelligeSerie('pausiert');
-  processDueRecurringExpenses('2026-03-01', kaputt);
+  processDueRecurringExpenses(db, '2026-03-01', kaputt);
   assert.ok(stand(id).failed_at);
   db.prepare("UPDATE recurring_expenses SET split_snapshot = 'kein json' WHERE id = ?").run(id);
-  assert.deepEqual(processDueRecurringExpenses('2026-03-01'), { generated: 0, paused: 1, failed: 0 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-03-01'), { generated: 0, paused: 1, failed: 0 });
   assert.ok(stand(id).paused_at);
   assert.equal(stand(id).failed_at, null);
 });
@@ -167,7 +167,7 @@ test('Ein Fehlschlag, der sich nicht merken laesst, bricht den Lauf nicht ab', a
   db.exec(`CREATE TRIGGER t_failed_at_wirft BEFORE UPDATE OF failed_at ON recurring_expenses
     BEGIN SELECT RAISE(ABORT, 'nein'); END;`);
   try {
-    assert.deepEqual(processDueRecurringExpenses('2026-03-01', kaputt), { generated: 0, paused: 0, failed: 1 });
+    assert.deepEqual(processDueRecurringExpenses(db, '2026-03-01', kaputt), { generated: 0, paused: 0, failed: 1 });
     assert.equal(stand(id).failed_at, null);
   } finally {
     db.exec('DROP TRIGGER t_failed_at_wirft');

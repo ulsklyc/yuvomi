@@ -106,6 +106,7 @@ const FIELD_CLASS = 'doc-attach';
  *        steht der allgemeine Hinweis da - der nennt das Hochladen und entfällt
  *        deshalb, wo es nicht angeboten wird.
  * @param {string} [options.icon] - Lucide-Icon der leeren Fläche
+ * @param {number} [options.maxItems] - Hoechstzahl der Belege, 0 = unbegrenzt
  * @returns {string} leer, wenn das Dokumente-Modul nicht einmal lesbar ist
  */
 export function renderDocumentAttachField({

@@ -1891,7 +1891,7 @@ Kernseite fuehrt es. Die Zuordnung aller Seiten:
 | `recipes.js` Rezepte | Liste + Detail | `reading` + `list-detail` |
 | `inventory.js` Inventar | Liste + Detail | `reading` + `list-detail` (vorher `data`); seit R17 EINE Liste aller Gegenstaende nach Kategorie gruppiert, die Kategorien als Filter-Chips darueber (`?category=` waehlt den Chip vor und wird ersetzt, nicht gestapelt), kein Kategorie-Zwischenschritt; kurze Angaben im Detail zweispaltig ab 35rem Spaltenbreite (`@container detail-pane`) |
 | `calendar.js` Kalender | Liste + Detail | `full` + `list-detail` in der Agenda; Monat, Woche, Tag sind Flaeche; der Tag fuehrt ab der Schwelle eine Seitenspalte mit den Folgetagen (`.day-rail`); ab 86.25rem Kalenderflaeche (ca. 1600er Fenster) steht in Monat, Woche und Tag links die Seitenleiste (Mini-Monat, Kalender und Personen aus derselben Quelle wie das Filterblatt, „Als Naechstes“), auf der Inhaltsspalte wie jedes Modul (R23 D13; R19 rueckte die Seite dafuer noch auf den Seitenrand). Steht die Leiste, gehoeren Kalender und Personen IHR: das Filterblatt traegt dann nur Ebenen und Anzeige, sein Zaehler zaehlt nur diese, und Zuruecksetzen laesst die Leiste stehen (`railCarriesFilters`, R23 - vorher dieselben Schalter an zwei Orten). Heute ist im Mini-Monat wie im Raster die gefuellte Akzent-Scheibe (`--color-accent`), der gewaehlte Tag ein Ring derselben Farbe; Personen-Chips lassen einen gemeinsamen Nachnamen weg (`sharedSurname`, Re-Kritik 2026-10-17) |
-| `health.js` Gesundheit | Liste + Detail | `dashboard` + `list-detail` (Uebersicht + Bereiche links, Pfad-Adresse) |
+| `health.js` Gesundheit | Liste + Detail | `dashboard` + `list-detail` (Uebersicht + Bereiche links, Pfad-Adresse); der Bereich Fasten (`health/views/fasting.ts`) ist Flaeche |
 | `settings.js` Einstellungen | Liste + Detail | eigene Shell: Liste + Blatt ab der Split-Schwelle (`settings-surface`, Kompositions-Ausnahme) |
 | `split-expenses.js` Aufteilung | Liste + Detail | `split`, eigene Geometrie |
 | `dashboard.js` Uebersicht | Flaeche | `dashboard` |
@@ -1900,7 +1900,6 @@ Kernseite fuehrt es. Die Zuordnung aller Seiten:
 | `pantry.js` Vorrat | Flaeche | `reading`: die Liste auf dem Lesemass in jeder Breite, ohne Seitenspalte (R24 E2; bis dahin ab 60rem das Panel "Im Blick" bis zur Kopfkante) |
 | `meals.js` Mahlzeiten | Flaeche | Wochenraster (Kompositions-Ausnahme) |
 | `documents.js` Dokumente | Flaeche | `full` |
-| `health-fasting.js` Fasten | Flaeche | Bereich der Gesundheit |
 | `schedule.js` Schichtplan | Flaeche | `full` |
 | `budget.js` Budget | Flaeche | `reading` mit eigener Bahn |
 | `budget-stats.js` Budget-Statistik | Flaeche | Reiter des Budgets |
@@ -2345,6 +2344,14 @@ hakt der Zeilen-Tipp ab; sonst oeffnet er. Loeschen = Wisch mobil + ein fester O
   ueber den Eintrag "Loeschen" im Mehr-Knopf der Zeile (fester Ort), mit Rueckgaengig wie eine
   Charge. Die Chipzeile des Vorrats traegt bewusst ZWEI Dimensionen (Status und Lagerort) als
   Chips mit Einfachauswahl, auf Wunsch des Maintainers in #2085: benannte Ausnahme von D2.
+  Eine Menge ENTNEHMEN (#1891, "30 g Butter fuer die Mehlschwitze") steht im Dialog der Charge
+  unter Menge und Einheit, nicht in der Zeile: ein Mehr-Knopf waere dort das vierte Ziel der
+  benannten Ausnahme in D10, und ein zweites Feld in der Zeile ist im Ticket verworfen (der Tipp
+  auf die Zeile IST das Bearbeiten). Der Knopf oeffnet einen kleinen Dialog mit EINEM Zahlfeld in
+  der Einheit der Charge (Zeile nach `formRowHtml`, Textfeld mit `inputmode="decimal"` und
+  `parseAmountInput()` wie das Betragsfeld, nie `type="number"`; die Einheit als Suffix, der Bestand als
+  Beschreibung, "mehr als vorraetig" als Nachfrage ohne Sperre); der Server zieht ab, der Toast
+  quittiert mit Rueckgaengig (D6). Eine Produktzeile mit mehreren Chargen entnimmt nicht.
 - **Mahlzeiten:** die Karte oeffnet das LESEBLATT (R24, E1; bis dahin den Bearbeiten-Dialog
   mit 13 Feldern): Datum, Mahlzeit, Koch, Zutaten, Rezept, Notiz - am Desktop als Popover an
   der Karte, am Telefon als Blatt (`openDetailView`). Im Fuss EIN Primaerknopf "Bearbeiten"

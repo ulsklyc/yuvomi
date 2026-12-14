@@ -26,14 +26,37 @@
  * taken after the last step settled. A selector that matches nothing fails
  * the state instead of drawing the page without its dialog.
  *
+ * A page whose `render()` rejects when its main read fails (the router then
+ * draws its error card, public/router.js) names the rejection in `rejects`:
+ * the master records it in the trail (`# render rejected: ...`) with the
+ * markup the page left behind, so a cut keeps both. A rejection the state
+ * does not name fails it, and so does a named one that does not come.
+ *
+ * A page that the app only draws inside another one (split expenses inside the
+ * budget) names the options its host passes to `render()` in `params`
+ * (`{ embedded: true }`); a state may override them, to keep the standalone
+ * branch drawn as well.
+ *
+ * A page that draws a view of its own from the address it opens at (the rewards
+ * history at /rewards/history) names that address in `path`: the address bar
+ * shows it before `render()` runs, as after a reload or a link. Without `path`
+ * the page opens at the harness address, as every state did before.
+ *
  * COMPUTED STYLE (phase 4, K4). Each state is drawn a second time with the
  * app's stylesheets and the page's own; the values of a fixed property list
  * (STYLE_PROPS in test/page-golden.js) go to
  * test/fixtures/page-computed-style/<page>/<state>.styles. The move of every
  * stylesheet into `@layer legacy` (D1) and each cut leave them unchanged.
  *
- * Run: npm run test:page-golden (builds the test layout first). Runs in CI in
- * the browser job next to test:fasting-browser and in test:document-guards.
+ * A NEW PAGE needs one file and its masters, nothing else: test/page-golden/<page>.js
+ * with `order` (the next free number), `spec` (its states) and, if it reads rows of its
+ * own, `seed`; then UPDATE_GOLDEN=1 writes test/fixtures/page-golden/<page>/ and
+ * test/fixtures/page-computed-style/<page>/. This file and the shared seed are
+ * not touched any more, so two pages can get their masters in parallel PRs
+ * (test/page-golden-pages.js says how the files are collected).
+ *
+ * Run: npm run test:page-golden (builds the test layout first). Runs in CI as
+ * its own job "Page golden master" and in test:document-guards.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -44,6 +67,7 @@ import { startGoldenServer, FROZEN_NOW } from './golden-server.js';
 import { openComponentPage } from './component-harness.js';
 import { serializeDocument, serializeComputedStyle, appStylesheets, STYLE_PROPS, INHERITED_PROPS, prepareRouterContext, pinFont, PIN_FONT, SETTLE_QUIET_MS, SETTLE_LIMIT_MS, SETTLE_STABLE_MS } from './page-golden.js';
 import { DEVICES } from './document-guards-harness.js';
+import { PAGES, PAGE_DIR } from './page-golden-pages.js';
 
 // The page-side `import(path)` calls are browser URLs, but test:db-isolation
 // cannot tell them from a Node import that might reach server/db.js.
@@ -56,73 +80,9 @@ const UPDATE = process.env.UPDATE_GOLDEN === '1';
 const LOCALE = 'de';
 
 /**
- * @typedef {{ role: string, device?: 'desktop' | 'mobile', stubs?: Array<[string, string, unknown, number]>, console?: RegExp[], actions?: string[] }} State
- * @typedef {{ module: string, style: string, states: Record<string, State> }} PageSpec
+ * @typedef {import('./page-golden-pages.js').State} State
+ * @typedef {import('./page-golden-pages.js').PageSpec} PageSpec
  */
-
-/**
- * The pages with a master, in the order of the Phase 4 plan. A page gets its
- * entry before it is cut (the plan's rule), never in the same PR as the cut.
- * @type {Record<string, PageSpec>}
- */
-export const PAGES = {
-  dashboard: {
-    module: '/pages/dashboard/index.js',
-    style: '/styles/dashboard.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': { role: 'member_none' },
-      'display': { role: 'display' },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/dashboard', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Dashboard\] Ladefehler: ApiError: Internal server error\. Status: 500$/],
-      },
-      // The page's own dialogs (plan E3).
-      'admin-availability': { role: 'admin', actions: ['[data-avail-set][role="button"]'] },
-      'admin-customize': { role: 'admin', actions: ['#dashboard-customize-btn'] },
-      'admin-mobile-customize': { role: 'admin', device: 'mobile', actions: ['#dashboard-customize-btn'] },
-      'admin-options-tasks': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="tasks"]'] },
-      'admin-options-calendar': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="calendar"]'] },
-      'admin-options-notes': { role: 'admin', actions: ['#dashboard-customize-btn', '[data-widget-options="notes"]'] },
-      'admin-customize-publish': { role: 'admin', actions: ['#dashboard-customize-btn', '#dashboard-customize-publish'] },
-    },
-  },
-  calendar: {
-    module: '/pages/calendar.js',
-    style: '/styles/calendar.css',
-    states: {
-      'admin': { role: 'admin' },
-      'admin-mobile': { role: 'admin', device: 'mobile' },
-      'member': { role: 'member' },
-      'child': { role: 'child' },
-      'caregiver': { role: 'caregiver' },
-      'member-none': {
-        role: 'member_none',
-        console: [/^\[Calendar\] loadRange Fehler: ApiError: Du hast keinen Zugriff auf dieses Modul\.$/],
-      },
-      'display': { role: 'display' },
-      'admin-error': {
-        role: 'admin',
-        stubs: [['GET', '/api/v1/calendar', { error: 'Internal server error.', code: 500 }, 500]],
-        console: [/^\[Calendar\] loadRange Fehler: ApiError: Internal server error\.$/],
-      },
-      // The other views (month is the desktop default).
-      'admin-week': { role: 'admin', actions: ['#cal-view-tab-week'] },
-      'admin-day': { role: 'admin', actions: ['#cal-view-tab-day'] },
-      'admin-agenda': { role: 'admin', actions: ['#cal-view-tab-agenda'] },
-      // The page's own dialogs (plan E3).
-      'admin-new-event': { role: 'admin', actions: ['#fab-new-event'] },
-      'admin-event-detail': { role: 'admin', actions: ['.month-day__event[data-id="1"]'] },
-      'admin-filters': { role: 'admin', actions: ['#cal-filters'] },
-      'admin-calendars': { role: 'admin', actions: ['#cal-calendars'] },
-    },
-  },
-};
 
 const golden = await startGoldenServer({ name: 'page-golden', env: { YUVOMI_BUILD_LAYOUT: 'modules' } });
 
@@ -163,18 +123,22 @@ function cookiesOf(role) {
  * Draws one state in a fresh page and returns its master text.
  * @param {PageSpec} spec
  * @param {State} state
+ * Both masters draw with the app's stylesheets and the page's own (the order
+ * of public/index.html, then the router's page sheet): a page reads its own
+ * layout (the list-detail split asks the detail pane for `display`,
+ * utils/master-detail.js isSplit), and without its CSS a phone state drew the
+ * desktop split instead of the sheet the app opens (#3245).
  * @param {{ systemFonts?: Record<string, string>, styled?: boolean }} [opts] `systemFonts`: the
  *   browser's generic font families (CDP Page.setFontFamilies), to stand in
- *   for a machine with other default fonts; `styled`: draw with the app's
- *   stylesheets and the page's own (the order of public/index.html, then the
- *   router's page sheet) and return the computed-style master instead
+ *   for a machine with other default fonts; `styled`: return the
+ *   computed-style master instead of the markup master
  */
 export async function drawState(spec, state, { systemFonts, styled = false } = {}) {
   const context = await browser.createBrowserContext();
   try {
     const components = await openComponentPage(
       { baseUrl: golden.baseUrl, context, cookies: cookiesOf(state.role) },
-      { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW, styles: styled ? [...APP_STYLES, spec.style] : [] },
+      { locale: LOCALE, device: state.device ?? 'desktop', frozenNow: FROZEN_NOW, styles: [...APP_STYLES, spec.style] },
     );
     const { page } = components;
     // Each state is one client: its reads count against its own address, as
@@ -185,12 +149,10 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     drawCount += 1;
     // A running transition or animation would be caught at a machine-dependent frame.
     // The colour scheme is the machine's too: a Mac in dark mode drew the dark tokens.
-    if (styled) {
-      await page.emulateMediaFeatures([
-        { name: 'prefers-reduced-motion', value: 'reduce' },
-        { name: 'prefers-color-scheme', value: 'light' },
-      ]);
-    }
+    await page.emulateMediaFeatures([
+      { name: 'prefers-reduced-motion', value: 'reduce' },
+      { name: 'prefers-color-scheme', value: 'light' },
+    ]);
     if (systemFonts) await (await page.createCDPSession()).send('Page.setFontFamilies', { fontFamilies: systemFonts });
     for (const [method, path, body, status] of state.stubs ?? []) components.stub(method, path, body, status);
     // The page lays out at the width of the device it names: a phone state
@@ -215,6 +177,12 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
     });
 
     await page.evaluate(`(async () => {
+      // Web Share is part of the machine: Chrome on macOS has navigator.share and
+      // canShare, headless Chrome on Linux has neither, and the documents viewer then
+      // reads the file for sharing and draws its share button only on the Mac (first
+      // CI run of #3183). Every state draws without it, as on Linux.
+      delete Navigator.prototype.share;
+      delete Navigator.prototype.canShare;
       // The first-run guides (onboarding, the customise hint) are dialogs of
       // their own that a timer opens after the render; a state records them on
       // purpose or not at all. Same markers as document-guards-harness.js.
@@ -242,12 +210,26 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       new MutationObserver(() => { window.__goldenLastChange = performance.now(); })
         .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
       const ctx = await (${prepareRouterContext.toString()})('/api.js', '/i18n.js', '/shared/timezone.js', ['/shell/navigation.js', '/shell/modules.js']);
+      const path = ${JSON.stringify(state.path ?? null)};
+      if (path !== null) history.replaceState(history.state, '', path);
       const mod = await import(${JSON.stringify(spec.module)});
       const root = document.getElementById('component-root');
       const controller = new AbortController();
       window.__goldenController = controller;
-      await mod.render(root, { user: ctx.user, signal: controller.signal });
+      window.__goldenRejected = null;
+      try {
+        await mod.render(root, { ...${JSON.stringify({ ...spec.params, ...state.params })}, user: ctx.user, signal: controller.signal });
+      } catch (err) {
+        window.__goldenRejected = String(err);
+      }
     })()`);
+    const rejected = /** @type {string | null} */ (await page.evaluate('window.__goldenRejected'));
+    if (state.rejects) {
+      assert.ok(rejected !== null, `render() rejects (${state.rejects})`);
+      assert.match(rejected, state.rejects, 'render() rejects as the state names it');
+    } else if (rejected !== null) {
+      assert.fail(`render() rejected: ${rejected}`);
+    }
 
     const settle = async () => {
       const started = performance.now();
@@ -291,7 +273,8 @@ export async function drawState(spec, state, { systemFonts, styled = false } = {
       .filter((line) => !(state.console ?? []).some((re) => re.test(line.replace(/^console: /, ''))));
     assert.deepEqual(errors, [], 'the page reported errors while drawing');
     if (styled) return markup;
-    const trail = [...reads].sort().map((line) => `# ${line}`).join('\n');
+    const trail = [...[...reads].sort(), ...(rejected === null ? [] : [`render rejected: ${rejected}`])]
+      .map((line) => `# ${line}`).join('\n');
     return `${trail}\n${markup}`;
   } finally {
     await context.close();
@@ -325,6 +308,15 @@ function lineDiff(actual, expected) {
   }
   return report.join('\n');
 }
+
+test('every page file has both master directories, and every master directory a page file', { skip: UPDATE }, () => {
+  const dirs = (/** @type {URL} */ root) => readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  const files = readdirSync(PAGE_DIR).filter((f) => f.endsWith('.js')).map((f) => f.slice(0, -'.js'.length)).sort();
+  assert.ok(files.length > 0, 'test/page-golden/ holds the pages');
+  assert.deepEqual(Object.keys(PAGES).sort(), files, 'every file under test/page-golden/ is drawn');
+  assert.deepEqual(dirs(FIXTURE_DIR), files, 'test/fixtures/page-golden/<page>/ <-> test/page-golden/<page>.js');
+  assert.deepEqual(dirs(STYLE_DIR), files, 'test/fixtures/page-computed-style/<page>/ <-> test/page-golden/<page>.js');
+});
 
 for (const [pageName, spec] of Object.entries(PAGES)) {
   const dir = new URL(`${pageName}/`, FIXTURE_DIR);
@@ -452,6 +444,34 @@ test('normaliser: a measured custom property is masked, a fixed length is not', 
   }
 });
 
+test('normaliser: the detail popover\'s placement is masked, a plain element\'s is not', async () => {
+  const context = await browser.createBrowserContext();
+  try {
+    const { page } = await openComponentPage(
+      { baseUrl: golden.baseUrl, context, cookies: [] },
+      { locale: LOCALE, signedIn: false, frozenNow: FROZEN_NOW },
+    );
+    const [popover, title, plain] = /** @type {[string, string, string]} */ (await page.evaluate(`(() => {
+      const serialize = ${serializeDocument.toString()};
+      const root = document.getElementById('component-root');
+      const draw = (className) => {
+        root.replaceChildren();
+        const el = document.createElement('div');
+        el.className = className;
+        el.setAttribute('style', 'top: 714.969px; left: 8px; transform-origin: 0px 100%');
+        root.append(el);
+        return serialize();
+      };
+      return [draw('detail-popover'), draw('detail-popover__title'), draw('meal-card')];
+    })()`));
+    assert.match(popover, /style="top: measured; left: measured; transform-origin: measured 100%;"/);
+    assert.match(title, /style="top: 714\.969px; left: 8px; transform-origin: 0px 100%;"/, 'only the popover itself, not its parts');
+    assert.match(plain, /style="top: 714\.969px; left: 8px; transform-origin: 0px 100%;"/);
+  } finally {
+    await context.close();
+  }
+});
+
 test('normaliser: a different text on one side is a different master', async () => {
   const [asString, withLit] = await drawBothWays({ litText: 'Bread' });
   assert.notEqual(withLit, asString);
@@ -468,7 +488,7 @@ test('font: a machine with other default fonts draws the same master', { skip: U
 });
 
 test('font: a machine with other default fonts gives the same computed-style master', { skip: UPDATE }, async () => {
-  // The list leaves out what layout decides (width, height, grid tracks); a
+  // The list leaves out what layout decides (width, height, used track sizes); a
   // value that still follows the fonts would differ between macOS and Linux.
   const other = 'Verdana';
   for (const stateName of ['admin', 'admin-mobile']) {

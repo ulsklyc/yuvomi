@@ -265,7 +265,7 @@ describe('#1270 - der Umzug nimmt die unangetastete Standard-Zuweisung mit', () 
     const refA = externalCalendar('google', GCAL_A, 'Kalender A', ANNA);
     const refB = externalCalendar('google', GCAL_B, 'Kalender B', BEN);
 
-    google.upsertGoogleEvents([gItem('gev-1')], refA, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gItem('gev-1')], refA, '#4A90E2', {});
     const imported = db.prepare(
       'SELECT id, assigned_to, calendar_ref_id FROM calendar_events WHERE external_calendar_id = ?'
     ).get('gev-1');
@@ -281,8 +281,8 @@ describe('#1270 - der Umzug nimmt die unangetastete Standard-Zuweisung mit', () 
     // ist). Kommt As Absage zuerst, faellt die Zeile und B legt sie neu an; dann
     // greift der INSERT-Zweig und die Zuweisung stimmt auch ohne diesen Fix.
     // Der gemeldete Fall ist der andere.
-    google.upsertGoogleEvents([gItem('gev-1')], refB, '#4A90E2', {});
-    google.upsertGoogleEvents([{ id: 'gev-1', status: 'cancelled' }], refA, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gItem('gev-1')], refB, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [{ id: 'gev-1', status: 'cancelled' }], refA, '#4A90E2', {});
     const moved = db.prepare(
       'SELECT id, assigned_to, calendar_ref_id FROM calendar_events WHERE external_calendar_id = ?'
     ).get('gev-1');
@@ -296,13 +296,13 @@ describe('#1270 - der Umzug nimmt die unangetastete Standard-Zuweisung mit', () 
     const refA = externalCalendar('google', GCAL_A, 'Kalender A', ANNA);
     const refB = externalCalendar('google', GCAL_B, 'Kalender B', BEN);
 
-    google.upsertGoogleEvents([gItem('gev-2')], refA, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gItem('gev-2')], refA, '#4A90E2', {});
     const imported = db.prepare('SELECT id FROM calendar_events WHERE external_calendar_id = ?').get('gev-2');
     db.prepare('UPDATE calendar_events SET assigned_to = ? WHERE id = ?').run(CHRIS, imported.id);
     db.prepare('DELETE FROM event_assignments WHERE event_id = ?').run(imported.id);
     db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)').run(imported.id, CHRIS);
 
-    google.upsertGoogleEvents([gItem('gev-2')], refB, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gItem('gev-2')], refB, '#4A90E2', {});
     assert.deepEqual(assignmentsOf(imported.id), [CHRIS]);
   });
 
@@ -526,7 +526,7 @@ describe('#1270 - ein hinausgepushter Termin behaelt seine Zuweisung', () => {
 
     // ECHTER Outbound: kein Kalender liefert etwas, der Push laeuft.
     await caldavSync({ createClient: caldavClient(null) });
-    const uid = eventUidFor(id);
+    const uid = eventUidFor(db, id);
     const pushed = rowOf(id);
     assert.equal(pushed.external_source, 'caldav', 'der Push hat die Zeile uebergeben');
     assert.equal(pushed.external_calendar_id, uid, 'und ihr die eigene UID gegeben');
@@ -556,7 +556,7 @@ describe('#1270 - ein hinausgepushter Termin behaelt seine Zuweisung', () => {
 
     // ECHTER Outbound: kein Kalender liefert etwas, der Push laeuft.
     await appleSync({ makeClient: appleClient(null) });
-    const uid = eventUidFor(id);
+    const uid = eventUidFor(db, id);
     const pushed = rowOf(id);
     assert.equal(pushed.external_source, 'apple', 'der Push hat die Zeile uebergeben');
     assert.equal(pushed.external_calendar_id, uid, 'und ihr die eigene UID gegeben');
@@ -593,7 +593,7 @@ describe('#1270 - ein hinausgepushter Termin behaelt seine Zuweisung', () => {
     db.prepare('INSERT INTO event_assignments (event_id, user_id) VALUES (?, ?)').run(id, ANNA);
 
     // ECHTER Inbound: dieselbe Event-ID, jetzt aus Kalender B.
-    google.upsertGoogleEvents([gItem('gev-push')], refB, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gItem('gev-push')], refB, '#4A90E2', {});
     const moved = rowOf(id);
     assert.equal(Number(moved.calendar_ref_id), refB, 'der Umzug kam an');
     assert.equal(Number(moved.assigned_to), ANNA, 'die Handarbeit bleibt');
@@ -623,7 +623,7 @@ describe('#1270 - ein hinausgepushter Termin behaelt seine Zuweisung', () => {
     const applied = db.prepare('SELECT applied_at FROM schema_migrations WHERE version = 47').get();
     assert.ok(applied, 'Migration 47 steht in schema_migrations');
 
-    google.upsertGoogleEvents([gItem('gev-legacy')], refB, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gItem('gev-legacy')], refB, '#4A90E2', {});
     const moved = rowOf(id);
     assert.equal(Number(moved.calendar_ref_id), refB, 'der Umzug kam an');
     assert.equal(Number(moved.assigned_to), ANNA, 'die Handarbeit bleibt');
@@ -837,27 +837,27 @@ describe('#2202 - eine Ausnahme der Serie erbt beim ersten Import deren Zuweisun
 
   it('Google: die Ausnahme (recurringEventId) uebernimmt die Zuweisung der Serie', () => {
     const refA = externalCalendar('google', GCAL_A, 'Kalender A', ANNA);
-    google.upsertGoogleEvents([gMaster], refA, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gMaster], refA, '#4A90E2', {});
     const master = rowOf('gseries');
     assert.ok(master);
     assignByHand(master.id, [BEN, CHRIS]);
 
-    google.upsertGoogleEvents([gOverride], refA, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gOverride], refA, '#4A90E2', {});
     const override = rowOf(gOverride.id);
     assert.ok(override, 'die Ausnahme ist eine eigene Zeile');
     assert.equal(Number(override.assigned_to), BEN);
     assert.deepEqual(assignmentsOf(override.id), [BEN, CHRIS].sort((a, b) => a - b));
 
     assignByHand(override.id, [CHRIS]);
-    google.upsertGoogleEvents([gMaster, gOverride], refA, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gMaster, gOverride], refA, '#4A90E2', {});
     assert.deepEqual(assignmentsOf(override.id), [CHRIS], 'eine eigene Zuweisung bleibt');
   });
 
   it('Google: ohne Zuweisung an der Serie gilt die Standard-Person', () => {
     const refA = externalCalendar('google', GCAL_A, 'Kalender A', ANNA);
-    google.upsertGoogleEvents([gMaster], refA, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gMaster], refA, '#4A90E2', {});
     assignByHand(rowOf('gseries').id, []);
-    google.upsertGoogleEvents([gOverride], refA, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gOverride], refA, '#4A90E2', {});
     assert.deepEqual(assignmentsOf(rowOf(gOverride.id).id), [ANNA]);
   });
 });

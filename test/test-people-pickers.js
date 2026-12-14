@@ -21,17 +21,19 @@
  * Ausfuehren: npm run test:people-pickers
  */
 import test from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 const store = new Map();
-globalThis.localStorage = {
+globalThis.localStorage = /** @type {Storage} */ ({
   getItem: (k) => (store.has(k) ? store.get(k) : null),
   setItem: (k, v) => { store.set(k, String(v)); },
   removeItem: (k) => { store.delete(k); },
   clear: () => store.clear(),
-};
+});
 globalThis.document = globalThis.document ?? {
   documentElement: { classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } } },
 };
@@ -43,7 +45,7 @@ globalThis.__renderUserMultiSelect = renderUserMultiSelect;
 
 const { setHouseholdSize } = await import('../public/utils/household.js');
 const { __test: budget } = await import('../public/pages/budget.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { __test: schedule } = await import('../public/pages/schedule.js');
 
 // Anna ist das einzige Mitglied; Clara ist Hauspersonal und steht nur an
@@ -83,10 +85,10 @@ function assigneeGroup(html) {
 
 test('tasks: a solo household still shows the assignee picker when a stored staff assignee is on the task', () => {
   setHouseholdSize(1);
-  const html = tasks.renderModalContent({
+  const html = markupOf(tasks.renderModalContent({
     task: { id: 9, title: 'Fenster', status: 'open', priority: 'none', visibility: 'all', assigned_to: CLARA.id, assigned_users: [CLARA] },
     users: [ANNA],
-  });
+  }));
   const group = assigneeGroup(html);
   assert.equal(group.hidden, false, 'the stored assignee can be seen and removed');
   assert.deepEqual(group.ids.slice(0, 2), [ANNA.id, CLARA.id]);
@@ -94,7 +96,7 @@ test('tasks: a solo household still shows the assignee picker when a stored staf
 
 test('tasks: a solo household keeps hiding the assignee picker when only one person is in question', () => {
   setHouseholdSize(1);
-  assert.equal(assigneeGroup(tasks.renderModalContent({ task: null, users: [ANNA] })).hidden, true);
+  assert.equal(assigneeGroup(markupOf(tasks.renderModalContent({ task: null, users: [ANNA] }))).hidden, true);
 });
 
 // Feldfolge des Aufgaben-Dialogs (Critique 2026-10-05, R16). Unter dem Titel
@@ -114,7 +116,7 @@ function withFormLandmarks(run) {
     delete globalThis.__renderRRuleFields;
   }
 }
-const taskDialog = (opts) => withFormLandmarks(() => tasks.renderModalContent(opts));
+const taskDialog = (opts) => withFormLandmarks(() => markupOf(tasks.renderModalContent(opts)));
 
 function advancedRange(html) {
   const start = html.indexOf('<details class="form-advanced"');
@@ -185,7 +187,7 @@ const OPEN_TASK = { id: 7, title: 'Spuelmaschine', status: 'open' };
 test('tasks: the doer picker offers every member and carries the task in its panel id', () => {
   setHouseholdSize(2);
   tasks.state.users = [ANNA, BEA];
-  const html = tasks.renderDoerPicker(OPEN_TASK, false, false);
+  const html = markupOf(tasks.renderDoerPicker(OPEN_TASK, false, false));
   assert.match(html, /id="task-doer-7"/, 'das Panel traegt die Aufgabe, nicht der Eintrag');
   assert.deepEqual([...html.matchAll(/data-action="pick-doer" data-id="(\d+)"/g)].map((m) => Number(m[1])),
     [ANNA.id, BEA.id]);
@@ -194,7 +196,7 @@ test('tasks: the doer picker offers every member and carries the task in its pan
 test('tasks: a solo household never sees the doer picker', () => {
   setHouseholdSize(1);
   tasks.state.users = [ANNA];
-  assert.equal(tasks.renderDoerPicker(OPEN_TASK, false, false), '');
+  assert.equal(markupOf(tasks.renderDoerPicker(OPEN_TASK, false, false)), '');
 });
 
 test('tasks: a household of two with only one known member still sees no doer picker', () => {
@@ -202,7 +204,7 @@ test('tasks: a household of two with only one known member still sees no doer pi
   // Person - ein Menue mit genau einem Eintrag beantwortet keine Frage.
   setHouseholdSize(2);
   tasks.state.users = [ANNA];
-  assert.equal(tasks.renderDoerPicker(OPEN_TASK, false, false), '');
+  assert.equal(markupOf(tasks.renderDoerPicker(OPEN_TASK, false, false)), '');
 });
 
 test('tasks: a task that is already done or filed away offers no doer picker', () => {
@@ -210,8 +212,8 @@ test('tasks: a task that is already done or filed away offers no doer picker', (
   // Menue, das nichts mehr aendern kann, waere ein Versprechen ohne Deckung.
   setHouseholdSize(2);
   tasks.state.users = [ANNA, BEA];
-  assert.equal(tasks.renderDoerPicker(OPEN_TASK, true, false), '');
-  assert.equal(tasks.renderDoerPicker(OPEN_TASK, false, true), '');
+  assert.equal(markupOf(tasks.renderDoerPicker(OPEN_TASK, true, false)), '');
+  assert.equal(markupOf(tasks.renderDoerPicker(OPEN_TASK, false, true)), '');
 });
 
 // Mobil verlaesst die Personenwahl die Zeile (R9 M1, tasks.css) - sie bleibt
@@ -259,7 +261,7 @@ test('tasks: a long press on a row opens the doer menu after release and keeps t
   t.mock.timers.enable({ apis: ['setTimeout'] });
   tasks.state.bulkSelectMode = false;
   const { list, panel, fire } = doerList();
-  tasks.wireDoerContextMenu(list);
+  tasks.wireDoerContextMenu(/** @type {any} */ (list));
 
   fire('pointerdown');
   t.mock.timers.tick(600);
@@ -275,7 +277,7 @@ test('tasks: a short tap, a scroll or a held mouse button never opens the doer m
   t.mock.timers.enable({ apis: ['setTimeout'] });
   tasks.state.bulkSelectMode = false;
   const { list, panel, fire } = doerList();
-  tasks.wireDoerContextMenu(list);
+  tasks.wireDoerContextMenu(/** @type {any} */ (list));
 
   fire('pointerdown'); t.mock.timers.tick(200); fire('pointerup'); t.mock.timers.tick(600);
   assert.equal(panel.shown, 0, 'ein Tipp ist ein Tipp');
@@ -292,7 +294,7 @@ test('tasks: the context menu (right click, menu key) opens the same doer panel'
   t.mock.timers.enable({ apis: ['setTimeout'] });
   tasks.state.bulkSelectMode = false;
   const { list, panel, fire } = doerList();
-  tasks.wireDoerContextMenu(list);
+  tasks.wireDoerContextMenu(/** @type {any} */ (list));
 
   const ev = fire('contextmenu');
   assert.equal(ev.defaultPrevented, true, 'das Systemmenue weicht');
@@ -315,7 +317,7 @@ test('tasks: the doer menu opens where the row was pressed, the menu key at the 
   t.mock.timers.enable({ apis: ['setTimeout'] });
   tasks.state.bulkSelectMode = false;
   const { list, panel, fire } = doerList();
-  tasks.wireDoerContextMenu(list);
+  tasks.wireDoerContextMenu(/** @type {any} */ (list));
 
   fire('contextmenu', { clientX: 452, clientY: 356 });
   assert.deepEqual(panel.at, [452, 356], 'ein Rechtsklick ohne laufenden Druck: am Zeiger');
@@ -342,7 +344,7 @@ test('tasks: in select mode a long press selects, it does not ask for a person',
   tasks.state.bulkSelectMode = true;
   try {
     const { list, panel, fire } = doerList();
-    tasks.wireDoerContextMenu(list);
+    tasks.wireDoerContextMenu(/** @type {any} */ (list));
     fire('pointerdown'); t.mock.timers.tick(600); fire('pointerup'); t.mock.timers.tick(1);
     fire('contextmenu');
     assert.equal(panel.shown, 0);
@@ -374,8 +376,8 @@ test('schedule: members and existing plan owners stay on offer', () => {
 // aendert, und Anzeigen, die Namen gespeicherter Verweise aufloesen
 // --------------------------------------------------------------------------
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
-const { __test: documents } = await import('../public/pages/documents.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+const { __test: documents } = await import('../public/pages/documents/index.ts');
 const { __test: dashboard } = await import('../public/pages/dashboard/index.ts');
 
 test('calendar: editing an event keeps its stored visibility in the form when at most one member is listed', () => {
@@ -415,9 +417,11 @@ test('documents: a stored grant for a non-member stays on offer and checked', as
   // Der Speicherpfad baut allowed_member_ids aus den angehakten Kaestchen:
   // ein Kaestchen, das fehlt, entzieht beim Speichern den Zugriff.
   await loadDocumentPeople();
-  const html = documents.memberOptions([CLARA.id]);
-  // Seit R24 (D4 people-checkbox) Chips wie renderUserMultiSelect.
-  const boxes = [...html.matchAll(/<input type="checkbox" class="user-ms__checkbox" value="(\d+)" data-ms-input="document-members"\s*(checked)?/g)].map((m) => [Number(m[1]), Boolean(m[2])]);
+  const html = markupOf(documents.memberOptions([CLARA.id]));
+  // Seit R24 (D4 people-checkbox) Chips wie renderUserMultiSelect. Die Reihenfolge der Attribute legt lit fest.
+  const boxes = [...html.matchAll(/<input ([^>]*)>/g)].map((m) => m[1])
+    .filter((attrs) => /type="checkbox"/.test(attrs) && /class="user-ms__checkbox"/.test(attrs) && /data-ms-input="document-members"/.test(attrs))
+    .map((attrs) => [Number(/value="(\d+)"/.exec(attrs)?.[1]), /(^|\s)checked(=""|\s|$)/.test(attrs)]);
   assert.deepEqual(boxes, [[ANNA.id, false], [CLARA.id, true]]);
   assert.match(html, /<span class="user-ms__name">Clara<\/span>/, 'the grant is shown by name');
 });
@@ -431,7 +435,7 @@ test('budget: the responsible filter chip names a stored non-member responsible'
 
 test('documents: without stored grants only members are offered', async () => {
   await loadDocumentPeople();
-  const html = documents.memberOptions([]);
+  const html = markupOf(documents.memberOptions([]));
   assert.deepEqual([...html.matchAll(/value="(\d+)"/g)].map((m) => Number(m[1])), [ANNA.id]);
 });
 
@@ -450,7 +454,7 @@ test('dashboard: the schedule slice brings the names of every plan owner, and th
   };
   try {
     const slice = await dashboard.loadScheduleSlice('2030-05-01');
-    const html = dashboard.renderScheduleWidget(slice, [ANNA], '1x2');
+    const html = markupOf(dashboard.renderScheduleWidget(slice, [ANNA], '1x2'));
     assert.match(html, /class="list-row__name schedule-widget-row__name">Clara</, 'the row of a stored plan owner carries a name');
   } finally {
     delete globalThis.__apiStub;
@@ -470,7 +474,7 @@ test('budget: the responsible filter chip keeps its name after a month change', 
   assert.equal(view.responsibleFilterId, null, 'the same person again clears the filter');
 });
 
-const { __test: health } = await import('../public/pages/health.js');
+const { __test: health } = await import('../public/pages/health/index.ts');
 const BEN = { id: 2, display_name: 'Ben', avatar_color: '#222222', username: 'ben' };
 
 test('health: a signed-in account that is not a member sees its own name on the person switcher', async () => {
@@ -508,10 +512,10 @@ test('privacy: with one member, the protective fields stay while another account
   // den Kalender lesen kann: ein neuer Eintrag ohne Sichtbarkeitsfeld bliebe
   // bei "alle" und waere fuer das Personal lesbar.
   setHouseholdSize(1);
-  const event = { id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] };
+  const event = /** @type {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} */ (/** @type {unknown} */ ({ id: 8, title: 'Arzt', start_datetime: '2030-05-01T10:00', end_datetime: '2030-05-01T11:00', visibility: 'all', assigned_users: [] }));
   const render = () => ({
-    task: tasks.renderModalContent({ task: null, users: [ANNA] }),
-    document: documents.documentVisibilityFieldHtml(null),
+    task: markupOf(tasks.renderModalContent({ task: null, users: [ANNA] })),
+    document: markupOf(documents.documentVisibilityFieldMarkup(null)),
     event: calendar.buildEventModalContent({ mode: 'edit', event }),
   });
   try {
@@ -578,7 +582,7 @@ test('settings: the default-assignee menu keeps the order of the choice and name
 // --------------------------------------------------------------------------
 
 function taskVisibilityForm({ visibility = 'all', assigned = [], task = null } = {}) {
-  const html = tasks.renderModalContent({ task, users: [ANNA, BEN] });
+  const html = markupOf(tasks.renderModalContent({ task, users: [ANNA, BEN] }));
   const group = /<select class="input" id="task-visibility"[\s\S]*?<\/div>/.exec(html)?.[0];
   assert.ok(group, 'the task dialog has a visibility select');
   const el = (extra = {}) => ({
@@ -598,7 +602,7 @@ function taskVisibilityForm({ visibility = 'all', assigned = [], task = null } =
   const form = { nodes, details, assigned: [...assigned] };
   globalThis.__getSelectedUserIds = () => form.assigned;
   const panel = { querySelector: (sel) => nodes[sel] ?? null, querySelectorAll: () => [], addEventListener: () => {} };
-  tasks.wireTaskForm(panel, { task });
+  tasks.wireTaskForm(/** @type {any} */ (panel), { task });
   form.pick = (value) => { nodes['#task-visibility'].value = value; nodes['#task-visibility'].fire('change'); };
   form.assign = async (ids) => {
     form.assigned = ids;
@@ -701,7 +705,7 @@ test('R21: die Mehrfachwahl fuehrt keinen Niemand-Chip, nur die Einzelwahl', asy
   const single = renderUserMultiSelect(family, [], 'meal_cook', 'meals.cookLabel', 'userMultiSelect.nobody');
   assert.match(single, /user-ms__option--none/, 'wer einen Schluessel fuer "Niemand" uebergibt, bekommt den Chip');
   const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  assert.match(src('../public/pages/meals.js'), /renderUserMultiSelect\(people, cook \? \[cook\.id\] : \[\], COOK_INPUT, 'meals\.cookLabel', 'userMultiSelect\.nobody'\)/,
+  assert.match(pageSource('meals'), /renderUserMultiSelect\(people(?: as [^,]+)?, cook \? \[cook\.id\] : \[\], COOK_INPUT, 'meals\.cookLabel', 'userMultiSelect\.nobody'\)/,
     'der Koch ist eine Einzelwahl und behaelt "Niemand"');
   assert.doesNotMatch(src('../public/pages/schedule.js'), /overviewClearSelection/, 'der Vergleich leert die Auswahl ohne eigenen Chip');
 });
@@ -738,18 +742,13 @@ test('personChipsHtml: Alle vorn als Text, je Person Scheibe + Vorname, der Nach
   }
 });
 
-test('R24: Aufgaben-Verlauf, Filterblatt, Belohnungen und Kalender bauen ihre Personen mit personChipsHtml', async () => {
-  const { readFileSync } = await import('node:fs');
-  const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
-  const tasksSrc = read('pages/tasks.js');
-  assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'history-user'[\s\S]{0,300}className: 'page-chip-row history-people'/, 'Verlauf');
-  assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'assigned_to'/, 'Filterblatt');
-  assert.doesNotMatch(tasksSrc, /group-toggle history-people|history-people__mark|data-history-user/, 'kein Umschalter-Dialekt mehr im Verlauf');
-  assert.match(read('pages/rewards.js'), /personChipsHtml\(\{\s*filter: 'ledger-member'/, 'Belohnungen');
-  assert.match(read('pages/calendar.js'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
+test('R24: Kalender und Notizen bauen ihre Personen mit personChipsHtml', () => {
+  // Aufgaben-Verlauf und Filterblatt misst test:tasks-page, den Verlauf der
+  // Belohnungen test:rewards-page an der gezeichneten Seite.
+  assert.match(pageSource('calendar'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
   // S10 (G4-Notizen-P3-2): der Verfasserfilter der Notizen war die vierte
   // Form - Namen-Chips ohne Scheibe, von Hand gebaut.
-  const notesSrc = read('pages/notes.js');
+  const notesSrc = pageSource('notes');
   assert.match(notesSrc, /personChipsHtml\(\{\s*filter: 'creator'[\s\S]{0,400}className: 'notes-filter-group'/, 'Notizen');
   assert.doesNotMatch(notesSrc, /dataset\.creator|\[data-creator\]/, 'kein handgebauter Namen-Chip mehr');
 });

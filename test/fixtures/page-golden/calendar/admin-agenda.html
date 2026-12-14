@@ -8,6 +8,7 @@
 # GET /api/v1/documents/meta/options 200
 # GET /api/v1/family/members 200
 # GET /api/v1/preferences 200
+# GET /api/v1/reminders/all?entity_type=event&entity_id=71 200
 # GET /api/v1/schedule/entries?from=2026-02-23&to=2026-04-05 200
 # GET /api/v1/schedule/entries?from=2026-03-11&to=2026-04-10 200
 # GET /api/v1/tasks?include_future=1 200
@@ -15,7 +16,7 @@
 # GET /api/v1/waste/occurrences?from=2026-03-10&to=2026-04-11 200
 <main id="component-root">
   <div class="app-page app-page--full app-page--list-detail calendar-page has-cal-sidebar is-reading-measure" data-composition="full" id="calendar-page">
-    <div class="cal-toolbar page-toolbar page-toolbar--period page-toolbar--period-as-title page-toolbar--period-title page-toolbar--wrap" data-popover-menus="true" id="cal-toolbar">
+    <div class="cal-toolbar cal-toolbar--one-row page-toolbar page-toolbar--period page-toolbar--period-as-title page-toolbar--period-title page-toolbar--wrap" data-popover-menus="true" id="cal-toolbar">
       <h1 class="page-toolbar__title">
         Kalender
       </h1>
@@ -176,7 +177,7 @@
                 </div>
               </div>
               <div class="row-carrier">
-                <div aria-label="Wiederkehrender Termin, Geburtstag: goldkiwi birthday a, Ganztägig" class="agenda-event list-row" data-date="2026-03-11" data-id="71" data-md-id="71.2026-03-11" data-occurrence="2026-03-11" role="button" style="--ev-color: #E11D48;" tabindex="0">
+                <div aria-current="true" aria-label="Wiederkehrender Termin, Geburtstag: goldkiwi birthday a, Ganztägig" class="agenda-event is-selected list-row" data-date="2026-03-11" data-id="71" data-md-id="71.2026-03-11" data-occurrence="2026-03-11" role="button" style="--ev-color: #E11D48;" tabindex="0">
                   <div class="agenda-event__body">
                     <div class="agenda-event__title">
                       <i aria-hidden="true" class="event-icon" data-lucide="cake">
@@ -426,9 +427,13 @@
                 </span>
               </h2>
               <div class="row-carrier">
-                <div aria-label="event.admin.all mxevtadmin, Ganztägig, Zugewiesen an: member" class="agenda-event list-row" data-date="2026-03-13" data-id="1" data-md-id="1.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #059669;" tabindex="0">
+                <div aria-label="Erinnerung, event.admin.all mxevtadmin, Ganztägig, Zugewiesen an: member" class="agenda-event list-row" data-date="2026-03-13" data-id="1" data-md-id="1.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #059669;" tabindex="0">
                   <div class="agenda-event__body">
                     <div class="agenda-event__title">
+                      <span aria-label="Erinnerung" class="calendar-reminder-icon" role="img">
+                        <i aria-hidden="true" class="icon-sm" data-lucide="bell">
+                        </i>
+                      </span>
                       <span>
                         event.admin.all mxevtadmin
                       </span>
@@ -451,9 +456,13 @@
                     </div>
                   </div>
                 </div>
-                <div aria-label="event.admin.private mxevtadmin, Ganztägig" class="agenda-event list-row" data-date="2026-03-13" data-id="2" data-md-id="2.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #8E8E93;" tabindex="0">
+                <div aria-label="Erinnerung, event.admin.private mxevtadmin, Ganztägig" class="agenda-event list-row" data-date="2026-03-13" data-id="2" data-md-id="2.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #8E8E93;" tabindex="0">
                   <div class="agenda-event__body">
                     <div class="agenda-event__title">
+                      <span aria-label="Erinnerung" class="calendar-reminder-icon" role="img">
+                        <i aria-hidden="true" class="icon-sm" data-lucide="bell">
+                        </i>
+                      </span>
                       <span>
                         event.admin.private mxevtadmin
                       </span>
@@ -476,9 +485,13 @@
                     </div>
                   </div>
                 </div>
-                <div aria-label="event.admin.assignees mxevtadmin, Ganztägig, Zugewiesen an: member" class="agenda-event list-row" data-date="2026-03-13" data-id="3" data-md-id="3.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #059669;" tabindex="0">
+                <div aria-label="Erinnerung, event.admin.assignees mxevtadmin, Ganztägig, Zugewiesen an: member" class="agenda-event list-row" data-date="2026-03-13" data-id="3" data-md-id="3.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #059669;" tabindex="0">
                   <div class="agenda-event__body">
                     <div class="agenda-event__title">
+                      <span aria-label="Erinnerung" class="calendar-reminder-icon" role="img">
+                        <i aria-hidden="true" class="icon-sm" data-lucide="bell">
+                        </i>
+                      </span>
                       <span>
                         event.admin.assignees mxevtadmin
                       </span>
@@ -508,9 +521,13 @@
                     </div>
                   </div>
                 </div>
-                <div aria-label="event.member.all mxevtmember, Ganztägig, Zugewiesen an: child" class="agenda-event list-row" data-date="2026-03-13" data-id="4" data-md-id="4.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #D97706;" tabindex="0">
+                <div aria-label="Erinnerung, event.member.all mxevtmember, Ganztägig, Zugewiesen an: child" class="agenda-event list-row" data-date="2026-03-13" data-id="4" data-md-id="4.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #D97706;" tabindex="0">
                   <div class="agenda-event__body">
                     <div class="agenda-event__title">
+                      <span aria-label="Erinnerung" class="calendar-reminder-icon" role="img">
+                        <i aria-hidden="true" class="icon-sm" data-lucide="bell">
+                        </i>
+                      </span>
                       <span>
                         event.member.all mxevtmember
                       </span>
@@ -533,9 +550,13 @@
                     </div>
                   </div>
                 </div>
-                <div aria-label="event.child.all mxevtchild, Ganztägig, Zugewiesen an: caregiver" class="agenda-event list-row" data-date="2026-03-13" data-id="7" data-md-id="7.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #7C3AED;" tabindex="0">
+                <div aria-label="Erinnerung, event.child.all mxevtchild, Ganztägig, Zugewiesen an: caregiver" class="agenda-event list-row" data-date="2026-03-13" data-id="7" data-md-id="7.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #7C3AED;" tabindex="0">
                   <div class="agenda-event__body">
                     <div class="agenda-event__title">
+                      <span aria-label="Erinnerung" class="calendar-reminder-icon" role="img">
+                        <i aria-hidden="true" class="icon-sm" data-lucide="bell">
+                        </i>
+                      </span>
                       <span>
                         event.child.all mxevtchild
                       </span>
@@ -558,9 +579,13 @@
                     </div>
                   </div>
                 </div>
-                <div aria-label="event.member.ics-shared mxevtmember, Ganztägig, matrix shared" class="agenda-event list-row" data-date="2026-03-13" data-id="11" data-md-id="11.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #6366f1;" tabindex="0">
+                <div aria-label="Erinnerung, event.member.ics-shared mxevtmember, Ganztägig, matrix shared" class="agenda-event list-row" data-date="2026-03-13" data-id="11" data-md-id="11.2026-03-13" data-occurrence="2026-03-13" role="button" style="--ev-color: #6366f1;" tabindex="0">
                   <div class="agenda-event__body">
                     <div class="agenda-event__title">
+                      <span aria-label="Erinnerung" class="calendar-reminder-icon" role="img">
+                        <i aria-hidden="true" class="icon-sm" data-lucide="bell">
+                        </i>
+                      </span>
                       <span>
                         event.member.ics-shared mxevtmember
                       </span>
@@ -720,7 +745,7 @@
             </div>
           </div>
           <section aria-label="Termindetails" class="split-view__detail" id="calendar-detail" tabindex="-1">
-            <div class="split-view__empty" data-md-empty>
+            <div class="split-view__empty" data-md-empty hidden>
               <div class="empty-state split-view__empty-state" style="animation-name: none;">
                 <i aria-hidden="true" class="empty-state__icon" data-lucide="calendar">
                 </i>
@@ -732,7 +757,70 @@
                 </p>
               </div>
             </div>
-            <div class="split-view__detail-body" data-md-body hidden>
+            <div class="split-view__detail-body" data-md-body>
+              <div class="detail-view--in-pane detail-view__pane">
+                <header class="split-view__detail-head">
+                  <h2 class="split-view__detail-title">
+                    Geburtstag: goldkiwi birthday a
+                  </h2>
+                </header>
+                <div class="detail-view">
+                  <div class="detail-head">
+                    <p class="detail-head__subtitle">
+                      <span aria-hidden="true" class="detail-head__dot" style="--detail-accent: #E11D48;">
+                      </span>
+                      <span class="sr-only">
+                        Zeit:
+                      </span>
+                      <span>
+                        Heute · Ganztägig
+                      </span>
+                    </p>
+                  </div>
+                  <div class="detail-view__rows">
+                    <div class="detail-row detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="repeat">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Wiederholung
+                        </span>
+                        <span class="detail-row__value">
+                          Jährlich
+                        </span>
+                      </div>
+                    </div>
+                    <div class="detail-row detail-row--multiline detail-row--text">
+                      <i aria-hidden="true" class="detail-row__icon" data-lucide="align-left">
+                      </i>
+                      <div class="detail-row__text">
+                        <span class="detail-row__label">
+                          Beschreibung
+                        </span>
+                        <span class="detail-row__value">
+                          Geburtstagserinnerung für goldkiwi birthday a (11.03.1950).
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="detail-view__footer split-view__detail-footer">
+                  <button class="btn btn--danger-outline detail-view__action--start" id="detail-delete" title="Löschen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                    </i>
+                    <span class="btn__label">
+                      Löschen
+                    </span>
+                  </button>
+                  <button class="btn btn--primary" id="detail-pane-edit" title="Bearbeiten" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                    </i>
+                    <span class="btn__label">
+                      Bearbeiten
+                    </span>
+                  </button>
+                </div>
+              </div>
             </div>
           </section>
         </div>

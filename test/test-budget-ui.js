@@ -8,20 +8,28 @@
  */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { withoutHtmlComments, withoutCommentsKeepingLines } from './source-text.js';
 import { eachRule } from './css-rules.js';
 import { installMiniDom } from './mini-dom.js';
-import { pageSourceFiles } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r/g, '');
 
 const budget = read('../public/pages/budget.js');
 const stats = read('../public/pages/budget-stats.js');
 const plans = read('../public/pages/budget-plans.js');
-const subscriptions = read('../public/pages/subscriptions.js');
-const splitExpenses = read('../public/pages/split-expenses.js');
-const housekeeping = read('../public/pages/housekeeping.js');
+const subscriptions = pageSource('subscriptions');
+const splitExpenses = pageSource('split-expenses');
+// Der Einstieg der Aufteilung allein: render() bis zum ersten Laden.
+const splitIndex = read('../public/pages/split-expenses/index.ts');
+const splitRenderStart = splitIndex.indexOf('export async function render(');
+const splitRenderEnd = splitIndex.indexOf('await loadInitial();', splitRenderStart);
+assert.ok(splitRenderStart >= 0 && splitRenderEnd > splitRenderStart,
+  'split-expenses/index.ts: render() und darin "await loadInitial();" muessen stehen - sonst misst der Ausschnitt still das Falsche');
+const splitRender = splitIndex.slice(splitRenderStart, splitRenderEnd);
+const housekeeping = pageSource('housekeeping');
 const money = read('../public/utils/money.js');
 const layoutCss = read('../public/styles/layout.css');
 const tokensCss = read('../public/styles/tokens.css');
@@ -974,8 +982,8 @@ const withoutComments = (src) => {
 // Jede Seite, die ein Betragsfeld rendert - nicht nur das Budget-Modul. Eine
 // Waehrung gibt es auch ausserhalb von Budget (Hauspflege rechnet Tages- und
 // Stundensaetze ab, das Inventar fuehrt Kaufpreise, der Einkauf Preise).
-const inventory = read('../public/pages/inventory.js');
-const shoppingPage = read('../public/pages/shopping.js');
+const inventory = pageSource('inventory');
+const shoppingPage = pageSource('shopping');
 const transferDialog = read('../public/components/budget-transfer-dialog.js');
 const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],
   ['budget-transfer-dialog.js', transferDialog]];
@@ -1171,7 +1179,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // nur ungesehen: unter en-US wurde "1,000 g" zur Menge 1 (Faktor 1000), unter ar-EG
   // oder fa kam eine Eingabe in oestlichen Ziffern gar nicht erst an, weil `\d` ASCII
   // ist. Ein Guard, der eine bekannte Fundstelle ausnimmt, haelt genau sie offen.
-  const einkauf = withoutComments(read('../public/pages/shopping.js'));
+  const einkauf = withoutComments(pageSource('shopping'));
   assert.doesNotMatch(einkauf, /function (centsToInput|inputToCents)\b/,
     'shopping.js rechnet Preise wieder selbst um');
   assert.match(einkauf, /amountInputToCents\(priceRoh/,
@@ -1298,7 +1306,9 @@ test('Betragsfelder zeigen den Bestand in den Stellen der Waehrung (200,00 statt
   assert.match(read('../public/utils/amount-field.js'), /id="\$\{esc\(id\)\}"[^>]*\$\{amountInputAttrs\(currency, value\)\}/);
   const raten = [...withoutComments(housekeeping).matchAll(/<input name="(daily_rate|hourly_rate|extras)"[^>]*>/g)];
   assert.ok(raten.length >= 4, `Raten der Haushaltshilfe nicht gefunden (${raten.length})`);
-  for (const [field, name] of raten) assert.match(field, /\$\{amountInputAttrs\(state\.currency, /, `housekeeping.js: ${name} ohne amountInputAttrs`);
+  // Die Haushaltshilfe zeichnet mit lit-html: `amountAttrs()` ist der Zwilling von
+  // amountInputAttrs (Paritaetstest in test-housekeeping-ui.js).
+  for (const [field, name] of raten) assert.match(field, /\$\{amountAttrs\(state\.currency, /, `housekeeping: ${name} ohne amountAttrs`);
 });
 
 // R21 S9b (Critique a4): am Ende der Metazeile stand das Wiederkehr-Zeichen
@@ -2050,7 +2060,7 @@ test('Filter leeren baut die volle Liste neu und setzt mobil den Fokus dorthin',
   const heading = { focus() { focused = true; } };
   const listSection = { scrollIntoView() { scrolled = true; } };
   const body = {
-    replaceChildren() { html = ''; },
+    ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); },
     insertAdjacentHTML(_position, value) { html = value; },
     setAttribute() {},
     querySelector(selector) {
@@ -2138,7 +2148,7 @@ function mixedCategoryHarness({ width }) {
   });
   const body = {
     clientWidth: width,
-    replaceChildren() { html = ''; },
+    ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); },
     insertAdjacentHTML(_position, value) { html += value; },
     setAttribute() {},
     contains() { return true; },
@@ -2319,7 +2329,8 @@ test('Abo-Filter tragen sichtbare Labels und lassen sich zurücksetzen', () => {
   // Leere Liste durch Filter ist ein anderer Zustand als "noch keine Abos" -
   // seit R23 der geteilte Leerzustand der Suche mit Begriff und Filtern als Chips.
   const leer = withoutComments(subscriptions).match(/function renderEmpty\(\)[\s\S]*?\n\}/)?.[0] ?? '';
-  assert.match(leer, /if \(hasActiveFilters\(\)\) \{\s*return searchEmptyHTML\(\{\s*query: state\.query,\s*filters: activeFilters\(\)/);
+  // Seit PR 2 (lit-html) geht der geteilte Leerzustand als fremdes Markup in die Vorlage.
+  assert.match(leer, /if \(hasActiveFilters\(\)\) \{\s*return html`\$\{foreign\(searchEmptyHTML\(\{\s*query: state\.query,\s*filters: activeFilters\(\)/);
 });
 
 // --------------------------------------------------------
@@ -2432,12 +2443,33 @@ test('was noch aussteht, steht unter den Summenkarten', () => {
   assert.ok(budgetCss.includes('.budget-pending-note'), 'Hinweiszeile ohne Stil');
 });
 
-test('die Bestätigungspflicht ist eine Eigenschaft der Serie', () => {
-  const modal = budget.slice(budget.indexOf('id="bm-recurrence-options"'), budget.indexOf('renderDocumentAttachField', budget.indexOf('id="bm-recurrence-options"')));
-  assert.ok(modal.includes('bm-confirm-first'), 'Schalter fehlt im Wiederholungs-Block');
-  assert.ok(modal.includes('budget.confirmFirstLabel'), 'Beschriftung fehlt');
-  assert.ok(budget.includes('recurrence_confirm: confirmFirst'), 'Feld reist nicht zum Server');
+test('die Bestätigungspflicht steht hinter „Weitere Angaben", vor „Wiederkehrend" und außerhalb des Serienblocks (#637, #2534)', (t) => {
+  // Der Loader-Stub von advancedSection reicht Inhalt und Optionen an diesen Haken.
+  const g = /** @type {any} */ (globalThis);
+  g.__advancedSection = (/** @type {string} */ inner, /** @type {{ open?: boolean }} */ opts = {}) => `<details class="form-advanced"${opts.open ? ' open' : ''}>${inner}</details>`;
+  t.after(() => { delete g.__advancedSection; });
+  const neu = /** @type {any} */ (buchungsDialog({ mode: 'create' })).content;
+  const fold = neu.indexOf('class="form-advanced"');
+  const schalter = neu.indexOf('id="bm-confirm-first"');
+  assert.ok(fold > 0 && schalter > fold, 'Schalter steht hinter „Weitere Angaben", nicht im Hauptbereich');
+  assert.ok(schalter < neu.indexOf('id="bm-recurring"'), 'Schalter steht vor „Wiederkehrend"');
+  const serienBlock = neu.slice(neu.indexOf('id="bm-recurrence-options"'), neu.indexOf('</div>', neu.indexOf('id="bm-virtual"')));
+  assert.ok(!serienBlock.includes('bm-confirm-first'), 'Schalter ist für Einzelbuchungen erreichbar, nicht im Serienblock versteckt');
+  assert.doesNotMatch(neu, /id="bm-confirm-first"[^>]*checked/, 'neue Buchung ist nicht erwartet');
+
+  const erwartet = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 5, title: 'Handwerker', amount: -120, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 0, is_pending: 1 } })).content;
+  assert.match(erwartet, /id="bm-confirm-first"[^>]*checked/, 'erwartete Einzelbuchung öffnet mit gesetztem Schalter');
+  assert.match(erwartet, /<details class="form-advanced"[^>]*\bopen\b/, 'ein gesetzter Schalter steht nicht hinter einem geschlossenen Riegel');
+  assert.match(erwartet, /id="bm-confirm-first-hint"[^>]*>[^<]*confirmFirstHintSingle|Diese Buchung wartet/, 'Einzelbuchung trägt den Einzel-Hinweis');
+
+  const serie = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 6, title: 'Strom', amount: -80, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 1, recurrence_confirm: 1, is_pending: 0 } })).content;
+  assert.match(serie, /id="bm-confirm-first"[^>]*checked/, 'Serie mit Bestätigungspflicht öffnet mit gesetztem Schalter');
+  assert.doesNotMatch(serie, /confirmFirstHintSingle|Diese Buchung wartet/, 'Serie trägt den Serien-Hinweis');
+
+  const rate = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 7, title: 'Rate', amount: -100, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 0, is_pending: 0, loan_payment_id: 3 } })).content;
+  assert.match(rate, /<div class="form-group" hidden>\s*<div[^>]*>[\s\S]{0,400}id="bm-confirm-first"/, 'Darlehensrate zeigt den Schalter nicht');
 });
+
 
 // --------------------------------------------------------
 // Rate eines Darlehens im Eintrags-Dialog (#638/#859)
@@ -2560,9 +2592,9 @@ test('occurrenceSeriesBody: kein Rhythmus, kein Datum, nur Geaendertes (#1546)',
   };
   assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, entry), { title: 'Miete neu' });
 
-  const changed = budgetUi.occurrenceSeriesBody({ ...dialogBody, amount: -950, account_id: null, responsible_user_ids: [2] }, entry);
+  const changed = budgetUi.occurrenceSeriesBody({ ...dialogBody, amount: -950, account_id: null, responsible_user_ids: [2], is_pending: 1 }, entry);
   assert.deepEqual(changed, { title: 'Miete neu', amount: -950, account_id: null, responsible_user_ids: [2] });
-  for (const key of ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'date']) {
+  for (const key of ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'is_pending', 'date']) {
     assert.ok(!(key in changed), `${key} darf nie mit`);
   }
 });
@@ -2651,9 +2683,9 @@ test('Split-Ausgaben legt ueber den Budget-Kopf an, nicht ueber eigene Knoepfe',
   assert.match(budget, /const splitBlocked = caps === TAB_CAPS\['split-expenses'\] && !canAddSplitExpense\(\);/);
   assert.match(budget, /onAddableChange: syncAddAction/, 'ein Archiv-Wechsel muss den Kopf nachziehen');
   // Die Unterseite rendert eingebettet weder Knopf noch FAB.
-  const render = splitExpenses.slice(splitExpenses.indexOf('export async function render('), splitExpenses.indexOf('async function loadInitial('));
-  assert.match(render, /const fab = embedded \? '' :/, 'eingebettet kein eigener #split-fab');
-  assert.match(render, /const head = embedded\s*\? `<h2 class="sr-only">\$\{t\('splitExpenses\.tabLabel'\)\}<\/h2>`/,
+  const render = splitRender;
+  assert.match(render, /const fab = embedded \? nothing :/, 'eingebettet kein eigener #split-fab');
+  assert.match(render, /const head = embedded\s*\? html`<h2 class="sr-only">\$\{t\('splitExpenses\.tabLabel'\)\}<\/h2>`/,
     'eingebettet kein eigener Kopf mit Knopf - nur die Gliederungs-Ueberschrift');
 });
 
@@ -2664,8 +2696,8 @@ test('Split-Ausgaben legt ueber den Budget-Kopf an, nicht ueber eigene Knoepfe',
  * Abschnitt) bleibt eine sr-only-<h2>, wie an Konten und Darlehen.
  */
 test('eingebettete Split-Ausgaben tragen keinen zweiten sichtbaren Titel und kein <h1>', () => {
-  const render = withoutComments(splitExpenses.slice(splitExpenses.indexOf('export async function render('), splitExpenses.indexOf('async function loadInitial(')));
-  const embeddedHead = render.match(/const head = embedded\s*\?\s*(`[^`]*`)/)?.[1] ?? '';
+  const render = withoutComments(splitRender);
+  const embeddedHead = render.match(/const head = embedded\s*\?\s*html(`[^`]*`)/)?.[1] ?? '';
   assert.match(embeddedHead, /class="sr-only"/, 'die eingebettete Ueberschrift ist nur fuer die Gliederung da');
   assert.doesNotMatch(embeddedHead, /splitExpenses\.(title|subtitle)|<h1/, 'kein zweiter Seitentitel, keine Beschreibung');
 });
@@ -2679,19 +2711,25 @@ test('eingebettete Split-Ausgaben tragen keinen zweiten sichtbaren Titel und kei
  */
 test('eingebettete Split-Ausgaben gliedern Gruppe und Karten eine Stufe tiefer', () => {
   const src = withoutHtmlComments(withoutComments(splitExpenses));
-  assert.match(src, /_embedded = embedded;/,
+  assert.match(src, /splitState\._embedded = embedded;/,
     'render() muss den Einbettungs-Schalter festhalten, renderMain() bekommt ihn nicht übergeben');
-  assert.match(src, /const GroupTag = _embedded \? 'h3' : 'h2'/,
+  assert.match(src, /const groupTag = splitState\._embedded \? 'h3' : 'h2'/,
     'der Gruppenname steht eingebettet unter dem <h2>-Tab-Titel, also <h3>');
-  assert.match(src, /const SectionTag = _embedded \? 'h4' : 'h3'/,
+  assert.match(src, /const sectionTag = splitState\._embedded \? 'h4' : 'h3'/,
     'die Karten stehen eingebettet unter dem Gruppennamen, also <h4>');
-  assert.match(src, /<\$\{GroupTag\} class="split-group-name">/,
-    'der Gruppenname muss über GroupTag gerendert werden');
-  assert.equal((src.match(/<\$\{SectionTag\} class="split-section-title u-section-title">/g) ?? []).length, 6,
-    'Salden, die Summen je Person und je Kategorie (#1888, #1941), letzte Ausgaben, wiederkehrende Ausgaben (#1647) und Verlauf müssen über SectionTag gerendert werden');
-  // Fest geschriebene Ueberschriften nur im Kopf von render(), und dort je
-  // Zweig genau passend: eingebettet die sr-only-<h2>, eigenstaendig die <h1>.
-  const outsideHead = src.replace(/const head = embedded[\s\S]*?<\/header>`;/, '');
+  // lit bindet keinen Tag-Namen (Phase 4, 2c): je Stufe eine feste Vorlage, gewaehlt ueber die Variable.
+  assert.match(src, /\$\{groupTag === 'h3'\s*\? html`<h3 class="split-group-name">\$\{group\.name\}<\/h3>`\s*: html`<h2 class="split-group-name">\$\{group\.name\}<\/h2>`\}/,
+    'der Gruppenname muss über groupTag gerendert werden');
+  assert.equal((src.match(/\$\{sectionTitle\(sectionTag, /g) ?? []).length, 6,
+    'Salden, die Summen je Person und je Kategorie (#1888, #1941), letzte Ausgaben, wiederkehrende Ausgaben (#1647) und Verlauf müssen über sectionTag gerendert werden');
+  assert.match(src, /return tag === 'h4'\s*\? html`<h4 class="split-section-title u-section-title">\$\{text\}<\/h4>`\s*: html`<h3 class="split-section-title u-section-title">\$\{text\}<\/h3>`;/,
+    'sectionTitle zeichnet h4 eingebettet, sonst h3');
+  // Fest geschriebene Ueberschriften nur im Kopf von render() und in den
+  // Vorlagen je Stufe: eingebettet die sr-only-<h2>, eigenstaendig die <h1>.
+  const outsideHead = src.replace(/const head = embedded[\s\S]*?<\/header>`;/, '')
+    .replace(/\$\{groupTag === 'h3'[\s\S]*?<\/h2>`\}/, '')
+    .replace(/return tag === 'h4'[\s\S]*?<\/h3>`;/, '')
+    .replace(/\$\{embedded\s*\? html`<h3 class="split-panel-title[\s\S]*?<\/h2>`\}/, '');
   assert.doesNotMatch(outsideHead, /<h[1-6][\s>]/,
     'eine fest geschriebene Überschrift folgt der Einbettung nicht - über eine Tag-Variable rendern');
 
@@ -2714,7 +2752,7 @@ test('eingebettete Split-Ausgaben gliedern Gruppe und Karten eine Stufe tiefer',
  * bleibt: Loeschen im Gefahrenton, als letzter Eintrag hinter einem Trenner.
  */
 test('Gruppe löschen trägt eine andere Gewichtung als bearbeiten/archivieren', () => {
-  const menu = splitExpenses.slice(splitExpenses.indexOf('function groupToolsMenuHtml('), splitExpenses.indexOf('function renderMain('));
+  const menu = splitExpenses.slice(splitExpenses.indexOf('function groupToolsMenu('), splitExpenses.indexOf('function renderMain('));
   assert.match(menu, /item\('split-edit-group', 'pencil', t\('splitExpenses\.editGroup'\)\)/,
     'Bearbeiten bleibt eine gewöhnliche Aktion');
   assert.match(menu, /item\('split-archive-group', 'archive', t\('splitExpenses\.archiveGroup'\)\)/,
@@ -2725,7 +2763,7 @@ test('Gruppe löschen trägt eine andere Gewichtung als bearbeiten/archivieren',
   const main = splitExpenses.slice(splitExpenses.indexOf('function renderMain('), splitExpenses.indexOf('// So viele Namen stehen'));
   // Seit R17/E5 steht "Ausgleichen" in der Salden-Zeile, das Menue im Gruppenkopf.
   assert.match(main, /id="split-settle"/);
-  assert.match(main, /<div class="split-header-actions">[\s\S]*?: groupToolsMenuHtml\(\)\}/);
+  assert.match(main, /<div class="split-header-actions">[\s\S]*?: groupToolsMenu\(\)\}/);
   assert.doesNotMatch(main, /id="split-(edit|archive|delete)-group"/, 'die Gruppenverwaltung steht im Menue, nicht als Icon-Knopfreihe');
 });
 
@@ -3068,7 +3106,7 @@ test('Betraege im Budget-Modul stehen in tabular-nums (benannt und aus dem Marku
   const wrapped = new RegExp(String.raw`<\w+\s+class="([^"]*)"[^>]*>\s*<\w+[^>]*>\s*` + amountFn, 'g');
   const derived = new Set();
   for (const page of pages) {
-    const src = read(`../public/pages/${page}`);
+    const src = page === 'split-expenses.js' || page === 'subscriptions.js' ? pageSource(page.slice(0, -'.js'.length)) : read(`../public/pages/${page}`);
     for (const re of [direct, wrapped]) {
       for (const m of src.matchAll(re)) {
         const first = m[1].split(/\s+/).find((cls) => cls && !cls.includes('$'));
@@ -3097,7 +3135,7 @@ function uebersicht(extra = {}) {
   });
   let html = '';
   const body = {
-    replaceChildren() { html = ''; },
+    ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); },
     insertAdjacentHTML(_pos, markup) { html += markup; },
     setAttribute() {}, querySelector: () => null,
   };
@@ -3329,8 +3367,8 @@ test('R19: eine Ratenzeile nennt den Partner, die Meta-Zeile Datum und Rate', ()
 });
 
 test('R19: die Abo-Beschreibung steht schmal in der Metazeile, der Plan kappt keinen Kategorienamen', async () => {
-  const src = read('../public/pages/subscriptions.js');
-  assert.match(src, /<span class="subscription-card__meta-desc">\$\{esc\(subscription\.description \|\| rowCategoryLabel\(subscription\)\)\}<\/span>/);
+  const src = pageSource('subscriptions');
+  assert.match(src, /<span class="subscription-card__meta-desc">\$\{subscription\.description \|\| rowCategoryLabel\(subscription\)\}<\/span>/);
   const narrow = [...eachRule(subscriptionsCss)].filter((r) => r.at.some((a) => /subscriptions-list \(max-width:\s*559px\)/.test(a)));
   assert.ok(narrow.some((r) => r.selector.trim() === '.subscription-card__title-row > .subscription-card__desc' && /display:\s*none/.test(r.body)),
     'schmal weicht die Beschreibung aus der Titelzeile');
@@ -3369,12 +3407,13 @@ test('Abo-Zeile: Metaangaben brechen um statt unter den Betrag zu laufen', async
   assert.match(columns, /^auto\s+minmax\(0,\s*1fr\)\s+auto$/, 'Marke fest, Text schrumpft, Betrag als eigene Spalte');
   assert.match(base('.subscription-card__cost'), /white-space:\s*nowrap/, 'der Betrag schrumpft nicht');
 
-  const { __test: abos } = await import('../public/pages/subscriptions.js');
-  const html = abos.renderCard({
+  // The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+  const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
+  const html = markupOf(abos.renderCard({
     id: 7, name: 'Streaming', description: '', status: 'active', enabled: 1, amount: 39, currency: 'EUR',
     monthly_base: 39, next_payment_date: '2020-01-01', billing_cycle: 'monthly', cycle_interval: 1,
     reminder_days: 3, end_type: 'never',
-  });
+  }));
   // Inhalt des Faelligkeits-Elements ueber die Verschachtelung, nicht bis zum ersten `</span>`.
   const open = '<span class="subscription-card__due subscription-card__due--overdue">';
   const start = html.indexOf(open);
@@ -3406,17 +3445,17 @@ test('Abo-Zeile: Metaangaben brechen um statt unter den Betrag zu laufen', async
  * Ein laufendes Abo zeigt seine Faelligkeit weiter.
  */
 test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async () => {
-  const { __test: abos } = await import('../public/pages/subscriptions.js');
-  const sub = (extra) => ({
+  const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
+  const sub = (/** @type {any} */ extra) => ({
     id: 8, name: 'Kurs', description: '', amount: 10, currency: 'EUR', monthly_base: 10,
     next_payment_date: '2099-02-15', billing_cycle: 'monthly', cycle_interval: 1, reminder_days: 3,
     end_type: 'after_count', occurrence_count: 1, occurrences_done: 1, ...extra,
   });
   const completed = sub({ status: 'completed', enabled: false, completed_at: '2099-01-15T08:00:00Z', occurrences_remaining: 0 });
   const active = sub({ status: 'active', enabled: true, completed_at: null, occurrence_count: 3, occurrences_remaining: 2 });
-  const nextRow = (s) => abos.subscriptionReadSections(s).find((row) => row.label === 'subscriptions.detailNextPaymentLabel');
+  const nextRow = (/** @type {any} */ s) => abos.subscriptionReadSections(s).find((/** @type {any} */ row) => row.label === 'subscriptions.detailNextPaymentLabel');
 
-  const doneCard = abos.renderCard(completed);
+  const doneCard = markupOf(abos.renderCard(completed));
   assert.doesNotMatch(doneCard, /subscription-card__due/, 'abgeschlossen: keine Faelligkeit auf der Karte');
   assert.doesNotMatch(doneCard, /subscriptions\.dueInDays/, 'abgeschlossen: kein „in N Tagen"');
   assert.match(doneCard, /subscriptions\.completedOn/, 'die Ende-Zeile sagt, wann es endete');
@@ -3425,22 +3464,22 @@ test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async ()
   // #2011: auch keine naechste ZAHLUNG und keine Erinnerung - der Server lehnt
   // "Bezahlt" ab, syncReminder hat die Erinnerung entfernt. Weder Knopf noch
   // Wischpanel noch Erinnerungs-Chip; die Leseansicht laesst die Zeile weg.
-  const reminderRow = (s) => abos.subscriptionReadSections(s).find((row) => row.label === 'subscriptions.reminderDaysLabel');
+  const reminderRow = (/** @type {any} */ s) => abos.subscriptionReadSections(s).find((/** @type {any} */ row) => row.label === 'subscriptions.reminderDaysLabel');
   assert.doesNotMatch(doneCard, /data-action="renew"/, 'abgeschlossen: kein Bezahlt-Knopf');
   assert.doesNotMatch(doneCard, /swipe-reveal--done/, 'abgeschlossen: kein Bezahlt-Panel der Wischgeste');
   assert.doesNotMatch(doneCard, /subscriptions\.reminderMeta|subscriptions\.noReminder|data-lucide="bell/, 'abgeschlossen: kein Erinnerungs-Chip');
   assert.match(doneCard, /swipe-reveal--delete/, 'Loeschen per Geste bleibt');
   assert.equal(reminderRow(completed).value, '', 'abgeschlossen: die Leseansicht laesst die Erinnerung weg');
 
-  const liveCard = abos.renderCard(active);
+  const liveCard = markupOf(abos.renderCard(active));
   assert.match(liveCard, /data-action="renew"/, 'laufend: der Bezahlt-Knopf bleibt');
   assert.match(liveCard, /swipe-reveal--done/, 'laufend: das Bezahlt-Panel bleibt');
   // Seit R24 (G4-Budget-P3-2) steht die Erinnerung nur in der Zeile, wenn sie
   // vom Standard (3 Tage) abweicht; das Leseblatt nennt sie immer.
   assert.equal(active.reminder_days ?? 3, 3);
   assert.doesNotMatch(liveCard, /subscriptions\.reminderMeta/, 'laufend mit Standard-Erinnerung: kein Chip in jeder Zeile');
-  assert.match(abos.renderCard({ ...active, reminder_days: 7 }), /subscriptions\.reminderMeta/, 'eine abweichende Frist steht in der Zeile');
-  assert.match(abos.renderCard({ ...active, reminder_enabled: false }), /subscriptions\.noReminder/, 'eine ausgeschaltete ebenso');
+  assert.match(markupOf(abos.renderCard({ ...active, reminder_days: 7 })), /subscriptions\.reminderMeta/, 'eine abweichende Frist steht in der Zeile');
+  assert.match(markupOf(abos.renderCard({ ...active, reminder_enabled: false })), /subscriptions\.noReminder/, 'eine ausgeschaltete ebenso');
   assert.notEqual(reminderRow(active).value, '', 'laufend: die Leseansicht nennt die Erinnerung');
   assert.match(liveCard, /subscription-card__due/, 'laufend: die Faelligkeit bleibt');
   // 2099 ist weiter als ein Monat: die grobe Stufe statt "in N Tagen" (R23 S11).
@@ -3456,7 +3495,8 @@ test('Abo-Zeile: ein abgeschlossenes Abo zeigt keine naechste Zahlung', async ()
     let letzte = null;
     globalThis.__openModal = (o) => { letzte = o; };
     try { abos.openSubscriptionModal(s); } finally { globalThis.__openModal = vorher; }
-    return letzte?.content ?? '';
+    // Der Dialog zeichnet mit lit-html (`mount`, PR 2).
+    return letzte ? mountedMarkup(letzte) : '';
   };
   const field = (html) => html.slice(html.indexOf('id="subscription-next-date"'), html.indexOf('id="subscription-reminder"'));
   const doneField = field(dialog(completed));
@@ -4105,8 +4145,8 @@ test('Darlehen tragen eine Flaeche wie jede Karte, ohne Hover-Sprung (Re-Critiqu
  * Zeile, die die Karten aufklappt. Dieselbe Zeile jetzt fuer Abos, Darlehen,
  * Aufteilung; die Darlehen-Summenzeile („2 aktiv · 175.444,93 € offen")
  * wiederholte die Karte RESTSCHULD und entfaellt. */
-const { __test: abosGlance } = await import('../public/pages/subscriptions.js');
-const { __test: splitGlance } = await import('../public/pages/split-expenses.js');
+const { __test: abosGlance } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
+const { __test: splitGlance } = await import('../public/pages/split-expenses/index.ts');
 
 function glanceVorDetails(html, id, controls) {
   const glance = html.indexOf('<div class="row-carrier budget-glance');
@@ -4139,7 +4179,7 @@ test('Abos, Darlehen, Aufteilung: EINE Glance-Zeile (R14 P1); Abos und Darlehen 
   const abosVorher = abosGlance.state.summary;
   abosGlance.state.summary = { active_count: 2, monthly_total: 40, monthly_budget: 100, remaining_budget: 60, base_currency: 'EUR' };
   let abos;
-  try { abos = abosGlance.renderSummary(); } finally { abosGlance.state.summary = abosVorher; }
+  try { abos = markupOf(abosGlance.renderSummary()); } finally { abosGlance.state.summary = abosVorher; }
   assert.match(abos, /class="row-carrier budget-glance budget-glance--lead budget-glance--everywhere"/, 'Abos: die Kurzzeile in jeder Breite');
   assert.doesNotMatch(abos, /class="metric-grid|metric-card|aria-controls/, 'Abos: keine Karten, nichts aufzuklappen');
   assert.match(abos, /budget-glance__label">subscriptions\.monthlyCost</, 'Leitwert sind die Monatskosten');
@@ -4154,9 +4194,9 @@ test('Abos, Darlehen, Aufteilung: EINE Glance-Zeile (R14 P1); Abos und Darlehen 
     balances: { balances: [{ user_id: 1, net: '12.00', net_minor: 1200, currency: 'EUR' }, { user_id: 1, net: '-5.00', net_minor: -500, currency: 'USD' }] },
     dashboard: { total_owed: [{ amount: 12, currency: 'EUR' }], total_owing: [] }, meta: { currencies: ['EUR'], default_currency: 'EUR' },
   });
-  const el = (box) => ({ set innerHTML(v) { box.html = v; }, replaceChildren() { box.html = ''; }, insertAdjacentHTML(_p, v) { box.html += v; }, querySelector: () => null });
+  const el = (box) => ({ set innerHTML(v) { box.html = v; }, ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { box.html = nodesMarkup(n); }, insertAdjacentHTML(_p, v) { box.html += v; }, querySelector: () => null });
   try {
-    splitGlance.renderSummaryForTest({ querySelector: (sel) => (sel === '#split-summary' ? el(summary) : sel === '#split-glance' ? el(slot) : null) });
+    splitGlance.renderSummaryForTest(/** @type {any} */ ({ querySelector: (sel) => (sel === '#split-summary' ? el(summary) : sel === '#split-glance' ? el(slot) : null) }));
   } finally {
     Object.assign(splitGlance.state, vorherSplit);
   }
@@ -4186,18 +4226,18 @@ test('R24 E2: die Abo-Kennzahl ist EINE Zeile - Monatskosten, Budgetstand (nur m
   const vorher = abosGlance.state.summary;
   try {
     abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 0, remaining_budget: 0, base_currency: 'EUR' };
-    const ohne = abosGlance.renderSummary();
+    const ohne = markupOf(abosGlance.renderSummary());
     assert.doesNotMatch(ohne, /subscriptions\.remainingBudget|subscriptions\.overBudget/, 'ohne Budget kein Budgetstand und keine "0"');
     assert.match(ohne, /budget-glance__flow">subscriptions\.yearlyProjection <span class="budget-glance__amount">/, 'die Jahresprognose steht daneben');
     assert.doesNotMatch(ohne, /role="progressbar"|metric-card/);
 
     abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 50, remaining_budget: 37.01, base_currency: 'EUR' };
-    const mit = abosGlance.renderSummary();
+    const mit = markupOf(abosGlance.renderSummary());
     assert.match(mit, /budget-glance__flow">subscriptions\.remainingBudget <span class="budget-glance__amount">/, 'mit Budget: was bleibt');
     assert.doesNotMatch(mit, /subscriptions-over-budget-action/, 'unter dem Budget kein Weg noetig');
 
     abosGlance.state.summary = { active_count: 8, monthly_total: 113.6, monthly_budget: 90, remaining_budget: -23.6, base_currency: 'EUR' };
-    const ueber = abosGlance.renderSummary();
+    const ueber = markupOf(abosGlance.renderSummary());
     assert.match(ueber, /budget-glance__flow budget-glance__flow--negative">subscriptions\.overBudget/, 'die Ueberschreitung im Danger-Ton, EINMAL');
     // R24 S13 (S12-F3): die Fussnote stand UNTER der Kurzzeile - das Skelett
     // (82px) kannte sie nicht, die echte Zeile wuchs auf 111px und schob den
@@ -4206,13 +4246,17 @@ test('R24 E2: die Abo-Kennzahl ist EINE Zeile - Monatskosten, Budgetstand (nur m
     // ist so hoch wie sein Skelett, und die Fussnote kommt im selben Bild wie
     // die Zeilen, die das Skelett der Liste ersetzen.
     assert.doesNotMatch(ueber, /subscriptions-over-budget/, 'die Kennzahl-Zeile traegt keine Fussnote - sonst waechst sie ueber ihr Skelett');
-    assert.match(abosGlance.renderOverBudgetNote(), /<p class="subscriptions-over-budget">[^<]*subscriptions\.budgetUsed <button type="button" class="subscriptions-over-budget-action" id="subscriptions-over-budget-action">/, 'der Weg "Teuerste zuerst" bleibt');
+    assert.match(markupOf(abosGlance.renderOverBudgetNote()), /<p class="subscriptions-over-budget">[^<]*subscriptions\.budgetUsed ?<button type="button" class="subscriptions-over-budget-action" id="subscriptions-over-budget-action">/, 'der Weg "Teuerste zuerst" bleibt');
     abosGlance.state.summary = { active_count: 1, monthly_total: 12.99, monthly_budget: 50, remaining_budget: 37.01, base_currency: 'EUR' };
-    assert.equal(abosGlance.renderOverBudgetNote(), '', 'unter dem Budget keine Fussnote');
+    assert.equal(markupOf(abosGlance.renderOverBudgetNote()), '', 'unter dem Budget keine Fussnote');
   } finally { abosGlance.state.summary = vorher; }
-  const src = withoutCommentsKeepingLines(readFileSync(new URL('../public/pages/subscriptions.js', import.meta.url), 'utf8'));
-  const draw = src.slice(src.indexOf('function drawContent('), src.indexOf('function renderSummary('));
-  assert.match(draw, /setHtml\(content, `\s*\$\{renderOverBudgetNote\(\)\}\s*<div class="subscriptions-list row-carrier"/,
+  // drawContent() stands in shell.ts since the cut (PR 2); read it there, to the end of its body.
+  const src = withoutCommentsKeepingLines(read('../public/pages/subscriptions/shell.ts'));
+  const drawStart = src.indexOf('function drawContent(');
+  const drawEnd = src.indexOf('\n}\n', drawStart);
+  assert.ok(drawStart >= 0 && drawEnd > drawStart, 'drawContent() steht in subscriptions/shell.ts');
+  const draw = src.slice(drawStart, drawEnd);
+  assert.match(draw, /setHtml\(content!?, html`\s*\$\{renderOverBudgetNote\(\)\}\s*<div class="subscriptions-list row-carrier"/,
     'die Fussnote steht im Inhalt der Liste vor den Zeilen und kommt mit ihnen im selben Bild');
 });
 
@@ -4242,10 +4286,10 @@ test('Abos- und Gruppensuche stehen im Listenkopf (.section-toolbar), ohne eigen
   for (const r of eachRule(subscriptionsCss)) {
     if (/\.subscriptions-search\b/.test(r.selector)) assert.doesNotMatch(r.body, breite, `${r.selector}: Modulbreite der Suche`);
   }
-  const split = withoutHtmlComments(splitExpenses);
-  const gruppen = split.match(/<div class="split-panel-head section-toolbar">([\s\S]*?)<\/aside>/);
+  const gruppen = read('../public/pages/split-expenses/views/groups.ts').match(/<div class="split-panel-head section-toolbar">([\s\S]*?)popoverMenuHtml\(/);
   assert.ok(gruppen, 'Aufteilung: der Gruppenkopf ist .section-toolbar');
-  assert.match(gruppen[1].split('class="segmented')[0], /renderPageSearch\(\{\s*id: 'split-group-search'/, 'Aufteilung: die Suche steht im Gruppenkopf, vor dem Statusfilter');
+  assert.match(gruppen[1], /renderPageSearch\(\{\s*id: 'split-group-search'/, 'Aufteilung: die Suche steht im Gruppenkopf');
+  assert.match(withoutHtmlComments(splitRender), /\$\{groupsPanelHead\(embedded\)\}\s*<div class="segmented split-status-filter"/, 'Aufteilung: der Gruppenkopf steht vor dem Statusfilter');
 });
 
 /* R14 P11 (A5 P3) / R16 (Bewegung): die Budget-Untertabs wechselten per
@@ -5175,13 +5219,13 @@ test('R16: formatMonthYear kennt die Kurzform des Monats', async () => {
  * erste Ausgabe y=975. Schmal ist die Gruppenwahl jetzt EINE Zeile, die die
  * Liste aufklappt, und der Gruppenkopf nur noch die Aktionszeile (y=499). */
 test('R16 Aufteilung: schmal ist die Gruppenwahl eine Zeile, die die Liste aufklappt', () => {
-  const src = read('../public/pages/split-expenses.js');
+  const src = pageSource('split-expenses');
   const css = read('../public/styles/split-expenses.css');
   assert.match(src, /<button type="button" class="split-group-switch" id="split-group-switch"\s+aria-expanded="false" aria-controls="split-groups-body">/);
   assert.match(src, /<div class="split-groups-body" id="split-groups-body">[\s\S]*id="split-status-filter"[\s\S]*id="split-groups"/,
     'Suche, Aktiv/Archiviert und die Liste stehen IM aufklappbaren Teil');
   // Ohne aktive Gruppe steht die Liste offen - sonst laegen Leerzustand und „+" hinter einem namenlosen Knopf.
-  assert.match(src, /const open = _groupPickerOpen \|\| !group;/);
+  assert.match(src, /const open = splitState\._groupPickerOpen \|\| !group;/);
   assert.match(src, /btn\.setAttribute\('aria-expanded', String\(open\)\)/);
   const all = [...eachRule(css)].map((r) => ({ ...r, selector: r.selector.trim() }));
   const narrow = all.filter((r) => r.at.some((a) => /@container split-page \(max-width:\s*639px\)/.test(a)));
@@ -5232,7 +5276,7 @@ test('R16 Budget: "Darlehenstransaktionen" ist eine Ueberschrift auf der Buehne,
 });
 
 test('R16 Aufteilung: null ist weder Gewinn noch Schuld - der Ton haengt am Betrag', () => {
-  const src = read('../public/pages/split-expenses.js');
+  const src = pageSource('split-expenses');
   // Seit R22 (D9) EINE Kartenform: der Ton haengt an der Richtung der Zahl,
   // "Du bekommst" mit Betrag gruen, Schuld und "Ausgeglichen" in Textfarbe.
   assert.match(src, /class="metric-card\$\{tone === 'positive' \? ' metric-card--positive' : ''\}"/);
@@ -5290,8 +5334,8 @@ test('R16: der Zeitraum-Stepper ist ein Baustein - Reihenfolge, Namen, Reset-Reg
 test('R16: Kalender, Essensplan, Budget, Haushaltshilfe und Schichtplan bauen ihren Stepper nicht selbst', () => {
   const seiten = { calendar: 4, meals: 4, budget: 4, housekeeping: 4, schedule: 4 };
   for (const name of Object.keys(seiten)) {
-    const src = withoutHtmlComments(withoutComments(read(`../public/pages/${name}.js`)));
-    assert.match(src, /import \{ periodStepperHtml(?:, syncPeriodReset)?(?:, swapPeriod)?(?:, periodArrowKeys, wirePeriodArrowKeys)? \} from '\/utils\/period-stepper\.js';/, `${name}.js nimmt den Baustein`);
+    const src = withoutHtmlComments(withoutComments(name === 'calendar' || name === 'housekeeping' ? pageSource(name) : name === 'meals' ? pageSource('meals') : read(`../public/pages/${name}.js`)));
+    assert.match(src, /import \{ periodStepperHtml(?:, syncPeriodReset)?(?:, swapPeriod)?(?:, periodArrowKeys)?(?:, wirePeriodArrowKeys)? \} from '\/utils\/period-stepper\.js';/, `${name}.js nimmt den Baustein`);
     assert.match(src, /periodStepperHtml\(\{\s*prev: \{[^}]*label:[\s\S]*?value: \{[\s\S]*?next: \{[^}]*label:[\s\S]*?reset: \{/, `${name}.js: prev, value, next, reset`);
     assert.doesNotMatch(src, /classList\.toggle\('is-current'/, `${name}.js fuehrt keine eigene Fassung der Reset-Regel`);
     assert.doesNotMatch(src, /\.inert = isCurrent/, `${name}.js setzt inert nicht selbst`);
@@ -5904,7 +5948,7 @@ test('R17/E5: Kurzzeile und Karten zeigen den Saldo der GEWAEHLTEN Gruppe, die S
 
   const boxen = { summary: { html: '' }, glance: { html: '' }, total: { html: '', hidden: true } };
   const el = (box) => ({
-    replaceChildren() { box.html = ''; }, insertAdjacentHTML(_p, v) { box.html += v; }, querySelector: () => null,
+    ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { box.html = nodesMarkup(n); }, insertAdjacentHTML(_p, v) { box.html += v; }, querySelector: () => null,
     set hidden(v) { box.hidden = v; }, get hidden() { return box.hidden; },
   });
   const container = { querySelector: (sel) => ({ '#split-summary': el(boxen.summary), '#split-glance': el(boxen.glance), '#split-groups-total': el(boxen.total) }[sel] ?? null) };
@@ -5917,18 +5961,18 @@ test('R17/E5: Kurzzeile und Karten zeigen den Saldo der GEWAEHLTEN Gruppe, die S
       balances: { balances: balances.slice(0, 2), simplified_debts: [] },
       meta: { currencies: ['EUR'], default_currency: 'EUR' },
     });
-    splitGlance.renderSummaryForTest(container);
+    splitGlance.renderSummaryForTest(/** @type {any} */ (container));
     assert.match(boxen.glance.html, /24,14/, 'die Kurzzeile nennt den Saldo der Gruppe');
     assert.doesNotMatch(boxen.glance.html, /196,14/, 'nicht die Summe aller Gruppen');
     // D8 (Critique R21): eine Schuld in der Gruppe ist kein Alarm - Textfarbe.
     assert.match(boxen.summary.html, /<div class="metric-card">\s*<div class="metric-card__label">splitExpenses\.youOwe<\/div>\s*<div class="metric-card__value">24,14/);
     assert.doesNotMatch(boxen.summary.html, /196,14/);
     assert.equal(boxen.total.hidden, false);
-    assert.match(boxen.total.html, /splitExpenses\.allGroups<\/span>[\s\S]*splitExpenses\.youOwe <strong>196,14/, 'die Summe ueber alle Gruppen steht in der Gruppenwahl');
+    assert.match(boxen.total.html, /splitExpenses\.allGroups<\/span>[\s\S]*splitExpenses\.youOwe ?<strong>196,14/, 'die Summe ueber alle Gruppen steht in der Gruppenwahl');
 
     // Im Archiv zaehlen die Summen des Servers nicht mit: die Zeile faellt.
     splitGlance.state.groupStatus = 'archived';
-    splitGlance.renderSummaryForTest(container);
+    splitGlance.renderSummaryForTest(/** @type {any} */ (container));
     assert.equal(boxen.total.hidden, true);
   } finally {
     Object.assign(splitGlance.state, vorher);
@@ -5941,20 +5985,20 @@ test('R17/E5: "Ausgleichen" steht in der Salden-Zeile; schmal tritt der Gruppenk
   const main = splitExpenses.slice(splitExpenses.indexOf('function drawMain('), splitExpenses.indexOf('// So viele Namen stehen'));
   const kopf = main.slice(main.indexOf('<div class="split-header-actions">'), main.indexOf('<div class="split-content-grid">'));
   assert.doesNotMatch(kopf, /split-settle/, 'im Gruppenkopf steht "Ausgleichen" nicht mehr');
-  assert.match(main, /const balanceActions = canAct \? `\s*<div class="split-section-actions">\s*<button class="btn btn--secondary btn--sm" id="split-settle">[\s\S]*?\$\{groupToolsTriggerHtml\(\)\}/,
+  assert.match(main, /const balanceActions = canAct \? html`\s*<div class="split-section-actions">\s*<button class="btn btn--secondary btn--sm" id="split-settle">[\s\S]*?\$\{groupToolsTrigger\(\)\}/,
     'die Salden-Zeile traegt "Ausgleichen" und den schmalen Ausloeser des Werkzeugmenues');
   // Seit R24 faellt der Abschnitt, wenn die eine eigene Schuld als Kennzahl
   // steht (foldedDebt, S10-F6) - "Ausgleichen" bleibt als Zeile ohne Titel.
-  assert.match(main, /\$\{foldedDebt\(\) \? \(balanceActions \? `[\s\S]*?split-section--folded[\s\S]*?\$\{balanceActions\}/);
+  assert.match(main, /\$\{foldedDebt\(\) \? \(balanceActions !== nothing \? html`[\s\S]*?split-section--folded[\s\S]*?\$\{balanceActions\}/);
   assert.match(main, /<span>\$\{t\('splitExpenses\.simplified'\)\}<\/span>\s*<\/div>\$\{balanceActions\}/);
   assert.match(main, /const canAct = !ro && !archived;/, 'nur wer handeln darf, in einer aktiven Gruppe');
   assert.match(main, /class="split-group-header\$\{toolsOnly \? ' split-group-header--tools-only' : ''\}"/);
 
   // EIN Menue, zwei Ausloeser: die ids im Menue bleiben einmalig.
-  const trigger = splitGlance.groupToolsTriggerHtml();
+  const trigger = markupOf(splitGlance.groupToolsTrigger());
   assert.match(trigger, /popovertarget="split-group-tools-menu"/);
   assert.doesNotMatch(trigger, /id="/, 'der Ausloeser traegt keine id - es gibt ihn zweimal');
-  assert.equal((splitGlance.groupToolsMenuHtml().match(/id="split-group-tools-menu"/g) ?? []).length, 1);
+  assert.equal((markupOf(splitGlance.groupToolsMenu()).match(/id="split-group-tools-menu"/g) ?? []).length, 1);
   const popover = read('../public/utils/popover-menu.js');
   assert.match(popover, /const trigger = triggerOf\(panel\.id\);/, 'das Menue richtet sich am SICHTBAREN Ausloeser aus');
   assert.match(popover, /all\.find\(\(el\) => \(typeof el\.getClientRects === 'function' \? el\.getClientRects\(\)\.length > 0 : false\)\) \?\? all\[0\]/);
@@ -6306,7 +6350,7 @@ test('R18: je Geld-Reiter fuehrt EINE Zahl, mobil in der Kurzzeile und in der Ke
   const abosVorher = abosGlance.state.summary;
   try {
     abosGlance.state.summary = { active_count: 2, monthly_total: 40, monthly_budget: 100, remaining_budget: 60, base_currency: 'EUR' };
-    const abos = abosGlance.renderSummary();
+    const abos = markupOf(abosGlance.renderSummary());
     assert.match(abos, /budget-glance--lead budget-glance--everywhere">/, 'Abos: die Monatskosten fuehren die Kurzzeile, in jeder Breite (R24 E2)');
     assert.doesNotMatch(abos, /metric-card/, 'keine Karten mehr daneben');
   } finally {
@@ -6397,9 +6441,10 @@ test('R23 D12: die Leitzahl wird nur kleiner, wenn sie nicht passt (fitMetricLea
     globalThis.ResizeObserver = vorher;
   }
   // Die echten Aufrufer: jedes Zeichnen im Budget und in den Abos misst.
-  for (const file of ['budget.js', 'subscriptions.js']) {
+  for (const file of ['budget.js', 'subscriptions/common.ts']) {
     const src = read(`../public/pages/${file}`);
-    assert.match(src, /function setHtml\(element, html\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
+    // Die Abos zeichnen seit PR 2 Vorlagen (`markup`, typisiert), das Budget noch Strings (`html`).
+    assert.match(src, /function setHtml\(element(?:: \w+)?, (?:html|markup)(?:: \w+)?\) \{[\s\S]*?fitMetricLeads\(element\);\s*\}/, `${file}: setHtml misst die Leitzahl`);
   }
 });
 
@@ -6940,7 +6985,7 @@ test('#1844: der Tipp auf die erwartete Abo-Zeile wechselt in den Abo-Reiter - a
 });
 
 test('#1844: der Sprung zum Abo nimmt die Filter der Abo-Liste weg - das Abo, zu dem die Zeile fuehrt, steht da', async () => {
-  const abosModul = await import('../public/pages/subscriptions.js');
+  const abosModul = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
   const { state } = abosModul.__test;
   const vorher = { query: state.query, categoryId: state.categoryId, paymentMethodId: state.paymentMethodId, status: state.status, sort: state.sort };
   try {
@@ -7072,11 +7117,12 @@ test('der Buchungsdialog meldet ueber reportFieldErrors(entryFormErrors(...)) un
   // Dieselbe Regel in den anderen Dialogen mit unabhaengigen Feldern.
   for (const [file, marker] of [
     ['budget.js', "const balanceEl = panel.querySelector('#am-balance')"],
-    ['calendar.js', 'if (reportFieldErrors(fieldErrors)) return;'],
-    ['meals.js', 'if (reportFieldErrors(['],
+    ['calendar/event-save.ts', 'if (reportFieldErrors(fieldErrors)) return;'],
+    ['meals/dialogs/meal-save.ts', 'if (reportFieldErrors(['],
     ['subscriptions.js', 'if (reportFieldErrors(fieldErrors)) return;'],
   ]) {
-    assert.ok(readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8').includes(marker), `${file}: ${marker}`);
+    const src = file === 'subscriptions.js' ? pageSource('subscriptions') : readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8');
+    assert.ok(src.includes(marker), `${file}: ${marker}`);
   }
 });
 
@@ -7086,7 +7132,7 @@ async function renderCatBarsWith({ byCategory, prevByCategory, plans = {} }) {
   const view = st.statsView();
   const saved = { root: view.root, data: view.data, prev: view.prev, ctx: view.ctx };
   let html = '';
-  const host = { replaceChildren() { html = ''; }, insertAdjacentHTML(_where, markup) { html += markup; } };
+  const host = { ownerDocument: litDocument, replaceChildren(/** @type {unknown[]} */ ...n) { html = nodesMarkup(n); }, insertAdjacentHTML(_where, markup) { html += markup; } };
   Object.assign(view, {
     root: { querySelector: (sel) => (sel === '#budget-stats-cat' ? host : null) },
     data: { range: 'month', plans, byCategory },
@@ -7467,6 +7513,113 @@ test('Erfolg nach Dialogwechsel - jeder Weg schliesst nur mit dem Kontext von VO
   }
 });
 
+test('der Schalter reist je nach „Wiederkehrend" als is_pending oder recurrence_confirm, der Hinweis folgt (#2534)', async () => {
+  const s = budgetUi.state;
+  const g = /** @type {any} */ (globalThis);
+  const zuvor = { ...s };
+  Object.assign(s, {
+    month: '2026-06', activeTab: 'budget', budgetMode: 'shared', currency: 'EUR', entries: [], accounts: [], members: [], loans: [],
+    meta: { expenseCategories: [{ key: 'misc', name: 'Sonstiges' }], incomeCategories: [], subcategories: {} },
+  });
+  const vorherToast = g.window.yuvomi.showToast;
+  g.window.yuvomi.showToast = () => {};
+  budgetUi.updateTabsForTest({ classList: { toggle() {} }, querySelector: () => null });
+  /** @type {Array<[string, any]>} */
+  const gesendet = [];
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    post: async (/** @type {string} */ path, /** @type {any} */ body) => { gesendet.push([path, body]); return { data: { id: 99 } }; },
+    put: async () => ({ data: {} }), patch: async () => ({ data: {} }), delete: async () => ({ data: {} }),
+  };
+  g.__closeModal = () => {};
+  g.__modalContextId = () => 'x';
+  try {
+    /** @type {Array<[boolean, { is_pending: number, recurrence_confirm: number }]>} */
+    const faelle = [[false, { is_pending: 1, recurrence_confirm: 0 }], [true, { is_pending: 0, recurrence_confirm: 1 }]];
+    for (const [wiederkehrend, erwartet] of faelle) {
+      gesendet.length = 0;
+      /** @type {any} */
+      let opts = null;
+      g.__openModal = (/** @type {any} */ o) => { opts = o; };
+      budgetUi.openBudgetModal({ mode: 'create' });
+      delete g.__openModal;
+      const { panel, ausloesen } = attrappenPanel({ ...BUDGET_BUCHUNG_WERTE, '#bm-recurring': { checked: wiederkehrend }, '#bm-confirm-first': { checked: true } });
+      opts.onSave(panel);
+      ausloesen('#bm-recurring', 'change');
+      const hinweis = panel.querySelector('#bm-confirm-first-hint').textContent;
+      assert.equal(/Single|Diese Buchung/.test(hinweis), !wiederkehrend, `Hinweis passt zu wiederkehrend=${wiederkehrend}: ${hinweis}`);
+      await ausloesen('#bm-save');
+      /** @type {any} */
+      const body = gesendet.find(([path]) => path === '/budget')?.[1];
+      assert.ok(body, `POST /budget ging raus (${JSON.stringify(gesendet.map(([p]) => p))})`);
+      assert.equal(body.is_pending, erwartet.is_pending, `is_pending bei wiederkehrend=${wiederkehrend}`);
+      assert.equal(body.recurrence_confirm, erwartet.recurrence_confirm, `recurrence_confirm bei wiederkehrend=${wiederkehrend}`);
+    }
+  } finally {
+    delete g.__apiStub; delete g.__closeModal; delete g.__modalContextId; delete g.__openModal;
+    g.window.yuvomi.showToast = vorherToast;
+    Object.assign(s, zuvor);
+  }
+});
+
+/* DAS ENDE EINER SERIE BUCHTE IHRE ERSTE ZAHLUNG AUS (Codex-Befund an #2986).
+ * Eine Serie mit "Erst nach Bestaetigung buchen" oeffnet mit angehaktem
+ * Schalter, er traegt dort recurrence_confirm. Wer "Wiederkehrend" abwaehlt,
+ * um die Serie zu beenden, schickte denselben Haken als is_pending: 1, und der
+ * PUT speichert ihn. Die schon gebuchte erste Zahlung fiel still aus Summen und
+ * Kontostaenden. Beim Wechsel zeigt der Schalter den gespeicherten Stand des
+ * neuen Modus, nicht den des alten. */
+test('wer eine bestaetigungspflichtige Serie beendet, laesst die erste Buchung gebucht (#2534)', async () => {
+  const s = budgetUi.state;
+  const g = /** @type {any} */ (globalThis);
+  const zuvor = { ...s };
+  Object.assign(s, {
+    month: '2026-06', activeTab: 'budget', budgetMode: 'shared', currency: 'EUR', entries: [], accounts: [], members: [], loans: [],
+    meta: { expenseCategories: [{ key: 'misc', name: 'Sonstiges' }], incomeCategories: [], subcategories: {} },
+  });
+  const vorherToast = g.window.yuvomi.showToast;
+  g.window.yuvomi.showToast = () => {};
+  budgetUi.updateTabsForTest({ classList: { toggle() {} }, querySelector: () => null });
+  /** @type {Array<[string, any]>} */
+  const gesendet = [];
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    post: async () => ({ data: {} }),
+    put: async (/** @type {string} */ path, /** @type {any} */ body) => { gesendet.push([path, body]); return { data: { id: 31 } }; },
+    patch: async () => ({ data: {} }), delete: async () => ({ data: {} }),
+  };
+  g.__closeModal = () => {};
+  g.__modalContextId = () => 'x';
+  try {
+    /** @type {any} */
+    const entry = BUDGET_BUCHUNG({ id: 31, is_recurring: 1, recurrence_confirm: 1, is_pending: 0 });
+    /** @type {any} */
+    let opts = null;
+    g.__openModal = (/** @type {any} */ o) => { opts = o; };
+    budgetUi.openBudgetModal({ mode: 'edit', entry });
+    delete g.__openModal;
+    // Der Schalter steht, wie die Serie ihn oeffnet, auf an; abgewaehlt wird nur "Wiederkehrend".
+    const { panel, ausloesen } = attrappenPanel({ ...BUDGET_BUCHUNG_WERTE, '#bm-recurring': { checked: false }, '#bm-confirm-first': { checked: true } });
+    opts.onSave(panel);
+    ausloesen('#bm-recurring', 'change');
+    assert.equal(panel.querySelector('#bm-confirm-first').checked, false, 'der Schalter zeigt den Stand der gebuchten ersten Zahlung');
+    await ausloesen('#bm-save');
+    /** @type {any} */
+    const body = gesendet.find(([path]) => path === '/budget/31')?.[1];
+    assert.ok(body, `PUT /budget/31 ging raus (${JSON.stringify(gesendet.map(([p]) => p))})`);
+    assert.equal(body.is_recurring, 0, 'die Serie endet');
+    assert.equal(body.is_pending, 0, 'die erste Zahlung bleibt gebucht');
+    // Zurueck auf "Wiederkehrend": die Serie traegt ihre Bestaetigungspflicht wieder.
+    /** @type {any} */ (panel.querySelector('#bm-recurring')).checked = true;
+    ausloesen('#bm-recurring', 'change');
+    assert.equal(panel.querySelector('#bm-confirm-first').checked, true, 'die Serie zeigt wieder ihre Bestaetigungspflicht');
+  } finally {
+    delete g.__apiStub; delete g.__closeModal; delete g.__modalContextId; delete g.__openModal;
+    g.window.yuvomi.showToast = vorherToast;
+    Object.assign(s, zuvor);
+  }
+});
+
 // --------------------------------------------------------
 // D8 (Critique R21): Rot nur fuer echte Ueberziehung oder Fehler
 // --------------------------------------------------------
@@ -7654,14 +7807,14 @@ test('R22 D4: Abos und Aufteilung tragen den Kennzahl-Slot ab dem ersten Bild in
   assert.match(skeleton, /aria-hidden="true"/);
   assert.equal((metricCardsSkeletonHtml(2, { note: false, tag: 'div' }).match(/<div class="metric-card"/g) ?? []).length, 2);
 
-  const subs = withoutCommentsKeepingLines(read('../public/pages/subscriptions.js'));
-  assert.match(subs, /<div class="subscriptions-summary" id="subscriptions-summary">\$\{[^}]*\}\$\{metricGlanceSkeletonHtml\(\{ lead: true, controls: false, flows: 2, everywhere: true \}\)\}\s*<\/div>/,
+  const subs = withoutCommentsKeepingLines(pageSource('subscriptions'));
+  assert.match(subs, /<div class="subscriptions-summary" id="subscriptions-summary">\$\{[^}]*\}\$\{foreign\(metricGlanceSkeletonHtml\(\{ lead: true, controls: false, flows: 2, everywhere: true \}\)\)\}\s*<\/div>/,
     'Abos: der Kennzahl-Slot steht leer, bis die Daten kommen - seit R24 E2 als statische Zeile in jeder Breite');
   assert.match(metricGlanceSkeletonHtml({ lead: true, controls: false, everywhere: true }), /budget-glance--everywhere/, 'das Skelett steht in derselben Breite wie die Zeile');
-  const split = withoutCommentsKeepingLines(read('../public/pages/split-expenses.js'));
-  assert.match(split, /<div id="split-glance">\$\{[^}]*\}\$\{metricGlanceSkeletonHtml\(\)\}<\/div>/, 'Aufteilung: die Kurzzeile steht leer, bis die Daten kommen');
+  const split = withoutCommentsKeepingLines(pageSource('split-expenses'));
+  assert.match(split, /<div id="split-glance">\$\{[^}]*foreign\(metricGlanceSkeletonHtml\(\)\)\}<\/div>/, 'Aufteilung: die Kurzzeile steht leer, bis die Daten kommen');
   // EINE Karte seit R22 (D9: eine Saldo-Aussage).
-  assert.match(split, /id="split-summary">\$\{metricCardsSkeletonHtml\(1, \{ note: false, tag: 'div' \}\)\}<\/section>/, 'Aufteilung: die Kennzahlkarte steht leer, bis die Daten kommen');
+  assert.match(split, /id="split-summary">\$\{foreign\(metricCardsSkeletonHtml\(1, \{ note: false, tag: 'div' \}\)\)\}<\/section>/, 'Aufteilung: die Kennzahlkarte steht leer, bis die Daten kommen');
   const layout = read('../public/styles/layout.css');
   const rule = [...eachRule(layout)].find((r) => r.selector.trim() === '.skeleton-text');
   assert.match(rule?.body ?? '', /color:\s*transparent/, 'der Platzhaltertext ist lesbar');
@@ -7745,12 +7898,12 @@ test('R22 D9: Konto, Abo und Ausgabe der Aufteilung beginnen mit derselben Lead-
     }
   }
   assert.match(read('../public/pages/budget.js'), /class="budget-account__icon budget-tile"/);
-  assert.match(read('../public/pages/subscriptions.js'), /class="subscription-card__brand budget-tile"/);
-  const split = read('../public/pages/split-expenses.js');
+  assert.match(pageSource('subscriptions'), /class="subscription-card__brand budget-tile"/);
+  const split = pageSource('split-expenses');
   // Seit R24 (E12) tragen Ausgabe, Serie und Summe je Kategorie den PUNKT der
   // Budget-Kategorie wie das Journal, keine Icon-Mulde mehr.
   assert.doesNotMatch(split, /split-expense__icon/);
-  assert.equal((split.match(/\$\{categoryDotHtml\(/g) ?? []).length, 3, 'Ausgabe, Serie und Summe je Kategorie tragen den Punkt ihrer Budget-Kategorie');
+  assert.equal((split.match(/\$\{categoryDot\(/g) ?? []).length, 3, 'Ausgabe, Serie und Summe je Kategorie tragen den Punkt ihrer Budget-Kategorie');
   assert.equal((split.match(/class="split-group__avatar budget-tile"/g) ?? []).length, 2);
 });
 
@@ -7827,7 +7980,7 @@ test('R22 D9: der Abo-Dialog ist flach gruppiert wie Buchung und Inventar', () =
   assert.match(section?.body ?? '', /padding:\s*0/);
   const next = [...eachRule(css)].find((r) => r.selector.trim() === '.subscription-form__section + .subscription-form__section');
   assert.match(next?.body ?? '', /border-block-start:\s*var\(--space-px\) solid var\(--color-border-subtle\)/, 'eine Haarlinie trennt die Abschnitte');
-  const src = read('../public/pages/subscriptions.js');
+  const src = pageSource('subscriptions');
   assert.doesNotMatch(src, /<h3><i data-lucide=/, 'kein Zeichen am Abschnittstitel');
   assert.equal((src.match(/<h3 class="subscription-form__title">/g) ?? []).length, 4);
 });
@@ -7886,7 +8039,7 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
   const precision = (digits) => amountProblemText('precision', 'EUR', { digits });
   assert.notEqual(precision(3), precision(2), 'die Stellen des Servers bestimmen den Schritt');
   assert.equal(amountProblemText('precision', 'EUR'), amountProblemText('precision', 'EUR', {}), 'ohne Stellen die der Waehrung');
-  const rewards = withoutComments(read('../public/pages/rewards.js'));
+  const rewards = withoutComments(pageSource('rewards'));
   assert.doesNotMatch(rewards, /function moneyAmountProblemText/, 'kein zweiter Baustein in den Belohnungen');
   assert.match(rewards, /amountProblemText\(problem, moneyCurrencyCode\(ctx\), \{ digits: moneyDigits\(ctx\) \}\)/);
 });
@@ -7894,11 +8047,11 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
 // R23 S11 (Rest aus S7, D11): "Faellig in 140 Tagen" verlangte Kopfrechnen.
 // Bis 30 Tage genau, darueber die grobe Stufe wie jeder Abstand der App.
 test('R23: die Abo-Faelligkeit nennt ueber einen Monat Wochen, Monate oder Jahre', async () => {
-  const { __test: abos } = await import('../public/pages/subscriptions.js');
+  const { __test: abos } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
   const { todayKey } = await import('/shared/date.js');
   const { addLocalDays } = await import('/shared/date.js');
   const { daysFromTodayText } = await import('/utils/date-format.js');
-  const due = (days) => abos.dueLabel({ next_payment_date: addLocalDays(todayKey(), days) });
+  const due = (/** @type {any} */ days) => abos.dueLabel({ next_payment_date: addLocalDays(todayKey(), days) });
   assert.match(due(6), /subscriptions\.dueInDays/, 'bis 30 Tage genau');
   assert.match(due(30), /subscriptions\.dueInDays/);
   assert.equal(due(140), daysFromTodayText(140), '140 Tage: Monate');

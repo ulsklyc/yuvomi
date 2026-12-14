@@ -1735,7 +1735,7 @@
   /* Breite der Zeitspalte in Wochen-/Tagesansicht. Header-Gutter +
    * Body-Zeitspalte teilen diesen Wert, damit die Spalten fluchten. Die
    * Stundenleiste beschriftet volle Stunden („08:00", im 12-Stunden-Format
-   * „12 PM", siehe hourGutterLabel in pages/calendar.js); 64px sind die
+   * „12 PM", siehe hourGutterLabel in pages/calendar/); 64px sind die
    * Breite mit Luft, die schmale Stufe darunter ist das Mass fuer 375px. */
   --cal-gutter-width: 64px;
   /* Mobil (<640px) 44px (Critique 2026-09-24): 64px von 375 waren ein

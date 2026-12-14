@@ -5,6 +5,8 @@ import { swapContent } from '/utils/content-swap.js';
 import { brandMarkSvg } from '/utils/brand-mark.js';
 import { attachOverlay } from '/utils/overlay-history.js';
 import { inertOutside } from '/utils/background-inert.js';
+import { html } from 'lit-html';
+import { draw, foreign } from './markup.ts';
 
 // ── Onboarding ──────────────────────────────────────────────────────────────
 
@@ -253,7 +255,8 @@ export function showOnboarding(appContainer: HTMLElement, onDone?: () => void) {
       icon = document.createElement('span');
       icon.className = 'onboarding-mark';
       icon.setAttribute('aria-hidden', 'true');
-      icon.insertAdjacentHTML('beforeend', brandMarkSvg());
+      // Das Zeichen baut utils/brand-mark.js als String: fremdes Markup.
+      draw(icon, html`${foreign(brandMarkSvg())}`, 'beforeend');
     } else {
       icon = document.createElement('i');
       icon.dataset.lucide = step.icon!;

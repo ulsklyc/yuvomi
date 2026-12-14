@@ -18,6 +18,7 @@ import { formatDateKey, isRegionTag, regionLocale, resolveHouseholdLocale } from
 // The backend lists live in the settings registry since phase 2, C3: imported,
 // not cut from the route's text.
 import { VALID_DATE_FORMATS, VALID_TIME_FORMATS, isValidRegionValue } from '../server/settings/values.ts';
+import { pageSource } from './page-files.js';
 
 // Die Formprüfung aus getFormatLocale() wird IMPORTIERT, nicht gespiegelt. Bis
 // 20.09.2026 stand hier eine Kopie des Musters, und eine Kopie belegt nur, dass
@@ -759,7 +760,7 @@ test('formatMonthYear liest keine Zone und rollt nicht ueber die Monatsgrenze (#
 });
 
 test('Kalender und Budget nehmen fuer Monat und Jahr die EINE Funktion (#1607)', async () => {
-  const calendar = withoutCommentsKeepingLines(await readFile(new URL('../public/pages/calendar.js', import.meta.url), 'utf8'));
+  const calendar = withoutCommentsKeepingLines(pageSource('calendar'));
   const budget = withoutCommentsKeepingLines(await readFile(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
   for (const [name, source] of [['calendar.js', calendar], ['budget.js', budget]]) {
     assert.ok(/import \{[^}]*\bformatMonthYear\b[^}]*\} from '\/i18n\.js'/.test(source), `${name} importiert formatMonthYear nicht`);

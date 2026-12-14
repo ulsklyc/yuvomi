@@ -1,0 +1,259 @@
+/**
+ * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
+ */
+
+import { api } from '/api.js';
+import { scheduleUndoableDelete } from '/utils/ux.js';
+import { t } from '/i18n.js';
+import { promptModal, confirmModal, refocusAfterRender } from '/components/modal.js';
+import { installPopoverMenus } from '/utils/popover-menu.js';
+import { isAlreadyDeleted } from '/utils/friendly-error.js';
+import { shopState, shopHooks, state } from './state.ts';
+import { clearItems, checkedOf } from './sync.ts';
+import { tickedOpenStorageKey, collapsedCategoriesStorageKey } from './storage.ts';
+import { readOnly, readOnlyBlocks, shouldIgnoreShoppingRowToggle } from './access.ts';
+import { renderTabs } from './views/tabs.ts';
+import { clearCheckedUndoable } from './bulk.ts';
+import { toggleCategoryCollapse, toggleTickedSection, renderListContent } from './views/list.ts';
+import { switchList } from './data.ts';
+import { openMealPlanImport } from './dialogs/meal-import.ts';
+import { openItemDetails } from './dialogs/item-details.ts';
+import { openDuplicateListDialog } from './dialogs/duplicate.ts';
+import { openStoreManager, openCategoryManager } from './dialogs/managers.ts';
+import { reportError, reloadAfterGone } from './errors.ts';
+import { openSendListDialog } from './dialogs/send.ts';
+import { toggleShoppingItem, deleteItemUndoable } from './item-actions.ts';
+
+export function wireListContentEvents(container: HTMLElement) {
+  // Delegations-Wurzel ist der Modul-Root, nicht #list-content: die Aktionen der
+  // Liste (rename-list, import-meals, manage-categories, delete-list) stehen im
+  // Überlaufmenü der Chip-Leiste und liegen damit außerhalb des Inhalts.
+  // .shopping-page ist der nächste gemeinsame Vorfahre und wird - genau wie
+  // #list-content vorher - pro render() genau einmal erzeugt, womit die
+  // Einmal-Bindung unten weiter gilt.
+  const root = container.querySelector<HTMLElement>('.shopping-page');
+  if (!root) return;
+
+  // Die Klick-Delegation nur EINMAL anhängen. renderListContent ersetzt lediglich
+  // die Kinder (replaceChildren), nicht das Element selbst - würde der Listener
+  // bei jedem switchList/rename erneut gebunden, feuerte ein Toggle-Klick
+  // mehrfach und höbe sich auf (Issue #398).
+  // Positionierung und Schließen der Überlaufmenüs. Idempotent, hängt an
+  // derselben stabilen Wurzel wie die Klick-Delegation.
+  installPopoverMenus(root);
+
+  if (root.dataset.eventsWired) return;
+  root.dataset.eventsWired = 'true';
+
+  root.addEventListener('click', async (e) => {
+    // ---- Kategorie auf-/zuklappen (#1039) ----
+    // Eigener, frueher Zweig statt eines weiteren [data-action]-Falls: die
+    // uebrigen Aktionen loesen serverseitige Aenderungen aus, dieser hier
+    // toggelt nur lokal sichtbares DOM - kein `await`, kein try/catch noetig.
+    const catToggle = (e.target as HTMLElement).closest<HTMLElement>('[data-category-toggle]');
+    if (catToggle) {
+      toggleCategoryCollapse(catToggle);
+      return;
+    }
+    // ---- Abschnitt „Abgehakt" auf-/zuklappen (#1816): ebenso nur lokal, und
+    // deshalb auch bei `read` offen.
+    const tickedToggle = (e.target as HTMLElement).closest<HTMLElement>('[data-ticked-toggle]');
+    if (tickedToggle) {
+      toggleTickedSection(tickedToggle);
+      return;
+    }
+
+    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
+    if (!target) {
+      // Der Zeilenklick hakt ab - bei `read` gibt es nichts abzuhaken.
+      if (readOnly()) return;
+      if (shouldIgnoreShoppingRowToggle(e.target)) return;
+      const row = (e.target as HTMLElement).closest<HTMLElement>('.shopping-item');
+      if (!row) return;
+      const toggle = row.querySelector<HTMLElement>('[data-action="toggle-item"]');
+      if (!toggle) return;
+      await toggleShoppingItem(Number(row.dataset.itemId), Number(toggle.dataset.checked), container);
+      return;
+    }
+    const action = target.dataset.action;
+
+    // Der eine Riegel fuer alle Aktionen darunter (siehe READ_SAFE_ACTIONS):
+    // das Markup nimmt die Affordanz, diese Zeile den Effekt eines Knotens,
+    // der trotzdem stehen geblieben ist.
+    if (readOnlyBlocks(action)) return;
+
+    // ---- Artikel abhaken ----
+    if (action === 'toggle-item') {
+      const id      = Number(target.dataset.id);
+      const checked = Number(target.dataset.checked);
+      await toggleShoppingItem(id, checked, container);
+    }
+
+    // ---- Artikel-Details (URL/Notiz) bearbeiten ----
+    if (action === 'item-details') {
+      openItemDetails(Number(target.dataset.id), container);
+    }
+
+    // ---- Artikel löschen (mit Undo, 5s Fenster) ----
+    if (action === 'delete-item') {
+      deleteItemUndoable(Number(target.dataset.id), container);
+    }
+
+    // ---- Kategorien verwalten ----
+    if (action === 'manage-categories') {
+      openCategoryManager(container);
+    }
+
+    // ---- Laeden verwalten (#1003) ----
+    if (action === 'manage-stores') {
+      openStoreManager(container);
+    }
+
+    // ---- Sortiermodus am Finger (R23, D13) ----
+    if (action === 'sort-mode') {
+      shopState.sortingMode = !shopState.sortingMode;
+      container.querySelector<HTMLElement>('.shopping-page')?.classList.toggle('is-sorting', shopState.sortingMode);
+      renderTabs(container);
+    }
+
+    if (action === 'import-meals') {
+      openMealPlanImport(container);
+    }
+
+    // ---- Abgehakt-Gruppe des Werkzeugmenues (R16): dieselben Handler wie
+    // die Sammel-Pille. Die Rueckfrage vor dem Sammel-Loeschen bleibt
+    // (Critique 2026-08-13, P0) - hier als Dialog, weil ein Menue keine
+    // zweite Stufe in sich traegt.
+    if (action === 'checked-to-pantry') {
+      if (shopHooks.pantryTransferOffered!()) await shopHooks.openPantryTransfer!(container);
+    }
+
+    if (action === 'clear-checked') {
+      const count = state.items.filter((i) => checkedOf(i)).length;
+      if (!count) return;
+      // Ohne `danger`: das Loeschen ist fuenf Sekunden lang ruecknehmbar,
+      // der Dialog droht also mit nichts Unwiederbringlichem.
+      const confirmed = await confirmModal(
+        t('shopping.clearCheckedConfirm', { count }),
+        { confirmLabel: t('common.delete') },
+      );
+      if (confirmed) clearCheckedUndoable(container);
+    }
+
+    if (action === 'send-list') {
+      await openSendListDialog(container);
+    }
+
+    // ---- Liste duplizieren (#1103) ----
+    if (action === 'duplicate-list') {
+      await openDuplicateListDialog(container);
+    }
+
+    // ---- Liste umbenennen ----
+    if (action === 'rename-list') {
+      const newName = await promptModal(t('shopping.renameListPrompt'), state.activeList?.name ?? '');
+      if (!newName || newName === state.activeList?.name) return;
+      try {
+        const data = await api.put(`/shopping/${state.activeListId}`, { name: newName });
+        const idx  = state.lists.findIndex((l) => l.id === state.activeListId);
+        if (idx >= 0) state.lists[idx].name = data.data.name;
+        state.activeList = data.data;
+        renderTabs(container);
+        renderListContent(container);
+        wireListContentEvents(container);
+        refocusAfterRender();
+      } catch (err) {
+        reportError(err, container);
+      }
+    }
+
+    // ---- Liste löschen ----
+    //
+    // Der Sicherheitsgradient war invertiert (Critique 2026-07-30, P2): ein
+    // einzelner Artikel hatte Undo und keine Rückfrage, die ganze Liste des
+    // Haushalts hatte eine Rückfrage und kein Undo - und die Rückfrage nannte nicht
+    // einmal, wie viel sie vernichtet („Liste \"Weekly Shop\" und alle Artikel
+    // löschen?" - wie viele?).
+    //
+    // Jetzt BEIDES, und in dieser Reihenfolge: die Rückfrage nennt die Artikelzahl,
+    // danach läuft der Commit über dieselbe 5s-Rücknahme wie jede andere Löschung im
+    // Modul. Redundant ist das nicht - eine Rückfrage schützt vor dem Fehlgriff, ein
+    // Undo vor dem falschen Entschluss, und hier hängen die Artikel eines ganzen
+    // Haushalts dran.
+    if (action === 'delete-list') {
+      const deletedListId = state.activeListId;
+      const snapshot = {
+        list: state.activeList ? { ...state.activeList } : null,
+        listEntry: state.lists.find((l) => l.id === deletedListId),
+        items: state.items.map((i) => ({ ...i })),
+        index: state.lists.findIndex((l) => l.id === deletedListId),
+      };
+      // Bei 0 Artikeln eine eigene Fassung: „und 0 Artikel löschen?" ist zwar
+      // richtig, liest sich aber wie ein Fehler.
+      const confirmed = await confirmModal(
+        state.items.length
+          ? t('shopping.deleteListConfirm', { name: state.activeList?.name ?? '', count: state.items.length })
+          : t('shopping.deleteListConfirmEmpty', { name: state.activeList?.name ?? '' }),
+        { danger: true, confirmLabel: t('common.delete'), detail: t('shopping.deleteListConfirmDetail') },
+      );
+      if (!confirmed) return;
+
+      // Optimistisch aus der Leiste nehmen und auf die Nachbarliste wechseln.
+      state.lists = state.lists.filter((l) => l.id !== deletedListId);
+      state.activeListId = state.lists[0]?.id ?? null;
+      if (state.activeListId) {
+        await switchList(state.activeListId, container);
+        refocusAfterRender();
+      } else {
+        clearItems();
+        state.activeList = null;
+        renderTabs(container);
+        renderListContent(container);
+        wireListContentEvents(container);
+      }
+
+      scheduleUndoableDelete({
+        message: t('shopping.deletedListToast'),
+        commit: async ({ keepalive }) => {
+          let alreadyGone = false;
+          try {
+            await api.delete(`/shopping/${deletedListId}`, { keepalive });
+          } catch (err) {
+            // JEMAND ANDERES HAT DIE LISTE SCHON GELOESCHT: das Ziel ist
+            // erreicht, also gilt das als Erfolg wie beim Artikel
+            // (`isAlreadyDeleted`) - kein Toast, und `restore` holt die Liste
+            // nicht fuer einen Augenblick zurueck. Alles andere ist ein Fehler.
+            alreadyGone = isAlreadyDeleted(err, 'shopping_list_not_found');
+            if (!alreadyGone) throw err;
+          }
+          // Erst wenn das Loeschen wirklich feststeht (Undo-Fenster verstrichen):
+          // ein rueckgaengig gemachtes Loeschen soll den Klapp-Zustand behalten.
+          // BEIDE Eintraege der Liste (#1929): der Abschnitt "Abgehakt" merkt
+          // sich seit #1816 einen zweiten, und der blieb fuer immer liegen.
+          try {
+            localStorage.removeItem(collapsedCategoriesStorageKey(state.currentUserId, deletedListId));
+            localStorage.removeItem(tickedOpenStorageKey(state.currentUserId, deletedListId));
+          } catch { /* Privatmodus/Quota - unschaedlich, die Zeile war ohnehin verwaist */ }
+          // Der Stand der Seite war veraltet, also holt sie den frischen -
+          // still. Nicht beim Verlassen der Seite (`keepalive`): da zeichnet
+          // niemand mehr.
+          if (alreadyGone && !keepalive) reloadAfterGone(container);
+        },
+        restore: async (err) => {
+          // Der Server hat nichts gelöscht (der Commit war aufgeschoben) - die Liste
+          // muss also nur zurück in den State und an ihren alten Platz in der Leiste.
+          if (snapshot.listEntry) {
+            state.lists.splice(Math.max(0, snapshot.index), 0, snapshot.listEntry);
+          }
+          state.activeListId = deletedListId;
+          state.activeList = snapshot.list;
+          state.items = snapshot.items;
+          renderTabs(container);
+          renderListContent(container);
+          wireListContentEvents(container);
+          if (err) reportError(err, container, 'common.unknownError');
+        },
+      });
+    }
+  });
+}

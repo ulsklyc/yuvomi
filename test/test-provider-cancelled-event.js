@@ -188,8 +188,7 @@ async function apiIds(path) {
 
 async function deliver() {
   const push = [];
-  await processDueNotifications({
-    database: db,
+  await processDueNotifications(db, {
     channelStore: createNotificationChannelStore({ db }),
     pushService: { sendPushToUser: async (_db, userId, payload) => { push.push({ userId, ...payload }); return 1; } },
     providers: {},
@@ -305,7 +304,7 @@ test('CalDAV: die Absage nur eines Vorkommens trifft nur dieses', async () => {
 });
 
 test('ICS-Import: ein abgesagter Termin wird nicht uebernommen', async () => {
-  const result = await importToLocal(OWNER, {
+  const result = await importToLocal(db, OWNER, {
     ics: vcalendar(...vevent('kept@test'), ...vevent('gone@test', { status: 'CANCELLED' })),
   });
   assert.equal(result.imported, 1);

@@ -47,7 +47,10 @@
  * schliesst oder oeffnet (recipes.js `reportError`, `openEventModal`), faellt
  * nicht auf, wenn ER nach einem `await` gerufen wird - das bleibt beim
  * Review. Ein Page-Owner-Check (`stillShown(owner)`, `signal.aborted`) zaehlt
- * nicht als Schutz: er sieht die Seite, nicht den Dialog. Gezaehlt wird,
+ * nicht als Schutz: er sieht die Seite, nicht den Dialog. Der Oeffnungswunsch
+ * des Dialog-Handles zaehlt (`const wish = beginModalOpen()`, dann nach der
+ * Antwort `if (wish.aborted) return;`): sein Signal faellt mit jedem Dialog,
+ * der inzwischen aufgeht (components/modal.js, Phase 3 E4). Gezaehlt wird,
  * nicht verboten: der Bestand ist eine Liste, die nur sinken darf.
  */
 import { withoutCommentsKeepingLines } from './source-text.js';
@@ -241,6 +244,9 @@ export function lateModalCalls(src) {
   const dialogs = ['confirmModal', 'confirmOverModal', 'promptModal', 'selectModal'].flatMap((base) => namesFor(s, base));
   const dialogCall = new RegExp(`^\\s*(?:${dialogs.join('|')})\\s*\\(`);
   const dialogAt = (k) => dialogCall.test(s.slice(k, k + 80));
+  // The open wish of the dialog handle: a name bound to beginModalOpen() (`const wish =
+  // beginModalOpen()`, also `stillOpen() ? beginModalOpen() : null`) guards with `wish.aborted`.
+  const wishes = [...s.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=[^;\n]*\bbeginModalOpen\s*\(/g)].map((m) => m[1]);
   const found = [];
   for (const [kind, base] of [['close', 'closeModal'], ['open', 'openModal'], ['confirm', 'confirmModal']]) {
     const names = namesFor(s, base).join('|');
@@ -258,7 +264,8 @@ export function lateModalCalls(src) {
       }
       const args = s.slice(at + m[0].length, end - 1);
       const withContext = kind === 'close' && /\bcontext\b/.test(args);
-      const checked = (from) => /\bisModalContextCurrent\s*\(/.test(s.slice(from, at));
+      const checked = (from) => /\bisModalContextCurrent\s*\(/.test(s.slice(from, at))
+        || (wishes.length > 0 && new RegExp(`(?<![\\w$.])(?:${wishes.join('|')})\\.aborted\\b`).test(s.slice(from, at)));
 
       // `() => closeModal()`: ein eigener Koerper ohne await - spaet nur als
       // Rueckruf eines Versprechens.

@@ -12341,7 +12341,9 @@ html[data-module-readonly] {
 /* Warn-Variante für Formular-Hinweise (#474 Sichtbarkeits-Guard): hebt einen
    Hinweis mit überraschender Konsequenz von neutralem Hilfetext ab, ohne zu
    schreien. Als Zusatzklasse neben .form-hint / .task-field-hint. Der p-Selektor
-   erhöht die Spezifität, damit die später geladene Page-CSS-Hint-Farbe nicht gewinnt. */
+   erhöht die Spezifität, damit die später geladene Page-CSS-Hint-Farbe nicht gewinnt.
+   Gegen ein Seitenblatt in `@layer pages` hilft das nicht mehr; dort nimmt die
+   Hinweisregel die Warn-Variante aus (tasks.css `.task-field-hint`). */
 p.field-hint--warn {
   display: inline-flex;
   align-items: center;

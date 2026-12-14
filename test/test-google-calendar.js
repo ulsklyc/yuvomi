@@ -12,7 +12,7 @@ process.env.DB_PATH = ':memory:';
 
 const db = (await import('../server/db.js')).get();
 const { __test } = await import('../server/services/google-calendar.js');
-const { localEventToGoogle, googleAllDayEndToInclusive, localAllDayEndToExclusive,
+const { localEventToGoogle, buildGoogleRequest, googleAllDayEndToInclusive, localAllDayEndToExclusive,
         upsertGoogleEvents, upsertExternalCalendar,
         setReadonly, isReadonly, fetchEventColorMap, householdTimeZone } = __test;
 const { nearestColorId } = await import('../server/utils/ical-color.js');
@@ -90,7 +90,7 @@ test('localEventToGoogle: all-day end date wird um 1 Tag erhöht (exklusiv)', ()
     end_datetime:   '2026-06-07',
     recurrence_rule: null,
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assertEqual(g.start.date, '2026-06-01', 'start.date korrekt');
   assertEqual(g.end.date,   '2026-06-08', 'end.date muss +1 Tag sein (exklusiv)');
 });
@@ -103,7 +103,7 @@ test('localEventToGoogle: all-day single-day (kein end_datetime)', () => {
     end_datetime:   null,
     recurrence_rule: null,
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assertEqual(g.start.date, '2026-12-25');
   assertEqual(g.end.date,   '2026-12-26', 'Eintägiges Event: end = start + 1');
 });
@@ -119,7 +119,7 @@ test('localEventToGoogle: RRULE-Präfix wird hinzugefügt (ohne Präfix)', () =>
     end_datetime:   '2026-06-01T11:00',
     recurrence_rule: 'FREQ=WEEKLY;INTERVAL=2;UNTIL=20260620T235959Z',
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assert(Array.isArray(g.recurrence), 'recurrence ist Array');
   assertEqual(g.recurrence[0], 'RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20260620T235959Z');
 });
@@ -132,7 +132,7 @@ test('localEventToGoogle: RRULE-Präfix wird nicht doppelt hinzugefügt', () => 
     end_datetime:   '2026-06-01T11:00',
     recurrence_rule: 'RRULE:FREQ=WEEKLY;INTERVAL=1',
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assertEqual(g.recurrence[0], 'RRULE:FREQ=WEEKLY;INTERVAL=1', 'Kein doppeltes RRULE:');
 });
 
@@ -144,7 +144,7 @@ test('localEventToGoogle: kein recurrence_rule → kein recurrence-Feld', () => 
     end_datetime:   '2026-06-01T11:00',
     recurrence_rule: null,
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assert(!g.recurrence, 'recurrence-Feld darf nicht vorhanden sein');
 });
 
@@ -159,7 +159,7 @@ test('localEventToGoogle: all-day UNTIL wird auf reines DATE reduziert', () => {
     end_datetime:   '2026-06-03',
     recurrence_rule: 'FREQ=WEEKLY;INTERVAL=2;UNTIL=20260831T235959Z',
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assertEqual(g.start.date,    '2026-06-01');
   assertEqual(g.end.date,      '2026-06-04', 'Mehrtägiges all-day end exklusiv');
   assertEqual(g.recurrence[0], 'RRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20260831');
@@ -180,7 +180,7 @@ test('localEventToGoogle: getimtes Event bekommt Sekunden (RFC 3339)', () => {
     end_datetime:   '2026-06-03T15:00',
     recurrence_rule: null,
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assertEqual(g.start.dateTime, '2026-06-03T14:00:00', 'start.dateTime mit Sekunden');
   assertEqual(g.end.dateTime,   '2026-06-03T15:00:00', 'end.dateTime mit Sekunden');
 });
@@ -193,7 +193,7 @@ test('localEventToGoogle: getimtes Event ohne end → end = start mit Sekunden',
     end_datetime:   null,
     recurrence_rule: null,
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assertEqual(g.start.dateTime, '2026-06-03T14:00:00');
   assertEqual(g.end.dateTime,   '2026-06-03T14:00:00');
 });
@@ -206,7 +206,7 @@ test('localEventToGoogle: getimtes Wiederholungs-Event (Issue #217 Events 1/2)',
     end_datetime:   '2026-06-05T20:00',
     recurrence_rule: 'FREQ=WEEKLY;BYDAY=TU',
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assertEqual(g.start.dateTime, '2026-06-05T19:00:00', 'DTSTART mit Sekunden → gültige Recurrence');
   assertEqual(g.recurrence[0],  'RRULE:FREQ=WEEKLY;BYDAY=TU');
 });
@@ -219,7 +219,7 @@ test('localEventToGoogle: bereits vorhandene Sekunden bleiben unverändert', () 
     end_datetime:   '2026-06-03T15:00:00',
     recurrence_rule: null,
   };
-  const g = localEventToGoogle(event);
+  const g = localEventToGoogle(db, event);
   assertEqual(g.start.dateTime, '2026-06-03T14:00:30');
   assertEqual(g.end.dateTime,   '2026-06-03T15:00:00');
 });
@@ -235,7 +235,7 @@ test('localEventToGoogle: getimtes UNTIL ohne Zeitteil wird zu UTC date-time', (
     end_datetime:   '2026-06-03T15:00',
     recurrence_rule: 'FREQ=WEEKLY;UNTIL=20260831',
   };
-  const g = localEventToGoogle(event, {}, 'UTC');
+  const g = localEventToGoogle(db, event, {}, 'UTC');
   assertEqual(g.recurrence[0], 'RRULE:FREQ=WEEKLY;UNTIL=20260831T235959Z');
 });
 
@@ -253,7 +253,7 @@ test('localEventToGoogle: Zielkalender-Zone wird übernommen, Wanduhrzeit bleibt
     end_datetime:   '2026-06-03T15:00',
     recurrence_rule: null,
   };
-  const g = localEventToGoogle(event, {}, 'Australia/Adelaide');
+  const g = localEventToGoogle(db, event, {}, 'Australia/Adelaide');
   assertEqual(g.start.timeZone, 'Australia/Adelaide');
   assertEqual(g.end.timeZone,   'Australia/Adelaide');
   assertEqual(g.start.dateTime, '2026-06-03T14:00:00', 'Uhrzeit wird nicht umgerechnet');
@@ -263,7 +263,7 @@ test('localEventToGoogle: keine feste Europe/Berlin-Zone mehr (Default = Server-
   const prevTz = process.env.TZ;
   process.env.TZ = 'Australia/Adelaide';
   try {
-    const g = localEventToGoogle({
+    const g = localEventToGoogle(db, {
       title: 'Ohne Zielzone', all_day: 0,
       start_datetime: '2026-06-03T14:00', end_datetime: '2026-06-03T15:00',
       recurrence_rule: null,
@@ -275,7 +275,7 @@ test('localEventToGoogle: keine feste Europe/Berlin-Zone mehr (Default = Server-
 });
 
 test('localEventToGoogle: Serie bekommt eine timeZone (Google-Pflichtfeld)', () => {
-  const g = localEventToGoogle({
+  const g = localEventToGoogle(db, {
     title: 'Yoga', all_day: 0,
     start_datetime: '2026-06-05T19:00', end_datetime: '2026-06-05T20:00',
     recurrence_rule: 'FREQ=WEEKLY;BYDAY=TU',
@@ -285,7 +285,7 @@ test('localEventToGoogle: Serie bekommt eine timeZone (Google-Pflichtfeld)', () 
 });
 
 test('localEventToGoogle: all-day-Event bleibt ohne timeZone (reines DATE)', () => {
-  const g = localEventToGoogle({
+  const g = localEventToGoogle(db, {
     title: 'Urlaub', all_day: 1,
     start_datetime: '2026-06-03', end_datetime: '2026-06-04',
     recurrence_rule: null,
@@ -336,7 +336,7 @@ test('nearestColorId: ungültiges Ziel-Hex → null', () => {
 });
 
 test('localEventToGoogle: event.color wird zur nächsten colorId', () => {
-  const g = localEventToGoogle(
+  const g = localEventToGoogle(db, 
     { title: 'Rot', all_day: 1, start_datetime: '2026-06-03', color: '#DC2127' },
     GOOGLE_EVENT_PALETTE
   );
@@ -344,7 +344,7 @@ test('localEventToGoogle: event.color wird zur nächsten colorId', () => {
 });
 
 test('localEventToGoogle: ohne Palette bleibt colorId ungesetzt', () => {
-  const g = localEventToGoogle(
+  const g = localEventToGoogle(db, 
     { title: 'Rot', all_day: 1, start_datetime: '2026-06-03', color: '#DC2127' },
     {}
   );
@@ -362,7 +362,7 @@ test('localEventToGoogle: eine GELEERTE Farbe wird ausdruecklich geleert (#891/#
   // fuer Updates nie erreicht wurde. Der Test stand hier trotzdem - er hat die
   // damals wahre Beobachtung festgehalten statt der Regel dahinter, und waere
   // deshalb gruen geblieben, wenn der Fall real wird.
-  const g = localEventToGoogle(
+  const g = localEventToGoogle(db, 
     { title: 'Farblos', all_day: 1, start_datetime: '2026-06-03', color_modified: 1 },
     GOOGLE_EVENT_PALETTE
   );
@@ -376,7 +376,7 @@ test('localEventToGoogle: eine NIE gelernte Farbe loescht Googles Farbe NICHT (#
   // hatte. Ein Termin kommt ohne colorId herein (lokal NULL), jemand faerbt ihn
   // spaeter in Google, und die naechste beliebige Bearbeitung in Yuvomi raeumte
   // dessen Farbe ab - ohne dass sie hier je jemand angefasst haette.
-  const g = localEventToGoogle(
+  const g = localEventToGoogle(db, 
     { title: 'Nie gefaerbt', all_day: 1, start_datetime: '2026-06-03', color_modified: 0 },
     GOOGLE_EVENT_PALETTE
   );
@@ -389,7 +389,7 @@ test('localEventToGoogle: eine unabbildbare Farbe loescht Googles Farbe NICHT', 
   // traegt der Termin sehr wohl eine Farbe - sie laesst sich nur nicht auf eine
   // der 11 colorIds abbilden. Ein Nullwert wuerde hier eine in Google gesetzte
   // Farbe wegwerfen, obwohl niemand das wollte; "nicht anfassen" ist richtig.
-  const g = localEventToGoogle(
+  const g = localEventToGoogle(db, 
     { title: 'Rot', all_day: 1, start_datetime: '2026-06-03', color: '#FF0000' },
     {}
   );
@@ -426,8 +426,8 @@ test('Erst-Import ohne colorId schreibt KEINE Eigenfarbe (#891)', () => {
   // #815 vorn steht, hat sie damit die Farbe der zugewiesenen Person auf Dauer
   // verdraengt. Der Termin bleibt farblos; die Kalenderfarbe kommt beim Lesen
   // als cal_color ueber calendar_ref_id dazu, wo sie als geerbt erkennbar ist.
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([gEvent], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [gEvent], calRefId, '#FF0000', COLOR_MAP);
   const row = db.prepare(
     'SELECT color, calendar_ref_id FROM calendar_events WHERE external_calendar_id = ?'
   ).get(gEvent.id);
@@ -442,8 +442,8 @@ test('Erst-Import ohne colorId schreibt KEINE Eigenfarbe (#891)', () => {
 
 test('colorId wird zur Event-Eigenfarbe aufgelöst (#427)', () => {
   const colored = { ...gEvent, id: 'evt-colorid', colorId: '6' };
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([colored], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [colored], calRefId, '#FF0000', COLOR_MAP);
   const row = db.prepare(
     'SELECT color FROM calendar_events WHERE external_calendar_id = ?'
   ).get('evt-colorid');
@@ -454,8 +454,8 @@ test('Unbekannte colorId schreibt ebenfalls keine Eigenfarbe (#891)', () => {
   // Eine colorId, die in der Palette fehlt, ist keine Farbangabe - also derselbe
   // Fall wie gar keine colorId, nicht ein Anlass, die Kalenderfarbe einzusetzen.
   const colored = { ...gEvent, id: 'evt-colorid-unknown', colorId: '99' };
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([colored], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [colored], calRefId, '#FF0000', COLOR_MAP);
   const row = db.prepare(
     'SELECT color FROM calendar_events WHERE external_calendar_id = ?'
   ).get('evt-colorid-unknown');
@@ -464,8 +464,8 @@ test('Unbekannte colorId schreibt ebenfalls keine Eigenfarbe (#891)', () => {
 
 test('Re-Sync übernimmt geänderte Google-Farbe, solange color_modified = 0', () => {
   const recolored = { ...gEvent, colorId: '10' };
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([recolored], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [recolored], calRefId, '#FF0000', COLOR_MAP);
   const row = db.prepare(
     'SELECT color FROM calendar_events WHERE external_calendar_id = ?'
   ).get(gEvent.id);
@@ -476,8 +476,8 @@ test('Re-Sync überschreibt Farbe NICHT nach lokalem Umfärben (color_modified =
   // Nutzer ändert die Event-Farbe – die App setzt dabei color_modified = 1.
   db.prepare('UPDATE calendar_events SET color = ?, color_modified = 1 WHERE external_calendar_id = ?')
     .run('#0000FF', gEvent.id);
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([gEvent], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [gEvent], calRefId, '#FF0000', COLOR_MAP);
   const row = db.prepare(
     'SELECT color FROM calendar_events WHERE external_calendar_id = ?'
   ).get(gEvent.id);
@@ -490,12 +490,12 @@ test('Eine Titeländerung friert die Farbe NICHT ein (#899)', () => {
   // und danach faerbt ihn jemand in Google. Solange das Farb-Gatter an
   // user_modified hing, kam diese Farbe nie an.
   const fresh = { ...gEvent, id: 'evt-title-edit' };
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([fresh], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [fresh], calRefId, '#FF0000', COLOR_MAP);
   db.prepare('UPDATE calendar_events SET title = ?, user_modified = 1 WHERE external_calendar_id = ?')
     .run('Team-Meeting (verschoben)', fresh.id);
 
-  upsertGoogleEvents([{ ...fresh, colorId: '6' }], calRefId, '#FF0000', COLOR_MAP);
+  upsertGoogleEvents(db, [{ ...fresh, colorId: '6' }], calRefId, '#FF0000', COLOR_MAP);
   const row = db.prepare(
     'SELECT color, user_modified FROM calendar_events WHERE external_calendar_id = ?'
   ).get(fresh.id);
@@ -505,8 +505,8 @@ test('Eine Titeländerung friert die Farbe NICHT ein (#899)', () => {
 
 test('Re-Sync aktualisiert übrige Felder, Farbschutz bei color_modified = 1 bleibt', () => {
   const updated = { ...gEvent, summary: 'Team-Meeting (verschoben)' };
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([updated], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [updated], calRefId, '#FF0000', COLOR_MAP);
   const row = db.prepare(
     'SELECT title, color FROM calendar_events WHERE external_calendar_id = ?'
   ).get(gEvent.id);
@@ -530,24 +530,24 @@ console.log('\n[Google Calendar Test] Read-only-Flag (Issue #236)\n');
 // Hilfsfunktion cfgGet ist bereits oben definiert.
 
 test('setReadonly true: speichert Flag in sync_config', () => {
-  setReadonly(true);
+  setReadonly(db, true);
   assertEqual(cfgGet('google_readonly'), '1');
 });
 
 test('setReadonly false: löscht Flag aus sync_config', () => {
-  setReadonly(false);
+  setReadonly(db, false);
   assertEqual(cfgGet('google_readonly'), null);
 });
 
 test('isReadonly: false wenn Flag nicht gesetzt', () => {
   db.prepare("DELETE FROM sync_config WHERE key = 'google_readonly'").run();
-  assert(!isReadonly(), 'isReadonly() muss false sein');
+  assert(!isReadonly(db), 'isReadonly() muss false sein');
 });
 
 test('isReadonly: true nach setReadonly(true)', () => {
-  setReadonly(true);
-  assert(isReadonly(), 'isReadonly() muss true sein');
-  setReadonly(false); // aufräumen
+  setReadonly(db, true);
+  assert(isReadonly(db), 'isReadonly() muss true sein');
+  setReadonly(db, false); // aufräumen
 });
 
 // --------------------------------------------------------
@@ -596,11 +596,11 @@ const totalChanges = () => db.prepare('SELECT total_changes() AS n').get().n;
 
 test('Re-Sync unveränderter Events fasst keine Zeile an', () => {
   const item     = { ...gEvent, id: 'evt-unchanged' };
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP);
 
   const before = totalChanges();
-  upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP);
+  upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP);
   assertEqual(totalChanges() - before, 0, 'unveränderter Re-Sync darf nichts schreiben');
 });
 
@@ -608,10 +608,10 @@ test('Re-Sync unveränderter Events fasst keine Zeile an', () => {
 // falsches Negativ wäre hier Datenverlust, nicht bloß gesparte Schreiblast.
 test('Re-Sync mit geändertem Titel kommt weiterhin an', () => {
   const item     = { ...gEvent, id: 'evt-changed' };
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP);
 
-  upsertGoogleEvents(
+  upsertGoogleEvents(db, 
     [{ ...item, summary: 'Team-Meeting (verschoben)' }], calRefId, '#FF0000', COLOR_MAP
   );
   const row = db.prepare(
@@ -643,44 +643,44 @@ const tzidOf = (id) => db.prepare(
 ).get(id)?.tzid ?? null;
 
 test('Der Import uebernimmt die Zeitzone, die Google mitliefert', () => {
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
-  upsertGoogleEvents([torontoSeries], calRefId, '#FF0000', COLOR_MAP);
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
+  upsertGoogleEvents(db, [torontoSeries], calRefId, '#FF0000', COLOR_MAP);
   assertEqual(tzidOf('evt-tz-829'), 'America/Toronto');
 });
 
 test('Ohne Zone am Termin greift die Zone des Kalenders', () => {
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
   const item = { ...torontoSeries, id: 'evt-tz-cal', start: { dateTime: '2026-08-24T19:00:00-04:00' } };
-  upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP, { calTimeZone: 'America/Toronto' });
+  upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP, { calTimeZone: 'America/Toronto' });
   assertEqual(tzidOf('evt-tz-cal'), 'America/Toronto');
 });
 
 test('Ein Ganztags-Termin traegt keine Zone', () => {
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
   const item = {
     id: 'evt-tz-allday', status: 'confirmed', summary: 'Urlaub',
     start: { date: '2026-08-24' }, end: { date: '2026-08-26' },
   };
-  upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP, { calTimeZone: 'America/Toronto' });
+  upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP, { calTimeZone: 'America/Toronto' });
   assertEqual(tzidOf('evt-tz-allday'), null);
 });
 
 test('Eine Bestandszeile bekommt die Zone beim naechsten Lauf nachgetragen', () => {
   // Der Wertvergleich im UPDATE muss tzid kennen, sonst bliebe die Spalte bei
   // allen vor diesem Fix importierten Serien fuer immer leer.
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
   const item = { ...torontoSeries, id: 'evt-tz-backfill' };
-  upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP);
+  upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP);
   db.prepare('UPDATE calendar_events SET tzid = NULL WHERE external_calendar_id = ?').run('evt-tz-backfill');
 
-  upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP);
+  upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP);
   assertEqual(tzidOf('evt-tz-backfill'), 'America/Toronto');
 });
 
 test('Die Serie behaelt ihre Ortszeit ueber den Zeitumstellungs-Wechsel', () => {
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
   const item = { ...torontoSeries, id: 'evt-tz-dst' };
-  upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP);
+  upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP);
   const row = db.prepare(
     'SELECT * FROM calendar_events WHERE external_calendar_id = ?'
   ).get('evt-tz-dst');
@@ -711,9 +711,9 @@ const secondUserId = db.prepare(`SELECT id FROM users WHERE username = 'zweiter'
 db.prepare(`DELETE FROM users WHERE username = 'admin'`).run();
 
 test('Import läuft weiter, wenn der Nutzer mit ID 1 gelöscht wurde', () => {
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
   const item = { ...gEvent, id: 'evt-839-no-user-1' };
-  upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP);
+  upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP);
   const row = db.prepare(
     'SELECT created_by FROM calendar_events WHERE external_calendar_id = ?'
   ).get('evt-839-no-user-1');
@@ -723,7 +723,7 @@ test('Import läuft weiter, wenn der Nutzer mit ID 1 gelöscht wurde', () => {
 
 test('Ohne jeden Nutzer wird übersprungen, statt am Fremdschlüssel zu scheitern', () => {
   db.prepare('DELETE FROM users').run();
-  const calRefId = upsertExternalCalendar('google', 'primary', 'Mein Kalender', '#FF0000');
+  const calRefId = upsertExternalCalendar(db, 'google', 'primary', 'Mein Kalender', '#FF0000');
   const item = { ...gEvent, id: 'evt-839-no-user-at-all' };
 
   // Dass hinterher keine Zeile steht, sichert für sich genommen nichts zu - das
@@ -732,7 +732,7 @@ test('Ohne jeden Nutzer wird übersprungen, statt am Fremdschlüssel zu scheiter
   const errors = [];
   const realError = console.error;
   console.error = (...args) => errors.push(args.join(' '));
-  try { upsertGoogleEvents([item], calRefId, '#FF0000', COLOR_MAP); }
+  try { upsertGoogleEvents(db, [item], calRefId, '#FF0000', COLOR_MAP); }
   finally { console.error = realError; }
 
   assert(
@@ -743,6 +743,27 @@ test('Ohne jeden Nutzer wird übersprungen, statt am Fremdschlüssel zu scheiter
     'SELECT id FROM calendar_events WHERE external_calendar_id = ?'
   ).get('evt-839-no-user-at-all');
   assertEqual(row, undefined, 'Kein Nutzer, kein Besitzer - und der Lauf bricht trotzdem nicht ab');
+});
+
+// --------------------------------------------------------
+// Standardzone aus der uebergebenen Verbindung (Strang 4S, S-E3)
+// --------------------------------------------------------
+test('4S: ohne Zone geht ein Termin in der Haushaltszone der uebergebenen Verbindung hinaus', () => {
+  // Eine zweite Verbindung mit einer Zone, die weder TZ noch ein Testrechner
+  // hat; db.get() bleibt auf der Hauptdatenbank ohne Einstellung. Liest der
+  // Standardwert eine andere Verbindung als die uebergebene, faellt er still
+  // auf die Serverzone zurueck.
+  const Database = /** @type {any} */ (db).constructor;
+  const other = new Database(':memory:');
+  try {
+    other.exec('CREATE TABLE sync_config (key TEXT PRIMARY KEY, value TEXT)');
+    other.prepare("INSERT INTO sync_config (key, value) VALUES ('household_timezone', 'Pacific/Chatham')").run();
+    const event = { title: 'Zone', all_day: 0, start_datetime: '2035-07-10T14:00', end_datetime: '2035-07-10T15:00', recurrence_rule: null };
+    assertEqual(/** @type {any} */ (localEventToGoogle(other, event)).start.timeZone, 'Pacific/Chatham', 'localEventToGoogle');
+    assertEqual(/** @type {any} */ (buildGoogleRequest(other, event).body).start.timeZone, 'Pacific/Chatham', 'buildGoogleRequest');
+  } finally {
+    other.close();
+  }
 });
 
 // --------------------------------------------------------

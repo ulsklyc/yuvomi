@@ -6,6 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { mountedMarkup } from './lit-markup.js';
 
 const ext = await import('../public/utils/extension-widgets.js');
 
@@ -152,13 +153,13 @@ test('openExtensionWidgetOptions uses its own empty-schema copy, not the task-ca
     id: 'demo-ext', enabled: true, status: 'enabled',
     capabilities: { widgets: [{ id: 'demo-ext:summary', defaultSize: '1x2', optionsSchema: {} }] },
   }]);
-  /** @type {{ __openModal?: (config: { content: string, onClose?: () => void }) => void }} */
+  /** @type {{ __openModal?: (config: { content?: string, mount?: (body: any, lifecycle: { signal: AbortSignal }) => unknown, onClose?: () => void }) => void }} */
   const hooks = /** @type {any} */ (globalThis);
   /** @param {string} id @returns {Promise<string>} */
   const opened = async (id) => {
     const prev = hooks.__openModal;
     let content = '';
-    hooks.__openModal = (config) => { content = config.content; config.onClose?.(); };
+    hooks.__openModal = (config) => { content = mountedMarkup(config); config.onClose?.(); };
     try {
       await dash.openWidgetOptions(id, {});
       return content;

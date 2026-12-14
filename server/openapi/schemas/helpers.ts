@@ -20,6 +20,12 @@ import {
 /** A hex colour, or null / "" for "no colour" (the handlers read both as unset). */
 export const optionalHexColor = { type: ['string', 'null'], pattern: '^(#[0-9A-Fa-f]{6})?$' };
 
+/** `has_reminder` of a task or calendar entry: the bell in the lists (#2687). */
+export const HAS_REMINDER_FIELD = {
+  type: 'boolean',
+  description: 'True when a reminder of the caller will notify for this entry: one that is not dismissed, from the rows `GET /reminders` and `GET /reminders/all` return for it. Reminders belong to one person, so two members can get different values for the same entry.',
+};
+
 export const calendarOccurrenceProperties = {
   series_id: { type: 'integer', minimum: 1 },
   recurrence_id: {
@@ -152,6 +158,9 @@ export const taskProperties = {
   assigned_color: { type: ['string', 'null'], description: 'Colour of `assigned_to`.' },
   assigned_avatar: avatarField('Picture of `assigned_to`.'),
   assigned_users: { type: 'array', items: { $ref: '#/components/schemas/AssignedPerson' } },
+  created_by_name: { type: ['string', 'null'], description: 'Display name of `created_by`.' },
+  created_by_color: { type: ['string', 'null'], description: 'Avatar colour of `created_by`.' },
+  created_by_avatar: avatarField('Picture of `created_by`.'),
   tags: { type: 'array', items: { type: 'string' }, description: 'Free-form labels, distinct from the single `category`.' },
   rotation_mode: { type: ['string', 'null'], enum: [...ROTATION_MODES, null], description: 'Rotation of a recurring series (#1763): `round_robin` hands every follow-up instance to the next member of `rotation_pool` in a fixed order, null without rotation.' },
   rotation_last_user: { type: ['integer', 'null'], description: 'Informational: the member the pointer names. The order reads `rotation_last_position`, never this field.' },
@@ -166,4 +175,6 @@ export const taskRequired = [
   'countdown', 'locked', 'archived_at', 'created_at', 'updated_at', 'external_source',
   'rotation_mode', 'rotation_last_user', 'rotation_last_position',
   'assigned_name', 'assigned_color', 'assigned_avatar', 'assigned_users', 'tags',
+  // created_by_name/_color/_avatar (2.100.0, #2451) stay optional although the server always
+  // sends them: an app built against this spec still talks to older servers (DECISIONS.md).
 ];

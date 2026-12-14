@@ -789,7 +789,10 @@ function publicSources(dir = PUBLIC, prefix = '') {
     if (entry.isDirectory()) {
       return SKIP_DIRS.has(entry.name) ? [] : publicSources(new URL(`${entry.name}/`, dir), `${prefix}${entry.name}/`);
     }
-    if (!/\.(?:js|html)$/.test(entry.name) || entry.name === 'lucide.min.js') return [];
+    // The shopping folder page (phase 4, E1) was shopping.js before the cut: its .ts parts stay in
+    // the tree. Opening .ts for every folder page is a measurement change of its own.
+    const shoppingPart = prefix.startsWith('pages/shopping/') && entry.name.endsWith('.ts');
+    if ((!/\.(?:js|html)$/.test(entry.name) && !shoppingPart) || entry.name === 'lucide.min.js') return [];
     const raw = readFileSync(new URL(entry.name, dir), 'utf8');
     const html = entry.name.endsWith('.html');
     return [{ file: `${prefix}${entry.name}`, html, src: html ? blankHtmlComments(raw) : withoutCommentsKeepingLines(raw) }];

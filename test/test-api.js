@@ -858,11 +858,11 @@ const publicSource = (rel) => readFileSync(new URL(`../public/${rel}`, import.me
 const REASONS_READ_BY_A_PAGE = new Map([
   ['paperless_personal_token_required', 'components/paperless-folders.js'],
   ['paperless_dms_forbidden', 'components/paperless-folders.js'],
-  ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar.js'],
-  ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar.js'],
+  ['ATTACHMENT_CHANGE_REFUSED', 'pages/calendar/series-scope.ts'],
+  ['ATTACHMENT_UPLOAD_REFUSED', 'pages/calendar/series-scope.ts'],
   // Ein Mitglied loescht einen Kalender, den ein Admin exportiert (#1909): das
   // Mitglied sieht den Abo-Link nicht, die Verwaltung sagt es ihm.
-  ['calendar_feed_admin_only', 'pages/calendar.js'],
+  ['calendar_feed_admin_only', 'pages/calendar/local-calendars.ts'],
   ['FOLDER_DOCUMENTS_NOT_MANAGEABLE', 'utils/document-folder-delete.js'],
   // Die Anmeldeseite zeichnet sich neu, statt ein Formular zu zeigen, das der
   // Server abweist (#847); bis #1909 las sie dafuer den englischen Text.

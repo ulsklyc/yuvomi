@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { installMiniDom } from './mini-dom.js';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 // ── Kleinstes DOM ─────────────────────────────────────────────────────────
 
@@ -1164,10 +1165,11 @@ test('setSelectionBulk: in der Spalte zeigt das Detail die Auswahl, die Pille bl
 });
 
 test('Aufgaben und Kontakte setzen ihre Auswahl ueber den Baustein, nicht an ihm vorbei', () => {
-  for (const file of ['tasks.js', 'contacts.js']) {
-    const src = readFileSync(new URL(`../public/pages/${file}`, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  for (const file of ['tasks/', 'contacts/']) {
+    const text = pageSource(file.slice(0, -1));
+    const src = text.replace(/^\s*\/\/.*$/gm, '');
     assert.doesNotMatch(src, /\b(setBulkPill|clearBulkPill)\(/, `${file} setzt die Pille selbst - am Desktop schwebte sie dann ueber dem Detail`);
-    assert.match(src, /setSelectionBulk\((taskMd|md), \{ label:/, `${file} reicht die Sammelaktionen an den Baustein`);
+    assert.match(src, /setSelectionBulk\(((?:taskState\.)?taskMd|state\._md), \{ label:/, `${file} reicht die Sammelaktionen an den Baustein`);
   }
   const css = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   const hide = [...eachRule(css)].find((r) => /^\.split-view__detail\.is-selecting > :not\(\.split-view__selection\)/.test(r.selector.trim()));
@@ -1385,7 +1387,7 @@ test('R22-F: unter splitMedia fragt der Baustein die Box nicht ab', () => {
     globalThis.getComputedStyle = savedGcs;
     globalThis.window.matchMedia = savedMm;
   }
-  const cal = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const cal = pageSource('calendar');
   const agenda = cal.slice(cal.indexOf('function mountAgendaDetail('), cal.indexOf('function mountAgendaDetail(') + 1200);
   assert.match(agenda, /splitMedia: '\(min-width: 65rem\)'/, 'die Agenda nennt die Schwelle von module-surface (layout.css)');
 });

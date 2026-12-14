@@ -348,6 +348,34 @@ test('an entry without its suite, a target without its file and a wrong shape ar
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('--trace reports a stale target and --update --trace drops it, never the last one (#3224)', () => {
+  const root = tree({ 'test-reader.js': READER, 'test-second.js': READER, 'test-third.js': READER });
+  const traceFile = join(root, 'trace.tsv');
+  try {
+    const entry = { class: 'M', sBlocks: 1, targets: ['public/pages/a.js', 'public/pages/b.js', 'server/routes/'], fate: 'falls-with:public/pages/a.js' };
+    const quiet = { class: 'V', sBlocks: 0, targets: ['public/pages/a.js', 'public/styles/a.css'], fate: 'stays:executed' };
+    const moved = { class: 'V', sBlocks: 0, targets: ['public/pages/b.js'], fate: 'stays:executed' };
+    writeInventory(root, { ceiling: { sBlocks: 9, suites: 9 }, suites: { 'test-reader.js': entry, 'test-second.js': quiet, 'test-third.js': moved } });
+    // test-second.js is not in the trace: the run did not include it, so it keeps its unread target.
+    // test-reader.js reads public/pages/a.js as the detector sees it; the trace only has its walk below server/routes/.
+    writeFileSync(traceFile, 'test-reader.js\tserver/routes/y.js\n');
+    const cli = run(root, '--trace', traceFile);
+    assert.equal(cli.code, 1, 'a stale target fails the comparison');
+    assert.match(cli.out, /stale target  test-reader\.js: public\/pages\/b\.js/);
+    assert.equal(run(root, '--update', '--trace', traceFile).code, 0);
+    assert.deepEqual(readInventory(root).suites['test-reader.js']?.targets, ['public/pages/a.js', 'server/routes/'], 'only the unread target goes');
+    assert.deepEqual(readInventory(root).suites['test-second.js']?.targets, quiet.targets, 'a suite outside the trace is not judged');
+    assert.equal(run(root, '--trace', traceFile).code, 0, 'after the update the comparison is green');
+    // A traced suite none of whose targets is read keeps its last one, and the comparison still names it.
+    writeFileSync(traceFile, 'test-reader.js\tserver/routes/y.js\ntest-third.js\tserver/x.js\n');
+    run(root, '--update', '--trace', traceFile);
+    assert.deepEqual(readInventory(root).suites['test-third.js']?.targets, ['public/pages/b.js'], 'an entry keeps its last target, even a stale one');
+    assert.match(run(root, '--trace', traceFile).out, /0 without an entry, 1 with reads their targets do not cover, 1 with targets nothing reads/);
+    run(root, '--update');
+    assert.deepEqual(readInventory(root).suites['test-second.js']?.targets, quiet.targets, '--update without a trace leaves the targets alone');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('an entry the run-time trace found survives --update, and only "trace" marks one', () => {
   const root = tree({ 'test-walker.js': "import { readdirSync } from 'node:fs';\nconst walk = (dir) => readdirSync(dir);\nwalk(process.cwd());\n" });
   try {
@@ -386,9 +414,31 @@ test('a run-time trace is compared with the inventory: no entry, read not covere
     unlisted: [{ suite: 'test-new.js', paths: ['public/router.js'] }],
     uncovered: [{ suite: 'test-a.js', paths: ['server/routes/', 'server/routes/y.js'] }],
     silent: ['test-quiet.js'],
+    stale: [],
   });
   inv.suites['test-a.js']?.targets.push('server/');
   assert.deepEqual(traceGaps(inv, trace).uncovered, [], 'a directory target covers what the walk read below it');
+});
+
+test('a target that neither the trace nor the detector reads is stale; a suite the run did not include is not judged (#3224)', () => {
+  /** @type {import('../scripts/test-inventory.mjs').Inventory} */
+  const inv = {
+    ceiling: { sBlocks: 0, suites: 0 },
+    sections: {},
+    suites: {
+      'test-a.js': { class: 'V', sBlocks: 0, targets: ['public/a.js', 'public/gone/', 'public/gone/x.ts', 'public/seen.css', 'server/routes/'], fate: 'stays:executed' },
+      'test-quiet.js': { class: 'V', sBlocks: 0, targets: ['public/old/'], fate: 'stays:executed' },
+    },
+    wideOnly: {},
+  };
+  const trace = ['test-a.js\tpublic/a.js', 'test-a.js\tserver/routes/x.js', ''].join('\n');
+  /** @type {import('../scripts/test-inventory.mjs').Measured} */
+  const measured = { 'test-a.js': { narrow: true, wide: true, targets: ['public/seen.css'], blocks: 1, textBlocks: [], readLines: [] } };
+  assert.deepEqual(traceGaps(inv, trace, measured).stale, [{ suite: 'test-a.js', targets: ['public/gone/', 'public/gone/x.ts'] }],
+    'the read file, the directory read below and the detected read stay; the rest is stale');
+  assert.deepEqual(traceGaps(inv, trace).stale, [{ suite: 'test-a.js', targets: ['public/gone/', 'public/gone/x.ts', 'public/seen.css'] }],
+    'without a measurement only the trace counts');
+  assert.deepEqual(traceGaps(inv, '', measured).stale, [], 'no trace, no verdict');
 });
 
 test('the preload records what test code reads, one file per process, and nothing the app reads', () => {

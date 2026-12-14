@@ -22,11 +22,11 @@ import assert from 'node:assert/strict';
 let phone = false;
 globalThis.window = globalThis.window ?? {};
 // Jede Query der Seite, die nach der Telefonbreite fragt, folgt dem Schalter.
-globalThis.window.matchMedia = (query) => ({ matches: /max-width:\s*639px/.test(String(query)) ? phone : false });
-globalThis.window.yuvomi = { showToast: () => {} };
+globalThis.window.matchMedia = (query) => /** @type {MediaQueryList} */ (/** @type {unknown} */ ({ matches: /max-width:\s*639px/.test(String(query)) ? phone : false }));
+globalThis.window.yuvomi = /** @type {YuvomiApi} */ (/** @type {unknown} */ ({ showToast: () => {} }));
 globalThis.ResizeObserver = globalThis.ResizeObserver ?? class { observe() {} disconnect() {} };
 
-const { __test: calendar } = await import('../public/pages/calendar.js');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 
 function node() {
   const classes = new Set();
@@ -70,7 +70,7 @@ function mountPage() {
     querySelector: (sel) => parts[sel] ?? null,
     querySelectorAll: () => [],
   };
-  calendar.setContainerForTest(container);
+  calendar.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
   return {
     columns: () => [...parts['#cal-body'].html.matchAll(/class="week-view__col" data-date="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]),
     label: () => parts['#cal-label'].textContent,
@@ -97,7 +97,7 @@ async function withWeek({ cursor }, fn) {
     await fn(requests);
   } finally {
     delete globalThis.__apiStub;
-    calendar.setContainerForTest(null);
+    calendar.setContainerForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (null)));
     Object.assign(calendar.state, previous);
     phone = false;
   }
@@ -169,7 +169,7 @@ test('Suche schliessen: das Feld im Kopf leert sich, sein Loeschen-Knopf verschw
     closest: (sel) => (sel === '.page-search__control' ? { querySelector: () => clear } : null),
   };
   const container = { querySelector: (sel) => (sel === '#cal-search-input' ? input : null) };
-  calendar.closeSearchForTest(container);
+  calendar.closeSearchForTest(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
   assert.equal(input.value, '', 'das Feld ist leer');
   assert.equal(clear.hidden, true, 'der Loeschen-Knopf ist weg');
 });
@@ -179,14 +179,17 @@ test('das Kuerzel f trifft das Suchfeld, das der Kalender rendert', async () => 
   // `#cal-search-input`), gibt es den Knopf `#cal-search` nicht mehr. Der
   // Router klickte ihn per `?.click()` weiter an: `f` wechselte in den
   // Kalender und tat dann still nichts.
+  // Der Router ist in Node nicht ladbar (er zieht die ganze Shell), also wird
+  // seine f-Aktion gelesen; die Kalenderseite dagegen ZEICHNET ihren Kopf, und
+  // gemessen wird, ob darin steht, was die Aktion sucht.
   const { readFileSync } = await import('node:fs');
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  const cal = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
   const action = router.match(/key: 'f',[\s\S]*?\} \},/)?.[0] ?? '';
   const ids = [...action.matchAll(/querySelector\('#([\w-]+)'\)/g)].map((m) => m[1]);
   assert.ok(ids.length > 0, 'die f-Aktion sucht ein Element per ID');
+  const head = calendar.toolbarHtml();
   for (const id of ids) {
-    assert.match(cal, new RegExp(`id: '${id}'|id="${id}"`), `#${id} rendert der Kalender nicht`);
+    assert.ok(head.includes(`id="${id}"`), `#${id} rendert der Kalender nicht`);
   }
   assert.match(action, /\.focus\(\)/, 'das Feld bekommt den Fokus - mobil klappt die Lupe per :focus-within auf');
 });

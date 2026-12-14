@@ -1,7 +1,9 @@
+import { html, nothing } from 'lit-html';
 import { t } from '/i18n.js';
-import { esc, renderMarkdownLight } from '/utils/html.js';
-import { TILE_PARTS, fillRowAttr, fillRows, isTallSize, listMoreLine, listRowCap, listTotal, tileColumns, tileSpanAttrs } from '../tile-grid.ts';
-import { widgetEmptyHtml, widgetHeader } from '../tile-parts.ts';
+import { renderMarkdownLight } from '/utils/html.js';
+import { TILE_PARTS, fillRows, isTallSize, listMoreLine, listRowCap, listTotal, tileColumns, tileSpan } from '../tile-grid.ts';
+import { widgetEmpty, widgetHeader } from '../tile-parts.ts';
+import { foreign } from '../markup.ts';
 
 interface NoteCategory {
   name?: string | null;
@@ -41,7 +43,7 @@ export function renderPinnedNotes(allNotes: Note[], size: string, total: number 
    * jeder einspaltigen und jeder einzeiligen Groesse aus; mitgezaehlt standen
    * fuenf Notizen in 1x2 auf 177 statt 145 Spuren, rund 128px leer. */
   const notesTotal = listTotal(total, allNotes.length);
-  const span = tileSpanAttrs((s: string, k = 0) => {
+  const span = tileSpan((s: string, k = 0) => {
     const shown = allNotes.slice(0, listRowCap(s) + k);
     if (!shown.length) return { items: 0 };
     const cols = tileColumns(s) >= 2 ? 3 : 1;
@@ -55,9 +57,9 @@ export function renderPinnedNotes(allNotes: Note[], size: string, total: number 
     return { body: body + (notesTotal > shown.length ? TILE_PARTS.notesMore : 0) };
   }, size, fill);
   if (!notes.length) {
-    return `<div class="widget widget--notes"${span}>
+    return html`<div class="widget widget--notes" ${span}>
       ${widgetHeader('notes', t('nav.notes'), 0, '/notes')}
-      ${widgetEmptyHtml(t('dashboard.noPinnedNotes'))}
+      ${widgetEmpty(t('dashboard.noPinnedNotes'))}
     </div>`;
   }
 
@@ -78,19 +80,20 @@ export function renderPinnedNotes(allNotes: Note[], size: string, total: number 
   // damit das ganze color-mix ungueltig macht. Uebrig blieb der nackte
   // Traegergrund: drei graubeige Kaesten, die wie deaktiviert aussahen. Ohne die
   // Deklaration greift der Fallback im Stylesheet (der Notizen-Ton).
-  const items = notes.map((n, index) => `
-    <div class="note-item" data-route="${esc(`/notes?open=${encodeURIComponent(String(n.id))}`)}"
-         ${n.color ? `style="--note-color:${esc(n.color)};"` : ''}${fillRowAttr(index, cap)}>
+  // Die Vorschau rendert utils/html.js als Markdown-Markup: fremdes Markup (foreign).
+  const items = notes.map((n, index) => html`
+    <div class="note-item" data-route=${`/notes?open=${encodeURIComponent(String(n.id))}`}
+         style=${n.color ? `--note-color:${n.color};` : nothing} ?data-fill-row=${index >= cap}>
       <div class="note-item__body" role="link" tabindex="0">
-      ${n.title ? `<div class="note-item__title">${esc(n.title)}</div>` : ''}
-      <div class="note-item__content">${renderMarkdownLight(excerpt(n.content))}</div>
+      ${n.title ? html`<div class="note-item__title">${n.title}</div>` : nothing}
+      <div class="note-item__content">${foreign(renderMarkdownLight(excerpt(n.content)))}</div>
       </div>
-      ${(n.categories || []).length ? `<div class="note-item__categories" role="group" aria-label="${esc(t('noteCategories.categories'))}">
-        ${n.categories!.map((category) => `<span class="tag note-item__category">${esc(noteCategoryName(category))}<span class="sr-only"> (${esc(noteCategoryScope(category))})</span></span>`).join('')}
-        <button type="button" class="tag note-item__categories-more" aria-label="${esc(t('noteCategories.categories'))}" hidden></button>
-      </div>` : ''}
+      ${(n.categories || []).length ? html`<div class="note-item__categories" role="group" aria-label=${t('noteCategories.categories')}>
+        ${n.categories!.map((category) => html`<span class="tag note-item__category">${noteCategoryName(category)}<span class="sr-only"> (${noteCategoryScope(category)})</span></span>`)}
+        <button type="button" class="tag note-item__categories-more" aria-label=${t('noteCategories.categories')} hidden></button>
+      </div>` : nothing}
     </div>
-  `).join('');
+  `);
 
   // Breite kommt aus dem Größenklassen-System am .widget-wrapper (widget-size--2x1);
   // die frühere .widget--wide war in keinem CSS definiert und damit tot — entfernt,
@@ -100,7 +103,7 @@ export function renderPinnedNotes(allNotes: Note[], size: string, total: number 
   // gezaehlt wird deshalb die Menge, aus der sie schoepft (`notesTotal`, mit
   // demselben Kategoriefilter), nicht nur die angehefteten (listTotal).
   const gesamt = listTotal(total, allNotes.length);
-  return `<div class="widget widget--notes"${span}>
+  return html`<div class="widget widget--notes" ${span}>
     ${widgetHeader('notes', t('nav.notes'), gesamt, '/notes')}
     <div class="notes-grid-widget">${items}</div>
     ${listMoreLine('dashboard.notesMore', gesamt - Math.min(notes.length, cap), fill)}
