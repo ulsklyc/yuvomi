@@ -100,3 +100,66 @@ test('SMTP: der Test nennt den Fall in der Sprache der Seite, nie den Text von n
   // Vor dem Speichern UND vor dem Test geprueft.
   assert.equal((smtpSrc.match(/if \(!validate\(\)\) return;/g) ?? []).length, 2);
 });
+
+/**
+ * Eine Attrappe der 2FA-Karte: jedes Element per Selektor, mit seinen Listenern.
+ * Mehr braucht der Weg Code -> Server -> Wiederherstellungscodes nicht.
+ */
+function fakeTwoFactorCard() {
+  /** @type {Map<string, any>} */
+  const elements = new Map();
+  const element = (/** @type {string} */ selector) => {
+    if (!elements.has(selector)) {
+      /** @type {Record<string, Function>} */
+      const listeners = {};
+      elements.set(selector, {
+        listeners, value: '', disabled: false, hidden: true, textContent: '',
+        addEventListener(/** @type {string} */ type, /** @type {Function} */ fn) { listeners[type] = fn; },
+        dispatchEvent() { return true; }, focus() {}, select() {}, setAttribute() {}, removeAttribute() {},
+        querySelector: (/** @type {string} */ inner) => element(`${selector} ${inner}`),
+      });
+    }
+    return elements.get(selector);
+  };
+  const card = { replaceChildren() {}, insertAdjacentHTML() {}, querySelector: element };
+  const container = { querySelector: (/** @type {string} */ selector) => (selector === '#two-factor-card' ? card : null) };
+  return { card, container, element };
+}
+
+// Review zur Uebernahme von #3002: die Verlaufskarte zeigt eine Aenderung, sobald
+// der Server sie gebucht hat - wie nach einem neuen Passwort. Nach dem
+// Einschalten und nach neuen Codes zeichnete sie sich erst neu, wenn die Codes
+// geschlossen wurden; solange sie offen standen, fehlte der Eintrag.
+test('#3002: der Verlauf zeichnet sich nach neuen Codes und nach dem Einschalten sofort neu', async () => {
+  // Dieselbe Instanz, die die Seite importiert (der Test-Loader loest `/api.js`
+  // auf); ein relativer Pfad gaebe eine zweite, und der Stub griffe nicht.
+  const apiUrl = '/api.js';
+  const { auth } = await import(apiUrl);
+  const saved = { regenerate: auth.regenerateRecoveryCodes, enable: auth.enableTwoFactor };
+  auth.regenerateRecoveryCodes = async () => ({ data: { recovery_codes: ['aaaa-bbbb'] } });
+  auth.enableTwoFactor = async () => ({ data: { recovery_codes: ['cccc-dddd'] } });
+  try {
+    let changed = 0; let reloaded = 0;
+    const regen = fakeTwoFactorCard();
+    account.bindTwoFactorEvents(/** @type {any} */ (regen.container), async () => { reloaded += 1; }, () => { changed += 1; });
+    regen.element('#two-factor-regenerate').listeners.click();
+    regen.element('#two-factor-confirm-code').value = '123456';
+    await regen.element('#two-factor-confirm-form').listeners.submit({ preventDefault() {} });
+    assert.equal(changed, 1, 'neue Codes: der Verlauf zeichnet sich neu, waehrend die Codes offen sind');
+    assert.equal(reloaded, 0, 'die Karte mit den Codes bleibt stehen');
+
+    const setup = fakeTwoFactorCard();
+    account.bindSetupForm(/** @type {any} */ (setup.card), async () => { reloaded += 1; }, () => { changed += 1; });
+    setup.element('#two-factor-code').value = '654321';
+    await setup.element('#two-factor-enable-form').listeners.submit({ preventDefault() {} });
+    assert.equal(changed, 2, 'eingeschaltet: ebenso');
+    assert.equal(reloaded, 0);
+  } finally {
+    auth.regenerateRecoveryCodes = saved.regenerate;
+    auth.enableTwoFactor = saved.enable;
+  }
+});
+
+test('#3002: die Seite reicht das Neuzeichnen des Verlaufs an die 2FA-Karte weiter', () => {
+  assert.match(accountSrc, /bindTwoFactorEvents\(container, \(\) => render\(container, \{ user: currentUser \}\), \(\) => renderSignInChanges\(container\.querySelector\('#sign-in-changes'\)\)\)/);
+});

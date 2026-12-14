@@ -7147,6 +7147,7 @@
         "passkey_removed": "Passkey verwijderd.",
         "password_changed": "Wachtwoord gewijzigd.",
         "passkeys_removed": "Alle passkeys verwijderd.",
+        "password_set": "Wachtwoord toegevoegd.",
         "password_removed": "Wachtwoord verwijderd - alleen aanmelden via SSO.",
         "recovery_codes_regenerated": "Nieuwe herstelcodes gegenereerd.",
         "oidc_linked": "SSO-aanmelding gekoppeld.",

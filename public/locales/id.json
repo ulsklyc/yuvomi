@@ -7147,6 +7147,7 @@
         "passkey_removed": "Kunci sandi dihapus.",
         "password_changed": "Kata sandi diubah.",
         "passkeys_removed": "Semua kunci sandi dihapus.",
+        "password_set": "Kata sandi ditambahkan.",
         "password_removed": "Kata sandi dihapus - masuk hanya dengan SSO.",
         "recovery_codes_regenerated": "Kode pemulihan baru dibuat.",
         "oidc_linked": "Masuk dengan SSO ditautkan.",

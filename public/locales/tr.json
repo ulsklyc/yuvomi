@@ -7147,6 +7147,7 @@
         "passkey_removed": "Geçiş anahtarı kaldırıldı.",
         "password_changed": "Şifre değiştirildi.",
         "passkeys_removed": "Tüm geçiş anahtarları kaldırıldı.",
+        "password_set": "Şifre eklendi.",
         "password_removed": "Şifre kaldırıldı - yalnızca SSO ile giriş.",
         "recovery_codes_regenerated": "Yeni kurtarma kodları oluşturuldu.",
         "oidc_linked": "SSO girişi bağlandı.",

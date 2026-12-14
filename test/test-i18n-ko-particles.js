@@ -548,7 +548,7 @@ const de = flattenLocale(localeFile('de'));
  */
 const DYNAMIC_KEY_SITES = {
   'services/sign-in-changes.js|`signInChanges.${kind}`': () => [
-    'passkey_added', 'passkey_removed', 'passkeys_removed', 'password_changed', 'password_removed',
+    'passkey_added', 'passkey_removed', 'passkeys_removed', 'password_changed', 'password_set', 'password_removed',
     'two_factor_enabled', 'two_factor_disabled', 'recovery_codes_regenerated', 'oidc_linked', 'oidc_unlinked',
   ].map((kind) => `signInChanges.${kind}`),
   // reminderPayload(): `translate(locale, origin.titleKey)` - die Titel der

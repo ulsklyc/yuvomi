@@ -482,7 +482,8 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
           database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
           invalidateUserSessions(userId, req.sessionID, database, true);
           if (hadPasskeys) recordSignInChange(database, userId, 'passkeys_removed', userAgent, actor);
-          const kind = passwordChanged ? 'password_changed' : 'password_removed';
+          // Ein Passwort fuer ein Konto, das keins hatte, ist ein neuer Anmeldeweg.
+          const kind = !passwordChanged ? 'password_removed' : alreadySsoOnly ? 'password_set' : 'password_changed';
           recordSignInChange(database, userId, kind, userAgent, actor);
           notices.push(kind);
         }

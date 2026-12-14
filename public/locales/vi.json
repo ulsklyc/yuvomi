@@ -7147,6 +7147,7 @@
         "passkey_removed": "Đã xóa khóa truy cập.",
         "password_changed": "Đã thay đổi mật khẩu.",
         "passkeys_removed": "Đã xóa tất cả khóa truy cập.",
+        "password_set": "Đã thêm mật khẩu.",
         "password_removed": "Đã xóa mật khẩu - chỉ đăng nhập bằng SSO.",
         "recovery_codes_regenerated": "Đã tạo mã khôi phục mới.",
         "oidc_linked": "Đã liên kết đăng nhập SSO.",

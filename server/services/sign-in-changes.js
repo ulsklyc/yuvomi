@@ -21,14 +21,17 @@ const platforms = [
  * Every way a sign-in method of an account changes (#3002 takeover: complete,
  * a notice with gaps gives false comfort). `passkeys_removed` is all passkeys
  * at once (admin emergency sign-out, a new password, SSO-only);
- * `password_removed` is the switch to SSO-only.
- * @typedef {'passkey_added'|'passkey_removed'|'passkeys_removed'|'password_changed'|'password_removed'
+ * `password_set` is a first password for an SSO-only account (an admin sets
+ * it: a new way in, not a changed one), `password_removed` is the switch to
+ * SSO-only.
+ * @typedef {'passkey_added'|'passkey_removed'|'passkeys_removed'|'password_changed'|'password_set'|'password_removed'
  *   |'two_factor_enabled'|'two_factor_disabled'|'recovery_codes_regenerated'|'oidc_linked'|'oidc_unlinked'} ChangeKind
  */
 /**
  * Who made the change: the account holder or an administrator. An admin's
- * change carries the admin's device and shows as "by an administrator", never
- * as one of the member's own devices.
+ * change shows as "by an administrator" and stores no device: in a household
+ * with several admins, "iPhone" could tell the member which admin it was, and
+ * the API sends nothing the page would have to hide.
  * @typedef {'self'|'admin'} ChangeActor
  */
 /** @typedef {{kind: ChangeKind, actor: ChangeActor, device: string|null, changed_at: string}} SignInChange */
@@ -53,7 +56,7 @@ export function actorFor(userId, authUserId) {
  * @param {ChangeActor} [actor]
  */
 export function recordSignInChange(database, userId, kind, userAgent, actor = 'self') {
-  const device = platforms.find(([pattern]) => pattern.test(userAgent ?? ''))?.[1] ?? null;
+  const device = actor === 'self' ? platforms.find(([pattern]) => pattern.test(userAgent ?? ''))?.[1] ?? null : null;
   database.prepare('INSERT INTO sign_in_changes (user_id, kind, actor, device) VALUES (?, ?, ?, ?)').run(userId, kind, actor, device);
   database.prepare(`
     DELETE FROM sign_in_changes WHERE user_id = ? AND id IN (

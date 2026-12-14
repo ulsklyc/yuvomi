@@ -7147,6 +7147,7 @@
         "passkey_removed": "Passkey entfernt.",
         "password_changed": "Passwort geändert.",
         "passkeys_removed": "Alle Passkeys entfernt.",
+        "password_set": "Passwort hinzugefügt.",
         "password_removed": "Passwort entfernt - Anmeldung nur noch per SSO.",
         "recovery_codes_regenerated": "Neue Wiederherstellungscodes erzeugt.",
         "oidc_linked": "SSO-Anmeldung verknüpft.",

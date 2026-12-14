@@ -41,13 +41,13 @@ export const authSchemas = {
             kind: {
               type: 'string',
               enum: [
-                'passkey_added', 'passkey_removed', 'passkeys_removed', 'password_changed', 'password_removed',
+                'passkey_added', 'passkey_removed', 'passkeys_removed', 'password_changed', 'password_set', 'password_removed',
                 'two_factor_enabled', 'two_factor_disabled', 'recovery_codes_regenerated', 'oidc_linked', 'oidc_unlinked',
               ],
-              description: '`passkeys_removed`: every passkey at once (admin emergency sign-out, a new password, SSO-only). `password_removed`: the account was switched to SSO-only.',
+              description: '`passkeys_removed`: every passkey at once (admin emergency sign-out, a new password, SSO-only). `password_set`: an administrator gave an SSO-only account a password. `password_removed`: the account was switched to SSO-only.',
             },
-            actor: { type: 'string', enum: ['self', 'admin'], description: '`admin` when an administrator made the change for this account; `device` is then the administrator\'s.' },
-            device: { type: ['string', 'null'], description: 'Broad platform inferred from the request of whoever made the change' },
+            actor: { type: 'string', enum: ['self', 'admin'], description: '`admin` when an administrator made the change for this account; `device` is then null.' },
+            device: { type: ['string', 'null'], description: 'Broad platform inferred from the request of the account holder; null for a change made by an administrator, so the history never tells which administrator it was' },
             changed_at: { type: 'string', format: 'date-time' },
           },
         },

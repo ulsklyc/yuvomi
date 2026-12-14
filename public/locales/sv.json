@@ -7147,6 +7147,7 @@
         "passkey_removed": "Passkey borttagen.",
         "password_changed": "Lösenordet har ändrats.",
         "passkeys_removed": "Alla passkeys borttagna.",
+        "password_set": "Lösenordet har lagts till.",
         "password_removed": "Lösenord borttaget - inloggning endast via SSO.",
         "recovery_codes_regenerated": "Nya återställningskoder skapade.",
         "oidc_linked": "SSO-inloggning kopplad.",

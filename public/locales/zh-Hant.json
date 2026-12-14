@@ -7147,6 +7147,7 @@
         "passkey_removed": "通行金鑰已移除。",
         "password_changed": "密碼已修改。",
         "passkeys_removed": "已移除所有通行金鑰。",
+        "password_set": "已新增密碼。",
         "password_removed": "已移除密碼 - 僅能透過 SSO 登入。",
         "recovery_codes_regenerated": "已生成新的恢復碼。",
         "oidc_linked": "已關聯 SSO 登入。",

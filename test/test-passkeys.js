@@ -528,7 +528,7 @@ test('the four credential-recovery paths revoke planted passkeys and pending enr
         response = await route('/reset-password', 'POST', {token, password:'Replacement-password-123!'});
       }
       if (action === 'admin-password') response = await route(`/users/${person.id}`, 'PATCH', {password:'Replacement-password-123!'});
-      if (action === 'admin-emergency') response = await route(`/users/${person.id}/devices/sign-out`, 'POST', {});
+      if (action === 'admin-emergency') response = await route(`/users/${person.id}/devices/sign-out`, 'POST', {}, {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0)'});
       assert.ok(response);
       assert.equal(response.status, 200, `${action}: ${JSON.stringify(response.data)}`);
       assert.equal(passkeys.list(database, person.id).length, 0, action);
@@ -538,6 +538,10 @@ test('the four credential-recovery paths revoke planted passkeys and pending enr
       // eigens im Verlauf; was ein Admin ausloest, traegt den Akteur "admin".
       const byActor = action.startsWith('admin') ? 'admin' : 'self';
       const changes = database.prepare('SELECT kind, actor FROM sign_in_changes WHERE user_id = ? ORDER BY id');
+      if (action.startsWith('admin')) {
+        const devices = database.prepare('SELECT device FROM sign_in_changes WHERE user_id = ?').all(person.id).map((/** @type {any} */ row) => row.device);
+        assert.deepEqual([...new Set(devices)], [null], `${action}: kein Geraet des Admins im Verlauf des Mitglieds`);
+      }
       assert.deepEqual(changes.all(person.id).map((/** @type {any} */ row) => ({ ...row })), action === 'admin-emergency'
         ? [{ kind: 'passkeys_removed', actor: 'admin' }]
         : [{ kind: 'passkeys_removed', actor: byActor }, { kind: 'password_changed', actor: byActor }], action);
@@ -568,12 +572,16 @@ test('#3002: switching a member to SSO-only records the removed password and pas
   for (const [key, value] of Object.entries(oidcEnv)) { savedEnv[key] = process.env[key]; process.env[key] = value; }
   try {
     assert.equal((await route('/login', 'POST', {username:admin.username, password})).status, 200);
-    const response = await route(`/users/${person.id}`, 'PATCH', {sso_only:true, email:`sso-${person.id}@example.test`});
+    const response = await route(`/users/${person.id}`, 'PATCH', {sso_only:true, email:`sso-${person.id}@example.test`},
+      {'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
     assert.equal(response.status, 200, JSON.stringify(response.data));
-    const rows = database.prepare('SELECT kind, actor FROM sign_in_changes WHERE user_id = ? ORDER BY id').all(person.id);
+    // Das Geraet des Admins bleibt aus dem Verlauf des Mitglieds: in einem
+    // Haushalt mit mehreren Admins verriete "iPhone", wer es war. Die API
+    // liefert nichts, was die Oberflaeche verbergen muesste.
+    const rows = database.prepare('SELECT kind, actor, device FROM sign_in_changes WHERE user_id = ? ORDER BY id').all(person.id);
     assert.deepEqual(rows.map((/** @type {any} */ row) => ({ ...row })), [
-      { kind: 'passkeys_removed', actor: 'admin' },
-      { kind: 'password_removed', actor: 'admin' },
+      { kind: 'passkeys_removed', actor: 'admin', device: null },
+      { kind: 'password_removed', actor: 'admin', device: null },
     ]);
   } finally {
     for (const [key, value] of Object.entries(savedEnv)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }

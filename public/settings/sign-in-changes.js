@@ -22,7 +22,7 @@ export async function renderSignInChanges(container) {
       ? `<div class="row-carrier settings-group">${data.map(change => settingRowHtml({
         label: t(`signInChanges.${change.kind}`),
         // Was ein Admin fuer dieses Konto getan hat, steht nicht unter einem der
-        // eigenen Geraete (#3002, Uebernahme): das Geraet war das des Admins.
+        // eigenen Geraete (#3002, Uebernahme); der Server speichert dafuer keins.
         description: `${dateTimeText(new Date(change.changed_at))} · ${change.actor === 'admin'
           ? t('signInChanges.byAdmin')
           : (change.device || t('signInChanges.unknownDevice'))}`,

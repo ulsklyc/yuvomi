@@ -7147,6 +7147,7 @@
         "passkey_removed": "Hozzáférési kulcs eltávolítva.",
         "password_changed": "Jelszó megváltoztatva.",
         "passkeys_removed": "Minden hozzáférési kulcs eltávolítva.",
+        "password_set": "Jelszó hozzáadva.",
         "password_removed": "Jelszó eltávolítva - bejelentkezés csak SSO-val.",
         "recovery_codes_regenerated": "Új helyreállítási kódok létrehozva.",
         "oidc_linked": "SSO-bejelentkezés összekötve.",

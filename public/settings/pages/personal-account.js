@@ -551,7 +551,14 @@ function twoFactorErrorText(err) {
  * @param {HTMLElement} container
  * @param {() => Promise<void>} reload
  */
-function bindTwoFactorEvents(container, reload) {
+/**
+ * @param {HTMLElement} container
+ * @param {() => Promise<void>} reload  zeichnet die Seite neu
+ * @param {() => void} [onChanged]  zeichnet den Verlauf der Anmeldewege neu,
+ *   sobald der Server eine Aenderung gebucht hat (#3002) - nicht erst, wenn die
+ *   Wiederherstellungscodes geschlossen sind
+ */
+function bindTwoFactorEvents(container, reload, onChanged = () => {}) {
   const card = container.querySelector('#two-factor-card');
   if (!card) return;
   const error = card.querySelector('#two-factor-error');
@@ -563,7 +570,7 @@ function bindTwoFactorEvents(container, reload) {
     try {
       const { data } = await auth.setupTwoFactor();
       renderTwoFactorSetup(card, data);
-      bindSetupForm(card, reload);
+      bindSetupForm(card, reload, onChanged);
     } catch (err) {
       button.disabled = false;
       showError(error, twoFactorErrorText(err));
@@ -589,6 +596,7 @@ function bindTwoFactorEvents(container, reload) {
       confirm: t('settings.twoFactorNewCodes'),
     }, async (code) => {
       const { data } = await auth.regenerateRecoveryCodes(code);
+      onChanged();
       renderRecoveryCodes(card, data.recovery_codes, () => { reload(); });
     }, () => { reload(); });
   });
@@ -598,8 +606,9 @@ function bindTwoFactorEvents(container, reload) {
  * Das Formular des Einrichtungsschritts.
  * @param {HTMLElement} card
  * @param {() => Promise<void>} reload
+ * @param {() => void} [onChanged]  wie bei bindTwoFactorEvents
  */
-function bindSetupForm(card, reload) {
+function bindSetupForm(card, reload, onChanged = () => {}) {
   const form  = card.querySelector('#two-factor-enable-form');
   const input = card.querySelector('#two-factor-code');
   const error = card.querySelector('#two-factor-error');
@@ -621,6 +630,7 @@ function bindSetupForm(card, reload) {
       // Neu gezeichnet wird erst, wenn die Wiederherstellungscodes zu sind; die
       // Geraete hat der Server schon jetzt abgemeldet.
       form.dispatchEvent(new CustomEvent('other-sessions-ended', { bubbles: true }));
+      onChanged();
       renderRecoveryCodes(card, data.recovery_codes, () => { reload(); });
     } catch (err) {
       button.disabled = false;
@@ -1137,7 +1147,7 @@ export async function render(container, { user }) {
     bindEvents(container, currentUser, {
       avatarData: currentUser?.avatar_data ?? null,
     }, { gravatarHost });
-    bindTwoFactorEvents(container, () => render(container, { user: currentUser }));
+    bindTwoFactorEvents(container, () => render(container, { user: currentUser }), () => renderSignInChanges(container.querySelector('#sign-in-changes')));
     bindSignedInDevices(container);
     container.querySelector('#account-retry')?.addEventListener('click', () => {
       render(container, { user: currentUser });
@@ -1156,4 +1166,4 @@ export async function render(container, { user }) {
 
 // Der Avatar als Programm (test:initials): welche Zeichen ohne Bild auf der
 // Scheibe stehen.
-export const __test = { avatarHtml, passwordCardHtml, bindEvents, avatarEditorHtml, gravatarHintText, gravatarHintHtml, fillGravatarHint, passwordProblems, passwordRefusalKey, isEmailAddress };
+export const __test = { avatarHtml, passwordCardHtml, bindEvents, bindTwoFactorEvents, bindSetupForm, avatarEditorHtml, gravatarHintText, gravatarHintHtml, fillGravatarHint, passwordProblems, passwordRefusalKey, isEmailAddress };

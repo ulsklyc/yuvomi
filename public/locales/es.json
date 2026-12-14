@@ -7147,6 +7147,7 @@
         "passkey_removed": "Clave de acceso eliminada.",
         "password_changed": "Contraseña cambiada.",
         "passkeys_removed": "Todas las claves de acceso eliminadas.",
+        "password_set": "Contraseña añadida.",
         "password_removed": "Contraseña eliminada - inicio de sesión solo con SSO.",
         "recovery_codes_regenerated": "Nuevos códigos de recuperación generados.",
         "oidc_linked": "Inicio de sesión con SSO vinculado.",

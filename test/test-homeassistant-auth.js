@@ -474,6 +474,11 @@ test('Admin-Bindung: ungueltige ID 400, vergebene ID 409, ohne Passwort nicht lo
   assert.equal(withPassword.status, 200);
   assert.equal((await withPassword.json()).user.homeassistant_user_id, null);
   assert.equal(database.prepare('SELECT oidc_sub FROM users WHERE id = ?').get(mia).oidc_sub, null);
+  // #3002 (Uebernahme): Mia hatte kein Passwort. Eines zu setzen ist ein neuer
+  // Anmeldeweg, kein geaendertes Passwort - so steht es auch im Verlauf.
+  const history = database.prepare('SELECT kind, actor FROM sign_in_changes WHERE user_id = ? ORDER BY id').all(mia)
+    .map((/** @type {any} */ row) => ({ ...row }));
+  assert.deepEqual(history, [{ kind: 'password_set', actor: 'admin' }, { kind: 'oidc_unlinked', actor: 'admin' }]);
 });
 
 /** Meldet einen HA-Benutzer ueber den kompletten Rueckweg an; liefert das Cookie. */

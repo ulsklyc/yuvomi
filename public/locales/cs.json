@@ -7338,6 +7338,7 @@
         "passkey_removed": "Přístupový klíč odstraněn.",
         "password_changed": "Heslo změněno.",
         "passkeys_removed": "Všechny přístupové klíče odstraněny.",
+        "password_set": "Heslo přidáno.",
         "password_removed": "Heslo odstraněno - přihlášení pouze přes SSO.",
         "recovery_codes_regenerated": "Vygenerovány nové záložní kódy.",
         "oidc_linked": "Přihlášení přes SSO propojeno.",

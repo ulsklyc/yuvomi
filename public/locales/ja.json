@@ -7147,6 +7147,7 @@
         "passkey_removed": "パスキーを削除しました。",
         "password_changed": "パスワードを変更しました。",
         "passkeys_removed": "すべてのパスキーを削除しました。",
+        "password_set": "パスワードを追加しました。",
         "password_removed": "パスワードを削除しました - SSO のみでサインインできます。",
         "recovery_codes_regenerated": "新しいリカバリーコードを生成しました。",
         "oidc_linked": "SSO サインインを連携しました。",

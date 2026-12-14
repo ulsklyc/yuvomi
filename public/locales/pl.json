@@ -7499,6 +7499,7 @@
         "passkey_removed": "Klucz dostępu usunięty.",
         "password_changed": "Hasło zostało zmienione.",
         "passkeys_removed": "Usunięto wszystkie klucze dostępu.",
+        "password_set": "Hasło zostało dodane.",
         "password_removed": "Hasło usunięte - logowanie tylko przez SSO.",
         "recovery_codes_regenerated": "Wygenerowano nowe kody odzyskiwania.",
         "oidc_linked": "Powiązano logowanie przez SSO.",

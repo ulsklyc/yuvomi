@@ -7147,6 +7147,7 @@
         "passkey_removed": "Clé d’accès supprimée.",
         "password_changed": "Mot de passe modifié.",
         "passkeys_removed": "Toutes les clés d'accès supprimées.",
+        "password_set": "Mot de passe ajouté.",
         "password_removed": "Mot de passe supprimé - connexion uniquement par SSO.",
         "recovery_codes_regenerated": "Nouveaux codes de récupération générés.",
         "oidc_linked": "Connexion SSO associée.",

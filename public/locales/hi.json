@@ -7147,6 +7147,7 @@
         "passkey_removed": "पासकी हटा दी गई।",
         "password_changed": "पासवर्ड बदला गया।",
         "passkeys_removed": "सभी पासकी हटा दी गईं।",
+        "password_set": "पासवर्ड जोड़ा गया।",
         "password_removed": "पासवर्ड हटाया गया - साइन-इन केवल SSO से।",
         "recovery_codes_regenerated": "नए रिकवरी कोड बनाए गए।",
         "oidc_linked": "SSO साइन-इन जोड़ा गया।",
