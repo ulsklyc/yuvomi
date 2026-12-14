@@ -66,6 +66,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
   `pantryProductId` instead.
 
+### Fixed
+- **The documents page's person filter chip shows the chosen member's own colour.** Once that
+  member had no document left in the current view (for example after switching to the archive),
+  the chip's avatar fell back to the neutral placeholder colour instead of the member's own
+  (#3190).
+
 ## [2.100.0] - 2026-12-13
 
 ### Added
@@ -85,10 +91,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Removing a birthday photo no longer loses keyboard focus.** In the birthday editor,
   "Remove photo" disappears once the photo is gone; focus now moves to the photo picker next to
   it instead of falling back to the start of the page.
-- **The documents page's person filter chip shows the chosen member's own colour.** Once that
-  member had no document left in the current view (for example after switching to the archive),
-  the chip's avatar fell back to the neutral placeholder colour instead of the member's own
-  (#3190).
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
   you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
   an answer that the document or folder no longer exists left the dialog open after Cancel, still
