@@ -1203,11 +1203,7 @@ async function measureRowRules() {
 // Measure everything once
 // --------------------------------------------------------------------------
 
-// performance.now(), not Date.now(): mock.timers froze Date above (#3205),
-// so Date.now() here would always read the same fixed instant and measureMs
-// below would always come out 0, silently disabling the perf-regression
-// assertion (Codex review).
-const started = performance.now();
+const started = performance.now(); // not Date.now(): mock.timers froze Date above (#3205)
 /** @type {Record<string, Record<string, Record<string, any>>>} */
 const measured = {};
 for (const role of ROLES) {
