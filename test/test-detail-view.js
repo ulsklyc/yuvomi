@@ -44,7 +44,7 @@ const calendarJs = async () => pageSource('calendar');
 const tasksJs    = () => pageSource('tasks');
 const taskDetailJs = () => read('public/components/task-detail.js');
 const dashboardJs  = () => overviewBuildSource();
-const contactsJs = () => read('public/pages/contacts.js');
+const contactsJs = () => pageSource('contacts');
 const rruleJs    = () => read('public/rrule-ui.js');
 
 // Die neuen Keys, gruppiert nach ihrem Namensraum in den Locale-Dateien.
@@ -141,7 +141,7 @@ test('die Module mit Leseansicht nutzen genau diese Abbrechen-API (#738)', async
   for (const [name, src] of [
     ['tasks.js', await tasksJs()],
     ['recipes.js', await read('public/pages/recipes.js')],
-    ['shopping.js', await read('public/pages/shopping.js')],
+    ['shopping.js', await pageSource('shopping')],
   ]) {
     assert.match(src, /data-action="close-modal"/, `${name} baut sein Abbrechen über die geteilte API`);
   }
@@ -827,7 +827,7 @@ test('Fußzeilen-Aktionen schließen die Detailansicht mit force', async () => {
   const pages = [
     ['calendar.js', await calendarJs()],
     ['tasks.js',    await tasksJs()],
-    ['contacts.js', await contactsJs()],
+    ['contacts', await contactsJs()],
   ];
   for (const [name, src] of pages) {
     const lines = src.split('\n');
@@ -884,7 +884,7 @@ test('der Wechsel ins Formular wartet auf die nachgeladenen Mehrfachwerte', asyn
   const body = fn.slice(0, fn.indexOf('\n}\n'));
   assert.match(body, /const ready = fetchFullContact\(/, 'Einzelabruf als ready-Promise');
   assert.match(body, /\bready,/, 'ready wird an edit übergeben');
-  assert.match(body, /mount: \(panel, pane\)/, 'Formular entsteht erst beim Wechsel');
+  assert.match(body, /mount: \(panel(?:: HTMLElement)?, pane(?:: HTMLElement)?\)/, 'Formular entsteht erst beim Wechsel');
   assert.match(body, /buildContactForm\(\{ mode: 'edit', contact: full \}\)/,
     'das Formular bekommt den nachgeladenen Kontakt, nicht den Listeneintrag');
 });
@@ -1278,7 +1278,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   assert.match(src, /if \(action\.dock\) dockNextModal\(btn\.closest\('\.split-view__detail'\)\)/, 'das Formular legt sich weiter in die Spalte');
   assert.doesNotMatch(src, /opts\.edit\??\.primary/, 'keine Option mehr, die Bearbeiten zuruecknimmt');
   for (const page of ['inventory', 'contacts', 'calendar']) {
-    const js = page === 'calendar' || page === 'inventory' ? pageSource(page) : readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
+    const js = pageSource(page);
     assert.doesNotMatch(js, /^\s*primary: true,$/m, `${page}: tote Option edit.primary`);
   }
   // Die Aufgabe auf dem Telefon: mit Bearbeiten am Ende bleibt der Fuss EINE
@@ -1333,7 +1333,7 @@ test('externalHref laesst nur http(s) als Linkziel durch', async () => {
 });
 
 test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
-  const contacts = await read('public/pages/contacts.js');
+  const contacts = await pageSource('contacts');
   assert.match(contacts, /externalHref\(contact\.website\)/, 'contacts.js: Website');
   assert.doesNotMatch(contacts, /href: contact\.website\b/, 'contacts.js: roher Wert als href');
   const recipes = await read('public/pages/recipes.js');

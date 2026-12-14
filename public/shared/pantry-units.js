@@ -12,6 +12,9 @@
 
 export const PANTRY_UNITS = Object.freeze([
   'pcs', 'g', 'kg', 'ml', 'l', 'pkg', 'can', 'bottle', 'jar', 'bag',
+  // Zaehleinheiten aus #2607 (Tube, Rolle, Karton, Portion); hinten angehaengt,
+  // damit die Reihenfolge der bestehenden Auswahl und der Woerter bleibt.
+  'tube', 'roll', 'box', 'portion',
 ]);
 
 export const DEFAULT_PANTRY_UNIT = 'pcs';
@@ -24,6 +27,7 @@ export const DEFAULT_PANTRY_UNIT = 'pcs';
 export const PANTRY_UNIT_STEP = Object.freeze({
   pcs: 1, g: 100, kg: 0.5, ml: 100, l: 0.5,
   pkg: 1, can: 1, bottle: 1, jar: 1, bag: 1,
+  tube: 1, roll: 1, box: 1, portion: 1,
 });
 
 /** Schrittweite einer Einheit; unbekannte Einheiten schreiten um 1. */

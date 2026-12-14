@@ -1,0 +1,500 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/kitchen/summary?today=2026-03-11 200
+# GET /api/v1/preferences 200
+# GET /api/v1/shopping 200
+# GET /api/v1/shopping/1/items 200
+# GET /api/v1/shopping/categories 200
+# GET /api/v1/shopping/price-history?name=golden.item.coffee&exclude_item_id=904&limit=1 200
+# GET /api/v1/shopping/stores 200
+# GET /api/v1/shopping/versions 200
+<main class="has-kitchen-tabs" id="component-root">
+  <nav aria-label="Küche" class="has-seg-indicator kitchen-tabs-bar sub-tabs-bar u-scroll-fade">
+    <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+    </span>
+    <span aria-hidden="true" class="module-seal module-seal--head">
+      <svg aria-hidden="true" class="module-glyph" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24" width="24">
+        <path d="M7.5 3.5v8a2 2 0 0 1-2 2h-.5v7">
+        </path>
+        <path d="M5.5 3.5v6M7.5 3.5v6M9.5 3.5v6">
+        </path>
+        <path d="M17 3.5c-1.8 0-3 1.5-3 3.5v5h2.2v8.5h1.6V3.5z">
+        </path>
+      </svg>
+    </span>
+    <span aria-hidden="true" class="sub-tabs-bar__title">
+      Küche
+    </span>
+    <a class="sub-tab" data-tab-id="/meals" href="/meals" id="sub-tabs-1-tab-meals">
+      <span class="sub-tab__label">
+        Mahlzeiten
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/recipes" href="/recipes" id="sub-tabs-1-tab-recipes">
+      <span class="sub-tab__label">
+        Rezepte
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a aria-current="page" class="sub-tab sub-tab--active" data-seg-active data-tab-id="/shopping" href="/shopping" id="sub-tabs-1-tab-shopping">
+      <span class="sub-tab__label">
+        Einkauf
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <a class="sub-tab" data-tab-id="/pantry" href="/pantry" id="sub-tabs-1-tab-pantry">
+      <span class="sub-tab__label">
+        Vorrat
+      </span>
+      <span class="sub-tab__badge" hidden>
+      </span>
+    </a>
+    <div class="kitchen-tabs-bar__trailing">
+    </div>
+  </nav>
+  <div class="page-measure--narrow shopping-page" data-events-wired="true" data-popover-menus="true">
+    <h1 class="sr-only">
+      Einkauf
+    </h1>
+    <div class="page-toolbar page-toolbar--in-group shopping-toolbar">
+      <div class="page-toolbar__center">
+        <div aria-label="Einkaufslisten" class="list-tabs-bar u-scroll-fade" data-active-list="1" data-fade-wired="1" id="list-tabs-bar" role="group">
+          <button aria-current="true" aria-label="golden.list.01, 5 offene Artikel" class="list-tab list-tab--active" data-action="switch-list" data-id="1" type="button">
+            golden.list.01
+            <span aria-hidden="true" class="list-tab__count">
+              5
+            </span>
+          </button>
+          <button aria-label="golden.list.02, 1 offener Artikel" class="list-tab" data-action="switch-list" data-id="2" type="button">
+            golden.list.02
+            <span aria-hidden="true" class="list-tab__count">
+              1
+            </span>
+          </button>
+          <button class="list-tab" data-action="switch-list" data-id="900" type="button">
+            golden.list.mirror
+          </button>
+        </div>
+      </div>
+      <div class="page-toolbar__actions">
+        <div class="shopping-tools" id="shopping-tools">
+        </div>
+      </div>
+    </div>
+    <div id="list-content" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;">
+      <div class="items-list list-scroller page-scrollport" data-scroll-port="shopping" id="items-list">
+        <div class="is-frozen is-sized items-lanes">
+          <div class="item-category list-group" data-category="Obst &amp; Gemüse">
+            <h2 class="list-group__title">
+              <button aria-controls="shopping-category-rows-0" aria-expanded="true" class="list-group__toggle" data-category-toggle="id:1" type="button">
+                <i aria-hidden="true" class="list-group__chevron" data-lucide="chevron-down">
+                </i>
+                <span>
+                  Obst &amp; Gemüse
+                </span>
+              </button>
+              <span class="list-group__count">
+                2
+              </span>
+            </h2>
+            <div class="row-carrier" id="shopping-category-rows-0">
+              <div class="swipe-row swipe-row--static" data-swipe-checked="0" data-swipe-id="901">
+                <div class="list-row shopping-item shopping-item--static" data-item-id="901">
+                  <span aria-label="golden.item.apples: offen" class="item-check item-check--static" role="img">
+                    <i aria-hidden="true" class="item-check__icon" data-lucide="check">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <div class="list-row__name">
+                      golden.item.apples
+                    </div>
+                    <div class="list-row__meta">
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          1 kg
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="list-row__actions">
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row swipe-row--static" data-swipe-checked="0" data-swipe-id="902">
+                <div class="list-row shopping-item shopping-item--static" data-item-id="902">
+                  <span aria-label="golden.item.bananas: offen" class="item-check item-check--static" role="img">
+                    <i aria-hidden="true" class="item-check__icon" data-lucide="check">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <div class="list-row__name">
+                      golden.item.bananas
+                      <span class="item-meta">
+                        <i aria-hidden="true" class="item-meta__icon" data-lucide="sticky-note">
+                        </i>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="list-row__actions">
+                    <button aria-label="Details anzeigen: golden.item.bananas" class="row-action" data-action="item-details" data-id="902">
+                      <i aria-hidden="true" class="icon-md" data-lucide="info">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="item-category list-group" data-category="Milchprodukte">
+            <h2 class="list-group__title">
+              <button aria-controls="shopping-category-rows-1" aria-expanded="true" class="list-group__toggle" data-category-toggle="id:3" type="button">
+                <i aria-hidden="true" class="list-group__chevron" data-lucide="chevron-down">
+                </i>
+                <span>
+                  Milchprodukte
+                </span>
+              </button>
+              <span class="list-group__count">
+                1
+              </span>
+            </h2>
+            <div class="row-carrier" id="shopping-category-rows-1">
+              <div class="swipe-row swipe-row--static" data-swipe-checked="0" data-swipe-id="903">
+                <div class="list-row shopping-item shopping-item--static" data-item-id="903">
+                  <span aria-label="golden.item.milk: offen" class="item-check item-check--static" role="img">
+                    <i aria-hidden="true" class="item-check__icon" data-lucide="check">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <div class="list-row__name">
+                      golden.item.milk
+                    </div>
+                    <div class="list-row__meta">
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          2 l
+                        </span>
+                        <span aria-hidden="true" class="shopping-item__dot">
+                          ·
+                        </span>
+                        <span class="shopping-item__price">
+                          1,29 €
+                        </span>
+                      </span>
+                      <span class="list-row__tag tag">
+                        golden.tag.a
+                      </span>
+                      <span class="list-row__tag list-row__tag--more tag" title="golden.tag.b">
+                        +1
+                      </span>
+                    </div>
+                  </div>
+                  <div class="list-row__actions">
+                    <button aria-label="Details anzeigen: golden.item.milk" class="row-action" data-action="item-details" data-id="903">
+                      <i aria-hidden="true" class="icon-md" data-lucide="info">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="item-category list-group" data-category="Getränke" data-lane-break>
+            <h2 class="list-group__title">
+              <button aria-controls="shopping-category-rows-2" aria-expanded="true" class="list-group__toggle" data-category-toggle="id:6" type="button">
+                <i aria-hidden="true" class="list-group__chevron" data-lucide="chevron-down">
+                </i>
+                <span>
+                  Getränke
+                </span>
+              </button>
+              <span class="list-group__count">
+                1
+              </span>
+            </h2>
+            <div class="row-carrier" id="shopping-category-rows-2">
+              <div class="swipe-row swipe-row--static" data-swipe-checked="0" data-swipe-id="904">
+                <div class="list-row shopping-item shopping-item--static" data-item-id="904">
+                  <span aria-label="golden.item.coffee: offen" class="item-check item-check--static" role="img">
+                    <i aria-hidden="true" class="item-check__icon" data-lucide="check">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <div class="list-row__name">
+                      golden.item.coffee
+                      <span class="item-meta">
+                        <i aria-hidden="true" class="item-meta__icon" data-lucide="link">
+                        </i>
+                      </span>
+                    </div>
+                    <div class="list-row__meta">
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__price">
+                          8,99 €
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="list-row__actions">
+                    <button aria-label="Details anzeigen: golden.item.coffee" class="row-action" data-action="item-details" data-id="904">
+                      <i aria-hidden="true" class="icon-md" data-lucide="info">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="item-category list-group" data-category="Sonstiges">
+            <h2 class="list-group__title">
+              <button aria-controls="shopping-category-rows-3" aria-expanded="true" class="list-group__toggle" data-category-toggle="id:9" type="button">
+                <i aria-hidden="true" class="list-group__chevron" data-lucide="chevron-down">
+                </i>
+                <span>
+                  Sonstiges
+                </span>
+              </button>
+              <span class="list-group__count">
+                1
+              </span>
+            </h2>
+            <div class="row-carrier" id="shopping-category-rows-3">
+              <div class="swipe-row swipe-row--static" data-swipe-checked="0" data-swipe-id="905">
+                <div class="list-row shopping-item shopping-item--static" data-item-id="905">
+                  <span aria-label="golden.item.batteries: offen" class="item-check item-check--static" role="img">
+                    <i aria-hidden="true" class="item-check__icon" data-lucide="check">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <div class="list-row__name">
+                      golden.item.batteries
+                    </div>
+                    <div class="list-row__meta">
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          4
+                        </span>
+                      </span>
+                      <span class="list-row__tag tag">
+                        golden.tag.a
+                      </span>
+                    </div>
+                  </div>
+                  <div class="list-row__actions">
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="item-ticked list-group">
+            <h2 class="list-group__title">
+              <button aria-controls="shopping-ticked-rows" aria-expanded="false" aria-labelledby="shopping-ticked-label shopping-ticked-count" class="list-group__toggle" data-ticked-toggle type="button">
+                <i aria-hidden="true" class="list-group__chevron list-group__chevron--collapsed" data-lucide="chevron-down">
+                </i>
+                <span id="shopping-ticked-label">
+                  Abgehakt
+                </span>
+              </button>
+              <span class="list-group__count" id="shopping-ticked-count">
+                2
+              </span>
+            </h2>
+            <div class="row-carrier" hidden id="shopping-ticked-rows">
+              <div class="swipe-row swipe-row--static" data-swipe-checked="1" data-swipe-id="906">
+                <div class="list-row shopping-item shopping-item--checked shopping-item--static" data-item-id="906">
+                  <span aria-label="golden.item.butter: abgehakt" class="item-check item-check--checked item-check--static" role="img">
+                    <i aria-hidden="true" class="item-check__icon" data-lucide="check">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <div class="list-row__name">
+                      golden.item.butter
+                    </div>
+                    <div class="list-row__meta">
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          250 g
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="list-row__actions">
+                  </div>
+                </div>
+              </div>
+              <div class="swipe-row swipe-row--static" data-swipe-checked="1" data-swipe-id="907">
+                <div class="list-row shopping-item shopping-item--checked shopping-item--static" data-item-id="907">
+                  <span aria-label="golden.item.water: abgehakt" class="item-check item-check--checked item-check--static" role="img">
+                    <i aria-hidden="true" class="item-check__icon" data-lucide="check">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <div class="list-row__name">
+                      golden.item.water
+                    </div>
+                    <div class="list-row__meta">
+                      <span class="shopping-item__subtotal-group">
+                        <span class="shopping-item__quantity">
+                          6
+                        </span>
+                        <span aria-hidden="true" class="shopping-item__dot">
+                          ·
+                        </span>
+                        <span class="shopping-item__price">
+                          2,99 €
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="list-row__actions">
+                    <button aria-label="Details anzeigen: golden.item.water" class="row-action" data-action="item-details" data-id="907">
+                      <i aria-hidden="true" class="icon-md" data-lucide="info">
+                      </i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="shopping-price-summary" id="shopping-price-summary">
+          <span class="shopping-price-summary__item">
+            <span class="shopping-price-summary__label">
+              Noch zu kaufen
+            </span>
+            <span class="shopping-price-summary__value" data-summary="pending">
+              <span aria-hidden="true" class="shopping-price-summary__shown">
+                10,28 €
+              </span>
+              <span class="sr-only">
+                10,28 €
+              </span>
+            </span>
+          </span>
+          <span aria-hidden="true" class="shopping-price-summary__dot">
+            ·
+          </span>
+          <span class="shopping-price-summary__item">
+            <span class="shopping-price-summary__label">
+              Im Einkaufswagen
+            </span>
+            <span class="shopping-price-summary__value" data-summary="purchased">
+              <span aria-hidden="true" class="shopping-price-summary__shown">
+                2,99 €
+              </span>
+              <span class="sr-only">
+                2,99 €
+              </span>
+            </span>
+          </span>
+          <span aria-hidden="true" class="shopping-price-summary__dot">
+            ·
+          </span>
+          <span class="shopping-price-summary__item">
+            <span class="shopping-price-summary__label">
+              Summe
+            </span>
+            <span class="shopping-price-summary__value" data-summary="total">
+              <span aria-hidden="true" class="shopping-price-summary__shown">
+                13,27 €
+              </span>
+              <span class="sr-only">
+                13,27 €
+              </span>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div aria-live="polite" class="sr-only" id="items-reorder-announce" role="status">
+      </div>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        golden.item.coffee
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="detail-view item-details-read" data-item-id="904" data-view="read">
+        <div class="detail-view__rows">
+          <div class="detail-row">
+            <i aria-hidden="true" class="detail-row__icon" data-lucide="tag">
+            </i>
+            <div class="detail-row__text">
+              <span class="detail-row__label">
+                Kategorie
+              </span>
+              <span class="detail-row__value">
+                Getränke
+              </span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <i aria-hidden="true" class="detail-row__icon" data-lucide="receipt">
+            </i>
+            <div class="detail-row__text">
+              <span class="detail-row__label">
+                Preis
+              </span>
+              <span class="detail-row__value">
+                8,99 €
+              </span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <i aria-hidden="true" class="detail-row__icon" data-lucide="store">
+            </i>
+            <div class="detail-row__text">
+              <span class="detail-row__label">
+                Laden
+              </span>
+              <span class="detail-row__value">
+                golden.store.corner
+              </span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <i aria-hidden="true" class="detail-row__icon" data-lucide="history">
+            </i>
+            <div class="detail-row__text">
+              <span class="detail-row__label">
+                Zuletzt gekauft
+              </span>
+              <span class="detail-row__value">
+                7,99 € · golden.store.corner · 02.03.
+              </span>
+            </div>
+          </div>
+          <div class="detail-row">
+            <i aria-hidden="true" class="detail-row__icon" data-lucide="link">
+            </i>
+            <div class="detail-row__text">
+              <span class="detail-row__label">
+                Link
+              </span>
+              <span class="detail-row__value">
+                <a class="item-details__link" href="https://example.org/coffee" rel="noopener noreferrer" target="_blank">
+                  https://example.org/coffee
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>

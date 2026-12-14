@@ -4494,6 +4494,16 @@ function openEntryReadView(entry, { editable = false } = {}) {
 }
 
 /**
+ * Hinweis unter "Erst nach Bestaetigung buchen" (#2534): an einer Serie wartet
+ * jede erzeugte Buchung, an einer Einzelbuchung (oder einem einzelnen
+ * Vorkommen) nur diese.
+ * @param {boolean} recurring
+ */
+function confirmFirstHint(recurring) {
+  return t(recurring ? 'budget.confirmFirstHint' : 'budget.confirmFirstHintSingle');
+}
+
+/**
  * Vorbelegtes Datum eines neuen Eintrags. `period` ist der Zeitraum, den der
  * Aufrufer gerade ZEIGT (die Statistik: Woche, Monat oder Jahr an
  * `state.reportAnchor`); fehlt er, gilt der Monat der Buchungsliste. Die
@@ -4695,6 +4705,24 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
             * und beendete sie. Der Rhythmus wird an der ersten Buchung geaendert;
             * am Vorkommen bleibt das Feld weg (im DOM, versteckt, weil der
             * Speichern-Pfad es liest). */ ''}
+        ${/* ERST NACH BESTAETIGUNG (#637, #2534) steht hinter "Weitere Angaben",
+            * nicht im Hauptbereich: die meisten Buchungen brauchen ihn nicht, und
+            * im Hauptbereich schob er bei 375x812 den Riegel unter den Fuss
+            * (Impeccable-Entscheidung zu #2986). Eigene Zeile VOR "Wiederkehrend"
+            * und ausserhalb des Serienblocks, weil er auch fuer Einzelbuchungen
+            * gilt; der Hinweis folgt dem Schalter "Wiederkehrend" (Einzelbuchung:
+            * diese Buchung wartet, Serie: jede erzeugte Buchung wartet). */ ''}
+        <div class="form-group"${isLoanPayment ? ' hidden' : ''}>
+          ${formSwitchRowHtml({
+            label: t('budget.confirmFirstLabel'),
+            checked: Boolean(isEdit && (/** @type {any} */ (entry).is_recurring ? /** @type {any} */ (entry).recurrence_confirm : /** @type {any} */ (entry)?.is_pending)),
+            disabled: isLoanPayment,
+            hint: confirmFirstHint(Boolean(isEdit && /** @type {any} */ (entry)?.is_recurring)),
+            hintId: 'bm-confirm-first-hint',
+            attrs: { id: 'bm-confirm-first' },
+          })}
+        </div>
+
         <div class="form-group" ${isEdit && entry.recurrence_parent_id ? 'hidden' : ''}>
           ${budgetToggleHtml('bm-recurring', 'budget.recurringLabel', { checked: Boolean(isEdit && entry.is_recurring) })}
         </div>
@@ -4704,10 +4732,6 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
           ${formSwitchRowHtml({
             label: t('budget.virtualBudgetLabel'), checked: Boolean(isEdit && entry.recurrence_virtual),
             hint: t('budget.virtualBudgetHint'), hintId: 'bm-virtual-hint', attrs: { id: 'bm-virtual' },
-          })}
-          ${formSwitchRowHtml({
-            label: t('budget.confirmFirstLabel'), checked: Boolean(isEdit && entry.recurrence_confirm),
-            hint: t('budget.confirmFirstHint'), hintId: 'bm-confirm-first-hint', attrs: { id: 'bm-confirm-first' },
           })}
         </div>
 
@@ -4722,6 +4746,7 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
           // Beim Bearbeiten offen, sobald eine der Angaben gesetzt ist - ein
           // gesetzter Wert hinter einem geschlossenen Riegel waere unsichtbar.
           open: isEdit && (entry.is_recurring
+            || (/** @type {any} */ (entry)?.is_pending && !isLoanPayment)
             || (entry.attachments?.length ?? 0) > 0
             || (entry.responsible_users?.length ?? 0) > 0
             || (state.budgetMode === 'personal' && (entry.visibility ?? 'shared') !== 'shared')),
@@ -4935,6 +4960,17 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
       bindEntryAccountCurrency(panel);
       panel.querySelector('#bm-recurring').addEventListener('change', (e) => {
         panel.querySelector('#bm-recurrence-options').hidden = !e.target.checked;
+        panel.querySelector('#bm-confirm-first-hint').textContent = confirmFirstHint(e.target.checked);
+        // Ein Schalter, zwei Felder: bei einer Serie recurrence_confirm, bei
+        // einer Einzelbuchung is_pending. Beim Bearbeiten zeigt er nach dem
+        // Wechsel den gespeicherten Stand des NEUEN Modus. Sonst schickte das
+        // Ende einer bestaetigungspflichtigen Serie den Haken als is_pending: 1,
+        // und ihre schon gebuchte erste Zahlung fiele aus allen Summen (#2534).
+        if (isEdit) {
+          const stored = /** @type {any} */ (entry);
+          panel.querySelector('#bm-confirm-first').checked = Boolean(
+            e.target.checked ? stored?.is_recurring && stored?.recurrence_confirm : stored?.is_pending);
+        }
       });
 
       /* Der Hilfetext gehoert zur gewaehlten Stufe, nicht zum Feld: die drei
@@ -4986,7 +5022,9 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
         const interval   = panel.querySelector('#bm-interval').value;
         const intervalN  = Math.min(MAX_INTERVAL_COUNT, Math.max(1, parseInt(panel.querySelector('#bm-interval-count').value, 10) || 1));
         const virtual    = recurring && panel.querySelector('#bm-virtual').checked ? 1 : 0;
-        const confirmFirst = recurring && panel.querySelector('#bm-confirm-first').checked ? 1 : 0;
+        const confirmChecked = !isLoanPayment && panel.querySelector('#bm-confirm-first').checked ? 1 : 0;
+        const confirmFirst = recurring ? confirmChecked : 0;
+        const isPending    = !recurring ? confirmChecked : 0;
         const accountSel = panel.querySelector('#bm-account');
         // Konto-Feld erscheint nur, wenn Konten existieren. Fehlt es, bleibt die
         // Zuordnung beim Bearbeiten unverändert (account_id nicht mitsenden).
@@ -5015,6 +5053,7 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
             recurrence_interval_count: intervalN,
             recurrence_virtual: virtual,
             recurrence_confirm: confirmFirst,
+            is_pending: isPending,
           };
           if (accountId !== undefined) body.account_id = accountId;
           // Zustaendige (#1057): nur mitsenden, wenn der Picker ueberhaupt da
@@ -6507,7 +6546,7 @@ function changedSeriesBody(body, entry, { amount, keepRhythm }) {
     : a === b);
   const out = {};
   for (const [key, value] of Object.entries(body)) {
-    if (key === 'date' || key === 'attachment_document_ids') continue;
+    if (key === 'date' || key === 'attachment_document_ids' || key === 'is_pending') continue;
     if (SERIES_RHYTHM_FIELDS.has(key)) {
       if (keepRhythm) out[key] = value;
       continue;

@@ -414,7 +414,7 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
 // Messarbeit (Handoff/Messmatrix), nicht dieser Guard.
 const TITLE_TOOLS = 'page-toolbar--title-tools';
 const TITLE_TOOLS_MODULES = [
-  'pages/birthdays/shell.ts', 'pages/contacts.js', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory/shell.ts', 'pages/notes.js', 'pages/tasks/views/skeleton.ts', 'pages/waste/shell.ts', 'settings/shell.js',
+  'pages/birthdays/shell.ts', 'pages/contacts/shell.ts', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory/shell.ts', 'pages/notes/shell.ts', 'pages/tasks/views/skeleton.ts', 'pages/waste/shell.ts', 'settings/shell.js',
 ];
 
 test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben einer Bar-Zeile', () => {
@@ -571,7 +571,7 @@ test('#2443: unter 390px falten Lupe und Werkzeug ins "...", eine Abfrage an der
   // Die drei Koepfe, die es gemessen brauchen. Nur-lesen hat kein Werkzeug, also
   // nichts zu falten: dort bleibt die Lupe. Die Geburtstage misst die
   // gezeichnete Seite: test-birthdays-page.js ('Seitenwurzel ...', 'Kopf ...').
-  const notes = read('../public/pages/notes.js');
+  const notes = pageSource('notes');
   const documents = pageSource('documents');
   assert.match(notes, /notes-page app-page app-page--full app-page--fold-head/, 'Notizen: Seitenwurzel');
   assert.match(notes, /foldSearch: \{ input: 'notes-search'/, 'Notizen: Eintrag');

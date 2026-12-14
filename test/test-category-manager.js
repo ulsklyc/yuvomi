@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -18,7 +19,8 @@ console.log('\n[Category-Manager-Test]\n');
 const comp = readFileSync(new URL('../public/components/category-manager.js', import.meta.url), 'utf8');
 const compCss = readFileSync(new URL('../public/styles/category-manager.css', import.meta.url), 'utf8');
 const settingsCss = readFileSync(new URL('../public/styles/settings.css', import.meta.url), 'utf8');
-const notesPage = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+// The page as one text: notes.js until phase 4, the folder notes/ since (page-files.js).
+const notesPage = pageSource('notes');
 
 test('Definiert das Custom Element yuvomi-category-manager', () => {
   assert(/customElements\.define\(\s*'yuvomi-category-manager'/.test(comp), 'Tag-Name muss yuvomi-category-manager sein');

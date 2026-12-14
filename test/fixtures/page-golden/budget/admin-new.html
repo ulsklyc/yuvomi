@@ -1,0 +1,1619 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/accounts?include_archived=1 200
+# GET /api/v1/budget/loans 200
+# GET /api/v1/budget/meta 200
+# GET /api/v1/budget/summary?month=2026-02&scope=mine 200
+# GET /api/v1/budget/summary?month=2026-03&scope=mine 200
+# GET /api/v1/budget?month=2026-03&scope=mine 200
+# GET /api/v1/family/members 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--reading budget-page page-measure--narrow" data-composition="reading">
+    <div class="budget-nav page-toolbar page-toolbar--narrow page-toolbar--period page-toolbar--period-inline page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Budget
+      </h1>
+      <div class="budget-nav__month page-toolbar__center" data-period-keys="1">
+        <button aria-keyshortcuts="ArrowLeft" aria-label="Vorheriger Monat" class="btn btn--icon period-stepper__prev" id="budget-prev" type="button">
+          <i aria-hidden="true" data-lucide="chevron-left">
+          </i>
+        </button>
+        <span aria-live="polite" class="budget-nav__label period-stepper__value" data-short="März 2026" id="budget-label">
+          März 2026
+        </span>
+        <button aria-keyshortcuts="ArrowRight" aria-label="Nächster Monat" class="btn btn--icon period-stepper__next" id="budget-next" type="button">
+          <i aria-hidden="true" data-lucide="chevron-right">
+          </i>
+        </button>
+        <button class="btn btn--secondary budget-nav__today is-current period-stepper__reset" id="budget-today" inert type="button">
+          Aktuell
+        </button>
+        <span class="budget-nav__range" hidden id="budget-range-slot">
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Zeitraum: Monat" class="btn btn--secondary btn--sm budget-nav__range-trigger popover-menu__trigger" id="budget-range-trigger" popovertarget="budget-range-menu" type="button">
+            <span class="budget-range-value" id="budget-range-value">
+              Monat
+            </span>
+            <i aria-hidden="true" class="icon-sm" data-lucide="chevron-down">
+            </i>
+          </button>
+          <div aria-label="Zeitraum" class="budget-range-menu popover-menu" id="budget-range-menu" popover role="menu">
+            <button aria-checked="false" class="popover-menu__item" data-stats-range="week" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Woche
+              </span>
+            </button>
+            <button aria-checked="true" class="popover-menu__item" data-stats-range="month" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Monat
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-stats-range="year" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Jahr
+              </span>
+            </button>
+          </div>
+        </span>
+        <span class="budget-nav__note" hidden id="budget-period-note">
+        </span>
+      </div>
+      <div aria-label="Ansicht" class="budget-scope has-seg-indicator u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="mine" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Mein Budget
+          </span>
+        </button>
+        <button aria-selected="false" class="sub-tab" data-tab-id="household" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Haushalt
+          </span>
+        </button>
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <div aria-label="Budgetbereiche" class="budget-tabs has-seg-indicator page-toolbar__bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="budget-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="budget" id="budget-tab-budget" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Übersicht
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="accounts" id="budget-tab-accounts" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Konten
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="plan" id="budget-tab-plan" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Plan
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="subscriptions" id="budget-tab-subscriptions" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Abonnements
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="loans" id="budget-tab-loans" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Darlehen
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="reports" id="budget-tab-reports" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Statistik
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="split-expenses" id="budget-tab-split-expenses" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Aufteilung
+          </span>
+        </button>
+      </div>
+    </div>
+    <div aria-labelledby="budget-tab-budget" id="budget-body" role="tabpanel" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;" tabindex="0">
+      <div class="budget-tab-panel budget-tab-panel--budget page-scrollport" data-scroll-port="budget">
+        <div class="budget-overview">
+          <div class="budget-overview__aside budget-overview__aside--pinned">
+            <div class="budget-glance budget-glance--fold budget-glance--lead row-carrier">
+              <button aria-controls="budget-balance-details" aria-expanded="false" class="budget-glance__balance budget-glance__row" id="budget-balance-more" type="button">
+                <span class="budget-glance__lead">
+                  <span class="budget-glance__label">
+                    Saldo
+                  </span>
+                  <span class="budget-glance__value budget-glance__value--negative">
+                    -95,00 €
+                  </span>
+                </span>
+                <span class="budget-glance__flows">
+                  <span class="budget-glance__flow">
+                    Einnahmen
+                    <span class="budget-glance__amount">
+                      250,00 €
+                    </span>
+                  </span>
+                  <span class="budget-glance__flow">
+                    Ausgaben
+                    <span class="budget-glance__amount">
+                      345,00 €
+                    </span>
+                  </span>
+                </span>
+                <i aria-hidden="true" class="budget-glance__chevron icon-sm" data-lucide="chevron-down">
+                </i>
+              </button>
+              <button aria-controls="budget-chart" aria-expanded="false" class="budget-glance__categories budget-glance__row" id="budget-categories-more" type="button">
+                <span class="budget-glance__title">
+                  Alle Kategorien (8)
+                </span>
+                <i aria-hidden="true" class="budget-glance__chevron icon-sm" data-lucide="chevron-down">
+                </i>
+              </button>
+            </div>
+            <div class="budget-balance-details" id="budget-balance-details">
+              <div class="budget-summary-head">
+                <h2 class="u-section-title" id="budget-summary-title">
+                  Monatsbilanz
+                </h2>
+                <button aria-checked="false" class="budget-expenses-toggle filter-chip filter-chip--sm" id="budget-expenses-only" role="switch" title="Nur Ausgaben anzeigen, Einnahmen und Saldo ausblenden" type="button">
+                  <i aria-hidden="true" data-lucide="receipt">
+                  </i>
+                  <span>
+                    Nur Ausgaben
+                  </span>
+                </button>
+              </div>
+              <div class="metric-grid metric-grid--led">
+                <div class="metric-card metric-card--income">
+                  <div class="metric-card__label">
+                    Einnahmen
+                  </div>
+                  <div class="metric-card__value">
+                    250,00 €
+                  </div>
+                  <span class="metric-card__trend metric-card__trend--neutral">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                    </i>
+                    -1.550,00 € ggü. Feb
+                  </span>
+                </div>
+                <div class="metric-card metric-card--expenses">
+                  <div class="metric-card__label">
+                    Ausgaben
+                  </div>
+                  <div class="metric-card__value">
+                    345,00 €
+                  </div>
+                  <span class="metric-card__trend metric-card__trend--neutral">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                    </i>
+                    +40,70 € ggü. Feb
+                  </span>
+                </div>
+                <div class="budget-balance-card metric-card metric-card--balance-negative metric-card--lead">
+                  <div class="metric-card__label">
+                    Saldo
+                  </div>
+                  <div class="metric-card__value">
+                    -95,00 €
+                  </div>
+                  <span class="metric-card__trend metric-card__trend--neutral">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                    </i>
+                    -1.590,70 € ggü. Feb
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="budget-chart-section">
+              <div class="budget-chart-head">
+                <div class="budget-chart-head__text">
+                  <h2 class="budget-chart-section__title u-section-title">
+                    Nach Kategorie
+                  </h2>
+                  <p class="budget-chart-head__income">
+                    <span>
+                      Einnahmen
+                    </span>
+                    <span class="budget-chart-head__income-amount">
+                      +250,00 €
+                    </span>
+                  </p>
+                </div>
+                <button aria-controls="budget-chart" aria-expanded="false" class="budget-chart-more" id="budget-chart-more" type="button">
+                  <span class="budget-chart-more__label">
+                    Alle Kategorien (8)
+                  </span>
+                  <i aria-hidden="true" class="budget-chart-more__icon icon-sm" data-lucide="chevron-down">
+                  </i>
+                </button>
+              </div>
+              <p class="sr-only">
+                Ausgaben: 8 Kategorien · Größte: Körperpflege / Gesundheit (22 %). Einnahmen: 1 Kategorien · Größte: Sonstiges (100 %)
+              </p>
+              <div class="budget-chart" id="budget-chart">
+                <section aria-labelledby="budget-chart-expenses-title" class="budget-chart-block budget-chart-block--expenses budget-chart-block--lead">
+                  <h3 class="budget-chart-block__title" id="budget-chart-expenses-title">
+                    <span>
+                      Ausgaben
+                    </span>
+                    <span class="budget-chart-block__total">
+                      345,00 €
+                    </span>
+                  </h3>
+                  <div class="budget-chart-block__rows">
+                    <button aria-pressed="false" class="budget-bar-row budget-bar-row--lead" data-category-filter="personal_health" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Körperpflege / Gesundheit">
+                        Körperpflege / Gesundheit
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-4);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:personal_health" style="--bar-scale: 1.0000;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        75,00 €
+                        <span class="budget-bar-row__share">
+                          22 %
+                        </span>
+                      </span>
+                    </button>
+                    <button aria-pressed="false" class="budget-bar-row budget-bar-row--lead" data-category-filter="shopping_clothing" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Einkäufe und Kleidung">
+                        Einkäufe und Kleidung
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-6);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:shopping_clothing" data-texture="hatch" style="--bar-scale: 0.8667;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        65,00 €
+                        <span class="budget-bar-row__share">
+                          19 %
+                        </span>
+                      </span>
+                    </button>
+                    <button aria-pressed="false" class="budget-bar-row budget-bar-row--lead" data-category-filter="transport" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Transport">
+                        Transport
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-3);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:transport" style="--bar-scale: 0.7333;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        55,00 €
+                        <span class="budget-bar-row__share">
+                          16 %
+                        </span>
+                      </span>
+                    </button>
+                    <button aria-pressed="false" class="budget-bar-row" data-category-filter="education" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Bildung">
+                        Bildung
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-7);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:education" data-texture="hatch" style="--bar-scale: 0.6000;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        45,00 €
+                        <span class="budget-bar-row__share">
+                          13 %
+                        </span>
+                      </span>
+                    </button>
+                    <button aria-pressed="false" class="budget-bar-row" data-category-filter="leisure" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Freizeit und Unterhaltung">
+                        Freizeit und Unterhaltung
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-5);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:leisure" style="--bar-scale: 0.4667;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        35,00 €
+                        <span class="budget-bar-row__share">
+                          10 %
+                        </span>
+                      </span>
+                    </button>
+                    <button aria-pressed="false" class="budget-bar-row" data-category-filter="Sonstiges" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Sonstiges">
+                        Sonstiges
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-1);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:Sonstiges" style="--bar-scale: 0.4000;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        30,00 €
+                        <span class="budget-bar-row__share">
+                          9 %
+                        </span>
+                      </span>
+                    </button>
+                    <button aria-pressed="false" class="budget-bar-row" data-category-filter="housing" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Wohnen / Zuhause">
+                        Wohnen / Zuhause
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-2);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:housing" style="--bar-scale: 0.3333;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        25,00 €
+                        <span class="budget-bar-row__share">
+                          7 %
+                        </span>
+                      </span>
+                    </button>
+                    <button aria-pressed="false" class="budget-bar-row" data-category-filter="food" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Ernährung">
+                        Ernährung
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--color-text-tertiary);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:food" style="--bar-scale: 0.2000;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        15,00 €
+                        <span class="budget-bar-row__share">
+                          4 %
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                </section>
+                <section aria-labelledby="budget-chart-income-title" class="budget-chart-block budget-chart-block--income">
+                  <h3 class="budget-chart-block__title" id="budget-chart-income-title">
+                    <span>
+                      Einnahmen
+                    </span>
+                    <span class="budget-chart-block__total">
+                      250,00 €
+                    </span>
+                  </h3>
+                  <div class="budget-chart-block__rows">
+                    <button aria-pressed="false" class="budget-bar-row" data-category-filter="Sonstiges" data-category-kind="income" type="button">
+                      <span class="budget-bar-row__label" title="Sonstiges">
+                        Sonstiges
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1;">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--income" data-bar-key="income:Sonstiges" style="--bar-scale: 1.0000;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        250,00 €
+                      </span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+          <div class="budget-list-section">
+            <div class="budget-list-header section-toolbar">
+              <div class="budget-list-header__lead">
+                <h2 class="budget-list-header__title u-section-title" tabindex="-1">
+                  Transaktionen
+                </h2>
+              </div>
+              <label class="budget-list-header__search page-search" for="budget-ledger-search">
+                <span class="page-search__label sr-only">
+                  Buchungen durchsuchen
+                </span>
+                <span class="page-search__control">
+                  <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+                  </i>
+                  <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="budget-ledger-search" placeholder="Alle Monate durchsuchen" spellcheck="false" type="search">
+                  <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </span>
+              </label>
+              <div class="budget-list-header__actions">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary budget-list-tools popover-menu__trigger" popovertarget="budget-list-tools-menu" title="Weitere Aktionen" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div aria-label="Weitere Aktionen" class="budget-list-tools-menu popover-menu" id="budget-list-tools-menu" popover role="menu">
+                  <div aria-labelledby="budget-ledger-sort-label" class="popover-menu__group" role="group">
+                    <div class="popover-menu__label" id="budget-ledger-sort-label">
+                      Sortierung
+                    </div>
+                    <button aria-checked="true" class="popover-menu__item" data-ledger-sort="date" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+                      </i>
+                      <span>
+                        Nach Datum
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-ledger-sort="amount" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span>
+                        Nach Betrag
+                      </span>
+                    </button>
+                  </div>
+                  <div class="popover-menu__separator" role="separator">
+                  </div>
+                  <button class="budget-manage-categories popover-menu__item" id="budget-manage-categories" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="tags">
+                    </i>
+                    <span>
+                      Kategorien verwalten
+                    </span>
+                  </button>
+                  <a class="budget-csv-export popover-menu__item" href="/api/v1/budget/export?month=2026-03&amp;scope=mine" role="menuitem">
+                    <i aria-hidden="true" class="icon-md" data-lucide="download">
+                    </i>
+                    <span>
+                      CSV exportieren
+                    </span>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="budget-subcategory-breakdown">
+            </div>
+            <p class="budget-list-search__status" id="budget-ledger-status" role="status">
+            </p>
+            <div class="budget-list" id="budget-list">
+              <div class="budget-entry list-row" data-id="3">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-1);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="budget.admin.shared_amount mxbudgetadmin, -10,00 €" class="budget-entry__title list-row__name" type="button">
+                    budget.admin.shared_amount mxbudgetadmin
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    11.03. · Sonstiges
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -10,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="2">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-1);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="budget.admin.shared mxbudgetadmin, -10,00 €" class="budget-entry__title list-row__name" type="button">
+                    budget.admin.shared mxbudgetadmin
+                    <span class="budget-badge budget-badge--shared">
+                      Haushalt
+                    </span>
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    11.03. · Sonstiges
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -10,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="1">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-1);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="budget.admin.private mxbudgetadmin, -10,00 €" class="budget-entry__title list-row__name" type="button">
+                    budget.admin.private mxbudgetadmin
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    11.03. · Sonstiges
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -10,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="17">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-4);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="goldkiwi budget g, -75,00 €" class="budget-entry__title list-row__name" type="button">
+                    goldkiwi budget g
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    07.03. · Körperpflege / Gesundheit
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -75,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="16">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" data-texture="hatch" style="--entry-color: var(--chart-series-6);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="goldkiwi budget f, -65,00 €" class="budget-entry__title list-row__name" type="button">
+                    goldkiwi budget f
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    06.03. · Einkäufe und Kleidung
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -65,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="15">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-3);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="goldkiwi budget e, -55,00 €" class="budget-entry__title list-row__name" type="button">
+                    goldkiwi budget e
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    05.03. · Transport
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -55,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="14">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" data-texture="hatch" style="--entry-color: var(--chart-series-7);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="goldkiwi budget d, -45,00 €" class="budget-entry__title list-row__name" type="button">
+                    goldkiwi budget d
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    04.03. · Bildung
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -45,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="13">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-5);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="goldkiwi budget c, -35,00 €" class="budget-entry__title list-row__name" type="button">
+                    goldkiwi budget c
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    03.03. · Freizeit und Unterhaltung
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -35,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="12">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-2);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="goldkiwi budget b, -25,00 €" class="budget-entry__title list-row__name" type="button">
+                    goldkiwi budget b
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    02.03. · Wohnen / Zuhause
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -25,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="11">
+                <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--color-text-tertiary);">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="goldkiwi budget a, -15,00 €" class="budget-entry__title list-row__name" type="button">
+                    goldkiwi budget a
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    01.03. · Ernährung
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--expenses">
+                  -15,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+              <div class="budget-entry list-row" data-id="10">
+                <div class="budget-entry__indicator budget-entry__indicator--income">
+                </div>
+                <div class="list-row__main">
+                  <button aria-label="golden.budget.income, +250,00 €" class="budget-entry__title list-row__name" type="button">
+                    golden.budget.income
+                  </button>
+                  <div class="budget-entry__meta list-row__meta">
+                    01.03. · Sonstiges
+                  </div>
+                </div>
+                <div class="budget-entry__amount budget-entry__amount--income">
+                  +250,00 €
+                </div>
+                <div class="list-row__actions">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Neuer Eintrag" class="page-fab" data-dock-label="Eintrag" id="fab-new-budget">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Neuer Eintrag
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div aria-label="Buchungsart" class="budget-type-toggle has-seg-indicator segmented u-scroll-fade" role="radiogroup">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-checked="true" class="is-active segmented__item" data-seg-active data-tab-id="expense" id="type-expense" role="radio" tabindex="0" type="button">
+          Ausgabe
+        </button>
+        <button aria-checked="false" class="segmented__item" data-tab-id="income" id="type-income" role="radio" tabindex="-1" type="button">
+          Einnahme
+        </button>
+        <button aria-checked="false" class="segmented__item" data-tab-id="loan" id="type-loan" role="radio" tabindex="-1" type="button">
+          Darlehen
+        </button>
+      </div>
+      <div class="form-group js-entry-field">
+        <label class="form-label" for="bm-amount">
+          Betrag
+          <span aria-hidden="true" class="required-marker">
+            *
+          </span>
+        </label>
+        <div class="budget-amount-field">
+          <input :value aria-describedby="bm-amount-unit" autocomplete="off" class="budget-amount-input form-input" id="bm-amount" inputmode="decimal" placeholder="0,00" required spellcheck="false" type="text">
+          <span class="budget-amount-field__unit" id="bm-amount-unit">
+            €
+          </span>
+        </div>
+      </div>
+      <div class="form-group js-entry-field">
+        <label class="form-label" for="bm-title">
+          Titel
+          <span aria-hidden="true" class="required-marker">
+            *
+          </span>
+        </label>
+        <input :value class="form-input" id="bm-title" placeholder="z.B. REWE Einkauf" required type="text">
+      </div>
+      <div class="form-group js-entry-field">
+        <div class="budget-field-header">
+          <label class="form-label" for="bm-category">
+            Kategorie
+            <span aria-hidden="true" class="required-marker">
+              *
+            </span>
+          </label>
+          <button class="btn btn--secondary budget-inline-add" id="bm-add-category" type="button">
+            + Kategorie
+          </button>
+        </div>
+        <select aria-required="true" class="form-input" id="bm-category" required>
+          <option :selected disabled value>
+            Kategorie wählen
+          </option>
+          <option value="housing">
+            Wohnen / Zuhause
+          </option>
+          <option value="food">
+            Ernährung
+          </option>
+          <option value="transport">
+            Transport
+          </option>
+          <option value="personal_health">
+            Körperpflege / Gesundheit
+          </option>
+          <option value="leisure">
+            Freizeit und Unterhaltung
+          </option>
+          <option value="shopping_clothing">
+            Einkäufe und Kleidung
+          </option>
+          <option value="education">
+            Bildung
+          </option>
+          <option value="financial_other">
+            Finanzdienstleistungen und Sonstiges
+          </option>
+          <option value="subscriptions">
+            Abonnement
+          </option>
+        </select>
+      </div>
+      <div class="form-group js-entry-field" hidden id="bm-subcategory-group">
+        <div class="budget-field-header">
+          <label class="form-label" for="bm-subcategory">
+            Unterkategorie
+            <span aria-hidden="true" class="required-marker" hidden>
+              *
+            </span>
+          </label>
+          <button class="btn btn--secondary budget-inline-add" id="bm-add-subcategory" type="button">
+            + Unterkategorie
+          </button>
+        </div>
+        <select class="form-input" id="bm-subcategory">
+        </select>
+      </div>
+      <div class="budget-entry-pair js-entry-field">
+        <div class="form-group">
+          <label class="form-label" for="bm-date">
+            Datum
+            <span aria-hidden="true" class="required-marker">
+              *
+            </span>
+          </label>
+          <yuvomi-datepicker id="bm-date" required type="date" value="2026-03-11">
+          </yuvomi-datepicker>
+        </div>
+      </div>
+      <div class="js-entry-field">
+        <details class="form-advanced">
+          <summary class="form-advanced__summary">
+            <span class="form-advanced__label">
+              <span>
+                Weitere Angaben
+              </span>
+              <span class="form-advanced__hint">
+                Wiederholung, Zuständige und Belege
+              </span>
+            </span>
+            <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <div class="form-advanced__body">
+            <div class="form-group">
+              <label class="form-label" for="bm-visibility">
+                Sichtbarkeit
+              </label>
+              <select class="form-input" id="bm-visibility">
+                <option value="private">
+                  Privat
+                </option>
+                <option value="shared_amount">
+                  Nur der Betrag
+                </option>
+                <option :selected value="shared">
+                  Mit dem Haushalt teilen
+                </option>
+              </select>
+              <p class="form-hint" id="bm-visibility-hint">
+                Alle im Haushalt sehen diesen Eintrag vollständig.
+              </p>
+            </div>
+            <div class="form-group js-entry-field">
+              <div class="user-ms" data-ms-name="bm-responsible">
+                <label class="label">
+                  Zuständig
+                </label>
+                <div class="user-ms__options">
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bm-responsible" type="checkbox" value="1">
+                    <span class="user-ms__avatar" style="background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      A
+                    </span>
+                    <span class="user-ms__name">
+                      Admin
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bm-responsible" type="checkbox" value="4">
+                    <span class="user-ms__avatar" style="background-color: rgb(124, 58, 237); color: var(--color-text-on-accent);">
+                      CA
+                    </span>
+                    <span class="user-ms__name">
+                      caregiver
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bm-responsible" type="checkbox" value="3">
+                    <span class="user-ms__avatar" style="background-color: rgb(217, 119, 6); color: var(--color-ink-on-bright);">
+                      CH
+                    </span>
+                    <span class="user-ms__name">
+                      child
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bm-responsible" type="checkbox" value="2">
+                    <span class="user-ms__avatar" style="background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);">
+                      ME
+                    </span>
+                    <span class="user-ms__name">
+                      member
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bm-responsible" type="checkbox" value="5">
+                    <span class="user-ms__avatar" style="background-color: rgb(8, 145, 178); color: var(--color-ink-on-bright);">
+                      MM
+                    </span>
+                    <span class="user-ms__name">
+                      member_none
+                    </span>
+                  </label>
+                  <label class="user-ms__option">
+                    <input class="user-ms__checkbox" data-ms-input="bm-responsible" type="checkbox" value="6">
+                    <span class="user-ms__avatar" style="background-color: rgb(220, 38, 38); color: var(--color-text-on-accent);">
+                      MB
+                    </span>
+                    <span class="user-ms__name">
+                      member_read
+                    </span>
+                  </label>
+                </div>
+              </div>
+              <p class="form-hint">
+                Wer sich um diese Buchung kümmert. Bewegt kein Geld - zum Abrechnen gibt es die geteilten Ausgaben.
+              </p>
+            </div>
+            <div class="form-group">
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    Erst nach Bestätigung buchen
+                  </span>
+                  <span class="toggle">
+                    <input aria-describedby="bm-confirm-first-hint" id="bm-confirm-first" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+                <p class="form-hint form-switch__hint" id="bm-confirm-first-hint">
+                  Diese Buchung wartet auf deine Bestätigung. Bis dahin steht sie in der Liste, zählt aber in keiner Summe mit - Betrag und Datum lassen sich beim Bestätigen anpassen.
+                </p>
+              </div>
+            </div>
+            <div class="form-group">
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    Wiederkehrend
+                  </span>
+                  <span class="toggle">
+                    <input id="bm-recurring" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+            <div class="form-group" hidden id="bm-recurrence-options">
+              <label class="form-label" for="bm-interval">
+                Intervall
+              </label>
+              <select class="form-input" id="bm-interval">
+                <option value="weekly">
+                  Wöchentlich
+                </option>
+                <option :selected value="monthly">
+                  Monatlich
+                </option>
+                <option value="yearly">
+                  Jährlich
+                </option>
+              </select>
+              <div class="rrule-interval-wrap" style="margin-top: var(--space-3);">
+                <label class="form-label" for="bm-interval-count" style="margin: 0px;">
+                  Alle
+                </label>
+                <input :value="1" class="form-input" id="bm-interval-count" inputmode="numeric" max="99" min="1" style="width: 64px; text-align: center;" type="number">
+                <span class="rrule-interval-unit" id="bm-interval-unit">
+                  Monat
+                </span>
+              </div>
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    Virtuelles Budget (gleichmäßig auf Monate verteilen)
+                  </span>
+                  <span class="toggle">
+                    <input aria-describedby="bm-virtual-hint" id="bm-virtual" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+                <p class="form-hint form-switch__hint" id="bm-virtual-hint">
+                  Verteilt den Betrag gleichmäßig über die Monate - z. B. 1.200 €/Jahr werden als 100 €/Monat angezeigt.
+                </p>
+              </div>
+            </div>
+            <div class="doc-attach form-group" data-doc-attach data-doc-attach-initial="[]" data-doc-attach-max="0">
+              <span class="form-label" id="doc-attach-label">
+                Belege
+              </span>
+              <div aria-labelledby="doc-attach-label" class="doc-attach__chips" data-doc-attach-chips role="list">
+              </div>
+              <p class="doc-attach__empty" data-doc-attach-empty>
+                <i aria-hidden="true" data-lucide="receipt">
+                </i>
+                <span>
+                  Noch nichts angehängt
+                </span>
+              </p>
+              <div class="doc-attach__actions">
+                <button class="btn btn--secondary doc-attach__action" data-doc-attach-upload type="button">
+                  <i aria-hidden="true" data-lucide="upload">
+                  </i>
+                  <span>
+                    Datei hochladen
+                  </span>
+                </button>
+                <button class="btn btn--secondary doc-attach__action" data-doc-attach-pick type="button">
+                  <i aria-hidden="true" data-lucide="folder-open">
+                  </i>
+                  <span>
+                    Vorhandenes Dokument
+                  </span>
+                </button>
+              </div>
+              <input accept="application/pdf,image/png,image/jpeg,image/webp,text/plain,text/csv,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-labelledby="doc-attach-label" class="sr-only" data-doc-attach-input multiple tabindex="-1" type="file">
+              <p class="form-hint">
+                Kassenbon oder Rechnung zu dieser Buchung.
+              </p>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div hidden id="bm-transfer-fields">
+        <div class="form-group">
+          <label class="form-label" for="bt-amount">
+            Betrag
+            <span aria-hidden="true" class="required-marker">
+              *
+            </span>
+          </label>
+          <div class="budget-amount-field">
+            <input :value aria-describedby="bt-amount-unit" autocomplete="off" class="budget-amount-input form-input" id="bt-amount" inputmode="decimal" placeholder="0,00" required spellcheck="false" type="text">
+            <span class="budget-amount-field__unit" id="bt-amount-unit">
+              €
+            </span>
+          </div>
+        </div>
+        <div class="budget-transfer-route">
+          <div class="form-group">
+            <label class="form-label" for="bt-from">
+              Von Konto
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </label>
+            <select class="form-input" id="bt-from" required>
+              <option :selected disabled value>
+                Von Konto
+              </option>
+            </select>
+          </div>
+          <i aria-hidden="true" class="budget-transfer-route__arrow" data-lucide="arrow-right">
+          </i>
+          <div class="form-group">
+            <label class="form-label" for="bt-to">
+              Auf Konto
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </label>
+            <select class="form-input" id="bt-to" required>
+              <option :selected disabled value>
+                Auf Konto
+              </option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="bt-title">
+            Titel
+          </label>
+          <input :value class="form-input" id="bt-title" placeholder="Umbuchung">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="bt-date">
+            Datum
+            <span aria-hidden="true" class="required-marker">
+              *
+            </span>
+          </label>
+          <yuvomi-datepicker id="bt-date" type="date" value="2026-03-11">
+          </yuvomi-datepicker>
+        </div>
+        <details class="form-advanced">
+          <summary class="form-advanced__summary">
+            <span class="form-advanced__label">
+              <span>
+                Weitere Angaben
+              </span>
+              <span class="form-advanced__hint">
+                Kategorie und Wiederholung
+              </span>
+            </span>
+            <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <div class="form-advanced__body">
+            <div class="form-group">
+              <label class="form-label" for="bt-category">
+                Kategorie
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <select class="form-input" id="bt-category">
+                <option disabled value>
+                  Kategorie wählen
+                </option>
+                <option value="housing">
+                  Wohnen / Zuhause
+                </option>
+                <option value="food">
+                  Ernährung
+                </option>
+                <option value="transport">
+                  Transport
+                </option>
+                <option value="personal_health">
+                  Körperpflege / Gesundheit
+                </option>
+                <option value="leisure">
+                  Freizeit und Unterhaltung
+                </option>
+                <option value="shopping_clothing">
+                  Einkäufe und Kleidung
+                </option>
+                <option value="education">
+                  Bildung
+                </option>
+                <option :selected value="financial_other">
+                  Finanzdienstleistungen und Sonstiges
+                </option>
+                <option value="subscriptions">
+                  Abonnement
+                </option>
+              </select>
+            </div>
+            <div class="form-group" id="bt-subcategory-group">
+              <label class="form-label" for="bt-subcategory">
+                Unterkategorie
+              </label>
+              <select class="form-input" id="bt-subcategory" required>
+                <option disabled value>
+                  Unterkategorie wählen
+                </option>
+                <option value="loans_interest">
+                  Loans / Interest
+                </option>
+                <option value="bank_fees">
+                  Bank fees
+                </option>
+                <option value="insurance_other">
+                  Insurance
+                </option>
+                <option value="investments">
+                  Investments
+                </option>
+                <option value="taxes">
+                  Taxes
+                </option>
+                <option :selected value="saving">
+                  Sparen
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="bt-visibility">
+                Sichtbarkeit
+                <span aria-hidden="true" class="required-marker">
+                  *
+                </span>
+              </label>
+              <select class="form-input" id="bt-visibility">
+                <option :selected value="private">
+                  Privat
+                </option>
+                <option value="shared">
+                  Mit dem Haushalt teilen
+                </option>
+                <option value="shared_amount">
+                  Nur der Betrag
+                </option>
+              </select>
+            </div>
+            <div class="form-group">
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    Erst nach Bestätigung buchen
+                  </span>
+                  <span class="toggle">
+                    <input id="bt-confirm" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <div class="form-switch">
+                <label class="toggle-row toggle-row--switch">
+                  <span class="toggle-row__label">
+                    Wiederkehrend
+                  </span>
+                  <span class="toggle">
+                    <input id="bt-recurring" role="switch" type="checkbox">
+                    <span aria-hidden="true" class="toggle__track">
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+            <div class="form-group" hidden id="bt-recurrence">
+              <label class="form-label" for="bt-interval">
+                Intervall
+              </label>
+              <select class="form-input" id="bt-interval">
+                <option value="weekly">
+                  Wöchentlich
+                </option>
+                <option :selected value="monthly">
+                  Monatlich
+                </option>
+                <option value="yearly">
+                  Jährlich
+                </option>
+              </select>
+              <div class="rrule-interval-wrap" style="margin-top: var(--space-3);">
+                <label class="form-label" for="bt-interval-count" style="margin: 0px;">
+                  Alle
+                </label>
+                <input :value="1" class="form-input" id="bt-interval-count" inputmode="numeric" max="99" min="1" style="width: 64px; text-align: center;" type="number">
+                <span class="rrule-interval-unit" id="bt-interval-unit">
+                  Monat
+                </span>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div hidden id="bm-loan-fields">
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="lm-direction">
+              Art des Darlehens
+            </label>
+            <select class="form-input" id="lm-direction">
+              <option :selected value="lent">
+                Verliehen (kommt zurück)
+              </option>
+              <option value="borrowed">
+                Aufgenommen (wird abbezahlt)
+              </option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lm-borrower">
+              <span id="lm-borrower-label">
+                Person
+              </span>
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </label>
+            <input :value class="form-input" id="lm-borrower" maxlength="100" placeholder="z. B. Lais" required type="text">
+          </div>
+        </div>
+        <div class="form-grid-2" id="lm-manual-fields">
+          <div class="form-group">
+            <label class="form-label" for="lm-amount">
+              Gesamtbetrag
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </label>
+            <div class="budget-amount-field">
+              <input :value aria-describedby="lm-amount-unit" autocomplete="off" class="budget-amount-input form-input" id="lm-amount" inputmode="decimal" placeholder="0,00" required spellcheck="false" type="text">
+              <span class="budget-amount-field__unit" id="lm-amount-unit">
+                €
+              </span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lm-installments">
+              Raten
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </label>
+            <input :value class="form-input" id="lm-installments" inputmode="numeric" max="360" min="1" required step="1" type="number">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="lm-interest-mode">
+            Zinsmodell
+          </label>
+          <select class="form-input" id="lm-interest-mode">
+            <option :selected value="none">
+              Ohne Zinsen
+            </option>
+            <option value="fixed">
+              Fester Zins
+            </option>
+            <option value="variable">
+              Variabler Zins
+            </option>
+            <option value="fixed_then_variable">
+              Fest, dann variabel
+            </option>
+          </select>
+        </div>
+        <div hidden id="lm-interest-fields">
+          <div class="form-group">
+            <label class="form-label" for="lm-principal">
+              Kreditsumme
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </label>
+            <div class="budget-amount-field">
+              <input :value aria-describedby="lm-principal-unit" autocomplete="off" class="budget-amount-input form-input" id="lm-principal" inputmode="decimal" placeholder="0,00" required spellcheck="false" type="text">
+              <span class="budget-amount-field__unit" id="lm-principal-unit">
+                €
+              </span>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="lm-fixed-rate" id="lm-fixed-rate-label">
+                Sollzins % p. a.
+              </label>
+              <input :value class="form-input" id="lm-fixed-rate" inputmode="decimal" max="100" min="0" step="0.01" type="number">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="lm-initial-repayment">
+                Anfangstilgung % p. a.
+              </label>
+              <input :value class="form-input" id="lm-initial-repayment" inputmode="decimal" max="100" min="0.01" step="0.01" type="number">
+            </div>
+          </div>
+          <div class="form-grid-2" hidden id="lm-variable-fields">
+            <div class="form-group">
+              <label class="form-label" for="lm-fixed-period">
+                Zinsbindung (Monate)
+              </label>
+              <input :value class="form-input" id="lm-fixed-period" inputmode="numeric" max="600" min="1" step="1" type="number">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="lm-followup-rate">
+                Anschlusszins % p. a. (Prognose)
+              </label>
+              <input :value class="form-input" id="lm-followup-rate" inputmode="decimal" max="100" min="0" step="0.01" type="number">
+            </div>
+          </div>
+          <p class="budget-loan-hint form-hint" hidden id="lm-variable-hint">
+            Ohne Zinsbindung: Rate und Laufzeit gelten für den aktuellen Zins und ändern sich mit ihm.
+          </p>
+          <p aria-live="polite" class="budget-loan-hint form-hint" id="lm-interest-preview">
+          </p>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="lm-start">
+              Erster Fälligkeitsmonat
+              <span aria-hidden="true" class="required-marker">
+                *
+              </span>
+            </label>
+            <input :value="2026-03" class="form-input" id="lm-start" required type="month">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="lm-due-day">
+              Fälligkeitstag
+            </label>
+            <input :value aria-describedby="lm-due-day-hint" class="form-input" id="lm-due-day" inputmode="numeric" max="31" min="1" step="1" type="number">
+            <p class="budget-loan-hint form-hint" id="lm-due-day-hint">
+              Optional: Tag im Monat, 1 bis 31. Als bezahlt markierte Raten werden dann auf diesen Tag gebucht statt auf heute. In kürzeren Monaten gilt der letzte Tag.
+            </p>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="lm-paid">
+            Bereits gezahlte Raten
+          </label>
+          <input :value="0" class="form-input" id="lm-paid" inputmode="numeric" min="0" step="1" type="number">
+          <p class="budget-loan-hint form-hint">
+            Für ein Darlehen, das schon läuft. Diese Raten werden nachgetragen, aber nicht ins Budget gebucht.
+          </p>
+        </div>
+        <details class="form-advanced">
+          <summary class="form-advanced__summary">
+            <span class="form-advanced__label">
+              <span>
+                Weitere Angaben
+              </span>
+              <span class="form-advanced__hint">
+                Titel, Konto, Währung und Notizen
+              </span>
+            </span>
+            <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <div class="form-advanced__body">
+            <div class="form-group">
+              <label class="form-label" for="lm-title">
+                Darlehenstitel
+              </label>
+              <input :value class="form-input" id="lm-title" maxlength="200" placeholder="z. B. Persönliches Darlehen" type="text">
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label" for="lm-currency">
+                  Währung
+                </label>
+                <select class="form-input" data-selected="EUR" id="lm-currency">
+                  <option value="AED">
+                    AED - VAE-Dirham
+                  </option>
+                  <option value="ARS">
+                    ARS - Argentinischer Peso
+                  </option>
+                  <option value="AUD">
+                    AUD - Australischer Dollar
+                  </option>
+                  <option value="BBD">
+                    BBD - Barbados-Dollar
+                  </option>
+                  <option value="BOB">
+                    BOB - Bolivianischer Boliviano
+                  </option>
+                  <option value="BRL">
+                    BRL - Brasilianischer Real
+                  </option>
+                  <option value="BSD">
+                    BSD - Bahamas-Dollar
+                  </option>
+                  <option value="BYN">
+                    BYN - Weißrussischer Rubel
+                  </option>
+                  <option value="BZD">
+                    BZD - Belize-Dollar
+                  </option>
+                  <option value="CAD">
+                    CAD - Kanadischer Dollar
+                  </option>
+                  <option value="CHF">
+                    CHF - Schweizer Franken
+                  </option>
+                  <option value="CLP">
+                    CLP - Chilenischer Peso
+                  </option>
+                  <option value="CNY">
+                    CNY - Renminbi Yuan
+                  </option>
+                  <option value="COP">
+                    COP - Kolumbianischer Peso
+                  </option>
+                  <option value="CRC">
+                    CRC - Costa-Rica-Colón
+                  </option>
+                  <option value="CUP">
+                    CUP - Kubanischer Peso
+                  </option>
+                  <option value="CZK">
+                    CZK - Tschechische Krone
+                  </option>
+                  <option value="DKK">
+                    DKK - Dänische Krone
+                  </option>
+                  <option value="DOP">
+                    DOP - Dominikanischer Peso
+                  </option>
+                  <option :selected value="EUR">
+                    EUR - Euro
+                  </option>
+                  <option value="GBP">
+                    GBP - Britisches Pfund
+                  </option>
+                  <option value="GTQ">
+                    GTQ - Guatemaltekischer Quetzal
+                  </option>
+                  <option value="GYD">
+                    GYD - Guyana-Dollar
+                  </option>
+                  <option value="HKD">
+                    HKD - Hongkong-Dollar
+                  </option>
+                  <option value="HNL">
+                    HNL - Honduras-Lempira
+                  </option>
+                  <option value="HTG">
+                    HTG - Haitianische Gourde
+                  </option>
+                  <option value="HUF">
+                    HUF - Ungarischer Forint
+                  </option>
+                  <option value="IDR">
+                    IDR - Indonesische Rupiah
+                  </option>
+                  <option value="ILS">
+                    ILS - Israelischer Neuer Schekel
+                  </option>
+                  <option value="INR">
+                    INR - Indische Rupie
+                  </option>
+                  <option value="IRR">
+                    IRR - Iranischer Rial
+                  </option>
+                  <option value="JMD">
+                    JMD - Jamaika-Dollar
+                  </option>
+                  <option value="JPY">
+                    JPY - Japanischer Yen
+                  </option>
+                  <option value="KRW">
+                    KRW - Südkoreanischer Won
+                  </option>
+                  <option value="KZT">
+                    KZT - Kasachischer Tenge
+                  </option>
+                  <option value="MOP">
+                    MOP - Macao-Pataca
+                  </option>
+                  <option value="MXN">
+                    MXN - Mexikanischer Peso
+                  </option>
+                  <option value="MYR">
+                    MYR - Malaysischer Ringgit
+                  </option>
+                  <option value="NIO">
+                    NIO - Nicaragua-Córdoba
+                  </option>
+                  <option value="NOK">
+                    NOK - Norwegische Krone
+                  </option>
+                  <option value="NZD">
+                    NZD - Neuseeland-Dollar
+                  </option>
+                  <option value="PAB">
+                    PAB - Panamaischer Balboa
+                  </option>
+                  <option value="PEN">
+                    PEN - Peruanischer Sol
+                  </option>
+                  <option value="PHP">
+                    PHP - Philippinischer Peso
+                  </option>
+                  <option value="PLN">
+                    PLN - Polnischer Złoty
+                  </option>
+                  <option value="PYG">
+                    PYG - Paraguayischer Guaraní
+                  </option>
+                  <option value="RSD">
+                    RSD - Serbischer Dinar
+                  </option>
+                  <option value="RUB">
+                    RUB - Russischer Rubel
+                  </option>
+                  <option value="SAR">
+                    SAR - Saudi-Rial
+                  </option>
+                  <option value="SEK">
+                    SEK - Schwedische Krone
+                  </option>
+                  <option value="SGD">
+                    SGD - Singapur-Dollar
+                  </option>
+                  <option value="SRD">
+                    SRD - Suriname-Dollar
+                  </option>
+                  <option value="TRY">
+                    TRY - Türkische Lira
+                  </option>
+                  <option value="TTD">
+                    TTD - Trinidad-und-Tobago-Dollar
+                  </option>
+                  <option value="TWD">
+                    TWD - Neuer Taiwan-Dollar
+                  </option>
+                  <option value="UAH">
+                    UAH - Ukrainische Hrywnja
+                  </option>
+                  <option value="USD">
+                    USD - US-Dollar
+                  </option>
+                  <option value="UYU">
+                    UYU - Uruguayischer Peso
+                  </option>
+                  <option value="VES">
+                    VES - Venezolanischer Bolívar
+                  </option>
+                  <option value="VND">
+                    VND - Vietnamesischer Dong
+                  </option>
+                  <option value="XCD">
+                    XCD - Ostkaribischer Dollar
+                  </option>
+                  <option value="ZAR">
+                    ZAR - Südafrikanischer Rand
+                  </option>
+                </select>
+              </div>
+              <div class="form-group" hidden id="lm-rate-group">
+                <label class="form-label" for="lm-exchange-rate">
+                  Umrechnungskurs
+                </label>
+                <input :value class="form-input" id="lm-exchange-rate" inputmode="decimal" min="0.000001" step="0.000001" type="number">
+              </div>
+            </div>
+            <p class="budget-loan-hint form-hint" hidden id="lm-rate-hint">
+            </p>
+            <div class="form-group">
+              <label class="form-label" for="lm-notes">
+                Notizen
+              </label>
+              <textarea :value class="form-input" id="lm-notes" maxlength="1000" rows="3">
+              </textarea>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--plain">
+      <div>
+      </div>
+      <div class="modal-panel__footer-group">
+        <button class="btn btn--secondary" id="bm-cancel">
+          Abbrechen
+        </button>
+        <button class="btn btn--primary" id="bm-save">
+          Hinzufügen
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>

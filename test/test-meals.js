@@ -16,6 +16,7 @@ import { setDisplayTimeZone, _resetDisplayTimeZoneCache } from '../public/shared
 import { parseQuantity } from '../server/services/shopping-import.js';
 import { eachRule } from './css-rules.js';
 import { markupOf } from './lit-markup.js';
+import { pageSource } from './page-files.js';
 
 /** The meal dialog body as markup (mealFormMarkup returns a template). */
 /**
@@ -1716,7 +1717,7 @@ test('D3 Kueche: die Tab-Koepfe halten die Kante der Kuechen-Leiste, keiner das 
   const pages = ['recipes', 'pantry', 'shopping'];
   let heads = 0;
   for (const name of pages) {
-    const src = readFileSync(new URL(`../public/pages/${name}.js`, import.meta.url), 'utf8');
+    const src = pageSource(name);
     const lists = [
       ...src.matchAll(/class="([^"]*\bpage-toolbar--in-group\b[^"]*)"/g),
       ...src.matchAll(/className\s*=\s*'([^']*\bpage-toolbar--in-group\b[^']*)'/g),

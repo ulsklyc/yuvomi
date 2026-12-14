@@ -60,6 +60,7 @@ export function pagesInBothForms(dir = PAGES_DIR) {
  * @returns {string}
  */
 export function pageSource(module, dir = PAGES_DIR) {
+  if (module === 'shopping' && dir === PAGES_DIR) return shoppingSource();
   const flat = join(dir, `${module}.js`);
   if (existsSync(flat)) return readFileSync(flat, 'utf8');
   return pageSourceFiles(join(dir, module)).map((file) => readFileSync(join(dir, module, file), 'utf8')).join('\n');
@@ -238,3 +239,71 @@ const HEALTH_PART_ORDER = [
   'views/cycle-bubble.ts', 'views/cycle-calendar.ts', 'views/cycle-trends.ts', 'views/cycle-history.ts',
   'dialogs/period.ts', 'dialogs/cycle-import.ts', 'dialogs/day-log.ts', 'dialogs/cycle-settings.ts', 'test-hooks.ts',
 ];
+
+/**
+ * The parts of the shopping page in the order their code first stood in shopping.js before the
+ * cut (phase 4 C, shopping PR 2): a reader that slices between two neighbouring functions still
+ * finds them in this order. A part that is missing here throws in shoppingSource().
+ */
+export const SHOPPING_PART_ORDER = [
+  'model.ts', 'state.ts', 'types.ts', 'storage.ts', 'views/list.ts', 'access.ts', 'bulk.ts', 'sync.ts', 'item-actions.ts',
+  'views/tabs.ts', 'dialogs/send.ts', 'dialogs/duplicate.ts', 'views/item-row.ts', 'views/quick-add.ts',
+  'views/reorder.ts', 'views/placement.ts', 'prices.ts', 'views/summary.ts', 'dialogs/item-details.ts',
+  'quantity.ts', 'dialogs/pantry-transfer.ts', 'data.ts', 'dialogs/meal-import.ts', 'live.ts', 'errors.ts',
+  'choices.ts', 'events.ts', 'dialogs/managers.ts', 'index.ts', 'test-hooks.ts',
+];
+
+/**
+ * TRANSITIONAL: the shopping page as the suites that read shopping.js as text knew it, before it
+ * was cut into public/pages/shopping/ (phase 4 C, shopping PR 2). The parts in
+ * SHOPPING_PART_ORDER, the heads of all parts (comment, imports) first, typed code as Node runs
+ * it with the room of the types closed up (typesClosedUp, as healthSource), the module lets read
+ * through `shopState.` and the calls up through `shopHooks.` written bare again, the fields of
+ * shopState written as the lets they were, and the `export ` the cut put before a shared name
+ * dropped. Goes with the shopping text readers (shopping PR 3).
+ * @returns {string}
+ */
+export function shoppingSource() {
+  const dir = join(PAGES_DIR, 'shopping');
+  const missing = pageSourceFiles(dir).filter((file) => !SHOPPING_PART_ORDER.includes(file));
+  if (missing.length) throw new Error(`shoppingSource: parts without a place in SHOPPING_PART_ORDER: ${missing.join(', ')}`);
+  const parts = SHOPPING_PART_ORDER.map((file) => partHeadAndBody(typesClosedUp(readFileSync(join(dir, file), 'utf8'))));
+  return [...parts.map((p) => p.head), ...parts.map((p) => p.body)]
+    .join('\n')
+    // The hooks object and its installation are the cut's own wiring.
+    .replace(/^export const shopHooks = \{\n[\s\S]*?^\};\n/m, '')
+    .replace(/^shopHooks\.([A-Za-z_$][\w$]*) = \1;\n/gm, '')
+    .replace(/^ {2}get render\(\) \{ return shopHooks\.render; \},$/m, '  render,')
+    // The door was the exported object itself before it got its loose type.
+    .replace(/^const testDoor = \{$/m, 'export const __test = {')
+    .replace(/^export const __test = testDoor;\n/m, '')
+    .replace(/\bshop(State|Hooks)\.(?=[A-Za-z_$])/g, '')
+    .replace(/^export (?!async function render\b|const __test\b)/gm, '')
+    // The fields of shopState were the module lets of shopping.js.
+    .replace(/^const shopState = \{\n([\s\S]*?)^\};$/m, (block, body) => body
+      .replace(/^ {2}([A-Za-z_$][\w$]*): (.*?),( \/\/ .*)?$/gm, (/** @type {string} */ line, /** @type {string} */ name, /** @type {string} */ init, comment = '') => `let ${name} = ${init};${comment}`)
+      .replace(/^ {2}/gm, ''));
+}
+
+/**
+ * TRANSITIONAL (goes with shoppingSource): a part split into its head (the leading comment, the
+ * imports and re-exports) and the code after it.
+ * @param {string} src
+ * @returns {{ head: string, body: string }}
+ */
+function partHeadAndBody(src) {
+  const lines = src.split('\n');
+  let i = 0;
+  let inComment = false;
+  for (; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (inComment) { if (line.includes('*/')) inComment = false; continue; }
+    if (line.startsWith('/**') || line.startsWith('/*')) { inComment = !line.includes('*/'); continue; }
+    if (line === '' || /^import\b.*;$/.test(line) || /^export \{[^}]*\} from '[^']+';$/.test(line)) continue;
+    break;
+  }
+  // A comment right above the first statement belongs to it.
+  let j = i;
+  while (j > 0 && lines[j - 1] !== '' && !/^(import|export \{)/.test(lines[j - 1])) j -= 1;
+  return { head: lines.slice(0, j).join('\n'), body: lines.slice(j).join('\n') };
+}
