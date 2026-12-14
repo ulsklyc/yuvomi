@@ -56,7 +56,11 @@ export function fetchWindow(from: string, to: string) {
  * `from` - ohne den Vortag fehlte der Schwanz in der Tagesansicht immer und
  * in der Woche am ersten Tag. Geladen wird darum ab dem Vortag; davon bleibt
  * nur, was ueber Mitternacht reicht, und Ueberlappungs-Warnungen nur im
- * Zeitraum - Legende und Warnzeichen zeigen nichts vom unsichtbaren Vortag.
+ * Zeitraum - ein Warnzeichen zeigt nichts vom unsichtbaren Vortag. Die
+ * Legende im Filterblatt (`scheduleLegendHtml`) liest dagegen alle Eintraege:
+ * Sie nennt die Schichtart einer Vortags-Nachtschicht mit, in Woche und Tag
+ * passend zum sichtbaren Schwanz, in Monat, Agenda und Kompaktansicht auch
+ * ohne sichtbaren Strich.
  */
 export function schedulePath(from: string, to: string): string {
   return `/schedule/entries?from=${addDays(from, -1)}&to=${to}`;
