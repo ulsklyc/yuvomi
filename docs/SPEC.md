@@ -4910,9 +4910,10 @@ that is left: with 0.5 tablets left and a dose of 1, 0.5 comes off. Every switch
 the client's `stock_credit`, never more than that amount, and clears it. Before, the credit was only
 capped at the dose: the dialog knows the dose, not what came off, and created stock. An entry
 booked before v291 (`stock_deducted` NULL) keeps that old cap, the dose of the entry or its
-schedule. `POST /logs/:id/skip` and a repeated
-`POST .../logs` that turn a `taken` entry into something else credit nothing, as before, and
-leave `stock_deducted` standing: that much is still off the stock.
+schedule. `POST /logs/:id/skip` and a repeated `POST .../logs` that turn a `taken` entry
+into something else credit too: the stock shows what was taken, whatever the path (API and MCP
+included). They have no amount of their own and credit exactly `stock_deducted`; an entry booked
+before v291 credits nothing there.
 
 **Taking an as-needed dose (#700).** "As needed" existed as a column, a form field and a badge since
 v65 — but there was no button anywhere: both booking paths hang off `data-schedule-id`, and a PRN
