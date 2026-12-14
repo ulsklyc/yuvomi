@@ -72,7 +72,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   example to log a forgotten dose, or to undo an accidental one) left the stock untouched - it
   drifted out of sync, and had to be corrected by hand. A correction that turns an entry `taken`
   now deducts the same way, and one that turns a `taken` entry into something else now credits the
-  stock back, capped at the entry's own dose.
+  stock back - never more than the dose really took off, which the entry now keeps, so a dose that
+  found less stock than it needed no longer creates stock when it is taken back, from the dialog or
+  from the undo toast.
 - **The MCP tool `list_tasks` without a `status` argument now leaves out done tasks** (#3082).
   It is documented as "open by default", but the query let every status through and cut the
   result at 100 rows, oldest due date first. Done tasks are not archived automatically, so a

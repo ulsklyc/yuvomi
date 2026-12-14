@@ -4890,6 +4890,7 @@ the whole medication instead of leaving one behind without its plan.
 | dose_qty | REAL | |
 | note | TEXT | |
 | created_at | TEXT | ISO 8601, default now |
+| stock_deducted | REAL | what the booking that made the entry `taken` really took off the stock (v291, #3176), the cap of any credit when it is taken back: 0 when nothing came off; cleared to NULL with that credit; NULL on entries booked before v291 |
 
 **A dose and its stock in one step (#2069, v2.79.0).** `POST /medications/:id/logs` and
 `POST /logs/:id/take` accept `stock_deduct` (a number, not negative; since R23 the answers report `stock_deducted`, what was really taken off): for a taken dose the server
@@ -4900,6 +4901,18 @@ instead of adding one, and deducts only on its change to `taken`. The browser us
 and then send the remaining stock as a second request; it now sends `stock_deduct`, and every dose
 request carries an `Idempotency-Key` that a retry after a lost answer reuses (see
 [Retry-safe writes](#retry-safe-writes-idempotency-key-822)).
+
+**Taking a dose back credits what it really took off (#3176).** A dose deducts at most the stock
+that is left: with 0.5 tablets left and a dose of 1, 0.5 comes off. Every switch of an entry into
+`taken` (`POST .../logs`, `/take`, `PATCH /logs/:id`) keeps that amount on the entry
+(`stock_deducted`) in the same transaction, and every switch back that returns stock
+(`POST /logs/:id/undo`, `PATCH` away from `taken`, i.e. the toast and the dose-entry dialog) credits
+the client's `stock_credit`, never more than that amount, and clears it. Before, the credit was only
+capped at the dose: the dialog knows the dose, not what came off, and created stock. An entry
+booked before v291 (`stock_deducted` NULL) keeps that old cap, the dose of the entry or its
+schedule. `POST /logs/:id/skip` and a repeated
+`POST .../logs` that turn a `taken` entry into something else credit nothing, as before, and
+leave `stock_deducted` standing: that much is still off the stock.
 
 **Taking an as-needed dose (#700).** "As needed" existed as a column, a form field and a badge since
 v65 — but there was no button anywhere: both booking paths hang off `data-schedule-id`, and a PRN
