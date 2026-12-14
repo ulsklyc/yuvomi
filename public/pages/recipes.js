@@ -34,6 +34,7 @@ import { showToast } from '/utils/toast-show.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 import { pantryQuantityLabel } from '/shared/pantry-units.js';
 import { locationLabel } from '/utils/pantry-locations.js';
+import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
 
 /** @type {any} */
 let _container = null;
@@ -2422,6 +2423,18 @@ function takeFromPantryMessage({ taken = [], skipped = [] }) {
 }
 
 /**
+ * Der offene Versuch je Rezept (#3288, die Regel der Einzelabbuchung in
+ * pantry.js, #1891): geht die Antwort verloren, weiss der Browser nicht, ob
+ * abgebucht wurde. Der naechste Tipp schickt dann DENSELBEN Idempotency-Key,
+ * und der Server (server/middleware/idempotency.js) antwortet mit der ersten
+ * Abbuchung, statt ein zweites Mal abzuziehen. Neu wird der Schluessel nach
+ * bekanntem Ergebnis (Antwort oder klare Absage) und fuer andere Mengen: andere
+ * Portionen sind eine andere Abbuchung.
+ * @type {Map<number, { key: string, body: string }>}
+ */
+const takeAttempts = new Map();
+
+/**
  * @param {any} recipe
  * @param {HTMLButtonElement | null} btn
  */
@@ -2440,8 +2453,16 @@ async function takeRecipeFromPantry(recipe, btn) {
       body.quantities = scaledIngredients(recipe.ingredients, factor).map((/** @type {any} */ ing) => ing.quantity);
       body.ingredientIds = recipe.ingredients.map((/** @type {any} */ ing) => ing.id);
     }
+    const sameRequest = JSON.stringify(body);
+    let attempt = takeAttempts.get(recipe.id);
+    if (!attempt || attempt.body !== sameRequest) {
+      attempt = { key: randomIdempotencyKey(), body: sameRequest };
+      takeAttempts.set(recipe.id, attempt);
+    }
     /** @type {any} */
-    const res = await api.post(`/recipes/${recipe.id}/take-from-pantry`, body);
+    const res = await api.post(`/recipes/${recipe.id}/take-from-pantry`, body, { headers: { 'Idempotency-Key': attempt.key } });
+    // Abgebucht und beantwortet: ein weiterer Tipp ist ein weiteres Kochen.
+    takeAttempts.delete(recipe.id);
     const changes = res.data?.changes ?? [];
     const { message, warn } = takeFromPantryMessage(res.data ?? {});
     refreshKitchenBadges();
@@ -2461,6 +2482,9 @@ async function takeRecipeFromPantry(recipe, btn) {
     // die fuenf Sekunden einer Quittung.
     showToast(message, warn ? 'warning' : (changes.length ? 'success' : 'info'), warn ? 10000 : 5000, undo);
   } catch (/** @type {any} */ err) {
+    // Nur ein offener Ausgang (Netz, 5xx, 408/429, „laeuft noch") haelt den
+    // Schluessel; jede andere Absage hat nichts gebucht.
+    if (!outcomeUnknown(err)) takeAttempts.delete(recipe.id);
     reportError(err, { owner, recipeId: recipe.id });
     if (err?.data?.reason === 'recipes_ingredients_changed') showChangedRecipe(err.data.recipe, owner);
   } finally {
