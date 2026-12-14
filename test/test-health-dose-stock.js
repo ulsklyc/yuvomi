@@ -241,3 +241,53 @@ test('Gefuellte Zeile: PATCH auf pending ohne stock_credit schreibt den gespeich
   await call('POST', `/logs/${lid}/undo`, { stock_credit: 0.1 });
   assert.equal(stockOf(id), 0.5, 'der Client-Betrag zaehlt nicht, wo der Abzug bekannt ist');
 });
+
+// --------------------------------------------------------
+// Review zu #3232: Loeschen, negativer Bestand, Antwort von undo.
+// --------------------------------------------------------
+
+test('DELETE eines genommenen Eintrags ohne Plan schreibt den gespeicherten Abzug gut, eine Altzeile nicht', async () => {
+  const med = await call('POST', '/medications', { name: 'Loeschprobe', prn: true, stock_qty: 0.5 });
+  const id = med.body.data.id;
+  const taken = await call('POST', `/medications/${id}/logs`, { status: 'taken', dose_qty: 1, stock_deduct: 1 });
+  assert.equal(stockOf(id), 0);
+  // Der Dialog loescht erst nach der Toast-Frist (deleteRowWithUndo): beim
+  // Server kommt nur das endgueltige DELETE an, die Gutschrift ist es auch.
+  const removed = await call('DELETE', `/logs/${taken.body.data.id}`);
+  assert.equal(removed.status, 200);
+  assert.equal(stockOf(id), 0.5, 'eine geloeschte Einnahme fehlt nicht mehr im Bestand');
+
+  // Ein ausgelassener Eintrag hat nichts abgezogen.
+  const skipped = await call('POST', `/medications/${id}/logs`, { status: 'skipped', dose_qty: 1 });
+  await call('DELETE', `/logs/${skipped.body.data.id}`);
+  assert.equal(stockOf(id), 0.5);
+
+  // Altzeile: nichts bekannt, nichts gutgeschrieben - wie bisher.
+  const legacy = await call('POST', `/medications/${id}/logs`, { status: 'taken', dose_qty: 1, stock_deduct: 1 });
+  db.prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(legacy.body.data.id);
+  await call('DELETE', `/logs/${legacy.body.data.id}`);
+  assert.equal(stockOf(id), 0);
+});
+
+test('Negativer Bestand: der Abzug ist nie negativ, gespeichert 0, Gutschrift 0', async () => {
+  const { id, lid } = await pendingEntry('Minusbestand', -3);
+  const taken = await call('PATCH', `/logs/${lid}`, { status: 'taken', stock_deduct: 1 });
+  assert.equal(taken.body.stock_deducted, 0, 'von -3 geht nichts ab');
+  assert.equal(storedOf(lid), 0);
+  const after = stockOf(id);
+  const back = await call('PATCH', `/logs/${lid}`, { status: 'pending' });
+  assert.equal(back.body.stock_credited, 0);
+  assert.equal(stockOf(id), after, 'die Gutschrift bewegt nichts');
+});
+
+test('undo meldet stock_credited wie PATCH', async () => {
+  const { id, lid } = await pendingEntry('Undo-Antwort', 0.5);
+  await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  const undo = await call('POST', `/logs/${lid}/undo`, {});
+  assert.equal(undo.status, 200);
+  assert.equal(undo.body.stock_credited, 0.5);
+  assert.equal(stockOf(id), 0.5);
+  const prn = await call('POST', `/medications/${id}/logs`, { status: 'skipped', dose_qty: 1 });
+  const undoSkip = await call('POST', `/logs/${prn.body.data.id}/undo`, {});
+  assert.deepEqual(undoSkip.body, { data: { id: prn.body.data.id, removed: true }, stock_credited: 0 });
+});

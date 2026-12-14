@@ -60,7 +60,10 @@ function deductStock(medId, qty) {
   // WAS WIRKLICH ABGING, nicht was verlangt war (R23, D6): bei 0,5 Tabletten
   // Rest und einer Dosis von 1 gehen 0,5 ab. Genau das schreibt das
   // Zuruecknehmen wieder gut - sonst stuende danach mehr da als vorher.
-  return before - Math.max(0, before - qty);
+  // NIE NEGATIV (Review zu #3232): bei einem Bestand unter 0 (das Formular
+  // nimmt ihn an) ergaebe die Differenz einen negativen "Abzug", und den
+  // schriebe jede Gutschrift als Abzug zurueck. Abgegangen ist dann nichts.
+  return Math.max(0, before - Math.max(0, before - qty));
 }
 
 /**
@@ -89,7 +92,7 @@ function bookDose(logId, medId, qty) {
  * Nimmt die Buchung eines genommenen Eintrags zurueck: schreibt gut, was sie
  * abzog, und raeumt den Abzug in der Zeile ab (NULL). JEDER Wechsel WEG von
  * `taken` laeuft hierueber (PATCH, undo, skip, ein wiederholtes POST
- * .../logs), in der Transaktion des Aufrufers: der Bestand bildet ab, was
+ * .../logs, DELETE), in der Transaktion des Aufrufers: der Bestand bildet ab, was
  * eingenommen wurde, gleich auf welchem Weg - auch ueber API und MCP. Gibt den
  * gutgeschriebenen Betrag zurueck.
  *
@@ -705,7 +708,17 @@ router.delete('/logs/:id', validateRequest(), (req, res) => {
     });
   }
 
-  db.get().prepare('DELETE FROM medication_logs WHERE id = ?').run(id);
+  // EINE GELOESCHTE EINNAHME FEHLT NICHT MEHR IM BESTAND (Review zu #3232):
+  // der gespeicherte Abzug geht zurueck, in derselben Transaktion wie das
+  // Loeschen (creditDose; eine Altzeile ohne ihn bucht wie bisher nichts).
+  // Ein Wiederherstellen gibt es am Server nicht: der Dialog nimmt die Zeile
+  // nur aus dem Bild und schickt DELETE erst mit dem Ende der Toast-Frist
+  // (deleteRowWithUndo), "Rueckgaengig" erreicht den Server nie. Was hier
+  // ankommt, ist endgueltig - die Gutschrift auch.
+  withTx(db.get(), () => {
+    if (logRow.status === 'taken') creditDose(logRow, null);
+    db.get().prepare('DELETE FROM medication_logs WHERE id = ?').run(id);
+  });
   res.json({ data: { id } });
 });
 
@@ -742,16 +755,20 @@ router.post('/logs/:id/undo', validateRequest(), (req, res) => {
   // Abzug aus der Zeile zurueck; nur bei einer Altzeile ohne ihn kommt der
   // Betrag vom Client, NIE MEHR ALS DIE DOSIS DES EINTRAGS (Sicherheitspruefung
   // zu R23, creditDose).
-  const removed = withTx(db.get(), () => {
-    if (logRow.status === 'taken') creditDose(logRow, credit);
+  // Die Antwort nennt wie PATCH, was gutgeschrieben wurde (`stock_credited`).
+  const { removed, credited } = withTx(db.get(), () => {
+    const credited = logRow.status === 'taken' ? creditDose(logRow, credit) : 0;
     if (!logRow.schedule_id) {
       db.get().prepare('DELETE FROM medication_logs WHERE id = ?').run(id);
-      return true;
+      return { removed: true, credited };
     }
     db.get().prepare("UPDATE medication_logs SET status = 'pending', taken_at = NULL WHERE id = ?").run(id);
-    return false;
+    return { removed: false, credited };
   });
-  res.json({ data: removed ? { id, removed: true } : db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id) });
+  res.json({
+    data: removed ? { id, removed: true } : db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id),
+    stock_credited: credited,
+  });
 });
 
 // POST /logs/:id/take
