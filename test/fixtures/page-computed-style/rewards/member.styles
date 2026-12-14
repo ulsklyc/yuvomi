@@ -191,6 +191,7 @@ main#component-root
           align-items: start
           row-gap: 32px
           column-gap: 24px
+          grid-template-columns: minmax(0px, 720px) minmax(360px, 1fr)
           div.page-columns__main
             display: flex
             box-sizing: border-box
@@ -250,6 +251,7 @@ main#component-root
                 align-items: center
                 row-gap: 16px
                 column-gap: 24px
+                grid-template-columns: auto minmax(0px, 1fr)
                 p.rw-own__balance
                   display: flex
                   box-sizing: border-box
@@ -458,6 +460,7 @@ main#component-root
                   align-items: center
                   row-gap: 16px
                   column-gap: 16px
+                  grid-template-columns: minmax(180px, 1.2fr) minmax(0px, 1.6fr) auto
                   button.rw-standing__id
                     display: flex
                     position: relative

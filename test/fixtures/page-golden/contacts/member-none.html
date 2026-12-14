@@ -1,0 +1,132 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/contacts 403
+# GET /api/v1/contacts/categories 403
+# GET /api/v1/contacts/meta 403
+# GET /api/v1/preferences 200
+# render rejected: ApiError: Du hast keinen Zugriff auf dieses Modul.
+<main id="component-root">
+  <div class="app-page app-page--list-detail app-page--reading contacts-page page-measure--narrow" data-composition="reading">
+    <div class="contacts-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Kontakte
+      </h1>
+      <label class="contacts-toolbar__search page-search page-toolbar__center" for="contacts-search">
+        <span class="page-search__label sr-only">
+          Name, Telefon oder E-Mail suchen
+        </span>
+        <span class="page-search__control">
+          <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+          </i>
+          <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="contacts-search" placeholder="Name, Telefon oder E-Mail suchen" spellcheck="false" type="search">
+          <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+            <i aria-hidden="true" data-lucide="x">
+            </i>
+          </button>
+        </span>
+      </label>
+      <div class="page-toolbar__actions">
+        <button class="btn btn--secondary" hidden id="contacts-select-cancel" type="button">
+          Abbrechen
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary page-tools-btn popover-menu__trigger" popovertarget="contacts-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div class="popover-menu" id="contacts-tools-menu" popover role="menu">
+          <button class="popover-menu__item" data-action="select-mode" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="list-checks">
+            </i>
+            <span>
+              Auswählen
+            </span>
+          </button>
+          <button class="popover-menu__item" data-action="import-vcard" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="upload">
+            </i>
+            <span>
+              vCard importieren
+            </span>
+          </button>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" data-action="manage-categories" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Kategorien verwalten
+            </span>
+          </button>
+        </div>
+        <input accept=".vcf,text/vcard" hidden id="contacts-import-input" type="file">
+      </div>
+    </div>
+    <div aria-live="polite" class="sr-only" id="contacts-status" role="status">
+    </div>
+    <div class="contacts-split split-view">
+      <div aria-busy="true" class="contacts-list page-scrollport split-view__list" data-scroll-port="contacts" id="contacts-list">
+        <div aria-label="Kategorie" class="contacts-filters page-chip-row" data-pending id="contacts-filters" role="group">
+        </div>
+        <div class="contacts-rows" id="contacts-rows">
+          <div aria-hidden="true" class="skeleton-list">
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <section aria-label="Kontaktdetails" class="split-view__detail" id="contacts-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="contact-round">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Kontakt
+            </h2>
+            <p class="empty-state__description">
+              Nummern, Adressen und Notizen erscheinen dann hier.
+            </p>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body hidden>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Neuer Kontakt" class="page-fab" data-dock-label="Kontakt" id="fab-new-contact">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

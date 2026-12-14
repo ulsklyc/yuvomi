@@ -983,7 +983,7 @@ const withoutComments = (src) => {
 // Waehrung gibt es auch ausserhalb von Budget (Hauspflege rechnet Tages- und
 // Stundensaetze ab, das Inventar fuehrt Kaufpreise, der Einkauf Preise).
 const inventory = pageSource('inventory');
-const shoppingPage = read('../public/pages/shopping.js');
+const shoppingPage = pageSource('shopping');
 const transferDialog = read('../public/components/budget-transfer-dialog.js');
 const MONEY_INPUT_PAGES = [...BUDGET_PAGES, ['housekeeping.js', housekeeping], ['inventory.js', inventory],
   ['budget-transfer-dialog.js', transferDialog]];
@@ -1179,7 +1179,7 @@ test('keine Seite schreibt einen Dezimaltrenner von Hand um', () => {
   // nur ungesehen: unter en-US wurde "1,000 g" zur Menge 1 (Faktor 1000), unter ar-EG
   // oder fa kam eine Eingabe in oestlichen Ziffern gar nicht erst an, weil `\d` ASCII
   // ist. Ein Guard, der eine bekannte Fundstelle ausnimmt, haelt genau sie offen.
-  const einkauf = withoutComments(read('../public/pages/shopping.js'));
+  const einkauf = withoutComments(pageSource('shopping'));
   assert.doesNotMatch(einkauf, /function (centsToInput|inputToCents)\b/,
     'shopping.js rechnet Preise wieder selbst um');
   assert.match(einkauf, /amountInputToCents\(priceRoh/,
@@ -2443,12 +2443,33 @@ test('was noch aussteht, steht unter den Summenkarten', () => {
   assert.ok(budgetCss.includes('.budget-pending-note'), 'Hinweiszeile ohne Stil');
 });
 
-test('die Bestätigungspflicht ist eine Eigenschaft der Serie', () => {
-  const modal = budget.slice(budget.indexOf('id="bm-recurrence-options"'), budget.indexOf('renderDocumentAttachField', budget.indexOf('id="bm-recurrence-options"')));
-  assert.ok(modal.includes('bm-confirm-first'), 'Schalter fehlt im Wiederholungs-Block');
-  assert.ok(modal.includes('budget.confirmFirstLabel'), 'Beschriftung fehlt');
-  assert.ok(budget.includes('recurrence_confirm: confirmFirst'), 'Feld reist nicht zum Server');
+test('die Bestätigungspflicht steht hinter „Weitere Angaben", vor „Wiederkehrend" und außerhalb des Serienblocks (#637, #2534)', (t) => {
+  // Der Loader-Stub von advancedSection reicht Inhalt und Optionen an diesen Haken.
+  const g = /** @type {any} */ (globalThis);
+  g.__advancedSection = (/** @type {string} */ inner, /** @type {{ open?: boolean }} */ opts = {}) => `<details class="form-advanced"${opts.open ? ' open' : ''}>${inner}</details>`;
+  t.after(() => { delete g.__advancedSection; });
+  const neu = /** @type {any} */ (buchungsDialog({ mode: 'create' })).content;
+  const fold = neu.indexOf('class="form-advanced"');
+  const schalter = neu.indexOf('id="bm-confirm-first"');
+  assert.ok(fold > 0 && schalter > fold, 'Schalter steht hinter „Weitere Angaben", nicht im Hauptbereich');
+  assert.ok(schalter < neu.indexOf('id="bm-recurring"'), 'Schalter steht vor „Wiederkehrend"');
+  const serienBlock = neu.slice(neu.indexOf('id="bm-recurrence-options"'), neu.indexOf('</div>', neu.indexOf('id="bm-virtual"')));
+  assert.ok(!serienBlock.includes('bm-confirm-first'), 'Schalter ist für Einzelbuchungen erreichbar, nicht im Serienblock versteckt');
+  assert.doesNotMatch(neu, /id="bm-confirm-first"[^>]*checked/, 'neue Buchung ist nicht erwartet');
+
+  const erwartet = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 5, title: 'Handwerker', amount: -120, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 0, is_pending: 1 } })).content;
+  assert.match(erwartet, /id="bm-confirm-first"[^>]*checked/, 'erwartete Einzelbuchung öffnet mit gesetztem Schalter');
+  assert.match(erwartet, /<details class="form-advanced"[^>]*\bopen\b/, 'ein gesetzter Schalter steht nicht hinter einem geschlossenen Riegel');
+  assert.match(erwartet, /id="bm-confirm-first-hint"[^>]*>[^<]*confirmFirstHintSingle|Diese Buchung wartet/, 'Einzelbuchung trägt den Einzel-Hinweis');
+
+  const serie = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 6, title: 'Strom', amount: -80, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 1, recurrence_confirm: 1, is_pending: 0 } })).content;
+  assert.match(serie, /id="bm-confirm-first"[^>]*checked/, 'Serie mit Bestätigungspflicht öffnet mit gesetztem Schalter');
+  assert.doesNotMatch(serie, /confirmFirstHintSingle|Diese Buchung wartet/, 'Serie trägt den Serien-Hinweis');
+
+  const rate = /** @type {any} */ (buchungsDialog({ mode: 'edit', entry: { id: 7, title: 'Rate', amount: -100, category: 'housing', subcategory: 'rent', date: '2026-06-10', is_recurring: 0, is_pending: 0, loan_payment_id: 3 } })).content;
+  assert.match(rate, /<div class="form-group" hidden>\s*<div[^>]*>[\s\S]{0,400}id="bm-confirm-first"/, 'Darlehensrate zeigt den Schalter nicht');
 });
+
 
 // --------------------------------------------------------
 // Rate eines Darlehens im Eintrags-Dialog (#638/#859)
@@ -2571,9 +2592,9 @@ test('occurrenceSeriesBody: kein Rhythmus, kein Datum, nur Geaendertes (#1546)',
   };
   assert.deepEqual(budgetUi.occurrenceSeriesBody(dialogBody, entry), { title: 'Miete neu' });
 
-  const changed = budgetUi.occurrenceSeriesBody({ ...dialogBody, amount: -950, account_id: null, responsible_user_ids: [2] }, entry);
+  const changed = budgetUi.occurrenceSeriesBody({ ...dialogBody, amount: -950, account_id: null, responsible_user_ids: [2], is_pending: 1 }, entry);
   assert.deepEqual(changed, { title: 'Miete neu', amount: -950, account_id: null, responsible_user_ids: [2] });
-  for (const key of ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'date']) {
+  for (const key of ['is_recurring', 'recurrence_interval', 'recurrence_interval_count', 'recurrence_virtual', 'recurrence_confirm', 'is_pending', 'date']) {
     assert.ok(!(key in changed), `${key} darf nie mit`);
   }
 });
@@ -7491,6 +7512,113 @@ test('Erfolg nach Dialogwechsel - jeder Weg schliesst nur mit dem Kontext von VO
   }
 });
 
+test('der Schalter reist je nach „Wiederkehrend" als is_pending oder recurrence_confirm, der Hinweis folgt (#2534)', async () => {
+  const s = budgetUi.state;
+  const g = /** @type {any} */ (globalThis);
+  const zuvor = { ...s };
+  Object.assign(s, {
+    month: '2026-06', activeTab: 'budget', budgetMode: 'shared', currency: 'EUR', entries: [], accounts: [], members: [], loans: [],
+    meta: { expenseCategories: [{ key: 'misc', name: 'Sonstiges' }], incomeCategories: [], subcategories: {} },
+  });
+  const vorherToast = g.window.yuvomi.showToast;
+  g.window.yuvomi.showToast = () => {};
+  budgetUi.updateTabsForTest({ classList: { toggle() {} }, querySelector: () => null });
+  /** @type {Array<[string, any]>} */
+  const gesendet = [];
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    post: async (/** @type {string} */ path, /** @type {any} */ body) => { gesendet.push([path, body]); return { data: { id: 99 } }; },
+    put: async () => ({ data: {} }), patch: async () => ({ data: {} }), delete: async () => ({ data: {} }),
+  };
+  g.__closeModal = () => {};
+  g.__modalContextId = () => 'x';
+  try {
+    /** @type {Array<[boolean, { is_pending: number, recurrence_confirm: number }]>} */
+    const faelle = [[false, { is_pending: 1, recurrence_confirm: 0 }], [true, { is_pending: 0, recurrence_confirm: 1 }]];
+    for (const [wiederkehrend, erwartet] of faelle) {
+      gesendet.length = 0;
+      /** @type {any} */
+      let opts = null;
+      g.__openModal = (/** @type {any} */ o) => { opts = o; };
+      budgetUi.openBudgetModal({ mode: 'create' });
+      delete g.__openModal;
+      const { panel, ausloesen } = attrappenPanel({ ...BUDGET_BUCHUNG_WERTE, '#bm-recurring': { checked: wiederkehrend }, '#bm-confirm-first': { checked: true } });
+      opts.onSave(panel);
+      ausloesen('#bm-recurring', 'change');
+      const hinweis = panel.querySelector('#bm-confirm-first-hint').textContent;
+      assert.equal(/Single|Diese Buchung/.test(hinweis), !wiederkehrend, `Hinweis passt zu wiederkehrend=${wiederkehrend}: ${hinweis}`);
+      await ausloesen('#bm-save');
+      /** @type {any} */
+      const body = gesendet.find(([path]) => path === '/budget')?.[1];
+      assert.ok(body, `POST /budget ging raus (${JSON.stringify(gesendet.map(([p]) => p))})`);
+      assert.equal(body.is_pending, erwartet.is_pending, `is_pending bei wiederkehrend=${wiederkehrend}`);
+      assert.equal(body.recurrence_confirm, erwartet.recurrence_confirm, `recurrence_confirm bei wiederkehrend=${wiederkehrend}`);
+    }
+  } finally {
+    delete g.__apiStub; delete g.__closeModal; delete g.__modalContextId; delete g.__openModal;
+    g.window.yuvomi.showToast = vorherToast;
+    Object.assign(s, zuvor);
+  }
+});
+
+/* DAS ENDE EINER SERIE BUCHTE IHRE ERSTE ZAHLUNG AUS (Codex-Befund an #2986).
+ * Eine Serie mit "Erst nach Bestaetigung buchen" oeffnet mit angehaktem
+ * Schalter, er traegt dort recurrence_confirm. Wer "Wiederkehrend" abwaehlt,
+ * um die Serie zu beenden, schickte denselben Haken als is_pending: 1, und der
+ * PUT speichert ihn. Die schon gebuchte erste Zahlung fiel still aus Summen und
+ * Kontostaenden. Beim Wechsel zeigt der Schalter den gespeicherten Stand des
+ * neuen Modus, nicht den des alten. */
+test('wer eine bestaetigungspflichtige Serie beendet, laesst die erste Buchung gebucht (#2534)', async () => {
+  const s = budgetUi.state;
+  const g = /** @type {any} */ (globalThis);
+  const zuvor = { ...s };
+  Object.assign(s, {
+    month: '2026-06', activeTab: 'budget', budgetMode: 'shared', currency: 'EUR', entries: [], accounts: [], members: [], loans: [],
+    meta: { expenseCategories: [{ key: 'misc', name: 'Sonstiges' }], incomeCategories: [], subcategories: {} },
+  });
+  const vorherToast = g.window.yuvomi.showToast;
+  g.window.yuvomi.showToast = () => {};
+  budgetUi.updateTabsForTest({ classList: { toggle() {} }, querySelector: () => null });
+  /** @type {Array<[string, any]>} */
+  const gesendet = [];
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    post: async () => ({ data: {} }),
+    put: async (/** @type {string} */ path, /** @type {any} */ body) => { gesendet.push([path, body]); return { data: { id: 31 } }; },
+    patch: async () => ({ data: {} }), delete: async () => ({ data: {} }),
+  };
+  g.__closeModal = () => {};
+  g.__modalContextId = () => 'x';
+  try {
+    /** @type {any} */
+    const entry = BUDGET_BUCHUNG({ id: 31, is_recurring: 1, recurrence_confirm: 1, is_pending: 0 });
+    /** @type {any} */
+    let opts = null;
+    g.__openModal = (/** @type {any} */ o) => { opts = o; };
+    budgetUi.openBudgetModal({ mode: 'edit', entry });
+    delete g.__openModal;
+    // Der Schalter steht, wie die Serie ihn oeffnet, auf an; abgewaehlt wird nur "Wiederkehrend".
+    const { panel, ausloesen } = attrappenPanel({ ...BUDGET_BUCHUNG_WERTE, '#bm-recurring': { checked: false }, '#bm-confirm-first': { checked: true } });
+    opts.onSave(panel);
+    ausloesen('#bm-recurring', 'change');
+    assert.equal(panel.querySelector('#bm-confirm-first').checked, false, 'der Schalter zeigt den Stand der gebuchten ersten Zahlung');
+    await ausloesen('#bm-save');
+    /** @type {any} */
+    const body = gesendet.find(([path]) => path === '/budget/31')?.[1];
+    assert.ok(body, `PUT /budget/31 ging raus (${JSON.stringify(gesendet.map(([p]) => p))})`);
+    assert.equal(body.is_recurring, 0, 'die Serie endet');
+    assert.equal(body.is_pending, 0, 'die erste Zahlung bleibt gebucht');
+    // Zurueck auf "Wiederkehrend": die Serie traegt ihre Bestaetigungspflicht wieder.
+    /** @type {any} */ (panel.querySelector('#bm-recurring')).checked = true;
+    ausloesen('#bm-recurring', 'change');
+    assert.equal(panel.querySelector('#bm-confirm-first').checked, true, 'die Serie zeigt wieder ihre Bestaetigungspflicht');
+  } finally {
+    delete g.__apiStub; delete g.__closeModal; delete g.__modalContextId; delete g.__openModal;
+    g.window.yuvomi.showToast = vorherToast;
+    Object.assign(s, zuvor);
+  }
+});
+
 // --------------------------------------------------------
 // D8 (Critique R21): Rot nur fuer echte Ueberziehung oder Fehler
 // --------------------------------------------------------
@@ -7910,7 +8038,7 @@ test('R23: ein Satzbaustein fuer Geldfehler, auch mit den Stellen des Servers', 
   const precision = (digits) => amountProblemText('precision', 'EUR', { digits });
   assert.notEqual(precision(3), precision(2), 'die Stellen des Servers bestimmen den Schritt');
   assert.equal(amountProblemText('precision', 'EUR'), amountProblemText('precision', 'EUR', {}), 'ohne Stellen die der Waehrung');
-  const rewards = withoutComments(read('../public/pages/rewards.js'));
+  const rewards = withoutComments(pageSource('rewards'));
   assert.doesNotMatch(rewards, /function moneyAmountProblemText/, 'kein zweiter Baustein in den Belohnungen');
   assert.match(rewards, /amountProblemText\(problem, moneyCurrencyCode\(ctx\), \{ digits: moneyDigits\(ctx\) \}\)/);
 });

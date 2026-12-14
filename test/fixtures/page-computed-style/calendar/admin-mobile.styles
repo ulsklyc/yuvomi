@@ -248,6 +248,7 @@ main#component-root
             display: grid
             box-sizing: border-box
             min-height: auto
+            grid-template-columns: minmax(0px, 1fr)
             user-select: none
             span.cal-toolbar__view-menu-label
               display: block

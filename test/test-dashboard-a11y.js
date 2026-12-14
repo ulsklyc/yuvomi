@@ -1382,7 +1382,7 @@ test('DW p11: verlaesst man die Uebersicht, waehrend ein Anlegen-Blatt laedt, ge
     const sheets = {
       '/tasks': (await import('../public/pages/tasks/index.ts')).openNewTask,
       '/calendar': (await import('../public/pages/calendar/index.ts')).openNewEvent,
-      '/notes': (await import('../public/pages/notes.js')).openNewNote,
+      '/notes': (await import('../public/pages/notes/index.ts')).openNewNote,
     };
     for (const [route, openNew] of Object.entries(sheets)) {
       // Gegenprobe: bleibt die Uebersicht stehen, geht das Formular auf.
