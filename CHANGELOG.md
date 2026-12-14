@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Stock: four more units, tube, roll, box and portion (#2607).** Toothpaste, kitchen roll,
+  a box of tea and a portion of frozen soup no longer have to be counted as pieces. The units
+  count in steps of one, show in every language with their plural, and a shopping quantity like
+  "2 rolls" or "3 Rollen" is read as that unit when it moves to the pantry. For API clients,
+  `unit` on the pantry endpoints additionally accepts `tube`, `roll`, `box` and `portion`.
 - **Single budget entries and transfers can wait for confirmation before they count (#2534).** The
   "Book only after confirmation" switch in the entry and transfer dialogs now applies to one-off
   entries and transfers as well as recurring series. An expected entry (`is_pending = 1`) is listed
