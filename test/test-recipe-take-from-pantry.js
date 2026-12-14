@@ -341,6 +341,21 @@ test('Codex P2: a grouped amount ("1,000 g", "1.000 g") is ambiguous and skipped
   assert.equal(qty(sugar), 2000, 'nothing taken by guess');
 });
 
+test('Codex P2: Arabic separators are unambiguous - "١٫٢٥٠ l" is 1.25 l, "١٬٢٥٠ g" is 1250 g', async () => {
+  assert.deepEqual(parseIngredientAmount('١٫٢٥٠ l'), { amount: 1.25, unit: 'l' });
+  assert.deepEqual(parseIngredientAmount('١٬٢٥٠ g'), { amount: 1250, unit: 'g' });
+  // Fremde Ziffern mit einem ASCII-Trenner bleiben mehrdeutig.
+  assert.equal(parseIngredientAmount('١,٢٥٠ g'), null);
+
+  asMember({});
+  const milk = seedPantry('Ayran', 2, 'l');
+  const recipeId = seedRecipe([{ name: 'Ayran', quantity: '١٫٢٥٠ l', pantry: milk }]);
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual(res.body.data.skipped, []);
+  assert.equal(qty(milk), 0.75);
+});
+
 test('Codex P2: a take whose undo would not fit into one request is refused before anything is written', async () => {
   asMember({});
   const LIMIT = 1000;

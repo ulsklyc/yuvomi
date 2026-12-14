@@ -2457,8 +2457,11 @@ function takeFromPantryMessage({ taken = [], skipped = [] }) {
  * bekanntem Ergebnis (Antwort oder klare Absage) und fuer andere Mengen: andere
  * Portionen sind eine andere Abbuchung. Und nur fuer eine Weile
  * (DOSE_RETRY_WINDOW_MS, wie bei einer Dosis): wer spaeter tippt - das Tablet
- * in der Kueche am naechsten Tag -, kocht neu und wiederholt nichts.
- * @type {Map<number, { key: string, body: string, at: number }>}
+ * in der Kueche am naechsten Tag -, kocht neu und wiederholt nichts. Das
+ * Fenster beginnt beim LETZTEN offenen Ausgang, nicht beim Absenden (wie
+ * `failedAt` in createDoseAttempts()): eine Abbuchung, die drei Minuten haengt
+ * und dann abreisst, ist beim sofortigen naechsten Tipp noch dieselbe.
+ * @type {Map<number, { key: string, body: string, failedAt: number | null }>}
  */
 const takeAttempts = new Map();
 
@@ -2494,10 +2497,12 @@ async function takeRecipeFromPantry(recipe, btn) {
     // alte Antwort zurueck, statt die neuen Mengen abzuziehen.
     const sameRequest = JSON.stringify([body, (recipe.ingredients ?? []).map((/** @type {any} */ ing) => [ing.id, ing.quantity])]);
     let attempt = takeAttempts.get(recipe.id);
-    if (!attempt || attempt.body !== sameRequest || Date.now() - attempt.at > DOSE_RETRY_WINDOW_MS) {
-      attempt = { key: randomIdempotencyKey(), body: sameRequest, at: Date.now() };
+    if (!attempt || attempt.body !== sameRequest
+      || (attempt.failedAt !== null && Date.now() - attempt.failedAt > DOSE_RETRY_WINDOW_MS)) {
+      attempt = { key: randomIdempotencyKey(), body: sameRequest, failedAt: null };
       takeAttempts.set(recipe.id, attempt);
     }
+    attempt.failedAt = null; // laeuft wieder
     /** @type {any} */
     const res = await api.post(`/recipes/${recipe.id}/take-from-pantry`, body, { headers: { 'Idempotency-Key': attempt.key } });
     // Ein 200, dessen Rumpf unterwegs abriss, kommt aus apiFetch() als `null`:
@@ -2528,6 +2533,10 @@ async function takeRecipeFromPantry(recipe, btn) {
     // Nur ein offener Ausgang (Netz, 5xx, 408/429, „laeuft noch") haelt den
     // Schluessel; jede andere Absage hat nichts gebucht.
     if (!outcomeUnknown(err)) takeAttempts.delete(recipe.id);
+    else {
+      const kept = takeAttempts.get(recipe.id);
+      if (kept) kept.failedAt = Date.now();
+    }
     reportError(err, { owner, recipeId: recipe.id });
     if (err?.data?.reason === 'recipes_ingredients_changed') showChangedRecipe(err.data.recipe, owner);
   } finally {

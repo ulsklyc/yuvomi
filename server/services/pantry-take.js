@@ -30,7 +30,7 @@
  * /pantry/import-shopping/undo.
  */
 
-import { toAsciiDigits } from '../../public/shared/digits.js';
+import { asciiDigit, toAsciiDigits } from '../../public/shared/digits.js';
 import { ingredientAmountInPantryUnit, normalizePantryQuantity } from '../../public/shared/pantry-units.js';
 import { parseQuantity } from './shopping-import.js';
 import { syncPantryExpiryReminder, resolvePantryAccess } from './pantry-reminders.js';
@@ -62,8 +62,13 @@ export function parseIngredientAmount(text) {
   // als Dezimalzahl (1), und der Text der Zutat sagt nicht, in welcher Region
   // er geschrieben wurde. Abgezogen wird dann nichts statt das Falsche - wie
   // der Portionen-Skalierer, der eine gruppierte Menge stehen laesst
-  // (utils/scale-quantity.js). „0,250 kg" ist keine Gruppierung.
-  if (/^[1-9]\d{0,2}(?:[.,]\d{3})+(?!\d)/.test(ascii)) return null;
+  // (utils/scale-quantity.js). „0,250 kg" ist keine Gruppierung. Gemessen
+  // wird mit umgeschriebenen Ziffern, aber den ORIGINALEN Trennern: die
+  // arabischen sind eindeutig („١٫٢٥٠" ist 1,25, „١٬٢٥٠" ist 1250) und
+  // parseQuantity() liest sie richtig - nach toAsciiDigits() saehen sie aus
+  // wie die mehrdeutigen ASCII-Zeichen.
+  const digitsOnly = [...raw].map((char) => asciiDigit(char) ?? char).join('');
+  if (/^[1-9]\d{0,2}(?:[.,]\d{3})+(?!\d)/.test(digitsOnly)) return null;
 
   const vulgar = ascii.match(/^(\d+)?\s*([½⅓⅔¼¾⅕⅙⅛])\s*(.*)$/);
   if (vulgar) {

@@ -147,6 +147,39 @@ test('#3288: a kept key is not reused for an edited recipe, nor after the retry 
   }
 });
 
+test('Codex P2: the retry window starts at the last unknown outcome, not at the first send', async () => {
+  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
+  /** @type {Array<string | undefined>} */
+  const keys = [];
+  const before = G.__apiStub;
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  let call = 0;
+  G.__apiStub = {
+    post: async (/** @type {string} */ _path, /** @type {any} */ _body, /** @type {any} */ opts) => {
+      keys.push(opts?.headers?.['Idempotency-Key']);
+      call += 1;
+      // Die erste Abbuchung haengt drei Minuten, dann reisst die Verbindung.
+      if (call === 1) { now += 3 * 60 * 1000; return fail(0)(); }
+      return ok();
+    },
+    get: async () => ({ data: [] }),
+  };
+  recipes.setContainerForTest(document.createElement('div'));
+  const recipe = structuredClone(RECIPE);
+  recipe.id = 12;
+  try {
+    await recipes.takeRecipeFromPantry(recipe, null);
+    await recipes.takeRecipeFromPantry(recipe, null);
+    assert.equal(keys[1], keys[0], 'a retry right after a stalled failure is the same take');
+  } finally {
+    Date.now = realNow;
+    G.__apiStub = before;
+    clearPermissions();
+  }
+});
+
 test('#3288: 409 recipes_ingredients_changed - the changed recipe is shown, and the next tap is a new take', async () => {
   setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
   /** @type {Array<string | undefined>} */
