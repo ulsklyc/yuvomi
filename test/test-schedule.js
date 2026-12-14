@@ -3861,7 +3861,7 @@ test('R24 S12: Extra ohne Schichttyp meldet sich beim Absenden am Hinweis, statt
 test('#3130: die Feldzeile bricht per Container-Query in zwei Zeilen, Griff + Name oben', async () => {
   const { eachRule } = await import('./css-rules.js');
   const rules = [...eachRule(readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8'))];
-  /** @param {string} sel */
+  /** @param {string} sel @param {boolean} inContainer */
   const find = (sel, inContainer) => rules.filter((r) => r.selector.split(',').map((s) => s.trim()).includes(sel)
     && (inContainer ? r.at.some((a) => /^@container\b/.test(a)) : r.at.length === 0));
   const host = find('.schedule-type-fields-rows', false)[0];
