@@ -549,10 +549,6 @@ function twoFactorErrorText(err) {
  * sichtbare Handlung und keinen halb ausgefuellten Zwischenstand.
  *
  * @param {HTMLElement} container
- * @param {() => Promise<void>} reload
- */
-/**
- * @param {HTMLElement} container
  * @param {() => Promise<void>} reload  zeichnet die Seite neu
  * @param {() => void} [onChanged]  zeichnet den Verlauf der Anmeldewege neu,
  *   sobald der Server eine Aenderung gebucht hat (#3002) - nicht erst, wenn die

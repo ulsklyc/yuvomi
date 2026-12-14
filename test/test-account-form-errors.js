@@ -131,13 +131,12 @@ function fakeTwoFactorCard() {
 // Einschalten und nach neuen Codes zeichnete sie sich erst neu, wenn die Codes
 // geschlossen wurden; solange sie offen standen, fehlte der Eintrag.
 test('#3002: der Verlauf zeichnet sich nach neuen Codes und nach dem Einschalten sofort neu', async () => {
-  // Dieselbe Instanz, die die Seite importiert (der Test-Loader loest `/api.js`
-  // auf); ein relativer Pfad gaebe eine zweite, und der Stub griffe nicht.
-  const apiUrl = '/api.js';
-  const { auth } = await import(apiUrl);
-  const saved = { regenerate: auth.regenerateRecoveryCodes, enable: auth.enableTwoFactor };
-  auth.regenerateRecoveryCodes = async () => ({ data: { recovery_codes: ['aaaa-bbbb'] } });
-  auth.enableTwoFactor = async () => ({ data: { recovery_codes: ['cccc-dddd'] } });
+  // Die Seite bekommt `/api.js` vom Stub des Test-Loaders; dessen Antworten
+  // kommen aus globalThis.__apiStub (das Muster der anderen Seiten-Tests).
+  /** @type {any} */ (globalThis).__apiStub = {
+    regenerateRecoveryCodes: async () => ({ data: { recovery_codes: ['aaaa-bbbb'] } }),
+    enableTwoFactor: async () => ({ data: { recovery_codes: ['cccc-dddd'] } }),
+  };
   try {
     let changed = 0; let reloaded = 0;
     const regen = fakeTwoFactorCard();
@@ -155,8 +154,7 @@ test('#3002: der Verlauf zeichnet sich nach neuen Codes und nach dem Einschalten
     assert.equal(changed, 2, 'eingeschaltet: ebenso');
     assert.equal(reloaded, 0);
   } finally {
-    auth.regenerateRecoveryCodes = saved.regenerate;
-    auth.enableTwoFactor = saved.enable;
+    delete /** @type {any} */ (globalThis).__apiStub;
   }
 });
 
