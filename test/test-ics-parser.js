@@ -342,6 +342,23 @@ test('expandRRULE: Windows-TZID ohne IANA-Aufloesung haelt Start UND Ende als Wa
   assert(occ.dtend === '2026-12-02T08:30:00', `dtend sollte dieselbe Form haben, kein Z: ${occ.dtend}`);
 });
 
+// #3083 Folgefehler: Die Dauer eines Windows-Zonentermins (zonenlose Wanduhr)
+// wurde bisher per `new Date(dtstart)` / `new Date(dtend)` gebildet - ohne Zone
+// liest das die Ziffern in der Prozesszone, und wenn DTSTART/DTEND eine
+// DST-Grenze DIESER Zone einrahmen, gewinnt oder verliert die Dauer selbst
+// eine Stunde. Hier rahmt der Master den Berliner Fruehjahrssprung
+// (29.03.2026, 02:00 -> 03:00) ein: 01:30-04:30 Wanduhr ist 3h, nicht 2h.
+test('expandRRULE: Dauer eines Windows-Zonentermins bleibt ueber die DST-Grenze zonenlose Wanduhrzeit (#3083)', () => {
+  const tz = 'W. Europe Standard Time';
+  const ics = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:dst-dur@x\r\nSUMMARY:Spring\r\n`
+    + `DTSTART;TZID=${tz}:20260329T013000\r\nDTEND;TZID=${tz}:20260329T043000\r\n`
+    + `RRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+  const [ev] = parseICS(ics);
+  const [occ] = expandRRULE(ev, '2026-03-29', '2026-03-29');
+  assert(occ.dtstart === '2026-03-29T01:30:00', `dtstart: ${occ.dtstart}`);
+  assert(occ.dtend === '2026-03-29T04:30:00', `dtend sollte die volle 3h-Wanduhrdauer behalten: ${occ.dtend}`);
+});
+
 // #1269: Beim Schnitt "dieser und alle folgenden" endet die alte Serie EINE
 // SEKUNDE VOR ihrem Start am Schnitttag (Open-Xchange), nicht am Vortag. Nur
 // den Datumsteil zu lesen laesst den Schnitttag eingeschlossen - und die neue

@@ -484,8 +484,15 @@ function expandRRULE(vevent, windowStart, windowEnd) {
   const timeSuffix = vevent.allDay ? '' : (vevent.dtstart.slice(10) || '');
   let durationMs = null;
   if (vevent.dtend) {
-    const s = new Date(vevent.allDay ? vevent.dtstart + 'T00:00:00Z' : vevent.dtstart);
-    const e = new Date(vevent.allDay ? vevent.dtend   + 'T00:00:00Z' : vevent.dtend);
+    // Fuer eine schwebende oder nicht unterstuetzte TZID (kein explizites Zonensuffix)
+    // die Dauer auf den zonenlosen Wanduhr-Ziffern selbst rechnen ('Z' nur zum
+    // Parsen anhaengen), sonst liest new Date(...) die Ziffern in der Prozesszone
+    // und die Dauer gewinnt oder verliert eine Stunde, wenn dtstart/dtend eine
+    // DST-Grenze der Containerzone einrahmen (#3083 Folgefehler bei der Expansion).
+    const s = new Date(vevent.allDay || !hasExplicitZone(vevent.dtstart)
+      ? Date.parse(`${vevent.dtstart}${vevent.allDay ? 'T00:00:00Z' : 'Z'}`) : vevent.dtstart);
+    const e = new Date(vevent.allDay || !hasExplicitZone(vevent.dtend)
+      ? Date.parse(`${vevent.dtend}${vevent.allDay ? 'T00:00:00Z' : 'Z'}`) : vevent.dtend);
     if (!isNaN(s) && !isNaN(e)) durationMs = e - s;
   }
   const countMatch = /;COUNT=(\d+)/i.exec(vevent.rrule);
