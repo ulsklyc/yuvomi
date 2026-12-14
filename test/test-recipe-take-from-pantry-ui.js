@@ -19,7 +19,9 @@ import assert from 'node:assert/strict';
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 globalThis.window = globalThis.window ?? {};
-globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
+globalThis.window.yuvomi = { ...globalThis.window.yuvomi, showToast() {} };
+/** The page reads its API stub from here (test-browser-loader.mjs). */
+const G = /** @type {any} */ (globalThis);
 
 const { installMiniDom } = await import('./mini-dom.js');
 installMiniDom();
@@ -47,8 +49,8 @@ test('#3288: every take goes out with an Idempotency-Key - kept while the outcom
   const sent = [];
   /** @type {Array<() => any>} */
   const answers = [];
-  const before = globalThis.__apiStub;
-  globalThis.__apiStub = {
+  const before = G.__apiStub;
+  G.__apiStub = {
     post: async (/** @type {string} */ path, /** @type {any} */ body, /** @type {any} */ opts) => {
       sent.push({ path, body, key: opts?.headers?.['Idempotency-Key'] });
       return answers.shift()?.();
@@ -93,7 +95,7 @@ test('#3288: every take goes out with an Idempotency-Key - kept while the outcom
     assert.notEqual(sent[10].key, unscaled, 'another amount is another take, with its own key');
   } finally {
     recipes.state.servingsChoice.delete(RECIPE.id);
-    globalThis.__apiStub = before;
+    G.__apiStub = before;
     clearPermissions();
   }
 });

@@ -646,10 +646,12 @@ router.post('/:id/take-from-pantry', requirePantryWrite, validateRequest(), (/**
   const recipe = db.get().prepare('SELECT id FROM recipes WHERE id = ?').get(id);
   if (!recipe) return res.status(404).json({ error: 'Recipe not found.', code: 404, reason: 'recipes_recipe_not_found' });
 
-  /** @type {{ id: number, name: string, quantity: string | null, pantry_product_id: number | null }[]} */
-  const ingredients = attachPantryMatches(req, db.get().prepare(
-    'SELECT id, recipe_id, name, quantity FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id ASC',
-  ).all(id));
+  // attachPantryMatches() kennt nur recipe_id und name; die Zeilen tragen die
+  // gelesenen Spalten und die Zuordnung dazu.
+  const ingredients = /** @type {{ id: number, name: string, quantity: string | null, pantry_product_id: number | null }[]} */ (
+    /** @type {unknown} */ (attachPantryMatches(req, db.get().prepare(
+      'SELECT id, recipe_id, name, quantity FROM recipe_ingredients WHERE recipe_id = ? ORDER BY id ASC',
+    ).all(id))));
 
   // Dieselben Pruefungen wie bei /:id/to-shopping-list (Begruendung dort).
   /** @type {{ quantities?: (string | null)[], ingredientIds?: number[] }} */
