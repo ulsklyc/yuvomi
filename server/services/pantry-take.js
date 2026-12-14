@@ -35,6 +35,8 @@ import { ingredientAmountInPantryUnit, normalizePantryQuantity } from '../../pub
 import { parseQuantity } from './shopping-import.js';
 import { syncPantryExpiryReminder, resolvePantryAccess } from './pantry-reminders.js';
 import { todayKey as householdToday } from '../utils/timezone.js';
+import { sqlInList } from '../utils/sql-in-list.ts';
+import { MAX_PANTRY_TAKE_CHANGES } from '../openapi/array-limits.js';
 
 const VULGAR_FRACTIONS = new Map([
   ['½', 1 / 2], ['⅓', 1 / 3], ['⅔', 2 / 3], ['¼', 1 / 4], ['¾', 3 / 4],
@@ -54,6 +56,14 @@ export function parseIngredientAmount(text) {
   const raw = String(text ?? '').trim();
   if (!raw) return null;
   const ascii = toAsciiDigits(raw);
+
+  // GRUPPIERT IST MEHRDEUTIG: „1,000 g" ist im Englischen ein Kilo, im
+  // Deutschen ein Gramm, „1.000 g" umgekehrt. parseQuantity() liest beides
+  // als Dezimalzahl (1), und der Text der Zutat sagt nicht, in welcher Region
+  // er geschrieben wurde. Abgezogen wird dann nichts statt das Falsche - wie
+  // der Portionen-Skalierer, der eine gruppierte Menge stehen laesst
+  // (utils/scale-quantity.js). „0,250 kg" ist keine Gruppierung.
+  if (/^[1-9]\d{0,2}(?:[.,]\d{3})+(?!\d)/.test(ascii)) return null;
 
   const vulgar = ascii.match(/^(\d+)?\s*([½⅓⅔¼¾⅕⅙⅛])\s*(.*)$/);
   if (vulgar) {
@@ -92,6 +102,33 @@ export function neededFromPantry(quantityText, pantryUnit) {
   if (normalizePantryQuantity(amount, { fallback: 0 }) <= 0) return { reason: 'no_amount' };
   return { amount };
 }
+
+/**
+ * Passt das Rueckgaengig dieser Abbuchung in EINE Anfrage? Obergrenze der
+ * `changes` sind die Chargen mit Bestand in der Einheit der zugeordneten
+ * Produkte; mehr als MAX_PANTRY_TAKE_CHANGES heisst: absagen, bevor etwas
+ * geschrieben wird (der Aufrufer antwortet 400 `pantry_take_too_large`).
+ * @param {any} database
+ * @param {{ pantry_product_id: number|null }[]} ingredients
+ */
+export function pantryTakeTooLarge(database, ingredients) {
+  const products = [...new Set(ingredients.map((ing) => ing.pantry_product_id).filter((id) => id))];
+  if (!products.length) return false;
+  const list = sqlInList(products);
+  const { n } = database.prepare(`
+    SELECT COUNT(*) AS n FROM pantry_items pi JOIN pantry_products p ON p.id = pi.product_id
+    WHERE pi.product_id IN (${list.sql}) AND pi.unit = p.unit AND pi.quantity > 0
+  `).get(list.param);
+  return n > MAX_PANTRY_TAKE_CHANGES;
+}
+
+/** Die 400 einer Abbuchung, deren Rueckgaengig nicht in eine Anfrage passte. */
+export const pantryTakeTooLargeAnswer = () => ({
+  error: `A take from the pantry touches at most ${MAX_PANTRY_TAKE_CHANGES} batches at a time.`,
+  code: 400,
+  reason: 'pantry_take_too_large',
+  params: { limit: MAX_PANTRY_TAKE_CHANGES },
+});
 
 /** Zwei Nachkommastellen, wie jede Menge im Vorrat (normalizePantryQuantity). */
 const round2 = (/** @type {number} */ n) => Math.round(n * 100) / 100;

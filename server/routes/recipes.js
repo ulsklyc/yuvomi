@@ -17,7 +17,7 @@ import { dataUrlContentMatches } from '../utils/file-signature.js';
 import { mayReadModule, mayWriteModule } from '../authorize/index.ts';
 import { handOverToShoppingList, handoverTooLarge, handoverTooLargeAnswer } from '../services/kitchen-handover.js';
 import { assignPantryProduct } from '../services/pantry-products.js';
-import { takeIngredientsFromPantry } from '../services/pantry-take.js';
+import { takeIngredientsFromPantry, pantryTakeTooLarge, pantryTakeTooLargeAnswer } from '../services/pantry-take.js';
 import { validateRequest } from '../api/validate-request.ts';
 import { sqlInList } from '../utils/sql-in-list.ts';
 
@@ -673,7 +673,12 @@ router.post('/:id/take-from-pantry', requirePantryWrite, validateRequest(), (/**
     quantities.forEach((q, i) => { ingredients[i].quantity = q?.trim() || null; });
   }
 
-  const result = withTx(db.get(), () => takeIngredientsFromPantry(db.get(), ingredients));
+  // Das Rueckgaengig muss in eine Anfrage passen: sonst absagen, bevor etwas
+  // geschrieben wird (in derselben Transaktion gezaehlt wie abgebucht).
+  const result = withTx(db.get(), () => (pantryTakeTooLarge(db.get(), ingredients)
+    ? null
+    : takeIngredientsFromPantry(db.get(), ingredients)));
+  if (!result) return res.status(400).json(pantryTakeTooLargeAnswer());
   res.json({ data: result });
 });
 

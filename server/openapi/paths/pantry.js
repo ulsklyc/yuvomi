@@ -2,7 +2,7 @@ import { op, idParam, withCaseReasons, withValidationRefusal } from '../helpers.
 import { MAX_SHORT, MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
 import { OPTIONAL_DATE_PATTERN } from '../../utils/datetime-pattern.js';
 import { PANTRY_UNITS, MAX_PANTRY_QUANTITY } from '../../../public/shared/pantry-units.js';
-import { MAX_INGREDIENTS, MAX_ORDER_ROWS, MAX_SHOPPING_ITEMS } from '../array-limits.js';
+import { MAX_ORDER_ROWS, MAX_PANTRY_TAKE_CHANGES, MAX_SHOPPING_ITEMS } from '../array-limits.js';
 
 /**
  * `min_quantity` on a pantry item since #1448, step 3: the product's value,
@@ -118,7 +118,7 @@ function takeUndoPath() {
         required: ['changes'],
         properties: {
           changes: {
-            type: 'array', maxItems: MAX_INGREDIENTS,
+            type: 'array', maxItems: MAX_PANTRY_TAKE_CHANGES,
             items: {
               type: 'object',
               required: ['pantry_item_id', 'quantity_taken'],

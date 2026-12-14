@@ -323,6 +323,49 @@ test('reminders across batches: an emptied batch loses its best-before reminder,
   assert.equal(reminder(second), 1);
 });
 
+test('Codex P2: a grouped amount ("1,000 g", "1.000 g") is ambiguous and skipped, never read as 1', async () => {
+  assert.equal(parseIngredientAmount('1,000 g'), null);
+  assert.equal(parseIngredientAmount('1.000 g'), null);
+  assert.equal(parseIngredientAmount('2.500.000 g'), null);
+  // Kein Tausender-Muster: unveraendert lesbar.
+  assert.deepEqual(parseIngredientAmount('1,5 kg'), { amount: 1.5, unit: 'kg' });
+  assert.deepEqual(parseIngredientAmount('0,250 kg'), { amount: 0.25, unit: 'kg' });
+  assert.deepEqual(parseIngredientAmount('1000 g'), { amount: 1000, unit: 'g' });
+
+  asMember({});
+  const sugar = seedPantry('Puderzucker', 2000, 'g');
+  const recipeId = seedRecipe([{ name: 'Puderzucker', quantity: '1,000 g', pantry: sugar }]);
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual(res.body.data.skipped, [{ name: 'Puderzucker', reason: 'no_amount' }]);
+  assert.equal(qty(sugar), 2000, 'nothing taken by guess');
+});
+
+test('Codex P2: a take whose undo would not fit into one request is refused before anything is written', async () => {
+  asMember({});
+  const LIMIT = 1000;
+  const insert = db.prepare('INSERT INTO pantry_items (name, quantity, unit, created_by) VALUES (?, ?, ?, ?)');
+  const ids = [];
+  for (let i = 0; i <= LIMIT; i += 1) ids.push(Number(insert.run('Teebeutel', 1, 'pcs', U).lastInsertRowid));
+  for (const id of ids) assignPantryProduct(db, id, { userId: U });
+  const recipeId = seedRecipe([{ name: 'Teebeutel', quantity: `${LIMIT + 1}`, pantry: ids[0] }]);
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 400, JSON.stringify(res.body));
+  assert.equal(res.body.reason, 'pantry_take_too_large');
+  assert.equal(res.body.params?.limit, LIMIT);
+  assert.equal(qty(ids[0]), 1, 'nothing written');
+  assert.equal(qty(ids[LIMIT]), 1);
+
+  // Bis zur Grenze passt das Undo in eine Anfrage.
+  db.prepare('UPDATE pantry_items SET quantity = 0 WHERE id = ?').run(ids[LIMIT]);
+  const ok = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.data.changes.length, LIMIT);
+  const undo = await call('POST', '/pantry/take/undo', { changes: ok.body.data.changes });
+  assert.equal(undo.status, 200, JSON.stringify(undo.body));
+  assert.equal(undo.body.data.restored, LIMIT);
+});
+
 test('#3288: a retry with the same Idempotency-Key answers the first take and takes nothing again', async () => {
   asMember({});
   const pasta = seedPantry('Spaghetti', 500, 'g');
