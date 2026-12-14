@@ -4890,7 +4890,7 @@ the whole medication instead of leaving one behind without its plan.
 | dose_qty | REAL | |
 | note | TEXT | |
 | created_at | TEXT | ISO 8601, default now |
-| stock_deducted | REAL | what the booking that made the entry `taken` really took off the stock (v291, #3176), the amount any way out of `taken` credits back: 0 when nothing came off; cleared to NULL with that credit; NULL on entries booked before v291 |
+| stock_deducted | REAL | what the booking that made the entry `taken` really took off the stock (v291, #3176), never negative, the amount any way out of `taken` (deleting included) credits back: 0 when nothing came off; cleared to NULL with that credit; NULL on entries booked before v291 |
 
 **A dose and its stock in one step (#2069, v2.79.0).** `POST /medications/:id/logs` and
 `POST /logs/:id/take` accept `stock_deduct` (a number, not negative; since R23 the answers report `stock_deducted`, what was really taken off): for a taken dose the server
@@ -4907,13 +4907,18 @@ that is left: with 0.5 tablets left and a dose of 1, 0.5 comes off. Every switch
 `taken` (`POST .../logs`, `/take`, `PATCH /logs/:id`) keeps that amount on the entry
 (`stock_deducted`) in the same transaction, and every switch back that returns stock
 (`POST /logs/:id/undo`, `PATCH` away from `taken`, `POST /logs/:id/skip`, a repeated
-`POST .../logs` with another status) credits exactly that amount and clears it, whatever
+`POST .../logs` with another status, `DELETE /logs/:id`) credits exactly that amount and clears it, whatever
 `stock_credit` the client sends: the stock shows what was taken, whatever the path (toast,
 dose-entry dialog, API, MCP). Before, the server did not know the amount: the client had to bring
 it (`{}` credited nothing), the credit was only capped at the dose, the dialog knew the dose, not
 what came off, and created stock, and skip credited nothing. An entry booked before v291
 (`stock_deducted` NULL) keeps the old rule: `stock_credit` on undo and `PATCH`, capped at the dose
-of the entry or its schedule, nothing on skip and the repeated `POST`.
+of the entry or its schedule, nothing on skip, the repeated `POST` and `DELETE`. The deduction is
+never negative: with a stock at or below 0 nothing comes off, and 0 is stored. `DELETE` is final
+on the server - the dialog's undo toast only hides the row and sends `DELETE` when it expires -
+so its credit is final too. Undo answers `stock_credited` like `PATCH`. In a log answer,
+`data.stock_deducted` is the stored booking and the top-level `stock_deducted` what that request
+took off.
 
 **Taking an as-needed dose (#700).** "As needed" existed as a column, a form field and a badge since
 v65 — but there was no button anywhere: both booking paths hang off `data-schedule-id`, and a PRN

@@ -75,10 +75,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stock back - exactly what the dose really took off, which the entry now keeps, so a dose that
   found less stock than it needed no longer creates stock when it is taken back, from the dialog or
   from the undo toast. Skipping a dose that was already marked taken (possible through the API and
-  MCP) now puts its stock back too. For API clients this changes `POST /logs/{id}/undo` and
-  `PATCH /logs/{id}`: for an entry booked from now on they credit the stored amount whatever
-  `stock_credit` says, so `{}` no longer credits nothing; `stock_credit` only counts for entries
-  booked before this release.
+  MCP) now puts its stock back too, and so does deleting a dose that was taken. For API clients
+  this changes `POST /logs/{id}/undo` and `PATCH /logs/{id}`: for an entry booked from now on they
+  credit the stored amount whatever `stock_credit` says, so `{}` no longer credits nothing;
+  `stock_credit` only counts for entries booked before this release. `POST /logs/{id}/undo` now
+  also reports `stock_credited`.
 - **An ICS subscription's recurring events from a Windows TZID now get the end in the same
   form as the start** (#3083). Outlook and Exchange publish zone names such as
   `W. Europe Standard Time`, which are not IANA zones, so an occurrence's start stayed zoneless
