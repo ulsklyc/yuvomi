@@ -414,7 +414,7 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
 // Messarbeit (Handoff/Messmatrix), nicht dieser Guard.
 const TITLE_TOOLS = 'page-toolbar--title-tools';
 const TITLE_TOOLS_MODULES = [
-  'pages/birthdays.js', 'pages/contacts.js', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory.js', 'pages/notes.js', 'pages/tasks.js', 'pages/waste/shell.ts', 'settings/shell.js',
+  'pages/birthdays/shell.ts', 'pages/contacts/shell.ts', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory/shell.ts', 'pages/notes/shell.ts', 'pages/tasks/views/skeleton.ts', 'pages/waste/shell.ts', 'settings/shell.js',
 ];
 
 test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben einer Bar-Zeile', () => {
@@ -473,7 +473,7 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
 // der Filter steht im "...", seine Zahl am "..." (Regel 3). Ab 390px bleibt der
 // Knopf. JE BREITE EIN WEG: dieselbe eine Abfrage schaltet beide.
 test('#2425: unter 390px steht der Aufgabenfilter im Menue, seine Zahl am "..."', () => {
-  const tasksPage = read('../public/pages/tasks.js');
+  const tasksPage = pageSource('tasks');
   const tasksCss = read('../public/styles/tasks.css');
   const css = rules(tasksCss);
   const NARROW = /^@container\s+tasks-page\s*\(width < 390px\)/;
@@ -515,11 +515,11 @@ test('#2425: unter 390px steht der Aufgabenfilter im Menue, seine Zahl am "..."'
 
   // Regel 3: die Zahl bleibt sichtbar und im Namen, sie zieht bei jeder
   // Aenderung mit, und im Verlauf gibt es keinen Filter und damit keine Zahl.
-  const sync = tasksPage.match(/function syncFilterMenu\(container\) \{[\s\S]*?\n\}/)?.[0] ?? '';
+  const sync = tasksPage.match(/function syncFilterMenu\(container(?:: \w+)?\) \{[\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(sync, 'syncFilterMenu fehlt');
   assert.match(sync, /common\.filtersActive/, 'Eintrag und "..." nennen die Zahl');
   assert.match(sync, /state\.viewMode === 'history'/, 'im Verlauf gibt es keinen Filter');
-  assert.match(tasksPage, /function renderFilters\(container\) \{[\s\S]{0,160}syncFilterMenu\(container\)/,
+  assert.match(tasksPage, /function renderFilters\(container(?:: \w+)?\) \{[\s\S]{0,160}syncFilterMenu\(container\)/,
     'renderFilters zieht das Menue mit');
   assert.doesNotMatch(tasksPage, /matchMedia[^\n]*3[89]\dpx/, 'die Schwelle steht nur in tasks.css');
   assert.match(sync, /getComputedStyle\(badge\)\.display/, 'der Name folgt der Abfrage aus tasks.css');
@@ -569,13 +569,10 @@ test('#2443: unter 390px falten Lupe und Werkzeug ins "...", eine Abfrage an der
   assert.equal(decl(direct?.body ?? '', 'display'), 'none', 'der Direktknopf weicht unter 390px');
 
   // Die drei Koepfe, die es gemessen brauchen. Nur-lesen hat kein Werkzeug, also
-  // nichts zu falten: dort bleibt die Lupe.
-  const birthdays = read('../public/pages/birthdays.js');
-  const notes = read('../public/pages/notes.js');
+  // nichts zu falten: dort bleibt die Lupe. Die Geburtstage misst die
+  // gezeichnete Seite: test-birthdays-page.js ('Seitenwurzel ...', 'Kopf ...').
+  const notes = pageSource('notes');
   const documents = pageSource('documents');
-  assert.match(birthdays, /app-page--fold-head/, 'Geburtstage: Seitenwurzel');
-  assert.match(birthdays, /foldSearch: Boolean\(tools\)/, 'Geburtstage: faltet nur mit Werkzeug');
-  assert.match(birthdays, /foldSearch: \{ input: 'birthdays-search'/, 'Geburtstage: Eintrag');
   assert.match(notes, /notes-page app-page app-page--full app-page--fold-head/, 'Notizen: Seitenwurzel');
   assert.match(notes, /foldSearch: \{ input: 'notes-search'/, 'Notizen: Eintrag');
   assert.match(documents, /documents-page app-page app-page--full app-page--fold-head/, 'Dokumente: Seitenwurzel');
@@ -621,7 +618,7 @@ test('R16: die Kennzahl-Kurzzeile ist ein geteilter Baustein, und Inventar und H
   // statische Kurzzeile in jeder Breite (test:inventory-list-detail,
   // test:housekeeping-ui) - nichts klappt dort mehr auf.
   for (const file of ['../public/pages/housekeeping.js', '../public/pages/inventory.js']) {
-    const src = read(file);
+    const src = file.includes('housekeeping') ? pageSource('housekeeping') : pageSource('inventory');
     assert.match(src, /import \{ metricGlanceHtml \} from '\/utils\/metric-glance\.js';/, file);
     assert.match(src, /everywhere: true/, `${file}: die Zeile steht in jeder Breite`);
     assert.doesNotMatch(src, /wireMetricGlance|budget-glance-details/, `${file}: kein Aufklapper, keine Karten dahinter`);
@@ -847,7 +844,7 @@ test('R20 + R23: der Gesundheits-Bereichskopf ist einzeilig, die Person rechts w
 const TABS_TITLE_MODULES = ['pages/housekeeping.js', 'pages/rewards.js'];
 test('R19/R21: Reiter in der Titelzeile ab 768px, darunter nennt der Kopf den Ort', () => {
   for (const f of TABS_TITLE_MODULES) {
-    assert.match(read(`../public/${f}`), /<header class="page-toolbar [^"]*\bpage-toolbar--tabs-title\b/, `${f}: der Kopf traegt die Variante`);
+    assert.match(pageSource(f.includes('housekeeping') ? 'housekeeping' : 'rewards'), /<header class="page-toolbar [^"]*\bpage-toolbar--tabs-title\b/, `${f}: der Kopf traegt die Variante`);
   }
   const own = rules(layoutCss).filter((r) => r.selector.includes('.page-toolbar--tabs-title'));
   const tabletOnly = (r) => r.at.some((a) => /min-width:\s*768px/.test(a) && /max-width:\s*1023px/.test(a));

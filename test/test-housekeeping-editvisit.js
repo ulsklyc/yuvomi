@@ -30,6 +30,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, mountedMarkup } from './lit-markup.js';
 
 globalThis.window = globalThis.window ?? {};
 const toastCalls = [];
@@ -59,7 +60,7 @@ globalThis.location = {
   href: 'https://yuvomi.test/housekeeping?tab=staff&editVisit=42#reports',
 };
 
-const { __test: hk } = await import('../public/pages/housekeeping.js');
+const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
 const { describeDeepLinkError, openVisitFromDeepLink } = hk;
 
 function apiError(status, message = `HTTP ${status}`) {
@@ -371,7 +372,9 @@ async function editFormDay(checkIn, zone) {
   } finally {
     tzModule.setDisplayTimeZone(null);
   }
-  const content = openModalCalls[0]?.[0]?.content ?? '';
+  // Der Dialog zeichnet per `mount` (lit-html): das Markup, das der Rumpf bekommt.
+  const opened = openModalCalls[0]?.[0];
+  const content = opened ? mountedMarkup(opened) : '';
   return (/<yuvomi-datepicker name="date"[^>]*value="([^"]*)"/.exec(content) || [])[1];
 }
 
@@ -443,6 +446,8 @@ function hkDialog(oeffne, formSel, felder) {
 }
 
 const HK_INHALT = {
+  // Die Seite zeichnet mit lit-html (utils/lit-draw.ts) in das Dokument ihres Ziels.
+  ownerDocument: litDocument,
   isConnected: false, querySelector: () => null, querySelectorAll: () => [],
   replaceChildren() {}, insertAdjacentHTML() {}, appendChild() {}, addEventListener() {},
 };
@@ -507,16 +512,12 @@ test('Erfolg nach Dialogwechsel - jeder Weg schliesst nur mit dem Kontext von VO
 
 // R23 S10 (Critique G2 P2/P3): der Besuchsbericht ist ein Leseblatt - kein
 // "Abbrechen" ohne Eingabe, dafuer Bearbeiten; das Einchecken meldet sich in
-// derselben Form wie das Auschecken; ein Wort fuer den Besuch.
-test('R23: Besuchsbericht mit Bearbeiten statt Abbrechen, Einchecken mit Namen, ein Wort "Besuch"', async () => {
+// derselben Form wie das Auschecken; ein Wort fuer den Besuch. Fuss und
+// Besuchsdatum des Berichts haelt der Golden Master (admin-visit-report),
+// Bearbeiten nur mit can_edit und die Quittung des Eincheckens
+// test-housekeeping-page.js; hier steht das Wort.
+test('R23: die Haushaltshilfe sagt "Besuch", nicht "Einsatz"', async () => {
   const { readFileSync: read } = await import('node:fs');
-  const src = read(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  const fn = src.slice(src.indexOf('function openVisitReportModal('), src.indexOf('function renderStaff('));
-  assert.doesNotMatch(fn, /data-action="close-modal">\$\{esc\(t\('common\.cancel'\)\)\}/, 'kein Abbrechen im Leseblatt');
-  assert.match(fn, /id="visit-report-edit"/, 'Bearbeiten im Fuss');
-  assert.match(fn, /const editable = writable && visit\.can_edit;/, 'nur wo der Server es zugesteht');
-  assert.match(fn, /t\('housekeeping\.visitDate'\)/, 'das Datum heisst Besuchsdatum, nicht "Letzter Besuch"');
-  assert.match(src, /t\('housekeeping\.checkedInNamed', \{ name: worker\.display_name \}\)/);
   const de = JSON.parse(read(new URL('../public/locales/de.json', import.meta.url), 'utf8')).housekeeping;
   const einsatz = Object.entries(de).filter(([, v]) => /Einsatz|Einsätze/.test(v)).map(([k]) => k);
   assert.deepEqual(einsatz, [], 'die Haushaltshilfe sagt "Besuch" (Reiter "Besuche"), nicht "Einsatz"');

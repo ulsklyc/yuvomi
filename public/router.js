@@ -134,24 +134,24 @@ const ROUTES = [
   { path: '/join',     page: '/pages/join.js',     requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'join.title' },
   { path: '/pair',     page: '/pages/pair-display.js', requiresAuth: false, module: null, style: AUTH_STYLE, titleKey: 'pairDisplay.title' },
   { path: '/',         page: '/pages/dashboard/index.ts', requiresAuth: true, module: 'dashboard', titleKey: 'dashboard.title' },
-  { path: '/tasks',    page: '/pages/tasks.js',     requiresAuth: true, module: 'tasks',     titleKey: 'nav.tasks' },
-  { path: '/shopping', page: '/pages/shopping.js',  requiresAuth: true, module: 'shopping',  titleKey: 'nav.shopping' },
+  { path: '/tasks',    page: '/pages/tasks/index.ts', requiresAuth: true, module: 'tasks',     titleKey: 'nav.tasks' },
+  { path: '/shopping', page: '/pages/shopping/index.ts', requiresAuth: true, module: 'shopping',  titleKey: 'nav.shopping' },
   { path: '/meals',    page: '/pages/meals/index.ts', requiresAuth: true, module: 'meals',     titleKey: 'nav.meals' },
   { path: '/calendar', page: '/pages/calendar/index.ts', requiresAuth: true, module: 'calendar',  titleKey: 'nav.calendar' },
-  { path: '/birthdays', page: '/pages/birthdays.js', requiresAuth: true, module: 'birthdays', titleKey: 'nav.birthdays' },
-  { path: '/notes',    page: '/pages/notes.js',     requiresAuth: true, module: 'notes',     titleKey: 'nav.notes' },
+  { path: '/birthdays', page: '/pages/birthdays/index.ts', requiresAuth: true, module: 'birthdays', titleKey: 'nav.birthdays' },
+  { path: '/notes',    page: '/pages/notes/index.ts', requiresAuth: true, module: 'notes',     titleKey: 'nav.notes' },
   { path: '/recipes',  page: '/pages/recipes.js',   requiresAuth: true, module: 'recipes',   titleKey: 'nav.recipes' },
   { path: '/pantry',   page: '/pages/pantry.js',    requiresAuth: true, module: 'pantry',    titleKey: 'nav.pantry' },
-  { path: '/inventory', page: '/pages/inventory.js', requiresAuth: true, module: 'inventory', titleKey: 'nav.inventory' },
-  { path: '/contacts', page: '/pages/contacts.js',  requiresAuth: true, module: 'contacts',  titleKey: 'nav.contacts' },
+  { path: '/inventory', page: '/pages/inventory/index.ts', requiresAuth: true, module: 'inventory', titleKey: 'nav.inventory' },
+  { path: '/contacts', page: '/pages/contacts/index.ts', requiresAuth: true, module: 'contacts',  titleKey: 'nav.contacts' },
   { path: '/budget',   page: '/pages/budget.js',    requiresAuth: true, module: 'budget',    titleKey: 'nav.budget' },
   { path: '/documents', page: '/pages/documents/index.ts', requiresAuth: true, module: 'documents', titleKey: 'nav.documents' },
-  { path: '/housekeeping', page: '/pages/housekeeping.js', requiresAuth: true, module: 'housekeeping', titleKey: 'nav.housekeeping' },
+  { path: '/housekeeping', page: '/pages/housekeeping/index.ts', requiresAuth: true, module: 'housekeeping', titleKey: 'nav.housekeeping' },
   { path: '/waste', page: '/pages/waste/index.ts', requiresAuth: true, module: 'waste', titleKey: 'nav.waste' },
-  { path: '/rewards',  page: '/pages/rewards.js',    requiresAuth: true, module: 'rewards',   titleKey: 'nav.rewards' },
+  { path: '/rewards',  page: '/pages/rewards/index.ts',   requiresAuth: true, module: 'rewards',   titleKey: 'nav.rewards' },
   // Der Verlauf der Belohnungen ist ein Ort (R24 S8-F1): eigene Adresse, dieselbe
   // Seite, dasselbe Modul - Zurueck, Neuladen und Link landen im Verlauf.
-  { path: '/rewards/history', page: '/pages/rewards.js', requiresAuth: true, module: 'rewards', titleKey: 'nav.rewards' },
+  { path: '/rewards/history', page: '/pages/rewards/index.ts', requiresAuth: true, module: 'rewards', titleKey: 'nav.rewards' },
 ];
 
 // Settings ist eine Sektion mit einer Wurzel und je einer exakten Route pro

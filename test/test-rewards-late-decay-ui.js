@@ -11,16 +11,20 @@
  *            bleibt die Zeile, wie sie war.
  *
  * WIE GEMESSEN WIRD. Der Schalter wird an der Quelle gemessen (Payload-Feld,
- * Schalter-ID, Label-Schluessel), die Zeile wird GEBAUT: ledgerRowHtml wird aus
- * rewards.js extrahiert und mit dem echten t() (aus den echten Locales)
- * ausgefuehrt - wie test-rewards-ui.js die Kaskade für die Klassenliste
- * rechnet, die rewards.js wirklich schreibt.
+ * Schalter-ID, Label-Schluessel), die Zeile wird GEZEICHNET: die Seitenspalte
+ * der Praemien-Seite (`renderRecentLedger`, views/ledger.ts) baut sie aus
+ * `state.recentLedger`, mit dem t() des Test-Loaders (`schluessel{werte}`);
+ * jeden Satz darin setzt danach das echte t() aus den echten Locales ein -
+ * Pluralform inklusive.
  *
  * Ausfuehren: npm run test:rewards-late-decay-ui
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { register } from 'node:module';
+
+register('./test-browser-loader.mjs', import.meta.url);
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const LOCALE_DIR = new URL('../public/locales/', import.meta.url);
@@ -90,26 +94,31 @@ Object.defineProperty(global, 'navigator', {
 const { initI18n, setLocale, t } = await import('../public/i18n.js');
 await initI18n();
 
-/** ledgerRowHtml aus rewards.js herausloesen und mit Mocks der Hilfsfunktionen bauen. */
-function buildLedgerRowHtml() {
-  const src = read('public/pages/rewards.js');
-  const fn = src.match(/function decayDaysOf\(row\) \{[\s\S]*?\n\}\n\n\/\*\*[\s\S]*?\nfunction ledgerRowHtml\(row\) \{[\s\S]*?\n\}/);
-  assert.ok(fn, 'ledgerRowHtml (mit den decay-Helfern) nicht in rewards.js gefunden');
-  const factory = new Function(
-    'esc', 't', 'fmtPoints', 'dateText', 'LEDGER_ICON', 'ledgerReason',
-    `${fn[0]}; return ledgerRowHtml;`,
-  );
-  return factory(
-    (s) => String(s),
-    t,
-    (n) => String(n),
-    () => '30.10.2026',
-    { earn: 'check-circle' },
-    (row) => row.reason ?? row.type,
-  );
-}
+// Die Seite laedt ueber den Test-Loader (lit-html, das t() mit `schluessel{werte}`);
+// i18n.js oben ist das echte Modul mit den echten Locales.
+const { markupOf } = await import('./lit-markup.js');
+const { renderRecentLedger } = await import('../public/pages/rewards/views/ledger.ts');
+const { state } = await import('../public/pages/rewards/state.ts');
 
-const ledgerRowHtml = buildLedgerRowHtml();
+/**
+ * Die Buchungszeile, wie die Seitenspalte der Uebersicht sie zeichnet, mit den
+ * Saetzen in der aktiven Sprache: jedes `rewards.<schluessel>{werte}` des
+ * Test-Loaders setzt das echte t() ein.
+ * @param {Record<string, unknown>} row
+ * @returns {string}
+ */
+function ledgerRowHtml(row) {
+  const saved = state.recentLedger;
+  try {
+    state.recentLedger = /** @type {any} */ ([row]);
+    const html = markupOf(renderRecentLedger()).replace(/&quot;/g, '"');
+    const li = html.match(/<li class="list-row rw-ledger-row">[\s\S]*?<\/li>/);
+    assert.ok(li, 'die Seitenspalte zeichnet die Buchungszeile');
+    return li[0].replace(/\b(rewards\.[\w.]+)(\{[^{}]*\})?/g, (_m, key, values) => t(key, values ? JSON.parse(values) : {}));
+  } finally {
+    state.recentLedger = saved;
+  }
+}
 
 test('eine Gutschrift mit decay_days=3, base_points=5: voller Wert durchgestrichen, Auszahlung und Vermerk', async () => {
   await setLocale('de');
@@ -119,7 +128,9 @@ test('eine Gutschrift mit decay_days=3, base_points=5: voller Wert durchgestrich
   });
   assert.match(html, /<s class="rw-delta__base" aria-hidden="true">5<\/s>/,
     'der volle Wert steht durchgestrichen (line-through-Klasse) vor der Auszahlung, stumm fuer Screen-Reader');
-  assert.match(html, /<span class="rw-delta rw-delta--pos">.*>5<\/s><span class="sr-only"> statt 5<\/span> \+2<\/span>/s,
+  // Das Test-Dokument von lit-html (test/lit-markup.js) laesst Leerraum-Textknoten
+  // weg; die Leerzeichen um die Ansage misst das Markup hier deshalb nicht.
+  assert.match(html, /<span class="rw-delta rw-delta--pos">.*>5<\/s><span class="sr-only"> ?statt 5<\/span> ?\+2<\/span>/s,
     'die ausgezahlten +2 Punkte stehen direkt daneben, der Grundwert bekommt eine eigene Ansage');
   assert.match(html, /3 Tage zu spät/, 'der Vermerk nennt die Ueberfaelligkeit in der Pluralform');
 });

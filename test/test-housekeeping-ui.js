@@ -27,12 +27,13 @@
  */
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 
 globalThis.window = globalThis.window ?? {};
 const toasts = [];
 globalThis.window.yuvomi = { showToast: (...args) => toasts.push(args) };
 
-const { __test: hk } = await import('../public/pages/housekeeping.js');
+const { __test: hk } = /** @type {{ __test: any }} */ (await import('../public/pages/housekeeping/index.ts'));
 
 function fakeNode() {
   return {
@@ -41,7 +42,10 @@ function fakeNode() {
     // installPopoverMenus() (Mehr-Knopf der Besuchszeile, D6) markiert die Wurzel.
     dataset: {},
     addEventListener() {},
-    replaceChildren() { this.html = ''; },
+    // Die Seite zeichnet mit lit-html (utils/lit-draw.ts): frische Knoten aus
+    // dem Dokument von lit-html, an die Stelle der Kinder.
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
     insertAdjacentHTML(_position, markup) { this.html += markup; },
     querySelector() { return null; },
     querySelectorAll() { return []; },
@@ -87,7 +91,7 @@ function staffLogHtml(visits) {
   state.workers = [{ id: 7, display_name: 'Ana' }];
   state.selectedStaffId = '7';
   state.staffVisits = visits;
-  return hk.renderStaffVisitLog();
+  return markupOf(hk.renderStaffVisitLog());
 }
 
 test('Mitglied: bezahlter Besuch ohne Bearbeiten/Loeschen, mit Bericht und Grund; unbezahlter mit beidem', () => {
@@ -271,8 +275,9 @@ test('leerer frueherer Monat: eigener Leerzustand mit dem Monatsnamen', async ()
   await hk.stepReportMonth(content, -1);
   await hk.stepReportMonth(content, -1);
   assert.equal(requests.at(-1), '/housekeeping/visits?month=2026-07');
-  // esc() macht aus den Anfuehrungszeichen des i18n-Stubs &quot;.
-  assert.match(content.html, /housekeeping\.noVisitReportsInMonth\{&quot;month&quot;:&quot;Juli 2026&quot;\}/);
+  // Text, kein Attribut: lit-html setzt ihn als Text, die Anfuehrungszeichen
+  // des i18n-Stubs bleiben, wie der Browser sie serialisiert.
+  assert.match(content.html, /housekeeping\.noVisitReportsInMonth\{"month":"Juli 2026"\}/);
   assert.doesNotMatch(content.html, /housekeeping\.noVisitReports</, 'nicht der Satz fuer den laufenden Monat');
 });
 
@@ -472,18 +477,7 @@ test('shiftMonth ueber Jahresgrenzen', () => {
 // Reiterleiste trug am Desktop die Kuechenhoehe (56px) um 44px-Reiter, der
 // Kopf stand bei 133px statt wie Budget (gleiche Bauart: Titelzeile + Reiter)
 // bei 121. Am Desktop baut die Leiste so hoch wie ihre Reiter; mobil bleibt sie.
-test('die Reiterleiste der Haushaltshilfe baut am Desktop nicht die Kuechenhoehe', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/housekeeping.css', import.meta.url), 'utf8');
-  const rules = [...eachRule(css)].filter((r) => r.selector.trim() === '.housekeeping-tabs' && /(^|[\s;])height:/.test(r.body));
-  const heightOf = (r) => r.body.match(/(?:^|[\s;])height:\s*([^;]+);/)?.[1].trim();
-  const base = rules.find((r) => r.at.length === 0);
-  assert.match(heightOf(base) ?? '', /--kitchen-tabs-height/, 'mobil bleibt die Leiste auf der Touch-Hoehe');
-  const desktop = rules.filter((r) => r.at.some((a) => /min-width:\s*1024px/.test(a)));
-  assert.equal(desktop.length, 1, 'genau eine Desktop-Regel (min-width: 1024px) setzt die Hoehe der Leiste');
-  assert.equal(heightOf(desktop[0]), 'auto', 'am Desktop baut die Leiste so hoch wie ihre Reiter');
-});
+// Gemessen an der gezeichneten Leiste per Kaskade: test-housekeeping-page.js.
 
 // ---------------------------------------------------------------------------
 // Review zu #1475: Rueckgaengig waehrend das Neuladen nach dem Erledigen laeuft
@@ -575,8 +569,6 @@ test('scheitert das Neuladen nach dem Rueckgaengig, schreibt die davor gestartet
 // ---------------------------------------------------------------------------
 
 const { readFileSync } = await import('node:fs');
-const { eachRule } = await import('./css-rules.js');
-const HK_STYLES = readFileSync(new URL('../public/styles/housekeeping.css', import.meta.url), 'utf8');
 
 /** Name und Meta jeder Besuchszeile im Markup. */
 function visitRows(html) {
@@ -652,8 +644,7 @@ test('Uebersicht: die letzten Besuche fuehren zum Bericht, wenn es mehr gibt', (
   assert.match(neun, /<button type="button" class="housekeeping-visits-more" data-show-reports>\s*<span>housekeeping\.allVisitsInReport<\/span>/,
     'und eine Zeile zum Bericht');
   assert.doesNotMatch(html(5), /data-show-reports/, 'bei fuenf Besuchen gibt es nichts weiter zu zeigen');
-  const src = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  assert.match(src, /querySelector\('\.housekeeping-tab\[data-tab-id="reports"\]'\)\?\.click\(\)/, 'die Zeile waehlt den Reiter Berichte');
+  // Dass die Zeile den Reiter Berichte waehlt, faehrt test-housekeeping-page.js.
 });
 
 // R20 (Re-Critique 2026-10-17 a5 P2-5): das Zahlungsdiagramm las sich wie
@@ -709,66 +700,7 @@ test('Uebersicht: das Zahlungsdiagramm zeigt Saeulen mit Legende, leere Monate o
 // "1.234,50 €" 58.8px - breiter als die 44px zwischen zwei Spaltenmitten bei
 // 254px); damit gilt die Rechnung fuer jede Monatssumme bis vier Stellen.
 // Fuenfstellige Monatssummen ("10.000 €") liegen ausserhalb der Rechnung.
-test('Uebersicht: sechs Monatsspalten passen ab 320px Fenster ohne Scrollen in die Karte', () => {
-  const CARD_INNER = 254;
-  const VALUE_4_DIGITS = 41.5;
-  const tokensCss = readFileSync(new URL('../public/styles/tokens.css', import.meta.url), 'utf8');
-  const tokenPx = (/** @type {string} */ name) => {
-    const value = tokensCss.match(new RegExp(`${name}:\\s*(\\d+(?:\\.\\d+)?)px`))?.[1];
-    assert.ok(value, `${name} ist in tokens.css kein Pixelwert`);
-    return Number(value);
-  };
-  /**
-   * Wertet eine Laengenangabe aus; Prozent gelten gegen `basis`.
-   * @param {string} decl
-   * @param {number} basis
-   * @returns {number}
-   */
-  const px = (decl, basis) => {
-    const js = decl
-      .replace(/var\((--space-[\w]+)\)/g, (_m, name) => String(tokenPx(name)))
-      .replace(/(\d+(?:\.\d+)?)%/g, (_m, n) => String((Number(n) / 100) * basis))
-      .replace(/(\d)px/g, '$1')
-      .replace(/calc\(/g, '(')
-      .replace(/min\(/g, 'Math.min(')
-      .replace(/max\(/g, 'Math.max(');
-    assert.match(js, /^[\d\s.+\-*/(),Mathminax]+$/, `die Angabe enthaelt etwas, das der Test nicht rechnet: ${decl} -> ${js}`);
-    return Function(`"use strict"; return (${js});`)();
-  };
-  /** @typedef {{ selector: string, body: string, at: string[] }} CssRule */
-  const base = (/** @type {string} */ selector) => [...eachRule(HK_STYLES)]
-    .filter((/** @type {CssRule} */ r) => !r.at.length && r.selector.split(',').map((s) => s.trim()).includes(selector))
-    .map((/** @type {CssRule} */ r) => r.body).join('\n');
-  const prop = (/** @type {string} */ body, /** @type {string} */ name) => [...body.matchAll(new RegExp(`(?:^|[\\s;{])${name}:\\s*([^;]+);`, 'g'))].at(-1)?.[1].trim() ?? null;
-
-  const chart = base('.housekeeping-chart');
-  const column = base('.housekeeping-chart__bar-wrap');
-  const gapDecl = prop(chart, 'column-gap') ?? prop(chart, 'gap');
-  assert.ok(gapDecl, '.housekeeping-chart setzt eine Luecke');
-  const gap = px(gapDecl.split(/\s+(?![^(]*\))/).at(-1) ?? gapDecl, CARD_INNER);
-  const minWidth = px(prop(column, 'min-width') ?? '0', CARD_INNER);
-  const needed = 6 * minWidth + 5 * gap;
-  const reserve = tokenPx('--space-2');
-  assert.ok(needed <= CARD_INNER - reserve,
-    `sechs Spalten brauchen ${needed}px, die Karte bietet bei 320px Fenster ${CARD_INNER}px (Reserve ${reserve}px)`);
-
-  // Die Wertbeschriftung "9.999 €" ist breiter als die Spalte. Sie darf nicht
-  // in die Nachbarin laufen und am Rand nicht vom Scrollport beschnitten werden.
-  const columnWidth = (CARD_INNER - 5 * gap) / 6;
-  assert.ok(columnWidth + gap >= VALUE_4_DIGITS,
-    `zwei vierstellige Betraege stehen ${columnWidth + gap}px auseinander, brauchen ${VALUE_4_DIGITS}px`);
-  const overhang = Math.max(0, (VALUE_4_DIGITS - columnWidth) / 2);
-  const bleed = px(prop(chart, 'padding-inline') ?? '0', CARD_INNER);
-  assert.ok(overhang <= bleed,
-    `am Rand steht der Betrag ${overhang.toFixed(1)}px ueber, der Scrollport reicht ${bleed}px weiter`);
-  assert.equal(px(prop(chart, 'margin-inline') ?? '0', CARD_INNER), -bleed,
-    'der Bleed nimmt sich zurueck, was das Polster gibt - der Inhaltsrand bleibt');
-  assert.equal(prop(column, 'grid-template-columns'), 'minmax(0, 1fr)',
-    'die Spur der Spalte waechst nicht mit der Beschriftung und schiebt die Saeule nicht aus der Mitte');
-
-  // Breite Fenster sehen aus wie vorher: ab 300px Innenbreite bleibt die Luecke bei --space-3.
-  assert.equal(px(gapDecl, 324), tokenPx('--space-3'), 'bei 390px Fenster (324px) bleibt die Luecke 12px');
-});
+// Die Rechnung laeuft seit Haushaltshilfe PR 3 per Kaskade am gezeichneten Diagramm: test-housekeeping-page.js.
 
 // R24 (E2, Ulas 28.10.): die Besuche fuehrten am Desktop vier Kacheln (Besuche,
 // Letzter Besuch, Faellig, Erledigt), mobil die Kurzzeile mit Aufklapper zu
@@ -792,21 +724,9 @@ test('Besuche: EINE Kennzahlzeile in jeder Breite, der letzte Besuch steht nur i
   const content = fakeContainer();
   hk.renderDashboard(content);
   assert.doesNotMatch(content.html, /budget-glance__flows/, 'ohne Arbeiten im Monat steht nur die Leitzahl');
-  const rules = [...eachRule(HK_STYLES)];
-  assert.deepEqual(rules.filter((r) => /metric-grid--quad|metric-card/.test(r.selector)).map((r) => r.selector.trim()), [],
-    'die Regeln der Viertelzeile sind mit ihr gegangen');
 });
 
-test('Faelligkeit spricht als Tinte am Wort, nicht als Waesche der Zeile (wie die Aufgaben)', () => {
-  const rules = [...eachRule(HK_STYLES)];
-  const waesche = rules.filter((r) => /housekeeping-task--(?:today|overdue)/.test(r.selector)
-    && /background(?:-color)?\s*:/.test(r.body));
-  assert.deepEqual(waesche.map((r) => r.selector.trim()), [], 'keine Zeilentoenung fuer heute/ueberfaellig');
-  for (const [zustand, farbe] of [['overdue', 'danger'], ['today', 'warning']]) {
-    const tinte = rules.find((r) => r.selector.trim() === `.housekeeping-task--${zustand} .housekeeping-task__status`);
-    assert.match(tinte?.body ?? '', new RegExp(`color:\\s*var\\(--color-${farbe}\\)`), `${zustand}: das Wort traegt die Farbe`);
-  }
-});
+// 'Faelligkeit spricht als Tinte am Wort' rechnet test-housekeeping-page.js per Kaskade.
 
 // Re-Critique 2026-09-28 (P5, A3 P2-3 / A8 P2-3): die Uebersicht mit
 // Kennzahlen, Besuchen und Zahlungen stand im 720px-Lesemass einer Textseite
@@ -816,78 +736,21 @@ test('Uebersicht am Desktop: Besuche | Zahlungen nebeneinander, sobald die Spalt
   const cols = /<div class="housekeeping-dashboard-columns">([\s\S]*)<\/div>\s*$/.exec(html.trim());
   assert.ok(cols, 'die beiden Karten stehen in EINEM Spaltentraeger');
   assert.match(cols[1], /housekeeping\.recentVisits[\s\S]*housekeeping\.payments/, 'Besuche links, Zahlungen rechts');
-  const rules = [...eachRule(HK_STYLES)];
-  // Das breite Mass fuehrt die SEITE (Critique R16, 2026-10-05), nicht mehr
-  // nur dieser Reiter: mit `[data-tab="dashboard"] { --page-measure }` endeten
-  // Kopf und Knopf in der Uebersicht bei 996px und in den anderen Reitern bei
-  // 720 - die Kante wechselte je Reiter.
-  assert.equal(rules.filter((r) => /\[data-tab/.test(r.selector) && /--page-measure/.test(r.body)).length, 0,
-    'kein Reiter schaltet das Mass um');
-  // Zwei Spalten am Container der Seite, nicht am Viewport (PAGE-005).
-  const grid = rules.find((r) => r.selector.trim() === '.housekeeping-dashboard-columns'
-    && r.at.some((a) => /@container housekeeping-page \(min-width:\s*60rem\)/.test(a)));
-  assert.match(grid?.body ?? '', /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-  const HK_SRC = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  assert.equal((HK_SRC.match(/class="housekeeping-page app-page app-page--dashboard app-page--columns[ "]/g) || []).length, 3,
-    'Seite, Ladezustand und Fehlerzustand fuehren dasselbe breite Mass');
-  assert.doesNotMatch(HK_SRC, /app-page--reading/, 'kein Lesemass-Rest an einer der drei Wurzeln');
+  // Zwei Spalten ab 60rem Seitenbreite und EIN Mass fuer alle Reiter rechnet
+  // test-housekeeping-page.js per Kaskade.
+  // Das breite Mass an Seite und Fehlerzustand haelt der Golden Master
+  // (test/page-golden/housekeeping.js), am Ladezustand test-housekeeping-page.js.
 });
 
 // Critique R16 (2026-10-05): Aufgaben, Berichte und Personal standen auf 720px
-// neben 308/468px leerer Flaeche. Die Listen bleiben auf dem Lesemass, aber im
-// Spaltenraster der Shell - mit dem, was es als zweiten Inhalt schon gibt.
-test('Listenreiter am Desktop: Liste im Spaltenraster, Kennzahlen bzw. Protokoll in der Seitenspalte', () => {
-  const HK_SRC = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  const fn = (name) => {
-    const start = HK_SRC.indexOf(`function ${name}(`);
-    assert.ok(start >= 0, `${name} fehlt`);
-    const end = HK_SRC.indexOf('\nfunction ', start + 1);
-    return HK_SRC.slice(start, end < 0 ? undefined : end);
-  };
-  // renderTasks() reicht seit R16 an redrawList() weiter; das Markup baut drawTasks().
-  const tasks = fn('drawTasks');
-  assert.match(tasks, /renderPageColumns\(\{\s*main:[\s\S]*housekeeping-task-list/, 'Aufgaben: die Liste steht in der Listenspalte');
-  // R24 (Critique, E2): KEINE Kennzahlspalte mehr. R17 hatte "Faellig" und
-  // "Erledigt im Monat" als Seitenspalte neben die Liste gestellt - zwei grosse
-  // Karten fuer zwei Ziffern, dieselben wie auf "Besuche" (der Kennzahlturm).
-  assert.doesNotMatch(tasks, /\brail:/, 'Aufgaben: keine Seitenspalte');
-  assert.doesNotMatch(HK_SRC, /function taskSummaryHtml|housekeeping-task-summary/, 'die Kennzahlkarten der Arbeiten sind weg, nicht nur ausgeblendet');
-  const reports = fn('renderReports');
-  // R24 (E2): EINE Kennzahlkarte oben in jeder Breite - die Kurzzeile mit der
-  // offenen Summe als Leitzahl, keine drei Karten in einer Seitenspalte.
-  assert.doesNotMatch(reports, /\brail:|metric-grid/, 'Berichte: kein Kennzahlturm in der Seitenspalte');
-  assert.match(reports, /metricGlanceHtml\(\{[\s\S]*everywhere: true/, 'die Kurzzeile steht in jeder Breite');
-  assert.match(reports, /main: `\s*\$\{glance\}\s*<section class="housekeeping-reports/, 'ueber der Liste, in derselben Spalte');
-  const staff = fn('renderStaff');
-  assert.match(staff, /rail: state\.selectedStaffId \? renderStaffVisitLog\(\) : ''/,
-    'Personal: das Protokoll der gewaehlten Person steht in der Seitenspalte');
-  const rules = [...eachRule(HK_STYLES)];
-  const heading = rules.find((r) => r.selector.trim() === '.page-columns__rail .housekeeping-section-heading'
-    && r.at.some((a) => /@container module-surface \(min-width:\s*65rem\)/.test(a)));
-  assert.match(heading?.body ?? '', /flex-direction:\s*column/,
-    'in der 360px-Spalte stehen Titel und Monatswahl untereinander wie am Telefon');
-});
+// neben 308/468px leerer Flaeche. Das Spaltenraster haelt der Golden Master
+// (admin-tasks, admin-reports, admin-staff), die Ueberschrift der Seitenspalte
+// test-housekeeping-page.js per Kaskade.
 
-test('Bearbeiten eines Besuchs zeichnet danach den Reiter neu, auf dem es lag', () => {
-  // wireVisitRows faellt ohne `onEdit` auf openVisitEditModal(visit, content)
-  // zurueck, und das zeichnet nach dem Speichern renderStaff - im Reiter
-  // Berichte stand danach die Personal-Liste unter dem Reiter "Berichte".
-  // Jeder Aufrufer ausser Personal selbst gibt seinen eigenen Neuzeichner mit.
-  const HK_SRC = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  const calls = [...HK_SRC.matchAll(/^function (render\w+)\(content\)[\s\S]*?^}/gm)]
-    .filter(([body]) => /wireVisitRows\(/.test(body));
-  assert.deepEqual(calls.map(([, name]) => name).sort(), ['renderDashboard', 'renderReports', 'renderStaff']);
-  for (const [body, name] of calls) {
-    if (name === 'renderStaff') continue;
-    assert.match(body, new RegExp(`onEdit: \\(visit\\) => openVisitEditModal\\(visit, content, \\{ onDone: ${name} \\}\\)`),
-      `${name}: Bearbeiten zeichnet nach dem Speichern ${name}, nicht renderStaff`);
-  }
-});
+// 'Bearbeiten eines Besuchs zeichnet danach den Reiter neu' faehrt test-housekeeping-page.js.
 
-test('Haushaltshilfe spricht EINEN Namen: Reiter "Besuche"/"Arbeiten", Kennzahlen mit Zeitbezug, Geldschein statt Dollar', () => {
-  const HK_SRC = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(HK_SRC, /badge-dollar-sign/, 'Dollar-Icon bei Euro-Betraegen');
-  assert.match(HK_SRC, /icon: 'banknote'/, 'Bezahlen traegt den Geldschein - seit D6 als Eintrag im Mehr-Knopf');
+// Reiterworte und Geldschein an der gezeichneten Seite: test-housekeeping-page.js.
+test('Haushaltshilfe spricht EINEN Namen: die Reiter heissen nicht wie die Kapsel, Kennzahlen mit Zeitbezug', () => {
   const localeDir = new URL('../public/locales/', import.meta.url);
   const { readdirSync } = globalThis.process.getBuiltinModule('node:fs');
   for (const file of readdirSync(localeDir).filter((f) => f.endsWith('.json'))) {
@@ -906,8 +769,6 @@ test('Haushaltshilfe spricht EINEN Namen: Reiter "Besuche"/"Arbeiten", Kennzahle
       }
     }
   }
-  assert.match(HK_SRC, /renderTabButton\('dashboard', t\('housekeeping\.tabVisits'\)\)/, 'der erste Reiter heisst "Besuche"');
-  assert.match(HK_SRC, /renderTabButton\('tasks', t\('housekeeping\.tabChores'\)\)/, 'der zweite Reiter heisst "Arbeiten"');
   const de = JSON.parse(readFileSync(new URL('de.json', localeDir), 'utf8')).housekeeping;
   assert.equal(de.pendingChores, 'Fällig');
   assert.equal(de.finishedChores, 'Erledigt im Monat');
@@ -970,18 +831,7 @@ test('#1556 Tagesabfrage und Check-in lesen den Tag des Haushalts, nicht Tag und
   assert.match(checkIn.payment_description, /"date":"2026-10-01"/, 'die Zahlungsaufgabe nennt den Tag des Haushalts');
 });
 
-// Critique 2026-10-05 (R16): der Namens-Knopf der Personalzeile mass 178x25,5px.
-// Die Maus trifft die ganze Zeile (data-select-worker), Tastatur und assistive
-// Technik aber nur diesen Knopf - und der war so hoch wie eine Textzeile. Er
-// reicht jetzt ueber die Polsterung der Zeile (Polster + Gegenmarge), ohne die
-// Zeile hoeher zu machen.
-test('R16: der Auswahlknopf der Personalzeile hat die Hoehe der Zeile, nicht die des Namens', () => {
-  const rule = [...eachRule(HK_STYLES)].find((r) => r.selector.trim() === '.housekeeping-staff-row__select' && !r.at.length);
-  assert.ok(rule, 'die Regel ist nicht auffindbar - der Guard misst dann nichts');
-  assert.match(rule.body, /padding-block:\s*var\(--space-3\)/, 'der Knopf traegt die Polsterung der Zeile selbst');
-  assert.match(rule.body, /margin-block:\s*calc\(var\(--space-3\)\s*\*\s*-1\)/, 'und nimmt sie nach aussen zurueck: die Zeile bleibt so hoch wie vorher');
-  assert.doesNotMatch(rule.body, /(^|[\s;])padding:\s*0/, 'ein pauschales padding: 0 hoebe das wieder auf');
-});
+// R16, Auswahlknopf der Personalzeile so hoch wie die Zeile: test-housekeeping-page.js per Kaskade.
 
 // ---------------------------------------------------------------------------
 // Review PR #1673: Fokus nach dem Loeschen aus dem Bearbeiten-Dialog
@@ -994,16 +844,7 @@ test('R16: der Auswahlknopf der Personalzeile hat die Hoehe der Zeile, nicht die
 // Toast die Zeile zurueckholt. Den Ablauf selbst faehrt
 // test-module-readonly-ui.js (dort steht das Mini-DOM fuer die Aufgabenliste).
 
-test('der Bearbeiten-Dialog gibt den Fokus NACH dem Neuzeichnen weiter, nicht davor', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  const from = src.indexOf("panel.querySelector('[data-delete-task]')?.addEventListener('click'");
-  assert.ok(from > 0, 'der Loeschen-Knopf des Dialogs ist verdrahtet');
-  const handler = src.slice(from, src.indexOf("#housekeeping-task-edit-form')?.addEventListener", from));
-  assert.match(handler, /deleteTask\(task, content, \(\) => focusTaskRowAfterDelete\(content, task\.id, index\)\);/);
-  assert.doesNotMatch(handler, /^\s*refocusAfterRender\(\);\s*$/m,
-    'ein Aufruf als eigene Anweisung laeuft vor dem Neuzeichnen und tut nichts');
-});
+// Den Ablauf faehrt test-housekeeping-page.js ("Loeschen aus dem Bearbeiten-Dialog").
 
 // ---------------------------------------------------------------------------
 // #1723, Punkt 6: ein Wort fuer die Person, drei Schluessel fuer drei Aufgaben
@@ -1027,7 +868,8 @@ async function wordsForThePerson() {
   globalThis.document = { createElement: element };
   try {
     hk.renderShell({
-      replaceChildren() { shell = ''; },
+      ownerDocument: litDocument,
+      replaceChildren(/** @type {unknown[]} */ ...nodes) { shell = nodesMarkup(nodes); },
       insertAdjacentHTML(_position, markup) { shell += markup; },
       querySelector: (sel) => (sel === '.housekeeping-page' ? page : null),
     });
@@ -1122,7 +964,8 @@ test('R17: der Zeitraum der Berichte steht unter den Reitern, nicht im Kopf', as
   let html = '';
   const seite = { appendChild() {}, addEventListener() {}, dataset: {} };
   const container = {
-    replaceChildren() { html = ''; },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { html = nodesMarkup(nodes); },
     insertAdjacentHTML(_pos, markup) { html += markup; },
     querySelector: (sel) => (sel === '.housekeeping-page' ? seite : null),
   };
@@ -1150,18 +993,9 @@ test('R17: der Zeitraum der Berichte steht unter den Reitern, nicht im Kopf', as
     'der Zeitraum ist die Zeile zwischen Kopf und Inhalt: unter den Reitern, ausserhalb des Inhalts, auf den anderen Reitern verborgen');
   assert.equal((html.match(/id="housekeeping-period"/g) || []).length, 1, 'genau ein Slot');
 
-  // Die Zeile bringt ihr Layout selbst mit - den Center-Slot der Shell hat sie nicht mehr.
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const regeln = [...eachRule(readFileSync(new URL('../public/styles/housekeeping.css', import.meta.url), 'utf8'))];
-  const basis = regeln.find((r) => r.selector.trim() === '.housekeeping-period' && r.at.length === 0);
-  assert.ok(basis, '.housekeeping-period hat eine Basisregel');
-  assert.match(basis.body, /display:\s*flex/);
-  assert.match(basis.body, /var\(--page-inline-pad\)/, 'dasselbe Seitenpolster wie der Inhalt darunter');
-  // `[hidden]` gewinnt gegen `display: flex`: seit R21 S9a die EINE globale
-  // Regel in reset.css (`!important`, D13) statt einer dahinter stehenden.
-  const { globalHiddenRule } = await import('./css-rules.js');
-  assert.ok(globalHiddenRule(), '`[hidden]` gewinnt gegen `display: flex`');
+  // Layout der Zeile (flex, Seitenpolster, im Kopf ohne) rechnet
+  // test-housekeeping-page.js per Kaskade; dass `[hidden]` gegen `display: flex`
+  // gewinnt, haelt die globale Regel (test:kanban-columns, test:markdown-toolbar).
 });
 
 /* Entscheidung R17 (E16): am Desktop steht der Zeitraum wieder in der
@@ -1201,14 +1035,8 @@ test('R17/E16: ab 1024px haengt der Zeitraum in der Titelzeile, darunter unter d
   assert.equal(zuege.length, 2, 'steht er schon unter den Reitern, bleibt er stehen');
 
   assert.equal(hk.REPORT_PERIOD_HEAD_QUERY, '(min-width: 1024px)', 'die Schwelle der angedockten Kopf-Pille');
-  const { readFileSync } = await import('node:fs');
-  const quelle = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  const shell = quelle.slice(quelle.indexOf('function renderShell('), quelle.indexOf('\n}\n', quelle.indexOf('function renderShell(')));
-  assert.match(shell, /watchReportPeriodPlace\(page\)/, 'renderShell() stellt den Platz ein und folgt der Breite');
-  const { eachRule } = await import('./css-rules.js');
-  const regeln = [...eachRule(readFileSync(new URL('../public/styles/housekeeping.css', import.meta.url), 'utf8'))];
-  const imKopf = regeln.find((r) => r.selector.trim() === '.page-toolbar > .housekeeping-period');
-  assert.match(imKopf?.body ?? '', /padding:\s*0/, 'im Kopf faellt das eigene Zeilenpolster');
+  // Dass die Seite den Platz einstellt und der Breite folgt, und dass im Kopf
+  // das eigene Zeilenpolster faellt: test-housekeeping-page.js.
 });
 
 // ---------------------------------------------------------------------------
@@ -1242,8 +1070,8 @@ test('R20: ohne Betragsrecht keine Euro-Zeile, kein Zahlungsdiagramm, keine Lohn
     const [row] = visitRows(html);
     // R23 (D11): die Spanne aus utils/date-format.js ("08:00 - 11:00", Trenner
     // der Sprache); im Loader ist t() der Schluessel samt Parametern.
-    assert.equal(row.meta, 'Maria Silva · calendar.dayRangeLabel{&quot;from&quot;:&quot;2026-08-06T08:00:00.000Z&quot;,&quot;to&quot;:&quot;2026-08-06T11:00:00.000Z&quot;}', 'Person und Zeit statt Betrag und Zahlstatus');
-    assert.equal(hk.visitWorkDetailsHtml(visit), '', 'der Bericht nennt keinen Tagessatz');
+    assert.equal(row.meta, 'Maria Silva · calendar.dayRangeLabel{"from":"2026-08-06T08:00:00.000Z","to":"2026-08-06T11:00:00.000Z"}', 'Person und Zeit statt Betrag und Zahlstatus');
+    assert.equal(markupOf(hk.visitWorkDetails(visit)), '', 'der Bericht nennt keinen Tagessatz');
 
     // Und auch mit Recht: eine `null` aus einer Antwort wird nie „0,00 €".
     perms.setPermissions({ admin: false, modules: {}, widgets: {}, capabilities: {} });
@@ -1269,7 +1097,7 @@ test('Einstellungen: der Hinweis zu Zahlungsaufgaben nennt, wer sie sieht', () =
 test('R24: das Zahlungsdiagramm erst ab zwei Monaten, vorher ein Satz', () => {
   const ein = dashboardHtml({ months: [{ month: '2026-05', total: 0 }, { month: '2026-09', total: 90, pending: 45 }] });
   assert.doesNotMatch(ein, /class="housekeeping-chart"/, 'ein Monat: kein Diagramm');
-  assert.match(ein, /<p class="housekeeping-payments-sentence">housekeeping\.paymentsMonthWithOpen\{[^<]*&quot;pending&quot;:&quot;45,00/, 'sondern der Satz mit dem offenen Teil');
+  assert.match(ein, /<p class="housekeeping-payments-sentence">housekeeping\.paymentsMonthWithOpen\{[^<]*"pending":"45,00/, 'sondern der Satz mit dem offenen Teil');
   const bezahlt = dashboardHtml({ months: [{ month: '2026-09', total: 90, pending: 0 }] });
   assert.match(bezahlt, /housekeeping\.paymentsMonthAllPaid/);
   const zwei = dashboardHtml({ months: [{ month: '2026-08', total: 45 }, { month: '2026-09', total: 90 }] });
@@ -1285,32 +1113,16 @@ test('R24: der Bereich schlaegt die vorhandenen Bereiche vor, ohne Dubletten in 
   state.tasks = [{ id: 1, name: 'A', area: 'Küche' }, { id: 2, name: 'B', area: 'küche' }, { id: 3, name: 'C', area: 'Bad' }];
   state.templates = [];
   assert.deepEqual(hk.knownAreas(), ['Bad', 'Küche']);
-  const html = hk.areaDatalistHtml();
+  const html = markupOf(hk.areaDatalist());
   assert.match(html, /^<datalist id="housekeeping-area-options"><option value="Bad"><\/option><option value="Küche"><\/option><\/datalist>$/);
-  const src = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  assert.equal((src.match(/<input name="area" required maxlength="100" autocomplete="off" list="\$\{AREA_LIST_ID\}"/g) ?? []).length, 2,
-    'Anlegen und Bearbeiten nehmen beide die Liste');
-  assert.match(src, /housekeeping-create__hint[^>]*>\$\{esc\(t\('housekeeping\.taskTemplatesHint'\)\)\}/, 'die Vorlagen sagen, dass ein Tipp anlegt');
+  // Dass Anlegen und Bearbeiten beide die Liste nehmen und die Vorlagen ihren
+  // Hinweis tragen, haelt der Golden Master (admin-new-task, admin-edit-task).
 });
 
 // R24 (Critique G2-Haushaltshilfe-P2-1): fuenfzehn Felder offen, 829px. Name
-// und Abrechnung oben, der Rest hinter "Weitere Angaben" mit Hinweis.
-test('R24: der Haushaltshilfe-Dialog zeigt Name und Abrechnung, der Rest liegt hinter "Weitere Angaben"', () => {
-  const src = readFileSync(new URL('../public/pages/housekeeping.js', import.meta.url), 'utf8');
-  const body = src.slice(src.indexOf('function openStaffModal('), src.indexOf('onSave: (panel) => {', src.indexOf('function openStaffModal(')));
-  const advanced = body.indexOf('advancedSection(`');
-  assert.ok(advanced > 0, 'es gibt den Aufklapper');
-  for (const name of ['rate_type', 'daily_rate', 'payment_schedule']) {
-    const at = body.indexOf(`name="${name}"`);
-    assert.ok(at > 0 && at < advanced, `${name} steht oben`);
-  }
-  for (const name of ['phone', 'email', 'calendar_color', 'avatar_color', 'notes']) {
-    assert.ok(body.indexOf(`name="${name}"`) > advanced || body.indexOf(`name: '${name}'`) > advanced, `${name} steht hinter "Weitere Angaben"`);
-  }
-  assert.match(body, /hint: t\('housekeeping\.workerMoreHint'\)/, 'der Aufklapper nennt, was dahinter liegt');
-  assert.match(body, /initialFocus: dialogInitialFocus\(Boolean\(item\.id\)\)/);
-});
-
+// und Abrechnung oben, der Rest hinter "Weitere Angaben" mit Hinweis - das
+// haelt der Golden Master (admin-edit-worker); den Fokus beim Oeffnen
+// test-housekeeping-page.js.
 
 // R24 (E2): die Kurzzeile "in jeder Breite" ist EIN Baustein mit der mobilen
 // Zeile, keine zweite Bauart fuer den Desktop.
@@ -1319,8 +1131,153 @@ test('R24 E2: metricGlanceHtml({ everywhere }) zeigt die Kurzzeile in jeder Brei
   assert.match(metricGlanceHtml({ label: 'L', value: '1', everywhere: true }), /class="row-carrier budget-glance budget-glance--everywhere"/);
   assert.doesNotMatch(metricGlanceHtml({ id: 'x', controls: 'y', label: 'L', value: '1', everywhere: true }), /budget-glance--everywhere/,
     'mit Aufklapper nicht - es gaebe keine Karten, die er zeigt');
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/panel.css', import.meta.url), 'utf8');
-  const r = [...eachRule(css)].find((x) => x.selector.trim() === '.budget-glance.budget-glance--everywhere' && !x.at.length);
-  assert.match(r?.body ?? '', /display:\s*block/, 'ausserhalb jeder Breitenabfrage sichtbar');
+  // Sichtbar in jeder Breite (panel.css): test-housekeeping-page.js per Kaskade.
+});
+
+// ---------------------------------------------------------------------------
+// Phase 4 (Haushaltshilfe PR 2): die lit-Zwillinge der String-Helfer
+// (housekeeping/frames.ts) zeichnen, was die Helfer bauen. Verglichen wird
+// das Markup ohne Leerraum zwischen Tags und mit sortierten Attributen:
+// lit-html setzt gebundene Attribute nach den festen.
+// ---------------------------------------------------------------------------
+
+/** @param {string} markup */
+function canonical(markup) {
+  return markup
+    .replace(/<([a-z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*>/g, (_m, tag, attrs) => {
+      const list = [...attrs.matchAll(/([\w:-]+)(?:="([^"]*)")?/g)]
+        .map(([, name, value = '']) => (value === '' ? name : `${name}="${value}"`)).sort();
+      return `<${tag}${list.length ? ` ${list.join(' ')}` : ''}>`;
+    })
+    .replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
+}
+
+test('Spaltenrahmen-Zwilling: pageColumnsFrame zeichnet, was renderPageColumns baut', async () => {
+  const { renderPageColumns } = await import('../public/utils/page-layout.js');
+  const { pageColumnsFrame } = await import('../public/pages/housekeeping/frames.ts');
+  const { html, nothing } = await import('lit-html');
+  assert.equal(
+    canonical(markupOf(pageColumnsFrame({ main: html`<section id="a">A &amp; B</section>` }))),
+    canonical(renderPageColumns({ main: '<section id="a">A &amp; B</section>' })),
+    'ohne Spur',
+  );
+  assert.equal(
+    canonical(markupOf(pageColumnsFrame({ main: html`<section id="a"></section>`, rail: html`<section id="b"></section>` }))),
+    canonical(renderPageColumns({ main: '<section id="a"></section>', rail: '<section id="b"></section>' })),
+    'mit Spur',
+  );
+  assert.doesNotMatch(markupOf(pageColumnsFrame({ main: html`<p></p>`, rail: nothing })), /page-columns__rail/,
+    'eine leere Spur zeichnet keine Spalte - wie der Helfer mit `rail: \'\'`');
+});
+
+test('Intervall-Satz-Zwilling: intervalSentenceFrame zeichnet, was intervalSentenceHtml baut', async () => {
+  const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
+  const { intervalSentenceFrame } = await import('../public/pages/housekeeping/frames.ts');
+  const { html } = await import('lit-html');
+  // Echte Saetze mit allen drei Teilen und einem Zeichen, das maskiert werden muss.
+  const g = /** @type {any} */ (globalThis);
+  g.__tDict = {
+    'common.everyNDays_one': 'Jeden {{count}}. Tag & mehr',
+    'common.everyNDays_other': 'Alle {{count}} Tage <neu>',
+  };
+  try {
+    for (const count of [1, 2, 7, '']) {
+      const opts = { key: 'common.everyNDays', count, labelledBy: 'housekeeping-edit-frequency-label' };
+      assert.equal(
+        canonical(markupOf(intervalSentenceFrame({ ...opts, countPart: html`<input name="frequency_days">` }))),
+        canonical(intervalSentenceHtml({ ...opts, countHtml: '<input name="frequency_days">' })),
+        `Anzahl ${JSON.stringify(count)}`,
+      );
+    }
+    assert.match(markupOf(intervalSentenceFrame({ key: 'common.everyNDays', count: 1, countPart: html``, labelledBy: 'l' })),
+      /data-interval-part="suffix">\.<\/span>/, 'der Vergleich sieht wirklich ein Satzzeichen');
+  } finally {
+    delete g.__tDict;
+  }
+});
+
+test('Betragsfeld-Zwilling: amountAttrs setzt die Attribute, die amountInputAttrs anhaengt', async () => {
+  const { amountInputAttrs } = await import('../public/utils/amount-field.js');
+  const { amountAttrs } = await import('../public/pages/housekeeping/frames.ts');
+  const { html } = await import('lit-html');
+  for (const [currency, value] of /** @type {[string, any][]} */ ([['EUR', 40], ['EUR', '12.5'], ['JPY', 1200], ['KWD', 0], ['EUR', null], ['EUR', '']])) {
+    assert.equal(
+      canonical(markupOf(html`<input name="daily_rate" ${amountAttrs(currency, value)}>`)),
+      canonical(`<input name="daily_rate"${amountInputAttrs(currency, value ?? '')}>`),
+      `${currency} ${JSON.stringify(value)}`,
+    );
+  }
+});
+
+test('Gesicht einer Person: das Bild traegt den Namen als alt und kein loading - wie das Markup vorher', async () => {
+  const bild = markupOf(hk.__avatarFace('data:image/png;base64,AAAA', 'Ana "A" <B>'));
+  assert.match(bild, /^<img [^]*>$/, 'ein Element');
+  assert.match(bild, /\ssrc="data:image\/png;base64,AAAA"/);
+  assert.match(bild, /\salt="Ana &quot;A&quot; (?:<|&lt;)B(?:>|&gt;)"/, 'der Name als Attributwert, nicht als Markup');
+  assert.doesNotMatch(bild, /<\/|<b\b/, 'kein zweites Element aus dem Namen');
+  assert.doesNotMatch(bild, /loading=/, 'das Profilbild laedt sofort, wie vorher');
+  assert.equal(markupOf(hk.__avatarFace(null, 'Ana Silva')), 'AS', 'ohne Bild die Initialen');
+  // Ohne Namen die Initialen des Ersatzes - wie vorher `initials(name || 'HK')`.
+  const { initials } = await import('../public/utils/initials.js');
+  assert.equal(markupOf(hk.__avatarFace('', '', 'HK')), initials('HK'), 'ohne Namen die Ersatzinitialen');
+});
+
+// Phase 4 (lit-html): Attribute, die nur an einer Bedingung haengen, waren
+// im String ein `${on ? ' aria-current="page"' : ''}` - als Bindung ein
+// `nothing`. Beide Seiten gemessen (Mutanten "aria-current fehlt" und
+// "Dateiname nie verborgen" ueberlebten vorher).
+test('Reiter: nur der offene traegt aria-current="page"', async () => {
+  let html = '';
+  const seite = { appendChild() {}, addEventListener() {}, dataset: {} };
+  const container = {
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {unknown[]} */ ...nodes) { html = nodesMarkup(nodes); },
+    insertAdjacentHTML(/** @type {string} */ _pos, /** @type {string} */ markup) { html += markup; },
+    querySelector: (/** @type {string} */ sel) => (sel === '.housekeeping-page' ? seite : null),
+  };
+  const vorher = hk.state().tab;
+  const { installMiniDom } = await import('./mini-dom.js');
+  const abraeumen = installMiniDom();
+  try {
+    hk.state().tab = 'reports';
+    hk.renderShell(container);
+  } finally {
+    abraeumen();
+    hk.state().tab = vorher;
+  }
+  const reiter = html.match(/<button[^>]*role="tab"[^>]*>/g) ?? [];
+  assert.ok(reiter.length >= 3, `Reiter gefunden (${reiter.length})`);
+  const aktuell = reiter.filter((tag) => /aria-current="page"/.test(tag));
+  assert.equal(aktuell.length, 1, 'genau ein Reiter ist die aktuelle Seite');
+  assert.match(aktuell[0], /aria-selected="true"/, 'und das ist der offene');
+  assert.ok(reiter.every((tag) => !/aria-current="(?!page)/.test(tag)), 'die anderen tragen das Attribut gar nicht');
+});
+
+test('Besuch bearbeiten: der Name des Belegs steht nur da, wenn es einen gibt', async () => {
+  // Der Dialog sucht nach dem Oeffnen sein Panel im Dokument: das Mini-DOM genuegt.
+  const { installMiniDom } = await import('./mini-dom.js');
+  const abraeumen = installMiniDom();
+  const s = hk.state();
+  const zuvor = s.workers;
+  s.workers = [{ id: 7, display_name: 'Maria' }];
+  const besuch = { id: 24, worker_id: 7, can_edit: true, rate_type: 'daily', check_in: '2026-09-30T08:00:00.000Z', daily_rate: 40, extras: 0 };
+  const inhalt = { ownerDocument: litDocument, isConnected: false, querySelector: () => null, querySelectorAll: () => [] };
+  const g = /** @type {any} */ (globalThis);
+  const vorher = g.__openModal;
+  /** @param {any} b */
+  const feld = (b) => {
+    let markup = '';
+    g.__openModal = (/** @type {any} */ opts) => { markup = mountedMarkup(opts); };
+    try { hk.openVisitEditModal(b, inhalt, { onDone() {} }); } finally { g.__openModal = vorher; }
+    const span = markup.match(/<span[^>]*id="housekeeping-receipt-selected"[^>]*>/);
+    assert.ok(span, 'die Stelle fuer den Dateinamen steht im Dialog');
+    return span[0];
+  };
+  try {
+    assert.match(feld(besuch), /\shidden(?:=""|\s|>)/, 'ohne Beleg verborgen');
+    assert.doesNotMatch(feld({ ...besuch, receipt_document_id: 3, receipt_document_name: 'beleg.pdf' }), /\shidden\b/, 'mit Beleg sichtbar');
+  } finally {
+    s.workers = zuvor;
+    abraeumen();
+  }
 });

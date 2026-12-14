@@ -1685,7 +1685,7 @@ test('Listenbewegung: Module, die ihre Zeilen neu bauen, nutzen list-motion bzw.
   // Belohnungen: das Skelett steht nur beim ersten Aufbau, nicht bei jedem Wechsel.
   const rewards = pageSource('rewards');
   const fn = rewards.slice(rewards.indexOf('async function renderCurrentTab('), rewards.indexOf('async function renderCurrentTab(') + 900);
-  assert.match(fn, /if \(first\) \{\s*el\.replaceChildren\(\);\s*el\.insertAdjacentHTML\('beforeend', renderSkeletonList/, 'Skelett nur unter `first`');
+  assert.match(fn, /if \(first\) \{\s*draw\(el, html`\$\{foreign\(renderSkeletonList/, 'Skelett nur unter `first`');
 });
 
 /* R21 (Critique 2026-10-21, D3): der Zaehler einer Gruppe zog erst nach dem
@@ -1720,16 +1720,17 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['budget', /summaryWith\(state\.summary, \[entry\], -1\);[\s\S]{0,260}collapseEntryThenRedraw\(id\);/, 'geloeschte Buchung klappt aus'],
     ['budget', /closeModal\(\{ force: true, context: modalContext \}\);\s*redrawEntries\(\);\s*window\.yuvomi\?\.showToast\(t\('budget\.addedToast'\)/, 'neue Buchung zieht auf'],
     ['inventory', /redrawList\(host, renderListBody, \{ selector: INVENTORY_ITEM_ROW, keyAttr: 'data-id' \}\)/, 'Gegenstaende'],
-    ['inventory', /await collapseRow\(_container\?\.querySelector\(`#inventory-list \.list-row\[data-id="\$\{id\}"\]`\)/, 'geloeschter Gegenstand klappt aus'],
+    // Seit dem Schnitt (Inventar PR 2) liest der Teil `inventoryState._container` und fragt typisiert.
+    ['inventory', /await collapseRow\(inventoryState\._container\?\.querySelector<HTMLElement>\(`#inventory-list \.list-row\[data-id="\$\{id\}"\]`\)/, 'geloeschter Gegenstand klappt aus'],
     ['subscriptions', /redrawList\(content, drawContent, \{ selector: SUBSCRIPTION_ROW, keyAttr: 'data-swipe-id' \}\)/, 'Abos'],
-    ['subscriptions', /await collapseRow\(container\.querySelector\(`#subscriptions-list \.swipe-row\[data-swipe-id=/, 'geloeschtes Abo klappt aus'],
+    ['subscriptions', /await collapseRow\((?:subsState\.)?container!?\.querySelector\(`#subscriptions-list \.swipe-row\[data-swipe-id=/, 'geloeschtes Abo klappt aus'],
     ['split-expenses', /redrawList\(main, \(\) => drawMain\(main\), \{ selector: SPLIT_ROW, keyAttr: 'data-row-key' \}\)/, 'Ausgaben und Serien'],
     // Seit dem Schnitt (Geteilte Ausgaben PR 2) zeichnet ein Teil ueber `splitHooks.renderAll!` und liest `splitState._container`.
     ['split-expenses', /await collapseSplitRow\(`expense-\$\{id\}`\);\s*splitHooks\.renderAll!\(\{ motion: true \}\)/, 'geloeschte Ausgabe klappt aus'],
     ['split-expenses', /await collapseSplitRow\(`recurring-\$\{recurring!\.id\}`\);\s*splitHooks\.renderAll!\(\{ motion: true \}\)/, 'geloeschte Serie klappt aus'],
     ['split-expenses', /splitHooks\.renderAll!\(\);[\s\S]{0,260}swapContent\(splitState\._container\?\.querySelector\(`#split-main \[data-row-key="recurring-\$\{id\}"\]`\) \?\? null, null\);/, 'Pausieren/Fortsetzen blendet die Serienzeile'],
-    ['birthdays', /redrawList\(host, \(\) => drawList\(host, \{ repaint \}\), \{ selector: BIRTHDAY_ROW, keyAttr: 'data-swipe-id' \}\)/, 'Liste'],
-    ['birthdays', /collapseRow\(row\)\.then\(\(\) => \{ if \(_container === owner\) renderList\(\{ motion: true \}\); \}\)/, 'geloeschter Geburtstag klappt aus'],
+    // Die Geburtstage misst die gezeichnete Seite (Geburtstage PR 3):
+    // test-birthdays-page.js, 'Loeschen: die Zeile klappt aus ...'.
   ];
   const missing = modules.filter(([name, pattern]) => !pattern.test(pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
   assert.deepEqual(missing, [], `Liste ohne Bewegung:\n  ${missing.join('\n  ')}`);
@@ -1739,16 +1740,17 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['notes', /class="note-card \$\{[^}]+\}"\s+data-id="\$\{note\.id\}"/],
     ['documents', /<article class="document-card\$\{[^}]+\}" data-id="\$\{doc\.id\}">/],
     ['documents', /<article class="list-row document-row\$\{[^}]+\}" data-id="\$\{doc\.id\}">/],
-    ['contacts', /contact-item" data-id="\$\{c\.id\}"/],
+    // Seit Kontakte PR 2 eine lit-Vorlage: das Attribut ist gebunden, ohne Anfuehrungszeichen.
+    ['contacts', /contact-item" data-id=\$\{c\.id\}/],
     // Die erwartete Abo-Zeile (#1844) hat keine Buchung und damit keine id;
     // jede Zeile MIT Buchung traegt sie weiter.
     ['budget', /const rowInteraction = masked \? ''\s*: fromSubscription \? `data-open-subscription="[^`]+`\s*: `data-id="\$\{e\.id\}"`;/],
-    ['inventory', /<div class="list-row" data-id="\$\{item\.id\}" data-md-id=/],
+    // Seit Inventar PR 2 eine lit-Vorlage: das Attribut ist gebunden, ohne Anfuehrungszeichen.
+    ['inventory', /<div class="list-row" data-id=\$\{item\.id\} data-md-id=/],
     ['subscriptions', /data-swipe-id="\$\{subscription\.id\}"/],
     ['split-expenses', /data-expense-id="\$\{expense\.id\}" data-row-key="expense-\$\{expense\.id\}"/],
     ['split-expenses', /data-expense-view="\$\{expense\.id\}" data-row-key="expense-\$\{expense\.id\}"/],
     ['split-expenses', /split-recurring-row\$\{[^}]+\}" data-row-key="recurring-\$\{recurring\.id\}"/],
-    ['birthdays', /data-swipe-id="\$\{birthday\.id\}"/],
   ];
   const bare = carried.filter(([name, pattern]) => !pattern.test(pageSource(name))).map(([name, pattern]) => `${name}.js: ${pattern}`);
   assert.deepEqual(bare, [], `Zeile ohne Wiedererkennungs-Attribut:\n  ${bare.join('\n  ')}`);
@@ -2736,8 +2738,7 @@ test('R18: der Theme-Wechsel blendet ueber die Wurzel - nur der gewaehlte, nicht
 // (Codex zu #1794). Gespeichert IST die Aufgabe - deshalb eine Meldung auf der
 // Seite und kein zweiter Versuch am Formular.
 test('tasks: a failing reload after the dialog closed is reported on the page, not on the closed dialog', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = pageText('tasks');
   const submit = src.slice(src.indexOf('async function handleFormSubmit('));
   const closed = submit.indexOf('closeModal({ force: true, context: dialog });');
   assert.ok(closed > 0, 'der Dialog schliesst vor dem Neuladen');

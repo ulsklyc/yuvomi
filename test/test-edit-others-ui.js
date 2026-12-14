@@ -55,26 +55,45 @@ test('Client-Helfer: Fremdes aendern folgt der Capability, Eigenes bleibt offen'
   perms.clearPermissions();
 });
 
-test('Seiten fragen je Eintrag: Kalender, Notizen, Inventar, Aufgaben-Griffe', () => {
+test('Seiten fragen je Eintrag: Kalender, Notizen, Inventar', () => {
   const calendar = pageSource('calendar');
   assert.match(calendar, /function mayChangeEvent\(ev: CalendarEvent \| null \| undefined\): boolean[\s\S]{0,120}canChangeRecord\('calendar', ownsEvent\(ev\)\)/);
   assert.match(calendar, /const locked = !mayChangeEvent\(ev\);/);
   assert.match(calendar, /edit: locked \? undefined :/);
   assert.match(calendar, /async function requestDeleteEvent\(event: DeletableEvent \| null\) \{[\s\S]{0,400}if \(!mayChangeEvent\(event\)\) return;/);
 
-  const notes = src('pages/notes.js');
-  assert.match(notes, /function mayChange\(note\)[\s\S]{0,120}canChangeRecord\('notes'/);
-  assert.match(notes, /function pinMarkup\(note\) \{\s*if \(mayChange\(note\)\)/);
-  assert.match(notes, /\$\{!mayChange\(note\) \? '' : rowMenuHtml\(/);
+  const notes = pageSource('notes');
+  assert.match(notes, /function mayChange\(note: Note \| null \| undefined\)[\s\S]{0,120}canChangeRecord\('notes'/);
+  assert.match(notes, /function pinMarkup\(note: Note\) \{\s*if \(mayChange\(note\)\)/);
+  assert.match(notes, /\$\{!mayChange\(note\) \? nothing : foreign\(rowMenuHtml\(/);
   assert.match(notes, /if \(readOnly\(\) \|\| \(mode === 'edit' && note && !mayChange\(note\)\)\)/);
 
-  const inventory = src('pages/inventory.js');
+  const inventory = pageSource('inventory');
   assert.match(inventory, /const ro = !mayChangeItem\(item\);/);
-  assert.match(inventory, /async function removeItem\(item\) \{\s*if \(!mayChangeItem\(item\)\) return;/);
-  assert.match(inventory, /canSeeInventoryPrices\(\) \? `<span class="inventory-row__value">/);
+  assert.match(inventory, /async function removeItem\(item: InventoryItem\) \{\s*if \(!mayChangeItem\(item\)\) return;/);
+  assert.match(inventory, /canSeeInventoryPrices\(\) \? html`<span class="inventory-row__value">/);
+});
 
-  const tasks = src('pages/tasks.js');
-  assert.match(tasks, /function canReorderTasks\(groupMode\)[\s\S]{0,400}&& mayReorderHousehold\(\);/);
+test('Aufgaben: die Griffe der Handordnung folgen tasks_reorder_family', async () => {
+  const g = /** @type {any} */ (globalThis);
+  g.HTMLElement = g.HTMLElement ?? class {};
+  g.customElements = g.customElements ?? { define() {}, get() {} };
+  g.localStorage = g.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {}, clear() {} };
+  const { __test: tasks } = await import('../public/pages/tasks/index.ts');
+  const before = { viewMode: tasks.state.viewMode, bulkSelectMode: tasks.state.bulkSelectMode };
+  tasks.state.viewMode = 'list';
+  tasks.state.bulkSelectMode = false;
+  try {
+    perms.setPermissions({ admin: false, modules: { tasks: 'write' }, widgets: {}, capabilities: {} });
+    assert.equal(tasks.canReorderTasks('category'), true, 'ohne Zeile gilt der Standard allow');
+    perms.setPermissions({ admin: false, modules: { tasks: 'write' }, widgets: {}, capabilities: { tasks_reorder_family: 'none' } });
+    assert.equal(tasks.canReorderTasks('category'), false, 'ohne Recht keine Griffe, auch mit Schreibrecht');
+    perms.setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: { tasks_reorder_family: 'none' } });
+    assert.equal(tasks.canReorderTasks('category'), true, 'Admins umgehen die Rechte');
+  } finally {
+    Object.assign(tasks.state, before);
+    perms.clearPermissions();
+  }
 });
 
 test('Rollenprofil Kind: die Zeile nennt die Startrechte, nach Stufe gebuendelt', () => {

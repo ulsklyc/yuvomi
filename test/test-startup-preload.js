@@ -476,7 +476,7 @@ test('lendPageStyle: am Ende von <head>, einmal je Blatt, geht mit dem Signal de
 });
 
 test('lendPageStyle: Termin und Notiz leihen ihr Seitenblatt, bevor ihr Formular ueber einer fremden Seite aufgeht', () => {
-  for (const [file, fn, href] of [['pages/calendar/detail.ts', 'openNewEvent', '/styles/calendar.css'], ['pages/notes.js', 'openNewNote', '/styles/notes.css']]) {
+  for (const [file, fn, href] of [['pages/calendar/detail.ts', 'openNewEvent', '/styles/calendar.css'], ['pages/notes/index.ts', 'openNewNote', '/styles/notes.css']]) {
     const src = read(file);
     const at = src.indexOf(`export async function ${fn}(`);
     assert.ok(at >= 0, `${file} exportiert ${fn} nicht`);

@@ -39,6 +39,7 @@ main#component-root
       flex-basis: 0%
       row-gap: 12px
       column-gap: 12px
+      grid-template-columns: minmax(0px, 1fr)
       aside.split-groups-panel
         box-sizing: border-box
         padding-right: 12px
@@ -778,6 +779,7 @@ main#component-root
           flex-shrink: 0
           row-gap: 8px
           column-gap: 8px
+          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))
           div.metric-card.metric-card--positive
             display: flex
             position: relative
@@ -1128,6 +1130,7 @@ main#component-root
             align-items: start
             row-gap: 8px
             column-gap: 8px
+            grid-template-columns: minmax(0px, 1fr)
             section.split-section.split-section--balances
               box-sizing: border-box
               min-height: auto

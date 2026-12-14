@@ -692,6 +692,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               button.list-row__main--interactive.subscription-card__main
                 display: grid
                 min-height: 40px
@@ -711,6 +712,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr) auto
                 cursor: pointer
                 span.budget-tile.subscription-card__brand
                   display: grid
@@ -884,6 +886,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               button.list-row__main--interactive.subscription-card__main
                 display: grid
                 min-height: 40px
@@ -903,6 +906,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr) auto
                 cursor: pointer
                 span.budget-tile.subscription-card__brand
                   display: grid
@@ -1066,6 +1070,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               button.list-row__main--interactive.subscription-card__main
                 display: grid
                 min-height: 40px
@@ -1085,6 +1090,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr) auto
                 cursor: pointer
                 span.budget-tile.subscription-card__brand
                   display: grid
@@ -1240,6 +1246,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               button.list-row__main--interactive.subscription-card__main
                 display: grid
                 min-height: 40px
@@ -1259,6 +1266,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr) auto
                 cursor: pointer
                 span.budget-tile.subscription-card__brand
                   display: grid
@@ -1441,6 +1449,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               button.list-row__main--interactive.subscription-card__main
                 display: grid
                 min-height: 40px
@@ -1460,6 +1469,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr) auto
                 cursor: pointer
                 span.budget-tile.subscription-card__brand
                   display: grid
@@ -1618,6 +1628,7 @@ main#component-root
               align-items: center
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, 1fr) auto
               button.list-row__main--interactive.subscription-card__main
                 display: grid
                 min-height: 40px
@@ -1637,6 +1648,7 @@ main#component-root
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: auto minmax(0px, 1fr) auto
                 cursor: pointer
                 span.budget-tile.subscription-card__brand
                   display: grid
@@ -1800,10 +1812,12 @@ main#component-root
         margin-bottom: 12px
         row-gap: 12px
         column-gap: 12px
+        grid-template-columns: repeat(3, minmax(0px, 1fr))
         article.subscriptions-chart.subscriptions-chart--area
           display: grid
           box-sizing: border-box
           min-height: auto
+          grid-template-rows: auto minmax(0px, 1fr)
           h2.subscriptions-chart__title.u-section-title
             display: flex
             box-sizing: border-box
@@ -1886,6 +1900,7 @@ main#component-root
               box-sizing: border-box
               row-gap: 4px
               column-gap: 4px
+              grid-template-columns: repeat(6, minmax(0px, 1fr))
               color: rgb(99, 97, 91)
               font-size: 12px
               line-height: 17.64px
@@ -1948,6 +1963,7 @@ main#component-root
           display: grid
           box-sizing: border-box
           min-height: auto
+          grid-template-rows: auto minmax(0px, 1fr)
           h2.subscriptions-chart__title.u-section-title
             display: flex
             box-sizing: border-box
@@ -1992,6 +2008,7 @@ main#component-root
               padding-left: 0px
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, max-content) minmax(40px, 1fr) auto auto
               list-style-type: none
               li.subscriptions-chart-row
                 display: grid
@@ -1999,6 +2016,7 @@ main#component-root
                 min-width: auto
                 min-height: auto
                 align-items: center
+                grid-template-columns: subgrid
                 grid-column-start: 1
                 grid-column-end: -1
                 font-size: 14px
@@ -2058,6 +2076,7 @@ main#component-root
                 min-width: auto
                 min-height: auto
                 align-items: center
+                grid-template-columns: subgrid
                 grid-column-start: 1
                 grid-column-end: -1
                 font-size: 14px
@@ -2117,6 +2136,7 @@ main#component-root
                 min-width: auto
                 min-height: auto
                 align-items: center
+                grid-template-columns: subgrid
                 grid-column-start: 1
                 grid-column-end: -1
                 font-size: 14px
@@ -2176,6 +2196,7 @@ main#component-root
                 min-width: auto
                 min-height: auto
                 align-items: center
+                grid-template-columns: subgrid
                 grid-column-start: 1
                 grid-column-end: -1
                 font-size: 14px
@@ -2233,6 +2254,7 @@ main#component-root
           display: grid
           box-sizing: border-box
           min-height: auto
+          grid-template-rows: auto minmax(0px, 1fr)
           h2.subscriptions-chart__title.u-section-title
             display: flex
             box-sizing: border-box
@@ -2277,6 +2299,7 @@ main#component-root
               padding-left: 0px
               row-gap: 8px
               column-gap: 8px
+              grid-template-columns: minmax(0px, max-content) minmax(40px, 1fr) auto auto
               list-style-type: none
               li.subscriptions-chart-row
                 display: grid
@@ -2284,6 +2307,7 @@ main#component-root
                 min-width: auto
                 min-height: auto
                 align-items: center
+                grid-template-columns: subgrid
                 grid-column-start: 1
                 grid-column-end: -1
                 font-size: 14px
@@ -2343,6 +2367,7 @@ main#component-root
                 min-width: auto
                 min-height: auto
                 align-items: center
+                grid-template-columns: subgrid
                 grid-column-start: 1
                 grid-column-end: -1
                 font-size: 14px
@@ -2402,6 +2427,7 @@ main#component-root
                 min-width: auto
                 min-height: auto
                 align-items: center
+                grid-template-columns: subgrid
                 grid-column-start: 1
                 grid-column-end: -1
                 font-size: 14px
@@ -2461,6 +2487,7 @@ main#component-root
                 min-width: auto
                 min-height: auto
                 align-items: center
+                grid-template-columns: subgrid
                 grid-column-start: 1
                 grid-column-end: -1
                 font-size: 14px

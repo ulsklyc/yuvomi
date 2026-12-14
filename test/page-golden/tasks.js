@@ -10,7 +10,7 @@ export const order = 4;
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/tasks.js',
+  module: '/pages/tasks/index.js',
   style: '/styles/tasks.css',
   states: {
     'admin': { role: 'admin' },

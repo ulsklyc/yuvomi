@@ -55,7 +55,17 @@ const { setPermissions, clearPermissions } = await import('../public/permissions
 const { pathAccess } = await import('../public/utils/module-access.js');
 const { __test: budget } = await import('../public/pages/budget.js');
 const { __test: plans } = await import('../public/pages/budget-plans.js');
-const { __test: abos } = await import('../public/pages/subscriptions.js');
+// The test hooks take partial rows and fake nodes on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: abosPage } = /** @type {any} */ (await import('../public/pages/subscriptions/index.ts'));
+// The renderers of the subscriptions page return lit-html templates since PR 2 (Phase 4, 2c): the
+// cases read what they draw.
+const rendered = (/** @type {(...args: any[]) => unknown} */ fn) => (/** @type {any[]} */ ...args) => markupOf(fn(...args));
+const abos = {
+  ...abosPage,
+  renderCard: rendered(abosPage.renderCard), renderEmpty: rendered(abosPage.renderEmpty),
+  renderSummary: rendered(abosPage.renderSummary), renderOverBudgetNote: rendered(abosPage.renderOverBudgetNote),
+  toolsMenuHtml: rendered(abosPage.toolsMenuHtml),
+};
 const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 /** Rechte setzen, messen, aufraeumen (synchron, wie withAccess in P1/P2). */
@@ -67,7 +77,7 @@ function withAccess(modules, fn) {
 const ohneKommentare = (src) => src.replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const BUDGET_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget.js', import.meta.url), 'utf8'));
 const PLANS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/budget-plans.js', import.meta.url), 'utf8'));
-const ABOS_CODE = ohneKommentare(readFileSync(new URL('../public/pages/subscriptions.js', import.meta.url), 'utf8'));
+const ABOS_CODE = ohneKommentare(pageSource('subscriptions'));
 const SPLIT_CODE = ohneKommentare(pageSource('split-expenses'));
 const BUDGET_CSS = readFileSync(new URL('../public/styles/budget.css', import.meta.url), 'utf8');
 
@@ -570,7 +580,7 @@ test('Abos: Kopfaktionen, Listen-Riegel und Wischgeste haengen am Recht', () => 
   assert.doesNotMatch(fn(ABOS_CODE, 'render'), /readOnly\(\)[^\n]*subscriptions-filters/, 'der Filterknopf haengt an keinem Recht');
   assert.deepEqual([...abos.READ_SAFE_ACTIONS], ['view'], 'edit, renew und delete schreiben; nur `view` liest');
   const bind = fn(ABOS_CODE, 'bindContent');
-  const riegel = bind.indexOf('if (readOnly() && !READ_SAFE_ACTIONS.has(action.dataset.action)) return;');
+  const riegel = bind.search(/if \(readOnly\(\) && !READ_SAFE_ACTIONS\.has\(action\.dataset\.action!?\)\) return;/);
   const ersteAktion = bind.indexOf("action.dataset.action === 'edit'");
   assert.ok(riegel > 0 && ersteAktion > 0 && riegel < ersteAktion, 'der Riegel steht hinter der ersten Aktion');
   // Regel 3 (utils/module-access.js): ohne Markup bleibt die VERDRAHTUNG aus.
@@ -1018,13 +1028,13 @@ test('der Riegel sitzt an BEIDEN Enden: jedes Speichern im offenen Dialog fragt 
   // Abos: die Einstellungen und die fuenf Schreibwege des Dialogs fuer
   // Kategorien und Zahlungsarten.
   assert.match(ABOS_CODE,
-    /'#subscriptions-settings-form'\)\.addEventListener\('submit', async \(event\) => \{\n\s*event\.preventDefault\(\);\n\s*if \(readOnly\(\)\) return;/);
+    /'#subscriptions-settings-form'\)!?\.addEventListener\('submit', async \(event(?:: Event)?\) => \{\n\s*event\.preventDefault\(\);\n\s*if \(readOnly\(\)\) return;/);
   for (const [name, re] of [
-    ['Kategorie anlegen', /'#subscription-add-category'\)\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
-    ['Zahlungsart anlegen', /'#subscription-add-method'\)\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
+    ['Kategorie anlegen', /'#subscription-add-category'\)!?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
+    ['Zahlungsart anlegen', /'#subscription-add-method'\)!?\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
     // Seit #2152 verschieben Menue, Pfeiltaste am Griff und Ziehen ueber EINEN
     // Schreibweg; der Riegel sitzt dort.
-    ['verschieben', /function persistMetaOrder\(list, ids\) \{\n(?:\s*\/\/.*\n)*\s*if \(readOnly\(\)\) return null;/],
+    ['verschieben', /function persistMetaOrder\(list(?:: HTMLElement)?, ids(?:: number\[\])?\) \{\n(?:\s*\/\/.*\n)*\s*if \(readOnly\(\)\) return null;/],
     ['umbenennen', /'\[data-act="save"\]'\)\.forEach\(\(button\) => \{\n\s*button\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
     ['loeschen', /'\[data-act="delete"\]'\)\.forEach\(\(button\) => \{\n\s*button\.addEventListener\('click', async \(\) => \{\n\s*if \(readOnly\(\)\) return;/],
   ]) assert.match(ABOS_CODE, re, `Abo-Metadaten: ${name} fragt nicht`);
@@ -1275,8 +1285,9 @@ test('Abo: die Leseansicht zeigt jeden Wert des Bearbeiten-Dialogs - ohne Handlu
     'subscriptions.detailNextPaymentLabel': [[/id="subscription-next-date"[^>]*value="2026-10-01"/], /^[^,\s]+, 2026-10-01 · subscriptions\./],
     'subscriptions.reminderDaysLabel': [[/id="subscription-reminder"[^>]*value="3"/], /^subscriptions\.reminderMeta\{"count":3\}$/],
     'subscriptions.endLabel': [[/id="subscription-end-date"[^>]*value="2026-12-31"/], /^subscriptions\.endsOn\{"date":"2026-12-31"\}$/],
-    'subscriptions.categoryLabel': [[/id="subscription-category" type="hidden" value="2"/], /^Streaming$/],
-    'subscriptions.paymentMethodLabel': [[/id="subscription-method" type="hidden" value="1"/], /^Kreditkarte$/],
+    // Order-free: lit sets the bound id and the directive's value after the static type.
+    'subscriptions.categoryLabel': [[/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bid="subscription-category")(?=[^>]*\bvalue="2")/], /^Streaming$/],
+    'subscriptions.paymentMethodLabel': [[/<input\b(?=[^>]*\btype="hidden")(?=[^>]*\bid="subscription-method")(?=[^>]*\bvalue="1")/], /^Kreditkarte$/],
     'subscriptions.accountUsernameLabel': [[/id="subscription-account"[^>]*value="familie@example\.org"/], /^familie@example\.org$/],
     'subscriptions.notesLabel': [[/Familienabo<\/textarea>/], /^Familienabo$/],
   };
@@ -1362,7 +1373,7 @@ test('Belege ohne Dokumentenrecht: keine Zeile, kein Hinweis, kein Link ins Leer
   // Leseansicht sagt dann nichts - auch kein "Vorhanden". Eine Zeile ohne ID
   // (aeltere Antwortform) wird nie zum Link auf /documents/null.
   const verdeckt = { id: 9, document_id: null, name: null, original_name: null, mime_type: null, file_size: null };
-  const { __test: inventory } = await import('../public/pages/inventory.js');
+  const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const vorher = { ...split.state };
   Object.assign(split.state, {
     activeGroupId: 2, groups: [{ id: 2, default_currency: 'EUR' }], meta: { currencies: ['EUR', 'USD'] },
@@ -1398,9 +1409,9 @@ test('Inventar-Formular: verknuepfte Buchungen und ihre Knoepfe nur mit Leserech
   // jedes Nachschlagen einer Buchung antwortet 404. "Keine verknuepften
   // Buchungen" waere dann falsch, und "Buchung hinzufuegen" endete im Fehler -
   // Abschnitt und Knoepfe fallen weg (Regel 1 in utils/module-access.js).
-  const { __test: inventory } = await import('../public/pages/inventory.js');
+  const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [] };
-  const markup = (modules, mode) => withAccess(modules, () => inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).content);
+  const markup = (modules, mode) => withAccess(modules, () => markupOf(inventory.buildItemForm({ mode, item: mode === 'edit' ? gegenstand : null }).view));
   for (const budget of ['read', 'write']) {
     const edit = markup({ inventory: 'write', budget }, 'edit');
     assert.match(edit, /data-linked-entries/, `budget: ${budget}: der Abschnitt steht da`);
@@ -1450,7 +1461,7 @@ test('Inventar-Formular: die Verdrahtung greift ohne Budgetrecht nicht nach den 
   // Das Markup allein reicht nicht: die Verdrahtung fragt `querySelector()`
   // und haengt an das Ergebnis einen Listener. Faellt ihr Riegel, waehrend das
   // Markup die Knoepfe weglaesst, bricht das Oeffnen im echten DOM an `null`.
-  const { __test: inventory } = await import('../public/pages/inventory.js');
+  const { __test: inventory } = await import('../public/pages/inventory/index.ts');
   const gegenstand = { id: 7, name: 'Kamera', category: 'other', status: 'active', condition: 'good', linked_entries: [], linked_entries_total: 0, attachments: [], tracked_dates: [] };
   const BUCHUNG = ['[data-action="add-booking"]', '[data-linked-entries]', '[data-action="link-booking"]'];
   const verdrahtet = (modules, mode) => {
@@ -1763,7 +1774,7 @@ test('Abo: the payment reminder switch defaults on and displays a saved off choi
     const reminderIcon = reminderEnabled === false ? 'bell-off' : 'bell';
     if (reminderEnabled === false) assert.ok(card.includes(`data-lucide="${reminderIcon}"`));
     const reminderRow = abos.subscriptionReadSections(subscription)
-      .find(row => row.label === 'subscriptions.reminderDaysLabel');
+      .find((/** @type {any} */ row) => row.label === 'subscriptions.reminderDaysLabel');
     assert.equal(reminderRow.icon, reminderIcon);
   }
 });
