@@ -102,6 +102,7 @@ const PHOTO_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 // contentMatchesMime() ihn mit "nicht widerlegt" immer bestaetigen.
 const PHOTO_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
+/** @param {unknown} val Der Wert aus dem Request-Body */
 function validateContactPhoto(val) {
   if (val === undefined) return { value: undefined, error: null };
   if (val === null || val === '') return { value: null, error: null };
@@ -489,6 +490,23 @@ const CONTACT_BIRTHDAY = contactBirthdayMatch('contacts');
 const CONTACT_BIRTHDAY_ORDER = 'ORDER BY (b.contact_id = contacts.id) DESC, b.id ASC LIMIT 1';
 
 /**
+ * DIE FOTO-SPALTE VERLAESST DIE ANTWORT NIE (#2128).
+ *
+ * `CONTACT_SELECT` nimmt `contacts.*` und damit die Bytes mit; gebraucht wird
+ * davon nur `has_photo`. Die Liste hat das schon abgezogen, Detail und
+ * PUT-Antwort nicht - dort stand das Foto als Spaltenwert in der Antwort und
+ * landete im `src` der Karte, was bei einer Bestandszeile (nackte Base64) kein
+ * Bild ist. Das Bild selbst kommt ueber GET /contacts/:id/photo.
+ *
+ * @param {Record<string, unknown> | undefined} contact
+ */
+function withoutPhoto(contact) {
+  if (!contact) return contact;
+  const { photo: _photo, ...rest } = contact;
+  return rest;
+}
+
+/**
  * EIN MENSCH, EINE FARBE - auch hier.
  *
  * Ein Kontakt mit `family_user_id` IST ein Haushaltsmitglied, und die
@@ -510,21 +528,6 @@ const CONTACT_BIRTHDAY_ORDER = 'ORDER BY (b.contact_id = contacts.id) DESC, b.id
  * wieder den Modulton (`reference_codebase_gotchas`: die Reichweite einer
  * Korrektur ist nicht ihre Datei).
  */
-/**
- * DIE FOTO-SPALTE VERLAESST DIE ANTWORT NIE (#2128).
- *
- * `CONTACT_SELECT` nimmt `contacts.*` und damit die Bytes mit; gebraucht wird
- * davon nur `has_photo`. Die Liste hat das schon abgezogen, Detail und
- * PUT-Antwort nicht - dort stand das Foto als Spaltenwert in der Antwort und
- * landete im `src` der Karte, was bei einer Bestandszeile (nackte Base64) kein
- * Bild ist. Das Bild selbst kommt ueber GET /contacts/:id/photo.
- */
-function withoutPhoto(contact) {
-  if (!contact) return contact;
-  const { photo: _photo, ...rest } = contact;
-  return rest;
-}
-
 const CONTACT_SELECT = `
   SELECT contacts.*,
          u.display_name  AS family_display_name,
@@ -1100,7 +1103,7 @@ router.get('/:id', validateRequest(), (req, res) => {
  * Sendet den gespeicherten data-URL-Inhalt als rohe Bild-Bytes; setzt ETag
  * für Browser-Caching (kein separater Upload-Endpunkt nötig).
  */
-router.get('/:id/photo', validateRequest(), (req, res) => {
+router.get('/:id/photo', validateRequest(), (/** @type {any} */ req, /** @type {any} */ res) => {
   const id = pathId(req);
   const row = db.get().prepare('SELECT photo FROM contacts WHERE id = ?').get(id);
   if (!row) return res.status(404).json({ error: 'Contact not found.', code: 404, reason: 'contacts_contact_not_found' });

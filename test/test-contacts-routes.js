@@ -640,7 +640,7 @@ try {
     const created = await jsend(base, 'POST', { name: 'Foto-Kontakt', photo: PHOTO });
     const id = created.body.data.id;
     const list = (await jget(base)).body.data;
-    const item = list.find((c) => c.id === id);
+    const item = list.find((/** @type {Record<string, any>} */ c) => c.id === id);
     assert(item?.has_photo === 1, `Liste: has_photo sollte 1 sein, ist ${item?.has_photo}`);
     assert(!('photo' in (item ?? {})), `Liste: photo darf nicht im Payload stehen`);
     const detail = (await jget(`${base}/${id}`)).body.data;
@@ -665,7 +665,7 @@ try {
     // Am Router vorbei in die Spalte, so wie der alte Sync es hinterliess.
     db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(PNG_B64, id);
 
-    const item = (await jget(base)).body.data.find((c) => c.id === id);
+    const item = (await jget(base)).body.data.find((/** @type {Record<string, any>} */ c) => c.id === id);
     assert(item?.has_photo === 1, `Liste: has_photo sollte 1 sein, ist ${item?.has_photo}`);
     assert(!('photo' in (item ?? {})), 'Liste: photo darf nicht im Payload stehen');
 
@@ -691,7 +691,7 @@ try {
     const body = await res.json();
     assert(body.reason === 'contacts_photo_unreadable', `reason: ${body.reason}`);
     // Und die Liste laeuft weiter, sie faellt nicht mit der einen Zeile.
-    const item = (await jget(base)).body.data.find((c) => c.id === id);
+    const item = (await jget(base)).body.data.find((/** @type {Record<string, any>} */ c) => c.id === id);
     assert(item?.has_photo === 1, 'die Liste nennt das Foto weiter - nur das Bild selbst fehlt');
   });
 
@@ -714,7 +714,7 @@ try {
     assert(etagA !== etagB, `gleich lange, verschiedene Bilder brauchen verschiedene ETags (${etagA})`);
 
     // Der bedingte GET trifft noch, und der Kopf sagt nachfragen statt ein Jahr behalten.
-    const again = await fetch(`${base}/${a}/photo`, { headers: { 'If-None-Match': etagA } });
+    const again = await fetch(`${base}/${a}/photo`, { headers: { 'If-None-Match': etagA ?? '' } });
     assert(again.status === 304, `derselbe Inhalt muss 304 sein, war ${again.status}`);
     const cc = resA.headers.get('cache-control') ?? '';
     assert(/no-cache/.test(cc), `Cache-Control muss nachfragen lassen, ist: ${cc}`);

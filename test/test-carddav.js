@@ -481,6 +481,7 @@ describe('CardDAV Contacts Schema (Migration 30)', () => {
 
 describe('CardDAV Sync Service', () => {
   let testDb;
+  /** @type {(vCardText: string) => Record<string, any>} */
   let parseVCard;
 
   before(async () => {
@@ -570,7 +571,7 @@ END:VCARD`;
     it('nimmt TYPE= in jeder Schreibweise und nie doppelt (#2128)', () => {
       // `TYPE=image/jpeg` ergab `image/image/jpeg` - der Wert wurde ungeprueft
       // hinter `image/` gesetzt. Jetzt entscheidet die Allowlist.
-      const card = (typeParam) => `BEGIN:VCARD
+      const card = (/** @type {string} */ typeParam) => `BEGIN:VCARD
 VERSION:3.0
 UID:urn:uuid:photo-type
 FN:Typ-Probe

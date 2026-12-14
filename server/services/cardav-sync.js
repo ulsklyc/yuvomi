@@ -113,11 +113,6 @@ function decodeQuotedPrintable(value, charset) {
 }
 
 /**
- * Parse vCard text into structured object
- * @param {string} vCardText - Raw vCard data
- * @returns {Object} Parsed vCard object
- */
-/**
  * DER BILDTYP EINER vCARD-3-PHOTO-ZEILE, GEGEN DIE ALLOWLIST (#2128).
  *
  * `TYPE=` kommt in jeder Schreibweise vor, die Exporteure sich gedacht haben:
@@ -135,10 +130,16 @@ function decodeQuotedPrintable(value, charset) {
 function photoMimeFromType(params) {
   const raw = (params.find(p => /^TYPE=/i.test(p)) || '').replace(/^TYPE=/i, '').trim().toLowerCase();
   const bare = raw.replace(/^image\//, '');
+  /** @type {Record<string, string>} */
   const ALLOWED = { jpeg: 'image/jpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
   return ALLOWED[bare] || 'image/jpeg';
 }
 
+/**
+ * Parse vCard text into structured object
+ * @param {string} vCardText - Raw vCard data
+ * @returns {Object} Parsed vCard object
+ */
 function parseVCard(vCardText) {
   const lines = vCardText.split(/\r?\n/).filter(line => line.trim());
   const vcard = {
@@ -160,7 +161,7 @@ function parseVCard(vCardText) {
     website: null,
     birthday: null,
     birthdayYearUnknown: false,
-    photo: null,
+    photo: /** @type {string | null} */ (null),
     nickname: null,
     notes: null,
     categories: null,
