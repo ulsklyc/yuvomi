@@ -99,3 +99,49 @@ test('#3288: every take goes out with an Idempotency-Key - kept while the outcom
     clearPermissions();
   }
 });
+
+test('#3288: a kept key is not reused for an edited recipe, nor after the retry window', async () => {
+  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
+  /** @type {Array<string | undefined>} */
+  const keys = [];
+  /** @type {Array<() => any>} */
+  const answers = [];
+  const before = G.__apiStub;
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  G.__apiStub = {
+    post: async (/** @type {string} */ _path, /** @type {any} */ _body, /** @type {any} */ opts) => {
+      keys.push(opts?.headers?.['Idempotency-Key']);
+      return answers.shift()?.();
+    },
+    get: async () => ({ data: [] }),
+  };
+  recipes.setContainerForTest(document.createElement('div'));
+  const recipe = structuredClone(RECIPE);
+  recipe.id = 8;
+  try {
+    // Offener Ausgang, dann wird das Rezept bearbeitet: der Rumpf ist bei
+    // Faktor 1 beide Male `{}`, die Abbuchung aber eine andere.
+    answers.push(fail(0), ok);
+    await recipes.takeRecipeFromPantry(recipe, null);
+    recipe.ingredients[0].quantity = '300 g';
+    await recipes.takeRecipeFromPantry(recipe, null);
+    assert.notEqual(keys[1], keys[0], 'an edited recipe is another take');
+
+    // Offener Ausgang, und erst lange danach der naechste Tipp (das Tablet in
+    // der Kueche am naechsten Tag): das ist neues Kochen, keine Wiederholung.
+    answers.push(fail(0), fail(0), ok);
+    await recipes.takeRecipeFromPantry(recipe, null);
+    now += 60 * 1000;
+    await recipes.takeRecipeFromPantry(recipe, null);
+    assert.equal(keys[3], keys[2], 'within the window: the same take');
+    now += 10 * 60 * 1000;
+    await recipes.takeRecipeFromPantry(recipe, null);
+    assert.notEqual(keys[4], keys[2], 'after the window a new key');
+  } finally {
+    Date.now = realNow;
+    G.__apiStub = before;
+    clearPermissions();
+  }
+});

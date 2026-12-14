@@ -34,7 +34,7 @@ import { showToast } from '/utils/toast-show.js';
 import { ingredientMatchKey } from '/shared/ingredient-match-key.js';
 import { pantryQuantityLabel } from '/shared/pantry-units.js';
 import { locationLabel } from '/utils/pantry-locations.js';
-import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown } from '/utils/health-meds.js';
+import { randomIdempotencyKey, doseOutcomeUnknown as outcomeUnknown, DOSE_RETRY_WINDOW_MS } from '/utils/health-meds.js';
 
 /** @type {any} */
 let _container = null;
@@ -2429,8 +2429,10 @@ function takeFromPantryMessage({ taken = [], skipped = [] }) {
  * und der Server (server/middleware/idempotency.js) antwortet mit der ersten
  * Abbuchung, statt ein zweites Mal abzuziehen. Neu wird der Schluessel nach
  * bekanntem Ergebnis (Antwort oder klare Absage) und fuer andere Mengen: andere
- * Portionen sind eine andere Abbuchung.
- * @type {Map<number, { key: string, body: string }>}
+ * Portionen sind eine andere Abbuchung. Und nur fuer eine Weile
+ * (DOSE_RETRY_WINDOW_MS, wie bei einer Dosis): wer spaeter tippt - das Tablet
+ * in der Kueche am naechsten Tag -, kocht neu und wiederholt nichts.
+ * @type {Map<number, { key: string, body: string, at: number }>}
  */
 const takeAttempts = new Map();
 
@@ -2453,10 +2455,14 @@ async function takeRecipeFromPantry(recipe, btn) {
       body.quantities = scaledIngredients(recipe.ingredients, factor).map((/** @type {any} */ ing) => ing.quantity);
       body.ingredientIds = recipe.ingredients.map((/** @type {any} */ ing) => ing.id);
     }
-    const sameRequest = JSON.stringify(body);
+    // Dieselbe Abbuchung heisst: derselbe Rumpf UND dieselben Zutaten. Bei
+    // Faktor 1 ist der Rumpf immer `{}`, auch nachdem das Rezept bearbeitet
+    // wurde - der Server saehe dann denselben Fingerabdruck und spielte die
+    // alte Antwort zurueck, statt die neuen Mengen abzuziehen.
+    const sameRequest = JSON.stringify([body, (recipe.ingredients ?? []).map((/** @type {any} */ ing) => [ing.id, ing.quantity])]);
     let attempt = takeAttempts.get(recipe.id);
-    if (!attempt || attempt.body !== sameRequest) {
-      attempt = { key: randomIdempotencyKey(), body: sameRequest };
+    if (!attempt || attempt.body !== sameRequest || Date.now() - attempt.at > DOSE_RETRY_WINDOW_MS) {
+      attempt = { key: randomIdempotencyKey(), body: sameRequest, at: Date.now() };
       takeAttempts.set(recipe.id, attempt);
     }
     /** @type {any} */
