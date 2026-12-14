@@ -86,11 +86,16 @@ function bookDose(logId, medId, qty) {
 }
 
 /**
- * Nimmt die Buchung eines genommenen Eintrags zurueck: schreibt gut, was der
- * Client verlangt, nie mehr als sie abzog, und raeumt den Abzug in der Zeile
- * ab (NULL). Fuer jeden Wechsel WEG
- * von `taken`, der den Bestand zurueckgibt (PATCH, undo), in der Transaktion
- * des Aufrufers. Gibt den gutgeschriebenen Betrag zurueck.
+ * Nimmt die Buchung eines genommenen Eintrags zurueck: schreibt gut, was
+ * verlangt ist, nie mehr als sie abzog, und raeumt den Abzug in der Zeile ab
+ * (NULL). JEDER Wechsel WEG von `taken` laeuft hierueber (PATCH, undo, skip,
+ * ein wiederholtes POST .../logs), in der Transaktion des Aufrufers: der
+ * Bestand bildet ab, was eingenommen wurde, gleich auf welchem Weg - auch ueber
+ * API und MCP. Gibt den gutgeschriebenen Betrag zurueck.
+ *
+ * Wege ohne eigenen Betrag (skip, POST) verlangen den gespeicherten Abzug
+ * selbst (`creditTaken`); PATCH und undo reichen `stock_credit` des Clients
+ * durch.
  *
  * Steht der Abzug in der Zeile, ist ER DIE OBERGRENZE: gutgeschrieben wird
  * `clientCredit`, hoechstens der gespeicherte Abzug. Der Client bleibt der, der
@@ -122,6 +127,16 @@ function creditDose(logRow, clientCredit) {
   }
   db.get().prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(logRow.id);
   return amount;
+}
+
+/**
+ * Die Gutschrift eines Weges ohne eigenen Betrag (skip, wiederholtes POST):
+ * genau der gespeicherte Abzug. Eine Altzeile ohne ihn bucht nichts - wie bis
+ * hierher, kein Betrag ist bekannt.
+ * @param {Record<string, any>} logRow
+ */
+function creditTaken(logRow) {
+  return creditDose(logRow, logRow.stock_deducted ?? null);
 }
 
 /**
@@ -530,6 +545,9 @@ router.post('/medications/:id/logs', validateRequest(), (req, res) => {
         dose, b.note === undefined ? 0 : 1, note.value ?? null, existing.id,
       );
       const deducted = nextStatus === 'taken' && existing.status !== 'taken' ? bookDose(existing.id, medId, b.stock_deduct) : 0;
+      // Verlaesst die Wiederholung `taken`, geht der Abzug zurueck wie bei
+      // skip und undo (creditDose).
+      if (existing.status === 'taken' && nextStatus !== 'taken') creditTaken(existing);
       return { row: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(existing.id), created: false, deducted };
     }
     const result = db.get().prepare(`
@@ -567,7 +585,12 @@ function updateLogStatus(req, res, newStatus) {
     });
     return res.json({ data: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id), stock_deducted: deducted });
   }
-  db.get().prepare('UPDATE medication_logs SET status = ?, taken_at = NULL WHERE id = ?').run('skipped', id);
+  // Ein genommener Eintrag, der ausgelassen wird, gibt seinen Abzug zurueck
+  // (creditDose) - in derselben Transaktion wie der Statuswechsel.
+  withTx(db.get(), () => {
+    db.get().prepare('UPDATE medication_logs SET status = ?, taken_at = NULL WHERE id = ?').run('skipped', id);
+    if (logRow.status === 'taken') creditTaken(logRow);
+  });
   res.json({ data: db.get().prepare('SELECT * FROM medication_logs WHERE id = ?').get(id), stock_deducted: 0 });
 }
 

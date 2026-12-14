@@ -76,7 +76,7 @@ async function pendingEntry(name, stock) {
     status: 'pending', scheduled_at: '2026-06-10T08:00', schedule_id: sched.body.data.id, dose_qty: 1,
   });
   assert.equal(pending.status, 201);
-  return { id, lid: pending.body.data.id };
+  return { id, lid: pending.body.data.id, sid: sched.body.data.id };
 }
 
 test('Dialog: abhaken bei 0,5 Rest und Dosis 1, wieder offen - der Bestand steht wieder bei 0,5', async () => {
@@ -169,4 +169,56 @@ test('Altzeile (stock_deducted NULL): Client-Wert, gedeckelt auf die Dosis, wie 
   db.prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(lid);
   await call('POST', `/logs/${lid}/undo`, {});
   assert.equal(stockOf(id), 8.25, 'ohne Client-Wert keine Gutschrift');
+});
+
+// --------------------------------------------------------
+// JEDER WEG WEG VON `taken` SCHREIBT GUT (Koordination zu #3232): auch /skip
+// und ein wiederholtes POST .../logs, die bis hierher nichts gutschrieben -
+// ueber API oder MCP stand danach ein ausgelassener Eintrag, dessen Dosis
+// weiter vom Bestand fehlte. Der Bestand bildet ab, was eingenommen wurde,
+// gleich auf welchem Weg. Gutgeschrieben wird der gespeicherte Abzug; eine
+// Altzeile ohne ihn bucht hier wie bisher nichts (kein Client-Betrag).
+// --------------------------------------------------------
+
+test('/skip auf einen genommenen Eintrag schreibt den gespeicherten Abzug gut', async () => {
+  const { id, lid } = await pendingEntry('Rest-Skip', 0.5);
+  await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  assert.equal(stockOf(id), 0);
+  const skipped = await call('POST', `/logs/${lid}/skip`, {});
+  assert.equal(skipped.status, 200);
+  assert.equal(skipped.body.data.status, 'skipped');
+  assert.equal(stockOf(id), 0.5, 'ausgelassen heisst: nichts eingenommen, nichts fehlt');
+  assert.equal(storedOf(lid), null);
+  // Ein zweites /skip bucht nichts mehr.
+  await call('POST', `/logs/${lid}/skip`, {});
+  assert.equal(stockOf(id), 0.5);
+
+  // Altzeile: nichts bekannt, nichts gutgeschrieben - wie bisher.
+  await call('POST', `/logs/${lid}/take`, { stock_deduct: 1 });
+  db.prepare('UPDATE medication_logs SET stock_deducted = NULL WHERE id = ?').run(lid);
+  await call('POST', `/logs/${lid}/skip`, {});
+  assert.equal(stockOf(id), 0);
+});
+
+test('Ein wiederholtes POST .../logs, das einen genommenen Eintrag verlaesst, schreibt gut', async () => {
+  const { id, lid, sid } = await pendingEntry('Rest-Wiederholung', 0.5);
+  const occurrence = { scheduled_at: '2026-06-10T08:00', schedule_id: sid };
+  const taken = await call('POST', `/medications/${id}/logs`, { ...occurrence, status: 'taken', stock_deduct: 1 });
+  assert.equal(taken.status, 200);
+  assert.equal(taken.body.data.id, lid, 'derselbe Eintrag, kein zweiter');
+  assert.equal(stockOf(id), 0);
+  const skipped = await call('POST', `/medications/${id}/logs`, { ...occurrence, status: 'skipped' });
+  assert.equal(skipped.status, 200);
+  assert.equal(stockOf(id), 0.5, 'kein Bestand verloren');
+  assert.equal(storedOf(lid), null);
+
+  await call('POST', `/medications/${id}/logs`, { ...occurrence, status: 'taken', stock_deduct: 1 });
+  assert.equal(stockOf(id), 0);
+  await call('POST', `/medications/${id}/logs`, { ...occurrence, status: null });
+  assert.equal(stockOf(id), 0.5, 'auch zurueck auf pending');
+  // taken -> taken bucht weder ab noch gut.
+  await call('POST', `/medications/${id}/logs`, { ...occurrence, status: 'taken', stock_deduct: 1 });
+  await call('POST', `/medications/${id}/logs`, { ...occurrence, status: 'taken', stock_deduct: 1 });
+  assert.equal(stockOf(id), 0);
+  assert.equal(storedOf(lid), 0.5);
 });
