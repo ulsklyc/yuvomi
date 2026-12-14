@@ -76,6 +76,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
   `pantryProductId` instead.
 
+### Fixed
+- **Escape in a date or time picker returns the focus to where it came from.** It stayed on a row
+  of the closed picker, so the next Tab started from nowhere.
+
 ## [2.100.0] - 2026-12-13
 
 ### Added
@@ -1490,8 +1494,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   screen, and amounts up to four digits stay readable above their column. The number above
   a column is now always a whole amount, so a month total like €1,234.50 no longer runs into
   its neighbour; the exact amount is still shown in the visits and the report.
-- **Escape in a date or time picker returns the focus to where it came from.** It stayed on a row
-  of the closed picker, so the next Tab started from nowhere.
 
 ## [2.91.0] - 2026-11-15
 
