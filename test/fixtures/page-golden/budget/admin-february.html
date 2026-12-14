@@ -1,0 +1,522 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/accounts?include_archived=1 200
+# GET /api/v1/budget/loans 200
+# GET /api/v1/budget/meta 200
+# GET /api/v1/budget/summary?month=2026-01&scope=mine 200
+# GET /api/v1/budget/summary?month=2026-02&scope=mine 200
+# GET /api/v1/budget/summary?month=2026-03&scope=mine 200
+# GET /api/v1/budget?month=2026-02&scope=mine 200
+# GET /api/v1/budget?month=2026-03&scope=mine 200
+# GET /api/v1/family/members 200
+# GET /api/v1/preferences 200
+<main data-popover-menus="true" id="component-root">
+  <div class="app-page app-page--reading budget-page page-measure--narrow" data-composition="reading">
+    <div class="budget-nav page-toolbar page-toolbar--narrow page-toolbar--period page-toolbar--period-inline page-toolbar--wrap">
+      <h1 class="page-toolbar__title">
+        Budget
+      </h1>
+      <div class="budget-nav__month page-toolbar__center" data-period-keys="1">
+        <button aria-keyshortcuts="ArrowLeft" aria-label="Vorheriger Monat" class="btn btn--icon period-stepper__prev" id="budget-prev" type="button">
+          <i aria-hidden="true" data-lucide="chevron-left">
+          </i>
+        </button>
+        <span aria-live="polite" class="budget-nav__label period-stepper__value period-stepper__value--away" data-short="Feb. 2026" id="budget-label">
+          Februar 2026
+        </span>
+        <button aria-keyshortcuts="ArrowRight" aria-label="Nächster Monat" class="btn btn--icon period-stepper__next" id="budget-next" type="button">
+          <i aria-hidden="true" data-lucide="chevron-right">
+          </i>
+        </button>
+        <button class="btn btn--secondary budget-nav__today period-stepper__reset" id="budget-today" type="button">
+          Aktuell
+        </button>
+        <span class="budget-nav__range" hidden id="budget-range-slot">
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Zeitraum: Monat" class="btn btn--secondary btn--sm budget-nav__range-trigger popover-menu__trigger" id="budget-range-trigger" popovertarget="budget-range-menu" type="button">
+            <span class="budget-range-value" id="budget-range-value">
+              Monat
+            </span>
+            <i aria-hidden="true" class="icon-sm" data-lucide="chevron-down">
+            </i>
+          </button>
+          <div aria-label="Zeitraum" class="budget-range-menu popover-menu" id="budget-range-menu" popover role="menu">
+            <button aria-checked="false" class="popover-menu__item" data-stats-range="week" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Woche
+              </span>
+            </button>
+            <button aria-checked="true" class="popover-menu__item" data-stats-range="month" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Monat
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-stats-range="year" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Jahr
+              </span>
+            </button>
+          </div>
+        </span>
+        <span class="budget-nav__note" hidden id="budget-period-note">
+        </span>
+      </div>
+      <div aria-label="Ansicht" class="budget-scope has-seg-indicator u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="mine" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Mein Budget
+          </span>
+        </button>
+        <button aria-selected="false" class="sub-tab" data-tab-id="household" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Haushalt
+          </span>
+        </button>
+      </div>
+      <div class="page-toolbar__actions">
+      </div>
+      <div aria-label="Budgetbereiche" class="budget-tabs has-seg-indicator page-toolbar__bar u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="budget-body" aria-current="page" aria-selected="true" class="sub-tab sub-tab--active" data-seg-active data-tab-id="budget" id="budget-tab-budget" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Übersicht
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="accounts" id="budget-tab-accounts" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Konten
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="plan" id="budget-tab-plan" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Plan
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="subscriptions" id="budget-tab-subscriptions" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Abonnements
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="loans" id="budget-tab-loans" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Darlehen
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="reports" id="budget-tab-reports" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Statistik
+          </span>
+        </button>
+        <button aria-controls="budget-body" aria-selected="false" class="sub-tab" data-tab-id="split-expenses" id="budget-tab-split-expenses" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Aufteilung
+          </span>
+        </button>
+      </div>
+    </div>
+    <div aria-labelledby="budget-tab-budget" id="budget-body" role="tabpanel" style="flex: 1 1 0%; display: flex; flex-direction: column; overflow: hidden;" tabindex="0">
+      <div class="budget-tab-panel budget-tab-panel--budget page-scrollport" data-scroll-port="budget">
+        <div class="budget-overview">
+          <div class="budget-overview__aside budget-overview__aside--pinned">
+            <div class="budget-glance budget-glance--fold budget-glance--lead row-carrier">
+              <button aria-controls="budget-balance-details" aria-expanded="false" class="budget-glance__balance budget-glance__row" id="budget-balance-more" type="button">
+                <span class="budget-glance__lead">
+                  <span class="budget-glance__label">
+                    Saldo
+                  </span>
+                  <span class="budget-glance__value budget-glance__value--positive">
+                    1.495,70 €
+                  </span>
+                </span>
+                <span class="budget-glance__flows">
+                  <span class="budget-glance__flow">
+                    Einnahmen
+                    <span class="budget-glance__amount">
+                      1.800,00 €
+                    </span>
+                  </span>
+                  <span class="budget-glance__flow">
+                    Ausgaben
+                    <span class="budget-glance__amount">
+                      304,30 €
+                    </span>
+                  </span>
+                </span>
+                <i aria-hidden="true" class="budget-glance__chevron icon-sm" data-lucide="chevron-down">
+                </i>
+              </button>
+              <button aria-controls="budget-chart" aria-expanded="false" class="budget-glance__categories budget-glance__row" id="budget-categories-more" type="button">
+                <span class="budget-glance__title">
+                  Alle Kategorien (3)
+                </span>
+                <i aria-hidden="true" class="budget-glance__chevron icon-sm" data-lucide="chevron-down">
+                </i>
+              </button>
+            </div>
+            <div class="budget-balance-details" id="budget-balance-details">
+              <div class="budget-summary-head">
+                <h2 class="u-section-title" id="budget-summary-title">
+                  Monatsbilanz
+                </h2>
+                <button aria-checked="false" class="budget-expenses-toggle filter-chip filter-chip--sm" id="budget-expenses-only" role="switch" title="Nur Ausgaben anzeigen, Einnahmen und Saldo ausblenden" type="button">
+                  <i aria-hidden="true" data-lucide="receipt">
+                  </i>
+                  <span>
+                    Nur Ausgaben
+                  </span>
+                </button>
+              </div>
+              <div class="metric-grid metric-grid--led">
+                <div class="metric-card metric-card--income">
+                  <div class="metric-card__label">
+                    Einnahmen
+                  </div>
+                  <div class="metric-card__value">
+                    1.800,00 €
+                  </div>
+                  <span class="metric-card__trend metric-card__trend--neutral">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                    </i>
+                    +1.800,00 € ggü. Jan
+                  </span>
+                </div>
+                <div class="metric-card metric-card--expenses">
+                  <div class="metric-card__label">
+                    Ausgaben
+                  </div>
+                  <div class="metric-card__value">
+                    304,30 €
+                  </div>
+                  <span class="metric-card__trend metric-card__trend--neutral">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                    </i>
+                    +299,30 € ggü. Jan
+                  </span>
+                </div>
+                <div class="budget-balance-card metric-card metric-card--balance-positive metric-card--lead">
+                  <div class="metric-card__label">
+                    Saldo
+                  </div>
+                  <div class="metric-card__value">
+                    1.495,70 €
+                  </div>
+                  <span class="metric-card__trend metric-card__trend--neutral">
+                    <i aria-hidden="true" class="icon-sm" data-lucide="trending-up">
+                    </i>
+                    +1.500,70 € ggü. Jan
+                  </span>
+                </div>
+              </div>
+            </div>
+            <p class="budget-pending-note">
+              <i aria-hidden="true" class="icon-sm" data-lucide="clock">
+              </i>
+              <span>
+                1 erwartete Buchung: -85,00 €
+              </span>
+            </p>
+            <div class="budget-chart-section">
+              <div class="budget-chart-head">
+                <div class="budget-chart-head__text">
+                  <h2 class="budget-chart-section__title u-section-title">
+                    Nach Kategorie
+                  </h2>
+                  <p class="budget-chart-head__income">
+                    <span>
+                      Einnahmen
+                    </span>
+                    <span class="budget-chart-head__income-amount">
+                      +1.800,00 €
+                    </span>
+                  </p>
+                </div>
+                <button aria-controls="budget-chart" aria-expanded="false" class="budget-chart-more" id="budget-chart-more" type="button">
+                  <span class="budget-chart-more__label">
+                    Alle Kategorien (3)
+                  </span>
+                  <i aria-hidden="true" class="budget-chart-more__icon icon-sm" data-lucide="chevron-down">
+                  </i>
+                </button>
+              </div>
+              <p class="sr-only">
+                Ausgaben: 2 Kategorien · Größte: Finanzdienstleistungen und Sonstiges (79 %). Einnahmen: 1 Kategorien · Größte: Erwerbseinkommen (100 %)
+              </p>
+              <div class="budget-chart" id="budget-chart">
+                <section aria-labelledby="budget-chart-expenses-title" class="budget-chart-block budget-chart-block--expenses budget-chart-block--lead">
+                  <h3 class="budget-chart-block__title" id="budget-chart-expenses-title">
+                    <span>
+                      Ausgaben
+                    </span>
+                    <span class="budget-chart-block__total">
+                      304,30 €
+                    </span>
+                  </h3>
+                  <div class="budget-chart-block__rows">
+                    <button aria-pressed="false" class="budget-bar-row budget-bar-row--lead" data-category-filter="financial_other" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Finanzdienstleistungen und Sonstiges">
+                        Finanzdienstleistungen und Sonstiges
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-1);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:financial_other" style="--bar-scale: 1.0000;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        240,00 €
+                        <span class="budget-bar-row__share">
+                          79 %
+                        </span>
+                      </span>
+                    </button>
+                    <button aria-pressed="false" class="budget-bar-row budget-bar-row--lead" data-category-filter="food" data-category-kind="expenses" type="button">
+                      <span class="budget-bar-row__label" title="Ernährung">
+                        Ernährung
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1; --bar-fill: var(--chart-series-2);">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--expenses" data-bar-key="expenses:food" style="--bar-scale: 0.2679;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        64,30 €
+                        <span class="budget-bar-row__share">
+                          21 %
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                </section>
+                <section aria-labelledby="budget-chart-income-title" class="budget-chart-block budget-chart-block--income">
+                  <h3 class="budget-chart-block__title" id="budget-chart-income-title">
+                    <span>
+                      Einnahmen
+                    </span>
+                    <span class="budget-chart-block__total">
+                      1.800,00 €
+                    </span>
+                  </h3>
+                  <div class="budget-chart-block__rows">
+                    <button aria-pressed="false" class="budget-bar-row" data-category-filter="Erwerbseinkommen" data-category-kind="income" type="button">
+                      <span class="budget-bar-row__label" title="Erwerbseinkommen">
+                        Erwerbseinkommen
+                      </span>
+                      <span class="budget-bar-row__track" style="--bar-visible: 1;">
+                        <span class="budget-bar-row__fill budget-bar-row__fill--income" data-bar-key="income:Erwerbseinkommen" style="--bar-scale: 1.0000;">
+                        </span>
+                      </span>
+                      <span class="budget-bar-row__amount">
+                        1.800,00 €
+                      </span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+          <div class="budget-list-section">
+            <div class="budget-list-header section-toolbar">
+              <div class="budget-list-header__lead">
+                <h2 class="budget-list-header__title u-section-title" tabindex="-1">
+                  Transaktionen
+                </h2>
+              </div>
+              <label class="budget-list-header__search page-search" for="budget-ledger-search">
+                <span class="page-search__label sr-only">
+                  Buchungen durchsuchen
+                </span>
+                <span class="page-search__control">
+                  <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+                  </i>
+                  <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="budget-ledger-search" placeholder="Alle Monate durchsuchen" spellcheck="false" type="search">
+                  <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                    <i aria-hidden="true" data-lucide="x">
+                    </i>
+                  </button>
+                </span>
+              </label>
+              <div class="budget-list-header__actions">
+                <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary budget-list-tools popover-menu__trigger" popovertarget="budget-list-tools-menu" title="Weitere Aktionen" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                  </i>
+                </button>
+                <div aria-label="Weitere Aktionen" class="budget-list-tools-menu popover-menu" id="budget-list-tools-menu" popover role="menu">
+                  <div aria-labelledby="budget-ledger-sort-label" class="popover-menu__group" role="group">
+                    <div class="popover-menu__label" id="budget-ledger-sort-label">
+                      Sortierung
+                    </div>
+                    <button aria-checked="true" class="popover-menu__item" data-ledger-sort="date" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+                      </i>
+                      <span>
+                        Nach Datum
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-ledger-sort="amount" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span>
+                        Nach Betrag
+                      </span>
+                    </button>
+                  </div>
+                  <div class="popover-menu__separator" role="separator">
+                  </div>
+                  <button aria-checked="false" class="popover-menu__item" id="budget-group-responsible" role="menuitemcheckbox" type="button">
+                    <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                    </i>
+                    <span>
+                      Nach Zuständigen
+                    </span>
+                  </button>
+                  <button class="budget-manage-categories popover-menu__item" id="budget-manage-categories" role="menuitem" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="tags">
+                    </i>
+                    <span>
+                      Kategorien verwalten
+                    </span>
+                  </button>
+                  <a class="budget-csv-export popover-menu__item" href="/api/v1/budget/export?month=2026-02&amp;scope=mine" role="menuitem">
+                    <i aria-hidden="true" class="icon-md" data-lucide="download">
+                    </i>
+                    <span>
+                      CSV exportieren
+                    </span>
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="budget-subcategory-breakdown">
+            </div>
+            <p class="budget-list-search__status" id="budget-ledger-status" role="status">
+            </p>
+            <div class="budget-list" id="budget-list">
+              <section aria-labelledby="budget-planned-title" class="budget-ledger-section budget-ledger-section--planned">
+                <h3 class="budget-ledger-section__title u-compact u-section-title" id="budget-planned-title">
+                  Geplant
+                  <span class="budget-ledger-section__count">
+                    · 1
+                  </span>
+                </h3>
+                <div class="budget-ledger-section__rows" id="budget-planned-rows">
+                  <div class="budget-entry budget-entry--pending list-row" data-id="29">
+                    <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-1);">
+                    </div>
+                    <div class="list-row__main">
+                      <button aria-label="golden.budget.repair, -85,00 €" class="budget-entry__title list-row__name" type="button">
+                        golden.budget.repair
+                        <span class="budget-badge budget-badge--pending">
+                          Erwartet
+                        </span>
+                      </button>
+                      <div class="budget-entry__meta list-row__meta">
+                        26.02. · Wohnen / Zuhause ·
+                        <button aria-label="Nur Buchungen von Admin" class="budget-responsible-chip" data-responsible="1" type="button">
+                          <span class="avatar-stack">
+                            <span class="avatar-stack__item" style="width: 16px; height: 16px; font-size: 11px; background-color: rgb(219, 39, 119); color: var(--color-text-on-accent);" title="Admin">
+                            </span>
+                            <span class="avatar-stack__item" style="width: 16px; height: 16px; font-size: 11px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="budget-entry__amount budget-entry__amount--expenses">
+                      -85,00 €
+                    </div>
+                    <div class="list-row__actions">
+                      <button aria-label="Buchen: golden.budget.repair" class="row-action" data-action="confirm" data-id="29">
+                        <i aria-hidden="true" class="icon-md" data-lucide="check">
+                        </i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section aria-labelledby="budget-booked-title" class="budget-ledger-section budget-ledger-section--booked">
+                <h3 class="budget-ledger-section__title u-compact u-section-title" id="budget-booked-title">
+                  Gebucht
+                </h3>
+                <div class="budget-ledger-section__rows">
+                  <div class="budget-entry list-row" data-id="26">
+                    <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-1);">
+                    </div>
+                    <div class="list-row__main">
+                      <button aria-label="golden.budget.insurance, -240,00 €" class="budget-entry__title list-row__name" type="button">
+                        golden.budget.insurance
+                      </button>
+                      <div class="budget-entry__meta list-row__meta">
+                        20.02.
+                        <span aria-label="Teil einer Serie" class="budget-recur-mark" role="img">
+                          <i aria-hidden="true" class="icon-sm" data-lucide="corner-down-left">
+                          </i>
+                        </span>
+                        · Finanzdienstleistungen und Sonstiges ·
+                        <button aria-label="Nur Buchungen von member" class="budget-responsible-chip" data-responsible="2" type="button">
+                          <span class="avatar-stack">
+                            <span class="avatar-stack__item" style="width: 16px; height: 16px; font-size: 11px; background-color: rgb(5, 150, 105); color: var(--color-ink-on-bright);" title="member">
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="budget-entry__amount budget-entry__amount--expenses">
+                      -240,00 €
+                    </div>
+                    <div class="list-row__actions">
+                    </div>
+                  </div>
+                  <div class="budget-entry list-row" data-id="28">
+                    <div class="budget-entry__indicator budget-entry__indicator--expenses" style="--entry-color: var(--chart-series-2);">
+                    </div>
+                    <div class="list-row__main">
+                      <button aria-label="golden.budget.groceries, -64,30 €" class="budget-entry__title list-row__name" type="button">
+                        golden.budget.groceries
+                      </button>
+                      <div class="budget-entry__meta list-row__meta">
+                        12.02. · Ernährung
+                      </div>
+                    </div>
+                    <div class="budget-entry__amount budget-entry__amount--expenses">
+                      -64,30 €
+                    </div>
+                    <div class="list-row__actions">
+                    </div>
+                  </div>
+                  <div class="budget-entry list-row" data-id="27">
+                    <div class="budget-entry__indicator budget-entry__indicator--income">
+                    </div>
+                    <div class="list-row__main">
+                      <button aria-label="golden.budget.salary, +1.800,00 €" class="budget-entry__title list-row__name" type="button">
+                        golden.budget.salary
+                        <span class="budget-badge budget-badge--shared">
+                          Haushalt
+                        </span>
+                      </button>
+                      <div class="budget-entry__meta list-row__meta">
+                        02.02. · Erwerbseinkommen
+                      </div>
+                    </div>
+                    <div class="budget-entry__amount budget-entry__amount--income">
+                      +1.800,00 €
+                    </div>
+                    <div class="list-row__actions">
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Neuer Eintrag" class="page-fab" data-dock-label="Eintrag" id="fab-new-budget">
+      <i aria-hidden="true" class="icon-xl" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

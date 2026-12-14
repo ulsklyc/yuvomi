@@ -1,11 +1,10 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/inventory/categories 200
 # GET /api/v1/inventory/items 200
-# GET /api/v1/inventory/items/10/history 200
 # GET /api/v1/inventory/locations 200
 # GET /api/v1/preferences 200
 <main data-popover-menus="true" id="component-root">
-  <div class="app-page app-page--list-detail app-page--reading inventory-page" data-composition="reading" style="--inventory-head-block: measured; --inventory-detail-top: measured;">
+  <div class="app-page app-page--list-detail app-page--reading inventory-page" data-composition="reading" style="--inventory-head-block: measured;">
     <div class="inventory-toolbar page-toolbar page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
       <h1 class="page-toolbar__title">
         Inventar
@@ -47,7 +46,7 @@
         </div>
       </div>
     </div>
-    <div aria-label="Filtern" class="inventory-filters u-scroll-fade" id="inventory-filters" role="group">
+    <div aria-label="Filtern" class="has-fade-end inventory-filters u-scroll-fade" id="inventory-filters" role="group">
       <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-category type="button">
         Alle
         <span class="filter-chip__count">
@@ -125,8 +124,8 @@
             </span>
           </div>
           <div class="row-carrier">
-            <div class="is-selected list-row" data-id="10" data-md-id="10">
-              <button aria-current="true" class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
+            <div class="list-row" data-id="10" data-md-id="10">
+              <button class="list-row__main list-row__main--interactive" data-action="open-detail" data-md-focus type="button">
                 <span class="inventory-row__headline">
                   <span class="list-row__name">
                     golden.inv.laptop
@@ -361,7 +360,7 @@
         </div>
       </div>
       <section aria-label="Gegenstandsdetails" class="split-view__detail" id="inventory-detail" tabindex="-1">
-        <div class="split-view__empty" data-md-empty hidden>
+        <div class="split-view__empty" data-md-empty>
           <div class="empty-state split-view__empty-state">
             <i aria-hidden="true" class="empty-state__icon" data-lucide="package">
             </i>
@@ -373,242 +372,7 @@
             </p>
           </div>
         </div>
-        <div class="split-view__detail-body" data-md-body>
-          <div class="detail-view--in-pane detail-view__pane">
-            <header class="split-view__detail-head">
-              <h2 class="split-view__detail-title">
-                golden.inv.laptop
-              </h2>
-            </header>
-            <div class="detail-view detail-view--inline-rows">
-              <div class="detail-view__rows">
-                <div class="detail-row">
-                  <i aria-hidden="true" class="detail-row__icon" data-lucide="image">
-                  </i>
-                  <div class="detail-row__text">
-                    <span class="detail-row__label">
-                      Foto
-                    </span>
-                    <img alt class="detail-row__value inventory-detail-photo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
-                  </div>
-                </div>
-                <div class="detail-row detail-row--text">
-                  <i aria-hidden="true" class="detail-row__icon" data-lucide="cpu">
-                  </i>
-                  <div class="detail-row__text">
-                    <span class="detail-row__label">
-                      Kategorie
-                    </span>
-                    <span class="detail-row__value">
-                      Elektronik
-                    </span>
-                  </div>
-                </div>
-                <div class="detail-row detail-row--text">
-                  <i aria-hidden="true" class="detail-row__icon" data-lucide="map-pin">
-                  </i>
-                  <div class="detail-row__text">
-                    <span class="detail-row__label">
-                      Ort
-                    </span>
-                    <span class="detail-row__value">
-                      golden.loc.flat · golden.loc.study
-                    </span>
-                  </div>
-                </div>
-                <section aria-label="Kauf" class="detail-group">
-                  <h3 class="detail-group__title">
-                    Kauf
-                  </h3>
-                  <div class="detail-group__rows">
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="building-2">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Marke
-                        </span>
-                        <span class="detail-row__value">
-                          golden.brand
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="package">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Modell
-                        </span>
-                        <span class="detail-row__value">
-                          golden.model
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="hash">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Seriennummer
-                        </span>
-                        <span class="detail-row__value">
-                          SN-0001
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Kaufdatum
-                        </span>
-                        <span class="detail-row__value">
-                          01.04.2024
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="banknote">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Kaufpreis
-                        </span>
-                        <span class="detail-row__value">
-                          1.299,00 €
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="store">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Händler
-                        </span>
-                        <span class="detail-row__value">
-                          golden.vendor
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="at-sign">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Registriert unter
-                        </span>
-                        <span class="detail-row__value">
-                          golden.inv.user
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-                <section aria-label="Garantie und Fristen" class="detail-group">
-                  <h3 class="detail-group__title">
-                    Garantie und Fristen
-                  </h3>
-                  <div class="detail-group__rows">
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="shield">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Garantie
-                        </span>
-                        <span class="detail-row__value">
-                          24 Monate · Garantie läuft in 21 Tagen ab
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar-clock">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Verfolgte Fristen
-                        </span>
-                        <div class="detail-row__value inventory-detail-list">
-                          <div class="inventory-tracked-date-detail-row">
-                            <div class="inventory-detail-list__item">
-                              <span class="inventory-detail-list__text">
-                                golden.date.battery
-                              </span>
-                              <span class="inventory-detail-list__sub">
-                                01.09. · In 174 Tagen
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-                <section aria-label="Zustand" class="detail-group">
-                  <h3 class="detail-group__title">
-                    Zustand
-                  </h3>
-                  <div class="detail-group__rows">
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="sparkles">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Zustand
-                        </span>
-                        <span class="detail-row__value">
-                          Neu
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="info">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Status
-                        </span>
-                        <span class="detail-row__value">
-                          Vorhanden
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--multiline detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="align-left">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Notiz
-                        </span>
-                        <span class="detail-row__value">
-                          golden.inv.laptop.notes
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-              </div>
-            </div>
-            <div class="detail-view__footer split-view__detail-footer">
-              <button class="btn btn--danger-outline detail-view__action--start" id="inventory-detail-delete" title="Löschen" type="button">
-                <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
-                </i>
-                <span class="btn__label">
-                  Löschen
-                </span>
-              </button>
-              <button class="btn btn--primary" id="detail-pane-edit" title="Bearbeiten" type="button">
-                <i aria-hidden="true" class="icon-md" data-lucide="pencil">
-                </i>
-                <span class="btn__label">
-                  Bearbeiten
-                </span>
-              </button>
-            </div>
-          </div>
+        <div class="split-view__detail-body" data-md-body hidden>
         </div>
       </section>
     </div>
