@@ -1667,6 +1667,7 @@
         "intervalYearly": "Ročně",
         "confirmFirstLabel": "Zaúčtovat až po potvrzení",
         "confirmFirstHint": "Každá vytvořená položka čeká na vaše potvrzení. Do té doby je v seznamu, ale nezapočítává se do žádného součtu - při potvrzení lze upravit částku i datum.",
+        "confirmFirstHintSingle": "Tato položka čeká na tvé potvrzení. Do té doby je v seznamu, ale nezapočítává se do žádného součtu - částku a datum můžeš při potvrzení upravit.",
         "pendingBadge": "Očekáváno",
         "upcomingLabel": "Ještě nenastalo",
         "expectedSubscriptionOpen": "Zobrazit v předplatných",

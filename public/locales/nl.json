@@ -1578,6 +1578,7 @@
         "intervalYearly": "Jaarlijks",
         "confirmFirstLabel": "Pas boeken na bevestiging",
         "confirmFirstHint": "Elke aangemaakte boeking wacht op je bevestiging. Tot dan staat ze in de lijst maar telt ze in geen enkel totaal mee - bij het bevestigen kun je bedrag en datum aanpassen.",
+        "confirmFirstHintSingle": "Deze boeking wacht op je bevestiging. Tot dan staat ze in de lijst, maar telt ze in geen enkel totaal mee - bedrag en datum kun je bij het bevestigen aanpassen.",
         "pendingBadge": "Verwacht",
         "upcomingLabel": "Nog niet gebeurd",
         "expectedSubscriptionOpen": "Bekijken in Abonnementen",

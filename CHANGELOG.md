@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   count in steps of one, show in every language with their plural, and a shopping quantity like
   "2 rolls" or "3 Rollen" is read as that unit when it moves to the pantry. For API clients,
   `unit` on the pantry endpoints additionally accepts `tube`, `roll`, `box` and `portion`.
+- **Single budget entries and transfers can wait for confirmation before they count (#2534).** The
+  "Book only after confirmation" switch in the entry and transfer dialogs now applies to one-off
+  entries and transfers as well as recurring series. An expected entry (`is_pending = 1`) is listed
+  under Planned with the Expected badge and reported in the outstanding line under the summary cards,
+  but stays out of every total and account balance until it is confirmed with an optional corrected
+  amount and date; on a transfer pair, both legs wait and are confirmed together.
 - **Stock: take an amount from an item by typing it** (#1891). 30 g of butter for a roux from
   250 g: the item dialog has "Take an amount" under the quantity, you type 30, and the item goes
   to 220 g, without doing the sum yourself. The amount is in the unit of the item, and the server
