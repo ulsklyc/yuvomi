@@ -17,6 +17,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -68,7 +69,7 @@ function makeMemoryStorage() {
 }
 global.localStorage = makeMemoryStorage();
 
-const { __test } = await import('../public/pages/shopping.js');
+const { __test } = await import('../public/pages/shopping/index.ts');
 
 function resetShoppingState() {
   // AUFRAEUMEN AM ANFANG. `_loadSeq` waechst global weiter, und eine
@@ -472,7 +473,7 @@ test('der Laden-Manager meldet sich beim Schliessen NICHT vom Aenderungs-Ereigni
   // Modal-Stack haengt (Suspend/Resume ueber zwei Overlays) - der Stub dieser
   // Suite bildet ihn nicht ab. Der Nachweis liegt in der Messung, hier steht
   // nur die Sperre gegen den Rueckfall.
-  const src = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const src = pageSource('shopping');
   const fn = src.match(/function openStoreManager\(container\)[\s\S]*?\n\}/);
   assert.ok(fn, 'openStoreManager nicht gefunden');
   assert.doesNotMatch(fn[0], /removeEventListener\(\s*'category-manager-changed'/,
@@ -521,6 +522,30 @@ test('parseShoppingQuantity: die Schreibweisen aus dem Seed bleiben, wie sie war
 // R23 (D3): „2 Dosen" und „1 Packung" landeten bei Stück und legten im Vorrat
 // eine zweite Zeile neben die Dosen im Regal. Gelesen werden die Einheitennamen
 // der Sprache (dieselben Keys, die der Vorrat zeigt) und englische Kurzformen.
+test('parseShoppingQuantity: Tube, Rolle, Karton und Portion als englische Kurzform (#2607)', () => {
+  const p = __test.parseShoppingQuantity;
+  const words = __test.pantryUnitWords(['tube', 'roll', 'box', 'portion']);
+  assert.deepEqual(p('2 rolls', words), { quantity: 2, unit: 'roll' });
+  assert.deepEqual(p('1 tube', words), { quantity: 1, unit: 'tube' });
+  assert.deepEqual(p('3 boxes', words), { quantity: 3, unit: 'box' });
+  assert.deepEqual(p('4 portions', words), { quantity: 4, unit: 'portion' });
+});
+
+// Codex zu #3306: ja.json hatte fuer box "筱" (Bambus) statt "箱"; "2 箱" fiel
+// bei der Uebernahme auf Stueck zurueck. Gelesen wird mit den Locale-Werten,
+// aus denen pantryUnitWords() die Woerter holt.
+test('parseShoppingQuantity: die japanischen Namen der vier Einheiten (#2607)', () => {
+  const p = __test.parseShoppingQuantity;
+  const units = JSON.parse(readFileSync(new URL('../public/locales/ja.json', import.meta.url), 'utf8')).pantry.units;
+  const ja = new Map(Object.entries(units)
+    .filter(([key]) => ['tube', 'roll', 'box', 'portion'].includes(key.split('_')[0]))
+    .map(([key, word]) => [word, key.split('_')[0]]));
+  assert.deepEqual(p('2 箱', ja), { quantity: 2, unit: 'box' });
+  assert.deepEqual(p('1 チューブ', ja), { quantity: 1, unit: 'tube' });
+  assert.deepEqual(p('3 ロール', ja), { quantity: 3, unit: 'roll' });
+  assert.deepEqual(p('2 人前', ja), { quantity: 2, unit: 'portion' });
+});
+
 test('parseShoppingQuantity: Einheiten als Wort, mit und ohne Leerzeichen (R23, D3)', () => {
   const p = __test.parseShoppingQuantity;
   const de = new Map([['dose', 'can'], ['dosen', 'can'], ['packung', 'pkg'], ['packungen', 'pkg'], ['stück', 'pcs'], ['flaschen', 'bottle'], ['g', 'g'], ['l', 'l']]);
@@ -2374,7 +2399,7 @@ test('applyAutocompleteSuggestion: eine nicht mehr vorhandene Kategorie übersch
 test('shopping.js: der Vorschlags-Renderer zeigt s.name, nicht das ganze Vorschlagsobjekt', () => {
   // Ergaenzende Textprobe (Verhaltenstest oben deckt die eigentliche Logik ab):
   // haelt fest, dass der Renderer nie wieder auf ein bares `s` zurueckfaellt.
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   assert.match(source, /data-name="\$\{esc\(s\.name\)\}"/,
     'Der Vorschlags-Eintrag muss s.name rendern, nicht das ganze Vorschlagsobjekt.');
   assert.doesNotMatch(source, /esc\(s\)/,
@@ -2415,7 +2440,7 @@ test('resetQuickAddCategory: ohne "Sonstiges" in den Optionen bleibt die Auswahl
 test('wireQuickAdd: der Submit-Handler ruft den Kategorie-Rueckfall wirklich auf', () => {
   // Erreichbarkeits-Probe zum Verhaltenstest oben: die Funktion kann korrekt
   // sein und trotzdem nie laufen, wenn der Aufruf aus dem Handler faellt.
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   const submitBlock = source.slice(
     source.indexOf("form.addEventListener('submit'"),
     source.indexOf("form.addEventListener('submit'") + 2500,
@@ -2463,7 +2488,7 @@ test('der Neu-Knopf der Listenleiste baut am Desktop nicht hoeher als die Kapsel
 test('ab 60rem Einkaufsflaeche stehen die Kategorien dicht gepackt in zwei Spalten', async () => {
   const { eachRule } = await import('./css-rules.js');
   const css = readFileSync(new URL('../public/styles/shopping.css', import.meta.url), 'utf8');
-  const js = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const js = pageSource('shopping');
   const rules = [...eachRule(css)];
   const root = rules.find((r) => r.selector.trim() === '.shopping-page' && /container:\s*shopping-surface\s*\/\s*inline-size/.test(r.body));
   assert.ok(root, 'die Seite ist der Container shopping-surface - die Abfrage misst die Seite, nicht den Viewport');
@@ -2517,7 +2542,7 @@ test('Einkauf: kein Wisch-Chevron an der Zeile, keine Reserve dafuer', async () 
 // G3-Einkauf-P3-1): der Absender war danach eine nackte Return-Glyphe, die nur
 // versteht, wer Enter schon kennt; jetzt ein ruhiger Knopf mit Wort.
 test('Einkauf: EIN Plus - der Absender des Schnellfelds ist ein ruhiger Knopf mit Wort', async () => {
-  const src = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const src = pageSource('shopping');
   const btn = /<button class="([^"]*quick-add__btn[^"]*)" type="submit">([^<]*)<\/button>/.exec(src);
   assert.ok(btn, 'der Absender bleibt ein echter Submit-Knopf');
   assert.match(btn[1], /\bbtn--secondary\b/, 'sekundaer, keine zweite gefuellte Stimme');
@@ -2604,7 +2629,7 @@ test('FLIP: reduzierte Bewegung und eine unbewegte Liste spielen nichts', async 
 });
 
 test('FLIP ist im Neubau der Einkaufsliste verdrahtet: messen vor mountItems, spielen danach', () => {
-  const src = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const src = pageSource('shopping');
   const body = src.slice(src.indexOf('function updateItemsList(container) {'), src.indexOf('function updateItemsList(container) {') + 900);
   const snap = body.indexOf("flipSnapshot(listEl, '.swipe-row[data-swipe-id]', 'data-swipe-id')");
   const mount = body.indexOf('mountItems(listEl, container)');
@@ -2693,7 +2718,7 @@ test('R22 D22: die Zeichen der Einkaufsliste kommen in Sicht-Reihenfolge, nicht 
     __test.drawItemIcons(listEl);
     assert.deepEqual(calls, [[listEl, { rowSelector: '.swipe-row', rowsNow: __test.ICON_ROWS_NOW }]],
       'die Liste zeichnet ueber den geteilten Baustein, je Zeile');
-    const src = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+    const src = pageSource('shopping');
     const fn = src.match(/function updateItemsList\(container\) \{[\s\S]*?\n\}/)[0];
     assert.match(fn, /drawItemIcons\(listEl\);/);
     assert.doesNotMatch(fn, /createIcons\(\{ el: listEl \}\)/, 'alle Zeichen im Frame des Wechsels');

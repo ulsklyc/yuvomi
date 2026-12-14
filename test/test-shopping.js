@@ -9,6 +9,7 @@ import { eachRule } from './css-rules.js';
 import { openSchemaDb } from './helpers/schema-db.js';
 import { url } from '../server/api/formats.ts';
 import { aggregateMealIngredients, parseQuantity } from '../server/services/shopping-import.js';
+import { pageSource } from './page-files.js';
 
 let passed = 0;
 let failed = 0;
@@ -28,7 +29,7 @@ const uid = u1.lastInsertRowid;
 console.log('\n[Shopping-Test] Listen, Artikel, Sortierung\n');
 
 test('Einkaufslisten-Zeilen toggeln nur außerhalb interaktiver Controls', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   assert(/function shouldIgnoreShoppingRowToggle/.test(source), 'Row-Toggle-Guard muss als Helper existieren');
   assert(/button, a, input, select, textarea, \[data-no-row-toggle\]/.test(source), 'Interaktive Controls müssen ignoriert werden');
   assert(/closest\('\.shopping-item'\)/.test(source), 'Klicks müssen auf Einkaufszeilen begrenzt sein');
@@ -51,7 +52,7 @@ test('Einkaufslisten-Zeilen toggeln nur außerhalb interaktiver Controls', () =>
 });
 
 test('Shopping-Löschaktionen importieren den gemeinsamen Undo-Helper', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   assert(
     /import\s*\{[^}]*\bscheduleUndoableDelete\b[^}]*\}\s*from\s*'\/utils\/ux\.js'/.test(source),
     'scheduleUndoableDelete muss aus /utils/ux.js importiert werden',
@@ -77,7 +78,7 @@ test('Shopping-Löschaktionen importieren den gemeinsamen Undo-Helper', () => {
 // Kategorie-Verwaltung wandert nach Shopping (Task 7)
 // --------------------------------------------------------
 test('Shopping-Seite importiert den Category-Manager und öffnet ihn bei manage=categories', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   // Seit Audit F-15 nutzt Einkauf die geteilte Komponente (wie Budget/Tasks/Kontakte).
   assert(/components\/category-manager\.js/.test(source), 'shopping.js muss den geteilten Category-Manager importieren');
   assert(/yuvomi-category-manager/.test(source), 'shopping.js muss das geteilte Custom Element verwenden');
@@ -88,7 +89,7 @@ test('Shopping-Seite importiert den Category-Manager und öffnet ihn bei manage=
 });
 
 test('Shopping-Seite bietet einen Essensplan-Import mit Datumsbereich an', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   // Die Aktion, nicht ihre Schreibweise: sie stand als `data-action`-Attribut
   // im Listenkopf und ist seit dessen Wegfall (2026-08-11) ein Eintrag im
   // Ueberlaufmenue der Chip-Leiste, wo popoverMenuHtml das Attribut erzeugt.
@@ -121,7 +122,7 @@ test('Geteilter Category-Manager erfüllt die Web-Component-Verträge (Einkauf, 
 });
 
 test('Der Kategorie-Manager frischt im Ereignis auf, nicht beim Schliessen', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   const fn = source.match(/async function openCategoryManager[\s\S]*?\n\}/)?.[0] ?? '';
   assert(fn, 'openCategoryManager muss auffindbar sein');
   assert(/manager\.addEventListener\('category-manager-changed'/.test(fn), 'onSave muss den Listener registrieren');
@@ -531,7 +532,7 @@ test('Nicht existierende Liste gibt keine Zeile', () => {
 // Scroll-Erhalt beim Abhaken (Issue #276)
 // --------------------------------------------------------
 test('Abhaken aktualisiert nur die betroffene Zeile statt die ganze Liste neu zu rendern', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   assert(/function updateItemRow\(container, item\)/.test(source), 'updateItemRow-Helper muss existieren');
 
   // toggleShoppingItem darf die Liste nicht mehr komplett neu aufbauen (würde scrollTop auf 0 klemmen)
@@ -547,7 +548,7 @@ test('Abhaken aktualisiert nur die betroffene Zeile statt die ganze Liste neu zu
 
 // --------------------------------------------------------
 test('Klick-Delegation wird pro #list-content nur einmal gebunden (Issue #398)', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   const wireFn = source.match(/function wireListContentEvents[\s\S]*?\n}/)?.[0] ?? '';
   assert(wireFn, 'wireListContentEvents muss auffindbar sein');
 
@@ -649,7 +650,7 @@ test('url() lehnt Unsinn ab und erlaubt Leerwert', () => {
 // Frontend: Detail-Drawer (Progressive Disclosure)
 // --------------------------------------------------------
 test('shopping.js rendert Detail-Button + Indikatoren und öffnet den Drawer', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   assert(/data-action="item-details"/.test(source), 'Zeile muss einen Details-Button (item-details) haben');
   assert(/function renderItemMeta/.test(source), 'renderItemMeta muss die Indikatoren rendern');
   assert(/function openItemDetails/.test(source), 'openItemDetails muss existieren');
@@ -664,7 +665,7 @@ test('shopping.js rendert Detail-Button + Indikatoren und öffnet den Drawer', (
 });
 
 test('Detail-Refresh aktualisiert die Zeile, ohne das .shopping-item zu ersetzen (Swipe-Closures bleiben intakt)', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   // Hieß refreshItemMeta, solange der Dialog nur Link und Notiz bearbeiten konnte.
   // Seit Name, Menge und Kategorie editierbar sind (Critique 2026-07-30, P2), muss
   // die Zeile Name UND Menge mitziehen - die Funktion deckt beides ab.
@@ -712,7 +713,7 @@ test('shopping-Route bietet einen Datumsbereich-Import aus dem Essensplan an', (
 // Vertraege, die keine Laufzeit brauchen.
 // --------------------------------------------------------
 test('Gruppenkopf ist eine echte Disclosure (h2 > button[aria-expanded])', () => {
-  const source = readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8');
+  const source = pageSource('shopping');
   assert(/<h2 class="list-group__title">[\s\S]{0,80}<button type="button" class="list-group__toggle" data-category-toggle=/.test(source),
     'die Kategorie-Ueberschrift muss ein h2 mit echtem Umschalt-Knopf sein (Tasks-Muster, #812)');
   assert(/aria-expanded="\$\{collapsed \? 'false' : 'true'\}" aria-controls=/.test(source),
