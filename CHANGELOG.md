@@ -72,6 +72,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   category if there is no subcategory) you selected, so the entry is never saved untitled. Editing
   an entry and clearing the title leaves the stored title in place. API callers that omit the title
   get the same localized label from the household language. (Refs #2403)
+- **An ICS subscription's recurring events from a Windows TZID now get the end in the same
+  form as the start** (#3083). Outlook and Exchange publish zone names such as
+  `W. Europe Standard Time`, which are not IANA zones, so an occurrence's start stayed zoneless
+  wall-clock time but its end was computed as `new Date(occStart) + duration` - without a zone,
+  that reads the wall-clock digits in the server process's own time zone, and `toISOString()`
+  then always appends a UTC `Z`. The end could land before the start, or an hour off, depending
+  on the container's `TZ`. The arithmetic now stays on the wall-clock digits when the start has
+  no explicit zone, matching the start's own form - also for an end computed from `DURATION`
+  instead of `DTEND`.
+- **The MCP tool `list_tasks` without a `status` argument now leaves out done tasks** (#3082).
+  It is documented as "open by default", but the query let every status through and cut the
+  result at 100 rows, oldest due date first. Done tasks are not archived automatically, so a
+  household with more than 100 of them filled the whole limit, and an open task due today could
+  drop out of the answer entirely. `status: "done"` still lists them.
 
 ## [2.100.0] - 2026-12-13
 
