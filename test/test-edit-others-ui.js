@@ -62,10 +62,10 @@ test('Seiten fragen je Eintrag: Kalender, Notizen, Inventar', () => {
   assert.match(calendar, /edit: locked \? undefined :/);
   assert.match(calendar, /async function requestDeleteEvent\(event: DeletableEvent \| null\) \{[\s\S]{0,400}if \(!mayChangeEvent\(event\)\) return;/);
 
-  const notes = src('pages/notes.js');
-  assert.match(notes, /function mayChange\(note\)[\s\S]{0,120}canChangeRecord\('notes'/);
-  assert.match(notes, /function pinMarkup\(note\) \{\s*if \(mayChange\(note\)\)/);
-  assert.match(notes, /\$\{!mayChange\(note\) \? '' : rowMenuHtml\(/);
+  const notes = pageSource('notes');
+  assert.match(notes, /function mayChange\(note: Note \| null \| undefined\)[\s\S]{0,120}canChangeRecord\('notes'/);
+  assert.match(notes, /function pinMarkup\(note: Note\) \{\s*if \(mayChange\(note\)\)/);
+  assert.match(notes, /\$\{!mayChange\(note\) \? nothing : foreign\(rowMenuHtml\(/);
   assert.match(notes, /if \(readOnly\(\) \|\| \(mode === 'edit' && note && !mayChange\(note\)\)\)/);
 
   const inventory = pageSource('inventory');

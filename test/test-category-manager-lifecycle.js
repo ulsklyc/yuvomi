@@ -345,7 +345,7 @@ test('ein fehlgeschlagenes DELETE behaelt die Kategorie und meldet keine Aenderu
 });
 
 test('ohne Argument traegt das Ereignis ein leeres detail, kein undefined', () => {
-  // `refresh(e.detail)` in notes.js liest `change.action` - kaeme hier `undefined`
+  // `refresh(e.detail)` in notes/dialogs/category-manager.ts liest `change.action` - kaeme hier `undefined`
   // heraus, wuerde jede Mutation ausser dem Loeschen am Zugriff scheitern.
   let seen = 'nicht gefeuert';
   const manager = managerWithCategory();
@@ -629,7 +629,7 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
     'contacts/dialogs/category-manager.ts: contacts_category_not_found',
     'inventory/dialogs/managers.ts: inventory_category_not_found',
     'inventory/dialogs/managers.ts: inventory_location_not_found',
-    'notes.js: notes_category_not_found',
+    'notes/dialogs/category-manager.ts: notes_category_not_found',
     'pantry.js: pantry_location_not_found',
     'shopping/dialogs/managers.ts: shopping_category_not_found',
     'shopping/dialogs/managers.ts: shopping_store_not_found',

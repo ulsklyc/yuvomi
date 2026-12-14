@@ -270,12 +270,6 @@ img, svg, video {
     border-color: var(--color-accent);
   }
 
-  /* Die Farbe, die jemand gewaehlt hat: als Ring statt als Tonung. */
-  :root .note-card {
-    background: var(--color-surface);
-    box-shadow: var(--shadow-sm), inset 0 0 0 1.5px var(--note-color, transparent);
-  }
-
   :root .dashboard .note-item {
     background-color: var(--color-fill-well);
     box-shadow: inset 0 0 0 1.5px var(--note-color, var(--module-notes));
@@ -447,7 +441,7 @@ h1, h2, h3, h4, h5, h6 {
 } /* @layer legacy */
 
 /* DIE RUECKFAELLE DER SEITENBLAETTER IN `@layer pages` (Phase 4, Dokumente PR 2b,
- * Geteilte Ausgaben PR 2, Aufgaben PR 2b, Kontakte PR 2).
+ * Geteilte Ausgaben PR 2, Aufgaben PR 2b, Kontakte PR 2, Notizen PR 2).
  * Ein Rueckfall schlaegt seine Quelle ueber die Spezifitaet (`:root` davor) - das
  * geht nur in derselben Schicht: steht das Seitenblatt in `pages`, gewaenne seine
  * Regel gegen jeden Rueckfall aus `legacy`, und `color-mix()` mit `var()` fiele
@@ -488,6 +482,12 @@ h1, h2, h3, h4, h5, h6 {
 
   :root .contact-item--selected {
     background-color: var(--color-accent-subtle);
+  }
+
+  /* Die Farbe, die jemand gewaehlt hat: als Ring statt als Tonung. */
+  :root .note-card {
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm), inset 0 0 0 1.5px var(--note-color, transparent);
   }
 
   @media (max-width: 1023px) {

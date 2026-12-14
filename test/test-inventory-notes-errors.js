@@ -56,7 +56,7 @@ const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
 const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { setPermissions } = await import('../public/permissions.js');
 const { __test: inventory } = await import('../public/pages/inventory/index.ts');
-const { __test: notes } = await import('../public/pages/notes.js');
+const { __test: notes } = await import('../public/pages/notes/index.ts');
 const { __test: contacts } = await import('../public/pages/contacts/index.ts');
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
@@ -522,8 +522,8 @@ test('Inventar: eine Frist erledigen - Gegenstand oder Frist weg schliesst die K
 async function mitNotizen(fn) {
   const s = notes.state;
   const zuvor = { notes: s.notes };
-  s.notes = [{ id: 5, content: 'Milch', pinned: 0 }, { id: 6, content: 'Brot', pinned: 0 }];
-  notes.setContainerForTest(shownPage());
+  s.notes = /** @type {any[]} */ ([{ id: 5, content: 'Milch', pinned: 0 }, { id: 6, content: 'Brot', pinned: 0 }]);
+  notes.setContainerForTest(/** @type {any} */ (shownPage()));
   try {
     return await fn();
   } finally {
