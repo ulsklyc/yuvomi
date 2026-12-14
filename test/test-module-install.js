@@ -1652,7 +1652,7 @@ test('POST /install/github: Commit nur aus einer SHA im ZIP-Kommentar (klein ges
 });
 
 // #2064: der Commit, der WIRKLICH installiert ist, und nach einem Ersetzen der
-// alte daneben - fuer GitHubs Vergleich `alt...neu`, bevor der Admin wieder
+// alte daneben - fuer GitHubs Vergleich `alt..neu`, bevor der Admin wieder
 // freigibt. Nur aus demselben Repository und nur bei zwei verschiedenen
 // Commits; ein ZIP auf einer der beiden Seiten, ein anderes Repository oder ein
 // Datensatz ohne Commit ergibt keinen. Der alte Commit steht in der NEUEN
@@ -1819,6 +1819,7 @@ test('#2849: die zuletzt freigegebene Fassung bleibt Basis, auch auf dem Rueckwe
     comment = sha;
     const r = await call('POST', '/install/github', /** @type {any} */ ({ json: { url: 'o/keep', ref: 'main', overwrite: true } }));
     assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal('approvedCommit' in r.body.data.install, false, 'die mitgetragene Basis bleibt intern');
     return r.body.data.install.previousCommit;
   };
   const file = path.join(MODULES_DIR, 'keep-mod', '.yuvomi-install.json');

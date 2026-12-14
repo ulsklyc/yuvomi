@@ -670,6 +670,8 @@ async function writeStaged(stageDir, keep, meta) {
  * as is approved A installed again and then C (Codex on #2849). A place
  * nobody ever switched on has no base: A installed, never approved, replaced
  * by B shows no A..B, which would claim a review of A that never happened.
+ * An incoming archive without a commit carries no base either: the next
+ * replace then shows no comparison, which is a missing link, never a wrong one.
  * Never throws; a target that is no module folder is refused later in
  * installFilesUnlocked.
  *

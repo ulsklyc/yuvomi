@@ -4664,7 +4664,7 @@ test('Eigenes Modul: Fokus, veraltete Kandidaten, ein Fehler, Persistenz-Hinweis
 
 // #2064: die Details nennen den Commit, der WIRKLICH installiert ist (kurz,
 // verlinkt, kopierbar), und nach einem Ersetzen aus demselben Repository den
-// Vergleich alt...neu auf GitHub. Links nur aus geprueften Teilen; ein ZIP, ein
+// Vergleich alt..neu auf GitHub. Links nur aus geprueften Teilen; ein ZIP, ein
 // Datensatz ohne Commit und alles Verdorbene ergibt keine Zeile.
 test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async () => {
   // Der Pfad als Wert: tsc loest die Browser-Adresse nicht auf (TS2307), der Loader schon.
