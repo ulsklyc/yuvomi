@@ -426,21 +426,23 @@ async function readRawInstallFile(basePath) {
 }
 
 /**
- * Der Commit, den ein Admin in DIESER Fassung eingeschaltet hat (#2064), sonst
- * null. `approved` allein sagt das nicht: Ausschalten schreibt ebenfalls
- * `approved: false`, und eine nie freigegebene Fassung traegt denselben Wert.
- * writeInstallApproval() schreibt `approvedCommit` beim Einschalten, und ein
- * Ersetzen schreibt eine neue Datei ohne das Feld - so kann es nur den Commit
- * der installierten Fassung nennen. Bleibt intern (keine Antwort traegt es):
- * es entscheidet nur, wo GitHubs Vergleich nach einem Ersetzen beginnt.
+ * Der Commit, den ein Admin an diesem Ort zuletzt eingeschaltet hat (#2064),
+ * sonst null - die Basis von GitHubs Vergleich nach dem naechsten Ersetzen.
+ * Eine eingeschaltete Fassung ist es selbst. Sonst nennt `approvedCommit` ihn:
+ * writeInstallApproval() schreibt das Feld beim Einschalten und haelt es beim
+ * Ausschalten fest, und ein Ersetzen aus demselben Repository traegt es in die
+ * neue Datei weiter (installFilesUnlocked). `approved` allein reicht nicht:
+ * Ausschalten schreibt ebenfalls `approved: false`, und eine nie freigegebene
+ * Fassung traegt denselben Wert. Bleibt intern, keine Antwort traegt es.
  * @param {string} basePath
  * @returns {Promise<string|null>}
  */
-export async function readApprovedCommit(basePath) {
+export async function readReviewBase(basePath) {
   const raw = await readRawInstallFile(basePath);
   if (raw?.source !== 'github') return null;
   const commit = normalizeCommitSha(raw.commit);
-  return commit && normalizeCommitSha(raw.approvedCommit) === commit ? commit : null;
+  if (!commit) return null;
+  return raw.approved === true ? commit : normalizeCommitSha(raw.approvedCommit);
 }
 
 export async function readInstallRecord(basePath) {
@@ -499,15 +501,19 @@ export async function writeInstallApproval(basePath, approved) {
   const file = path.join(basePath, INSTALL_META_FILE);
   const raw = JSON.parse(await fs.readFile(file, 'utf8'));
   if (!raw || typeof raw !== 'object') throw new Error('install record is not an object.');
-  raw.approved = approved === true;
   // Wo der Vergleich nach dem naechsten Ersetzen beginnt (#2064): beim Commit,
   // den ein Admin hier eingeschaltet hat. Ausschalten laesst das Feld stehen,
-  // denn die Pruefung dieser Fassung bleibt gueltig.
+  // denn die Pruefung dieser Fassung bleibt gueltig - und traegt es fuer eine
+  // Freigabe von vor dem Feld nach (`approved: true` ohne `approvedCommit`),
+  // sonst loeschte das Ausschalten genau diese Pruefung (Codex auf #2849).
+  const commit = raw.source === 'github' ? normalizeCommitSha(raw.commit) : null;
   if (approved === true) {
-    const commit = raw.source === 'github' ? normalizeCommitSha(raw.commit) : null;
     if (commit) raw.approvedCommit = commit;
     else delete raw.approvedCommit;
+  } else if (raw.approved === true && commit) {
+    raw.approvedCommit = commit;
   }
+  raw.approved = approved === true;
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   await fsOps.writeFile(tmp, JSON.stringify(raw, null, 2), { flag: 'wx', mode: 0o644 });
   try {

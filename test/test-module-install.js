@@ -1803,6 +1803,52 @@ test('#2064: nur eine je freigegebene Fassung ist Basis des Vergleichs', async (
   }
 });
 
+// Codex auf #2849 (3abe9c357): die Basis des Vergleichs ist die Fassung, die ein
+// Admin zuletzt eingeschaltet hat, und sie geht nicht verloren, nur weil eine
+// Installation gerade auf ihr steht. A freigegeben, B, zurueck auf A, dann C ist
+// A..C; A freigegeben, A noch einmal, dann C ebenso. Und eine Freigabe aus der
+// Zeit vor approvedCommit (approved: true ohne das Feld) bleibt Basis, wenn
+// jemand das Modul ausschaltet.
+test('#2849: die zuletzt freigegebene Fassung bleibt Basis, auch auf dem Rueckweg und ueber das Ausschalten', async () => {
+  const [shaA, shaB, shaC] = ['1a', '2b', '3c'].map((p) => p.repeat(20));
+  let comment = '';
+  github.__setGithubRequestForTests(async (/** @type {string} */ url) => (url.endsWith('/repos/o/keep/zipball/main')
+    ? fakeResponse(200, /** @type {any} */ ({ body: makeZip(moduleFiles('keep-mod'), { comment }) }))
+    : fakeResponse(404)));
+  const replace = async (/** @type {string} */ sha) => {
+    comment = sha;
+    const r = await call('POST', '/install/github', /** @type {any} */ ({ json: { url: 'o/keep', ref: 'main', overwrite: true } }));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return r.body.data.install.previousCommit;
+  };
+  const file = path.join(MODULES_DIR, 'keep-mod', '.yuvomi-install.json');
+  try {
+    await replace(shaA);
+    await modulesSvc.setModuleEnabled(db, 'keep-mod', true);
+    assert.equal(await replace(shaB), shaA);
+    assert.equal(await replace(shaA), undefined, 'zurueck auf A: nichts zu vergleichen');
+    assert.equal(await replace(shaC), shaA, 'A freigegeben, B, A, dann C: A..C');
+
+    await replace(shaA);
+    await modulesSvc.setModuleEnabled(db, 'keep-mod', true);
+    assert.equal(await replace(shaA), undefined, 'dieselbe Fassung noch einmal');
+    assert.equal(await replace(shaC), shaA, 'A freigegeben, A noch einmal, dann C: A..C');
+
+    // Ein Datensatz von vor approvedCommit: freigegeben, aber ohne das Feld.
+    await replace(shaA);
+    const legacy = recordOf('keep-mod');
+    delete legacy.approvedCommit;
+    legacy.approved = true;
+    fs.writeFileSync(file, JSON.stringify(legacy, null, 2));
+    await modulesSvc.setModuleEnabled(db, 'keep-mod', false);
+    assert.equal(recordOf('keep-mod').approved, false);
+    assert.equal(await replace(shaB), shaA, 'eine alte Freigabe von A, ausgeschaltet, bleibt die Basis: A..B');
+  } finally {
+    github.__setGithubRequestForTests(null);
+    fs.rmSync(path.join(MODULES_DIR, 'keep-mod'), { recursive: true, force: true });
+  }
+});
+
 // Die Route reicht nur einen geprueften Commit weiter; installFilesUnlocked
 // prueft ihn trotzdem selbst, denn aus dem Wert baut die Seite Links.
 test('#2064: ein Commit, der keiner ist, kommt nie in die Datei, und ein ZIP traegt keinen', async () => {

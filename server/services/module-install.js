@@ -50,7 +50,7 @@ import {
   loadModuleDir,
   moduleFolderPath,
   normalizeCommitSha,
-  readApprovedCommit,
+  readReviewBase,
   readInstallMeta,
   readInstallRecord,
   setModuleDisabledFlag,
@@ -659,32 +659,36 @@ async function writeStaged(stageDir, keep, meta) {
  * a ZIP on either side or an older record without a commit gives null: the
  * compare view across two repositories shows nothing the admin could review.
  *
- * The base is the installed commit only if an admin switched that version on
- * at some point: it is approved now, or its record carries `approvedCommit`
- * (written on approval, kept by a disable, so approved B switched off and
- * replaced by C is B...C). A version nobody switched on passes on its own
- * `previousCommit`: approved A, replaced by B, replaced by C before anyone
- * switched B on, is A...C, not B...C - nobody reviewed B. The same holds for B
- * again (A...B stays) and for a way back to A (nothing to compare). A version
- * that was never switched on and has no base of its own gives null: A
- * installed, never approved, replaced by B shows no A...B, which would claim a
- * review of A that never happened. Never throws; a target that is no module
- * folder is refused later in installFilesUnlocked.
+ * The base is the commit an admin last switched on at this place
+ * (readReviewBase): the installed commit if it is approved, else the
+ * `approvedCommit` its record carries - written on approval, kept by a
+ * disable, and carried into the new record by every replace from the same
+ * repository. So approved B switched off and replaced by C is B..C; approved
+ * A, replaced by B, replaced by C before anyone switched B on, is A..C, not
+ * B..C - nobody reviewed B. The base survives a version that equals it:
+ * approved A, then B, back to A (nothing to compare), then C is still A..C,
+ * as is approved A installed again and then C (Codex on #2849). A place
+ * nobody ever switched on has no base: A installed, never approved, replaced
+ * by B shows no A..B, which would claim a review of A that never happened.
+ * Never throws; a target that is no module folder is refused later in
+ * installFilesUnlocked.
  *
  * @param {string} target  modules/<id>
  * @param {{ source: string, url?: string, commit?: string }} incoming  the record about to be staged
- * @returns {Promise<string|null>}
+ * @returns {Promise<{ base: string|null, previousCommit: string|null }>}  `base` goes
+ *   into the new record as `approvedCommit`, `previousCommit` only when it differs
+ *   from the incoming commit
  */
 async function replacedCommit(target, incoming) {
-  if (incoming.source !== 'github' || !incoming.commit || !incoming.url) return null;
+  const none = { base: null, previousCommit: null };
+  if (incoming.source !== 'github' || !incoming.commit || !incoming.url) return none;
   const st = await lstatOrNull(target).catch(() => null);
-  if (!st || st.isSymbolicLink() || !st.isDirectory()) return null;
+  if (!st || st.isSymbolicLink() || !st.isDirectory()) return none;
   const installed = await readInstallMeta(target);
-  if (installed?.source !== 'github' || !installed.commit || !installed.url) return null;
-  if (installed.url.toLowerCase() !== incoming.url.toLowerCase()) return null;
-  const reviewed = installed.approved === true || (await readApprovedCommit(target)) === installed.commit;
-  const base = reviewed ? installed.commit : (installed.previousCommit ?? null);
-  return !base || base === incoming.commit ? null : base;
+  if (installed?.source !== 'github' || !installed.commit || !installed.url) return none;
+  if (installed.url.toLowerCase() !== incoming.url.toLowerCase()) return none;
+  const base = await readReviewBase(target);
+  return { base, previousCommit: base && base !== incoming.commit ? base : null };
 }
 
 /**
@@ -748,7 +752,8 @@ export async function installFilesUnlocked(db, files, opts = {}) {
   // Read before the staged record is written, so it goes into that record: a
   // replace removes the old folder and its record with it, and the approval
   // that follows is exactly when the admin needs the old commit (#2064).
-  const previousCommit = await replacedCommit(target, meta);
+  const { base, previousCommit } = await replacedCommit(target, meta);
+  if (base) Object.assign(meta, { approvedCommit: base });
   if (previousCommit) Object.assign(meta, { previousCommit });
   try {
     await fs.mkdir(stagingRoot, { mode: 0o755 });

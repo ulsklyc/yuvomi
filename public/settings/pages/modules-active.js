@@ -326,7 +326,7 @@ const SHORT_SHA_LENGTH = 7;
  * WIRKLICH installiert ist: ref ist ein Zweig oder ein verschiebbarer Tag, der
  * Commit nicht. `compareUrl` steht nur nach einem Ersetzen aus demselben
  * Repository mit anderem Commit (der Server schreibt dann `previousCommit`) -
- * GitHubs Vergleich `alt...neu`, vor dem erneuten Freigeben. Ein ZIP, ein
+ * GitHubs Vergleich `alt..neu`, vor dem erneuten Freigeben. Ein ZIP, ein
  * Datensatz ohne Commit und alles, was nicht wie ein Commit aussieht, ergibt
  * null; Links entstehen nur aus geprueften Teilen.
  * @param {{ source?: unknown, url?: unknown, commit?: unknown, previousCommit?: unknown }|null|undefined} install
@@ -345,7 +345,11 @@ export function githubCommitLinks(install) {
     commit,
     short: commit.slice(0, SHORT_SHA_LENGTH),
     commitUrl: `${repo}/commit/${commit}`,
-    compareUrl: previous ? `${repo}/compare/${previous}...${commit}` : null,
+    // Zwei Punkte: GitHub vergleicht die beiden Fassungen selbst. Drei naehmen
+    // die Merge-Base, und ein Rueckweg auf einen aelteren Tag oder ein Wechsel
+    // des Branches zeigte dann nicht, was sich zwischen ihnen aendert (Codex
+    // auf #2849).
+    compareUrl: previous ? `${repo}/compare/${previous}..${commit}` : null,
   };
 }
 

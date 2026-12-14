@@ -4682,7 +4682,8 @@ test('#2064: Commit und Vergleich in den Details eines Moduls von GitHub', async
     compareUrl: null,
   }, 'nach einer neuen Installation: der Commit, kein Vergleich');
   assert.equal(githubCommitLinks({ ...gh, previousCommit: old }).compareUrl,
-    `https://github.com/owner-1/repo.js/compare/${old}...${sha}`, 'nach dem Ersetzen: alt...neu');
+    `https://github.com/owner-1/repo.js/compare/${old}..${sha}`,
+    'nach dem Ersetzen: alt..neu - zwei Punkte vergleichen die beiden Fassungen selbst, drei die Merge-Base (Codex auf #2849: Rueckweg und Branchwechsel zeigten sonst den falschen Diff)');
   assert.equal(githubCommitLinks({ ...gh, previousCommit: sha }).compareUrl, null, 'derselbe Commit: nichts zu vergleichen');
   assert.equal(githubCommitLinks({ ...gh, previousCommit: 'HEAD~1' }).compareUrl, null);
   assert.equal(githubCommitLinks({ ...gh, previousCommit: `${old}/../x` }).compareUrl, null, 'ein alter Commit mit Pfad dahinter');
