@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A night shift shows on both days in the calendar's time grid (#3137).** A shift that
+  runs past midnight, such as 20:00 - 04:00, stopped at midnight in the week and day views and
+  did not appear on the next day at all. It now runs until midnight on its first day and from
+  midnight to its end on the next.
+
 ## [2.100.0] - 2026-12-13
 
 ### Added

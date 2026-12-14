@@ -68,7 +68,7 @@ export function renderDayView(container: HTMLElement) {
               ...scheduleBlocks.map((entry) => ({ range: scheduleBlockTimeRange(entry, state.cursor!), html: () => renderScheduleTimeBlock(entry, scheduleLayout.get(entry), state.cursor!) })),
               ...timed.map((ev) => ({ range: timeRangeForEvent(ev, state.cursor!), html: () => renderDayEvent(ev, layout.get(ev), state.cursor!, scheduleBandLanes(timeRangeForEvent(ev, state.cursor!), scheduleBlocks, scheduleLayout, state.cursor!)) })),
             ])}
-            ${dayEvs.length === 0 && schedule.length === 0 ? `<div class="day-view__empty-hint" id="day-empty-hint" tabindex="-1" style="top:calc(${hourOffset(state.cursor === state.today ? nowMinutes() : 9 * 60)} + 16px)">${dayEmptyHintText()}</div>` : ''}
+            ${dayEvs.length === 0 && schedule.length === 0 && scheduleBlocks.length === 0 ? `<div class="day-view__empty-hint" id="day-empty-hint" tabindex="-1" style="top:calc(${hourOffset(state.cursor === state.today ? nowMinutes() : 9 * 60)} + 16px)">${dayEmptyHintText()}</div>` : ''}
           </div>
           ${state.cursor === state.today ? `
             <div class="day-view__now-line" aria-hidden="true" style="top:${hourOffset(nowMinutes())};"></div>

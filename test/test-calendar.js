@@ -3264,6 +3264,7 @@ function overnightShiftEntry() {
 
 const SCHEDULE_BLOCK_RE = /class="schedule-time-block"[^>]*style="top:([^;]+);height:([^;]+);/g;
 
+/** @param {string} html */
 function scheduleBlocks(html) {
   return [...html.matchAll(SCHEDULE_BLOCK_RE)].map((m) => ({ top: m[1], height: m[2] }));
 }
@@ -3299,6 +3300,23 @@ test('renderDayView: am Folgetag steht die Nachtschicht von 00:00 bis 04:00 im R
     assert(bloecke[0].top === hourOffset(0), `Beginn um Mitternacht: ${bloecke[0].top}`);
     assert(bloecke[0].height === `calc(${hourOffset(4 * 60)} - 2px)`,
       `Ende um 04:00, also vier Stunden hoch: ${bloecke[0].height}`);
+  });
+});
+
+test('renderDayView: neben dem Schwanz einer Nachtschicht steht kein "Nichts geplant"-Hinweis (#3137)', () => {
+  // Der Leer-Hinweis fragte nur die Eintraege DES Tages (schedule.length).
+  // Am Folgetag mit nur dem Schwanz stand er neben dem Block um 00:00-04:00.
+  withOvernightState({ cursor: '2026-06-15', layerSchedule: true, scheduleDisplay: 'blocks', scheduleEntries: [overnightShiftEntry()] }, () => {
+    const container = fakeContainer();
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+    assert(scheduleBlocks(container.html).length === 1, 'der Schwanz steht als Block im Raster');
+    assert(!container.html.includes('id="day-empty-hint"'), 'ein Tag mit einem Schichtblock ist nicht leer');
+  });
+  // Gegenprobe: zwei Tage spaeter ist der Tag wirklich leer.
+  withOvernightState({ cursor: '2026-06-16', layerSchedule: true, scheduleDisplay: 'blocks', scheduleEntries: [overnightShiftEntry()] }, () => {
+    const container = fakeContainer();
+    calendarHelpers.renderDayView(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+    assert(container.html.includes('id="day-empty-hint"'), 'ohne Block und ohne Eintrag bleibt der Hinweis');
   });
 });
 
