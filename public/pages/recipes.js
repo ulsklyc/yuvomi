@@ -2500,6 +2500,10 @@ async function takeRecipeFromPantry(recipe, btn) {
     }
     /** @type {any} */
     const res = await api.post(`/recipes/${recipe.id}/take-from-pantry`, body, { headers: { 'Idempotency-Key': attempt.key } });
+    // Ein 200, dessen Rumpf unterwegs abriss, kommt aus apiFetch() als `null`:
+    // abgebucht ist vielleicht, gelesen ist nichts. Das ist ein offener
+    // Ausgang (Status 0), der Schluessel bleibt fuer den naechsten Tipp.
+    if (!res?.data) throw Object.assign(new Error('The take answered without a readable receipt.'), { status: 0 });
     // Abgebucht und beantwortet: ein weiterer Tipp ist ein weiteres Kochen.
     takeAttempts.delete(recipe.id);
     const changes = res.data?.changes ?? [];

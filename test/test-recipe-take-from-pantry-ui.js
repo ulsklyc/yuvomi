@@ -259,3 +259,33 @@ test('Codex P2: the first confirmed match puts "take from pantry" into the open 
     clearPermissions();
   }
 });
+
+test('Codex P2: a 200 whose body never arrived keeps the key - the take may be booked', async () => {
+  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
+  /** @type {Array<string | undefined>} */
+  const keys = [];
+  // api.js: bricht die Verbindung nach den Kopfzeilen ab, liefert apiFetch()
+  // fuer den unlesbaren Rumpf `null` unter einem 200.
+  /** @type {Array<() => any>} */
+  const answers = [() => null, ok];
+  const before = G.__apiStub;
+  G.__apiStub = {
+    post: async (/** @type {string} */ _path, /** @type {any} */ _body, /** @type {any} */ opts) => {
+      keys.push(opts?.headers?.['Idempotency-Key']);
+      return answers.shift()?.();
+    },
+    get: async () => ({ data: [] }),
+  };
+  recipes.setContainerForTest(document.createElement('div'));
+  const recipe = structuredClone(RECIPE);
+  recipe.id = 12;
+  try {
+    await recipes.takeRecipeFromPantry(recipe, null);
+    await recipes.takeRecipeFromPantry(recipe, null);
+    assert.equal(keys.length, 2);
+    assert.equal(keys[1], keys[0], 'no receipt read: the same key, so the server replays instead of taking twice');
+  } finally {
+    G.__apiStub = before;
+    clearPermissions();
+  }
+});

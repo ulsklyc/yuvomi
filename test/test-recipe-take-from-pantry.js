@@ -366,6 +366,26 @@ test('Codex P2: a take whose undo would not fit into one request is refused befo
   assert.equal(undo.body.data.restored, LIMIT);
 });
 
+test('Codex P2: tube, roll, box and portion (#3306) count like the other counting units', async () => {
+  for (const unit of ['tube', 'roll', 'box', 'portion']) {
+    assert.equal(ingredientAmountInPantryUnit(2, '', unit), 2, `a bare number counts ${unit}`);
+    assert.equal(ingredientAmountInPantryUnit(1, unit, unit), 1, `"1 ${unit}" is ${unit}`);
+  }
+  assert.deepEqual(pantryUnitFromText('Tuben'), { unit: 'tube', factor: 1 });
+  assert.deepEqual(pantryUnitFromText('Rollen'), { unit: 'roll', factor: 1 });
+  assert.deepEqual(pantryUnitFromText('Schachteln'), { unit: 'box', factor: 1 });
+  assert.deepEqual(pantryUnitFromText('Portionen'), { unit: 'portion', factor: 1 });
+  assert.equal(ingredientAmountInPantryUnit(1, 'Rolle', 'pcs'), null, 'a roll is no piece');
+
+  asMember({});
+  const soup = seedPantry('Gemüsesuppe', 4, 'portion');
+  const recipeId = seedRecipe([{ name: 'Gemüsesuppe', quantity: '2 Portionen', pantry: soup }]);
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual(res.body.data.skipped, []);
+  assert.equal(qty(soup), 2);
+});
+
 test('#3288: a retry with the same Idempotency-Key answers the first take and takes nothing again', async () => {
   asMember({});
   const pasta = seedPantry('Spaghetti', 500, 'g');

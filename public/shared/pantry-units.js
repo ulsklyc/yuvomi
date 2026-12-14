@@ -149,10 +149,15 @@ const UNIT_ALIASES = new Map(Object.entries({
   bottle: ['bottle', 1], bottles: ['bottle', 1], flasche: ['bottle', 1], flaschen: ['bottle', 1],
   jar: ['jar', 1], jars: ['jar', 1], glas: ['jar', 1], 'gläser': ['jar', 1],
   bag: ['bag', 1], bags: ['bag', 1], beutel: ['bag', 1], 'tüte': ['bag', 1], 'tüten': ['bag', 1],
+  // Die festen Zaehleinheiten aus #3306 (#2607).
+  tube: ['tube', 1], tubes: ['tube', 1], tuben: ['tube', 1],
+  roll: ['roll', 1], rolls: ['roll', 1], rolle: ['roll', 1], rollen: ['roll', 1],
+  box: ['box', 1], boxes: ['box', 1], boxen: ['box', 1], schachtel: ['box', 1], schachteln: ['box', 1],
+  portion: ['portion', 1], portions: ['portion', 1], portionen: ['portion', 1],
 }).map(([word, [unit, factor]]) => [word, [String(unit), Number(factor)]]));
 
 /** Einheiten, die zaehlen statt messen: eine Menge ohne Einheit („3") meint sie. */
-const COUNT_UNITS = new Set(['pcs', 'pkg', 'can', 'bottle', 'jar', 'bag']);
+const COUNT_UNITS = new Set(['pcs', 'pkg', 'can', 'bottle', 'jar', 'bag', 'tube', 'roll', 'box', 'portion']);
 
 /**
  * Eine geschriebene Einheit („Gramm", „Dosen", „dl") als Vorratseinheit samt
