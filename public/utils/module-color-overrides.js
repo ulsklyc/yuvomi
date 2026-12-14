@@ -26,7 +26,7 @@ export function applyModuleColorOverrides(colors) {
   /** @param {'light'|'dark'} side */
   const decls = (side) => entries
     .filter(([, v]) => typeof v[side] === 'string' && HEX_RE.test(/** @type {string} */ (v[side])))
-    .map(([id, v]) => `  --module-${id}: ${v[side]};`);
+    .flatMap(([id, v]) => moduleColorTokens(id).map((tok) => `  --module-${tok}: ${v[side]};`));
   const lightDecls = decls('light');
   const darkDecls = decls('dark');
   if (!lightDecls.length && !darkDecls.length) {
@@ -58,12 +58,37 @@ export function applyModuleColorOverrides(colors) {
 // draussen, sonst laese die Seite die gewaehlte Farbe als "Standard" zurueck.
 // ---------------------------------------------------------------------------
 
-/** Eingebaute Module mit eigener Farbe je Person (#1115), in der Reihenfolge der Navigation. */
+/**
+ * Eingebaute Module mit eigener Farbe je Person (#1115), in der Reihenfolge der
+ * Navigation. Die Kueche ist EINE Zeile: Navigation, Akzent und Statusleiste
+ * kennen sie als ein Modul (--module-kitchen, tokens.css); Erinnerungen haben
+ * keine eigene Seite und keinen Schalter und stehen nicht in der Liste.
+ */
 export const BUILTIN_COLOR_MODULES = Object.freeze([
-  'dashboard', 'tasks', 'calendar', 'schedule', 'meals', 'recipes', 'shopping', 'pantry',
+  'dashboard', 'tasks', 'calendar', 'schedule', 'kitchen',
   'notes', 'contacts', 'birthdays', 'budget', 'documents', 'housekeeping', 'waste',
   'rewards', 'health', 'inventory',
 ]);
+
+/**
+ * Welche Tokens eine Zeile mitfaerbt, ausser ihrem eigenen (Koordination #2406:
+ * keine Zeile ohne Wirkung). Die vier Kuechen-Tokens faerben Dashboard-Kacheln
+ * und Erinnerungs-Siegel, die Kostenteilung ist ein Tab unter Budget.
+ * @type {Readonly<Record<string, readonly string[]>>}
+ */
+const COLOR_TOKEN_GROUPS = Object.freeze({
+  kitchen: Object.freeze(['meals', 'recipes', 'shopping', 'pantry']),
+  budget: Object.freeze(['split-expenses']),
+});
+
+/**
+ * Die `--module-*`-Namen (ohne Praefix), die die Wahl fuer diese Zeile setzt.
+ * @param {string} id
+ * @returns {string[]}
+ */
+export function moduleColorTokens(id) {
+  return [id, ...(Object.hasOwn(COLOR_TOKEN_GROUPS, id) ? COLOR_TOKEN_GROUPS[id] : [])];
+}
 
 /** Die Flaechen, auf denen Modulfarben stehen (Grund, Karte, erhoehte Kachel), je Theme. */
 const SURFACE_TOKENS = ['--color-bg', '--color-surface', '--color-surface-raised'];
@@ -197,4 +222,23 @@ export function contrastRatio(hex1, hex2) {
  */
 export function lowestContrast(hex, surfaces) {
   return Math.min(...surfaces.map((s) => contrastRatio(hex, s)));
+}
+
+/** Text auf Grund und Karte: WCAG 1.4.3. */
+const TEXT_CONTRAST = 4.5;
+/** Icon, Siegel, Punkt auf jeder der drei Flaechen: WCAG 1.4.11. */
+const ICON_CONTRAST = 3;
+
+/**
+ * Ob eine Modulfarbe in einem Theme traegt (#2406). --module-* ist an vielen
+ * Stellen Textfarbe, deshalb gilt fuer die Wahl derselbe Vertrag wie fuer die
+ * eigenen Toene in tokens.css: 4,5:1 auf den Flaechen, auf denen Text steht
+ * (Grund, Karte - die ersten beiden aus surfaceColors()), und 3:1 auf allen
+ * dreien fuer Icons. Jeder eingebaute Standardton erfuellt beides.
+ * @param {string} hex
+ * @param {string[]} surfaces  surfaceColors()[theme]: Grund, Karte, erhoehte Kachel
+ */
+export function moduleColorReadable(hex, surfaces) {
+  if (!HEX_RE.test(hex) || surfaces.length === 0) return true;
+  return lowestContrast(hex, surfaces.slice(0, 2)) >= TEXT_CONTRAST && lowestContrast(hex, surfaces) >= ICON_CONTRAST;
 }

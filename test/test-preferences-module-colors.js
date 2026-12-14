@@ -132,6 +132,19 @@ test('PUT: array coercion is rejected (typeof check)', async () => {
   assert.equal(status, 400);
 });
 
+// Die Seite fuehrt die Kueche als eine Zeile (Koordination #2406); der Schluessel
+// `kitchen` steht nicht im Muster der Modulreihenfolge, die vier Kinder schon.
+// Ohne eigenes Muster verwarf der Server die Wahl still und die Seite zeigte nach
+// dem Neuladen wieder den Standard.
+test('PUT: die Kueche als eine Zeile wird gespeichert und gelesen', async () => {
+  let res = await call('PUT', { module_colors: { kitchen: { light: '#B91C1C' } } });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.deepEqual(res.json.data.module_colors.kitchen, { light: '#B91C1C' });
+  res = await call('GET');
+  assert.deepEqual(res.json.data.module_colors.kitchen, { light: '#B91C1C' }, 'auch nach dem Neuladen');
+  await call('PUT', { module_colors: { kitchen: null } });
+});
+
 test('PUT: unknown module id is silently ignored', async () => {
   const { status, json } = await call('PUT', {
     module_colors: {
@@ -200,7 +213,7 @@ test('#2406: die Seite und der Helfer tragen keine Farbe als Hex-Kopie', () => {
 test('#2406: jede eingebaute Modulfarbe loest sich je Theme aus tokens.css auf', () => {
   const maps = overrides.themeDeclarations(tokenRules());
   const defaults = overrides.builtinModuleColors(maps);
-  assert.ok(overrides.BUILTIN_COLOR_MODULES.length >= 18);
+  assert.equal(overrides.BUILTIN_COLOR_MODULES.length, 15);
   for (const id of overrides.BUILTIN_COLOR_MODULES) {
     assert.match(defaults[id]?.light ?? '', /^#[0-9a-fA-F]{6}$/, `${id} hell`);
     assert.match(defaults[id]?.dark ?? '', /^#[0-9a-fA-F]{6}$/, `${id} dunkel`);
@@ -256,4 +269,75 @@ test('#2406: ein Theme ohne eigene Wahl bekommt keine Override-Zeile, eine fremd
   } finally {
     globalThis.document = saved;
   }
+});
+
+// Uebernahme #2406, Koordination: --module-* ist an rund 30 Stellen Textfarbe
+// (meals.css, subscriptions.css, health.css ...). Die Wahl gilt deshalb wie die
+// eigenen Toene (tokens.css, "der Grund ist auch eine Zusage"): 4,5:1 auf Grund
+// und Karte, wo Text steht, 3:1 auf allen drei Flaechen fuer Icons. 3:1 allein
+// liess eine Farbe still durch, die als Text nicht lesbar ist.
+test('#2406: die Wahl braucht 4,5:1 fuer Text auf Grund und Karte und 3:1 fuer Icons', () => {
+  const maps = overrides.themeDeclarations(tokenRules());
+  const surfaces = overrides.surfaceColors(maps);
+  const defaults = overrides.builtinModuleColors(maps);
+  for (const id of overrides.BUILTIN_COLOR_MODULES) {
+    assert.equal(overrides.moduleColorReadable(/** @type {string} */ (defaults[id].light), surfaces.light), true, `${id} hell: der Standard warnt nie`);
+    assert.equal(overrides.moduleColorReadable(/** @type {string} */ (defaults[id].dark), surfaces.dark), true, `${id} dunkel: der Standard warnt nie`);
+  }
+  // #949494 hat auf Weiss 3,03:1 - als Icon genug, als Text nicht.
+  assert.equal(overrides.moduleColorReadable('#949494', surfaces.light), false, 'hell: Text unter 4,5:1');
+  assert.equal(overrides.moduleColorReadable('#767676', surfaces.dark), false, 'dunkel: Text unter 4,5:1');
+});
+
+// Uebernahme #2406, Koordination: "keine Zeile, die nichts bewirkt". Die Kueche
+// ist in Navigation, Akzent und Statusleiste EIN Modul (--module-kitchen, die
+// vier Kinder-Tokens nur auf Dashboard-Kacheln; --module-recipes las niemand),
+// die Kostenteilung ein Tab unter Budget (--module-split-expenses). Eine Zeile
+// schreibt deshalb jedes Token, das ihr Modul auf dem Schirm faerbt.
+test('#2406: Kueche und Budget faerben jede ihrer Flaechen, Erinnerungen stehen nicht in der Liste', () => {
+  assert.ok(overrides.BUILTIN_COLOR_MODULES.includes('kitchen'), 'eine Zeile Kueche');
+  for (const id of ['meals', 'recipes', 'shopping', 'pantry', 'split-expenses', 'reminders']) {
+    assert.equal(overrides.BUILTIN_COLOR_MODULES.includes(id), false, `${id} hat keine eigene Zeile`);
+  }
+  assert.deepEqual(overrides.moduleColorTokens('kitchen'), ['kitchen', 'meals', 'recipes', 'shopping', 'pantry']);
+  assert.deepEqual(overrides.moduleColorTokens('budget'), ['budget', 'split-expenses']);
+  assert.deepEqual(overrides.moduleColorTokens('tasks'), ['tasks']);
+
+  const doc = /** @type {any} */ (fakeDocument());
+  const saved = globalThis.document;
+  globalThis.document = doc;
+  try {
+    overrides.applyModuleColorOverrides({ kitchen: { light: '#111111' }, budget: { dark: '#222222' } });
+    const css = doc.getElementById('module-color-overrides')?.textContent ?? '';
+    for (const id of ['kitchen', 'meals', 'recipes', 'shopping', 'pantry']) {
+      assert.match(css, new RegExp(`:root \\{[^}]*--module-${id}: #111111;`), `${id} folgt der Kueche`);
+    }
+    assert.equal((css.match(/--module-split-expenses: #222222;/g) ?? []).length, 2, 'Kostenteilung folgt Budget');
+  } finally {
+    globalThis.document = saved;
+  }
+});
+
+test('#2406: jede Zeile faerbt etwas - ihr Token steht ausserhalb von tokens.css in Gebrauch', async () => {
+  const { readdir } = await import('node:fs/promises');
+  const root = new URL('../public/', import.meta.url);
+  /** @type {string[]} */
+  const sources = [];
+  for (const entry of await readdir(root, { recursive: true })) {
+    if (!/\.(css|js|ts)$/.test(entry) || entry.endsWith('tokens.css') || entry.includes('module-color-overrides')) continue;
+    if (entry.startsWith('vendor') || entry.includes('.min.')) continue;
+    sources.push(readFileSync(new URL(entry, root), 'utf8'));
+  }
+  const all = sources.join('\n');
+  for (const id of overrides.BUILTIN_COLOR_MODULES) {
+    const used = overrides.moduleColorTokens(id).filter((tok) => all.includes(`var(--module-${tok})`));
+    assert.ok(used.length > 0, `die Zeile ${id} faerbt nichts`);
+  }
+});
+
+test('#2406: der Kontrasthinweis der Seite prueft mit moduleColorReadable, nicht mit einer eigenen Schwelle', () => {
+  const page = readFileSync(new URL('../public/settings/pages/personal-appearance.js', import.meta.url), 'utf8');
+  assert.match(page, /!moduleColorReadable\(light\.value, surfaces\.light\)/);
+  assert.match(page, /!moduleColorReadable\(dark\.value, surfaces\.dark\)/);
+  assert.doesNotMatch(page, /MIN_CONTRAST|lowestContrast\(/, 'keine zweite Schwelle in der Seite');
 });

@@ -13,11 +13,12 @@ import { currencyName, currencyShortLabel, persistCurrencySelection } from '/set
 import { CURRENCY_CODES } from '/shared/currency-codes.js';
 import { getPreferences, resetPreferencesCache, savePreferences } from '/settings/preferences-cache.js';
 import { settingRowHtml, settingSwitchRowHtml } from '/settings/components.js';
+import { KITCHEN_CHILD_IDS } from '/settings/module-order.js';
 import {
   BUILTIN_COLOR_MODULES,
   applyModuleColorOverrides,
   builtinModuleColors,
-  lowestContrast,
+  moduleColorReadable,
   readThemeDeclarations,
   surfaceColors,
 } from '/utils/module-color-overrides.js';
@@ -64,10 +65,9 @@ const THEME_OPTIONS = [
   { value: 'dark', icon: 'moon', labelKey: 'settings.themeDark' },
 ];
 
-// Mindestkontrast einer Modulfarbe (Icon, Siegel) zu ihrer Flaeche: 3:1 fuer
-// Nicht-Text (WCAG 1.4.11, #1115). Die Standardfarben und die Flaechen liest
-// moduleColorTokens() aus tokens.css (Uebernahme #2406), keine Hex-Kopie hier.
-const MIN_CONTRAST = 3.0;
+// Die Standardfarben und die Flaechen liest moduleColorTokens() aus tokens.css
+// (Uebernahme #2406), keine Hex-Kopie hier; die Kontrastregel steht bei
+// moduleColorReadable() in utils/module-color-overrides.js.
 
 /**
  * Standardfarben je Modul und Flaechen je Theme, frisch aus den Stylesheets.
@@ -662,6 +662,20 @@ function renderPage(container, preferences, isAdmin) {
  * Der Abschnitt "Modulfarben" (#1115), aus renderPage() gezogen (max-lines-per-function).
  * @param {any} preferences
  */
+/**
+ * Ob der Haushalt das Modul anhat (Muster wie modules-navigation.js und
+ * settings/shell.js: die Kueche ist an, solange eines ihrer vier Module an ist).
+ * Ein abgeschaltetes Modul ist nirgends zu sehen, seine Farbzeile bewirkte
+ * nichts (Koordination #2406); eine gespeicherte Wahl bleibt stehen.
+ * @param {string} id
+ * @param {{ offModules?: unknown }} preferences
+ */
+function moduleSwitchedOn(id, preferences) {
+  const disabled = new Set(Array.isArray(preferences.offModules) ? preferences.offModules : []);
+  if (id === 'kitchen') return KITCHEN_CHILD_IDS.some((child) => !disabled.has(child));
+  return !disabled.has(id);
+}
+
 function moduleColorsSectionHtml(preferences) {
   const { defaults } = moduleColorTokens();
   // EINE ZEILE JE MODUL, AUFGEKLAPPT NUR AUF WUNSCH (Uebernahme #2406, impeccable).
@@ -675,7 +689,7 @@ function moduleColorsSectionHtml(preferences) {
       <h2 class="settings-section__title">${t('settings.sectionModuleColors')}</h2>
       <p class="form-hint settings-group__footer">${esc(t('settings.moduleColorsHint'))}</p>
       <div class="row-carrier settings-group" id="module-colors-group">
-        ${BUILTIN_COLOR_MODULES.map((id) => {
+        ${BUILTIN_COLOR_MODULES.filter((id) => moduleSwitchedOn(id, preferences)).map((id) => {
           const saved = preferences.module_colors?.[id];
           const defLight = defaults[id]?.light || '';
           const defDark = defaults[id]?.dark || '';
@@ -1046,12 +1060,10 @@ function bindModuleColors(container) {
 
     function updateWarn() {
       if (!warnEl) return;
-      // Gegen die schwaechste Flaeche (Grund, Karte, erhoehte Kachel) je Theme.
-      const lRatio = lowestContrast(light.value, surfaces.light);
-      const dRatio = lowestContrast(dark.value, surfaces.dark);
+      // 4,5:1 fuer Text auf Grund und Karte, 3:1 fuer Icons auf jeder Flaeche.
       const parts = [];
-      if (lRatio < MIN_CONTRAST) parts.push(t('settings.moduleColorsLowContrastLight'));
-      if (dRatio < MIN_CONTRAST) parts.push(t('settings.moduleColorsLowContrastDark'));
+      if (!moduleColorReadable(light.value, surfaces.light)) parts.push(t('settings.moduleColorsLowContrastLight'));
+      if (!moduleColorReadable(dark.value, surfaces.dark)) parts.push(t('settings.moduleColorsLowContrastDark'));
       warnEl.textContent = parts.join(' ');
       warnEl.hidden = parts.length === 0;
     }
@@ -1368,6 +1380,9 @@ export async function render(container, { user }) {
       timezone: loaded.timezone || null,
       timezone_effective: loaded.timezone_effective || null,
       module_colors: loaded.module_colors || {},
+      // Haushaltweit; die Modulfarben zeigen nur Module, die an sind (#2406).
+      // Nur gelesen (geschaltet wird allein in Aktive Module), daher der eigene Name.
+      offModules: Array.isArray(loaded.disabled_modules) ? loaded.disabled_modules : [],
     };
 
     safeStorageSet('yuvomi-date-format', preferences.date_format);

@@ -59,6 +59,7 @@ import {
   MAX_TASK_POINTS,
   MIN_CALENDAR_DURATION,
   MODULE_ORDER_RE,
+  isModuleColorKey,
   SCHEDULE_TEMPLATE_KEYS,
   SUBDIVISION_RE,
   TOGGLEABLE_MODULES,
@@ -730,7 +731,7 @@ const ENTRIES: readonly Entry[] = [
       const existing = parseModuleColors(ctx.own('module_colors'));
       const merged = { ...existing };
       for (const [key, val] of Object.entries(input as Record<string, unknown>)) {
-        if (!MODULE_ORDER_RE.test(key)) continue;
+        if (!isModuleColorKey(key)) continue;
         if (val === null || val === undefined || val === '') {
           delete merged[key];
           continue;

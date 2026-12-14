@@ -2212,7 +2212,7 @@
         "screensaverCoverHint": "Bildene fyller hele skjermen i stedet for å passe inn. Kantene beskjæres, mest på stående bilder. Gjelder bare denne enheten.",
         "screensaverDeviceSaved": "Lagret for denne enheten. Gjelder neste gang skjermspareren starter.",
         "sectionModuleColors": "Modulfarger",
-        "moduleColorsHint": "Velg en tilpasset aksentfarge for hvert modul - én for lyst og én for mørkt design. Gjelder bare for deg.",
+        "moduleColorsHint": "Velg en tilpasset aksentfarge for hver modul - én for lyst og én for mørkt design. Gjelder bare for deg.",
         "moduleColorsLightLabel": "Lyst",
         "moduleColorsDarkLabel": "Mørkt",
         "moduleColorsSaved": "Modulfarge lagret.",

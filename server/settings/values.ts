@@ -395,6 +395,14 @@ export function parseModuleOrder(raw: string | null): string[] {
 
 export type ModuleColor = { light?: string, dark?: string };
 
+// Schluessel der Modulfarben: jede Modulkennung der Reihenfolge plus `kitchen`.
+// Die Kueche ist in Navigation, Akzent und Statusleiste EIN Modul und hat in den
+// Modulfarben eine Zeile (--module-kitchen und die vier Kinder-Tokens, #2406);
+// in der Reihenfolge stehen dagegen nur die vier Kinder.
+export function isModuleColorKey(key: string): boolean {
+  return key === 'kitchen' || MODULE_ORDER_RE.test(key);
+}
+
 // Module colours: an object { moduleId: { light?, dark? } }, at most 30
 // entries. A theme without its own colour follows the token (#2406). Keys
 // outside the module id pattern and invalid colours are silently dropped.
@@ -405,7 +413,7 @@ export function parseModuleColors(raw: string | null): Record<string, ModuleColo
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
     const result: Record<string, ModuleColor> = {};
     for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!MODULE_ORDER_RE.test(key)) continue;
+      if (!isModuleColorKey(key)) continue;
       const color = val as { light?: unknown, dark?: unknown } | null;
       if (!color || typeof color !== 'object' || Array.isArray(color)) continue;
       // Je Theme optional (Uebernahme #2406): ein fehlender Ton folgt dem Token.
