@@ -6641,6 +6641,7 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
   const { __test } = await import('../public/pages/dashboard/index.ts');
   const { sameMarkup } = await import('../public/utils/lit-draw.ts');
   const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+  const { nowFields } = await import('../public/shared/timezone.js');
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { yuvomi: { isModuleDisabled: () => false } } });
   setPermissions({ admin: true, modules: {}, widgets: {}, capabilities: {} });
@@ -6711,7 +6712,6 @@ test('2c: jede Kachel zeichnet bei gleichen Daten dieselbe Vorlage (sameMarkup),
     nodeAssert.ok(!sameMarkup(__test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x1', {}),
       __test.dashboardTileRenderers(cfg, /** @type {any} */ (data), null, 'EUR').tasks('1x2', {})), 'eine andere Groesse zeichnet anders');
     // Und die Uhrkachel las wirklich die feste Uhr, nicht die Wanduhr.
-    const { nowFields } = await import('../public/shared/timezone.js');
     const f = nowFields(new RealDate(fixedMs));
     const hhmm = `${String(f.hour).padStart(2, '0')}:${String(f.minute).padStart(2, '0')}`;
     nodeAssert.match(markupOf(__test.dashboardTileRenderers(/** @type {WidgetConfig[]} */ (cfgFor('clock')), /** @type {any} */ (data), null, 'EUR').clock('1x1', {})),
