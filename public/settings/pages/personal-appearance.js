@@ -21,7 +21,7 @@ import {
   readThemeDeclarations,
   surfaceColors,
 } from '/utils/module-color-overrides.js';
-import { colorPickerHtml, sameColor, wireColorPicker, setColorPickerValue } from '/utils/color-picker.js';
+import { colorPickerHtml, familyColorOptions, sameColor, wireColorPicker } from '/utils/color-picker.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.js';
@@ -664,6 +664,12 @@ function renderPage(container, preferences, isAdmin) {
  */
 function moduleColorsSectionHtml(preferences) {
   const { defaults } = moduleColorTokens();
+  // EINE ZEILE JE MODUL, AUFGEKLAPPT NUR AUF WUNSCH (Uebernahme #2406, impeccable).
+  // Zwei volle Waehler je Modul offen ergaben 414 Knoepfe und 4400 px mobil;
+  // die Zeile zeigt jetzt den aktuellen Ton je Design als Punkt, die Waehler
+  // stehen darunter im Feld, das der Knopf aufklappt. "Standardfarbe" steht
+  // vorn in jedem Waehler (wie die Abo-Farbe): sie IST der Weg zurueck, ein
+  // eigener Zuruecksetzen-Knopf waere ein zweiter daneben (DESIGN.md).
   return `
     <section class="settings-section">
       <h2 class="settings-section__title">${t('settings.sectionModuleColors')}</h2>
@@ -671,30 +677,33 @@ function moduleColorsSectionHtml(preferences) {
       <div class="row-carrier settings-group" id="module-colors-group">
         ${BUILTIN_COLOR_MODULES.map((id) => {
           const saved = preferences.module_colors?.[id];
-          const lVal = saved?.light || defaults[id]?.light || '';
-          const dVal = saved?.dark  || defaults[id]?.dark || '';
-          const hasCustom = !!(saved?.light || saved?.dark);
+          const defLight = defaults[id]?.light || '';
+          const defDark = defaults[id]?.dark || '';
+          const lVal = saved?.light || defLight;
+          const dVal = saved?.dark || defDark;
+          /** @param {string} def */
+          const options = (def) => (def ? [{ value: def, label: t('colorPicker.standard') }, ...familyColorOptions()] : undefined);
           return settingRowHtml({
             label: t(`nav.${id}`),
             labelId: `module-color-label-${id}`,
-            stacked: true,
-            control: `<span class="form-composite settings-module-color" role="group" aria-labelledby="module-color-label-${id}">
-              <span class="settings-module-color__swatch">
+            control: `<button type="button" class="settings-module-color__toggle" id="module-color-${id}-toggle"
+                aria-expanded="false" aria-controls="module-color-${id}-panel"
+                aria-labelledby="module-color-label-${id} module-color-${id}-toggle">
+              <span class="settings-module-color__dot" data-side="light" style="--swatch:${esc(lVal)}"></span>
+              <span class="settings-module-color__dot" data-side="dark" style="--swatch:${esc(dVal)}"></span>
+              <i data-lucide="chevron-down" class="icon-sm settings-module-color__chevron" aria-hidden="true"></i>
+            </button>`,
+            extra: `<div class="settings-module-color" id="module-color-${id}-panel" role="group" aria-labelledby="module-color-label-${id}" hidden>
+              <div class="settings-module-color__side">
                 <span class="settings-module-color__theme-label" id="module-color-${id}-light-label">${esc(t('settings.moduleColorsLightLabel'))}</span>
-                ${colorPickerHtml({ id: `module-color-${id}-light`, value: lVal, labelledBy: `module-color-${id}-light-label` })}
-              </span>
-              <span class="settings-module-color__swatch">
+                ${colorPickerHtml({ id: `module-color-${id}-light`, value: lVal, labelledBy: `module-color-${id}-light-label`, options: options(defLight) })}
+              </div>
+              <div class="settings-module-color__side">
                 <span class="settings-module-color__theme-label" id="module-color-${id}-dark-label">${esc(t('settings.moduleColorsDarkLabel'))}</span>
-                ${colorPickerHtml({ id: `module-color-${id}-dark`, value: dVal, labelledBy: `module-color-${id}-dark-label` })}
-              </span>
-              <button type="button" id="module-color-${id}-reset"
-                class="btn btn--ghost btn--sm"
-                aria-label="${esc(t('settings.moduleColorsReset') + ': ' + t(`nav.${id}`))}"
-                ${!hasCustom ? 'hidden' : ''}>
-                <i data-lucide="rotate-ccw" class="icon-sm" aria-hidden="true"></i>
-              </button>
-            </span>
-            <div id="module-color-${id}-warn" class="form-hint" role="status" hidden></div>`,
+                ${colorPickerHtml({ id: `module-color-${id}-dark`, value: dVal, labelledBy: `module-color-${id}-dark-label`, options: options(defDark) })}
+              </div>
+              <div id="module-color-${id}-warn" class="form-hint" role="status" hidden></div>
+            </div>`,
           });
         }).join('')}
       </div>
@@ -1025,7 +1034,8 @@ function bindModuleColors(container) {
     const defDark = defaults[id]?.dark ?? null;
     const lightInput = /** @type {HTMLInputElement | null} */ (container.querySelector(`#module-color-${id}-light`));
     const darkInput  = /** @type {HTMLInputElement | null} */ (container.querySelector(`#module-color-${id}-dark`));
-    const resetBtn   = /** @type {HTMLElement | null} */ (container.querySelector(`#module-color-${id}-reset`));
+    const toggle     = /** @type {HTMLButtonElement | null} */ (container.querySelector(`#module-color-${id}-toggle`));
+    const panel      = /** @type {HTMLElement | null} */ (container.querySelector(`#module-color-${id}-panel`));
     const warnEl     = /** @type {HTMLElement | null} */ (container.querySelector(`#module-color-${id}-warn`));
     if (!lightInput || !darkInput) continue;
     // Narrowed, non-null bindings for the closures below - a closure captures
@@ -1057,7 +1067,9 @@ function bindModuleColors(container) {
       const entry = lightVal || darkVal ? { light: lightVal, dark: darkVal } : null;
       try {
         const saved = await savePreferences({ module_colors: { [id]: entry } });
-        if (resetBtn) resetBtn.hidden = entry === null;
+        // Die Punkte in der Zeile zeigen, was jetzt gilt.
+        toggle?.querySelector('[data-side="light"]')?.setAttribute('style', `--swatch:${light.value}`);
+        toggle?.querySelector('[data-side="dark"]')?.setAttribute('style', `--swatch:${dark.value}`);
         // Apply immediately so the sidebar and widgets reflect the new colour.
         applyModuleColorOverrides(saved?.data?.module_colors);
         updateWarn();
@@ -1073,27 +1085,14 @@ function bindModuleColors(container) {
     light.addEventListener('input', updateWarn);
     dark.addEventListener('input', updateWarn);
 
-    resetBtn?.addEventListener('click', async () => {
-      try {
-        const saved = await savePreferences({ module_colors: { [id]: null } });
-        // Restore the pickers to the built-in defaults, without re-emitting
-        // change (that would save the default back as a custom choice).
-        if (defLight) setColorPickerValue(light, defLight);
-        if (defDark) setColorPickerValue(dark, defDark);
-        // Der Knopf verschwindet unter dem Fokus: vorher auf den hellen Waehler,
-        // sonst faellt der Fokus auf <body> (WCAG 2.4.3).
-        /** @type {HTMLElement|null} */ (light.closest('.settings-module-color')?.querySelector('[aria-checked="true"]') ?? null)?.focus();
-        resetBtn.hidden = true;
-        applyModuleColorOverrides(saved?.data?.module_colors);
-        if (warnEl) { warnEl.textContent = ''; warnEl.hidden = true; }
-        showToast(t('settings.moduleColorsResetSaved'), 'success');
-      } catch {
-        showToast(t('settings.preferenceSaveFailed'), 'danger');
-      }
+    toggle?.addEventListener('click', () => {
+      const open = toggle.getAttribute('aria-expanded') !== 'true';
+      toggle.setAttribute('aria-expanded', String(open));
+      if (panel) panel.hidden = !open;
     });
 
-    // Show contrast warning for already-saved colours on initial render.
-    if (resetBtn && !resetBtn.hidden) updateWarn();
+    // Der Hinweis gilt auch fuer eine schon gespeicherte Farbe.
+    updateWarn();
   }
 }
 

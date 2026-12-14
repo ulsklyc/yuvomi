@@ -204,7 +204,7 @@ test('#2406: jede eingebaute Modulfarbe loest sich je Theme aus tokens.css auf',
   for (const id of overrides.BUILTIN_COLOR_MODULES) {
     assert.match(defaults[id]?.light ?? '', /^#[0-9a-fA-F]{6}$/, `${id} hell`);
     assert.match(defaults[id]?.dark ?? '', /^#[0-9a-fA-F]{6}$/, `${id} dunkel`);
-    assert.notEqual(defaults[id].light.toUpperCase(), defaults[id].dark.toUpperCase(), `${id}: Dark hat eigene Toene`);
+    assert.notEqual(String(defaults[id].light).toUpperCase(), String(defaults[id].dark).toUpperCase(), `${id}: Dark hat eigene Toene`);
   }
   const surfaces = overrides.surfaceColors(maps);
   assert.equal(surfaces.light.length, 3, 'hell: Grund, Karte, erhoehte Kachel');

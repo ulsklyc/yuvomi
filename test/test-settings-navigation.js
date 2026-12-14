@@ -5920,3 +5920,18 @@ test('Live-folder settings follow DMS administration and expose personal credent
   assert.match(source, /has_personal_token/);
   assert.doesNotMatch(source, /value="\$\{account\.api_token/);
 });
+
+// Uebernahme #2406 (impeccable): Modulfarben sind eine Zeile je Modul. Der
+// Knopf zeigt beide Toene als Punkt und klappt die Waehler auf; offen standen
+// vorher 18 x 2 volle Waehler (414 Knoepfe, mobil 4400 px), und ein eigener
+// Zuruecksetzen-Knopf stand neben dem Weg ueber "Standardfarbe".
+test('#2406: Modulfarben - eine zugeklappte Zeile je Modul, kein zweiter Zuruecksetzen-Weg', async () => {
+  const html = await renderAppearance({ ...APPEARANCE_PREFS, module_colors: { tasks: { light: '#B91C1C' } } });
+  const toggles = html.match(/class="settings-module-color__toggle"/g) ?? [];
+  assert.equal(toggles.length, 18, 'ein Knopf je eingebautem Modul');
+  const panels = html.match(/<div class="settings-module-color" id="module-color-[a-z]+-panel"[^>]*>/g) ?? [];
+  assert.equal(panels.length, 18);
+  assert.ok(panels.every((p) => /\shidden(\s|>)/.test(p)), 'jedes Feld startet zugeklappt');
+  assert.match(html, /id="module-color-tasks-toggle"[\s\S]*?data-side="light" style="--swatch:#B91C1C"/, 'der Punkt zeigt die eigene Farbe');
+  assert.doesNotMatch(html, /module-color-[a-z]+-reset/, 'kein eigener Zuruecksetzen-Knopf');
+});
