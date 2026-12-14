@@ -1,5 +1,5 @@
 export default {
-    version: 291,
+    version: 289,
     description: 'medication_logs: stock_deducted keeps what a taken dose really took off the stock (#3176)',
     // THE BOOKING IS A FACT OF THE ROW, NOT A RECONSTRUCTION (#3176, Codex on
     // #3232). A dose deducts at most what is left (deductStock clamps at 0):
