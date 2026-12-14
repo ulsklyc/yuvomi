@@ -4331,10 +4331,6 @@
   padding-block: var(--space-2) var(--space-3);
 }
 
-.settings-module-color[hidden] {
-  display: none;
-}
-
 .settings-module-color__side {
   display: grid;
   gap: var(--space-1h);
