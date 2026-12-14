@@ -755,6 +755,13 @@ try {
     // Der bedingte GET trifft noch, und der Kopf sagt nachfragen statt ein Jahr behalten.
     const again = await fetch(`${base}/${a}/photo`, { headers: { 'If-None-Match': etagA ?? '' } });
     assert(again.status === 304, `derselbe Inhalt muss 304 sein, war ${again.status}`);
+    // Die 304 traegt den Validator und dieselbe Politik wie die 200 (RFC 9110
+    // 15.4.5): sonst setzt server/index.js `no-store` darauf, und der Browser
+    // verwirft das gerade bestaetigte Bild. Vorbild: /people/:id/avatar.
+    assert(again.headers.get('etag') === etagA, `die 304 muss den ETag tragen, war ${again.headers.get('etag')}`);
+    assert(again.headers.get('cache-control') === 'private, no-cache',
+      `die 304 muss private, no-cache tragen, war ${again.headers.get('cache-control')}`);
+    assert(/\bprivate\b/.test(resA.headers.get('cache-control') ?? ''), 'die 200 muss private sein');
     const cc = resA.headers.get('cache-control') ?? '';
     assert(/no-cache/.test(cc), `Cache-Control muss nachfragen lassen, ist: ${cc}`);
     assert(!/immutable|max-age=31536000/.test(cc),

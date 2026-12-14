@@ -1136,8 +1136,9 @@ router.get('/:id/photo', validateRequest(), (/** @type {any} */ req, /** @type {
   // dasselbe Bild, und `If-None-Match` beantwortete das eine mit dem anderen.
   const etag = `"${createHash('sha256').update(buf).digest('hex').slice(0, 32)}"`;
 
-  if (req.headers['if-none-match'] === etag) return res.status(304).end();
-  res.setHeader('Content-Type', mime);
+  // Die 304 traegt Validator und Politik wie die 200 (Vorbild
+  // /people/:id/avatar): ohne sie bliebe das `no-store` aus server/index.js
+  // stehen, und der Browser verwuerfe das gerade bestaetigte Bild.
   // `no-cache` HEISST NICHT "nicht zwischenspeichern", sondern "vor dem
   // Benutzen nachfragen" - der Browser behaelt das Bild und bekommt auf den
   // bedingten GET ein 304, solange der Hash gleich bleibt. Vorher stand hier
@@ -1145,6 +1146,8 @@ router.get('/:id/photo', validateRequest(), (/** @type {any} */ req, /** @type {
   // ein neues Foto desselben Kontakts blieb damit ein Jahr unsichtbar.
   res.setHeader('Cache-Control', 'private, no-cache');
   res.setHeader('ETag', etag);
+  if (req.headers['if-none-match'] === etag) return res.status(304).end();
+  res.setHeader('Content-Type', mime);
   res.send(buf);
 });
 
