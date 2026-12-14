@@ -320,16 +320,33 @@
  * Dieselbe Bemessung wie beim Mitglieder-Avatar darueber, denn es ist dieselbe
  * Scheibe an derselben Stelle; die Groesse selbst kommt aus der Basisregel
  * `.contact-item__icon` und damit aus den Tokens. */
+/* Die Scheibe traegt zugleich `--initials`: Flaeche, Tinte und Schrift der
+ * Initialen, die UNTER dem Foto liegen und sichtbar werden, wenn es nicht
+ * laedt (`hidden` am Bild, contactAvatar). */
 .contact-item__icon--photo {
+  position: relative;
   overflow: hidden;
-  background-color: var(--color-fill-well);
 }
 
-.contact-item__icon--member img,
-.contact-item__icon--photo img {
+.contact-item__icon--member img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Eigene Flaeche am Bild: ein Foto mit Transparenz laesst sonst die
+ * Initialen darunter durchscheinen. */
+.contact-item__icon--photo img {
+  position: absolute;
+  inset: 0;
+  background-color: var(--color-fill-well);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.contact-item__icon--photo img[hidden] {
+  display: none;
 }
 
 .contact-item__body {

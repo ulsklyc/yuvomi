@@ -113,10 +113,16 @@ export function contactAvatar(c: Contact) {
   // Server, der beide Formen kennt (decodeStoredPhoto) - und die Antwort traegt
   // keine Megabyte Base64 mehr durch JSON und DOM. `has_photo` sagt nur, OB es
   // eins gibt; beide Antworten fuehren das Feld.
+  //
+  // DIE INITIALEN BLEIBEN DARUNTER (Codex-Review zu #2128). `has_photo` heisst
+  // nur "die Spalte ist belegt": ein leeres, kaputtes oder fremdes Bild
+  // beantwortet die Route mit 404/422, und Migration 289 laesst solche Zeilen
+  // bewusst stehen. Das Foto liegt ueber den Initialen; scheitert es, tritt es
+  // zurueck, statt eine leere Scheibe zu hinterlassen.
   if (c.has_photo) {
-    return html`<span class="contact-item__icon contact-item__icon--photo" aria-hidden="true">
-      <img src="/api/v1/contacts/${c.id}/photo" alt="" loading="lazy">
-    </span>`;
+    return html`<span class="contact-item__icon contact-item__icon--initials contact-item__icon--photo" aria-hidden="true">${initials(c.name, '?')}<img
+      src="/api/v1/contacts/${c.id}/photo" alt="" loading="lazy"
+      @error=${(e: Event) => { (e.currentTarget as HTMLImageElement).hidden = true; }}></span>`;
   }
   return html`<span class="contact-item__icon contact-item__icon--initials" aria-hidden="true">${initials(c.name, '?')}</span>`;
 }

@@ -83,6 +83,30 @@ test('im Auswahlmodus bleibt die Zeile bekannt, aber die Pfeiltasten gehoeren de
   }
 });
 
+// Codex-Review zu #2128: `has_photo` heisst nur "die Spalte ist belegt". Ein
+// leeres, kaputtes oder fremdes Bild beantwortet die Route mit 404/422, und die
+// Migration laesst solche Zeilen bewusst stehen. Das Foto liegt deshalb UEBER
+// den Initialen, und scheitert es, bleiben die Initialen sichtbar - vorher
+// blieb eine leere Scheibe, in Zeile und Karte.
+test('ein Foto, das nicht laedt, gibt die Initialen frei, in Zeile und Karte', () => withLitDocument(() => {
+  const mitFoto = { ...KONTAKT, has_photo: 1 };
+  const card = contacts.contactCardEl(mitFoto);
+  const disc = card.querySelector('.contact-item__icon');
+  assert.ok(disc, 'Scheibe nicht gefunden');
+  const img = disc.querySelector('img');
+  assert.ok(img, 'das Foto steht in der Scheibe');
+  assert.equal(img.getAttribute('src'), '/api/v1/contacts/42/photo');
+  assert.match(disc.textContent, /DW|AW/, 'die Initialen liegen unter dem Foto bereit');
+  assert.ok(!img.hidden, 'vor dem Fehler ist das Foto sichtbar');
+  img.dispatchEvent({ type: 'error' });
+  assert.ok(img.hidden, 'ein Foto, das nicht laedt, tritt zurueck und zeigt die Initialen');
+
+  const row = markupOf(contacts.renderContactItem(mitFoto));
+  const rowDisc = row.match(/<span class="contact-item__icon[^"]*contact-item__icon--photo[^"]*"[^>]*>[\s\S]*?<\/span>/)?.[0] ?? '';
+  assert.match(rowDisc, /<img [^>]*src="\/api\/v1\/contacts\/42\/photo"/, 'auch die Zeile zeigt das Foto');
+  assert.match(rowDisc.replace(/<[^>]+>/g, ''), /DW|AW/, 'und hat die Initialen darunter');
+}));
+
 test('die Karte der Spalte bietet nur an, was der Kontakt hat, und setzt Daten als Text', () => withLitDocument(() => {
   const card = contacts.contactCardEl(KONTAKT);
   const sub = card.childNodes.find((/** @type {any} */ n) => n.className === 'contact-card__sub');
