@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
 import { markupOf, mountedMarkup } from './lit-markup.js';
+import { sheet, token, elementOf, PHONE, DESKTOP } from './css-cascade.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -2945,4 +2946,19 @@ test('#1003: Keine Mengenmultiplikation - Zeilenpreis bleibt wie eingetippt', ()
   assert.match(metaHtml, /<span class="shopping-item__quantity">3 kg<\/span>/, 'Menge bleibt im Original erhalten');
   assert.match(metaHtml, /5[,.]00/, 'Preisanzeige entspricht dem Einzel-/Zeilenpreis ohne Multiplikation');
   assert.doesNotMatch(metaHtml, /15[,.]00/, 'keine 3x-Multiplikation im Markup');
+});
+
+// Einkauf PR 2 (Phase 4): shopping.css zieht von `legacy` nach `pages`. Die
+// Kuerzung um die Kuechen-Leiste stand in kitchen-tabs.css (`legacy`) und gewann
+// dort per Spezifitaet; in `pages` gewaenne `.shopping-page { height: 100% }`.
+test('shopping.css steht ganz in `pages`, und unter der Kuechen-Leiste kuerzt die Seite aus EINER Quelle', () => {
+  const css = sheet('shopping.css');
+  assert.deepEqual(css.rules.filter((r) => r.layer !== 'pages').map((r) => r.selector.trim()), [],
+    'jede Regel der Seite liegt in @layer pages');
+  assert.ok(css.rules.length > 100, 'Vorbedingung: das Blatt ist gelesen');
+  const page = elementOf('<main class="has-kitchen-tabs"><div class="shopping-page"></div></main>', '.shopping-page');
+  for (const env of [PHONE, DESKTOP]) {
+    assert.equal(css.value(page, 'height', { env }), `calc(100% - ${token('--kitchen-tabs-height')})`, `${env.viewport}px`);
+    assert.equal(sheet('kitchen-tabs.css').value(page, 'height', { env }), null, 'kitchen-tabs.css nennt .shopping-page nicht mehr');
+  }
 });
