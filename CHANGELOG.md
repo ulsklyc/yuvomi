@@ -66,6 +66,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
   `pantryProductId` instead.
 
+### Fixed
+- **Correcting a dose entry now books the stock along with it (#3176).** Marking a dose taken or
+  skipped already deducted or credited the recorded stock, but editing an entry directly (for
+  example to log a forgotten dose, or to undo an accidental one) left the stock untouched - it
+  drifted out of sync, and had to be corrected by hand. A correction that turns an entry `taken`
+  now deducts the same way, and one that turns a `taken` entry into something else now credits the
+  stock back, capped at the entry's own dose.
+
 ## [2.100.0] - 2026-12-13
 
 ### Added
@@ -85,12 +93,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Removing a birthday photo no longer loses keyboard focus.** In the birthday editor,
   "Remove photo" disappears once the photo is gone; focus now moves to the photo picker next to
   it instead of falling back to the start of the page.
-- **Correcting a dose entry now books the stock along with it (#3176).** Marking a dose taken or
-  skipped already deducted or credited the recorded stock, but editing an entry directly (for
-  example to log a forgotten dose, or to undo an accidental one) left the stock untouched - it
-  drifted out of sync, and had to be corrected by hand. A correction that turns an entry `taken`
-  now deducts the same way, and one that turns a `taken` entry into something else now credits the
-  stock back, capped at the entry's own dose.
 - **A document dialog whose item disappeared closes even when a question lay on top of it.** If
   you saved or linked a document and, while waiting, opened "Discard changes?" over the dialog,
   an answer that the document or folder no longer exists left the dialog open after Cancel, still
