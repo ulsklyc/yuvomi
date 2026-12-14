@@ -393,10 +393,11 @@ export function parseModuleOrder(raw: string | null): string[] {
   }
 }
 
-export type ModuleColor = { light: string, dark: string };
+export type ModuleColor = { light?: string, dark?: string };
 
-// Module colours: an object { moduleId: { light, dark } }, at most 30
-// entries. Unknown module ids and invalid colours are silently dropped.
+// Module colours: an object { moduleId: { light?, dark? } }, at most 30
+// entries. A theme without its own colour follows the token (#2406). Keys
+// outside the module id pattern and invalid colours are silently dropped.
 export function parseModuleColors(raw: string | null): Record<string, ModuleColor> {
   if (!raw) return {};
   try {
@@ -406,11 +407,12 @@ export function parseModuleColors(raw: string | null): Record<string, ModuleColo
     for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
       if (!MODULE_ORDER_RE.test(key)) continue;
       const color = val as { light?: unknown, dark?: unknown } | null;
-      if (color && typeof color === 'object' && !Array.isArray(color)
-          && typeof color.light === 'string' && HEX_COLOR_RE.test(color.light)
-          && typeof color.dark === 'string' && HEX_COLOR_RE.test(color.dark)) {
-        result[key] = { light: color.light, dark: color.dark };
-      }
+      if (!color || typeof color !== 'object' || Array.isArray(color)) continue;
+      // Je Theme optional (Uebernahme #2406): ein fehlender Ton folgt dem Token.
+      const entry: ModuleColor = {};
+      if (typeof color.light === 'string' && HEX_COLOR_RE.test(color.light)) entry.light = color.light;
+      if (typeof color.dark === 'string' && HEX_COLOR_RE.test(color.dark)) entry.dark = color.dark;
+      if (entry.light || entry.dark) result[key] = entry;
     }
     return result;
   } catch {

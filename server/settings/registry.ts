@@ -714,8 +714,9 @@ const ENTRIES: readonly Entry[] = [
   },
   // Per-module accent colour overrides, personal (#1115): any member picks
   // their own, no admin check. PATCH semantics on the stored map - a key set
-  // to null removes that module's override, {} is a no-op; unknown module ids
-  // are silently dropped rather than refused, same as module_order.
+  // to null removes that module's override, {} is a no-op; keys outside the
+  // module id pattern are silently dropped rather than refused, same as
+  // module_order. Each theme is optional: one without a colour follows the token.
   {
     field: 'module_colors',
     storage: ['module_colors' + USER],
@@ -737,14 +738,22 @@ const ENTRIES: readonly Entry[] = [
         if (typeof val !== 'object' || Array.isArray(val) || val === null) {
           return invalid(`module_colors: "${key}" must be {light, dark} or null.`);
         }
+        // Je Theme optional (Uebernahme #2406): ein fehlender oder null-Ton folgt
+        // dem Token, statt dass die Seite den Standard als Literal einfriert.
         const color = val as { light?: unknown, dark?: unknown };
-        if (typeof color.light !== 'string' || !HEX_COLOR_RE.test(color.light)) {
-          return invalid(`module_colors: "${key}.light" must be a hex color (#RRGGBB).`);
+        const entry: { light?: string, dark?: string } = {};
+        for (const side of ['light', 'dark'] as const) {
+          const v = color[side];
+          if (v === undefined || v === null) continue;
+          if (typeof v !== 'string' || !HEX_COLOR_RE.test(v)) {
+            return invalid(`module_colors: "${key}.${side}" must be a hex color (#RRGGBB) or null.`);
+          }
+          entry[side] = v;
         }
-        if (typeof color.dark !== 'string' || !HEX_COLOR_RE.test(color.dark)) {
-          return invalid(`module_colors: "${key}.dark" must be a hex color (#RRGGBB).`);
+        if (!entry.light && !entry.dark) {
+          return invalid(`module_colors: "${key}" needs light, dark or both; null removes it.`);
         }
-        merged[key] = { light: color.light, dark: color.dark };
+        merged[key] = entry;
       }
       if (Object.keys(merged).length > 30) {
         return invalid('module_colors: at most 30 entries.');

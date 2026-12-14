@@ -5,7 +5,7 @@
  *        zurueck; PUT wirft 400 auf ungueltige Farb-Strings; unbekannte Modul-IDs
  *        werden still ignoriert; null/leerer Wert entfernt den Eintrag;
  *        maximal 30 Eintraege.
- * Ausführen: node --experimental-sqlite --test test/test-preferences-module-colors.js
+ * Ausführen: npm run test:preferences-module-colors
  */
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
@@ -15,29 +15,27 @@ process.env.TZ = 'UTC';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-// @ts-expect-error express 5 ships no type declarations (TS7016)
-import express from 'express';
+import { createPreferencesApp, PREFERENCES_PREFIX } from './preferences-app.js';
 
-const { default: preferencesRouter } = await import('../server/routes/preferences.js');
-const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
-const { createErrorHandler } = await import('../server/middleware/error-handler.js');
-
+// Modulweiter Akteur wie in test-preferences-routes.js: die Auth-Stufe der
+// echten Kette (createPreferencesApp) liest ihn zur Request-Zeit. Eine eigene
+// Express-App ohne diese Stufe liess den Akteur unaufgeloest (Display), und die
+// Trennung je Person - der Kern von #1115 - blieb ungeprueft.
 const actor = { userId: 1, role: 'member' };
-const app = express();
-app.use(express.json());
-app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
-  req.authUserId = actor.userId;
-  req.authRole = actor.role;
-  next();
+const app = await createPreferencesApp({
+  mount: ['preferences'],
+  auth: (/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => {
+    req.authUserId = actor.userId;
+    req.authRole = actor.role;
+    next();
+  },
 });
-const PREFIX = '/api/v1/preferences';
-app.use(defaultEmptyBody);
-app.use(PREFIX, preferencesRouter);
-app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
+const PREFIX = PREFERENCES_PREFIX;
 const server = http.createServer(app);
 await new Promise((/** @type {(value?: unknown) => void} */ r) => server.listen(0, '127.0.0.1', () => r()));
 const base = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
 test.after(() => server.close());
+test.afterEach(() => { actor.userId = 1; actor.role = 'member'; });
 
 /**
  * @param {string} method
@@ -87,14 +85,36 @@ test('PUT: 400 on flat hex string instead of {light, dark}', async () => {
   assert.equal(status, 400);
 });
 
-test('PUT: 400 when light is missing', async () => {
-  const { status } = await call('PUT', { module_colors: { tasks: { dark: '#818cf8' } } });
+// Uebernahme #2406: ein Theme ohne eigene Wahl folgt dem Token. Vorher
+// verlangte der Server immer beide Werte, und die Seite schickte beim Aendern
+// des hellen Tons den dunklen STANDARD als Literal mit - beim naechsten
+// Token-Wechsel blieb diese Person auf dem alten Ton stehen.
+test('PUT: a pair with only one theme is stored as that theme alone', async () => {
+  let res = await call('PUT', { module_colors: { tasks: { light: '#4f46e5' } } });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.deepEqual(res.json.data.module_colors.tasks, { light: '#4f46e5' }, 'dark folgt dem Token');
+  res = await call('PUT', { module_colors: { tasks: { light: null, dark: '#818cf8' } } });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.deepEqual(res.json.data.module_colors.tasks, { dark: '#818cf8' }, 'null nimmt eine Seite zurueck');
+  await call('PUT', { module_colors: { tasks: null } });
+});
+
+test('PUT: 400 when neither theme is given', async () => {
+  const { status } = await call('PUT', { module_colors: { tasks: {} } });
   assert.equal(status, 400);
 });
 
-test('PUT: 400 when dark is missing', async () => {
-  const { status } = await call('PUT', { module_colors: { tasks: { light: '#4f46e5' } } });
-  assert.equal(status, 400);
+test('module colours are per person: user 2 neither sees nor overwrites user 1', async () => {
+  actor.userId = 1;
+  await call('PUT', { module_colors: { budget: { light: '#123456', dark: '#abcdef' } } });
+  actor.userId = 2;
+  assert.equal((await call('GET')).json.data.module_colors.budget, undefined, 'user 2 sieht nichts von user 1');
+  await call('PUT', { module_colors: { budget: { light: '#654321' } } });
+  actor.userId = 1;
+  assert.deepEqual((await call('GET')).json.data.module_colors.budget, { light: '#123456', dark: '#abcdef' }, 'user 1 bleibt unberuehrt');
+  await call('PUT', { module_colors: { budget: null } });
+  actor.userId = 2;
+  await call('PUT', { module_colors: { budget: null } });
 });
 
 test('PUT: 400 on invalid hex in light', async () => {
@@ -187,8 +207,8 @@ test('#2406: jede eingebaute Modulfarbe loest sich je Theme aus tokens.css auf',
     assert.notEqual(defaults[id].light.toUpperCase(), defaults[id].dark.toUpperCase(), `${id}: Dark hat eigene Toene`);
   }
   const surfaces = overrides.surfaceColors(maps);
-  assert.equal(surfaces.light.length, 2, 'hell: --color-bg und --color-surface');
-  assert.equal(surfaces.dark.length, 2, 'dunkel: --color-bg und --color-surface');
+  assert.equal(surfaces.light.length, 3, 'hell: Grund, Karte, erhoehte Kachel');
+  assert.equal(surfaces.dark.length, 3, 'dunkel: Grund, Karte, erhoehte Kachel');
   for (const hex of [...surfaces.light, ...surfaces.dark]) assert.match(hex, /^#[0-9a-fA-F]{6}$/);
 });
 
@@ -207,4 +227,33 @@ test('#2406: der Leser nimmt nur die Basisregeln, nie die eigenen Overrides oder
 test('#2406: Kontrast gegen die schwaechere Flaeche des Themes', () => {
   assert.equal(Math.round(overrides.contrastRatio('#000000', '#FFFFFF')), 21);
   assert.equal(overrides.lowestContrast('#777777', ['#FFFFFF', '#F5F3ED']), overrides.contrastRatio('#777777', '#F5F3ED'));
+});
+
+/** Ein minimales Dokument fuer applyModuleColorOverrides() (nur <style> im <head>). */
+function fakeDocument() {
+  /** @type {Map<string, any>} */
+  const byId = new Map();
+  const head = { appendChild: (/** @type {any} */ el) => { byId.set(el.id, el); el.remove = () => byId.delete(el.id); } };
+  return { head, getElementById: (/** @type {string} */ id) => byId.get(id) ?? null, createElement: () => ({ id: '', textContent: '' }) };
+}
+
+test('#2406: ein Theme ohne eigene Wahl bekommt keine Override-Zeile, eine fremde Kennung nie eine', () => {
+  const doc = /** @type {any} */ (fakeDocument());
+  const saved = globalThis.document;
+  globalThis.document = doc;
+  try {
+    overrides.applyModuleColorOverrides(/** @type {any} */ ({
+      tasks: { light: '#111111' },
+      budget: { dark: '#222222' },
+      'x;}body{color:red': { light: '#333333', dark: '#333333' },
+    }));
+    const css = doc.getElementById('module-color-overrides')?.textContent ?? '';
+    assert.match(css, /:root \{\n {2}--module-tasks: #111111;\n\}/, 'hell nur tasks');
+    assert.doesNotMatch(css, /--module-budget: (?!#222222)/, 'budget hell folgt dem Token');
+    assert.equal((css.match(/--module-budget: #222222;/g) ?? []).length, 2, 'budget dunkel in beiden Dark-Bloecken');
+    assert.doesNotMatch(css, /--module-tasks: (?!#111111)/, 'tasks dunkel folgt dem Token');
+    assert.doesNotMatch(css, /body\{|#333333/, 'eine Kennung ausserhalb des Musters schreibt nichts');
+  } finally {
+    globalThis.document = saved;
+  }
 });

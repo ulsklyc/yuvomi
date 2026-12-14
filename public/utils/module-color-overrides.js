@@ -8,26 +8,41 @@
  */
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
-/** @param {Record<string, {light: string, dark: string}> | null | undefined} colors */
+// Eine Kennung, die als `--module-<id>` in den Block darf: dieselbe Form wie
+// MODULE_ORDER_RE am Server (eingebaut kleingeschrieben, Drittmodul mit
+// `third-party-`). Der Server filtert schon; der Block ist CSS, also prueft der
+// Client noch einmal, bevor eine Kennung im Stylesheet landet.
+const MODULE_ID_RE = /^[a-z][a-z0-9-]{0,80}$/;
+
+/**
+ * @param {Record<string, {light?: string, dark?: string}> | null | undefined} colors
+ *   je Modul ein Ton je Theme; ein fehlender folgt dem Token (Uebernahme #2406)
+ */
 export function applyModuleColorOverrides(colors) {
   const existing = document.getElementById('module-color-overrides');
-  if (!colors || typeof colors !== 'object' || !Object.keys(colors).length) {
+  const entries = colors && typeof colors === 'object'
+    ? Object.entries(colors).filter(([id, v]) => MODULE_ID_RE.test(id) && v && typeof v === 'object')
+    : [];
+  /** @param {'light'|'dark'} side */
+  const decls = (side) => entries
+    .filter(([, v]) => typeof v[side] === 'string' && HEX_RE.test(/** @type {string} */ (v[side])))
+    .map(([id, v]) => `  --module-${id}: ${v[side]};`);
+  const lightDecls = decls('light');
+  const darkDecls = decls('dark');
+  if (!lightDecls.length && !darkDecls.length) {
     if (existing) existing.remove();
     return;
   }
-  const entries = Object.entries(colors).filter(
-    ([, v]) => v && typeof v === 'object' && HEX_RE.test(v.light) && HEX_RE.test(v.dark)
-  );
-  if (!entries.length) { if (existing) existing.remove(); return; }
-  const lightDecls = entries.map(([id, v]) => `  --module-${id}: ${v.light};`).join('\n');
-  const darkDecls  = entries.map(([id, v]) => `  --module-${id}: ${v.dark};`).join('\n');
+  const blocks = [];
+  if (lightDecls.length) blocks.push(`:root {\n${lightDecls.join('\n')}\n}`);
+  if (darkDecls.length) {
+    const body = darkDecls.join('\n');
+    blocks.push(`@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {\n${body}\n} }`);
+    blocks.push(`:root[data-theme="dark"] {\n${body}\n}`);
+  }
   const style = existing ?? document.createElement('style');
   style.id = 'module-color-overrides';
-  style.textContent = [
-    `:root {\n${lightDecls}\n}`,
-    `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {\n${darkDecls}\n} }`,
-    `:root[data-theme="dark"] {\n${darkDecls}\n}`,
-  ].join('\n');
+  style.textContent = blocks.join('\n');
   if (!existing) document.head.appendChild(style);
 }
 
@@ -50,8 +65,8 @@ export const BUILTIN_COLOR_MODULES = Object.freeze([
   'rewards', 'health', 'inventory',
 ]);
 
-/** Die Flaechen, auf denen Modulfarben stehen (Grund und Karte), je Theme. */
-const SURFACE_TOKENS = ['--color-bg', '--color-surface'];
+/** Die Flaechen, auf denen Modulfarben stehen (Grund, Karte, erhoehte Kachel), je Theme. */
+const SURFACE_TOKENS = ['--color-bg', '--color-surface', '--color-surface-raised'];
 const DARK_SELECTOR = '[data-theme="dark"]';
 const VAR_RE = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/;
 
@@ -147,7 +162,9 @@ export function readThemeDeclarations(doc = document) {
       }
     }
   };
-  for (const sheet of Array.from(doc.styleSheets)) {
+  // Ohne Stylesheets (Test-DOM, Dokument im Aufbau) gibt es keine Standardwerte:
+  // die Waehler starten dann leer, statt dass die Seite mit einem Fehler abbricht.
+  for (const sheet of Array.from(doc?.styleSheets ?? [])) {
     if (/** @type {Element|null} */ (sheet.ownerNode)?.id === 'module-color-overrides') continue;
     try { walk(sheet.cssRules, []); } catch { /* fremdes Stylesheet: nicht lesbar */ }
   }

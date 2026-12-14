@@ -13,8 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The sidebar icon, widget seal, and every element tied to that module's accent reflect
   the chosen colour without affecting anyone else in the household. Any colour that falls
   below a 3:1 contrast ratio on its background shows a note; the choice is saved either way.
-  The API accepts `module_colors` as a PATCH-semantic object of `{light, dark}` pairs; a
-  `null` value removes an entry; unknown module ids are silently ignored.
+  A design you leave alone keeps following the app's own colour. The API accepts
+  `module_colors` as a PATCH-semantic object of `{light, dark}` entries, either side optional;
+  a `null` value removes an entry; keys that are not a module id are silently ignored.
 - **Stock: four more units, tube, roll, box and portion (#2607).** Toothpaste, kitchen roll,
   a box of tea and a portion of frozen soup no longer have to be counted as pieces. The units
   count in steps of one, show in every language with their plural, and a shopping quantity like

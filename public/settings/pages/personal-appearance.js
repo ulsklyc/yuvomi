@@ -21,7 +21,7 @@ import {
   readThemeDeclarations,
   surfaceColors,
 } from '/utils/module-color-overrides.js';
-import { colorPickerHtml, wireColorPicker, setColorPickerValue } from '/utils/color-picker.js';
+import { colorPickerHtml, sameColor, wireColorPicker, setColorPickerValue } from '/utils/color-picker.js';
 import { wireTablist } from '/utils/tablist.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 import { isWallModeEnabled, setWallModeEnabled } from '/utils/wall-mode.js';
@@ -673,7 +673,7 @@ function moduleColorsSectionHtml(preferences) {
           const saved = preferences.module_colors?.[id];
           const lVal = saved?.light || defaults[id]?.light || '';
           const dVal = saved?.dark  || defaults[id]?.dark || '';
-          const hasCustom = !!(saved?.light && saved?.dark);
+          const hasCustom = !!(saved?.light || saved?.dark);
           return settingRowHtml({
             label: t(`nav.${id}`),
             labelId: `module-color-label-${id}`,
@@ -694,7 +694,7 @@ function moduleColorsSectionHtml(preferences) {
                 <i data-lucide="rotate-ccw" class="icon-sm" aria-hidden="true"></i>
               </button>
             </span>
-            <div id="module-color-${id}-warn" class="form-hint" role="alert" hidden></div>`,
+            <div id="module-color-${id}-warn" class="form-hint" role="status" hidden></div>`,
           });
         }).join('')}
       </div>
@@ -1036,7 +1036,7 @@ function bindModuleColors(container) {
 
     function updateWarn() {
       if (!warnEl) return;
-      // Gegen die schwaechere der beiden Flaechen (Grund, Karte) je Theme.
+      // Gegen die schwaechste Flaeche (Grund, Karte, erhoehte Kachel) je Theme.
       const lRatio = lowestContrast(light.value, surfaces.light);
       const dRatio = lowestContrast(dark.value, surfaces.dark);
       const parts = [];
@@ -1047,11 +1047,17 @@ function bindModuleColors(container) {
     }
 
     async function saveColors() {
-      const lightVal = light.value;
-      const darkVal  = dark.value;
+      // Nur ein Ton, der vom Token abweicht, wird gespeichert; der andere bleibt
+      // null und folgt dem Token (Uebernahme #2406) - sonst friere die Seite
+      // beim Aendern des hellen Tons den dunklen Standard als Literal ein.
+      /** @param {string} value @param {string|null} def */
+      const own = (value, def) => (def && sameColor(value, def) ? null : value);
+      const lightVal = own(light.value, defLight);
+      const darkVal = own(dark.value, defDark);
+      const entry = lightVal || darkVal ? { light: lightVal, dark: darkVal } : null;
       try {
-        const saved = await savePreferences({ module_colors: { [id]: { light: lightVal, dark: darkVal } } });
-        if (resetBtn) resetBtn.hidden = false;
+        const saved = await savePreferences({ module_colors: { [id]: entry } });
+        if (resetBtn) resetBtn.hidden = entry === null;
         // Apply immediately so the sidebar and widgets reflect the new colour.
         applyModuleColorOverrides(saved?.data?.module_colors);
         updateWarn();
@@ -1074,6 +1080,9 @@ function bindModuleColors(container) {
         // change (that would save the default back as a custom choice).
         if (defLight) setColorPickerValue(light, defLight);
         if (defDark) setColorPickerValue(dark, defDark);
+        // Der Knopf verschwindet unter dem Fokus: vorher auf den hellen Waehler,
+        // sonst faellt der Fokus auf <body> (WCAG 2.4.3).
+        /** @type {HTMLElement|null} */ (light.closest('.settings-module-color')?.querySelector('[aria-checked="true"]') ?? null)?.focus();
         resetBtn.hidden = true;
         applyModuleColorOverrides(saved?.data?.module_colors);
         if (warnEl) { warnEl.textContent = ''; warnEl.hidden = true; }

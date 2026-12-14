@@ -1366,6 +1366,8 @@ test('die Suche findet einzelne Optionen, nicht nur Blaetter', async () => {
   assert.ok(optionOn('Bildschirmschoner', 'device-display', { role: 'member' }), 'Bildschirmschoner findet die Wartezeit');
   // Diakritika und Gross-/Kleinschreibung zaehlen nicht.
   assert.ok(optionOn('wahrung', 'personal-appearance'), 'waehrung ohne Umlaut findet Waehrung');
+  // #2406: der Abschnitt "Modulfarben" steht im Index, jedes Mitglied findet ihn.
+  assert.ok(optionOn('Modulfarben', 'personal-appearance', { role: 'member' }), 'Modulfarben -> Darstellung');
 
   // Die Rechte gelten auch fuer Treffer: ein Mitglied findet keine Option
   // eines adminOnly-Abschnitts, wohl aber seine eigenen.
