@@ -212,6 +212,12 @@ test('Einkauf: die Link-Zeile (linkReadRow) ist der Zwilling des Bausteins readR
     assert.equal(markupOf(shopping.linkReadRow(url)),
       flach(readRowHtml({ icon: 'link', label: 'shopping.urlLabel', value: url })), url);
   }
+  // Mit http(s) traegt der Wert den Link der alten Leseansicht: neuer Tab, ohne
+  // Opener und Referrer, die Adresse als Text. lit schreibt das gebundene href
+  // hinter die festen Attribute, deshalb reihenfolgefrei.
+  const link = markupOf(shopping.linkReadRow('https://example.org/?a=1&b=2'));
+  assert.match(link, /<span class="detail-row__value"><a(?=[^>]*\sclass="item-details__link")(?=[^>]*\shref="https:\/\/example\.org\/\?a=1&amp;b=2")(?=[^>]*\starget="_blank")(?=[^>]*\srel="noopener noreferrer")[^>]*>https:\/\/example\.org\/\?a=1&amp;b=2<\/a><\/span>/,
+    'Link mit target und rel, die Adresse einmal maskiert als Text');
   // Leer zeichnet keine Zeile, wie der Baustein bei leerem Wert.
   assert.equal(markupOf(shopping.linkReadRow('')), '');
   assert.equal(readRowHtml({ icon: 'link', label: 'shopping.urlLabel', value: '' }), '');
