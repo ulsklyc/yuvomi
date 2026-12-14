@@ -3320,6 +3320,76 @@ test('renderDayView: neben dem Schwanz einer Nachtschicht steht kein "Nichts gep
   });
 });
 
+const { loadRange } = await import('../public/pages/calendar/data.ts');
+
+/**
+ * loadRange() gegen einen api-Stub, der auf /schedule/entries `schedule`
+ * antwortet und sonst leer. Gibt die Pfade zurueck; der Zustand bleibt fuer
+ * `check` stehen und wird danach zurueckgesetzt.
+ * @param {{ view: CalendarView, cursor: string, weekStart: number }} at
+ * @param {{ entries: unknown[], warnings: unknown[] }} schedule
+ * @param {(requests: string[]) => void} check
+ */
+async function loadScheduleRange(at, schedule, check) {
+  const host = /** @type {{ __apiStub?: unknown, window?: unknown }} */ (/** @type {unknown} */ (globalThis));
+  const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+  const previousWindow = host.window;
+  const savedNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const previousState = { ...calendarHelpers.state };
+  /** @type {string[]} */
+  const requests = [];
+  try {
+    host.window = { matchMedia: () => ({ matches: false }), yuvomi: { isModuleDisabled: () => false } };
+    Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+    Object.assign(calendarHelpers.state, {
+      view: at.view, cursor: at.cursor, today: at.cursor, weekStart: at.weekStart,
+      layerSchedule: true, scheduleDisplay: 'blocks', layerHolidays: false, layerSchool: false, layerWaste: false,
+      assignedToMe: false, people: new Set(), hiddenSources: new Set(), users: [],
+    });
+    host.__apiStub = { get: async (/** @type {string} */ path) => {
+      requests.push(String(path));
+      return String(path).startsWith('/schedule/entries') ? { data: schedule } : { data: [] };
+    } };
+    const { from, to } = calendarHelpers.getRangeForView(at.view, at.cursor);
+    await loadRange(from, to);
+    check(requests);
+  } finally {
+    delete host.__apiStub;
+    if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav); else delete /** @type {{ navigator?: unknown }} */ (/** @type {unknown} */ (globalThis)).navigator;
+    if (hadWindow) host.window = previousWindow; else delete host.window;
+    Object.assign(calendarHelpers.state, previousState);
+  }
+}
+
+// Der Schwanz braucht die Schicht des VORTAGS. Die Tagesansicht laedt ab
+// ihrem Tag, die Woche ab ihrem ersten Tag: ohne den Vortag im Abruf fehlte
+// der Schwanz in der Tagesansicht immer und in der Woche in der ersten
+// Spalte (Schicht am Sonntag, Woche ab Montag). Die Render-Tests oben setzen
+// state.scheduleEntries von Hand und sahen das nicht.
+await test('loadRange(): die Schichten kommen ab dem Vortag, vom Vortag bleibt nur die Nachtschicht (#3137)', async () => {
+  const early = { ...overnightShiftEntry(), shift_type_id: 2, shift_type: { id: 2, name: 'Fruehschicht', short_code: 'F', start_time: '06:00', end_time: '14:00', color: '#10B981' } };
+  const schedule = {
+    entries: [overnightShiftEntry(), early],
+    warnings: [{ user_id: 1, date_key: '2026-06-14', pattern_ids: [1, 2] }],
+  };
+  for (const at of [
+    { view: /** @type {CalendarView} */ ('day'), cursor: '2026-06-15', weekStart: 1 },
+    { view: /** @type {CalendarView} */ ('week'), cursor: '2026-06-17', weekStart: 1 },
+  ]) {
+    await loadScheduleRange(at, schedule, (requests) => {
+      const path = requests.find((p) => p.startsWith('/schedule/entries')) ?? '';
+      assert(path.includes('from=2026-06-14&'), `${at.view}: die Schichten muessen ab dem Vortag geladen werden, gefragt wurde ${path}`);
+      const shown = calendarHelpers.state.scheduleEntries.map((e) => e.shift_type?.id);
+      assert(shown.length === 1 && shown[0] === 1, `${at.view}: vom Vortag bleibt nur die Nachtschicht, nicht ${JSON.stringify(shown)}`);
+      assert(calendarHelpers.state.scheduleWarnings.length === 0, `${at.view}: eine Ueberlappung am unsichtbaren Vortag ist keine Warnung des Zeitraums`);
+      const container = fakeContainer();
+      const render = at.view === 'day' ? calendarHelpers.renderDayView : calendarHelpers.renderWeekView;
+      render(/** @type {HTMLElement} */ (/** @type {unknown} */ (container)));
+      assert(scheduleBlocks(container.html).length === 1, `${at.view}: der Schwanz steht als Block in der ersten Spalte`);
+    });
+  }
+});
+
 test('renderDayView: am Starttag laeuft die Nachtschicht von 20:00 bis Mitternacht (#3137)', () => {
   withOvernightState({ cursor: '2026-06-14', layerSchedule: true, scheduleDisplay: 'blocks', scheduleEntries: [overnightShiftEntry()] }, () => {
     const container = fakeContainer();
