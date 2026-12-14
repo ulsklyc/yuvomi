@@ -25,7 +25,8 @@ import {
   toggleChecklistLine,
   matchChecklistLine,
   splitKeepingLineEndings,
-} from '../public/utils/markdown-checklist.js';
+} from '../public/shared/markdown-checklist.js';
+import { pageSource } from './page-files.js';
 
 // --------------------------------------------------------------------------
 // Die geteilte Regel
@@ -172,7 +173,7 @@ test('der Renderer maskiert auch im interaktiven Modus', () => {
 // --------------------------------------------------------------------------
 
 test('das Dashboard rendert Notizen NICHT interaktiv', async () => {
-  const src = await readFile(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = pageSource('dashboard');
   const call = src.match(/renderMarkdownLight\([^)]*\)/g) ?? [];
   assert.ok(call.length > 0, 'das Dashboard rendert Notizen');
   for (const c of call) {
@@ -220,7 +221,7 @@ test('die Aufgaben rendern ihre Notiz interaktiv - sie zeigen den ganzen Text', 
 });
 
 test('die Notizenseite schaltet die Kaestchen frei und faengt den Klick ab', async () => {
-  const src = await readFile(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const src = pageSource('notes');
   assert.match(src, /interactive:\s*true/, 'die Notizen schalten die Kaestchen frei');
   assert.match(src, /notes\/\$\{noteId\}\/check/, 'sie schreiben ueber die schmale Route zurueck');
   assert.match(src, /note-md-box\[data-md-line\]/, 'ein Klick auf das Kaestchen wird erkannt');
@@ -229,10 +230,10 @@ test('die Notizenseite schaltet die Kaestchen frei und faengt den Klick ab', asy
 });
 
 test('der Lesemodus ist nur am gespeicherten Stand bedienbar', async () => {
-  const src = await readFile(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const src = pageSource('notes');
   assert.match(
     src,
-    /live:\s*isEdit\s*&&\s*viewContent\.value\s*===\s*note\.content/,
+    /live:\s*isEdit\s*&&\s*viewContent\.value\s*===\s*note!?\.content/,
     'ungespeicherte Aenderungen zaehlen andere Zeilen als der Server kennt',
   );
 });
@@ -263,9 +264,9 @@ app.use((req, _res, next) => {
   req.session = { userId: U, role: 'member' };
   next();
 });
-app.use('/', notesRouter);
+app.use('/api/v1/notes', notesRouter);
 const server  = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/notes`)));
 
 async function call(method, path, body) {
   const res = await fetch(`${baseUrl}${path}`, {

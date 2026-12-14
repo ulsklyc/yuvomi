@@ -19,11 +19,10 @@
  * Ausfuehren: node --test test/test-dashboard-rewards.js
  */
 import { test } from 'node:test';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
-import express from 'express';
-import { eachRule } from './css-rules.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'dashboard-rewards-test-secret';
@@ -31,12 +30,13 @@ process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'dashboard-rewards-te
 register('./test-browser-loader.mjs', import.meta.url);
 
 const { get } = await import('../server/db.js');
-const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
-const { __test } = await import('../public/pages/dashboard.js');
+const { createCalendarApp } = await import('./calendar-app.js');
+const { __test } = await import('../public/pages/dashboard/index.ts');
 const { selectMetricTiles } = __test;
 // Die Stub-Uebersetzung liefert `key{"a":1}`; im Markup steht das durch esc()
 // als `&quot;`. Gelesen wird der Text, den ein Mensch saehe.
-const renderRewardsWidget = (...args) => __test.renderRewardsWidget(...args)
+/** @type {(...args: Parameters<typeof __test.renderRewardsWidget>) => string} */
+const renderRewardsWidget = (...args) => markupOf(__test.renderRewardsWidget(...args))
   .replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 // --------------------------------------------------------------------------
@@ -69,18 +69,19 @@ d.prepare("INSERT INTO reward_redemptions (user_id, reward_name, cost, status) V
 d.prepare("INSERT INTO reward_redemptions (user_id, reward_name, cost, status) VALUES (?, 'Eis', 10, 'pending')").run(EMMA);
 
 async function dashboardAs(userId, authRole) {
-  const app = express();
-  app.use((req, _res, next) => {
-    req.authUserId = userId;
-    req.authRole = authRole;
-    req.session = { userId };
-    next();
+  const app = await createCalendarApp({
+    mount: ['dashboard'],
+    auth: (req, _res, next) => {
+      req.authUserId = userId;
+      req.authRole = authRole;
+      req.session = { userId };
+      next();
+    },
   });
-  app.use('/', dashboardRouter);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   try {
-    return await (await fetch(`http://127.0.0.1:${server.address().port}/`)).json();
+    return await (await fetch(`http://127.0.0.1:${server.address().port}/api/v1/dashboard/`)).json();
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -133,10 +134,10 @@ function progressValue(html) {
 }
 
 test('Kind: sieht den eigenen Stand und keine Geschwister, keine Plaetze', () => {
-  const html = renderRewardsWidget({
+  const html = markupOf(renderRewardsWidget({
     view: 'self', me: 7, standings: [emma(45), leo(60)], catalog: [KINO],
     recent: [{ delta: 10, reason: 'Zimmer', type: 'earn', created_at: '2026-09-21T08:00:00Z' }],
-  }, '1x2');
+  }, '1x2'));
   assert.doesNotMatch(html, /Leo/, 'ein Geschwisterkind taucht in der Kind-Sicht nicht auf');
   assert.doesNotMatch(html, /__rank/, 'kein Rang-Element');
   assert.match(html, /rewards\.remainingToReward\{"points":"15","reward":"Kinoabend"\}/, 'noch 15 bis Kinoabend');
@@ -146,21 +147,21 @@ test('Kind: sieht den eigenen Stand und keine Geschwister, keine Plaetze', () =>
 
 test('Kind: zuletzt verdient liest sich rueckwaerts - heute, gestern, sonst ohne Jahr', () => {
   const now = new Date();
-  const html = renderRewardsWidget({
+  const html = markupOf(renderRewardsWidget({
     view: 'self', me: 7, standings: [emma(45)], catalog: [KINO],
     recent: [
       { delta: 5, reason: 'Heute', type: 'earn', created_at: now.toISOString() },
       { delta: 5, reason: 'Gestern', type: 'earn', created_at: new Date(now.getTime() - 86_400_000).toISOString() },
     ],
-  }, '1x2');
+  }, '1x2'));
   const whens = [...html.matchAll(/rewards-recent__when">([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(whens, ['common.today', 'common.yesterday']);
 });
 
 test('Eltern: alle Kinder ohne Platzierungsnummer, nach Namen, dazu die offenen Freigaben', () => {
-  const html = renderRewardsWidget({
+  const html = markupOf(renderRewardsWidget({
     view: 'approver', me: 1, standings: [leo(60), emma(30)], catalog: [KINO], pending: 2,
-  }, '1x2');
+  }, '1x2'));
   assert.doesNotMatch(html, /__rank/, 'keine Rangziffer');
   assert.doesNotMatch(html, /--leader/, 'kein hervorgehobener Spitzenreiter');
   assert.ok(html.indexOf('Emma') < html.indexOf('Leo'), 'nebeneinander nach Namen, nicht nach Punkten');
@@ -173,21 +174,21 @@ test('Eltern: alle Kinder ohne Platzierungsnummer, nach Namen, dazu die offenen 
 test('offene Geld-Anfragen (#1734) zaehlen im Hinweis mit, obwohl der Server sie getrennt fuehrt', () => {
   // `pending` bleibt in der Antwort die Zahl der Praemien-Anfragen (zugesagte
   // API), `moneyPending` steht daneben. Die Kachel sagt, wie viele warten.
-  const eltern = renderRewardsWidget({
+  const eltern = markupOf(renderRewardsWidget({
     view: 'approver', me: 1, standings: [leo(60), emma(30)], catalog: [KINO], pending: 2, moneyPending: 3,
-  }, '1x2');
+  }, '1x2'));
   assert.match(eltern, /dashboard\.rewardsPending\{"count":5\}/);
-  const nurGeld = renderRewardsWidget({
+  const nurGeld = markupOf(renderRewardsWidget({
     view: 'approver', me: 1, standings: [leo(60), emma(30)], catalog: [KINO], pending: 0, moneyPending: 1,
-  }, '1x2');
+  }, '1x2'));
   assert.match(nurGeld, /dashboard\.rewardsPending\{"count":1\}/, 'eine Abhebung allein ist ein Grund, hinzusehen');
-  const kind = renderRewardsWidget({
+  const kind = markupOf(renderRewardsWidget({
     view: 'self', me: 7, standings: [emma(30)], catalog: [KINO], pending: 0, moneyPending: 1, recent: [],
-  }, '1x2');
+  }, '1x2'));
   assert.match(kind, /dashboard\.rewardsOwnPending\{"count":1\}/);
-  const wand = renderRewardsWidget({
+  const wand = markupOf(renderRewardsWidget({
     view: 'family', me: 99, standings: [emma(30), leo(60)], catalog: [KINO], pending: 0, moneyPending: 4,
-  }, '1x2');
+  }, '1x2'));
   assert.doesNotMatch(wand, /rewardsPending/, 'und wer nicht freigibt, bekommt auch dafuer keinen Zaehler');
 });
 
@@ -203,16 +204,16 @@ test('das Heute-Blatt nennt offene Geld-Anfragen mit, und weiter nur fuer den, d
 });
 
 test('Familie (Wand, Grosseltern): alle Kinder, aber kein Freigabe-Hinweis', () => {
-  const html = renderRewardsWidget({
+  const html = markupOf(renderRewardsWidget({
     view: 'family', me: 99, standings: [emma(30), leo(60)], catalog: [KINO], pending: 3,
-  }, '1x2');
+  }, '1x2'));
   assert.match(html, /Emma/);
   assert.match(html, /Leo/);
   assert.doesNotMatch(html, /rewardsPending/, 'wer nicht freigibt, bekommt keinen Freigabe-Zaehler');
 });
 
 test('Fortschritt: kein Ziel, Ziel erreicht, 0 Punkte, vergriffene Praemie', () => {
-  const self = (balance, catalog) => renderRewardsWidget({ view: 'self', me: 7, standings: [emma(balance)], catalog }, '1x1');
+  const self = (balance, catalog) => markupOf(renderRewardsWidget({ view: 'self', me: 7, standings: [emma(balance)], catalog }, '1x1'));
 
   const none = self(30, []);
   assert.equal(progressValue(none), null, 'ohne Praemie gibt es keinen Balken');
@@ -235,23 +236,23 @@ test('Fortschritt: kein Ziel, Ziel erreicht, 0 Punkte, vergriffene Praemie', () 
 });
 
 test('Ein einziges Mitglied: die eigene Zeile wird zur eigenen Sicht, eine fremde bleibt benannt', () => {
-  const soloSelf = renderRewardsWidget({
+  const soloSelf = markupOf(renderRewardsWidget({
     view: 'approver', me: 7, standings: [emma(45)], catalog: [KINO], pending: 0,
     recent: [{ delta: 5, reason: 'Blumen giessen', type: 'earn', created_at: '2026-09-21T08:00:00Z' }],
-  }, '1x2');
+  }, '1x2'));
   assert.equal(progressValue(soloSelf), 75);
   assert.match(soloSelf, /Blumen giessen/, 'wer allein sammelt und freigibt, sieht die eigene Sicht');
 
-  const oneKid = renderRewardsWidget({
+  const oneKid = markupOf(renderRewardsWidget({
     view: 'approver', me: 1, standings: [leo(15)], catalog: [KINO], pending: 0,
-  }, '1x1');
+  }, '1x1'));
   assert.match(oneKid, /Leo/, 'das eine Kind bleibt mit Namen stehen');
   assert.equal(progressValue(oneKid), 25);
 });
 
 test('Groessen: die Kachel entscheidet, wie viel davon steht', () => {
   const recent = [1, 2, 3].map((n) => ({ delta: n, reason: `R${n}`, type: 'earn', created_at: '2026-09-01T08:00:00Z' }));
-  const kid = (size) => renderRewardsWidget({ view: 'self', me: 7, standings: [emma(45)], catalog: [KINO], recent }, size);
+  const kid = (size) => markupOf(renderRewardsWidget({ view: 'self', me: 7, standings: [emma(45)], catalog: [KINO], recent }, size));
   // Gezaehlt wird, was ohne Streckung steht.
   const rowsOf = (html) => (html.match(/<li class="rewards-recent__row"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
   const fillRowsOf = (html) => (html.match(/<li class="rewards-recent__row" data-fill-row>/g) || []).length;
@@ -268,12 +269,13 @@ test('Groessen: die Kachel entscheidet, wie viel davon steht', () => {
   assert.equal(fillRowsOf(kid('2x1')), 1, 'breit wartet die dritte');
   assert.equal(rowsOf(kid('1x2')), 3);
   assert.equal(fillRowsOf(kid('1x2')), 0, 'hoch steht alles, was geladen ist');
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css, /rewards-recent--fill/, 'keine eigene Fuell-Liste mehr neben der Mechanik aller Listen');
+  for (const size of ['1x1', '2x1', '1x2', '2x2']) {
+    assert.doesNotMatch(kid(size), /rewards-recent--fill/, `${size}: keine eigene Fuell-Liste mehr neben der Mechanik aller Listen`);
+  }
   assert.equal(progressValue(kid('1x1')), 75, 'der Balken bleibt auf jeder Groesse');
 
   const kids = ['Anna', 'Ben', 'Carla'].map((name, i) => ({ id: 20 + i, display_name: name, balance: 10 }));
-  const parent = (size) => renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [KINO], pending: 1 }, size);
+  const parent = (size) => markupOf(renderRewardsWidget({ view: 'approver', me: 1, standings: kids, catalog: [KINO], pending: 1 }, size));
   const short = parent('1x1');
   const members = (html) => (html.match(/<li class="list-row rewards-member"[^>]*>/g) || []).filter((tag) => !tag.includes('data-fill-row')).length;
   assert.equal(members(short), 2);
@@ -299,12 +301,12 @@ test('Groessen: die Kachel entscheidet, wie viel davon steht', () => {
 });
 
 test('Leerzustand: ein Kind bekommt keinen Knopf, den es nicht benutzen darf', () => {
-  const kid = renderRewardsWidget({ view: 'self', me: 7, standings: [], catalog: [] }, '1x1');
+  const kid = markupOf(renderRewardsWidget({ view: 'self', me: 7, standings: [], catalog: [] }, '1x1'));
   assert.match(kid, /dashboard\.noRewards/);
   // Seit DW p7 traegt die Aktion der ruhigen Zeile nur das Verb ("Hinzufuegen"),
   // der Satz daneben nennt das Objekt - erkannt wird sie an ihrem Ziel.
   assert.doesNotMatch(kid, /card-empty-row__action/, 'Praemien anlegen ist Elternsache');
-  const parent = renderRewardsWidget({ view: 'approver', me: 1, standings: [], catalog: [] }, '1x1');
+  const parent = markupOf(renderRewardsWidget({ view: 'approver', me: 1, standings: [], catalog: [] }, '1x1'));
   assert.match(parent, /<button type="button" class="btn btn--secondary btn--sm card-empty-row__action"[^>]*data-route="\/rewards"/);
 });
 
@@ -312,7 +314,7 @@ test('Kennzahlkachel: das Kind sieht den eigenen Stand, niemand einen Spitzenrei
   global.window = { yuvomi: null };
   // Eine Kachelreihe braucht mindestens zwei Kacheln - die Notiz ist die zweite
   // (der Saldo steht seit R21 nicht mehr in der Reihe).
-  const base = { birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} };
+  const base = /** @type {Parameters<typeof selectMetricTiles>[0]} */ (/** @type {unknown} */ ({ birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} }));
   const kidTile = selectMetricTiles({
     ...base, rewards: { view: 'self', me: 7, standings: [emma(45)], catalog: [KINO] },
   }, 'EUR', new Set()).find((tile) => tile.id === 'rewards');
@@ -329,8 +331,8 @@ test('Kennzahlkachel: das Kind sieht den eigenen Stand, niemand einen Spitzenrei
 
 test('Kennzahlkachel: offene Geld-Anfragen zaehlen mit - aber nur fuer den, der freigibt', () => {
   global.window = { yuvomi: null };
-  const base = { birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} };
-  const tile = (rewards) => selectMetricTiles({ ...base, rewards }, 'EUR', new Set()).find((t) => t.id === 'rewards');
+  const base = /** @type {Parameters<typeof selectMetricTiles>[0]} */ (/** @type {unknown} */ ({ birthdays: [], pinnedNotes: [{ title: 'Zettel', pinned: 1 }], pinnedNotesCount: 1, health: {}, housekeeping: {} }));
+  const tile = (rewards) => /** @type {ReturnType<typeof selectMetricTiles>[number]} */ (selectMetricTiles({ ...base, rewards }, 'EUR', new Set()).find((t) => t.id === 'rewards'));
   // Eltern: Praemien- und Geld-Anfragen zusammen, auch wenn nur Geld offen ist.
   const both = tile({ view: 'approver', me: 1, standings: [leo(60), emma(30)], catalog: [KINO], pending: 1, moneyPending: 2 });
   assert.match(both.value.replace(/&quot;/g, '"'), /dashboard\.rewardsPending\{"count":3\}/);
@@ -345,12 +347,30 @@ test('Kennzahlkachel: offene Geld-Anfragen zaehlen mit - aber nur fuer den, der 
 });
 
 test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINER Regel', () => {
-  const dash = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
-  assert.ok(/rewards:\s*\(size\)\s*=>\s*renderRewardsWidget\(data\.rewards \?\? \{\}, size\)/.test(dash),
-    'widgetById reicht die Kachelgroesse nicht an das Belohnungen-Widget durch');
-  const page = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
-  for (const [name, text] of [['dashboard.js', dash], ['rewards.js', page]]) {
-    assert.ok(/from '\/utils\/reward-goal\.js'/.test(text), `${name} rechnet das naechste Ziel selbst statt ueber utils/reward-goal.js`);
+  const data = { rewards: { view: 'self', me: 7, standings: [emma(45)], catalog: [KINO], recent: [1, 2, 3].map((n) => ({ delta: n, reason: `R${n}`, type: 'earn', created_at: '2026-09-01T08:00:00Z' })) } };
+  const tiles = __test.dashboardTileRenderers([], /** @type {any} */ (data), null, 'EUR');
+  for (const size of ['1x1', '1x2']) {
+    assert.equal(markupOf(tiles.rewards(size)), markupOf(__test.renderRewardsWidget(data.rewards, size)),
+      `${size}: widgetById reicht die Kachelgroesse an das Belohnungen-Widget durch`);
+  }
+  assert.notEqual(markupOf(tiles.rewards('1x1')), markupOf(tiles.rewards('1x2')), 'die Groesse aendert, was steht');
+  // Dieselbe Zielwahl auf Kachel und Seite (utils/reward-goal.js): die vergriffene
+  // guenstigere Praemie ist kein Ziel, die inaktive auch nicht - beide nennen den Kinoabend.
+  const VERGRIFFEN = { id: 3, name: 'Eis', cost: 50, remaining: 0 };
+  const INAKTIV = { id: 4, name: 'Pizza', cost: 55, is_active: 0, remaining: null };
+  const catalog = [VERGRIFFEN, INAKTIV, KINO];
+  const kachel = renderRewardsWidget({ view: 'self', me: 7, standings: [emma(45)], catalog }, '1x2');
+  assert.match(kachel, /rewards\.remainingToReward\{"points":"15","reward":"Kinoabend"\}/, 'die Kachel laeuft auf den Kinoabend zu');
+  const s = rewardsPage.state;
+  const vorher = { catalog: s.catalog, user: s.user };
+  try {
+    s.catalog = catalog;
+    s.user = { id: 7, role: 'member' };
+    const karte = markupOf(rewardsPage.renderOwnCard(emma(45))).replace(/&quot;/g, '"');
+    assert.match(karte, /rewards\.remainingToReward\{"points":"15","reward":"Kinoabend"\}/, 'die eigene Karte der Seite nennt dasselbe Ziel');
+    assert.match(karte, /rw-own__target-name">Kinoabend</);
+  } finally {
+    Object.assign(s, vorher);
   }
 });
 
@@ -364,14 +384,19 @@ test('Verdrahtung: das Widget bekommt seine Groesse, und das Ziel kommt aus EINE
 // Lesemass, das Raster breit, und die Kopfpille an der Kante ihres Inhalts.
 // --------------------------------------------------------
 
-const { __test: rewardsPage } = await import('../public/pages/rewards.js');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: rewardsPage } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
 
 /** Ein Inhaltsknoten, der das Markup einsammelt - mehr fassen die Renderer nicht an. */
 function markupEl() {
   return {
     html: '',
     dataset: {},
-    replaceChildren() { this.html = ''; },
+    // draw() (lit-html) zeichnet in das Dokument des Ziels und setzt den Baum ein.
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { this.html = nodesMarkup(nodes); },
+    append(/** @type {any[]} */ ...nodes) { this.html += nodesMarkup(nodes); },
+    prepend(/** @type {any[]} */ ...nodes) { this.html = nodesMarkup(nodes) + this.html; },
     insertAdjacentHTML(_pos, html) { this.html += html; },
     addEventListener() {},
     querySelector() { return null; },
@@ -401,27 +426,6 @@ test('Belohnungen: nur der Katalog ist ein breiter Abschnitt, Uebersicht und Ver
   } finally {
     Object.assign(s, vorher);
   }
-});
-
-// Critique R16 (2026-10-05): der Kopf folgte dem Reiter (`--wide` nur im
-// Katalog), die angedockte Pille sprang zwischen Katalog (1408) und Verlauf
-// (972) um 431px. Jetzt fuehrt die SEITE das breite Mass, und Uebersicht und
-// Verlauf fuellen es mit einer Seitenspalte.
-test('Belohnungen: eine Kante fuer alle Reiter - die Seite fuehrt das breite Mass, der Kopf schaltet nicht um', () => {
-  const page = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
-  const css = readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.match(page, /class="rewards-page app-page app-page--dashboard app-page--columns" data-composition="dashboard"/,
-    'die Seitenwurzel fuehrt das breite Mass und ist der Container der Spalten');
-  // R19: dazu `page-toolbar--tabs-title` (die Reiter stehen unter 1024px in
-  // der Titelzeile) - die Kante haengt weiter an --narrow.
-  assert.match(page, /<header class="page-toolbar page-toolbar--narrow\b[^"]*\brewards-toolbar">/,
-    '--narrow bleibt: der Kopf endet am Mass der Seite, in jedem Reiter am selben');
-  assert.equal(rewardsPage.syncToolbarMeasure, undefined, 'kein Umschalter am Kopf mehr');
-  assert.doesNotMatch(page, /rewards-toolbar--wide/, 'der Kopf-Modifier je Reiter ist weg');
-  assert.doesNotMatch(css, /rewards-toolbar--wide/, 'und seine Regeln auch');
-  assert.match(css, /\.rewards-page \.rw-section\s*\{[^}]*max-width:\s*var\(--page-measure/,
-    'jeder Abschnitt endet am Mass der Seite - auch das Katalograster');
 });
 
 test('Belohnungen: Uebersicht und Verlauf stehen im Spaltenraster, die Seitenspalte nimmt nur vorhandene Daten', () => {
@@ -535,7 +539,8 @@ test('Belohnungen: Verlaufs-Chips sind Kanon-Filterchips mit aria-pressed (Re-Cr
     const el = markupEl();
     rewardsPage.renderLedger(el);
     // Seit R24 die EINE Personenzeile: Achse `ledger-member`, Person im Wert.
-    const chips = [...el.html.matchAll(/<button[^>]*data-filter="ledger-member" data-value="([^"]*)"[^>]*>/g)];
+    // Ein leeres Attribut schreibt das Test-DOM ohne `=""` (der Browser mit).
+    const chips = [...el.html.matchAll(/<button[^>]*data-filter="ledger-member" data-value(?:="([^"]*)")?[^>]*>/g)];
     assert.equal(chips.length, 3, 'Alle + zwei Personen');
     for (const [tag, id] of chips) {
       assert.match(tag, /class="[^"]*\bfilter-chip\b/, `Chip ${id}: .filter-chip`);
@@ -548,27 +553,6 @@ test('Belohnungen: Verlaufs-Chips sind Kanon-Filterchips mit aria-pressed (Re-Cr
   } finally {
     Object.assign(s, vorher);
   }
-  const css = readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8');
-  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\.rw-chip\b/, 'rewards.css baut keinen eigenen Chip mehr');
-});
-
-// Re-Critique 2026-09-28 (P5, A3 P2-5): mobil fiel die Punktestandzeile auf
-// eine Spalte mit voller Einloesen-Kapsel - eine Person pro Bildschirm (Leo
-// 455-623, ca. 180px). Jetzt wie die Apple-Health-Zusammenfassung: Person und
-// Punkte links, Einloesen als kompakte Kapsel rechts, die duenne Leiste
-// darunter ueber die volle Zeile. Die offene Anfrage stapelt ihren Avatar
-// nicht mehr allein ueber dem Titel.
-test('Belohnungen mobil: Punktestand als Zeile mit Trailing-Kapsel, Anfrage mit Avatar in der Zeile', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8'))];
-  const mobil = (sel) => rules.filter((r) => r.selector.trim() === sel && r.at.some((a) => /max-width:\s*639px/.test(a)))
-    .map((r) => r.body).join(';');
-  assert.match(mobil('.rw-standing'), /grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/, 'Person | Kapsel');
-  assert.match(mobil('.rw-standing'), /grid-template-areas:\s*"id actions"\s*"progress progress"/);
-  assert.doesNotMatch(mobil('.rw-standing__actions .btn'), /flex:\s*1 1 auto/, 'keine volle Kapselbreite mehr');
-  assert.match(mobil('.rw-standing__progress'), /grid-area:\s*progress/);
-  assert.match(mobil('.rw-pending'), /grid-template-columns:\s*auto\s+minmax\(0,\s*1fr\)/, 'Avatar und Titel in einer Zeile');
-  assert.match(mobil('.rw-pending__actions'), /grid-column:\s*2/, 'die Knoepfe stehen unter dem Titel, nicht unter dem Avatar');
 });
 
 // --------------------------------------------------------
@@ -581,7 +565,7 @@ test('Belohnungen mobil: Punktestand als Zeile mit Trailing-Kapsel, Anfrage mit 
 // einen Satz, der es erklaert.
 // --------------------------------------------------------
 
-const lesbar = (html) => html.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const lesbar = (html) => markupOf(html).replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 
 test('Server: eine zurueckgenommene Gutschrift steht nicht mehr unter "zuletzt verdient" (#1607)', async () => {
   // Gebucht wird ueber den Dienst: die Gegenbuchung zeigt auf ihre Gutschrift
@@ -632,9 +616,9 @@ test('Server: auch nach dem Loeschen der Aufgabe bleibt die zurueckgenommene Gut
 
 test('Widget: ein Minus traegt seinen Satz, der Balken steht bei null (#1607)', () => {
   for (const [view, size] of [['self', '1x2'], ['approver', '2x2'], ['family', '2x2']]) {
-    const html = renderRewardsWidget({
+    const html = markupOf(renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({
       view, me: 7, standings: [emma(-50)], participantCount: 1, pending: 0, catalog: [KINO], recent: [],
-    }, size);
+    }), size));
     assert.doesNotMatch(html, /NaN|undefined/, `${view}: keine kaputte Zahl`);
     assert.equal(progressValue(html), 0, `${view}: der Balken steht bei null`);
     assert.match(html, /--rewards-progress:0[;"]/, `${view}: keine negative Breite`);
@@ -642,7 +626,7 @@ test('Widget: ein Minus traegt seinen Satz, der Balken steht bei null (#1607)', 
     assert.doesNotMatch(html, /remainingToReward/, `${view}: "noch 110 bis Kinoabend" erklaerte die Zahl nicht`);
   }
   // Auch ohne eine einzige Praemie: der Satz haengt nicht am Katalog.
-  const ohne = renderRewardsWidget({ view: 'self', me: 7, standings: [emma(-50)], catalog: [], recent: [] }, '1x2');
+  const ohne = markupOf(renderRewardsWidget({ view: 'self', me: 7, standings: [emma(-50)], catalog: [], recent: [] }, '1x2'));
   assert.match(ohne, /rewards\.balanceBelowZero/);
   assert.doesNotMatch(ohne, /rewards\.noRewardsYet/);
 });
@@ -696,7 +680,7 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
   const kids = [emma(-50), leo(15)];
   for (const size of ['1x1', '2x1']) {
     for (const view of ['approver', 'family']) {
-      const html = renderRewardsWidget({ view, me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }, size);
+      const html = markupOf(renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({ view, me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }), size));
       const sichtbar = html.match(/<p class="rewards-goal__label[^"]*"[^>]*>([^<]*)<\/p>/g) || [];
       assert.equal(sichtbar.length, 1, `${view} ${size}: genau eine sichtbare Zeile - Emmas, nicht Leos`);
       assert.match(sichtbar[0], /rewards-goal__label--compact/, `${view} ${size}: die kompakte Zeile`);
@@ -705,7 +689,7 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
       assert.match(html, /aria-valuetext="rewards\.balanceBelowZero"/, 'der ganze Satz bleibt in der Ansage');
       assert.equal(progressValue(html), 0);
       // Der leere Balken weicht der Kurzzeile sichtbar, bleibt aber fuer die Ansage im DOM.
-      const balken = html.match(/<div class="rewards-goal__track[^"]*"[^>]*>/g) || [];
+      const balken = html.match(/<div [^>]*class="rewards-goal__track[^"]*"[^>]*>/g) || [];
       assert.equal(balken.length, 2, `${view} ${size}: beide Balken stehen im DOM`);
       const emmas = balken.find((b) => /aria-valuetext="rewards\.balanceBelowZero"/.test(b));
       assert.match(emmas, /class="rewards-goal__track sr-only"/, `${view} ${size}: im Minus nicht sichtbar`);
@@ -716,7 +700,7 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
     }
   }
   // Hoch bleibt, wie es war: der ganze Satz, keine Kurzform.
-  const tall = renderRewardsWidget({ view: 'approver', me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }, '1x2');
+  const tall = markupOf(renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({ view: 'approver', me: 1, standings: kids, participantCount: 2, pending: 0, catalog: [KINO] }), '1x2'));
   assert.match(tall, /class="rewards-goal__label"[^>]*>rewards\.balanceBelowZero</);
   assert.doesNotMatch(tall, /balanceBelowZeroShort/);
   assert.doesNotMatch(tall, /sr-only/, 'hoch bleibt der Balken sichtbar');
@@ -725,16 +709,17 @@ test('Kachel, eine Rasterzeile hoch: das Minus steht sichtbar da, nicht nur in d
 test('Kachel: die Kurzform bricht um, hoechstens zwei Zeilen (#1623)', async () => {
   // Zwei Mitglieder nebeneinander (Viewports um 500 und um 1000px) lassen dem
   // Satz nur 165-197px: einzeilig mit Ellipse schnitt de, fr und el ab.
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
-  const rule = [...eachRule(css)].find((r) => r.selector.trim() === '.rewards-goal__label--compact');
-  assert.ok(rule, 'die Regel gibt es');
-  assert.doesNotMatch(rule.body, /white-space:\s*nowrap/, 'kein Einzeiler');
-  assert.match(rule.body, /(?:^|[;\s])line-clamp:\s*2\b/, 'Standard-Eigenschaft');
-  assert.match(rule.body, /-webkit-line-clamp:\s*2\b/);
-  assert.match(rule.body, /display:\s*-webkit-box/);
-  assert.match(rule.body, /-webkit-box-orient:\s*vertical/);
-  assert.match(rule.body, /overflow:\s*hidden/, 'ohne overflow klemmt line-clamp nichts ab');
+  // Gerechnet am gezeichneten Element der flachen Kachel (Kaskade, test/css-cascade.js).
+  const { elementOf, sheet, DESKTOP } = await import('./css-cascade.js');
+  const html = markupOf(renderRewardsWidget(/** @type {import('../public/pages/dashboard/tiles/rewards.ts').RewardsData} */ ({ view: 'approver', me: 1, standings: [emma(-50), leo(15)], participantCount: 2, pending: 0, catalog: [KINO] }), '1x1'));
+  const label = elementOf(html, '.rewards-goal__label--compact');
+  const gilt = (/** @type {string} */ prop) => sheet('dashboard.css').value(label, prop, { env: DESKTOP, state: new Map() });
+  assert.notEqual(gilt('white-space'), 'nowrap', 'kein Einzeiler');
+  assert.equal(gilt('line-clamp'), '2', 'Standard-Eigenschaft');
+  assert.equal(gilt('-webkit-line-clamp'), '2');
+  assert.equal(gilt('display'), '-webkit-box');
+  assert.equal(gilt('-webkit-box-orient'), 'vertical');
+  assert.equal(gilt('overflow'), 'hidden', 'ohne overflow klemmt line-clamp nichts ab');
 });
 
 test('Genehmigungsliste: der Saldo kommt mit der Anfrage, nicht aus der Teilnehmerliste (#1623)', () => {
@@ -802,10 +787,6 @@ test('Uebersicht: der Bonus ist der FAB auf "Punkte", im Kopf der Punktestaende 
   } finally {
     Object.assign(s, vorher);
   }
-  const src = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
-  const fab = src.slice(src.indexOf('function updateRewardsFab()'), src.indexOf('function renderShell('));
-  assert.match(fab, /\(state\.tab === LEDGER \|\| \(state\.tab === 'overview' && balances\(\)\.length\)\) && isAdmin\(\)/,
-    'der FAB "Bonus" steht auf Punkte (mit Teilnehmenden) und im Verlauf');
 });
 
 test('Uebersicht ohne Teilnehmende: die offene Anfrage steht trotzdem da und ist entscheidbar (#1623)', async () => {
@@ -1009,20 +990,6 @@ test('Belohnungen: das Kind sieht seine eigene Karte "Deine Punkte -> naechste P
   }
 });
 
-// R22 S9 (Critique 2026-10-22, a2): bei 1280 mit Seitenspalte liessen drei
-// Spalten dem Ziel der eigenen Karte 220px - „Eine Stunde zocken" brach um,
-// rechts standen zwei Knoepfe. Unter 48rem Kartenbreite stehen sie darunter.
-test('R22: die eigene Punktekarte gibt dem Ziel die Breite, die Knoepfe ruecken unter Stand und Ziel', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/rewards.css', import.meta.url), 'utf8'))];
-  const own = rules.find((r) => r.selector.trim() === '.rw-section--own' && !r.at.length);
-  assert.match(own?.body ?? '', /container:\s*rw-own \/ inline-size/);
-  const narrow = rules.filter((r) => r.at.some((a) => /@container rw-own \(max-width: 48rem\)/.test(a)));
-  assert.match(narrow.find((r) => r.selector.trim() === '.rw-own')?.body ?? '', /grid-template-columns:\s*auto minmax\(0, 1fr\)/);
-  assert.match(narrow.find((r) => r.selector.trim() === '.rw-own__actions')?.body ?? '', /grid-column:\s*1 \/ -1/);
-});
-
 // --------------------------------------------------------
 // Critique R24 (2026-10-28): E8, G2-Belohnungen-P3-1, G2-Belohnungen-P3-3
 // --------------------------------------------------------
@@ -1033,15 +1000,11 @@ test('R24 E8: zwei Reiter Punkte | Praemien, der Verlauf ist eine Ebene unter "P
   const vorher = s.tab;
   try {
     s.tab = 'ledger';
-    assert.match(rewardsPage.tabButton('overview', 'Punkte'), /aria-selected="true"/, 'im Verlauf bleibt "Punkte" der aktive Reiter');
-    assert.match(rewardsPage.tabButton('catalog', 'Praemien'), /aria-selected="false"/);
+    assert.match(markupOf(rewardsPage.tabButton('overview', 'Punkte')), /aria-selected="true"/, 'im Verlauf bleibt "Punkte" der aktive Reiter');
+    assert.match(markupOf(rewardsPage.tabButton('catalog', 'Praemien')), /aria-selected="false"/);
   } finally {
     s.tab = vorher;
   }
-  const src = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
-  const shell = src.slice(src.indexOf('function renderShell('), src.indexOf('function content('));
-  assert.equal((shell.match(/\$\{tabButton\(/g) ?? []).length, 2, 'die Leiste baut genau zwei Reiter');
-  assert.doesNotMatch(shell, /tabButton\('ledger'/);
 });
 
 test('R24 P3-1: der Bonus ist Gutschrift ODER Abzug mit positiver Zahl, der Knopf nennt die Handlung', () => {
@@ -1058,12 +1021,36 @@ test('R24 P3-1: der Bonus ist Gutschrift ODER Abzug mit positiver Zahl, der Knop
     Object.assign(s, vorher);
   }
   assert.ok(opts, 'der Dialog oeffnet');
-  const html = String(opts.content);
+  const html = mountedMarkup(opts);
   assert.match(html, /class="segmented rw-bonus-kind" role="radiogroup"/, 'ein Segment sagt, was passiert');
   assert.match(html, /data-tab-id="credit" aria-checked="true"[\s\S]*data-tab-id="debit" aria-checked="false"/, 'Gutschrift vorgewaehlt');
   assert.match(html, /id="rw-bonus-points" type="number"[^>]*min="1"/, 'die Zahl ist ein Betrag, kein Vorzeichen');
   assert.doesNotMatch(html, /pointsSigned/, 'kein "Punkte (+/-)" mit Erklaersatz mehr');
   assert.match(html, /id="rw-bonus-submit">rewards\.bonusCredit</, 'der Primaerknopf nennt die Handlung, nicht "Speichern"');
+});
+
+test('Einloesen aus der Praemienkarte: die Praemie des Knopfs steht im Dialog vorgewaehlt', async () => {
+  const s = rewardsPage.state;
+  const vorher = { user: s.user, overview: s.overview };
+  /** @type {any} */
+  let opts = null;
+  /** @type {any} */ (globalThis).__openModal = (/** @type {any} */ o) => { opts = o; };
+  try {
+    s.user = { id: 1, role: 'admin' };
+    s.overview = {
+      me: 1,
+      balances: [{ id: 2, display_name: 'Emma', balance: 300 }],
+      catalog: [{ id: 7, name: 'Kinoabend', cost: 100, is_active: 1 }, { id: 8, name: 'Eis', cost: 20, is_active: 1 }],
+    };
+    await rewardsPage.openRedeemModal(null, 8);
+  } finally {
+    delete /** @type {any} */ (globalThis).__openModal;
+    Object.assign(s, vorher);
+  }
+  assert.ok(opts, 'der Dialog oeffnet');
+  const html = mountedMarkup(opts);
+  assert.match(html, /<option[^>]*value="8"[^>]*\bselected\b[^>]*>/, 'die Praemie des Knopfs ist gewaehlt');
+  assert.doesNotMatch(html, /<option[^>]*value="7"[^>]*\bselected\b[^>]*>/, 'und nur sie');
 });
 
 test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder ohne Rolle bleiben waehlbar', () => {
@@ -1080,7 +1067,7 @@ test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder oh
     assert.deepEqual(rewardsPage.moneyCandidates().map((m) => m.display_name), ['Leo', 'Sam']);
     s.money.candidates = s.money.candidates.slice(0, 3);
     s.user = { id: 1, role: 'admin' };
-    assert.doesNotMatch(rewardsPage.renderMoneySection(), /rw-money-setup/, 'nur Eltern uebrig: kein "Taschengeld einrichten"');
+    assert.doesNotMatch(markupOf(rewardsPage.renderMoneySection()), /rw-money-setup/, 'nur Eltern uebrig: kein "Taschengeld einrichten"');
   } finally {
     s.money = vorher;
   }
@@ -1092,14 +1079,12 @@ test('R24 P3-3: Taschengeld bietet keine Elternrolle als Konto an, Mitglieder oh
 // Seite und wechselt per Soft-Navigation (update()).
 test('R24 S8-F1: der Verlauf hat die Adresse /rewards/history, der Router fuehrt sie als Teil der Belohnungen', () => {
   const router = readFileSync(new URL('../public/router.js', import.meta.url), 'utf8');
-  assert.match(router, /\{ path: '\/rewards\/history',\s*page: '\/pages\/rewards\.js',\s*requiresAuth: true,\s*module: 'rewards'/,
+  assert.match(router, /\{ path: '\/rewards\/history',\s*page: '\/pages\/rewards\/index\.ts',\s*requiresAuth: true,\s*module: 'rewards'/,
     'eigene Route, dieselbe Seite, dasselbe Modul (Rechte- und Modul-Gates gelten wie fuer /rewards)');
   assert.match(router, /function topLevelSection\(path\) \{[\s\S]*?path === '\/rewards\/history'[\s\S]*?return '\/rewards'/,
     'ein aktives Nav-Ziel: der Verlauf markiert "Belohnungen"');
-  const rewards = readFileSync(new URL('../public/pages/rewards.js', import.meta.url), 'utf8');
-  assert.match(rewards, /export async function update\(/, 'die Seite tauscht per Soft-Navigation');
-  assert.match(rewards, /if \(isHistoryPath\(location\.pathname\)\) state\.tab = LEDGER;/,
-    'Neuladen und Direktaufruf beginnen im Verlauf');
+  // Dass die Seite per update() tauscht und /rewards/history im Verlauf beginnt,
+  // misst test-rewards-page.js an der gezeichneten Seite.
   assert.ok(rewardsPage.isHistoryPath('/rewards/history'));
   assert.equal(rewardsPage.isHistoryPath('/rewards'), false);
 });

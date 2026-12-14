@@ -1,7 +1,7 @@
 /**
  * Modul: Einkaufsliste als Mail
  * Zweck: Die offenen Artikel einer Liste zu Text und HTML rendern (#944).
- * Abhaengigkeiten: public/utils/html-escape.js
+ * Abhaengigkeiten: public/shared/html-escape.js
  *
  * EINE MOMENTAUFNAHME, UND SIE SAGT DAS AUCH. Wer diese Mail bekommt, geht
  * damit einkaufen - waehrenddessen haken andere zu Hause weiter ab. Die Mail
@@ -12,7 +12,7 @@
  * nicht mehr zur Debatte; ihn mitzuschicken hiesse, den Empfaenger im Laden
  * entscheiden zu lassen, was schon erledigt ist.
  */
-import { esc } from '../../public/utils/html-escape.js';
+import { esc } from '../../public/shared/html-escape.js';
 
 /**
  * Gruppiert die offenen Artikel in der Reihenfolge, in der die Liste sie auch

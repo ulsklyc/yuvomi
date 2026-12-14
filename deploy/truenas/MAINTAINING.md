@@ -64,7 +64,7 @@ niemand mehr setzen muss. Hier geändert am 2026-11-04:
 - `db_encryption_key`: nur die **Beschreibung** neu formuliert. Sie sagt jetzt,
   dass der Server bei einer neuen Installation selbst einen Schlüssel erzeugt,
   dass ein leeres Feld auf einer bereits verschlüsselten Datenbank *keinen*
-  neuen erzeugt (der Start wird abgewiesen, `server/db.js:647-660`), und sie
+  neuen erzeugt (der Start wird abgewiesen, `assertKeyForEncryptedDatabase()` in `server/db.js`), und sie
   verweist für `DB_ENCRYPTION_AUTO_KEY=false` auf *Additional Environment
   Variables* statt auf ein Feld „below", das es im Formular nie gab. Label,
   Name, Pfad und Schema bleiben unverändert.
@@ -74,7 +74,7 @@ wieder eingebaut: ob TrueNAS die Prüfung auf den leeren Default anwendet, läss
 sich von hier aus nicht feststellen, und tut es das, wäre das Feld wieder
 Pflicht - genau das, was dieser Change aufhebt. Damit ist TrueNAS so streng wie
 jeder andere Weg: der Server prüft die Länge nirgends, er weist nur den
-veröffentlichten Platzhalter ab (`server/auth.js:359`). Eine echte Mindestlänge
+veröffentlichten Platzhalter ab (`server/auth/session.ts`). Eine echte Mindestlänge
 gehört serverseitig in einen eigenen Change, nicht in einen Deskriptor.
 
 **Alle drei brauchen einen Upstream-PR, bis dahin zeigt der `diff` genau diese

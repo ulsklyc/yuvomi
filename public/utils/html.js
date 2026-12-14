@@ -4,8 +4,8 @@
  * Abhaengigkeiten: /utils/markdown-checklist.js
  */
 
-import { matchChecklistLine } from './markdown-checklist.js';
-import { esc } from './html-escape.js';
+import { matchChecklistLine } from '../shared/markdown-checklist.js';
+import { esc } from '../shared/html-escape.js';
 
 // esc() wohnt seit #944 nebenan und wird hier weiter angeboten: die rund
 // siebzig Aufrufer im Frontend importieren es unveraendert von hier, waehrend

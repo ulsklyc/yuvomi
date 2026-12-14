@@ -9,6 +9,7 @@ import express from 'express';
 import { get } from '../server/db.js';
 import scheduleRouter, { isStillReferenced, validateFieldValues, fieldValuesFor } from '../server/routes/schedule.js';
 import { cyclePosition, resolveEntries } from '../server/services/schedule.js';
+import { pageSource } from './page-files.js';
 
 // Fuer die Verhaltenstests von overrideGroups()/rangeDifference() unten - laedt
 // public/pages/schedule.js als echtes Modul statt nur seinen Quelltext zu lesen.
@@ -104,6 +105,8 @@ test('calendar day arithmetic remains stable across DST', () => {
   assert.equal(cyclePosition('2026-03-27', 8, '2026-03-30'), 3);
 });
 
+const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 let actor = ALICE;
 const app = express();
 app.use((req, _res, next) => {
@@ -111,16 +114,20 @@ app.use((req, _res, next) => {
   req.authRole = actor.role;
   // cookieSession: a session sent along with an API token - requireAuth then
   // takes authUserId/authRole from the token, req.session stays the session.
-  req.session = actor.cookieSession ?? { userId: actor.id, role: actor.role };
+  req.session = /** @type {{ cookieSession?: { userId: number; role: string } }} */ (actor).cookieSession ?? { userId: actor.id, role: actor.role };
   next();
 });
 app.use(express.json());
-app.use('/', scheduleRouter);
+app.use(defaultEmptyBody);
+// The real prefixes, in the mount order of server/index.js: validateRequest()
+// finds its operation by `req.baseUrl` (#2810).
+app.use('/api/v1/schedule', scheduleRouter);
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((resolveServer) => server.on('listening', () => resolveServer(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((resolveServer) => server.on('listening', () => resolveServer(`http://127.0.0.1:${server.address().port}/api/v1/schedule`)));
 test.after(() => server.close());
 
-async function call(method, path, { as = ALICE, body } = {}) {
+async function call(method, path, { as = ALICE, body } = /** @type {{ as?: typeof ALICE, body?: unknown }} */ ({})) {
   actor = as;
   const headers = body === undefined ? {} : { 'Content-Type': 'application/json' };
   const response = await fetch(`${baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -224,7 +231,7 @@ test('fieldValuesFor() resolves an entry-id list larger than one chunk without t
     ids.push(overrideId);
   }
 
-  const values = fieldValuesFor('override', ids);
+  const values = fieldValuesFor(database, 'override', ids);
   assert.equal(values.size, COUNT, 'every one of the 600 rows must resolve, across both chunks (500 + 100)');
   assert.equal(values.get(ids[0])[field], 'Value 0', 'the first row (first chunk) resolves correctly');
   assert.equal(values.get(ids[499])[field], 'Value 499', 'the 500th row (last of the first chunk) resolves correctly');
@@ -239,14 +246,14 @@ test('members may write only themselves while admins may write any household sch
   const allowed = await call('POST', '/patterns', { as: ADMIN, body: { ...body, name: 'Admin pattern', is_active: false } });
   assert.equal(allowed.status, 201);
   assert.equal(allowed.body.data.is_active, 0);
-  const self = await call('PUT', '/overrides/2026-11-03', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: null, note: 'Vacation' } });
+  const self = await call('PUT', '/overrides/2026-11-03', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: null, note: 'Vacation', field_values: {} } });
   assert.equal(self.status, 200);
-  const foreign = await call('PUT', '/overrides/2026-11-03', { as: ALICE, body: { user_id: BOB.id, shift_type_id: null } });
+  const foreign = await call('PUT', '/overrides/2026-11-03', { as: ALICE, body: { user_id: BOB.id, shift_type_id: null, note: null, field_values: {} } });
   assert.equal(foreign.status, 403);
 });
 
 test('a member API token sent next to an admin session may not write someone else\'s schedule; the admin session alone may', async () => {
-  const body = { user_id: BOB.id, shift_type_id: null, note: 'Token probe' };
+  const body = { user_id: BOB.id, shift_type_id: null, note: 'Token probe', field_values: {} };
   try {
     const withToken = await call('PUT', '/overrides/2031-02-03', { as: { ...ALICE, cookieSession: { userId: ADMIN.id, role: 'admin' } }, body });
     assert.equal(withToken.status, 403, 'the gate judges by the token subject\'s role');
@@ -301,7 +308,7 @@ test('overrides can be filled across a date range, self or admin-on-behalf, capp
 
   // A pre-existing override in-range must be overwritten, not duplicated -
   // fill uses the same ON CONFLICT upsert as the single-date PUT.
-  await call('PUT', '/overrides/2027-03-02', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: typeId, note: 'stale' } });
+  await call('PUT', '/overrides/2027-03-02', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: typeId, note: 'stale', field_values: {} } });
 
   const filled = await call('POST', '/overrides/fill', { as: ALICE, body: { user_id: ALICE.id, from: '2027-03-01', to: '2027-03-05', shift_type_id: null, note: 'Vacation' } });
   assert.equal(filled.status, 200);
@@ -355,7 +362,7 @@ test('an override\'s field_values round-trip, fill shares one set across the ran
   const client = (await call('POST', '/custom-fields', { as: ALICE, body: { name: 'Client' } })).body.data.id;
   await call('PUT', `/shift-types/${type}/fields`, { as: ALICE, body: { fields: [{ custom_field_id: client, position: 0 }] } });
 
-  const set = await call('PUT', '/overrides/2027-05-01', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: type, field_values: { [client]: 'Acme Corp' } } });
+  const set = await call('PUT', '/overrides/2027-05-01', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: type, note: null, field_values: { [client]: 'Acme Corp' } } });
   assert.equal(set.status, 200);
   assert.deepEqual(set.body.data.field_values, { [client]: 'Acme Corp' });
   const overrideId = set.body.data.id;
@@ -435,28 +442,27 @@ test('validateFieldValues() rejects normalized-duplicate keys directly', () => {
   assert.match(result.error, /must not repeat/);
 });
 
-// PUT /overrides/:dateKey's field_values contract (Migration 189, matching
-// what /extras already does): OMITTING field_values from the body means
-// "leave whatever is stored alone", but an EXPLICIT {} means "clear it" -
-// these must not collapse into the same behaviour, or a caller that only
-// meant to touch `note` would silently wipe out field values it never
-// mentioned.
-test('PUT /overrides/:dateKey: omitting field_values preserves stored values, an explicit {} clears them', async () => {
+// PUT /overrides/:dateKey's field_values contract: up to v2.93 OMITTING
+// field_values kept the stored values while a missing note wiped the stored
+// note. Since #2810 the body is the whole override - omitting field_values is
+// a 400 that leaves the stored values alone, an EXPLICIT {} clears them.
+test('PUT /overrides/:dateKey: omitting field_values is a 400 that keeps stored values, an explicit {} clears them', async () => {
   const type = (await call('POST', '/shift-types', { as: ALICE, body: { name: 'Omit-vs-clear type' } })).body.data.id;
   const field = (await call('POST', '/custom-fields', { as: ALICE, body: { name: 'Omit-vs-clear field' } })).body.data.id;
   await call('PUT', `/shift-types/${type}/fields`, { as: ALICE, body: { fields: [{ custom_field_id: field, position: 0 }] } });
 
-  const set = await call('PUT', '/overrides/2027-06-21', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: type, field_values: { [field]: 'Kept' } } });
+  const set = await call('PUT', '/overrides/2027-06-21', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: type, note: null, field_values: { [field]: 'Kept' } } });
   assert.equal(set.status, 200);
   assert.deepEqual(set.body.data.field_values, { [field]: 'Kept' });
   const overrideId = set.body.data.id;
 
   const omitted = await call('PUT', '/overrides/2027-06-21', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: type, note: 'Just a note change' } });
-  assert.equal(omitted.status, 200);
-  assert.deepEqual(omitted.body.data.field_values, { [field]: 'Kept' }, 'field_values omitted from the body must leave the stored values alone');
+  assert.equal(omitted.status, 400, 'field_values omitted from the body is refused (full representation, #2810)');
+  assert.equal(omitted.body.reason, 'validation');
+  assert.equal(database.prepare('SELECT note FROM schedule_overrides WHERE id = ?').get(overrideId).note, null, 'the refused body changed nothing');
   assert.equal(database.prepare("SELECT COUNT(*) AS c FROM schedule_custom_field_values WHERE entry_type='override' AND entry_id=?").get(overrideId).c, 1);
 
-  const cleared = await call('PUT', '/overrides/2027-06-21', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: type, field_values: {} } });
+  const cleared = await call('PUT', '/overrides/2027-06-21', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: type, note: null, field_values: {} } });
   assert.equal(cleared.status, 200);
   assert.deepEqual(cleared.body.data.field_values, {}, 'an explicit empty object must clear the stored values');
   assert.equal(database.prepare("SELECT COUNT(*) AS c FROM schedule_custom_field_values WHERE entry_type='override' AND entry_id=?").get(overrideId).c, 0);
@@ -487,7 +493,7 @@ test('PUT /overrides/:dateKey resyncs reminders immediately, and a throwing resy
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const dateKey = tomorrow.toISOString().slice(0, 10);
 
-  const put = await call('PUT', `/overrides/${dateKey}`, { as: ALICE, body: { user_id: ALICE.id, shift_type_id: timedType } });
+  const put = await call('PUT', `/overrides/${dateKey}`, { as: ALICE, body: { user_id: ALICE.id, shift_type_id: timedType, note: null, field_values: {} } });
   assert.equal(put.status, 200);
 
   const anchor = database.prepare('SELECT * FROM schedule_reminder_entries WHERE user_id = ? AND date_key = ?').get(ALICE.id, dateKey);
@@ -504,7 +510,7 @@ test('PUT /overrides/:dateKey resyncs reminders immediately, and a throwing resy
   };
   let throwing;
   try {
-    throwing = await call('PUT', `/overrides/${dateKey}`, { as: ALICE, body: { user_id: ALICE.id, shift_type_id: timedType, note: 'still saved' } });
+    throwing = await call('PUT', `/overrides/${dateKey}`, { as: ALICE, body: { user_id: ALICE.id, shift_type_id: timedType, note: 'still saved', field_values: {} } });
   } finally {
     database.prepare = originalPrepare;
   }
@@ -540,7 +546,7 @@ test('a shift type may be added by anyone but only changed by its creator or an 
 // has to come from THAT and not from any error at all - the branch used to
 // catch everything and blame the same cause, so a broken statement would have
 // told the caller the type was still in use.
-// `color()` in validate.js answers a falsy input with {value: null, error: null},
+// `color()` in api/formats.ts answers a falsy input with {value: null, error: null},
 // so an empty string passes validation and reaches the UPDATE - where the column
 // is NOT NULL. The default does not apply to an explicitly bound NULL, so this
 // used to surface as an unhandled constraint error and a bare 500. The POST
@@ -760,13 +766,14 @@ test('PUT /patterns/:id validates cycle_length bounds, valid_from/until ordering
   const patchPatternId = database.prepare("INSERT INTO schedule_patterns (user_id, name, anchor_date, cycle_length) VALUES (1, 'Patchable', '2027-10-01', 10)").run().lastInsertRowid;
   database.prepare('INSERT INTO schedule_pattern_days (pattern_id, position, shift_type_id) VALUES (?, 7, ?)').run(patchPatternId, typeId);
 
+  // The bounds 1-366 stand in the schema since #2810: the 400 of the check names the field.
   const tooShort = await call('PUT', `/patterns/${patchPatternId}`, { as: ALICE, body: { cycle_length: 0 } });
   assert.equal(tooShort.status, 400);
-  assert.match(tooShort.body.error, /between 1 and 366/);
+  assert.deepEqual(tooShort.body.fields, [{ path: 'body/cycle_length', rule: 'minimum' }]);
 
   const tooLong = await call('PUT', `/patterns/${patchPatternId}`, { as: ALICE, body: { cycle_length: 367 } });
   assert.equal(tooLong.status, 400);
-  assert.match(tooLong.body.error, /between 1 and 366/);
+  assert.deepEqual(tooLong.body.fields, [{ path: 'body/cycle_length', rule: 'maximum' }]);
 
   const invertedDates = await call('PUT', `/patterns/${patchPatternId}`, { as: ALICE, body: { valid_from: '2027-12-01', valid_until: '2027-01-01' } });
   assert.equal(invertedDates.status, 400);
@@ -839,7 +846,7 @@ test('PUT /patterns/:id/days: a foreign user is refused with 403 and writes noth
 });
 
 test('DELETE /overrides/:dateKey: a foreign user is refused with 403 and the override survives', async () => {
-  await call('PUT', '/overrides/2027-10-25', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: typeId, note: 'Must survive' } });
+  await call('PUT', '/overrides/2027-10-25', { as: ALICE, body: { user_id: ALICE.id, shift_type_id: typeId, note: 'Must survive', field_values: {} } });
 
   const foreign = await call('DELETE', '/overrides/2027-10-25?user_id=' + ALICE.id, { as: BOB });
   assert.equal(foreign.status, 403);
@@ -900,7 +907,8 @@ test('PUT /patterns/:id/days rejects more than MAX_PATTERN_DAY_ROWS (500) rows, 
   const overLimit = { days: Array.from({ length: 501 }, () => ({ position: 0, shift_type_id: typeId })) };
   const rejected = await call('PUT', `/patterns/${bulkPatternId}/days`, { as: ALICE, body: overLimit });
   assert.equal(rejected.status, 400);
-  assert.match(rejected.body.error, /500 rows/);
+  // The cap stands in the schema since #2810 (`maxItems`).
+  assert.deepEqual(rejected.body.fields, [{ path: 'body/days', rule: 'maxItems' }]);
   assert.equal(database.prepare('SELECT COUNT(*) AS c FROM schedule_pattern_days WHERE pattern_id = ?').get(bulkPatternId).c, 0,
     'a rejected over-limit save must not partially apply');
 
@@ -966,14 +974,14 @@ test('a pattern day carries field_values, validated against its shift type\'s at
 // its own small self-contained app for server/routes/preferences.js (this
 // file's own scheduleRouter app is unrelated).
 test('PUT /api/v1/preferences: a non-admin payload mixing schedule_hidden_templates with another valid field is rejected 403 with no partial application', async () => {
-  const prefsApp = express();
-  prefsApp.use(express.json());
   let prefsRole = 'admin';
-  prefsApp.use((req, _res, next) => { req.authUserId = ALICE.id; req.authRole = prefsRole; next(); });
-  const { default: preferencesRouter } = await import('../server/routes/preferences.js');
-  prefsApp.use('/', preferencesRouter);
+  const { createPreferencesApp, PREFERENCES_PREFIX } = await import('./preferences-app.js');
+  const prefsApp = await createPreferencesApp({
+    mount: ['preferences'],
+    auth: (req, _res, next) => { req.authUserId = ALICE.id; req.authRole = prefsRole; next(); },
+  });
   const prefsServer = prefsApp.listen(0, '127.0.0.1');
-  const prefsBaseUrl = await new Promise((r) => prefsServer.on('listening', () => r(`http://127.0.0.1:${prefsServer.address().port}`)));
+  const prefsBaseUrl = await new Promise((r) => prefsServer.on('listening', () => r(`http://127.0.0.1:${prefsServer.address().port}${PREFERENCES_PREFIX}`)));
   try {
     // Baseline, set as admin, so the "must not have changed" assertion below
     // has a known-different value to check against.
@@ -1116,7 +1124,7 @@ test('#1775: ein entferntes eigenes Feld kehrt in die Auswahl des Schichtart-Dia
     };
     const rows = [];
     const container = {
-      inserted: [],
+      inserted: /** @type {string[]} */ ([]),
       get children() { return rows.length ? rows : this.inserted.filter((html) => html.includes('u-meta')); },
       get lastElementChild() { return rows.at(-1) ?? null; },
       querySelector: () => null,
@@ -1389,7 +1397,7 @@ test('R22 D6: ein Block steht an seiner Uhrzeit auf der vollen Achse, eine Nacht
 
 test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten Zeitraster', async () => {
   const { __test } = await import('../public/pages/schedule.js');
-  const { todayKey } = await import('../public/utils/date.js');
+  const { todayKey } = await import('../public/shared/date.js');
   __test.setOwnerContext({ users: [{ id: 7, display_name: 'Ada Lovelace' }, { id: 8, display_name: 'Bo Lovelace' }], people: [{ id: 7, display_name: 'Ada Lovelace' }, { id: 8, display_name: 'Bo Lovelace' }], patterns: [{ id: 1 }], me: 7 });
   const st = __test.scheduleState();
   const before = { types: st.types };
@@ -1426,7 +1434,7 @@ test('R22 D6: die Uebersicht baut Kopf, Achse und Jetzt-Linie aus dem geteilten 
   }
   const src = readFileSync(new URL('../public/pages/schedule.js', import.meta.url), 'utf8');
   assert.match(src, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.js'/, 'der Kopf kommt aus dem Zeitraster');
-  const calendar = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calendar = pageSource('calendar');
   assert.match(calendar, /import \{[^}]*timeGridDayHeadHtml[^}]*\} from '\/utils\/time-grid\.js'/, 'derselbe Kopf im Kalender');
   for (const sheet of ['calendar.css', 'schedule.css']) {
     const css = readFileSync(new URL(`../public/styles/${sheet}`, import.meta.url), 'utf8');
@@ -1445,7 +1453,7 @@ test('R22 D6: das Raster steht beim Oeffnen auf der laufenden Stunde, der Morgen
   const align = src.slice(src.indexOf('function alignOverviewToNow()'), src.indexOf('function openOverviewPeople()'));
   // R24 S7b: DERSELBE Weg wie die Kalender-Woche, im eigenen Port.
   assert.match(align, /scrollGridToNow\(port, grid, \{ hour: nowFields\(\)\.hour,/, 'geteilter Weg, gerechnet mit der Uhr des Haushalts');
-  const calendar = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calendar = pageSource('calendar');
   assert.match(calendar, /scrollGridToNow\(scroll, body, \{ hour: nowFields\(\)\.hour \}\)/, 'der Kalender geht denselben Weg');
   assert.doesNotMatch(calendar, /function earliestBlockHour\(/, 'keine zweite Morgenregel im Kalender');
   // R22-Sichtpruefung, im Browser gemessen (390x844): heute lag rechts
@@ -1740,7 +1748,7 @@ test('the Patterns tab folds patterns, overrides, and extras into one tab and on
 // another icon into the button instead of replacing the old one.
 function makeFakeIconButton() {
   const button = {
-    children: [],
+    children: /** @type {{ tag: string; attrs: Record<string, string> }[]} */ ([]),
     querySelectorAll(selector) {
       const wantsI = selector.includes('i[data-lucide]');
       const wantsSvg = selector.includes('svg.lucide');
@@ -1762,7 +1770,7 @@ test('setShiftIconButtonIcon replaces the previous icon even after lucide has co
   const originalWindow = globalThis.window;
   globalThis.window = {
     lucide: {
-      createIcons({ el }) {
+      createIcons(/** @type {{ el: { children: { tag: string; attrs: Record<string, string> }[] } }} */ { el }) {
         el.children = el.children.map((node) => ((node.tag === 'i' && 'data-lucide' in node.attrs)
           ? { tag: 'svg', attrs: { class: `lucide lucide-${node.attrs['data-lucide']}` } }
           : node));
@@ -1903,7 +1911,7 @@ test('the Statistics tab offers a print action that leaves nav/tabs/filters off 
 // R23 D14: Zeitbloecke sind die Vorgabe, die kompakten Chips eine bewusste Wahl;
 // die Striche im Monat haben eine Legende im Filterblatt.
 test('calendar defaults to Schedule time blocks, keeps compact strips as a choice, and keeps 24-hour shifts in their start-day strip', () => {
-  const calendarPage = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
+  const calendarPage = pageSource('calendar');
   assert.match(calendarPage, /scheduleDisplay: 'blocks'/);
   assert.match(calendarPage, /state\.scheduleDisplay = localStorage\.getItem\(SCHEDULE_DISPLAY_KEY\) === 'compact' \? 'compact' : 'blocks';/, 'nur wer Chips gewaehlt hat, behaelt sie');
   assert.match(calendarPage, /t\('schedule\.fullBlocksHint'\)\}<\/p>` \+ scheduleLegendHtml\(\)/, 'die Legende steht im Filterblatt beim Anzeigeschalter');
@@ -1911,7 +1919,7 @@ test('calendar defaults to Schedule time blocks, keeps compact strips as a choic
   assert.match(legend, /class="month-day__shift"/, 'derselbe Strich wie am Tageskopf');
   assert.match(legend, /passesPersonFilters\(scheduleAsAssignable\(entry\)\)/, 'nur was die Personenwahl zeigt');
   assert.match(calendarPage, /schedule-entry__start/);
-  assert.match(calendarPage, /function scheduleIsFullDayShift\(entry\)/);
+  assert.match(calendarPage, /function scheduleIsFullDayShift\(entry: CalendarScheduleEntry\): boolean/);
   assert.match(calendarPage, /scheduleHasTimes\(entry\) && !scheduleIsFullDayShift\(entry\)/);
   assert.match(calendarPage, /!scheduleHasTimes\(entry\) \|\| scheduleIsFullDayShift\(entry\)/);
 });
@@ -2598,10 +2606,16 @@ test('an "overtime tracking" toggle exists separate from the weekly-hours number
   assert.match(settingsFn, /save\(\{ overtimeEnabled: overtimeToggle\.checked \}\)/);
 });
 
-test('weeklyHours: 0 stays rejected server-side - S-24 was answered with a separate toggle, not a repurposed sentinel (D-C)', () => {
-  const prefsRoute = readFileSync(new URL('../server/routes/schedule-preferences.js', import.meta.url), 'utf8');
-  assert.match(prefsRoute, /n < 1 \|\| n > MAX_WEEKLY_HOURS/, 'weeklyHours must still reject 0 - overtimeEnabled is the real answer to "disable overtime", not a reinterpreted 0');
-  assert.match(prefsRoute, /typeof raw !== 'boolean'/, 'overtimeEnabled must be validated as a real boolean, not loosely coerced');
+test('weeklyHours: 0 stays rejected server-side - S-24 was answered with a separate toggle, not a repurposed sentinel (D-C)', async () => {
+  // Since #2810 the schema of PUT /schedule/preferences is the only check
+  // (validateRequest() refuses before the handler runs); the bounds come from
+  // services/schedule-fields.js. test-waste-schedule-answers.js sends 0 and
+  // 'false' and pins the 400.
+  const { buildOpenApiSpec } = await import('../server/openapi.js');
+  const props = buildOpenApiSpec(null, '0.0.0-test').paths['/api/v1/schedule/preferences'].put.requestBody.content['application/json'].schema.properties;
+  assert.equal(props.weeklyHours.minimum, 1, 'weeklyHours must still reject 0 - overtimeEnabled is the real answer to "disable overtime", not a reinterpreted 0');
+  assert.deepEqual(props.weeklyHours.type, ['integer', 'null']);
+  assert.equal(props.overtimeEnabled.type, 'boolean', 'overtimeEnabled must be validated as a real boolean, not loosely coerced');
 });
 
 // App-weite UX-Durchsicht 2026-09-12 (Batch 4): "Schedule: hierarchy + actions".
@@ -3196,7 +3210,8 @@ test('#1777: a reversed range is refused with reason range_reversed, the sentenc
   assert.equal('reason' in foreign.body, false);
   const other = await call('GET', '/entries?from=not-a-date&to=2027-04-01', { as: ALICE });
   assert.equal(other.status, 400);
-  assert.equal('reason' in other.body, false);
+  // Outside the schema since #2810: the reason of the check, never range_reversed.
+  assert.equal(other.body.reason, 'validation');
 
   // Die Oberflaeche liest den reason der ECHTEN Antwort, nicht den Satz.
   const { __test } = await import('../public/pages/schedule.js');
@@ -3425,7 +3440,7 @@ test('R19: ein Ladefehler (429) bleibt in der Seite - Ladefehler mit Wiederholen
   globalThis.__apiStub = {
     get: async () => {
       calls += 1;
-      const err = new Error('Too many requests');
+      const err = /** @type {Error & { status?: number }} */ (new Error('Too many requests'));
       err.status = 429;
       throw err;
     },
@@ -3590,7 +3605,7 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speichern-Weg schliesst nur mit d
     querySelectorAll: () => [], addEventListener() {},
   });
   const field = (name, value) => rangeFieldStub(name, value);
-  const form = (kind, fields, extra = {}) => rangeFormStub(fields, {
+  const form = (kind, fields, extra = /** @type {{ dataset?: Record<string, string> }} */ ({})) => rangeFormStub(fields, {
     dataset: { form: kind, ...(extra.dataset ?? {}) },
     elements: { reminder_enabled: { checked: false }, is_active: { checked: true } },
   });
@@ -3724,8 +3739,8 @@ test('R22 D5: das Kuerzel doppelt den Namen nicht, und kein Ort schreibt das Eti
     Object.assign(st, before);
     __test.setOwnerContext({});
   }
-  for (const file of ['pages/schedule.js', 'pages/calendar.js', 'pages/dashboard.js', 'utils/today-sheet.js']) {
-    const src = readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
+  for (const file of ['pages/schedule.js', 'pages/calendar/', 'pages/dashboard/', 'utils/today-sheet.js']) {
+    const src = file === 'pages/dashboard/' ? pageSource('dashboard') : file === 'pages/calendar/' ? pageSource('calendar') : readFileSync(new URL(`../public/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /short_code\}? ?(?:\+ ' · ' \+|· \$\{)/, `${file}: das Etikett kommt aus shiftTypeLabel()`);
   }
 });
@@ -3809,7 +3824,7 @@ test('R24 S12: Extra ohne Schichttyp meldet sich beim Absenden am Hinweis, statt
   assert.match(src, /if \(reportFieldErrors\(constraintErrors\(form\)\)\) return;\s*if \(reportMissingShiftTypes\(form\)\) return;/,
     'saveCreatedSchedule fragt vor dem Senden');
   const typesBefore = __test.scheduleState().types;
-  const attrs = {};
+  const attrs = /** @type {Record<string, string>} */ ({});
   const classes = new Set();
   let focused = false;
   const hint = {

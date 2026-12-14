@@ -30,7 +30,6 @@ delete process.env.LOG_LEVEL;
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import express from 'express';
 import { startFakeDavServer } from './caldav-fake-server.js';
 
 const dbmod = await import('../server/db.js');
@@ -38,7 +37,7 @@ const db = dbmod.get();
 const remindersSync = await import('../server/services/caldav-reminders-sync.js');
 const todoOutbound  = await import('../server/services/caldav-todo-outbound.js');
 const { unfoldICS } = await import('../server/utils/ics-patch.js');
-const { default: tasksRouter } = await import('../server/routes/tasks.js');
+const { createTasksApp } = await import('./tasks-app.js');
 
 const ADMIN = Number(db.prepare(
   "INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')",
@@ -47,14 +46,13 @@ const ADMIN = Number(db.prepare(
 const dav = await startFakeDavServer();
 test.after(() => dav.close());
 
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => {
-  req.authUserId = ADMIN;
-  req.session = { userId: ADMIN, role: 'admin' };
-  next();
+const app = await createTasksApp({
+  auth: (req, _res, next) => {
+    req.authUserId = ADMIN;
+    req.session = { userId: ADMIN, role: 'admin' };
+    next();
+  },
 });
-app.use('/api/v1/tasks', tasksRouter);
 const server = http.createServer(app);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/api/v1/tasks`;
@@ -485,6 +483,28 @@ test('Unteraufgaben der anderen App gehen mit dem Master, die erledigte Zeile be
   assert.equal(dav.objectNames(listUrl).length, 3, 'nichts geloescht, keine Kopie liegen geblieben');
 });
 
+test('Das letzte Vorkommen zaehlt nach dem Tag in der Zone des Haushalts, nicht nach UTC', (t) => {
+  // Ob das Abhaken das letzte Vorkommen war, haengt am Tag des Abhakens. Den
+  // nimmt die Feldabbildung aus der Zone, die ihr Aufrufer mitgibt (die des
+  // Haushalts, Strang 4S). Abgehakt wird das Vorkommen vom 4. November, die
+  // Serie endet am 5.: um 23:30 UTC am 5. ist in Kiritimati schon der 6., und
+  // es folgt keins mehr - in UTC ist noch der 5., und der 5. steht noch aus.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-05T23:30:00Z') });
+  const rule = 'FREQ=DAILY;UNTIL=20261105';
+  const task = {
+    id: 9101, title: 'Giessen', status: 'done', due_date: '2026-11-04', due_time: null,
+    is_recurring: 1, recurrence_rule: rule, external_rrule: rule,
+    external_source: 'caldav', external_uid: 'apple-master-zone@test', external_account_id: 1,
+  };
+  const serverIcs = /** @type {any} */ (['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VTODO', 'UID:apple-master-zone@test',
+    'DUE;VALUE=DATE:20261104', `RRULE:${rule}`, 'SUMMARY:Giessen', 'END:VTODO', 'END:VCALENDAR'].join('\r\n'));
+  const { icsFieldsForTask } = todoOutbound;
+  assert.equal(icsFieldsForTask(task, false, 'Pacific/Kiritimati', serverIcs).STATUS, 'COMPLETED',
+    'in Kiritimati ist das Abhaken das letzte Vorkommen');
+  assert.equal(icsFieldsForTask(task, false, 'UTC', serverIcs).STATUS, undefined,
+    'in UTC folgt noch eins: der Master bleibt offen');
+});
+
 // ── Zweite Review-Runde auf #2543: unsichere Enden und einzelne Tage ────────
 
 test('Ein Ende mit Uhrzeit oder an einer Serie mit Uhrzeit bleibt gesperrt (Review #2543)', async () => {
@@ -607,7 +627,7 @@ test('Der Push ueberspringt eine Vormerkung, deren Zeile den Master inzwischen a
       return {};
     },
   };
-  await todoOutbound.processPendingUpdates(client, accountId, 'tasks', index);
+  await todoOutbound.processPendingUpdates(db, client, accountId, 'tasks', index);
   const toMaster = updated.filter((obj) => obj.url.endsWith(FILE));
   assert.ok(toMaster.every((obj) => !todoLines(obj.data, 'STATUS').includes('STATUS:COMPLETED')),
     'COMPLETED ging auf den fremden Master');

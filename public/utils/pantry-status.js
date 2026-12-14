@@ -1,7 +1,7 @@
 /**
  * Modul: Vorrats-Status (Pantry status)
  * Zweck: Ablauf- und Bestandsstatus eines Vorratsartikels ableiten und filtern.
- * Abhängigkeiten: public/utils/date.js
+ * Abhängigkeiten: public/shared/date.js
  *
  * Bewusst im Client statt im Router: "abgelaufen" hängt am lokalen Kalendertag
  * des Nutzers. Der Server rechnet in UTC und läge westlich von UTC bis zu einen
@@ -18,8 +18,8 @@
 
 // `todayKey` heisst hier schon ein Parameter (bzw. eine lokale Bindung), der den
 // Bezugstag traegt - der Import kommt deshalb unter eigenem Namen herein.
-import { addLocalDays, parseLocalDateKey, todayKey as householdToday } from '/utils/date.js';
-import { normalizePantryQuantity } from '/utils/pantry-units.js';
+import { addLocalDays, parseLocalDateKey, todayKey as householdToday } from '/shared/date.js';
+import { normalizePantryQuantity } from '/shared/pantry-units.js';
 
 /** Vorlauf in Tagen, ab dem ein Artikel als "läuft bald ab" gilt. */
 export const EXPIRY_SOON_DAYS = 7;

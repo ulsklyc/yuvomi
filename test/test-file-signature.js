@@ -13,6 +13,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { contentMatchesMime, hasSignature, dataUrlContentMatches } from '../server/utils/file-signature.js';
+import { readDataUrlFile } from '../server/utils/data-url-file.js';
 
 // Echte Dateiköpfe, so kurz wie möglich - der Rest der Datei spielt keine Rolle.
 const HEADS = {
@@ -183,62 +184,21 @@ test('dataUrlContentMatches: Zeilenumbrüche im base64 stören nicht', () => {
   assert.equal(dataUrlContentMatches(folded), true);
 });
 
-// --------------------------------------------------------
-// Verdrahtung: greift die Regel ueberall, wo hochgeladen wird?
-// --------------------------------------------------------
-// Die Unit-Tests oben pruefen die Regel. Sie bleiben gruen, wenn jemand den
-// Aufruf aus einer Route entfernt oder eine SECHSTE Upload-Route baut, die ihn
-// nie hatte - und genau so ist die Luecke aus #937 entstanden: fuenf Stellen,
-// fuenf eigene Regexe, jede glaubte dem Praefix. Deshalb hier eine Regel ueber
-// alle Routen statt einer Allowlist, die beim naechsten Modul veraltet.
+// Verdrahtung (#937): jede Route, die eine data-URL annimmt, prueft auch deren Inhalt -
+// haelt die Lint-Regel UPLOAD-CONTENT (F16), ueber alle Dateien unter server/routes/.
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const ROUTES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'server', 'routes');
-
-/** Alle .js unter server/routes/, auch in Unterordnern. */
-function routeFiles(dir = ROUTES_DIR) {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return routeFiles(full);
-    // .ts too: a route file written in TypeScript (phase 2 onward) is a route file.
-    return /\.(js|ts)$/.test(entry.name) ? [path.relative(ROUTES_DIR, full)] : [];
-  });
-}
-
-// Nimmt diese Datei Dateiinhalt als data-URL entgegen? Erkannt am Merkmal, das
-// alle fuenf teilen: sie pruefen ein `data:`-Praefix oder eine MIME-Allowlist.
-const ACCEPTS_UPLOAD = /data:image\/|data:\(\[\^|ALLOWED_MIME|;base64,/;
-
-// Der AUFRUF, nicht der Name. Die erste Fassung suchte den blossen Bezeichner
-// und zaehlte damit die Import-Zeile als Beleg: die Gegenprobe - Aufruf raus,
-// Import stehen lassen - blieb gruen, also genau im Fehlerzustand. Gesucht wird
-// deshalb `name(` mit einem Argument, und Import-Zeilen fallen vorher weg.
-const CHECKS_CONTENT = /\b(?:contentMatchesMime|dataUrlContentMatches)\s*\([^)]/;
-const withoutImports = (src) => src.replace(/^\s*import\s[^;]*;/gm, '');
-
-test('jede Route, die eine data-URL annimmt, prueft auch deren Inhalt', () => {
-  const offenders = [];
-  let checked = 0;
-  for (const file of routeFiles()) {
-    const src = fs.readFileSync(path.join(ROUTES_DIR, file), 'utf8');
-    if (!ACCEPTS_UPLOAD.test(src)) continue;
-    checked++;
-    if (!CHECKS_CONTENT.test(withoutImports(src))) offenders.push(file);
-  }
-  // Die Zahl steht hier, weil eine leere Liste zweierlei heissen kann: alles
-  // sauber, oder der Sucher findet nichts mehr. Sie darf steigen (neue
-  // Upload-Route), aber nicht unter die sieben fallen, die es gibt.
-  //
-  // Sie stand auf fuenf, und das war die Zahl, die der Sucher SAH: er las nur
-  // die unmittelbaren Kinder von server/routes/. Zwei Upload-Pfade liegen aber
-  // eine Ebene tiefer - `inventory/items.js` (Inventarfoto) und
-  // `calendar/helpers.js` (Termin-Anhang) -, und beide nahmen ihre data-URL
-  // ungeprueft entgegen, waehrend dieser Test gruen behauptete, es gebe keine
-  // solche Stelle mehr. Eine Zahl, die aus derselben blinden Quelle kommt wie
-  // die Pruefung, bestaetigt nur deren blinden Fleck.
-  assert.ok(checked >= 7, `nur ${checked} Upload-Routen gefunden - der Sucher greift nicht mehr`);
-  assert.deepEqual(offenders, [], `Upload-Routen ohne Inhaltspruefung: ${offenders.join(', ')}`);
+test('readDataUrlFile: der geteilte Leser prueft Form, Typ, Leere, Grenze und Inhalt, in dieser Reihenfolge', () => {
+  const limits = { allowed: new Set(['application/pdf', 'text/plain']), maxBytes: 16 };
+  const url = (/** @type {string} */ mime, /** @type {Buffer} */ bytes) => `data:${mime};base64,${bytes.toString('base64')}`;
+  const pdf = HEADS['application/pdf'].subarray(0, 8);
+  assert.equal(readDataUrlFile('xyz', limits).fault, 'shape');
+  assert.equal(readDataUrlFile(url('image/png', HEADS['image/png']), limits).fault, 'type');
+  assert.equal(readDataUrlFile('data:text/plain;base64,', limits).fault, 'empty');
+  assert.equal(readDataUrlFile(url('text/plain', Buffer.alloc(17, 0x61)), limits).fault, 'size');
+  assert.equal(readDataUrlFile(url('application/pdf', Buffer.from('kein pdf')), limits).fault, 'content');
+  const { file, fault } = readDataUrlFile(url('APPLICATION/PDF', pdf), limits);
+  assert.equal(fault, null);
+  assert.deepEqual({ ...file, buffer: [...file.buffer] }, { mime: 'application/pdf', base64: pdf.toString('base64'), size: 8, buffer: [...pdf] });
+  // Text ohne Signatur passiert (siehe oben), die Grenze gilt inklusive.
+  assert.equal(readDataUrlFile(url('text/plain', Buffer.alloc(16, 0x61)), limits).fault, null);
 });

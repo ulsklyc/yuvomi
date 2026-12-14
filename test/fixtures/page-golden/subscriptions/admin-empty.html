@@ -1,0 +1,220 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/subscriptions 200
+# GET /api/v1/budget/subscriptions/meta 200
+# GET /api/v1/budget/subscriptions/settings 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div aria-busy="false" class="app-page app-page--full subscriptions-page" data-composition="full">
+    <div class="subscriptions-summary" id="subscriptions-summary">
+      <div class="budget-glance budget-glance--everywhere budget-glance--lead row-carrier">
+        <div class="budget-glance__row budget-glance__row--static">
+          <span class="budget-glance__lead">
+            <span class="budget-glance__label">
+              Monatliche Kosten
+            </span>
+            <span class="budget-glance__value budget-glance__value--neutral">
+              0,00 €
+            </span>
+          </span>
+          <span class="budget-glance__flows">
+            <span class="budget-glance__flow">
+              Jahresprognose
+              <span class="budget-glance__amount">
+                0,00 €
+              </span>
+            </span>
+          </span>
+        </div>
+      </div>
+    </div>
+    <section aria-labelledby="subscriptions-list-title" class="subscriptions-list-section">
+      <div class="section-toolbar subscriptions-section-head">
+        <div class="subscriptions-section-head__lead">
+          <h2 class="u-section-title" id="subscriptions-list-title" tabindex="-1">
+            Abonnements
+          </h2>
+          <span class="list-group__count" id="subscriptions-list-count">
+            0
+          </span>
+        </div>
+        <span class="subscriptions-rates-slot" id="subscriptions-rates-slot">
+        </span>
+        <label class="page-search subscriptions-search" for="subscriptions-search">
+          <span class="page-search__label sr-only">
+            Abonnements suchen
+          </span>
+          <span class="page-search__control">
+            <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+            </i>
+            <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="subscriptions-search" placeholder="Abonnements durchsuchen" spellcheck="false" type="search">
+            <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+              <i aria-hidden="true" data-lucide="x">
+              </i>
+            </button>
+          </span>
+        </label>
+        <button aria-haspopup="dialog" aria-label="Filter" class="btn btn--secondary subscriptions-filter-btn" id="subscriptions-filters" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="sliders-horizontal">
+          </i>
+          <span class="subscriptions-filter-btn__label">
+            Filter
+          </span>
+          <span aria-hidden="true" class="subscriptions-filter-btn__count" hidden>
+            0
+          </span>
+        </button>
+        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary popover-menu__trigger subscriptions-tools" popovertarget="subscriptions-tools-menu" title="Weitere Aktionen" type="button">
+          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+          </i>
+        </button>
+        <div aria-label="Weitere Aktionen" class="popover-menu subscriptions-tools-menu" id="subscriptions-tools-menu" popover role="menu">
+          <div aria-labelledby="subscriptions-tools-sort-label" class="popover-menu__group" role="group">
+            <div class="popover-menu__label" id="subscriptions-tools-sort-label">
+              Sortierung
+            </div>
+            <button aria-checked="true" class="popover-menu__item" data-sort="due" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span>
+                Nächstes Fälligkeitsdatum
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="cost-desc" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Höchste monatliche Kosten
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="cost-asc" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Niedrigste monatliche Kosten
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-sort="name" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span>
+                Alphabetisch
+              </span>
+            </button>
+          </div>
+          <div class="popover-menu__separator" role="separator">
+          </div>
+          <button class="popover-menu__item" id="subscriptions-manage" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="tags">
+            </i>
+            <span>
+              Kategorien und Zahlungsarten verwalten
+            </span>
+          </button>
+          <button class="popover-menu__item" id="subscriptions-settings" role="menuitem" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="settings-2">
+            </i>
+            <span>
+              Abonnement-Einstellungen
+            </span>
+          </button>
+        </div>
+      </div>
+      <div aria-label="Aktive Filter" class="subscriptions-active-filters" hidden id="subscriptions-active-filters" role="group">
+      </div>
+      <div id="subscriptions-content">
+        <div class="row-carrier subscriptions-list" id="subscriptions-list">
+          <div class="empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="repeat-2">
+            </i>
+            <h2 class="empty-state__title">
+              Noch keine Abonnements
+            </h2>
+            <p class="empty-state__description">
+              Füge wiederkehrende Dienste und Zahlungen hinzu, um Verlängerungen und monatliche Ausgaben zu sehen.
+            </p>
+            <button class="btn btn--primary empty-state__cta" id="subscriptions-empty-add" type="button">
+              Abonnement hinzufügen
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div id="subscriptions-analytics">
+      <section class="subscriptions-analytics">
+        <article class="subscriptions-chart subscriptions-chart--area">
+          <h2 class="subscriptions-chart__title u-section-title">
+            Verlängerungsprognose
+          </h2>
+          <div class="subscriptions-chart__card">
+            <svg aria-hidden="true" class="subscriptions-area-chart" preserveAspectRatio="none" viewBox="0 0 100 52">
+              <polygon points="0,52 0,46 20,46 40,46 60,46 80,46 100,46 100,52">
+              </polygon>
+              <polyline points="0,46 20,46 40,46 60,46 80,46 100,46" vector-effect="non-scaling-stroke">
+              </polyline>
+            </svg>
+            <div aria-hidden="true" class="subscriptions-chart-axis">
+              <span>
+                Mär
+              </span>
+              <span>
+                Apr
+              </span>
+              <span>
+                Mai
+              </span>
+              <span>
+                Jun
+              </span>
+              <span>
+                Jul
+              </span>
+              <span>
+                Aug
+              </span>
+            </div>
+            <ul class="sr-only">
+              <li>
+                Mär: 0,00 €
+              </li>
+              <li>
+                Apr: 0,00 €
+              </li>
+              <li>
+                Mai: 0,00 €
+              </li>
+              <li>
+                Jun: 0,00 €
+              </li>
+              <li>
+                Jul: 0,00 €
+              </li>
+              <li>
+                Aug: 0,00 €
+              </li>
+            </ul>
+          </div>
+        </article>
+        <article class="subscriptions-chart">
+          <h2 class="subscriptions-chart__title u-section-title">
+            Nach Kategorie
+          </h2>
+          <div class="subscriptions-chart__card">
+            <p>
+              Noch keine Ausgabendaten.
+            </p>
+          </div>
+        </article>
+        <article class="subscriptions-chart">
+          <h2 class="subscriptions-chart__title u-section-title">
+            Nach Zahlungsart
+          </h2>
+          <div class="subscriptions-chart__card">
+            <p>
+              Noch keine Ausgabendaten.
+            </p>
+          </div>
+        </article>
+      </section>
+    </div>
+  </div>
+</main>

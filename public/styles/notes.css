@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer pages {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * -------------------------------------------------------- */
@@ -64,8 +66,14 @@
  * Breite und Stelle aus page-search.css (Re-Critique 2026-09-27, D4) - hier
  * stand eine eigene 280px-Breite mit Auto-Rand, die sie ans Zeilenende schob. */
 
-.notes-toolbar .page-toolbar__title {
-  flex: 0 0 auto;
+/* AB 1024px (Notizen PR 2, `@layer pages`): darunter traegt der Kanonkopf
+ * `.page-toolbar--title-tools` die Titelbasis (layout.css, 1 1 0 mobil). In
+ * `legacy` schlug er diese Regel ueber die Spezifitaet; aus `pages` gewaenne
+ * sie gegen ihn - die Grenze haelt dieselbe Aufteilung wie vorher. */
+@media (min-width: 1024px) {
+  .notes-toolbar .page-toolbar__title {
+    flex: 0 0 auto;
+  }
 }
 
 /* Traeger des Werkzeugmenues: haelt nur den Knopf in der Zeile (das Panel
@@ -739,7 +747,9 @@
    * Text (field-sizing) und traegt die Hoehe der Flaeche - der native Griff
    * war ein Bedienelement ohne Aufgabe in der Ecke der Arbeitsflaeche. */
   resize: none;
-  line-height: var(--line-height-relaxed);
+  /* Kein eigener Zeilenabstand: `textarea.form-input` (layout.css) setzt ihn,
+   * und so stand es schon im Legacy-Layer, wo die spezifischere Regel diese
+   * schlug (Notizen PR 2, @layer pages). */
 }
 
 /* Breiter Dialog (lg, 680px): das Modal hat die Hoehe, das Feld nimmt sie. */
@@ -817,3 +827,4 @@
   font-size: var(--space-5);
   border-width: 2px;
 }
+} /* @layer pages */

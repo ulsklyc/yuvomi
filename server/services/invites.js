@@ -2,10 +2,10 @@
  * Modul: Einladungs-Service
  * Zweck: Einladungs-Tokens erzeugen (nur Hash gespeichert), prüfen, als eingelöst
  *        markieren, widerrufen, offene auflisten und abgelaufene aufräumen.
- * Abhängigkeiten: node:crypto, server/db.js
+ * Abhängigkeiten: node:crypto. Die Verbindung kommt pro Aufruf als erster
+ *        Parameter vom Aufrufer; der Service merkt sich keine.
  */
 import crypto from 'node:crypto';
-import * as dbModule from '../db.js';
 import { createLogger } from '../logger.js';
 
 const log = createLogger('Invites');
@@ -19,9 +19,7 @@ const PUBLIC_COLUMNS = `id, email, username, display_name, role, family_role,
   permissions, created_by, expires_at, accepted_at, accepted_user_id, revoked_at,
   created_at`;
 
-export function createInviteService({ db, now = () => Date.now() } = {}) {
-  const getDb = () => (db || dbModule.get());
-
+export function createInviteService({ now = () => Date.now() } = {}) {
   function hash(token) {
     return crypto.createHash('sha256').update(token).digest('hex');
   }
@@ -36,14 +34,17 @@ export function createInviteService({ db, now = () => Date.now() } = {}) {
    * (#869). null heisst "nichts eigenes" und ist das Verhalten aller
    * Einladungen, die vor Migration 171 entstanden sind - die Spalte ist
    * nullable, damit dieser Fall keinen Wert braucht, den jemand deuten muss.
+   *
+   * @param {ReturnType<typeof import('../db.js').get>} db
+   * @param {{ email?: string|null, username?: string|null, displayName?: string|null, role?: string, familyRole?: string, createdBy?: number|null, permissions?: string|null }} [options]
    */
-  function createInvite({
+  function createInvite(db, {
     email = null, username = null, displayName = null,
     role = 'member', familyRole = 'other', createdBy = null, permissions = null,
   } = {}) {
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = now() + INVITE_TTL_MS;
-    const info = getDb().prepare(`
+    const info = db.prepare(`
       INSERT INTO invites (token_hash, email, username, display_name, role,
                            family_role, permissions, created_by, expires_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -55,10 +56,13 @@ export function createInviteService({ db, now = () => Date.now() } = {}) {
   /**
    * Liefert die Einladung nur, wenn sie einlösbar ist. Alle vier Ausschlussgründe
    * gehören hierher: ein vergessener Zweig macht Einladungen mehrfach einlösbar.
+   *
+   * @param {ReturnType<typeof import('../db.js').get>} db
+   * @param {string|undefined} token
    */
-  function verifyToken(token) {
+  function verifyToken(db, token) {
     if (!token) return null;
-    const row = getDb().prepare(
+    const row = db.prepare(
       `SELECT ${PUBLIC_COLUMNS} FROM invites WHERE token_hash = ?`
     ).get(hash(token));
     if (!row) return null;                    // unbekannt
@@ -74,11 +78,15 @@ export function createInviteService({ db, now = () => Date.now() } = {}) {
    * desselben Tokens sehen so nur einmal changes === 1.
    *
    * Der Ablauf gehört mit ins WHERE, obwohl verifyToken ihn schon geprüft hat:
-   * dazwischen liegt beim Einlösen ein bcrypt-Hash von rund 300 ms, und in dem
+   * dazwischen liegt beim Einlösen ein Passwort-Hash (Argon2id, rund 20 ms), und in dem
    * Fenster darf die Frist nicht stillschweigend überschritten werden.
+   *
+   * @param {ReturnType<typeof import('../db.js').get>} db
+   * @param {string} token
+   * @param {number|null} userId
    */
-  function markAccepted(token, userId) {
-    const info = getDb().prepare(`
+  function markAccepted(db, token, userId) {
+    const info = db.prepare(`
       UPDATE invites SET accepted_at = ?, accepted_user_id = ?
       WHERE token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL
         AND expires_at > ?
@@ -86,18 +94,27 @@ export function createInviteService({ db, now = () => Date.now() } = {}) {
     return info.changes;
   }
 
-  /** Widerruft eine offene Einladung. Kein DELETE: die Spur bleibt erhalten. */
-  function revoke(id) {
-    const info = getDb().prepare(`
+  /**
+   * Widerruft eine offene Einladung. Kein DELETE: die Spur bleibt erhalten.
+   *
+   * @param {ReturnType<typeof import('../db.js').get>} db
+   * @param {number} id
+   */
+  function revoke(db, id) {
+    const info = db.prepare(`
       UPDATE invites SET revoked_at = ?
       WHERE id = ? AND accepted_at IS NULL AND revoked_at IS NULL
     `).run(stamp(), id);
     return info.changes;
   }
 
-  /** Offene (nicht eingelöste, nicht widerrufene, nicht abgelaufene) Einladungen. */
-  function listOpen() {
-    return getDb().prepare(`
+  /**
+   * Offene (nicht eingelöste, nicht widerrufene, nicht abgelaufene) Einladungen.
+   *
+   * @param {ReturnType<typeof import('../db.js').get>} db
+   */
+  function listOpen(db) {
+    return db.prepare(`
       SELECT ${PUBLIC_COLUMNS} FROM invites
       WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?
       ORDER BY created_at DESC, id DESC
@@ -110,9 +127,11 @@ export function createInviteService({ db, now = () => Date.now() } = {}) {
    * getroffen hat ("wer hat wen eingeladen", "wer hat das zurückgenommen"), und
    * revoke() löscht aus genau diesem Grund nicht. Ein Aufräumjob, der sie später
    * doch entfernt, hebt die Entscheidung nachträglich auf.
+   *
+   * @param {ReturnType<typeof import('../db.js').get>} db
    */
-  function cleanupExpired() {
-    const info = getDb().prepare(
+  function cleanupExpired(db) {
+    const info = db.prepare(
       'DELETE FROM invites WHERE expires_at <= ? AND accepted_at IS NULL AND revoked_at IS NULL'
     ).run(now());
     if (info.changes) log.info(`Cleaned up ${info.changes} expired invite(s)`);

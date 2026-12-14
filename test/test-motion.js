@@ -32,11 +32,12 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
 import { withoutCommentsKeepingLines } from './source-text.js';
+import { pageSource as pageText, overviewBuildSource, calendarSource, healthSource } from './page-files.js';
 
 const stylesDir = new URL('../public/styles/', import.meta.url);
 const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
@@ -70,7 +71,7 @@ function keyframesBody(name) {
     }
     return src.slice(start, i - 1);
   }
-  return null;
+  return /** @type {string} */ (/** @type {unknown} */ (null));
 }
 
 /**
@@ -361,7 +362,7 @@ function frontendScripts(dir = new URL('../public/', import.meta.url)) {
     if (entry.name === 'vendor' || entry.name === 'locales') continue;
     const url = new URL(entry.name + (entry.isDirectory() ? '/' : ''), dir);
     if (entry.isDirectory()) out.push(...frontendScripts(url));
-    else if (entry.name.endsWith('.js')) out.push(url);
+    else if (/\.(js|ts)$/.test(entry.name)) out.push(url);
   }
   return out;
 }
@@ -959,7 +960,9 @@ function stripComments(src) {
 test('jede Kuechen-Seite setzt ihre Leiste vor dem ersten await ein', () => {
   const offenders = [];
   for (const page of ['meals', 'recipes', 'shopping', 'pantry']) {
-    const src = stripComments(readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8'));
+    // Seit dem Ordnerschnitt (Mahlzeiten PR 2) steht render() einer Ordnerseite in index.ts.
+    const entry = existsSync(new URL(`../public/pages/${page}/index.ts`, import.meta.url)) ? `${page}/index.ts` : `${page}.js`;
+    const src = stripComments(readFileSync(new URL(`../public/pages/${entry}`, import.meta.url), 'utf8'));
     const start = src.indexOf('export async function render(');
     assert.ok(start >= 0, `${page}.js: render() nicht gefunden - der Guard liest nichts mehr`);
     const body = src.slice(start);
@@ -1148,7 +1151,7 @@ function glassAncestors() {
       if (!v || v === 'none') continue;
       for (const sel of selectorList(rule.selector)) {
         const parts = compoundsOf(sel);
-        const subject = parts.at(-1);
+        const subject = /** @type {string} */ (parts.at(-1));
         const own = compoundKey(subject);
         const ancestors = new Set(SHELL_ROOTS);
         parts.slice(0, -1).map(compoundKey).filter(Boolean).forEach((k) => ancestors.add(k));
@@ -1196,7 +1199,7 @@ test('Glas: kein Vorfahre eines backdrop-filter-Elements ist dauerhaft eine Back
       if (!cause) continue;
       for (const sel of selectorList(rule.selector)) {
         if (sel.includes('::view-transition') || TRANSIENT_GATE.test(sel)) continue;
-        const subject = compoundsOf(sel).at(-1);
+        const subject = /** @type {string} */ (compoundsOf(sel).at(-1));
         if (/::/.test(subject)) continue;
         const key = compoundKey(subject);
         for (const [glassSel, ancestors] of glass) {
@@ -1293,7 +1296,7 @@ function motionEl(key, top = 0) {
     // `finished` loest NIE auf: wer darauf wartet, haengt (Zusage c).
     animate(keyframes, timing) {
       const anim = { keyframes, timing, finished: new Promise(() => {}), cancel: () => { el.cancelled += 1; } };
-      el.calls.push(anim);
+      el.calls.push(/** @type {never} */ (anim));
       return anim;
     },
   };
@@ -1365,11 +1368,11 @@ test('swapContent: ohne Blende (verdeckt, kein animate, animate:false, kein Trae
     ['kein Traeger', {}, () => null, {}],
   ];
   for (const [name, env, makeHost, opts] of cases) {
-    const restore = motionEnv(env);
+    const restore = motionEnv(/** @type {Parameters<typeof motionEnv>[0]} */ (/** @type {unknown} */ (env)));
     try {
       const host = makeHost();
       let ran = 0;
-      const anim = swapContent(host, () => { ran += 1; }, opts);
+      const anim = swapContent(host, () => { ran += 1; }, /** @type {Parameters<typeof swapContent>[2]} */ (/** @type {unknown} */ (opts)));
       assert.equal(ran, 1, `${name}: der Tausch laeuft`);
       assert.equal(anim, null, `${name}: keine Blende`);
       assert.equal(host?.calls?.length ?? 0, 0, `${name}: animate nicht gerufen`);
@@ -1543,7 +1546,7 @@ test('collapseOut R21 (D3): erst gleiten, dann schliessen - die Karte geht mit, 
       animate(keyframes, timing) {
         const anim = { keyframes, timing, playState: 'running', finished: Promise.resolve(), cancel: () => { anim.playState = 'idle'; if (anim.closes) closed -= 1; log.push(`cancel ${name}`); } };
         if (keyframes.some((k) => k.height === '0px')) { anim.closes = true; closed += 1; }
-        el.calls.push(anim);
+        el.calls.push(/** @type {never} */ (anim));
         log.push(`animate ${name} ${Object.keys(keyframes.at(-1)).join(',')}`);
         return anim;
       },
@@ -1635,7 +1638,7 @@ test('collapseRow: klappt die Zeile aus, mit der letzten Zeile die Gruppe - und 
  *     eine eigene Einzelloesung trug). Wer einen davon wieder direkt neu
  *     zeichnet, macht den Guard rot.
  */
-const pageSource = (name) => readFileSync(new URL(`../public/pages/${name}.js`, import.meta.url), 'utf8');
+const pageSource = (name) => pageText(name);
 
 test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent/swapPeriod', () => {
   const carriers = [
@@ -1645,19 +1648,19 @@ test('Inhaltswechsel: Reiter, Zeitraeume und Bereiche tauschen ueber swapContent
     ['budget', /swapContent\(_container\.querySelector\('#budget-body'\), renderBody, \{ direction \}\)/, 'Reiterwechsel'],
     ['budget', /swapPeriod\(bodyEl\(\), dir,/, 'Monat/Berichtszeitraum'],
     ['budget', /swapContent\((?:body|bodyEl\(\)), renderBody\)/, 'Aufloesung der Statistik (seit R24 am Zeitraum, changeStatsRange)'],
-    ['calendar', /swapPeriod\(_container\?\.querySelector\('#cal-body'\), dir, renderView\)/, 'Blaettern per Pfeil und Kuerzel'],
-    ['calendar', /swapPeriod\(_container\?\.querySelector\('#cal-body'\), towardsToday, renderView\)/, 'Heute'],
-    ['meals', /swapPeriod\(_container\?\.querySelector\('#week-grid'\) \?\? null, step, renderWeekGrid\)/, 'Woche'],
+    ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), dir, renderView\)/, 'Blaettern per Pfeil und Kuerzel'],
+    ['calendar', /swapPeriod\(_container\?\.querySelector<HTMLElement>\('#cal-body'\), towardsToday, renderView\)/, 'Heute'],
+    ['meals', /swapPeriod\(mealsState\._container\?\.querySelector\('#week-grid'\) \?\? null, step, renderWeekGrid\)/, 'Woche'],
     ['schedule', /swapContent\(bodyEl\(\), renderPage, \{ direction \}\)/, 'Reiterwechsel'],
     ['schedule', /swapPeriod\(bodyEl\(\), step, renderPage\)/, 'Woche/Tag der Uebersicht'],
     ['health', /swapContent\(panel, null, \{ direction \}\)/, 'Bereichswechsel in jeder Breite (schmal mit Richtung, R18)'],
   ];
-  const missing = carriers.filter(([name, pattern]) => !pattern.test(pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
+  const missing = carriers.filter(([name, pattern]) => !pattern.test(name === 'calendar' ? calendarSource() : pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
   assert.deepEqual(missing, [], `Traeger ohne den geteilten Uebergang:\n  ${missing.join('\n  ')}`);
   // Der Wisch im Kalender bringt sein eigenes Hereingleiten mit - kein zweiter Uebergang darueber.
   // Seit R21 (D2) ueber stepFromSwipe, das die Uhrzeit des Nachbarn behaelt.
   assert.match(pageSource('calendar'), /onStep: \(step\) => stepFromSwipe\(bodyEl, step\)/);
-  assert.match(pageSource('calendar'), /async function stepFromSwipe\(bodyEl, step\) \{[\s\S]*?await navigate\(step, \{ swap: false \}\);/);
+  assert.match(pageSource('calendar'), /async function stepFromSwipe\(bodyEl: HTMLElement, step: number\) \{[\s\S]*?await navigate\(step, \{ swap: false \}\);/);
   // Die zwei Einzelloesungen sind im Helfer aufgegangen.
   for (const file of ['budget.css', 'health.css']) {
     assert.ok(![...eachRule(css(file))].some((r) => /--entering\b/.test(r.selector)), `${file}: eigene Einblend-Klasse`);
@@ -1682,7 +1685,7 @@ test('Listenbewegung: Module, die ihre Zeilen neu bauen, nutzen list-motion bzw.
   // Belohnungen: das Skelett steht nur beim ersten Aufbau, nicht bei jedem Wechsel.
   const rewards = pageSource('rewards');
   const fn = rewards.slice(rewards.indexOf('async function renderCurrentTab('), rewards.indexOf('async function renderCurrentTab(') + 900);
-  assert.match(fn, /if \(first\) \{\s*el\.replaceChildren\(\);\s*el\.insertAdjacentHTML\('beforeend', renderSkeletonList/, 'Skelett nur unter `first`');
+  assert.match(fn, /if \(first\) \{\s*draw\(el, html`\$\{foreign\(renderSkeletonList/, 'Skelett nur unter `first`');
 });
 
 /* R21 (Critique 2026-10-21, D3): der Zaehler einer Gruppe zog erst nach dem
@@ -1717,15 +1720,17 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['budget', /summaryWith\(state\.summary, \[entry\], -1\);[\s\S]{0,260}collapseEntryThenRedraw\(id\);/, 'geloeschte Buchung klappt aus'],
     ['budget', /closeModal\(\{ force: true, context: modalContext \}\);\s*redrawEntries\(\);\s*window\.yuvomi\?\.showToast\(t\('budget\.addedToast'\)/, 'neue Buchung zieht auf'],
     ['inventory', /redrawList\(host, renderListBody, \{ selector: INVENTORY_ITEM_ROW, keyAttr: 'data-id' \}\)/, 'Gegenstaende'],
-    ['inventory', /await collapseRow\(_container\?\.querySelector\(`#inventory-list \.list-row\[data-id="\$\{id\}"\]`\)/, 'geloeschter Gegenstand klappt aus'],
+    // Seit dem Schnitt (Inventar PR 2) liest der Teil `inventoryState._container` und fragt typisiert.
+    ['inventory', /await collapseRow\(inventoryState\._container\?\.querySelector<HTMLElement>\(`#inventory-list \.list-row\[data-id="\$\{id\}"\]`\)/, 'geloeschter Gegenstand klappt aus'],
     ['subscriptions', /redrawList\(content, drawContent, \{ selector: SUBSCRIPTION_ROW, keyAttr: 'data-swipe-id' \}\)/, 'Abos'],
-    ['subscriptions', /await collapseRow\(container\.querySelector\(`#subscriptions-list \.swipe-row\[data-swipe-id=/, 'geloeschtes Abo klappt aus'],
+    ['subscriptions', /await collapseRow\((?:subsState\.)?container!?\.querySelector\(`#subscriptions-list \.swipe-row\[data-swipe-id=/, 'geloeschtes Abo klappt aus'],
     ['split-expenses', /redrawList\(main, \(\) => drawMain\(main\), \{ selector: SPLIT_ROW, keyAttr: 'data-row-key' \}\)/, 'Ausgaben und Serien'],
-    ['split-expenses', /await collapseSplitRow\(`expense-\$\{id\}`\);\s*renderAll\(\{ motion: true \}\)/, 'geloeschte Ausgabe klappt aus'],
-    ['split-expenses', /await collapseSplitRow\(`recurring-\$\{recurring\.id\}`\);\s*renderAll\(\{ motion: true \}\)/, 'geloeschte Serie klappt aus'],
-    ['split-expenses', /renderAll\(\);[\s\S]{0,260}swapContent\(_container\?\.querySelector\(`#split-main \[data-row-key="recurring-\$\{id\}"\]`\) \?\? null, null\);/, 'Pausieren/Fortsetzen blendet die Serienzeile'],
-    ['birthdays', /redrawList\(host, \(\) => drawList\(host, \{ repaint \}\), \{ selector: BIRTHDAY_ROW, keyAttr: 'data-swipe-id' \}\)/, 'Liste'],
-    ['birthdays', /collapseRow\(row\)\.then\(\(\) => \{ if \(_container === owner\) renderList\(\{ motion: true \}\); \}\)/, 'geloeschter Geburtstag klappt aus'],
+    // Seit dem Schnitt (Geteilte Ausgaben PR 2) zeichnet ein Teil ueber `splitHooks.renderAll!` und liest `splitState._container`.
+    ['split-expenses', /await collapseSplitRow\(`expense-\$\{id\}`\);\s*splitHooks\.renderAll!\(\{ motion: true \}\)/, 'geloeschte Ausgabe klappt aus'],
+    ['split-expenses', /await collapseSplitRow\(`recurring-\$\{recurring!\.id\}`\);\s*splitHooks\.renderAll!\(\{ motion: true \}\)/, 'geloeschte Serie klappt aus'],
+    ['split-expenses', /splitHooks\.renderAll!\(\);[\s\S]{0,260}swapContent\(splitState\._container\?\.querySelector\(`#split-main \[data-row-key="recurring-\$\{id\}"\]`\) \?\? null, null\);/, 'Pausieren/Fortsetzen blendet die Serienzeile'],
+    // Die Geburtstage misst die gezeichnete Seite (Geburtstage PR 3):
+    // test-birthdays-page.js, 'Loeschen: die Zeile klappt aus ...'.
   ];
   const missing = modules.filter(([name, pattern]) => !pattern.test(pageSource(name))).map(([name, , what]) => `${name}.js: ${what}`);
   assert.deepEqual(missing, [], `Liste ohne Bewegung:\n  ${missing.join('\n  ')}`);
@@ -1735,16 +1740,17 @@ test('Listenbewegung R17: Notizen, Dokumente, Kontakte, Budget, Inventar, Abos, 
     ['notes', /class="note-card \$\{[^}]+\}"\s+data-id="\$\{note\.id\}"/],
     ['documents', /<article class="document-card\$\{[^}]+\}" data-id="\$\{doc\.id\}">/],
     ['documents', /<article class="list-row document-row\$\{[^}]+\}" data-id="\$\{doc\.id\}">/],
-    ['contacts', /contact-item" data-id="\$\{c\.id\}"/],
+    // Seit Kontakte PR 2 eine lit-Vorlage: das Attribut ist gebunden, ohne Anfuehrungszeichen.
+    ['contacts', /contact-item" data-id=\$\{c\.id\}/],
     // Die erwartete Abo-Zeile (#1844) hat keine Buchung und damit keine id;
     // jede Zeile MIT Buchung traegt sie weiter.
     ['budget', /const rowInteraction = masked \? ''\s*: fromSubscription \? `data-open-subscription="[^`]+`\s*: `data-id="\$\{e\.id\}"`;/],
-    ['inventory', /<div class="list-row" data-id="\$\{item\.id\}" data-md-id=/],
+    // Seit Inventar PR 2 eine lit-Vorlage: das Attribut ist gebunden, ohne Anfuehrungszeichen.
+    ['inventory', /<div class="list-row" data-id=\$\{item\.id\} data-md-id=/],
     ['subscriptions', /data-swipe-id="\$\{subscription\.id\}"/],
     ['split-expenses', /data-expense-id="\$\{expense\.id\}" data-row-key="expense-\$\{expense\.id\}"/],
     ['split-expenses', /data-expense-view="\$\{expense\.id\}" data-row-key="expense-\$\{expense\.id\}"/],
     ['split-expenses', /split-recurring-row\$\{[^}]+\}" data-row-key="recurring-\$\{recurring\.id\}"/],
-    ['birthdays', /data-swipe-id="\$\{birthday\.id\}"/],
   ];
   const bare = carried.filter(([name, pattern]) => !pattern.test(pageSource(name))).map(([name, pattern]) => `${name}.js: ${pattern}`);
   assert.deepEqual(bare, [], `Zeile ohne Wiedererkennungs-Attribut:\n  ${bare.join('\n  ')}`);
@@ -1834,13 +1840,13 @@ test('Kalender: das Filter-Popover ist das geteilte - Ein- und Ausgang aus layou
   // eine Kopie (`.cal-filters-popover`, eigene Ein-/Ausgangs-Regeln). Die
   // Bewegung des geteilten `.filter-popover` haelt test:mobile-chrome.
   assert.equal(ruleBodies('calendar.css', '.cal-filters-popover').length, 0, 'keine zweite Popover-Bewegung im Modul-Blatt');
-  const cal = pageSource('calendar');
+  const cal = calendarSource();
   assert.doesNotMatch(cal, /pop\.showPopover\(\)/, 'kein eigenes Popover im Kalender');
   assert.match(cal, /openFilterSheet\(\{[\s\S]{0,200}anchor: \(\) => _container\?\.querySelector\('#cal-filters'\)/, 'der Kalender verankert das geteilte Popover am Knopf');
 });
 
 test('Erststart: die Karte steht, der Schritt wechselt ueber swapContent mit fester Hoehe', () => {
-  const dash = pageSource('dashboard');
+  const dash = overviewBuildSource();
   const fn = dash.slice(dash.indexOf('function showOnboarding('), dash.indexOf('function maybeHintCustomize('));
   assert.doesNotMatch(fn, /overlay\.replaceChildren\(\)/, 'die Karte wird nicht mehr je Schritt neu gebaut');
   // Seit R24 (G6-Rundgang-P3-1) ueber focusStep: Hauptknopf nach Tastatur, Titel nach Tipp.
@@ -2090,7 +2096,9 @@ test('R18: der Aufgaben-Dialog schliesst mit dem Speichern - die aufziehende Zei
   // Der Fehlerpfad der Dokument-Verknuepfung haelt das Formular weiter offen.
   assert.match(save, /resetSubmit\(t\('tasks\.documentsLinkFailed'\)\);\s*btnError\(submitBtn\);/);
   // btnSuccess bleibt als Baustein fuer Formulare, die OFFEN bleiben.
-  assert.match(publicSource('components/modal.js'), /export function btnSuccess\(/);
+  // Since phase 4, B3 it lives in form-feedback.ts; modal.js re-exports it.
+  assert.match(publicSource('components/form-feedback.ts'), /export function btnSuccess\(/);
+  assert.match(publicSource('components/modal.js'), /^export \{[^}]*\bbtnSuccess,[^}]*\} from '\/components\/form-feedback\.ts';/m);
 });
 
 // --------------------------------------------------------------------------
@@ -2117,8 +2125,8 @@ const DRILL_DOWN_HOSTS = [
   // (D1) - gestartet wird er weiter vor dem Laden.
   ['settings/shell.js', /await swapRegion\(content, \(\) => \{\s*markLeaf\(\);\s*if \(toolbar\) renderToolbar\(toolbar, content, \{ activeLeaf, domain: leafDomain \}\);\s*loading = renderLeafContent\(content, activeLeaf, leafDomain, user, query\);\s*return loading;\s*\}, \{ direction: drill, fade: toolbar \}\);\s*await loading;/, 'Einstellungen: das Blatt gleitet mit seinem Geruest herein - vor dem Laden gestartet, nicht danach'],
   ['settings/shell.js', /if \(drill\) \{\s*await swapRegion\(content, \(\) => \{\s*markLeaf\(\);\s*paintOverview\(\);\s*\}, \{ direction: drill, fade: toolbar \}\);/, 'Einstellungen: zurueck zur Uebersicht'],
-  ['pages/health.js', /const drill = !narrow \? 0 : id === HEALTH_OVERVIEW_ID \? -1 : previous === HEALTH_OVERVIEW_ID \? 1 : 0;\s*if \(previous && previous !== id\) markAreaEntering\(route, drill\);/, 'Gesundheit: Uebersicht <-> Bereich, nur schmal'],
-  ['pages/health.js', /if \(panel\) swapContent\(panel, null, \{ direction \}\);/, 'Gesundheit: ueber den geteilten Helfer'],
+  ['pages/health/areas-nav.ts', /const drill = !narrow \? 0 : id === HEALTH_OVERVIEW_ID \? -1 : previous === HEALTH_OVERVIEW_ID \? 1 : 0;\s*if \(previous && previous !== id\) markAreaEntering\(route, drill\);/, 'Gesundheit: Uebersicht <-> Bereich, nur schmal'],
+  ['pages/health/areas-nav.ts', /if \(panel\) swapContent\(panel, null, \{ direction \}\);/, 'Gesundheit: ueber den geteilten Helfer'],
 ];
 
 test('R18: Drill-down gleitet mit Richtung - hinein +1, zurueck -1, ueber swapContent', () => {
@@ -2233,10 +2241,10 @@ test('DW-P3-11: der Speed-Dial der Uebersicht schliesst schneller, als er aufgeh
   const ms = (decl) => {
     const name = /var\((--(?:duration|transition)-[\w-]+)\)/.exec(decl ?? '')?.[1];
     assert.ok(name, `keine Token-Dauer in "${decl}"`);
-    const value = tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim();
+    const value = /** @type {string} */ (tokens.match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim());
     if (/^\d+ms$/.test(value)) return Number.parseInt(value, 10);
     const inner = /var\((--duration-[\w-]+)\)/.exec(value)?.[1];
-    return Number.parseInt(tokens.match(new RegExp(`${inner}:\\s*(\\d+)ms`))?.[1], 10);
+    return Number.parseInt(/** @type {string} */ (tokens.match(new RegExp(`${inner}:\\s*(\\d+)ms`))?.[1]), 10);
   };
   const exit = /transition:\s*([^;]+)/.exec(body('.fab-actions'))?.[1];
   const enter = /transition:\s*([^;]+)/.exec(body('.fab-actions--visible'))?.[1];
@@ -2251,7 +2259,7 @@ test('DW-P3-11: der Speed-Dial der Uebersicht schliesst schneller, als er aufgeh
 // growBars: "eine gebaute Bewegung, die nie zu sehen ist"). Ein Balken der
 // Uebersicht bewegt sich nur, wenn dashboard.js ihn ueber growBars waechst.
 test('DW-P3-10: kein Balken der Uebersicht traegt eine Transition, die nie laeuft', () => {
-  const page = publicSource('pages/dashboard.js');
+  const page = overviewBuildSource();
   const grows = /growBars\(/.test(page);
   const bars = ['.shopping-widget-list__bar', '.budget-widget__share-saved', '.budget-widget__goal-fill', '.rewards-goal__fill', '.health-widget__bar-fill', '.cycle-widget__ring-arc', '.nutrition-widget__fill'];
   const stray = [];
@@ -2368,16 +2376,16 @@ test('R18: stagger startet nicht unter der Seitenblende - und holt es danach nic
     const { stagger } = await import('../public/utils/ux.js');
     const host = motionEl('host');
     const rows = [motionEl('a'), motionEl('b')];
-    stagger(rows, { host });
+    stagger(/** @type {Parameters<typeof stagger>[0]} */ (/** @type {unknown} */ (rows)), /** @type {Parameters<typeof stagger>[1]} */ (/** @type {unknown} */ ({ host })));
     assert.equal(rows[0].calls.length, 0, 'unter der Blende setzt nichts die Zeilen auf 0');
     // Die Blende WAR das Einblenden dieses Aufbaus: ein spaeteres Neuzeichnen staffelt nicht nach.
     classes.delete('page-swapping');
     const again = [motionEl('a'), motionEl('b')];
-    stagger(again, { host });
+    stagger(/** @type {Parameters<typeof stagger>[0]} */ (/** @type {unknown} */ (again)), /** @type {Parameters<typeof stagger>[1]} */ (/** @type {unknown} */ ({ host })));
     assert.equal(again[0].calls.length, 0, 'der Merker ist verbraucht');
     // Ohne Seitenwechsel (Kaltstart, Reiter im Modul) staffelt es wie bisher.
     const fresh = [motionEl('x')];
-    stagger(fresh, { host: motionEl('anderer') });
+    stagger(/** @type {Parameters<typeof stagger>[0]} */ (/** @type {unknown} */ (fresh)), /** @type {Parameters<typeof stagger>[1]} */ (/** @type {unknown} */ ({ host: motionEl('anderer') })));
     assert.ok(staggered(fresh[0]));
   } finally { restore(); }
   await new Promise((r) => setTimeout(r, 500));
@@ -2539,12 +2547,12 @@ test('Blatt-Geste: die Abdunklung folgt dem Zug, kehrt beim Zurueckfedern zuruec
 
 test('Blatt-Geste: ohne animate oder unter reduzierter Bewegung bleibt es beim Ausgang des Stylesheets', async () => {
   for (const [name, env, opts] of [['reduzierte Bewegung', { reduced: true }, {}], ['kein animate', {}, { animate: false }]]) {
-    const restore = motionEnv(env);
+    const restore = motionEnv(/** @type {Parameters<typeof motionEnv>[0]} */ (/** @type {unknown} */ (env)));
     globalThis.requestAnimationFrame = (fn) => fn();
     try {
       const { wireSheetDrag } = await import('../public/utils/sheet-drag.js');
       let dismissed = 0;
-      const sheet = gestureSheet(opts);
+      const sheet = gestureSheet(/** @type {Parameters<typeof gestureSheet>[0]} */ (/** @type {unknown} */ (opts)));
       wireSheetDrag(sheet.panel, { onDismiss: () => { dismissed += 1; } });
       sheet.start(600); sheet.move(700, 16); sheet.end(700, 1);
       assert.equal(dismissed, 1, name);
@@ -2668,7 +2676,7 @@ test('R18: der Leerzustand bleibt in der 300-ms-Regel - keine Verzoegerung am Kn
 });
 
 test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster und Achse stehen', () => {
-  const health = pageSource('health');
+  const health = healthSource();
   assert.match(health, /import \{[^}]*\bdrawChartOnce\b[^}]*\} from '\/utils\/ux\.js';/);
   const chart = health.slice(health.indexOf('function chartMarkup(metric, series'), health.indexOf('// Erfassungs-Modal'));
   assert.match(chart, /\$\{grid\}\s*<g class="health-chart__lines">\s*\$\{area\}\s*\$\{seriesSvg\}\s*<\/g>\s*\$\{xLabels\}/, 'Flaeche und Kurven in EINER Gruppe - an ihr haengt der Beschnitt');
@@ -2677,7 +2685,10 @@ test('R18: die Vitalwert-Kurven zeichnen sich einmal ein (drawChartOnce), Raster
 
 test('R18: der Theme-Wechsel blendet ueber die Wurzel - nur der gewaehlte, nicht der Nachtwechsel der Wand', async () => {
   const router = publicSource('router.js');
-  const apply = router.slice(router.indexOf('applyTheme: (value) => {'), router.indexOf('applyTheme: (value) => {') + 2600);
+  // Seit B2 (Phase 4) ist der Wechsel die benannte Funktion, die der Router bei public/shell/theme.ts registriert.
+  assert.match(router, /registerTheme\(\{[\s\S]*?\bapplyTheme: applyChosenTheme,/, 'die Shell bekommt den gewaehlten Wechsel');
+  assert.ok(router.includes('function applyChosenTheme(value) {'), 'applyChosenTheme fehlt');
+  const apply = router.slice(router.indexOf('function applyChosenTheme(value) {'), router.indexOf('function applyChosenTheme(value) {') + 2600);
   assert.match(apply, /swapTheme\(\(\) => \{/, 'der sichtbare Wechsel laeuft im Callback');
   assert.doesNotMatch(publicSource('utils/wall-mode.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''), /swapTheme|startViewTransition/, 'die Wand schaltet nachts ohne Blende');
 
@@ -2727,8 +2738,7 @@ test('R18: der Theme-Wechsel blendet ueber die Wurzel - nur der gewaehlte, nicht
 // (Codex zu #1794). Gespeichert IST die Aufgabe - deshalb eine Meldung auf der
 // Seite und kein zweiter Versuch am Formular.
 test('tasks: a failing reload after the dialog closed is reported on the page, not on the closed dialog', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
+  const src = pageText('tasks');
   const submit = src.slice(src.indexOf('async function handleFormSubmit('));
   const closed = submit.indexOf('closeModal({ force: true, context: dialog });');
   assert.ok(closed > 0, 'der Dialog schliesst vor dem Neuladen');
@@ -2815,7 +2825,7 @@ test('jede @keyframes hat einen Nutzer - im Stylesheet oder im Skript', () => {
   const walk = (dir) => {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
       const url = new URL(ent.name + (ent.isDirectory() ? '/' : ''), dir);
-      if (ent.isDirectory()) { if (ent.name !== 'vendor') walk(url); } else if (/\.(?:js|html)$/.test(ent.name)) scripts.push(readFileSync(url, 'utf8'));
+      if (ent.isDirectory()) { if (ent.name !== 'vendor') walk(url); } else if (/\.(?:js|ts|html)$/.test(ent.name)) scripts.push(readFileSync(url, 'utf8'));
     }
   };
   walk(new URL('../public/', import.meta.url));
@@ -2850,7 +2860,7 @@ test('Mehr-Blatt und Suche: der Hub federt, die Blende der Einfahrt nicht (Criti
 });
 
 test('Diagramme der Gesundheit zeichnen sich einmal ein: Mini-Trends, Aktivitaet, Laborwerte, Zyklus-Trends (Critique 2026-10-16, A5)', () => {
-  const health = pageSource('health');
+  const health = healthSource();
   // Der Helfer: Linien an `.health-chart__lines`, Balken an `.chart__bar`, Merker = Diagrammname.
   const helper = health.slice(health.indexOf('function drawHealthCharts('), health.indexOf('function sparklineMarkup('));
   assert.match(helper, /drawChartOnce\(`\$\{prefix\}:\$\{svg\.getAttribute\('aria-label'\)/);
@@ -2929,14 +2939,15 @@ test('R19: das Skelett blendet nach --duration-sm ein und schimmert nur mit tran
 });
 
 test('R19: die Uebersicht blendet vom Skelett zum Inhalt ueber swapContent', () => {
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = overviewBuildSource();
   assert.match(src, /const fromSkeleton = Boolean\(shell\.querySelector\('\.widget-skeleton'\)\)\s*&& !document\.documentElement\.classList\.contains\('page-swapping'\);/);
   // Seit R21 (D5) misst der Rueckruf nach dem Zeichnen noch das Heute-Blatt
   // (measurePhoneProgram) - im selben Rueckruf, also unter derselben Blende.
   // Seit DW-P1-2 kommt das Markup aus dashboardShellHtml() (der stille Abgleich
-  // liest daraus voraus, welche Zeilen gehen) - gezeichnet wird es hier.
-  assert.match(src, /const html = dashboardShellHtml\(displayCfg,/);
-  assert.match(src, /swapContent\(shell, \(\) => \{\s*setHtml\(shell, html\);[\s\S]{0,1600}?\}, \{ animate: fromSkeleton \}\);/);
+  // liest daraus voraus, welche Zeilen gehen) - gezeichnet wird es hier,
+  // seit Schritt 2c als lit-Vorlage ueber draw().
+  assert.match(src, /const shellMarkup = dashboardShellHtml\(displayCfg,/);
+  assert.match(src, /swapContent\(shell, \(\) => \{\s*draw\(shell, shellMarkup\);[\s\S]{0,1600}?\}, \{ animate: fromSkeleton \}\);/);
 });
 
 /* 12. GERICHTETER WECHSEL EINER REGION (R19, Critique 2026-10-16): der
@@ -3382,7 +3393,7 @@ test('easingToken reicht eine linear()-Kurve unveraendert durch', async () => {
 // laeuft auf --ease-out. Gelesen wird der CODE, nicht die Kommentare, die
 // den Befund erzaehlen.
 test('DW-P2-2: dashboard.js liest keine Glasfeder - ausser dem Blatt-Eintritt', () => {
-  const src = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const src = overviewBuildSource();
   const code = withoutCommentsKeepingLines(src);
   const offenders = code.split('\n')
     .map((line, i) => ({ line, at: i + 1 }))

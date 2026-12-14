@@ -10,6 +10,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { tempDir } from './tmp-dir.js';
 
 const { backupKeyFieldHtml, keyFieldAfterError, keyFieldDescribedBy, encodeBackupKey } = await import('../public/settings/backup-key.js');
 
@@ -63,17 +66,68 @@ test('Gruende: Schluessel gefragt zeigt das Feld, bewiesener Schluessel behaelt 
 // `backup_local_failed` answers only the WebDAV routes (#2622).
 const NOT_RESTORE_REASONS = ['backup_verify_failed', 'backup_local_failed'];
 
+/**
+ * Der Text, in dem die Gruende des Servers stehen: server/db.js und die beiden
+ * Module, in die Backup und Restore aus ihr gezogen sind (server/db/).
+ */
+function serverReasonSources() {
+  return ['../server/db.js', '../server/db/backup.ts', '../server/db/restore.ts']
+    .map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'))
+    .join('\n');
+}
+
+/**
+ * Was ein Restore an Backups schreibt, in einem eigenen Prozess gemessen: die
+ * echte server/db.js mit einer Temp-Datenbank, ein Backup davon, dann der
+ * Restore dieses Backups. Gezaehlt werden die beiden Wege, auf denen
+ * backupToFile() schreibt (`database.backup()` und `VACUUM INTO`).
+ * @returns {string[]}
+ */
+function backupWritesDuringRestore() {
+  const child = `
+    import Database from 'better-sqlite3-multiple-ciphers';
+    process.env.DB_PATH = process.env.PROBE_DIR + '/yuvomi.db';
+    const db = await import(new URL('server/db.js', process.env.PROBE_BASE).href);
+    db.init();
+    const backup = await db.backupToFile(process.env.PROBE_DIR + '/vorher.db');
+    const writes = [];
+    const backupApi = Database.prototype.backup;
+    Database.prototype.backup = function (...args) { writes.push('database.backup()'); return backupApi.apply(this, args); };
+    const prepare = Database.prototype.prepare;
+    Database.prototype.prepare = function (sql, ...rest) {
+      if (/VACUUM\\s+INTO/i.test(String(sql))) writes.push('VACUUM INTO');
+      return prepare.call(this, sql, ...rest);
+    };
+    await db.restoreFromFile(backup);
+    process.stdout.write('\\nPROBE ' + JSON.stringify(writes) + '\\n');
+    process.exit(0);
+  `;
+  /** @type {Record<string, string | undefined>} */
+  const env = {
+    ...process.env, PROBE_DIR: tempDir('yuvomi-restore-writes-'), PROBE_BASE: new URL('../', import.meta.url).href,
+    DB_ENCRYPTION_AUTO_KEY: 'false', LOG_LEVEL: 'error',
+  };
+  delete env.DB_ENCRYPTION_KEY;
+  delete env.NODE_OPTIONS;
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', child], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8', env,
+  });
+  const line = String(run.stdout).split('\n').find((l) => l.startsWith('PROBE '));
+  if (run.status !== 0 || !line) throw new Error(`Restore-Probe gescheitert (exit ${run.status}): ${run.stderr}`);
+  return JSON.parse(line.slice('PROBE '.length));
+}
+
 test('jeder Grund, den der Server kennt, hat im Dialog eine Regel', () => {
   // Die Liste steht im Server; faellt dort ein neuer Grund dazu, muss er hier
   // bewusst eingeordnet werden, statt still auf „reset" zu fallen.
-  const db = readFileSync(new URL('../server/db.js', import.meta.url), 'utf8');
+  const db = serverReasonSources();
   const route = readFileSync(new URL('../server/routes/backup.js', import.meta.url), 'utf8');
   const reasons = new Set([...`${db}\n${route}`.matchAll(/'((?:backup|own|restore)_[a-z_]+)'/g)].map((m) => m[1]));
   for (const reason of NOT_RESTORE_REASONS) reasons.delete(reason);
-  // Die Ausnahme haelt nur, solange der Restore kein Backup schreibt.
-  const restoreBody = db.slice(db.indexOf('async function restoreFromFile('), db.indexOf('\n}\n', db.indexOf('async function restoreFromFile(')));
-  assert.ok(restoreBody.length > 100, 'restoreFromFile() gefunden');
-  assert.doesNotMatch(restoreBody, /backupToFile/, 'restoreFromFile() schreibt ein Backup - backup_verify_failed erreicht dann den Dialog');
+  // Die Ausnahme haelt nur, solange der Restore kein Backup schreibt: am
+  // laufenden Programm, ein Restore ohne Aufruf der Backup-API oder VACUUM INTO.
+  assert.deepEqual(backupWritesDuringRestore(), [],
+    'restoreFromFile() schreibt ein Backup - backup_verify_failed erreicht dann den Dialog');
   const known = {
     backup_key_required: 'show', backup_key_wrong: 'show', backup_key_invalid: 'show',
     backup_damaged: 'keep', backup_unreadable: 'keep', backup_corrupt: 'keep', restore_in_progress: 'keep', restore_busy: 'keep', own_key_missing: 'reset',
@@ -265,7 +319,7 @@ test('Fehlertext: jeder bekannte Grund hat einen eigenen Key, ein unbekannter de
       'settings.backupRestoreErrorGeneric', JSON.stringify(params));
   }
   // Jeder Grund aus dem Server steht in der Tabelle - dieselbe Quelle wie oben.
-  const db = readFileSync(new URL('../server/db.js', import.meta.url), 'utf8');
+  const db = serverReasonSources();
   const route = readFileSync(new URL('../server/routes/backup.js', import.meta.url), 'utf8');
   const reasons = new Set([...`${db}\n${route}`.matchAll(/'((?:backup|own|restore)_[a-z_]+)'/g)].map((m) => m[1]));
   for (const reason of NOT_RESTORE_REASONS) reasons.delete(reason);

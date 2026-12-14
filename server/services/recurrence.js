@@ -157,7 +157,7 @@ function parseUntilDate(str) {
 //   YYYYMMDD          - ein Datum. Die Serie endet mit diesem Tag, und zwar
 //                       ganz. So schreiben Ganztagsserien ihr Ende, und so
 //                       schreibt es auch Yuvomis eigener Serienschnitt
-//                       (calendar-occurrence-overrides.js: der Vortag).
+//                       (calendar-occurrence-overrides/structure.js: der Vortag).
 //   YYYYMMDDTHHMMSSZ  - ein ZEITPUNKT in UTC.
 //   YYYYMMDDTHHMMSS   - eine Ortszeit ohne Zone. RFC 5545 verlangt bei einem
 //                       DTSTART mit TZID eigentlich die UTC-Form; Server halten
@@ -803,7 +803,7 @@ function hasAnyOccurrence(dateKey, rrule, { utcDiffersFromLocal = false } = {}) 
  * Endet die Regel vor dem Tag, an dem die Serie beginnt? (#1607)
  *
  * `FREQ=DAILY;UNTIL=20260930` ab dem 2. Oktober hat die richtige FORM, und
- * mehr prueft `rrule()` in `middleware/validate.js` nicht - der Validator
+ * mehr prueft `rrule()` in `api/formats.ts` nicht - der Validator
  * kennt kein Startdatum. Die Frage steht deshalb hier, als eigene Funktion,
  * und NICHT in `hasAnyOccurrence`: das lesen auch Countdown-Kachel und
  * Serien-Teilung, und eine eingelesene Fremdserie mit so einer Regel zeigt der

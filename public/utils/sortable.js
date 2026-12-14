@@ -66,6 +66,8 @@ function prefersReducedMotion() {
  *        die verschobene Zeile da, bis irgendetwas anderes neu zeichnet.
  * @param {(evt: object) => void|Promise<void>} opts.onEnd - Callback nach Drop;
  *        bekommt das rohe SortableJS-Event (item, from, to, oldIndex, newIndex, ...)
+ * @param {boolean} [opts.rendererOwned=false] - Die Zeilen gehoeren einem
+ *        Renderer (lit-html `repeat()`), nicht SortableJS: siehe unten.
  * @returns {Promise<object|null>} die Sortable-Instanz (zum späteren `.destroy()`) oder null
  */
 /**
@@ -85,10 +87,27 @@ function liftDragImage(frames = 30) {
   requestAnimationFrame(() => tick(frames));
 }
 
-export async function makeSortable(listEl, { handle, draggable, filter, group, sort = true, onEnd } = {}) {
+/*
+ * ZEILEN EINES RENDERERS GEHEN ZURUECK, BEVOR DER ZUG GEMELDET WIRD
+ * (`rendererOwned`, Phase 3 P2). SortableJS verschiebt die gezogene Zeile
+ * selbst im DOM. lit-html `repeat()` fuehrt dagegen um jede Zeile zwei
+ * Kommentar-Marker und verschiebt Zeilen nur ueber sie; eine Zeile, die
+ * SortableJS an den Markern vorbei umhaengt, liegt danach im Bereich einer
+ * fremden Zeile, und der naechste Zug nimmt sie mit. Deshalb wird die Zeile
+ * vor `onEnd` genau dorthin zurueckgelegt, wo sie beim Aufnehmen stand (vor
+ * ihren alten Nachbarknoten), und der Aufrufer zeichnet die neue Reihenfolge
+ * aus seinem Zustand - dasselbe Muster wie SortableJS' eigene Vue-Anbindung
+ * (vue.draggable.next, `onDragUpdate`: removeNode + insertNodeAt(oldIndex),
+ * dann das Modell). Auch ein Zug zurueck auf denselben Platz (kein `onEnd`)
+ * legt die Zeile zurueck: SortableJS kann sie auf der anderen Seite eines
+ * Markers abgesetzt haben.
+ */
+export async function makeSortable(listEl, { handle, draggable, filter, group, sort = true, onEnd, rendererOwned = false } = {}) {
   if (!listEl || typeof onEnd !== 'function') return null;
   const Sortable = await loadSortable();
   const reduced = prefersReducedMotion();
+  /** Wo die gezogene Zeile beim Aufnehmen stand (nur `rendererOwned`). @type {{ parent: Node, next: Node | null } | null} */
+  let home = null;
   return Sortable.create(listEl, {
     handle,
     draggable,
@@ -119,8 +138,15 @@ export async function makeSortable(listEl, { handle, draggable, filter, group, s
     ghostClass: 'sortable-ghost',
     chosenClass: 'sortable-chosen',
     dragClass: 'sortable-drag',
-    onStart() { liftDragImage(); },
+    onStart(/** @type {{ item: HTMLElement }} */ evt) {
+      liftDragImage();
+      if (rendererOwned && evt.item.parentNode) home = { parent: evt.item.parentNode, next: evt.item.nextSibling };
+    },
     onEnd(evt) {
+      if (home) {
+        home.parent.insertBefore(/** @type {Node} */ (evt.item), home.next);
+        home = null;
+      }
       // ZWISCHEN LISTEN ZAEHLT DER INDEX NICHT. Die Bedingung war
       // `oldIndex === newIndex` und stimmte, solange jede Liste fuer sich blieb:
       // gleicher Platz hiess dann "nichts passiert". Mit `group` (#808:

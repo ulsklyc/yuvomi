@@ -4,6 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.CustomEvent = class CustomEvent extends Event {
@@ -344,7 +345,7 @@ test('ein fehlgeschlagenes DELETE behaelt die Kategorie und meldet keine Aenderu
 });
 
 test('ohne Argument traegt das Ereignis ein leeres detail, kein undefined', () => {
-  // `refresh(e.detail)` in notes.js liest `change.action` - kaeme hier `undefined`
+  // `refresh(e.detail)` in notes/dialogs/category-manager.ts liest `change.action` - kaeme hier `undefined`
   // heraus, wuerde jede Mutation ausser dem Loeschen am Zugriff scheitern.
   let seen = 'nicht gefeuert';
   const manager = managerWithCategory();
@@ -461,9 +462,8 @@ test('ohne errorFallbackKey sagt der Verwalter den allgemeinen Satz, nie den des
 });
 
 test('der Einkauf verlangt den allgemeinen Satz an beiden Verwaltern', async () => {
-  const { readFileSync } = await import('node:fs');
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
-  const page = withoutCommentsKeepingLines(readFileSync(new URL('../public/pages/shopping.js', import.meta.url), 'utf8'));
+  const page = withoutCommentsKeepingLines(pageSource('shopping'));
   const calls = [...page.matchAll(/manager\.configure\(\{[\s\S]*?\n\s*\}\);/g)].map((m) => m[0]);
   assert.equal(calls.length, 2, 'Laeden und Kategorien');
   for (const call of calls) assert.match(call, /errorFallbackKey:\s*'common\.errorGeneric'/);
@@ -614,11 +614,11 @@ test('without alreadyDeletedReason a failed delete stays a failure', async () =>
 });
 
 test('every page names the alreadyDeletedReason of its manager, once per manager', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+  const { readFileSync } = await import('node:fs');
   const { withoutCommentsKeepingLines } = await import('./source-text.js');
   const dir = new URL('../public/pages/', import.meta.url);
   const found = [];
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const page = withoutCommentsKeepingLines(readFileSync(new URL(file, dir), 'utf8'));
     for (const m of page.matchAll(/alreadyDeletedReason:\s*'([^']+)'/g)) found.push(`${file}: ${m[1]}`);
   }
@@ -626,14 +626,14 @@ test('every page names the alreadyDeletedReason of its manager, once per manager
     // #1909: die Orte und Kategorien des Inventars nennen ihr "gibt es nicht mehr",
     // seit der letzten Scheibe auch Budget, Aufgaben, Kontakte, Notizen und Vorrat.
     'budget.js: budget_category_not_found',
-    'contacts.js: contacts_category_not_found',
-    'inventory.js: inventory_category_not_found',
-    'inventory.js: inventory_location_not_found',
-    'notes.js: notes_category_not_found',
+    'contacts/dialogs/category-manager.ts: contacts_category_not_found',
+    'inventory/dialogs/managers.ts: inventory_category_not_found',
+    'inventory/dialogs/managers.ts: inventory_location_not_found',
+    'notes/dialogs/category-manager.ts: notes_category_not_found',
     'pantry.js: pantry_location_not_found',
-    'shopping.js: shopping_category_not_found',
-    'shopping.js: shopping_store_not_found',
-    'tasks.js: tasks_category_not_found',
+    'shopping/dialogs/managers.ts: shopping_category_not_found',
+    'shopping/dialogs/managers.ts: shopping_store_not_found',
+    'tasks/dialogs/tags.ts: tasks_category_not_found',
   ]);
 });
 
@@ -737,4 +737,82 @@ test('wording options: an empty or missing value never blanks a text', async () 
     'category.added', 'category.renamed', 'category.deleted',
   ]);
   assert.equal(rowActionLabels(blank).at(-1), 'category.deleteNamed');
+});
+
+// #2810: a manager whose keys are ids (the pantry locations) sends the order as
+// numbers; every other manager keeps sending the key text its route reads.
+/** @param {Record<string, unknown>} options */
+async function sentOrder(options) {
+  const manager = managerWithCategory(options);
+  manager._fetch = async () => {};
+  manager._announceMove = () => {};
+  manager._notifyChanged = () => {};
+  const previousPatch = api.patch;
+  /** @type {any} */
+  let sent = null;
+  api.patch = async (/** @type {string} */ _path, /** @type {any} */ body) => { sent = body; return { data: [] }; };
+  try {
+    await manager._persistOrder('', ['5', '3', '12'], '3');
+  } finally {
+    api.patch = previousPatch;
+  }
+  return sent?.order;
+}
+
+test('numericKeys: the order goes out as numbers', async () => {
+  assert.deepEqual(await sentOrder({ numericKeys: true }), [5, 3, 12]);
+});
+
+test('without numericKeys the order stays the key text', async () => {
+  assert.deepEqual(await sentOrder({}), ['5', '3', '12']);
+  assert.deepEqual(await sentOrder({ numericKeys: 'yes' }), ['5', '3', '12'], 'only a real true switches it on');
+});
+
+// The order of the sub rows (child locations of the inventory) follows the
+// same option: `PATCH basePath/{parent}/subcategories/reorder`.
+/** @param {Record<string, unknown>} options */
+async function sentSubOrder(options) {
+  const manager = managerWithCategory(options);
+  manager._fetch = async () => {};
+  manager._renderSublist = () => {};
+  manager._announceMove = () => {};
+  manager._notifyChanged = () => {};
+  const previousPatch = api.patch;
+  /** @type {any} */
+  let sent = null;
+  /** @type {string} */
+  let sentPath = '';
+  api.patch = async (/** @type {string} */ path, /** @type {any} */ body) => { sentPath = path; sent = body; return { data: [] }; };
+  try {
+    await manager._persistSubOrder('7', ['5', '3', '12'], '3');
+  } finally {
+    api.patch = previousPatch;
+  }
+  return { path: sentPath, order: sent?.order };
+}
+
+test('numericKeys: the order of the sub rows goes out as numbers too', async () => {
+  const sent = await sentSubOrder({ numericKeys: true });
+  assert.match(sent.path, /\/7\/subcategories\/reorder$/);
+  assert.deepEqual(sent.order, [5, 3, 12]);
+});
+
+test('without numericKeys the order of the sub rows stays the key text', async () => {
+  assert.deepEqual((await sentSubOrder({})).order, ['5', '3', '12']);
+});
+
+// The shopping categories joined in #2810 (group 8): their keys are row ids too,
+// and the route reads the order as numbers.
+test('numericKeys: only the managers keyed by row ids switch it on (pantry and inventory locations, shopping categories)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { withoutCommentsKeepingLines } = await import('./source-text.js');
+  const dir = new URL('../public/pages/', import.meta.url);
+  const found = [];
+  for (const file of pageSourceFiles()) {
+    const page = withoutCommentsKeepingLines(readFileSync(new URL(file, dir), 'utf8'));
+    for (const m of page.matchAll(/basePath:\s*'([^']+)'[\s\S]*?\}\);/g)) {
+      if (/numericKeys:\s*true/.test(m[0])) found.push(`${file}: ${m[1]}`);
+    }
+  }
+  assert.deepEqual(found.sort(), ['inventory/dialogs/managers.ts: /inventory/locations', 'pantry.js: /pantry/locations', 'shopping/dialogs/managers.ts: /shopping/categories']);
 });

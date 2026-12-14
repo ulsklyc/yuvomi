@@ -20,7 +20,7 @@ import appleRouter from './calendar/apple.js';
 import subscriptionsRouter from './calendar/subscriptions.js';
 import feedRouter from './calendar/feed.js';
 import localCalendarsRouter from './calendar/local-calendars.js';
-import crudRouter from './calendar/crud.js';
+import crudRouter from './calendar/crud/index.ts';
 import caldavRouter from './calendar/caldav.js';
 import outlookRouter from './calendar/outlook.js';
 import syncTargetsRouter from './calendar/sync-targets.js';

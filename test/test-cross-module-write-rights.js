@@ -49,9 +49,11 @@ import express from 'express';
 const dbmod = await import('../server/db.js');
 const { default: mealsRouter } = await import('../server/routes/meals.js');
 const { default: recipesRouter } = await import('../server/routes/recipes.js');
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
-const { default: housekeepingRouter } = await import('../server/routes/housekeeping.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
+const { default: housekeepingRouter } = await import('../server/routes/housekeeping/index.ts');
 const { default: pantryRouter } = await import('../server/routes/pantry.js');
+const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 const db = dbmod.get();
 
@@ -67,6 +69,7 @@ const LIST = db.prepare(`INSERT INTO shopping_lists (name, created_by) VALUES ('
 let actor = { id: U, scopes: null };
 const app = express();
 app.use(express.json());
+app.use(defaultEmptyBody);
 app.use((req, _res, next) => {
   const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(actor.id);
   req.authUserId = user.id;
@@ -83,6 +86,8 @@ app.use('/api/v1/recipes', recipesRouter);
 app.use('/api/v1/shopping', shoppingRouter);
 app.use('/api/v1/housekeeping', housekeepingRouter);
 app.use('/api/v1/pantry', pantryRouter);
+// The central error handler answers the 400 of validateRequest() as JSON (#2810).
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
 test.after(() => { server.close(); });
@@ -265,17 +270,20 @@ function seedPantryItem(name) {
     "INSERT INTO pantry_items (name, quantity, unit, created_by) VALUES (?, 1, 'pcs', ?)",
   ).run(name, U).lastInsertRowid);
 }
-const matchCount = () => db.prepare('SELECT COUNT(*) AS c FROM recipe_ingredient_pantry_matches').get().c;
+// Die Zuordnung nennt seit #1448 Teil 4 das Produkt, fuer den Haushalt.
+const matchCount = () => db.prepare('SELECT COUNT(*) AS c FROM pantry_product_matches').get().c;
 
 test('Vorbedingung: mit vollem Recht laesst sich eine Zutat dem Vorrat zuordnen', async () => {
   asMember({});
   const recipeId = seedRecipe(['Mehl-zuordnung']);
   const item = seedPantryItem('Mehl im Schrank');
+  const vorher = matchCount();
   const res = await call('PUT', `/recipes/${recipeId}/ingredient-match`, {
     name: 'Mehl-zuordnung', pantryItemId: item,
   });
   assert.equal(res.status, 200);
   assert.equal(res.body.data.pantry_item_id, item);
+  assert.equal(matchCount(), vorher + 1, 'die Zaehlung unten misst die Tabelle, in die geschrieben wird');
 });
 
 for (const stufe of ['none', 'read']) {

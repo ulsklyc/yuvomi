@@ -6,7 +6,7 @@
  *
  *  1. Kennt die Web Share API den Typ überhaupt? Ihre Liste teilbarer Dateien
  *     enthält KEINE Office-Formate: von den zehn Upload-Typen in
- *     server/routes/documents.js (ALLOWED_MIME) sind sechs teilbar. Am
+ *     server/routes/documents/items.ts (ALLOWED_MIME) sind sechs teilbar. Am
  *     03.09.2026 an MDN geprüft, nicht aus dem Gedächtnis - die Analogie
  *     "Download geht, also geht Teilen" hätte vier Typen unterschlagen.
  *  2. Kann DIESER Browser DIESE Datei teilen? Das entscheidet
@@ -42,7 +42,7 @@ export function isShareableMime(mime) {
 
 /**
  * Warum Teilen für dieses Dokument (nicht) geht.
- * @param {{ name?: string, mime_type?: string }} doc
+ * @param {{ name?: string, mime_type?: string | null }} doc
  * @param {{ navigator?: object, secure?: boolean, FileCtor?: typeof File }} [env] nur für Tests
  * @returns {'ok'|'type'|'insecure'|'browser'}
  *   'ok'       - Browser kann eine Datei dieses Typs teilen

@@ -2,7 +2,7 @@
  * Tests: ein Dialog, der erst nach einer Antwort aufgeht, verdraengt keinen
  * anderen (#1997, #2134)
  * Module: public/components/budget-transfer-dialog.js,
- *         public/components/quick-links-manager.js, public/pages/birthdays.js,
+ *         public/pages/birthdays.js,
  *         calendar.js, contacts.js, documents.js, inventory.js, pantry.js,
  *         recipes.js, rewards.js, shopping.js, split-expenses.js, waste.js,
  *         public/settings/pages/admin-family.js, modules-health.js,
@@ -30,6 +30,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mountedMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -41,20 +42,21 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
   ?? (() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 
 const { openTransferDialog } = await import('../public/components/budget-transfer-dialog.js');
-const { openQuickLinksManager } = await import('../public/components/quick-links-manager.js');
-const { __test: birthdays } = await import('../public/pages/birthdays.js');
-const { __test: calendar } = await import('../public/pages/calendar.js');
-const { __test: contacts } = await import('../public/pages/contacts.js');
-const { __test: inventory } = await import('../public/pages/inventory.js');
+const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
+const { __test: calendar } = await import('../public/pages/calendar/index.ts');
+const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
+const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 const { __test: pantry } = await import('../public/pages/pantry.js');
 const { __test: recipes } = await import('../public/pages/recipes.js');
-const { __test: rewards } = await import('../public/pages/rewards.js');
-const { __test: shopping } = await import('../public/pages/shopping.js');
-const { __test: split } = await import('../public/pages/split-expenses.js');
-const { __test: waste } = await import('../public/pages/waste.js');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
+const { __test: shopping } = await import('../public/pages/shopping/index.ts');
+const { __test: split } = await import('../public/pages/split-expenses/index.ts');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: waste } = /** @type {{ __test: any }} */ (await import('../public/pages/waste/index.ts'));
 const { __test: family } = await import('../public/settings/pages/admin-family.js');
 const { __test: health } = await import('../public/settings/pages/modules-health.js');
-const { __test: documents } = await import('../public/pages/documents.js');
+const { __test: documents } = await import('../public/pages/documents/index.ts');
 const { __test: install } = await import('../public/settings/pages/modules-install.js');
 const { bindDefaultPoints } = await import('../public/settings/pages/modules-rewards.js');
 
@@ -100,9 +102,9 @@ test('#1997: Umbuchung bearbeiten - laedt erst, oeffnet nur im Kontext von vorhe
   });
 });
 
-test('#1997: Schnellzugriffe verwalten', async () => {
-  await faehre('Schnellzugriffe', { oeffne: () => openQuickLinksManager({}) });
-});
+// #1997 Schnellzugriffe verwalten: held in the browser since Phase 3, P2 - the manager renders
+// with lit-html, which needs a real DOM (test:quick-links-browser, "late answer: the first list
+// arriving after a route change opens nothing" and "newer wish wins: ...").
 
 test('#1997: Geburtstage aus Kontakten importieren', async () => {
   await faehre('Geburtstags-Import', {
@@ -293,7 +295,7 @@ test('#1997: Kontakt A, dann B gewaehlt - offen ist B, wer auch zuerst antwortet
     oeffneB: () => contacts.openContactModal({ mode: 'edit', contact: bo }),
     antwortA: { data: ada },
     antwortB: { data: bo },
-    istB: (opts) => String(opts.content).includes('Zweitname') && !String(opts.content).includes('Lovelace'),
+    istB: (opts) => mountedMarkup(opts).includes('Zweitname') && !mountedMarkup(opts).includes('Lovelace'),
   });
 });
 

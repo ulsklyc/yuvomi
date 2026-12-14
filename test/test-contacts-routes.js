@@ -11,7 +11,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
-import express from 'express';
+import { createContactsMealsApp } from './contacts-meals-app.js';
 
 let passed = 0, failed = 0;
 async function asyncTest(name, fn) {
@@ -27,7 +27,7 @@ freshTestDbPath('contacts-routes');
 process.env.SESSION_SECRET = 'contacts-routes-test-secret-32bytes-long';
 
 const db = await import('../server/db.js');
-const { default: contactsRouter, validateAddresses } = await import('../server/routes/contacts.js');
+const { validateAddresses } = await import('../server/routes/contacts.js');
 db.init();
 const database = db.get();
 
@@ -36,13 +36,15 @@ const famUserId = database.prepare(
   "INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES ('contacts-fam', 'Fam Mitglied', 'x', '#007AFF', 'member')"
 ).run().lastInsertRowid;
 
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; req.session = { userId: 1 }; next(); });
-app.use('/contacts', contactsRouter);
+// Am echten Praefix samt Fehlerhandler (#2810): validateRequest() findet die
+// Operation ueber `req.baseUrl`.
+const app = await createContactsMealsApp({
+  mount: ['contacts'],
+  auth: (req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; req.session = { userId: 1 }; next(); },
+});
 const server = app.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
-const base = `http://127.0.0.1:${server.address().port}/contacts`;
+const base = `http://127.0.0.1:${server.address().port}/api/v1/contacts`;
 
 const jget = async (u) => { const r = await fetch(u); return { status: r.status, body: await r.json().catch(() => null) }; };
 const jsend = async (u, method, body) => {
@@ -250,7 +252,10 @@ try {
   await asyncTest('POST / mit ungültigem birthday-Format → 400', async () => {
     const { status, body } = await jsend(`${base}`, 'POST', { name: 'Bad BDay', birthday: '18.07.1990' });
     assert(status === 400, `Status ${status}`);
-    assert(/geburtstag|birthday|YYYY-MM-DD/i.test(body.error), 'Fehlermeldung nennt Datum/Format');
+    // Seit #2810 weist das Schema die Form vor der Route ab, mit dem Grund der
+    // Route (`contacts_birthday_invalid`) und dem Feld.
+    assert(body.reason === 'contacts_birthday_invalid', `reason ${body.reason}`);
+    assert(body.fields?.some((/** @type {any} */ f) => f.path === 'body/birthday'), 'das Feld ist benannt');
   });
 
   // PUT: birthday setzen/ändern (Audit R2: Feld ist jetzt im Kontakt-Formular),
@@ -428,34 +433,39 @@ try {
   // Absage traegt jetzt `reason`, eine Grenze als `params.limit`; der englische
   // `error` bleibt wortgleich fuer API-Clients.
   // ------------------------------------------------------------------
+  // Was die Gestalt verletzt (keine Liste, kein Objekt, ohne Bezeichnung oder
+  // Wert, kein Text, `isPrimary` kein Boolean), weist seit #2810 das Schema vor
+  // der Route ab: mit seinem festen Satz, `fields` und - fuer "keine Liste" -
+  // dem Grund des Feldes, sonst `validation`. Der Rest bleibt Fall der Route.
+  const SCHEMA = 'The request does not match the documented schema.';
   const MV_CASES = [
     // [Feld, Wert, Grund, Grenze, error]
-    ['phones', 'keine Liste', 'contacts_phone_entry_invalid', undefined, 'Phones must be an array'],
+    ['phones', 'keine Liste', 'contacts_phone_entry_invalid', undefined, SCHEMA],
     ['phones', Array.from({ length: 21 }, (_, i) => ({ label: 'm', value: `0${i}` })), 'contacts_phones_too_many', 20, 'Too many phone entries (max 20)'],
-    ['phones', [null], 'contacts_phone_entry_invalid', undefined, 'Phone entry must be an object'],
-    ['phones', [{ label: 'Mobil' }], 'contacts_phone_entry_invalid', undefined, 'Phone requires label and value'],
+    ['phones', [null], 'validation', undefined, SCHEMA],
+    ['phones', [{ label: 'Mobil' }], 'validation', undefined, SCHEMA],
     ['phones', [{ label: '   ', value: '0800' }], 'contacts_phone_entry_invalid', undefined, 'Phone label invalid or too long'],
     ['phones', [{ label: 'L'.repeat(51), value: '0800' }], 'contacts_phone_label_too_long', 50, 'Phone label invalid or too long'],
-    ['phones', [{ label: 'Mobil', value: 12345 }], 'contacts_phone_entry_invalid', undefined, 'Phone value invalid or too long'],
+    ['phones', [{ label: 'Mobil', value: 12345 }], 'validation', undefined, SCHEMA],
     ['phones', [{ label: 'Mobil', value: '1'.repeat(101) }], 'contacts_phone_too_long', 100, 'Phone value invalid or too long'],
-    ['phones', [{ label: 'Mobil', value: '0800', isPrimary: 'ja' }], 'contacts_phone_entry_invalid', undefined, 'Phone isPrimary must be boolean'],
-    ['emails', {}, 'contacts_email_entry_invalid', undefined, 'Emails must be an array'],
+    ['phones', [{ label: 'Mobil', value: '0800', isPrimary: 'ja' }], 'validation', undefined, SCHEMA],
+    ['emails', {}, 'contacts_email_entry_invalid', undefined, SCHEMA],
     ['emails', Array.from({ length: 21 }, (_, i) => ({ label: 'p', value: `a${i}@x.de` })), 'contacts_emails_too_many', 20, 'Too many email entries (max 20)'],
-    ['emails', ['a@x.de'], 'contacts_email_entry_invalid', undefined, 'Email entry must be an object'],
-    ['emails', [{ value: 'a@x.de' }], 'contacts_email_entry_invalid', undefined, 'Email requires label and value'],
+    ['emails', ['a@x.de'], 'validation', undefined, SCHEMA],
+    ['emails', [{ value: 'a@x.de' }], 'validation', undefined, SCHEMA],
     ['emails', [{ label: 'L'.repeat(51), value: 'a@x.de' }], 'contacts_email_label_too_long', 50, 'Email label invalid or too long'],
     ['emails', [{ label: 'Privat', value: `${'e'.repeat(251)}@x.de` }], 'contacts_email_too_long', 255, 'Email value invalid or too long'],
     ['emails', [{ label: 'Privat', value: 'kein-at-zeichen' }], 'contacts_email_invalid', undefined, 'Email value must be a valid email address'],
-    ['emails', [{ label: 'Privat', value: 'a@x.de', isPrimary: 1 }], 'contacts_email_entry_invalid', undefined, 'Email isPrimary must be boolean'],
-    ['addresses', 'keine Liste', 'contacts_address_entry_invalid', undefined, 'Addresses must be an array'],
+    ['emails', [{ label: 'Privat', value: 'a@x.de', isPrimary: 1 }], 'validation', undefined, SCHEMA],
+    ['addresses', 'keine Liste', 'contacts_address_entry_invalid', undefined, SCHEMA],
     ['addresses', Array.from({ length: 21 }, () => ({ label: 'h' })), 'contacts_addresses_too_many', 20, 'Too many address entries (max 20)'],
-    ['addresses', [42], 'contacts_address_entry_invalid', undefined, 'Address entry must be an object'],
-    ['addresses', [{ city: 'Berlin' }], 'contacts_address_entry_invalid', undefined, 'Address requires label'],
+    ['addresses', [42], 'validation', undefined, SCHEMA],
+    ['addresses', [{ city: 'Berlin' }], 'validation', undefined, SCHEMA],
     ['addresses', [{ label: 'L'.repeat(51) }], 'contacts_address_label_too_long', 50, 'Address label invalid or too long'],
     ['addresses', [{ label: 'Zuhause', street: 'S'.repeat(256) }], 'contacts_address_part_too_long', 255, 'Address street invalid or too long'],
-    ['addresses', [{ label: 'Zuhause', postalCode: 12345 }], 'contacts_address_entry_invalid', undefined, 'Address postalCode invalid or too long'],
+    ['addresses', [{ label: 'Zuhause', postalCode: 12345 }], 'validation', undefined, SCHEMA],
     ['addresses', [{ label: 'Zuhause', country: 'C'.repeat(256) }], 'contacts_address_part_too_long', 255, 'Address country invalid or too long'],
-    ['addresses', [{ label: 'Zuhause', isPrimary: 'ja' }], 'contacts_address_entry_invalid', undefined, 'Address isPrimary must be boolean'],
+    ['addresses', [{ label: 'Zuhause', isPrimary: 'ja' }], 'validation', undefined, SCHEMA],
   ];
   const expectMvCase = (where, res, [field, , reason, limit, error]) => {
     assert(res.status === 400, `${where} ${field} ${reason}: Status ${res.status}`);
@@ -563,6 +573,60 @@ try {
     assert(list.find((c) => c.id === loose.body.data.id)?.birthday_id === null, 'ohne Verknuepfung null');
     const one = (await jget(`${base}/${linked.body.data.id}`)).body.data;
     assert(one.birthday_id === Number(bid), `Detail: birthday_id ${one.birthday_id}`);
+  });
+
+  // ------------------------------------------------------------------
+  // #2981 / #2906: Sammel-Loeschen und Sammel-Import. Je Kontakt eine
+  // Anfrage lief bei ~1100 Kontakten in das Limit von 300 Anfragen pro
+  // Minute; ein Teil blieb stehen, der Rest scheiterte mit 429.
+  // ------------------------------------------------------------------
+  await asyncTest('DELETE / mit { ids } loescht die genannten Kontakte in einer Anfrage, Haushaltsmitglieder bleiben', async () => {
+    const ids = [];
+    for (let i = 0; i < 3; i++) ids.push((await jsend(base, 'POST', { name: `Sammel ${i}` })).body.data.id);
+    const bulkFamUser = database.prepare(
+      "INSERT INTO users (username, display_name, password_hash, avatar_color, role) VALUES ('contacts-bulk-fam', 'Sammel Familie', 'x', '#007AFF', 'member')"
+    ).run().lastInsertRowid;
+    const famId = Number(database.prepare("INSERT INTO contacts (name, category, family_user_id) VALUES ('Sammel Familie', 'misc', ?)").run(bulkFamUser).lastInsertRowid);
+    const keepId = (await jsend(base, 'POST', { name: 'Sammel bleibt' })).body.data.id;
+    const gone = 999999;
+    const res = await jsend(base, 'DELETE', { ids: [...ids, famId, gone] });
+    assert(res.status === 200, `Status ${res.status} ${JSON.stringify(res.body)}`);
+    assert(res.body.data.deleted === 3, `deleted ${JSON.stringify(res.body.data)}`);
+    assert(JSON.stringify(res.body.data.kept) === JSON.stringify([famId]), `kept ${JSON.stringify(res.body.data.kept)}`);
+    const left = database.prepare('SELECT id FROM contacts WHERE id IN (?, ?, ?, ?, ?)').all(...ids, famId, keepId).map((/** @type {any} */ r) => r.id);
+    assert(JSON.stringify(left.sort((/** @type {number} */ a, /** @type {number} */ b) => a - b)) === JSON.stringify([famId, keepId].sort((a, b) => a - b)), `uebrig ${JSON.stringify(left)}`);
+  });
+
+  await asyncTest('DELETE / ohne ids oder mit mehr als 500 ids -> 400', async () => {
+    assert((await jsend(base, 'DELETE', {})).status === 400, 'ohne ids');
+    assert((await jsend(base, 'DELETE', { ids: [] })).status === 400, 'leere Liste');
+    const many = Array.from({ length: 501 }, (_, i) => i + 1);
+    assert((await jsend(base, 'DELETE', { ids: many })).status === 400, '501 ids');
+  });
+
+  await asyncTest('POST /import legt viele Kontakte in einer Anfrage an und nennt Fehler je Eintrag', async () => {
+    const res = await jsend(`${base}/import`, 'POST', { contacts: [
+      { name: 'Import Eins', birthday: '1980-01-02', phones: [{ label: 'mobile', value: '+491701234567', isPrimary: true }] },
+      { name: 'x'.repeat(5000) },
+      { firstName: 'Import', lastName: 'Zwei', birthday: '2000-03-04', birthday_year_unknown: true },
+      { name: 'Import Drei', category: 'gibt-es-nicht' },
+    ] });
+    assert(res.status === 201, `Status ${res.status} ${JSON.stringify(res.body)}`);
+    const { created, failed } = res.body.data;
+    assert(created.length === 2, `created ${created.length}`);
+    assert(created[0].name === 'Import Eins' && created[0].phones?.length === 1, `erster ${JSON.stringify(created[0])}`);
+    assert(created[1].name === 'Import Zwei' && created[1].birthday_year_unknown === 1, `zweiter ${JSON.stringify(created[1])}`);
+    assert(JSON.stringify(failed.map((/** @type {any} */ f) => f.index)) === '[1,3]', `failed ${JSON.stringify(failed)}`);
+    assert(failed[0].reason === 'contacts_name_too_long' && failed[0].params?.limit > 0, `Grund ${JSON.stringify(failed[0])}`);
+    assert(typeof failed[1].error === 'string', `Fehlertext ${JSON.stringify(failed[1])}`);
+    const stored = database.prepare("SELECT COUNT(*) AS n FROM contacts WHERE name IN ('Import Eins', 'Import Zwei')").get().n;
+    assert(stored === 2, `gespeichert ${stored}`);
+  });
+
+  await asyncTest('POST /import ohne contacts oder mit mehr als 200 -> 400', async () => {
+    assert((await jsend(`${base}/import`, 'POST', {})).status === 400, 'ohne contacts');
+    const many = Array.from({ length: 201 }, (_, i) => ({ name: `Viele ${i}` }));
+    assert((await jsend(`${base}/import`, 'POST', { contacts: many })).status === 400, '201 Kontakte');
   });
 } finally {
   server.close();

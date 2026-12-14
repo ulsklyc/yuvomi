@@ -10,12 +10,11 @@
  *          #584, D#1041) - each of them only while Health is not denied to
  *          them (#2602), and never through a channel the household shares
  *          (#2598).
- * Dependencies: server/db.js, push.js, notification-channels.js, channel-delivery.js,
+ * Dependencies: server/utils/db-job.ts, push.js, notification-channels.js, channel-delivery.js,
  *               household-modules.js, server/authorize/, utils/timezone.js.
  */
-import { runExternalJob } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
-import * as dbModule from '../db.js';
 import { pushService as defaultPushService } from './push.js';
 import { createNotificationChannelStore } from './notification-channels.js';
 import { defaultProviders, sendToChannel } from './channel-delivery.js';
@@ -89,33 +88,18 @@ function mayHearAboutHealth(database, userId) {
  * one reminder per new dose to Web Push and to the recipient's OWN channels,
  * for the medication's owner and for their caregivers.
  *
- * @param {Object} [opts]
- * @param {import('better-sqlite3-multiple-ciphers').Database} [opts.database]
- * @param {Object} [opts.pushService]  - { sendPushToUser }
- * @param {Object} [opts.channelStore] - { listEnabledChannelsForUser }
- * @param {Object} [opts.providers]    - { [provider]: { send } }
- * @param {Date}   [opts.now]
- * @param {Function} [opts.fetchImpl] - tests inject one; without it the delivery takes
- *   the SSRF-guarded fetch that channel-delivery.js sets as the default for every sender
+ * @param {ReturnType<typeof import('../db.js').get>} database - the connection of the run, read once at its
+ *   entry (S-E3)
+ * @param {{
+ *   pushService?: Pick<typeof defaultPushService, 'sendPushToUser'>, channelStore?: any,
+ *   providers?: Record<string, { send: Function }>, now?: Date, fetchImpl?: Function,
+ * }} [opts] - pushService { sendPushToUser(db, userId, payload) }, channelStore
+ *   { listEnabledChannelsForUser }, providers { [provider]: { send } }; tests inject
+ *   `fetchImpl`, without it the delivery takes the SSRF-guarded fetch that
+ *   channel-delivery.js sets as the default for every sender
  * @returns {Promise<{ due:number, created:number, notified:number, sent:number, failed:number }>}
  */
-/**
- * Runs as a job that reads, waits on the outside world and then writes: it
- * does not start while a restore is running, and a running one is awaited
- * (Codex finding in #1431, see server/utils/restore-state.js).
- */
-export function processDueMedications(options) {
-  return runExternalJob(() => processDueMedicationsUntracked(options));
-}
-
-/**
- * @param {{
- *   database?: any, pushService?: typeof defaultPushService, channelStore?: any,
- *   providers?: typeof defaultProviders, now?: Date, fetchImpl?: Function,
- * }} [opts] - described at processDueMedications()
- */
-async function processDueMedicationsUntracked({
-  database,
+export async function processDueMedications(database, {
   pushService = defaultPushService,
   channelStore,
   providers = defaultProviders,
@@ -124,8 +108,6 @@ async function processDueMedicationsUntracked({
   // sendToChannel(), the one default for every sender.
   fetchImpl,
 } = {}) {
-  const activeDb = database || dbModule.get();
-
   // HEALTH SWITCHED OFF FOR THE WHOLE HOUSEHOLD MEANS: THE RUN DOES NOTHING (#1660).
   // Same rule as the reminder syncs since #1279 - the household does not use
   // the module, so the server creates no dose and announces none on its own.
@@ -139,14 +121,14 @@ async function processDueMedicationsUntracked({
   // one message per intake time of today and no flood. That is also why
   // nothing is cleaned up: what was created before switching off is the
   // person's history and stays.
-  if (householdDisabledModules(activeDb).has('health')) {
+  if (householdDisabledModules(database).has('health')) {
     return { due: 0, created: 0, notified: 0, sent: 0, failed: 0 };
   }
 
-  const store = channelStore || createNotificationChannelStore({ db: activeDb });
-  const { dateKey, time: nowTime } = householdWallClock(activeDb, now);
+  const store = channelStore || createNotificationChannelStore({ db: database });
+  const { dateKey, time: nowTime } = householdWallClock(database, now);
 
-  const schedules = activeDb.prepare(`
+  const schedules = database.prepare(`
     SELECT s.*, m.user_id AS owner_id, m.name AS med_name, u.display_name AS owner_name
     FROM medication_schedules s
     JOIN medications m ON m.id = s.medication_id
@@ -154,10 +136,10 @@ async function processDueMedicationsUntracked({
     WHERE s.active = 1 AND m.active = 1
   `).all();
 
-  const findLog = activeDb.prepare(
+  const findLog = database.prepare(
     'SELECT id FROM medication_logs WHERE medication_id = ? AND schedule_id = ? AND scheduled_at = ?'
   );
-  const insertLog = activeDb.prepare(
+  const insertLog = database.prepare(
     'INSERT INTO medication_logs (medication_id, schedule_id, scheduled_at, status, dose_qty) VALUES (?, ?, ?, ?, ?)'
   );
 
@@ -181,7 +163,7 @@ async function processDueMedicationsUntracked({
   // The origin in the title instead of the app name - reasoning at
   // REMINDER_TITLE_KEYS in notifications.js. "Yuvomi / Ibuprofen" did not say
   // what it is about; "Medications / Ibuprofen" does, on every platform.
-  const originTitle = translate(resolveHouseholdLocale(activeDb), 'health.tabs.meds');
+  const originTitle = translate(resolveHouseholdLocale(database), 'health.tabs.meds');
 
   // WHO HEARS ABOUT WHICH DOSE IS DECIDED HERE, FOR ALL DOSES, BEFORE THE FIRST
   // `await` (#2602). Same shape as processDueNotifications(): read, judge,
@@ -200,7 +182,7 @@ async function processDueMedicationsUntracked({
   // `await` lies between the first lookup and the last.
   const mayHear = new Map();
   const recipientMayHear = (userId) => {
-    if (!mayHear.has(userId)) mayHear.set(userId, mayHearAboutHealth(activeDb, userId));
+    if (!mayHear.has(userId)) mayHear.set(userId, mayHearAboutHealth(database, userId));
     return mayHear.get(userId);
   };
   const deliveries = newlyDue.map((dose) => {
@@ -211,7 +193,7 @@ async function processDueMedicationsUntracked({
     // derived from a role - so it is looked up exactly as when it is entered, not
     // guessed from "is a parent". Until D#1041 the scheduler did not query the
     // table at all: a child without a device got the reminder, the parents did not.
-    for (const caregiverId of caregiversOf(activeDb, dose.ownerId)) {
+    for (const caregiverId of caregiversOf(database, dose.ownerId)) {
       if (caregiverId === dose.ownerId) continue;
       recipients.push({ userId: caregiverId, body: `${dose.ownerName}: ${medBody}` });
     }
@@ -234,7 +216,7 @@ async function processDueMedicationsUntracked({
       };
 
       try {
-        const sent = await pushService.sendPushToUser(recipient.userId, payload);
+        const sent = await pushService.sendPushToUser(database, recipient.userId, payload);
         if (sent > 0) counters.sent += 1;
       } catch (err) {
         counters.failed += 1;
@@ -257,7 +239,7 @@ async function processDueMedicationsUntracked({
       for (const channel of channels) {
         if (!providers[channel.provider]) continue;
         try {
-          await sendToChannel({ channel, payload, fetchImpl, providers });
+          await sendToChannel({ db: database, channel, payload, fetchImpl, providers });
           counters.sent += 1;
         } catch (err) {
           counters.failed += 1;
@@ -271,9 +253,20 @@ async function processDueMedicationsUntracked({
   return counters;
 }
 
+/**
+ * The tick as a job that reads, waits on the outside world and then writes: it
+ * does not start while a restore is running, and a running one is awaited
+ * (Codex finding in #1431, see server/utils/restore-state.js). runDbJob reads
+ * the connection once, after that check (S-E3).
+ * @param {Parameters<typeof processDueMedications>[1]} [options]
+ */
+export function runDueMedications(options) {
+  return runDbJob((database) => processDueMedications(database, options));
+}
+
 export function startScheduler() {
   const run = () => {
-    processDueMedications().catch((err) => log.error('Medication scheduler run failed:', err?.message || err));
+    runDueMedications().catch((err) => log.error('Medication scheduler run failed:', err?.message || err));
   };
   setTimeout(run, 15_000).unref();
   setInterval(run, 60_000).unref();

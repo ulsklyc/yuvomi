@@ -35,7 +35,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
 import { startFakeDavServer } from './caldav-fake-server.js';
 
 const dbmod = await import('../server/db.js');
@@ -43,7 +42,7 @@ const db = dbmod.get();
 const caldavSync = await import('../server/services/caldav-sync.js');
 const outbound = await import('../server/services/calendar-outbound.js');
 const { createCalDAVClient } = await import('../server/utils/caldav-client.js');
-const { default: calendarRouter } = await import('../server/routes/calendar.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 const { retitleBirthdayEvents } = await import('../server/services/birthdays.js');
 const { waitForExternalJobs } = await import('../server/utils/restore-state.js');
 
@@ -274,7 +273,7 @@ for (const owner of ['a', 'b']) {
     const accounts = twoAccounts();
     const other = owner === 'a' ? 'b' : 'a';
     const id = mirror(accounts[owner]);
-    assert.equal(outbound.queueEventDeletion(row(id)), true);
+    assert.equal(outbound.queueEventDeletion(db, row(id)), true);
     db.prepare('DELETE FROM calendar_events WHERE id = ?').run(id);
 
     await caldavSync.flushOutbound();
@@ -293,7 +292,7 @@ test('das besitzende Konto wird gelöscht: die Zeile bleibt ohne Konto, und das 
   const [before] = rowsWithUid();
   assert.equal(before.caldav_account_id, accounts.a.accountId);
 
-  caldavSync.deleteAccount(accounts.a.accountId);
+  caldavSync.deleteAccount(dbmod.get(), accounts.a.accountId);
 
   assert.equal(row(before.id).caldav_account_id, null, 'die Zeile trägt ein gelöschtes Konto');
   assert.equal(row(before.id).title, 'Aus A', 'der Termin ging mit dem Konto verloren');
@@ -546,8 +545,8 @@ async function movedAccount() {
 }
 
 async function moveAccount(a, movedUrl) {
-  await caldavSync.updateAccount(a.accountId, { caldavUrl: servers.moved.url, password: 'p-new' });
-  caldavSync.updateCalendarSelection(a.accountId, movedUrl, true);
+  await caldavSync.updateAccount(dbmod.get(), a.accountId, { caldavUrl: servers.moved.url, password: 'p-new' });
+  caldavSync.updateCalendarSelection(dbmod.get(), a.accountId, movedUrl, true);
   servers.a.requests.length = 0;
 }
 
@@ -692,18 +691,18 @@ test('Zeile ohne Konto: Bearbeiten merkt nichts vor, Löschen legt keinen Lösch
   const before = row(id);
   db.prepare("UPDATE calendar_events SET title = 'Neu' WHERE id = ?").run(id);
 
-  assert.equal(outbound.markEventOutbound(before, row(id)), false, 'eine Zeile ohne Konto meldet ausgehende Arbeit');
+  assert.equal(outbound.markEventOutbound(db, before, row(id)), false, 'eine Zeile ohne Konto meldet ausgehende Arbeit');
   assert.equal(row(id).outbound_dirty, 0);
 
-  assert.equal(outbound.queueEventDeletion(row(id)), false);
+  assert.equal(outbound.queueEventDeletion(db, row(id)), false);
   assert.equal(tombstoneCount(), 0, 'für eine Zeile ohne Konto entstand ein Löschauftrag');
 
   // Gegenprobe: mit Konto geschieht beides.
   const owned = mirror(accounts.b, { uid: 'owned@test', title: 'Alt' });
   const ownedBefore = row(owned);
   db.prepare("UPDATE calendar_events SET title = 'Neu' WHERE id = ?").run(owned);
-  assert.equal(outbound.markEventOutbound(ownedBefore, row(owned)), true);
-  assert.equal(outbound.queueEventDeletion(row(owned)), true);
+  assert.equal(outbound.markEventOutbound(db, ownedBefore, row(owned)), true);
+  assert.equal(outbound.queueEventDeletion(db, row(owned)), true);
   assert.deepEqual(db.prepare('SELECT caldav_account_id FROM calendar_pending_deletions').all(),
     [{ caldav_account_id: accounts.b.accountId }]);
 });
@@ -746,13 +745,15 @@ test('Löschauftrag ohne Konto: der Lauf räumt ihn ab und meldet es, gesendet w
 
 // ── 7: das Upload-Ziel ──────────────────────────────────────────────────────────
 
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => { req.authUserId = userId; req.authRole = 'admin'; next(); });
-app.use('/calendar', calendarRouter);
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['calendar'],
+  auth: (req, _res, next) => { req.authUserId = userId; req.authRole = 'admin'; next(); },
+});
 const http = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
 test.after(() => new Promise((resolve) => { http.closeAllConnections?.(); http.close(resolve); }));
-const api = (method, path, body) => fetch(`http://127.0.0.1:${http.address().port}/calendar${path}`, {
+const api = (method, path, body) => fetch(`http://127.0.0.1:${http.address().port}/api/v1/calendar${path}`, {
   method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
 });
 const newEvent = (target) => ({
@@ -927,13 +928,13 @@ test('retitleBirthdayEvents merkt einen gespiegelten Geburtstag mit Konto vor, e
 test('ein zweiter Löschauftrag für dieselbe UID im selben Kalender lässt Konto und Adresse des ersten unangetastet', () => {
   const accounts = twoAccounts();
   // Erster Auftrag: Konto A mit seiner Adresse.
-  assert.equal(outbound.queueDeletion({
+  assert.equal(outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID,
     objectUrl: `${accounts.a.url}shared.ics`, accountId: accounts.a.accountId,
   }), true);
   // Zweiter Auftrag, gleicher Kalender, gleiche UID, aber Konto B und eine
   // andere Adresse: er darf die Adresse des ersten nicht mit Konto B paaren.
-  outbound.queueDeletion({
+  outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID,
     objectUrl: `${accounts.b.url}elsewhere.ics`, accountId: accounts.b.accountId,
   });
@@ -945,8 +946,8 @@ test('ein zweiter Löschauftrag für dieselbe UID im selben Kalender lässt Kont
 
   // Ein Auftrag OHNE Adresse füllt die fehlende Adresse eines Auftrags ohne sie.
   db.prepare('DELETE FROM calendar_pending_deletions').run();
-  outbound.queueDeletion({ source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID, accountId: accounts.a.accountId });
-  outbound.queueDeletion({
+  outbound.queueDeletion(db, { source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID, accountId: accounts.a.accountId });
+  outbound.queueDeletion(db, {
     source: 'caldav', calendarExternalId: accounts.a.url, eventExternalId: UID,
     objectUrl: `${accounts.a.url}shared.ics`, accountId: accounts.a.accountId,
   });
@@ -1094,7 +1095,7 @@ test('das Zielkonto eines lokalen Termins wird gelöscht: das Ziel fällt mit, d
     VALUES ('Soll zu A', '2035-03-10T10:00', '2035-03-10T11:00', 0, ?, ?, ?)
   `).run(userId, accounts.a.accountId, accounts.a.url).lastInsertRowid);
 
-  caldavSync.deleteAccount(accounts.a.accountId);
+  caldavSync.deleteAccount(dbmod.get(), accounts.a.accountId);
 
   assert.equal(row(id).title, 'Soll zu A', 'der Termin ging mit dem Konto verloren');
   assert.equal(row(id).external_source, 'local');
@@ -1123,7 +1124,7 @@ test('ein neuer Termin mit CalDAV-Ziel geht beim Speichern hinauf, nicht erst mi
   assert.deepEqual(writesAt(b.dav).map(describe), [], 'das andere Konto hat geschrieben');
   assert.equal(row(id).external_source, 'caldav', 'der Upload wurde nicht gebucht');
   assert.equal(row(id).caldav_account_id, a.accountId);
-  assert.equal(row(id).external_object_url, `${a.url}${outbound.eventUidFor(id)}.ics`);
+  assert.equal(row(id).external_object_url, `${a.url}${outbound.eventUidFor(db, id)}.ics`);
 
   // Der nächste Lauf lädt ihn nicht ein zweites Mal hoch.
   await caldavSync.sync();

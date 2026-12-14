@@ -3,7 +3,7 @@ import { api } from '/api.js';
 import { renderSubTabs, selectSubTab, setSubTabBadge, scrollActiveSubTabIntoView } from '/utils/sub-tabs.js';
 import { navigationFrom } from '/utils/view-transition.js';
 import { MODULE_ICON, moduleIconEl } from '/nav-icons.js';
-import { todayKey } from '/utils/date.js';
+import { todayKey } from '/shared/date.js';
 import { KITCHEN_MODULES as KITCHEN_MODULES_SOURCE } from '/utils/module-accent.js';
 import { attachSegmentIndicator } from '/utils/segment-indicator.js';
 

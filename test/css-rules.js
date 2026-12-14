@@ -6,9 +6,11 @@
  * Ausfuehren: keine eigene Suite - Helfer, importiert von test-frontend-audit.js
  *        und test-typography.js.
  *
- * Liefert `{ selector, body, at }` fuer jede Regel einer Stylesheet-Quelle -
- * Kommentare gestrippt, At-Bloecke aufgeloest, und `at` traegt die Kette der
- * At-Praeambeln, in denen die Regel steht (leer auf der Basisebene).
+ * Liefert `{ selector, body, at, layer }` fuer jede Regel einer Stylesheet-Quelle -
+ * Kommentare gestrippt, At-Bloecke aufgeloest, `at` traegt die Kette der
+ * bedingenden At-Praeambeln (@media, @supports, @container, @scope), in denen die
+ * Regel steht (leer auf der Basisebene), `layer` den Namen ihrer Kaskadenschicht
+ * (`legacy`, verschachtelt `a.b`; leer ausserhalb jeder Schicht).
  *
  * VIER FALLEN STECKEN IN SEINER GESCHICHTE, die ersten drei in Runde 6
  * bezahlt, und alle vier mit einem gruenen Guard darueber:
@@ -112,7 +114,13 @@ function stripComments(css) {
 
 export function* eachRule(css) {
   const src = stripComments(css);
-  const at = [];
+  // Every open block: an @layer is no condition (phase 4, D1 wraps every sheet in
+  // `@layer legacy`), so it goes to `layer`, not to `at` - a rule at the base level of its
+  // layer still applies everywhere, and the guards that ask for the base level keep asking.
+  /** @type {{ layer: boolean, preamble: string }[]} */
+  const blocks = [];
+  const at = () => blocks.filter((b) => !b.layer).map((b) => b.preamble);
+  const layer = () => blocks.filter((b) => b.layer).map((b) => b.preamble.replace(/^@layer\s*/, '')).join('.');
   let index = 0;
   let start = 0;
 
@@ -125,7 +133,7 @@ export function* eachRule(css) {
     }
 
     if (char === '}') {
-      at.pop();
+      blocks.pop();
       index += 1;
       start = index;
       continue;
@@ -149,7 +157,7 @@ export function* eachRule(css) {
     const preamble = src.slice(start, index).trim().replace(/\s+/g, ' ');
 
     if (AT_RULES_WITH_RULES.test(preamble)) {
-      at.push(preamble);
+      blocks.push({ layer: /^@layer\b/.test(preamble), preamble });
       index += 1;
       start = index;
       continue;
@@ -171,7 +179,7 @@ export function* eachRule(css) {
       end += 1;
     }
     if (preamble && !preamble.startsWith('@keyframes')) {
-      yield { selector: preamble, body: src.slice(index + 1, end - 1), at: [...at] };
+      yield { selector: preamble, body: src.slice(index + 1, end - 1), at: at(), layer: layer() };
     }
     index = end;
     start = index;

@@ -54,8 +54,9 @@ const { __test: feed } = await import('../server/services/ics-export.js');
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
 // Ueber den Loader: calendar.js bekommt den rrule-ui-Stub, dessen Haken
 // (__renderRRuleFields, __recurrenceRow) hier die ECHTEN Funktionen bedienen.
-const { __test: calendarPage } = await import('../public/pages/calendar.js');
+const { __test: calendarPage } = await import('../public/pages/calendar/index.ts');
 const realRRule = await import('../public/rrule-ui.js');
+/** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 
 // ── Unabhaengige Uhr ────────────────────────────────────────────────────────
 
@@ -158,10 +159,10 @@ function setHousehold(zone) {
 /** Alle ausgehenden Wege derselben Zeile: Name -> Tage beim Empfaenger. */
 function providerDays(event, zone) {
   const out = {};
-  out.google = googleDays(google.localEventToGoogle(event, {}, zone));
+  out.google = googleDays(google.localEventToGoogle(db, event, {}, zone));
   const viaIcs = (ics) => icsDays(lineOf(ics, 'DTSTART'), lineOf(ics, 'RRULE'));
-  out.caldavCreate = viaIcs(caldav.buildCalDAVICS(event, zone));
-  out.icloudCreate = viaIcs(apple.buildICS(event, zone));
+  out.caldavCreate = viaIcs(caldav.buildCalDAVICS(db, event, zone));
+  out.icloudCreate = viaIcs(apple.buildICS(db, event, zone));
   const fields = icsFieldsForEvent(event, zone).fields;
   out.caldavUpdate = icsDays(`DTSTART${fields.DTSTART.params}:${fields.DTSTART.value}`, fields.RRULE);
   out.feed = viaIcs(feed.buildVEvent(event, '20350101T000000Z', false, zone).join('\r\n'));
@@ -231,10 +232,10 @@ test('die Faelle aus dem Ticket: das Formular schreibt kein UTC-Tagesende mehr',
   assert.equal(rule, 'FREQ=DAILY;UNTIL=20351010');
   setHousehold('Europe/Berlin');
   const berlin = { title: 'B', all_day: 0, tzid: null, start_datetime: '2035-10-01T00:30', end_datetime: '2035-10-01T00:59', recurrence_rule: rule };
-  assert.equal(lineOf(caldav.buildCalDAVICS(berlin, 'Europe/Berlin'), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351010T215959Z');
+  assert.equal(lineOf(caldav.buildCalDAVICS(db, berlin, 'Europe/Berlin'), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351010T215959Z');
   setHousehold('America/Los_Angeles');
-  const la = { ...berlin, start_datetime: '2035-10-01T23:30', end_datetime: '2035-10-01T23:45' };
-  assert.equal(lineOf(apple.buildICS(la, 'America/Los_Angeles'), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351011T065959Z');
+  const la = /** @type {Parameters<typeof apple.buildICS>[1]} */ (/** @type {unknown} */ ({ ...berlin, start_datetime: '2035-10-01T23:30', end_datetime: '2035-10-01T23:45' }));
+  assert.equal(lineOf(apple.buildICS(db, la, /** @type {null | undefined} */ (/** @type {unknown} */ ('America/Los_Angeles'))), 'RRULE'), 'RRULE:FREQ=DAILY;UNTIL=20351011T065959Z');
 });
 
 test('eine eingelesene Regel ohne reines Datum geht Wort fuer Wort hinaus (#756)', () => {
@@ -243,7 +244,7 @@ test('eine eingelesene Regel ohne reines Datum geht Wort fuer Wort hinaus (#756)
     const event = { title: 'X', all_day: 0, tzid: 'Europe/Berlin', start_datetime: '2035-10-01T08:00:00Z', end_datetime: '2035-10-01T09:00:00Z', recurrence_rule: rule };
     assert.equal(icsFieldsForEvent(event, 'Europe/Berlin').fields.RRULE, rule);
     const bare = rule.replace(/^RRULE:/, '');
-    assert.equal(lineOf(caldav.buildCalDAVICS(event, 'Europe/Berlin'), 'RRULE'), `RRULE:${bare}`);
+    assert.equal(lineOf(caldav.buildCalDAVICS(db, event, 'Europe/Berlin'), 'RRULE'), `RRULE:${bare}`);
   }
 });
 
@@ -273,7 +274,7 @@ test('Rueckweg: das Tagesende eines Anbieters zeigt im Formular den Ortstag der 
   // CalDAV-Server zurueck: das Ende des Ortstags als Zeitpunkt in UTC.
   const series = { tzid: 'America/Los_Angeles', start: '2035-10-02T06:30:00Z' };
   const rule = 'FREQ=DAILY;UNTIL=20351011T065959Z';
-  const opts = { allowCount: true, seriesZone: series.tzid, seriesStart: series.start };
+  const opts = { allowCount: true, expandsFromStart: true, seriesZone: series.tzid, seriesStart: series.start };
   assert.equal(parseRRule(rule, opts).until, '2035-10-10');
   const html = renderRRuleFields('event', rule, opts);
   assert.match(html, /id="event-rrule-until"\s+value="2035-10-10"/, 'das Formular zeigt den 10.10.');
@@ -315,7 +316,7 @@ test('(b) ein UNTIL mit Uhrzeit ohne Zone geht als Ortszeit der Serie zu Google,
     start_datetime: '2035-10-01T21:30:00Z', end_datetime: '2035-10-01T22:00:00Z',
     recurrence_rule: 'RRULE:FREQ=DAILY;UNTIL=20351010T143000',
   };
-  const body = google.localEventToGoogle(event, {}, 'America/Los_Angeles');
+  const body = google.localEventToGoogle(db, event, {}, 'America/Los_Angeles');
   assert.equal(body.recurrence[0], 'RRULE:FREQ=DAILY;UNTIL=20351010T213000Z');
   const yuvomi = expandRecurringEvents([{ id: 1, ...event }], '2020-01-01', '2036-12-31');
   assert.equal(yuvomi.length, 10, 'Vorbedingung: Yuvomi zaehlt den 10.10. mit');
@@ -328,7 +329,7 @@ test('(b) die Ortszeit wird in der Zone der Serie gelesen, auch wenn Google eine
     start_datetime: '2035-10-01T07:00:00Z', end_datetime: '2035-10-01T08:00:00Z',
     recurrence_rule: 'FREQ=DAILY;UNTIL=20351010T090000',
   };
-  const body = google.localEventToGoogle(event, {}, 'America/New_York');
+  const body = google.localEventToGoogle(db, event, {}, 'America/New_York');
   assert.equal(body.recurrence[0], 'RRULE:FREQ=DAILY;UNTIL=20351010T070000Z');
 });
 
@@ -361,7 +362,7 @@ test('Review 1: ein Datums-UNTIL einer Serie mit eigener Zone endet bei Google a
   };
   const yuvomi = expandRecurringEvents([{ id: 1, ...event }], '2020-01-01', '2036-12-31');
   assert.equal(yuvomi.length, 10, 'Vorbedingung: Yuvomi zeigt 1. bis 10.10. Ortszeit');
-  const body = google.localEventToGoogle(event, {}, google.outboundTimeZone(null));
+  const body = google.localEventToGoogle(db, event, {}, google.outboundTimeZone(db, null));
   assert.equal(body.start.timeZone, 'Europe/Berlin');
   assert.equal(googleCount(body), 10, body.recurrence[0]);
 });
@@ -381,13 +382,13 @@ test('Review 2: ein UTC-UNTIL an einem Zeitpunkt-Start ohne Zone liest das Formu
 });
 
 test('Review 3: der Kalender reicht Zone und Start der Serie an Formular und Detailzeile', () => {
-  const event = {
+  const event = /** @type {CalendarEventDetail} */ (/** @type {unknown} */ ({
     id: 7, title: 'LA', all_day: 0, tzid: 'America/Los_Angeles',
     start_datetime: '2035-10-02T06:30:00Z', end_datetime: '2035-10-02T06:45:00Z',
     recurrence_rule: 'FREQ=DAILY;UNTIL=20351011T065959Z', assigned_users: [],
-  };
+  }));
   let rowValue = null;
-  globalThis.__renderRRuleFields = (...args) => realRRule.renderRRuleFields(...args);
+  globalThis.__renderRRuleFields = /** @type {(...args: Parameters<typeof realRRule.renderRRuleFields>) => string} */ ((...args) => realRRule.renderRRuleFields(...args));
   globalThis.__recurrenceRow = (...args) => {
     rowValue = realRRule.parseRRule(args[0], args[1] ?? {}).until;
     return realRRule.recurrenceRow(...args);
@@ -412,6 +413,6 @@ test('Review 4: eine Ortszeit ohne Zone an einer Serie ohne Zone endet bei Googl
   };
   const yuvomi = yuvomiDays(event);
   assert.equal(yuvomi.length, 10, 'Vorbedingung: Yuvomi liest das Ende als Tag');
-  const body = google.localEventToGoogle(event, {}, 'Europe/Berlin');
+  const body = google.localEventToGoogle(db, event, {}, 'Europe/Berlin');
   assert.deepEqual(googleDays(body), yuvomi, body.recurrence[0]);
 });

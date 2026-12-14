@@ -2,7 +2,7 @@
  * Modul: Strukturierte Kontakt-Namen (#535)
  * Zweck: Der Anzeigename eines Kontakts wird aus den vCard-N-Komponenten
  *        abgeleitet, nicht aus der quellenabhängigen FN-Formatierung. Getestet
- *        werden der geteilte Helper (public/utils/contact-name.js) und die
+ *        werden der geteilte Helper (public/shared/contact-name.js) und die
  *        HTTP-Schicht: POST/PUT leiten `name` aus Vor-/Nachname ab, GET / sortiert
  *        nach Nachname, der vCard-Export gibt echte N-Komponenten aus.
  * Ausführen: node test/test-contact-names.js
@@ -10,12 +10,11 @@
 
 import os from 'node:os';
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
-import express from 'express';
+import { createContactsMealsApp } from './contacts-meals-app.js';
 
 import {
   composeDisplayName, normalizeNameParts, splitDisplayName, contactSortKey,
-} from '../public/utils/contact-name.js';
+} from '../public/shared/contact-name.js';
 
 let passed = 0, failed = 0;
 async function asyncTest(name, fn) {
@@ -30,22 +29,24 @@ function eq(actual, expected, msg) {
 console.log('\n[Contact-Names-Test] Strukturierte Namensteile (#535)\n');
 
 import { freshTestDbPath } from './tmp-db.js';
+import { pageSource } from './page-files.js';
 freshTestDbPath('contact-names');
 process.env.SESSION_SECRET = 'contact-names-test-secret-32bytes-long';
 
 const db = await import('../server/db.js');
-const { default: contactsRouter } = await import('../server/routes/contacts.js');
 const { syncFamilyMemberArtifacts } = await import('../server/auth.js');
 db.init();
 const database = db.get();
 
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; req.session = { userId: 1 }; next(); });
-app.use('/contacts', contactsRouter);
+// Am echten Praefix samt Fehlerhandler (#2810): validateRequest() findet die
+// Operation ueber `req.baseUrl`.
+const app = await createContactsMealsApp({
+  mount: ['contacts'],
+  auth: (req, _res, next) => { req.authUserId = 1; req.authRole = 'admin'; req.session = { userId: 1 }; next(); },
+});
 const server = app.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
-const base = `http://127.0.0.1:${server.address().port}/contacts`;
+const base = `http://127.0.0.1:${server.address().port}/api/v1/contacts`;
 
 const jget = async (u) => { const r = await fetch(u); return { status: r.status, body: await r.json().catch(() => null) }; };
 const jsend = async (u, method, body) => {
@@ -141,7 +142,8 @@ try {
     const created = await jsend(base, 'POST', { firstName: 'Anna', lastName: 'Alt', category: 'misc' });
     const id = created.body.data.id;
 
-    const res = await jsend(`${base}/${id}`, 'PUT', { firstName: 'Anna', lastName: 'Neu' });
+    // Die fuenf Namensteile kommen zusammen (#2810).
+    const res = await jsend(`${base}/${id}`, 'PUT', { firstName: 'Anna', lastName: 'Neu', middleName: null, namePrefix: null, nameSuffix: null });
     eq(res.status, 200);
     eq(res.body.data.name, 'Anna Neu');
     eq(res.body.data.last_name, 'Neu');
@@ -162,7 +164,7 @@ try {
     const created = await jsend(base, 'POST', { firstName: 'Cem', lastName: 'Weg', category: 'misc' });
     const id = created.body.data.id;
 
-    const res = await jsend(`${base}/${id}`, 'PUT', { firstName: 'Cem', lastName: '' });
+    const res = await jsend(`${base}/${id}`, 'PUT', { firstName: 'Cem', lastName: '', middleName: null, namePrefix: null, nameSuffix: null });
     eq(res.status, 200);
     eq(res.body.data.name, 'Cem');
     eq(res.body.data.last_name, null);
@@ -249,7 +251,7 @@ try {
   // ------------------------------------------------------------------
 
   await asyncTest('Import-Dublettenprüfung erkennt umformatierte Namen', () => {
-    const src = readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8');
+    const src = pageSource('contacts');
     // nameVariants ist modul-lokal (keine Export-Fläche); die Regel wird hier über
     // eine wortgleiche Kopie geprüft, der Quell-Guard darunter hält beide synchron.
     const norm = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -273,15 +275,15 @@ try {
     assert(!hit({ name: 'AutoHaus König' }, { name: 'Malerbetrieb Bunt' }),
       'verschiedene Firmen dürfen nicht als Dublette gelten');
 
-    assert(/function nameVariants\(c\) \{/.test(src), 'nameVariants fehlt in contacts.js');
+    assert(/function nameVariants\(c[:)][^{]*\{/.test(src), 'nameVariants fehlt in der Kontakte-Seite');
     assert(/const exists = contactExistsByName\(contact\);/.test(src),
       'Dublettenprüfung bekommt den ganzen Kontakt, nicht nur den Namen');
   });
 
   await asyncTest('Kontaktliste wird nach dem Laden locale-sortiert (nicht SQLite-NOCASE)', () => {
-    const src = readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8');
+    const src = pageSource('contacts');
     assert(
-      /state\.contacts\s+= \[\.\.\.res\.data\]\.sort\(\(a, b\) =>\s*\n\s*catSortIndex\(a\.category\) - catSortIndex\(b\.category\) \|\| byName\(a, b\)/.test(src),
+      /state\.contacts\s+= \[\.\.\.\(res\.data as Contact\[\]\)\]\.sort\(\(a, b\) =>\s*\n\s*catSortIndex\(a\.category\) - catSortIndex\(b\.category\) \|\| byName\(a, b\)/.test(src),
       'Initiale Liste wird nicht mit byName nachsortiert - Reihenfolge springt nach dem ersten Edit'
     );
   });
@@ -304,9 +306,9 @@ try {
   });
 
   await asyncTest('Kontakt-Dialog bietet die Ist-Kategorie als Option an und sendet sie unverändert nicht mit', () => {
-    const src = readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8');
+    const src = pageSource('contacts');
     assert(
-      /const orphanCat = isEdit && contact\.category && !catByKey\(contact\.category\)/.test(src),
+      /const orphanCat = isEdit && contact!\.category && !catByKey\(contact!\.category\)/.test(src),
       'Erkennung der nicht verwalteten Kategorie fehlt - das Select fiele auf die erste Option zurück'
     );
     assert(
@@ -316,14 +318,14 @@ try {
   });
 
   await asyncTest('Kontakt-Dialog sendet Namensteile nur bei vorhandener oder berührter Struktur', () => {
-    const src = readFileSync(new URL('../public/pages/contacts.js', import.meta.url), 'utf8');
+    const src = pageSource('contacts');
     assert(/let nameTouched = false;/.test(src), 'Dirty-Flag für die Namensfelder fehlt');
     assert(
-      /const structured = !isEdit \|\| hadStructure \|\| nameTouched;/.test(src),
+      /const structured = !isEdit \|\| hadStructure \|\| ctx\.nameTouched\(\);/.test(src),
       'structured-Bedingung fehlt oder wurde umgeschrieben'
     );
     assert(
-      /if \(structured\) \{ body\.firstName = firstName; body\.lastName = lastName; \}/.test(src),
+      /if \(structured\) Object\.assign\(body, \{ firstName, lastName, \.\.\.keptParts \}\);/.test(src),
       'Namensteile werden unbedingt gesendet - geratene Struktur würde persistiert'
     );
   });

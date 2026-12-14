@@ -1,4 +1,6 @@
 /* Shared controls also appear in a dashboard modal, without health.css. */
+
+@layer legacy {
 .fasting-dial { --fasting-progress: 0%; position: relative; display: grid; place-items: center; width: min(100%, 18rem); aspect-ratio: 1; margin: var(--space-4) auto; border-radius: var(--radius-full); background: conic-gradient(var(--module-health) var(--fasting-progress), var(--color-border-subtle) 0); }
 .fasting-dial::after { content: ''; position: absolute; inset: var(--space-2); border-radius: var(--radius-full); background: var(--color-surface-work); }
 .fasting-dial__content { position: relative; z-index: 1; padding: var(--space-3); max-width: 100%; text-align: center; }
@@ -69,3 +71,4 @@ yuvomi-fasting-help { display: inline-flex; flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) {
   .fasting-dial__trace { transition: none; }
 }
+} /* @layer legacy */

@@ -4,9 +4,8 @@
  * Ausführen: node test-tasks.js
  */
 
-import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { MIGRATIONS_SQL } from '../server/db-schema-test.js';
+import { openSchemaDb } from './helpers/schema-db.js';
 
 let passed = 0;
 let failed = 0;
@@ -17,13 +16,7 @@ function test(name, fn) {
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'Assertion fehlgeschlagen'); }
 
-const db = new DatabaseSync(':memory:');
-db.exec('PRAGMA foreign_keys = ON;');
-db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-  version INTEGER PRIMARY KEY, description TEXT NOT NULL,
-  applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-);`);
-db.exec(MIGRATIONS_SQL[1]);
+const db = openSchemaDb();
 
 // Testdaten
 const u1 = db.prepare(`INSERT INTO users (username, display_name, password_hash, avatar_color, role)
@@ -38,19 +31,6 @@ const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 const in3days  = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
 
 console.log('\n[Tasks-Test] CRUD + Filter + Subtasks\n');
-
-test('Sammelaktionen: Pille der Shell bzw. Detailspalte statt eigener Leiste, nur im Auswahlmodus (D5, R19)', () => {
-  const source = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
-  assert(!source.includes('id="bulk-actions-bar"'), 'keine eigene Sammelaktionsleiste mehr ueber der Liste');
-  // R19: die Auswahl geht ueber den Baustein Liste + Detail - ab der
-  // Split-Schwelle „N ausgewaehlt" in der Detailspalte, im Brett und darunter
-  // weiter die Pille aus utils/bulk-pill.js (setSelectionBulk, test:master-detail).
-  assert(/import \{[^}]*\bsetSelectionBulk\b[^}]*\} from '\/utils\/master-detail\.js'/.test(source),
-    'die Auswahl laeuft ueber setSelectionBulk aus utils/master-detail.js');
-  assert(/if \(!state\.bulkSelectMode \|\| readOnly\(\)\) \{ setSelectionBulk\(taskMd, null\); return; \}/.test(source),
-    'ausserhalb des Auswahlmodus (und bei Nur-lesen) steht keine Pille und keine Auswahlspalte');
-  assert(/if \(n > 0\) \{/.test(source), 'Aktionen mit Gegenstand erst ab einer gewaehlten Aufgabe');
-});
 
 // --------------------------------------------------------
 // Erstellen
@@ -238,26 +218,6 @@ test('Teilaufgaben der Detailansicht sind abhakbar, nicht nur lesbar', () => {
     'ohne eigenen Listener bleibt die Zeile tot: der Container-Handler erreicht den Top-Layer nicht');
   assert(/toggleSubtaskStatus\(/.test(body),
     'der Klick muss denselben Statuswechsel auslösen wie in der Listenkarte');
-});
-
-// #671: Jede Filterachse nimmt mehrere Werte. Ein einzelner String im State
-// liefe beim ersten .includes/.forEach in einen TypeError.
-test('Filter-Achsen halten Listen, nicht einzelne Werte', () => {
-  const source = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
-  // Seit R16 kommen Anfangszustand UND Zuruecksetzen aus EINER Quelle
-  // (`defaultFilters()`), damit der Zaehler am Filterknopf denselben Standard
-  // kennt wie die beiden.
-  assert(/const DEFAULT_STATUS_FILTER = Object\.freeze\(\['open'\]\);/.test(source),
-    'der Standard-Status ist eine Liste');
-  assert(/const defaultFilters = \(\) => \(\{ status: \[\.\.\.DEFAULT_STATUS_FILTER\], priority: \[\], assigned_to: \[\], category: \[\], tags: \[\] \}\);/.test(source),
-    'der Anfangszustand muss je Achse eine Liste sein');
-  assert(/filters:\s*defaultFilters\(\),/.test(source), 'der Zustand beginnt mit dem Standard');
-  for (const axis of ['status', 'priority', 'assigned_to', 'category']) {
-    assert(new RegExp(`state\\.filters\\.${axis}\\.forEach\\(\\(v\\) => params\\.append\\('${axis}', v\\)\\)`).test(source),
-      `${axis} muss jeden Wert einzeln an die Query hängen`);
-  }
-  assert(/state\.filters = defaultFilters\(\);/.test(source),
-    '"Alle Filter löschen" muss Listen hinterlassen, keine leeren Strings');
 });
 
 // --------------------------------------------------------

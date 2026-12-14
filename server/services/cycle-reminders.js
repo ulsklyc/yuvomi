@@ -10,7 +10,7 @@
  *        syncPartnerReminder()): eine Benachrichtigung für eine andere Person
  *        (`cycle_settings.notify_partner_user_id`), die der Eigentümer
  *        veröffentlicht, ohne dass die Partnerperson selbst etwas einräumt.
- * Abhängigkeiten: server/utils/reminder-schedule.js, public/utils/health-cycle.js
+ * Abhängigkeiten: server/utils/reminder-schedule.js, public/shared/health-cycle.js
  *                 (dieselbe Vorhersage-Mathematik wie der Zyklus-Tab selbst -
  *                 ein zweites Rechenmodell hier wäre eine zweite Wahrheit).
  *
@@ -37,11 +37,12 @@ import { reminderDateBefore } from '../utils/reminder-schedule.js';
 import { todayKey } from '../utils/timezone.js';
 import { actorForUser, authorize } from '../authorize/index.ts';
 import { createLogger } from '../logger.js';
-import { predictCycle } from '../../public/utils/health-cycle.js';
+import { predictCycle } from '../../public/shared/health-cycle.js';
 import { readSetting } from '../settings/registry.ts';
 import { isHouseholdMember } from './household-members.js';
 import { listHouseholdMembers } from './member-email.js';
 import { householdDisabledModules } from './household-modules.js';
+import { withTx } from '../db/tx.ts';
 
 // Einzige Familienrolle, die als Kind gilt (server/auth.js FAMILY_ROLES:
 // dad/mom/parent/child/grandparent/relative/other) - eine Konstante statt
@@ -90,7 +91,7 @@ export function lacksHealth(database, userId) {
 export function isEligibleCyclePartner(database, candidateId) {
   const row = database.prepare('SELECT family_role FROM users WHERE id = ?').get(candidateId);
   if (!row || row.family_role === CHILD_FAMILY_ROLE) return false;
-  return isHouseholdMember(candidateId, { db: database }) && !lacksHealth(database, candidateId);
+  return isHouseholdMember(database, candidateId) && !lacksHealth(database, candidateId);
 }
 
 /**
@@ -99,7 +100,7 @@ export function isEligibleCyclePartner(database, candidateId) {
  * `isEligibleCyclePartner()` oben.
  */
 export function eligibleCyclePartners(database, viewerId) {
-  return listHouseholdMembers({ db: database })
+  return listHouseholdMembers(database)
     .filter((m) => m.id !== viewerId && isEligibleCyclePartner(database, m.id))
     .map((m) => ({ id: m.id, display_name: m.display_name }));
 }
@@ -287,7 +288,7 @@ export function syncCycleRemindersForUser(database, userId, now = new Date()) {
   // UNIQUE(user_id, anchor_date, kind), nicht UNIQUE(user_id, kind). Ein
   // Abbruch zwischen Lesen und Schreiben liesse sonst einen zweiten Anker
   // zurueck, den kein spaeterer Lauf mehr sieht (er sucht ja nur "den einen").
-  database.transaction(() => {
+  withTx(/** @type {import('../db/tx.ts').TxDatabase} */ (database), () => {
     // Drei Wege ins Abraeumen, eine Wirkung: Health fuer den ganzen Haushalt
     // abgeschaltet (#1279 - bis dahin kam die Meldung weiter, und ihr Tipp
     // oeffnete eine Seite, die der Routen-Guard abweist), Health fuer dieses
@@ -312,7 +313,7 @@ export function syncCycleRemindersForUser(database, userId, now = new Date()) {
     syncPeriodReminder(database, userId, settings, today, prediction);
     syncLogNudgeReminder(database, userId, settings, today);
     syncPartnerReminder(database, userId, settings, today, prediction);
-  })();
+  });
 }
 
 /**

@@ -8,12 +8,13 @@ import {
   pruneMissingNoteCategoryIds,
   removeNoteCategoryFromState,
 } from '../public/utils/note-category-filter.js';
-import * as noteCategoryNameContract from '../public/utils/note-category-name.js';
+import * as noteCategoryNameContract from '../public/shared/note-category-name.js';
 import { categoryNameKey } from '../server/services/note-categories.js';
 import { schemas as openApiSchemas } from '../server/openapi/schemas.js';
 import { notesPaths as buildNotePaths } from '../server/openapi/paths/notes.js';
 import { visibleCategoryCount, scrollCategoryTooltip, wireNoteCategoryOverflow } from '../public/utils/note-category-overflow.js';
 import { eachRule } from './css-rules.js';
+import { pageSource } from './page-files.js';
 
 test('category overflow fits the largest prefix and reserves the actual +N width', () => {
   assert.equal(visibleCategoryCount([40, 50, 60], 158, 4, () => 44), 3);
@@ -398,7 +399,7 @@ test('permission module rerender keeps capability controls in the editor', () =>
 });
 
 test('notes UI keeps the approved category filter and editor contracts', () => {
-  const source = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const source = pageSource('notes');
   const css = readFileSync(new URL('../public/styles/notes.css', import.meta.url), 'utf8');
   const layoutCss = readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8');
   assert.match(source, /data-clear-categories/);
@@ -408,8 +409,8 @@ test('notes UI keeps the approved category filter and editor contracts', () => {
   assert.match(source, /data-category-remove/);
   // R24 (G4-Notizen-P3-1): die Wahl des Kategorietyps traegt ihr Label, die
   // Erklaerung steht hinter "Mehr dazu" statt hinter einem Info-Tooltip.
-  assert.match(source, /<label class="form-label" for="note-category-new-scope">\$\{esc\(t\('noteCategories\.scopeLabel'\)\)\}<\/label>/);
-  assert.match(source, /hintFoldHtml\(\{ moreHtml: `<p class="form-hint">\$\{esc\(t\('noteCategories\.scopeHelp'\)\)\}/);
+  assert.match(source, /<label class="form-label" for="note-category-new-scope">\$\{t\('noteCategories\.scopeLabel'\)\}<\/label>/);
+  assert.match(source, /hintFoldMarkup\(\{ more: html`<p class="form-hint">\$\{t\('noteCategories\.scopeHelp'\)\}/);
   assert.doesNotMatch(source, /note-category-scope-help|wireCategoryScopeHelp/);
   assert.match(source, /findCategorySuggestions/);
   assert.match(source, /findExactCategory/);
@@ -445,8 +446,8 @@ test('notes UI keeps the approved category filter and editor contracts', () => {
 });
 
 test('combobox keyboard handling stays inside the picker and keeps virtual focus', () => {
-  const source = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
-  const handler = source.match(/categorySearch\.addEventListener\('keydown',[\s\S]*?\n\s{6}\}\);/)?.[0] || '';
+  const source = pageSource('notes');
+  const handler = source.match(/categorySearch\.addEventListener\('keydown',[\s\S]*?\n {2}\}\);/)?.[0] || '';
   assert.match(handler, /event\.stopPropagation\(\)/,
     'handled combobox keys must not trigger modal save or close handlers');
   assert.match(source, /data-category-option="\$\{category\.id\}"[^>]*tabindex="-1"/,
@@ -528,8 +529,8 @@ test('selection clears hidden virtual focus before the next ArrowDown', () => {
 });
 
 test('pointer selection keeps combobox focus until the delegated click selects the option', () => {
-  const source = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
-  const handler = source.match(/categoryList\.addEventListener\('pointerdown',[\s\S]*?\n\s{6}\}\);/)?.[0] || '';
+  const source = pageSource('notes');
+  const handler = source.match(/categoryList\.addEventListener\('pointerdown',[\s\S]*?\n {2}\}\);/)?.[0] || '';
   assert.match(handler, /closest\('\[data-category-option\]'\)/,
     'pointer guard must apply only to a category option');
   assert.match(handler, /event\.preventDefault\(\)/,
@@ -548,7 +549,7 @@ test('category scope select fills the available creation row space', () => {
 });
 
 test('compact dashboard note widgets hide category badges', () => {
-  const source = readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8');
+  const source = pageSource('dashboard');
   const css = readFileSync(new URL('../public/styles/dashboard.css', import.meta.url), 'utf8');
   assert.match(source, /noteCategoryScope/);
   assert.match(source, /sr-only[^\n]*noteCategoryScope/);
@@ -556,7 +557,10 @@ test('compact dashboard note widgets hide category badges', () => {
 });
 
 test('OpenAPI documents note category payloads and permission capabilities', () => {
-  const schemas = readFileSync(new URL('../server/openapi/schemas.js', import.meta.url), 'utf8');
+  // The schemas live one file per module under server/openapi/schemas/ (strand 4S, S2);
+  // the note schemas are in notes.ts, the shared `NoteCategory` in shared.ts.
+  const schemaDir = new URL('../server/openapi/schemas/', import.meta.url);
+  const schemas = readdirSync(schemaDir).sort().map((file) => readFileSync(new URL(file, schemaDir), 'utf8')).join('\n');
   const notesPaths = readFileSync(new URL('../server/openapi/paths/notes.js', import.meta.url), 'utf8');
   const permissionPaths = readFileSync(new URL('../server/openapi/paths/permissions.js', import.meta.url), 'utf8');
   for (const name of ['NoteCategoryInput', 'NoteCategoryRenameInput', 'NoteCreateInput', 'NoteUpdateInput', 'NoteCategoryListResponse']) {
@@ -575,7 +579,7 @@ test('OpenAPI documents note category payloads and permission capabilities', () 
       `${schemaName} must use the shared note category name limit`,
     );
   }
-  assert.match(schemas, /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\.\.\/\.\.\/public\/utils\/note-category-name\.js'/);
+  assert.match(schemas, /import\s*\{\s*NOTE_CATEGORY_NAME_MAX_LENGTH\s*\}\s*from\s*'\.\.\/\.\.\/\.\.\/public\/shared\/note-category-name\.js'/);
   assert.equal(
     (schemas.match(/maxLength:\s*NOTE_CATEGORY_NAME_MAX_LENGTH/g) || []).length,
     3,
@@ -595,7 +599,7 @@ test('OpenAPI documents note category payloads and permission capabilities', () 
 // R20 (Re-Critique 2026-10-17 a2 P2-3): die Chipreihe stand verborgen und
 // erschien nach dem Laden - das Raster sprang um ihre Hoehe (CLS 0,067).
 test('R20: die Filterreihe haelt ihren Platz, bis die Daten da sind', () => {
-  const page = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const page = pageSource('notes');
   const markup = page.match(/<div class="notes-filters page-chip-row" id="notes-filters"[^>]*>/)?.[0] ?? '';
   assert.doesNotMatch(markup, /\shidden\b/, 'nicht verborgen im ersten Bild');
   assert.match(markup, /aria-hidden="true" data-pending/, 'ein stummer Platzhalter');
@@ -606,7 +610,7 @@ test('R20: die Filterreihe haelt ihren Platz, bis die Daten da sind', () => {
 });
 
 test('R24 (G4-Notizen-P3-1): Lesen | Bearbeiten als Text, das Textfeld ohne Ziehgriff', () => {
-  const source = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const source = pageSource('notes');
   const css = readFileSync(new URL('../public/styles/notes.css', import.meta.url), 'utf8');
   const tabs = source.match(/<div class="note-mode-switch"[\s\S]*?<\/div>/)?.[0] || '';
   assert.match(tabs, /notes\.modeRead[\s\S]*notes\.modeEdit/, 'beide Reiter gefunden');

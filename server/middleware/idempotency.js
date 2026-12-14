@@ -73,8 +73,20 @@ function fingerprint(req) {
   // ein davor gespeicherter Schluessel behaelt seinen Hash, und ein
   // ausdruecklich gesendetes `{}` bleibt davon unterschieden.
   const body = req.body === undefined || hadNoBody(req) ? null : req.body;
+  return fingerprintOf(req.method, req.path, body);
+}
+
+/**
+ * Der Fingerabdruck aus seinen drei Teilen, ohne Express: so rechnet ein zweiter
+ * Eingang (der direkte MCP-Weg, Strang 4S S3b) denselben Hash wie die Middleware.
+ * @param {string} method
+ * @param {string} path  der Pfad unter dem Mount (`req.path`)
+ * @param {any} body     `null`, wenn kein Rumpf kam
+ * @returns {string} sha256-Hex
+ */
+function fingerprintOf(method, path, body) {
   return crypto.createHash('sha256')
-    .update(`${req.method}\n${req.path}\n${canonicalize(body)}`)
+    .update(`${method}\n${path}\n${canonicalize(body)}`)
     .digest('hex');
 }
 
@@ -82,12 +94,155 @@ function fingerprint(req) {
  * Räumt abgelaufene Schlüssel weg. Läuft nur auf Anfragen, die überhaupt einen
  * Schlüssel tragen - das ist selten genug, dass es keinen Cron braucht, und
  * häufig genug, dass die Tabelle nicht wächst.
- * @param {import('better-sqlite3').Database} conn
+ * @param {import('../authorize/index.ts').Database} conn
  */
 function purgeExpired(conn) {
   conn.prepare(
     `DELETE FROM idempotency_keys WHERE created_at < datetime('now', ?)`,
   ).run(`-${TTL_HOURS} hours`);
+}
+
+/**
+ * Der Schlüssel aus dem Header, beschnitten, oder `null`, wenn er keiner sein
+ * kann: leer, zu lang oder nicht druckbares ASCII.
+ * @param {string} raw
+ * @returns {string|null}
+ */
+function normalizeIdempotencyKey(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_KEY_LENGTH || /[^\x20-\x7E]/.test(trimmed)) return null;
+  return trimmed;
+}
+
+/** Die Absage für einen Schlüssel, den normalizeIdempotencyKey() verwirft. */
+const INVALID_KEY_BODY = Object.freeze({
+  error: `Idempotency-Key must be printable ASCII, 1 to ${MAX_KEY_LENGTH} characters.`,
+  code: 400,
+});
+
+/**
+ * Eine Zeile von `idempotency_keys`, soweit sie hier gelesen wird.
+ * @typedef {{ id: number, request_hash: string, status: number|null, response_body: string }} IdempotencyRow
+ */
+
+/**
+ * @typedef {{ kind: 'proceed', recordId: number|bigint }
+ *   | { kind: 'fresh' }
+ *   | { kind: 'refuse', status: 409, body: { error: string, code: 409, reason: string } }
+ *   | { kind: 'replay', status: number, responseBody: string }} IdempotencyClaim
+ *   proceed: der Platzhalter gehört dieser Anfrage, ihre Antwort wird festgehalten;
+ *   fresh: die Zeile verschwand zwischen Konflikt und Lesen, die Anfrage läuft
+ *   ohne Gedächtnis; refuse: 409; replay: die gespeicherte Antwort, als JSON-Text
+ *   (der Aufrufer parst sie selbst, siehe idempotencyMiddleware).
+ */
+
+/**
+ * Beansprucht `key` für eine Anfrage, bevor die Route läuft. Ohne Express, damit
+ * die Middleware und ein zweiter Eingang (der direkte MCP-Weg, Strang 4S S3b)
+ * dieselbe Buchführung teilen. Wirft bei einem Fehler der Datenbank; der
+ * Aufrufer behandelt das als „ohne Idempotenz weiter".
+ * @param {import('../authorize/index.ts').Database} conn
+ * @param {{ userId: number, key: string, method: string, path: string, hash: string }} request
+ * @returns {IdempotencyClaim}
+ */
+function claimIdempotencyKey(conn, { userId, key, method, path, hash }) {
+  purgeExpired(conn);
+
+  // Der Platzhalter entsteht VOR der Route: ein gleichzeitiger zweiter
+  // Versuch stößt sich damit am eindeutigen Index, statt neben dem ersten
+  // herzulaufen. Genau dieser Fall - Client bricht ab und wiederholt sofort -
+  // ist der, für den der Header überhaupt geschickt wird.
+  const insert = /** @type {{ changes: number|bigint, lastInsertRowid: number|bigint }} */ (conn.prepare(`
+    INSERT INTO idempotency_keys (user_id, key, method, path, request_hash)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, key) DO NOTHING
+  `).run(userId, key, method, path, hash));
+
+  if (insert.changes !== 0) return { kind: 'proceed', recordId: insert.lastInsertRowid };
+
+  const existing = /** @type {IdempotencyRow|undefined} */ (conn.prepare(
+    'SELECT * FROM idempotency_keys WHERE user_id = ? AND key = ?',
+  ).get(userId, key));
+
+  // Zwischen Konflikt und Lesen kann die Zeile abgelaufen und geräumt
+  // worden sein. Dann ist es schlicht ein neuer Vorgang.
+  if (!existing) return { kind: 'fresh' };
+
+  if (existing.request_hash !== hash) {
+    return {
+      kind: 'refuse',
+      status: 409,
+      body: {
+        error: 'This Idempotency-Key was already used for a different request.',
+        code: 409,
+        // Fester Grund fuer Clients: der Text darf sich aendern, der Grund nicht.
+        reason: 'idempotency_key_reused',
+      },
+    };
+  }
+
+  if (existing.status === null) {
+    const stale = /** @type {{ stale: number }|undefined} */ (conn.prepare(
+      `SELECT created_at < datetime('now', ?) AS stale FROM idempotency_keys WHERE id = ?`,
+    ).get(`-${IN_FLIGHT_TIMEOUT_SECONDS} seconds`, existing.id));
+
+    if (!stale?.stale) {
+      return {
+        kind: 'refuse',
+        status: 409,
+        body: {
+          error: 'A request with this Idempotency-Key is still in progress.',
+          code: 409,
+          // Der Ausgang der ersten Anfrage ist offen - ein Client behaelt
+          // Schluessel und Rumpf fuer den naechsten Versuch.
+          reason: 'idempotency_in_progress',
+        },
+      };
+    }
+    // Abgebrochener Vorgang: der Platzhalter wird übernommen und die
+    // Anfrage läuft erneut. Das Restrisiko ist bewusst - fiel der Prozess
+    // zwischen Mutation und Festhalten der Antwort, kann die Wiederholung
+    // ein zweites Mal anlegen. Die Alternative wäre ein Schlüssel, der bis
+    // zum TTL-Ablauf tot ist, und das trifft jeden Abbruch statt nur den
+    // seltenen Fall, in dem beide Hälften auseinanderfielen.
+    conn.prepare(`UPDATE idempotency_keys SET created_at = datetime('now') WHERE id = ?`)
+      .run(existing.id);
+    return { kind: 'proceed', recordId: existing.id };
+  }
+
+  return { kind: 'replay', status: existing.status, responseBody: existing.response_body };
+}
+
+/**
+ * Hält die Antwort eines beanspruchten Schlüssels fest: eine 2xx-Antwort zum
+ * Wiedergeben, jede andere gibt den Schlüssel frei.
+ * @param {import('../authorize/index.ts').Database} conn
+ * @param {number|bigint} recordId
+ * @param {number} status
+ * @param {any} body
+ */
+function recordIdempotentResponse(conn, recordId, status, body) {
+  if (status >= 200 && status < 300) {
+    conn.prepare(`
+      UPDATE idempotency_keys
+         SET status = ?, response_body = ?, completed_at = datetime('now')
+       WHERE id = ?
+    `).run(status, JSON.stringify(body ?? null), recordId);
+  } else {
+    // Fehlschläge werden nicht zementiert: ein 400 nach korrigierter
+    // Eingabe oder ein 500 nach behobener Ursache muss mit demselben
+    // Schlüssel erneut versucht werden können.
+    conn.prepare('DELETE FROM idempotency_keys WHERE id = ?').run(recordId);
+  }
+}
+
+/**
+ * Gibt einen Platzhalter frei, zu dem keine Antwort festgehalten wurde.
+ * @param {import('../authorize/index.ts').Database} conn
+ * @param {number|bigint} recordId
+ */
+function releaseIdempotencyKey(conn, recordId) {
+  conn.prepare('DELETE FROM idempotency_keys WHERE id = ? AND status IS NULL').run(recordId);
 }
 
 /**
@@ -100,13 +255,8 @@ function idempotencyMiddleware(req, res, next) {
   // abgewiesen statt still durchgewunken.
   if (key === undefined || req.method !== 'POST') return next();
 
-  const trimmed = key.trim();
-  if (!trimmed || trimmed.length > MAX_KEY_LENGTH || /[^\x20-\x7E]/.test(trimmed)) {
-    return res.status(400).json({
-      error: `Idempotency-Key must be printable ASCII, 1 to ${MAX_KEY_LENGTH} characters.`,
-      code: 400,
-    });
-  }
+  const trimmed = normalizeIdempotencyKey(key);
+  if (trimmed === null) return res.status(400).json({ ...INVALID_KEY_BODY });
 
   const userId = req.authUserId;
   if (!userId) return next(); // ohne Akteur kein Gedächtnis - nicht unsere Ebene
@@ -116,66 +266,16 @@ function idempotencyMiddleware(req, res, next) {
   let recordId = null;
 
   try {
-    purgeExpired(conn);
-
-    // Der Platzhalter entsteht VOR der Route: ein gleichzeitiger zweiter
-    // Versuch stößt sich damit am eindeutigen Index, statt neben dem ersten
-    // herzulaufen. Genau dieser Fall - Client bricht ab und wiederholt sofort -
-    // ist der, für den der Header überhaupt geschickt wird.
-    const insert = conn.prepare(`
-      INSERT INTO idempotency_keys (user_id, key, method, path, request_hash)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(user_id, key) DO NOTHING
-    `).run(userId, trimmed, req.method, req.path, hash);
-
-    if (insert.changes === 0) {
-      const existing = conn.prepare(
-        'SELECT * FROM idempotency_keys WHERE user_id = ? AND key = ?',
-      ).get(userId, trimmed);
-
-      // Zwischen Konflikt und Lesen kann die Zeile abgelaufen und geräumt
-      // worden sein. Dann ist es schlicht ein neuer Vorgang.
-      if (!existing) return next();
-
-      if (existing.request_hash !== hash) {
-        return res.status(409).json({
-          error: 'This Idempotency-Key was already used for a different request.',
-          code: 409,
-          // Fester Grund fuer Clients: der Text darf sich aendern, der Grund nicht.
-          reason: 'idempotency_key_reused',
-        });
-      }
-
-      if (existing.status === null) {
-        const stale = conn.prepare(
-          `SELECT created_at < datetime('now', ?) AS stale FROM idempotency_keys WHERE id = ?`,
-        ).get(`-${IN_FLIGHT_TIMEOUT_SECONDS} seconds`, existing.id);
-
-        if (!stale?.stale) {
-          return res.status(409).json({
-            error: 'A request with this Idempotency-Key is still in progress.',
-            code: 409,
-            // Der Ausgang der ersten Anfrage ist offen - ein Client behaelt
-            // Schluessel und Rumpf fuer den naechsten Versuch.
-            reason: 'idempotency_in_progress',
-          });
-        }
-        // Abgebrochener Vorgang: der Platzhalter wird übernommen und die
-        // Anfrage läuft erneut. Das Restrisiko ist bewusst - fiel der Prozess
-        // zwischen Mutation und Festhalten der Antwort, kann die Wiederholung
-        // ein zweites Mal anlegen. Die Alternative wäre ein Schlüssel, der bis
-        // zum TTL-Ablauf tot ist, und das trifft jeden Abbruch statt nur den
-        // seltenen Fall, in dem beide Hälften auseinanderfielen.
-        conn.prepare(`UPDATE idempotency_keys SET created_at = datetime('now') WHERE id = ?`)
-          .run(existing.id);
-        recordId = existing.id;
-      } else {
-        res.setHeader('Idempotent-Replayed', 'true');
-        return res.status(existing.status).json(JSON.parse(existing.response_body));
-      }
-    } else {
-      recordId = insert.lastInsertRowid;
+    const claim = claimIdempotencyKey(conn, { userId, key: trimmed, method: req.method, path: req.path, hash });
+    if (claim.kind === 'fresh') return next();
+    if (claim.kind === 'refuse') return res.status(claim.status).json(claim.body);
+    if (claim.kind === 'replay') {
+      // Der Kopf steht vor dem Parsen, wie seit #822: ein unlesbarer Rumpf
+      // faellt ins catch darunter und die Route laeuft, mit diesem Kopf.
+      res.setHeader('Idempotent-Replayed', 'true');
+      return res.status(claim.status).json(JSON.parse(claim.responseBody));
     }
+    recordId = claim.recordId;
   } catch {
     // Ein Gedächtnisproblem darf die eigentliche Anfrage nicht abweisen: ohne
     // Idempotenz ist sie das, was sie vor #822 war, mit Fehler ist sie weg.
@@ -193,18 +293,7 @@ function idempotencyMiddleware(req, res, next) {
     if (!captured) {
       captured = true;
       try {
-        if (res.statusCode >= 200 && res.statusCode < 300) {
-          db.get().prepare(`
-            UPDATE idempotency_keys
-               SET status = ?, response_body = ?, completed_at = datetime('now')
-             WHERE id = ?
-          `).run(res.statusCode, JSON.stringify(body ?? null), recordId);
-        } else {
-          // Fehlschläge werden nicht zementiert: ein 400 nach korrigierter
-          // Eingabe oder ein 500 nach behobener Ursache muss mit demselben
-          // Schlüssel erneut versucht werden können.
-          db.get().prepare('DELETE FROM idempotency_keys WHERE id = ?').run(recordId);
-        }
+        recordIdempotentResponse(db.get(), recordId, res.statusCode, body);
       } catch { /* siehe oben: Antwort geht vor */ }
     }
     return originalJson(body);
@@ -216,7 +305,7 @@ function idempotencyMiddleware(req, res, next) {
   res.on('finish', () => {
     if (captured) return;
     try {
-      db.get().prepare('DELETE FROM idempotency_keys WHERE id = ? AND status IS NULL').run(recordId);
+      releaseIdempotencyKey(db.get(), recordId);
     } catch { /* best effort */ }
   });
 

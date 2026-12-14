@@ -627,6 +627,7 @@ const AVATAR_URL_RE = /^\/api\/v1\/people\/\d+\/avatar\?v=[0-9a-f]{32}$/;
 // Treffer einen Abruf aus, bei jedem Laden wieder (Codex-Review zu #2056).
 const AVATAR_FIELDS = new Set([
   'assigned_avatar', 'avatar_data', 'creator_avatar', 'worker_avatar_data', 'user_avatar', 'person_avatar',
+  'created_by_avatar',
 ]);
 
 /** Die Bildadressen aus den Bildfeldern einer Antwort, jede einmal. */
@@ -971,7 +972,9 @@ self.addEventListener('push', (event) => {
   const options = {
     body: payload.body || '',
     icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
+    // Nur der Alphakanal zaehlt: Android faerbt das Badge einfarbig. Das App-Icon
+    // (bunte Kachel) wird dort zum weissen Quadrat, darum das Zeichen allein.
+    badge: '/icons/badge-96.png',
     tag: payload.tag || 'yuvomi-push',
     // `/` UND NICHT `/reminders`: diese Route hat es nie gegeben (Critique
     // 2026-08-10). Der Router kannte sie nicht und fiel still auf die

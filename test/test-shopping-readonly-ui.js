@@ -71,7 +71,7 @@ const pillenSchicht = Object.assign(new MiniElement('div'), { dataset: {} });
 globalThis.document.getElementById = (id) => (id === 'bulk-pill-layer' ? pillenSchicht : null);
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: shopping } = await import('../public/pages/shopping.js');
+const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 const { __test: pantry } = await import('../public/pages/pantry.js');
 
 async function withAccess(modules, fn) {
@@ -787,6 +787,57 @@ test('Vorrat bei `read`: die Liste oeffnet die Leseansicht, nie den Editor', asy
   }
 });
 
+test('Vorrat bei `read`: kein "Menge entnehmen" (#1891) - weder im Dialog noch als Weg darum herum', async () => {
+  const g = /** @type {any} */ (globalThis);
+  const vorrat = /** @type {any} */ (pantry);
+  const panel = () => {
+    /** @type {Record<string, any>} */
+    const felder = {};
+    return {
+      querySelector: (/** @type {string} */ sel) => { felder[sel] ??= { value: '30', dataset: {}, addEventListener() {} }; return felder[sel]; },
+      querySelectorAll: () => [],
+    };
+  };
+  const zuvor = { open: g.__openModal, close: g.__closeModal };
+  /** @type {any[]} */
+  const dialoge = [];
+  /** @type {string[]} */
+  const geschlossen = [];
+  g.__openModal = (/** @type {any} */ opts) => { dialoge.push(opts); };
+  g.__closeModal = () => { geschlossen.push('close'); return true; };
+  // Der eigene Griff des Entnehmen-Dialogs (openModal, #3059): auch ueber ihn kein Schliessen.
+  const griff = { signal: new AbortController().signal, isOpen: () => true, close: async () => { geschlossen.push('griff'); return true; } };
+  try {
+    vorratZustand([reichlich()]);
+    // Die Leseansicht hat keinen Knopf, also kein Entnehmen.
+    await withAccess(NUR_VORRAT_LESEN, () => pantry.onListClick(listenKlick('details', 7)));
+    assert.match(dialoge[0].content, /data-view="read"/);
+    assert.doesNotMatch(dialoge[0].content, /pantry-take/);
+    dialoge.length = 0;
+    // Die zweiten Linien: kein Dialog, kein Schliessen, kein POST.
+    for (const [name, weg] of Object.entries({
+      switchToTake: () => vorrat.switchToTake(vorrat.state.items[0]),
+      openTakeModal: () => vorrat.openTakeModal(vorrat.state.items[0]),
+      submitTake: () => vorrat.submitTake(panel(), vorrat.state.items[0], undefined, griff),
+    })) {
+      const gesendet = await withAccess(NUR_VORRAT_LESEN, () => aufrufe(weg));
+      assert.deepEqual(gesendet, [], `${name}: nichts gesendet`);
+      assert.deepEqual(dialoge, [], `${name}: kein Dialog`);
+    }
+    assert.deepEqual(geschlossen, [], 'auch kein Schliessen eines Dialogs');
+    // Gegenfall: mit Schreibrecht traegt der Editor den Knopf, und das Entnehmen geht raus.
+    await withAccess(VORRAT_VOLL, () => pantry.onListClick(listenKlick('edit', 7)));
+    assert.match(dialoge[0].content, /id="pantry-take"/);
+    const gesendet = await withAccess(VORRAT_VOLL, () => aufrufe(() => vorrat.submitTake(panel(), vorrat.state.items[0]),
+      { 'POST /pantry/7/take': { data: { ...reichlich(), quantity: 0 }, taken: 3 } }));
+    assert.deepEqual(gesendet, ['POST /pantry/7/take']);
+  } finally {
+    g.__openModal = zuvor.open;
+    g.__closeModal = zuvor.close;
+    vorratZustand([]);
+  }
+});
+
 test('Vorrat bei `read`: die Leseansicht zeigt alles, was der Editor zeigt', async () => {
   const html = await withAccess(NUR_VORRAT_LESEN, () => pantry.itemReadHtml(reichlich()));
   for (const label of ['quantityLabel', 'locationLabel', 'categoryLabel', 'expiresLabel', 'minQuantityLabel', 'notesLabel']) {
@@ -1076,6 +1127,54 @@ async function inDenVorrat(offen, bestaetigt, ausgang = 'frist') {
   }
   return { content: opts.content, calls, toast };
 }
+
+// #2810: the API takes a storage location as a number; digit text is only a
+// legacy form. The real confirm click sends each row's place as a number, and
+// "no place" (the empty option) as null.
+test('„In den Vorrat": der Ort jeder Zeile geht als Zahl hinaus, ohne Ort als null', async () => {
+  const g = /** @type {any} */ (globalThis);
+  zustand({ items: [artikel({ is_checked: 1 }), artikel({ id: 2, name: 'Brot', is_checked: 1 })] });
+  /** @type {any} */
+  let opts;
+  const zuvor = g.__openModal;
+  g.__openModal = (/** @type {any} */ o) => { opts = o; };
+  try {
+    await withAccess(SCHREIBEN, () => aufrufe(() => shopping.openPantryTransfer(container())));
+  } finally {
+    g.__openModal = zuvor;
+  }
+  const zeile = (/** @type {number} */ id, /** @type {string} */ ort) => {
+    /** @type {Record<string, { value: string }>} */
+    const werte = { '.pantry-transfer__qty': { value: '1' }, '.pantry-transfer__unit': { value: 'pcs' }, '.pantry-transfer__loc': { value: ort } };
+    return { dataset: { id: String(id) }, querySelector: (/** @type {string} */ sel) => werte[sel] ?? null };
+  };
+  /** @type {Record<string, any>} */
+  const felder = {};
+  const panel = {
+    querySelector: (/** @type {string} */ sel) => (felder[sel] ??= {
+      value: '', checked: false, listeners: {},
+      addEventListener(/** @type {string} */ type, /** @type {any} */ fn) { this.listeners[type] = fn; },
+    }),
+    querySelectorAll: (/** @type {string} */ sel) => (sel === '.pantry-transfer__row' ? [zeile(1, '4'), zeile(2, '')] : []),
+  };
+  opts.onSave(panel);
+  /** @type {any} */
+  let gesendet = null;
+  const stubZuvor = g.__apiStub;
+  g.__apiStub = {
+    post: async (/** @type {string} */ path, /** @type {any} */ body) => {
+      if (path === '/pantry/import-shopping') gesendet = body;
+      return { data: { added: 0, merged: 0, changes: [] } };
+    },
+    get: async () => ({ data: [] }),
+  };
+  try {
+    await withAccess(SCHREIBEN, () => felder['#pantry-transfer-confirm'].listeners.click({ currentTarget: {} }));
+  } finally {
+    g.__apiStub = stubZuvor;
+  }
+  assert.deepEqual(gesendet?.items.map((/** @type {any} */ i) => i.location_id), [4, null]);
+});
 
 test('„In den Vorrat": ohne Schreibrecht im Einkauf kein Abraeumen der Liste', async () => {
   const lesend = await inDenVorrat(LESEN, LESEN);

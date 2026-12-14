@@ -17,14 +17,13 @@ process.env.DB_PATH = ':memory:';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import test from 'node:test';
-import express from 'express';
 
 const dbmod = await import('../server/db.js');
 const { requireAuth } = await import('../server/auth.js');
 const { default: calendarRouter } = await import('../server/routes/calendar.js');
 const { default: notesRouter } = await import('../server/routes/notes.js');
 const { default: inventoryRouter } = await import('../server/routes/inventory/index.js');
-const { default: tasksRouter } = await import('../server/routes/tasks.js');
+const { createTasksApp } = await import('./tasks-app.js');
 const {
   applyChildStartPermissions, CHILD_START_PERMISSIONS, PERMISSION_CAPABILITIES, resolvePermissions,
 } = await import('../server/authorize/index.ts');
@@ -52,14 +51,22 @@ for (const [name, id] of Object.entries({ admin: ADMIN, parent: PARENT, child: C
   tokens[name] = token;
 }
 
-const app = express();
-app.use(express.json({ limit: '2mb' }));
-app.use('/calendar', requireAuth, calendarRouter);
-app.use('/notes', requireAuth, notesRouter);
-app.use('/inventory', requireAuth, inventoryRouter);
-app.use('/tasks', requireAuth, tasksRouter);
+// As server/index.js: a missing body is `{}`, and the 400 of validateRequest()
+// (#2810) goes to the central error handler behind the routers
+// (test/tasks-app.js). The tasks stand in front of the others there.
+const app = await createTasksApp({
+  jsonLimit: '2mb',
+  before: [
+    ['/api/v1/tasks', requireAuth],
+  ],
+  after: [
+    ['/api/v1/calendar', requireAuth, calendarRouter],
+    ['/api/v1/notes', requireAuth, notesRouter],
+    ['/api/v1/inventory', requireAuth, inventoryRouter],
+  ],
+});
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((resolve) => server.on('listening', () => resolve(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((resolve) => server.on('listening', () => resolve(`http://127.0.0.1:${server.address().port}/api/v1`)));
 test.after(() => server.close());
 
 async function call(who, method, path, body) {
@@ -157,6 +164,21 @@ test('Kalender: Serien - Einzelausnahme, Kuerzen und Auslassen fremder Serien si
   assert.equal((await call('child', 'DELETE', `/calendar/${series}/occurrences/${occ}/following`)).status, 403);
   assert.equal((await call('child', 'POST', `/calendar/${series}/exceptions`, { date: '2026-11-09' })).status, 403);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM calendar_event_exceptions WHERE event_id = ?').get(series).n, 0);
+});
+
+test('Kalender: an einer fremden Serie kommt die Rechte-Absage vor jeder Pruefung des Inhalts', async () => {
+  // Ein Schluessel, den die Serie nicht hat, und ein ungueltiges Icon: ohne
+  // Recht antwortet die Route 403 not_owner, nicht mit einem 400 zum Inhalt.
+  const series = event(/** @type {any} */ ({ createdBy: PARENT, title: 'Turnen', rule: 'FREQ=WEEKLY' }));
+  const keinVorkommen = '2026-11-10T10:00:00';
+  for (const path of [`/calendar/${series}/occurrences/${keinVorkommen}`, `/calendar/${series}/occurrences/${keinVorkommen}/following`]) {
+    const res = await call('child', 'PUT', path, { title: 'X' });
+    assert.equal(res.status, 403, `${path}: ${JSON.stringify(res.body)}`);
+    assert.equal(res.body.reason, 'not_owner');
+  }
+  const icon = await call('child', 'PUT', `/calendar/${series}/occurrences/2026-11-09T10:00:00`, { icon: 'kein-icon' });
+  assert.equal(icon.status, 403, JSON.stringify(icon.body));
+  assert.equal(icon.body.reason, 'not_owner');
 });
 
 test('Kalender: Erwachsene behalten den heutigen Stand, und das Recht oeffnet es auch dem Kind', async () => {

@@ -4,7 +4,7 @@
  *          document operations without coupling the rules to modal DOM code.
  */
 
-import { folderPath, MAX_FOLDER_DEPTH } from './folder-tree.js';
+import { folderPath, MAX_FOLDER_DEPTH } from '../shared/folder-tree.js';
 
 const pad2 = (value) => String(value).padStart(2, '0');
 
@@ -42,6 +42,7 @@ export function supportsDirectoryUpload({
 /**
  * Classify a completed executor result without treating partial work as a
  * successful upload. The page owns the localized copy for these keys.
+ * @returns {{ heading: string, toast: string, tone: 'warning' | 'success' }}
  */
 export function folderUploadOutcome(result = {}) {
   if (result.cancelled) return { heading: 'cancelled', toast: 'cancelled', tone: 'warning' };
@@ -113,7 +114,17 @@ function overrideChoice(overrides, key, fallback) {
  * the user picked.
  *
  * @param {ArrayLike<File>} inputFiles
- * @param {{targetFolderId?: number|null}} options
+ * @param {{
+ *   targetFolderId?: number|null,
+ *   folders?: Array<{ id: number, name: string, parent_id?: number|null }>,
+ *   documents?: Array<{ folder_id?: number|null, original_name?: string|null }>,
+ *   maxFileSize?: number,
+ *   allowedMimeTypes?: string[],
+ *   timestamp?: string,
+ *   folderDefault?: string,
+ *   fileDefault?: string,
+ *   folderOverrides?: Record<string, string> | Map<string, string>,
+ * }} options
  */
 export function buildFolderUploadPlan(inputFiles, options = {}) {
   const files = Array.from(inputFiles || []);
@@ -337,6 +348,12 @@ async function cancellableRetryWait(delayMs, shouldCancel) {
   return !shouldCancel();
 }
 
+/**
+ * @template T
+ * @param {() => Promise<T>} operation
+ * @param {{ maxRetries?: number, shouldCancel?: () => boolean, waitForRetry?: (delayMs: number, shouldCancel: () => boolean) => Promise<boolean> }} [options]
+ * @returns {Promise<T>}
+ */
 export async function runRateLimitedOperation(operation, {
   maxRetries = 3,
   shouldCancel = () => false,
@@ -369,6 +386,17 @@ export async function runRateLimitedOperation(operation, {
  * answer and reports `folderGone: { ref, error }`, where `ref` is the plan
  * reference of the folder that vanished (`id:<n>` for the chosen target or a
  * merged folder, `plan:<key>` for one this upload created).
+ *
+ * @param {any} plan - the result of buildFolderUploadPlan
+ * @param {{
+ *   createFolder?: (args: { name: string, parentId: number|null, source: object }) => Promise<unknown>,
+ *   uploadFile?: (args: { file: File, folderId: number|null, name: string, originalName: string, source: object }) => Promise<unknown>,
+ *   onProgress?: (event: { phase: string, status: string, item: { relativePath?: string, key?: string, name?: string }, reason?: string, id?: number, result?: unknown }) => void,
+ *   shouldCancel?: () => boolean,
+ *   waitForRetry?: (delayMs: number, shouldCancel: () => boolean) => Promise<boolean>,
+ *   maxRateLimitRetries?: number,
+ *   isFolderGone?: (error: unknown) => boolean,
+ * }} [options]
  */
 export async function executeFolderUploadPlan(plan, {
   createFolder,
@@ -416,7 +444,7 @@ export async function executeFolderUploadPlan(plan, {
     onProgress({ phase: 'folder', status: 'started', item: folder });
     try {
       const created = await runRateLimitedOperation(
-        () => createFolder({ name: folder.name, parentId, source: folder }),
+        () => /** @type {NonNullable<typeof createFolder>} */ (createFolder)({ name: folder.name, parentId, source: folder }),
         retryOptions,
       );
       const createdId = Number(created?.id ?? created);
@@ -457,7 +485,7 @@ export async function executeFolderUploadPlan(plan, {
     onProgress({ phase: 'file', status: 'started', item });
     try {
       const uploaded = await runRateLimitedOperation(
-        () => uploadFile({
+        () => /** @type {NonNullable<typeof uploadFile>} */ (uploadFile)({
           file: item.file,
           folderId,
           name: item.uploadName,

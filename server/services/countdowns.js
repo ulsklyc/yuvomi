@@ -31,7 +31,7 @@
  * und Aufgaben stehen hier, weil jemand sie markiert hat. Ein Dokument hat mit
  * seinem Ablaufdatum schon gesagt, dass es einen Stichtag hat; ein Häkchen wäre
  * eine zweite Angabe derselben Sache. Dafür steht es erst ab seinem Vorlauf hier
- * (`expiryDueSoon()` in public/utils/document-expiry.js), demselben Tag, an dem
+ * (`expiryDueSoon()` in public/shared/document-expiry.js), demselben Tag, an dem
  * Erinnerung und Chip kommen (#1036). Sonst stünde jeder Pass zehn Jahre lang in
  * einer Kachel, die eine kurze Liste sein soll.
  *
@@ -57,8 +57,8 @@ import { DEFAULT_OVERDUE_GRACE_DAYS } from '../settings/values.ts';
 // Dieselbe Rangfolge wie im Kalender und auf der Uebersicht - eine Regel, eine
 // Datei. Der Server importiert oefter aus `public/utils/` (date, folder-tree,
 // currency-codes, ...), immer fuer abhaengigkeitsfreie geteilte Regeln.
-import { resolveEventColorOrNull } from '../../public/utils/event-color.js';
-import { expiryDueSoon } from '../../public/utils/document-expiry.js';
+import { resolveEventColorOrNull } from '../../public/shared/event-color.js';
+import { expiryDueSoon } from '../../public/shared/document-expiry.js';
 
 // So viele Countdowns liefert der Server. Die Kachel entscheidet wie überall
 // selbst, wie viele davon sie zeigt (`listRowCap` in pages/dashboard.js) - der

@@ -56,6 +56,9 @@ async function withTimeout(fn, timeoutMs = PROVIDER_TIMEOUT_MS) {
  * PROVIDER_TIMEOUT_MS. An unknown provider is an error, never a silent skip.
  *
  * @param {Object} opts
+ * @param {import('../authorize/index.ts').Database} opts.db - the connection of the
+ *   calling unit of work; a provider that reads configuration takes it from here
+ *   instead of holding one
  * @param {{ provider: string }} opts.channel
  * @param {Object} opts.payload
  * @param {Function} [opts.fetchImpl] - tests inject one. The SSRF-guarded fetch is the one
@@ -63,8 +66,8 @@ async function withTimeout(fn, timeoutMs = PROVIDER_TIMEOUT_MS) {
  * @param {Record<string, { send: Function }>} [opts.providers] - { [provider]: { send } }; tests inject fakes
  * @returns {Promise<unknown>} what the provider's send() returns
  */
-export function sendToChannel({ channel, payload, fetchImpl = guardedFetch, providers = defaultProviders } = /** @type {any} */ ({})) {
+export function sendToChannel({ db, channel, payload, fetchImpl = guardedFetch, providers = defaultProviders } = /** @type {any} */ ({})) {
   const provider = providers[channel?.provider];
   if (!provider) return Promise.reject(new NotificationProviderError('Unknown notification provider.'));
-  return withTimeout((signal) => provider.send({ channel, payload, fetchImpl, signal }));
+  return withTimeout((signal) => provider.send({ db, channel, payload, fetchImpl, signal }));
 }

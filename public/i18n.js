@@ -7,9 +7,9 @@
 
 // Relativ, nicht browser-absolut: mehrere Suiten laden i18n.js ohne den Loader
 // aus test-browser-loader.mjs, und '/utils/...' waere dort das Dateisystem-Root.
-// Im Browser loest './utils/timezone.js' von '/i18n.js' aus auf dasselbe auf.
-import { zonedFields } from './utils/timezone.js';
-import { resolveKoreanParticles } from './utils/korean-particles.js';
+// Im Browser loest './shared/timezone.js' von '/i18n.js' aus auf dasselbe auf.
+import { zonedFields } from './shared/timezone.js';
+import { resolveKoreanParticles } from './shared/korean-particles.js';
 
 const SUPPORTED_LOCALES = ['de', 'en', 'es', 'fr', 'it', 'sv', 'el', 'ru', 'tr', 'zh', 'zh-Hant', 'ja', 'ar', 'hi', 'pt-BR', 'pt', 'uk', 'pl', 'nl', 'cs', 'vi', 'hu', 'ko', 'id', 'fa', 'fil', 'nb'];
 const RTL_LOCALES = new Set(['ar', 'fa']);

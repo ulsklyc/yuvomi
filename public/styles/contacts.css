@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer pages {
+
 /* --------------------------------------------------------
  * Modul-Akzent
  * --c-accent: der kohärente Modul-Ton (Blau). Der Router setzt
@@ -170,9 +172,9 @@
  * geteilten Zeile schoben den Namen sichtbar von ihm weg; das ist eine Rolle,
  * die auch die naechste Bildliste haben wird, keine Eigenheit der Kontakte. */
 
-.contact-item:hover {
-  background-color: var(--color-surface-2);
-}
+/* Den Hover-Ton der Zeile setzt glass.css (`.contacts-page .contact-item:hover`).
+ * Eine eigene `.contact-item:hover`-Regel stand hier und verlor in `@layer
+ * legacy` immer gegen die spezifischere dort; aus `@layer pages` gewaenne sie. */
 
 /* LANGE LISTEN RECHNEN NUR, WAS IN SICHT IST (Modern-Web-Guidance-Audit,
  * Befund 18; Guide defer-rendering-heavy-content). 500 Kontakte sind 22.000
@@ -463,6 +465,17 @@
   border: none;
   padding: 0;
   margin-top: var(--space-4);
+}
+
+/* Liegt die Fusszeile direkt im Panel (modal.js hebt sie dorthin), gilt die
+ * Panel-Fusszeile aus layout.css (`.modal-panel > .modal-panel__footer`): sie
+ * steht in `@layer legacy` und schlug die Regel oben dort ueber die
+ * Spezifitaet. Aus `@layer pages` gewaenne die Regel oben - `revert-layer` gibt
+ * dieser Lage Rand, Innenabstand und Abstand der aelteren Schicht zurueck. */
+.modal-panel > .contact-modal__footer {
+  border: revert-layer;
+  padding: revert-layer;
+  margin-top: revert-layer;
 }
 
 /* Eine Aktionsgruppe IN der Fusszeile ist selbst eine Knopfzeile und braucht
@@ -888,3 +901,4 @@
 .contacts-page.is-selecting .contacts-toolbar .page-tools-btn {
   display: none;
 }
+} /* @layer pages */

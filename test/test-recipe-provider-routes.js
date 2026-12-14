@@ -19,6 +19,8 @@ import express from 'express';
 const dbmod = await import('../server/db.js');
 const { default: recipeProvidersRouter } = await import('../server/routes/recipe-providers.js');
 const { _setAdapterFactory } = await import('../server/services/recipe-providers/index.js');
+const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const db = dbmod.get();
 
 const ADMIN = db.prepare(`INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')`).run().lastInsertRowid;
@@ -27,6 +29,7 @@ const MEMBER = db.prepare(`INSERT INTO users (username, display_name, password_h
 let actor = { id: ADMIN, role: 'admin' };
 const app = express();
 app.use(express.json());
+app.use(defaultEmptyBody);
 app.use((req, _res, next) => {
   req.authUserId = actor.id;
   req.authRole = actor.role;
@@ -35,7 +38,11 @@ app.use((req, _res, next) => {
   req.session = actor.cookieSession ?? { userId: actor.id, role: actor.role };
   next();
 });
-app.use('/', recipeProvidersRouter);
+// At its real prefix, with the central error handler: validateRequest() reads
+// the operation from the mount and hands its 400 on (#2810).
+app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => { req.url = `/api/v1/recipe-providers${req.url}`; next(); });
+app.use('/api/v1/recipe-providers', recipeProvidersRouter);
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
 test.after(() => server.close());
@@ -89,7 +96,8 @@ test('POST /accounts: fehlende Felder → 400', async () => {
 test('POST /accounts: URL ohne http(s):// → 400', async () => {
   const r = await call('POST', '/accounts', { name: 'X', base_url: 'ftp://x', api_token: 't' });
   assert.equal(r.status, 400);
-  assert.match(r.body.error, /http/);
+  // The request check answers since #2810, with the same reason (was: "Base URL must start with http(s)://").
+  assert.deepEqual(r.body.fields, [{ path: 'body/base_url', rule: 'pattern', reason: 'recipe_providers_url_invalid' }]);
   // #1909: der Fall hat einen Namen - den Satz sagt die App.
   assert.equal(r.body.reason, 'recipe_providers_url_invalid');
 });
@@ -217,7 +225,8 @@ test('POST /accounts: external_url ohne http(s):// → 400', async () => {
     name: 'Blackhole', base_url: 'https://mealie2.example.com', external_url: 'ftp://x', api_token: 't',
   });
   assert.equal(r.status, 400);
-  assert.match(r.body.error, /External URL/);
+  // The request check answers since #2810, with the same reason (was: "External URL must start with http(s)://").
+  assert.deepEqual(r.body.fields, [{ path: 'body/external_url', rule: 'pattern', reason: 'recipe_providers_external_url_invalid' }]);
   assert.equal(r.body.reason, 'recipe_providers_external_url_invalid', '#1909');
 });
 
@@ -247,7 +256,7 @@ test('POST /accounts: Nicht-Admin → 403', async () => {
   assert.equal(r.status, 403);
 });
 
-test('POST /accounts: fehlendes oder ungültiges provider-Feld fällt auf \'mealie\' zurück', async () => {
+test('POST /accounts: fehlendes provider-Feld fällt auf \'mealie\' zurück, ein ungültiges ist 400 (#2810)', async () => {
   _setAdapterFactory(fakeAdapter());
 
   const missing = await call('POST', '/accounts', { name: 'OhneProvider', base_url: 'https://noprovider.example.com', api_token: 't' });
@@ -255,9 +264,11 @@ test('POST /accounts: fehlendes oder ungültiges provider-Feld fällt auf \'meal
   assert.equal(missing.body.data.provider, 'mealie');
   assert.equal(db.prepare('SELECT provider FROM recipe_provider_accounts WHERE id = ?').get(missing.body.data.id).provider, 'mealie');
 
+  // An unknown provider was stored as `mealie` silently; since #2810 the enum refuses it.
   const invalid = await call('POST', '/accounts', { name: 'UngueltigerProvider', base_url: 'https://invalidprovider.example.com', api_token: 't', provider: 'not-a-real-provider' });
-  assert.equal(invalid.status, 201);
-  assert.equal(invalid.body.data.provider, 'mealie');
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(invalid.body.fields, [{ path: 'body/provider', rule: 'enum' }]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM recipe_provider_accounts WHERE name = 'UngueltigerProvider'").get().n, 0);
 });
 
 test('GET /accounts: listet ohne Token, mit has_token', async () => {
@@ -452,4 +463,43 @@ test('DELETE /accounts/:id: unbekannter Account → 404', async () => {
   const r = await call('DELETE', '/accounts/999999');
   assert.equal(r.status, 404);
   assert.equal(r.body.reason, 'recipe_providers_account_not_found', '#1909');
+});
+
+// Ein Konto, das geloescht wird, waehrend sein Sync am Riegel wartet, antwortet
+// wie ein Konto, das schon vorher fehlte - nicht 500 (#2945). Der Handler wird
+// direkt gerufen: er laeuft synchron bis in die Warteschlange, die Loeschung
+// liegt damit sicher zwischen seinem Lesen und seinem Lauf.
+test('POST /accounts/:id/sync: Konto in der Wartezeit geloescht -> 404 wie vorher (#2945)', async () => {
+  const { syncOne } = await import('../server/services/recipe-provider-sync.js');
+  const id = db.prepare(`
+    INSERT INTO recipe_provider_accounts (name, base_url, api_token, provider, created_by, enabled) VALUES ('Weg', 'https://weg.example.com', 'tok', 'mealie', ?, 0)
+  `).run(ADMIN).lastInsertRowid;
+  /** @type {(err: Error) => void} */
+  let failList = () => {};
+  const firstList = new Promise((_resolve, reject) => { failList = reject; });
+  let n = 0;
+  const later = fakeAdapter({ recipes: /** @type {any} */ ([{ id: 'r', ref: 'r', updatedAt: 't1', slug: 'r', title: 'R', notes: null, hasImage: false, ingredients: [] }]) });
+  _setAdapterFactory(() => {
+    const adapter = later();
+    return n++ === 0 ? { ...adapter, listRecipeSummaries: () => firstList } : adapter;
+  });
+
+  const layer = /** @type {any} */ (recipeProvidersRouter).stack.find((/** @type {any} */ l) => l.route?.path === '/accounts/:id/sync' && l.route.methods.post);
+  const handler = layer.route.stack.at(-1).handle;
+  /** @type {{ statusCode: number, body: any, status: (c: number) => any, json: (b: any) => any }} */
+  const res = {
+    statusCode: 200, body: null,
+    status(c) { this.statusCode = c; return this; },
+    json(b) { this.body = b; return this; },
+  };
+
+  const runA = syncOne(Number(id));
+  const pending = handler({ params: { id: String(id) } }, res);
+  db.prepare('DELETE FROM recipe_provider_accounts WHERE id = ?').run(id);
+  failList(new Error('network down'));
+  await runA;
+  await pending;
+
+  assert.equal(res.statusCode, 404);
+  assert.equal(res.body.reason, 'recipe_providers_account_not_found');
 });

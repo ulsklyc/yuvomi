@@ -207,6 +207,31 @@ test('POST /api/save-env writes Google Drive OAuth values safely', async () => {
   }
 });
 
+test('POST /api/save-env schreibt beide Home-Assistant-Adressen in die .env', async () => {
+  // Bis 29.11.2026 standen sie nicht im Schema: sanitizeEnv warf sie weg, und
+  // wer Home Assistant im Wizard einrichten wollte, fand keine Zeile in der .env.
+  const dir = mkdtempSync(join(tmpdir(), 'yuvomi-ha-env-'));
+  try {
+    await withServer(dir, async (/** @type {string} */ base) => {
+      const r = await fetch(`${base}/api/save-env`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          env: {
+            HOMEASSISTANT_URL: 'https://ha.example.test',
+            HOMEASSISTANT_INTERNAL_URL: 'http://homeassistant:8123',
+          },
+        }),
+      });
+      assert.equal(r.status, 200);
+      const content = readFileSync(join(dir, '.env'), 'utf8');
+      assert.match(content, /^HOMEASSISTANT_URL=https:\/\/ha\.example\.test$/m);
+      assert.match(content, /^HOMEASSISTANT_INTERNAL_URL=http:\/\/homeassistant:8123$/m);
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('POST /api/save-env sichert bestehende .env vor dem Überschreiben', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'oikos-env-'));
   try {

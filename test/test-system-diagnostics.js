@@ -129,8 +129,8 @@ test('backup: never before the first run, then the last run and its success', as
     last_attempt: null, last_success: null, reason: null, next_run: null, local: false, webdav: false,
   });
 
-  assert.equal((await scheduler.triggerBackup())?.success, true);
-  const status = scheduler.getStatus();
+  assert.equal((await scheduler.triggerBackup(dbmod.get()))?.success, true);
+  const status = scheduler.getStatus(dbmod.get());
   const after = (await diagnostics(ADMIN)).body.data.backup;
   assert.equal(after.last_attempt, status.lastBackup?.timestamp);
   assert.equal(after.last_success, status.lastSuccess);

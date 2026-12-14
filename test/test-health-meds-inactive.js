@@ -21,21 +21,21 @@
  * Ausfuehren: npm run test:health-meds
  */
 import test, { mock } from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import Database from 'better-sqlite3-multiple-ciphers';
-import express from 'express';
+import { createHealthApp } from './health-app.js';
 
 process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = 'health-meds-inactive-test-secret';
 
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: healthRouter } = await import('../server/routes/health.js');
 const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
-const { __test: page } = await import('../public/pages/health.js');
+const { __test: page } = await import('../public/pages/health/index.ts');
 const { currentSchedules, medicationCountsToday } = await import('../public/utils/health-meds.js');
-const tzClient = await import('/utils/timezone.js');
+const tzClient = await import('/shared/timezone.js');
 
 const ZONE = 'Europe/Berlin';
 // Montag, 05.10.2026, 12:00 in Berlin.
@@ -65,18 +65,19 @@ moduleDatabase.close();
 const ANNA = Number(db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
   VALUES ('anna-1950', 'Anna', '$2b$12$x', 'admin')`).run().lastInsertRowid);
 
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => {
-  const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(ANNA);
-  req.authUserId = user.id;
-  req.authRole = user.role;
-  req.session = { userId: user.id, role: user.role };
-  req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(db, user));
-  next();
+// createHealthApp (test/health-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createHealthApp({
+  auth: (req, _res, next) => {
+    const user = db.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(ANNA);
+    req.authUserId = user.id;
+    req.authRole = user.role;
+    req.session = { userId: user.id, role: user.role };
+    req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(db, user));
+    next();
+  },
+  after: [['/api/v1/dashboard', dashboardRouter]],
 });
-app.use('/api/v1/health', healthRouter);
-app.use('/api/v1/dashboard', dashboardRouter);
 const server = http.createServer(app);
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -168,27 +169,27 @@ test('#1950: ein abgeschaltetes Medikament ist auf der Gesundheitsseite heute ni
   assert.equal(medsTab.schedulesByMed[amoxicillin.id].length, 1);
   assert.equal(medsTab.schedulesByMed[amoxicillin.id][0].active, 1);
 
-  assert.deepEqual(namesIn(page.dueTodayMarkup()), ['Ramipril'],
+  assert.deepEqual(namesIn(markupOf(page.dueTodayMarkup())), ['Ramipril'],
     'Medikamenten-Reiter: "Heute faellig" nennt nur das aktive Medikament');
-  assert.deepEqual(namesIn(page.overviewDueMarkup()), ['Ramipril'],
+  assert.deepEqual(namesIn(markupOf(page.overviewDueMarkup())), ['Ramipril'],
     'Modul-Uebersicht: "Heute faellig" nennt nur das aktive Medikament');
-  assert.deepEqual(namesIn(page.overviewUpcomingMarkup()), ['Ramipril'],
+  assert.deepEqual(namesIn(markupOf(page.overviewUpcomingMarkup())), ['Ramipril'],
     'Modul-Uebersicht: die naechsten Erinnerungen nennen nur das aktive Medikament');
 }));
 
 test('#1950: Gesundheitsseite und Kachel der Startseite zaehlen fuer dieselbe Person und denselben Tag gleich', () => withHousehold(async () => {
   const tile = (await call('GET', '/dashboard')).health;
   assert.equal(tile.dosesTotal, 1, 'Reichweite: die Startseite zaehlt die eine Dosis des aktiven Medikaments');
-  assert.equal(namesIn(page.dueTodayMarkup()).length, tile.dosesTotal, 'Medikamenten-Reiter gegen die Startseite');
-  assert.equal(namesIn(page.overviewDueMarkup()).length, tile.dosesTotal, 'Modul-Uebersicht gegen die Startseite');
+  assert.equal(namesIn(markupOf(page.dueTodayMarkup())).length, tile.dosesTotal, 'Medikamenten-Reiter gegen die Startseite');
+  assert.equal(namesIn(markupOf(page.overviewDueMarkup())).length, tile.dosesTotal, 'Modul-Uebersicht gegen die Startseite');
 }));
 
 test('#1950: das abgeschaltete Medikament bleibt in der Liste, seine genommenen Dosen im Protokoll', () => withHousehold(async () => {
-  const cards = page.medListMarkup();
+  const cards = markupOf(page.medListMarkup());
   assert.match(cards, /Ramipril/);
   assert.match(cards, /Amoxicillin/, 'die Karte des abgeschalteten Medikaments bleibt stehen');
   assert.equal((cards.match(/health\.meds\.badge\.inactive/g) || []).length, 1, 'und traegt das Abzeichen "inaktiv"');
-  assert.match(page.medLogHistoryMarkup(), /Amoxicillin/,
+  assert.match(markupOf(page.medLogHistoryMarkup()), /Amoxicillin/,
     'die gestern genommene Dosis steht weiter im Einnahmeprotokoll');
 }));
 
@@ -198,8 +199,8 @@ test('#1950: die Einnahmetreue misst die Medikamente, die heute zaehlen - auf be
   // abgeschalteten Amoxicillins mit im Nenner (7 von 14, also 50 %), und die
   // Serie riss an jedem Tag, an dem es "fehlte".
   const pct = (html, cls) => html.match(new RegExp(`${cls}">(\\d+)%`))?.[1];
-  assert.equal(pct(page.adherenceMarkup(), 'metric-card__value'), '86', 'Medikamenten-Reiter: sechs von sieben');
-  const overview = page.overviewAdherenceMarkup();
+  assert.equal(pct(markupOf(page.adherenceMarkup()), 'metric-card__value'), '86', 'Medikamenten-Reiter: sechs von sieben');
+  const overview = markupOf(page.overviewAdherenceMarkup());
   assert.equal(pct(overview, 'health-overview__stat-value'), '86', 'Modul-Uebersicht: dieselbe Zahl');
   assert.match(overview, /health-overview__streak-icon[^>]*><\/i>\s*6\s*</, 'die Serie zaehlt die sechs eingehaltenen Tage');
 }));

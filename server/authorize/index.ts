@@ -4,7 +4,7 @@
  *          only, never from the files behind it.
  */
 
-export { actorForAccount, actorForUser, actorFromRequest, householdAudience, resolveRequestModuleAccess } from './actor.ts';
+export { actorForAccount, actorForUser, actorFromRequest, householdAudience, requestAsOfNow, resolveRequestModuleAccess } from './actor.ts';
 export type { Actor } from './types.ts';
 export type { Database } from './catalog.ts';
 export {
@@ -46,6 +46,7 @@ export {
   userForRequest,
   userHasCapability,
 } from './modules.ts';
+export type { PermissionRequest } from './modules.ts';
 // Row visibility (B3): one file per data type under rows/, one entry point for
 // "visible to this viewer" (rows/index.ts). The single-type fragments behind it are
 // not exported here.
@@ -57,12 +58,19 @@ export { categoryVisibleTo } from './rows/notes.ts';
 export { icsSubscriptionSharedWhere } from './rows/ics-subscriptions.ts';
 export {
   asksHouseholdAudience,
+  DISPLAY_WALL_MODULES,
   HOUSEHOLD_AUDIENCE_SHOWS,
   householdAudienceAnswer,
   householdAudienceShows,
   householdVisible,
   householdVisibleWhere,
+  modulesOutsideHouseholdAudience,
+  openDisplayWallModules,
+  wallFamilyStatuses,
+  wallMeals,
+  wallPantryExpiring,
 } from './rows/household.ts';
+export type { WallAudience } from './rows/household.ts';
 // Task and event reads: a paired display reads under the wall rule, people under the
 // row rule of the type (rows/reader.ts).
 export {
@@ -81,6 +89,8 @@ export {
   ATTACHMENT_NARROW_ONLY,
   attachmentAccessMode,
   canManageDocument,
+  paperlessFolderAudienceWidens,
+  paperlessFolderMembers,
   documentClonePredicate,
   documentWidenPredicate,
   eventAudienceChanged,

@@ -5,8 +5,10 @@
  * Ausführen: node --loader ./test/test-browser-loader.mjs --test test/test-health-meds.js
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
 import test from 'node:test';
+import { parseHtml, select } from './fake-dom.js';
+import { sheet, px, PHONE, DESKTOP } from './css-cascade.js';
 
 const {
   WEEKDAY_COUNT,
@@ -27,7 +29,7 @@ const {
   randomIdempotencyKey,
 } = await import('../public/utils/health-meds.js');
 
-const { __test: healthHelpers } = await import('../public/pages/health.js');
+const { __test: healthHelpers } = await import('../public/pages/health/index.ts');
 
 // --------------------------------------------------------
 // Wochentags-Masken
@@ -337,23 +339,35 @@ test('scheduledLogs: eine Bedarfsdosis zaehlt nicht als eingehaltener Plan', () 
 // Betreuungsrechte im Einnahmeprotokoll (#999)
 // --------------------------------------------------------
 
-test('Einnahmeprotokoll: Korrektur folgt dem gemeinsamen Betreuungsrecht', () => {
-  const source = readFileSync(new URL('../public/pages/health.js', import.meta.url), 'utf8');
-  const start = source.indexOf('function medLogHistoryMarkup()');
-  const end = source.indexOf('/** Ein Log-Eintrag', start);
-  assert.ok(start >= 0 && end > start, 'medLogHistoryMarkup muss auffindbar sein');
-
-  const historyMarkup = source.slice(start, end);
-  assert.match(historyMarkup, /const own = canEditFor\(meds\.personId, meds\.meId\)/,
-    'auch eine ausdruecklich betreute Person braucht den Korrekturknopf');
-  assert.doesNotMatch(historyMarkup, /meds\.personId === meds\.meId/,
-    'eine reine Eigentuemerpruefung schneidet Betreuende vom erlaubten API-Weg ab');
+test('Einnahmeprotokoll: Korrektur folgt dem gemeinsamen Betreuungsrecht', async () => {
+  // Der Korrekturknopf steht, wo der Server die Korrektur annimmt: bei den
+  // eigenen Daten UND bei einer ausdruecklich betreuten Person (#999) - nicht
+  // nur beim Eigentuemer, und nicht bei einem unbeteiligten Mitglied.
+  const { installMiniDom } = await import('./mini-dom.js');
+  const abraeumen = installMiniDom();
+  const knoepfe = (personId, betreut) => {
+    healthHelpers.setCareForForTest(betreut);
+    healthHelpers.setViewStateForTest('meds', {
+      meId: 1, personId, list: [{ id: 3, name: 'Ibuprofen' }],
+      logsByMed: { 3: [{ id: 4, status: 'taken', taken_at: '2026-01-05T08:00' }, { id: 5, status: 'skipped', scheduled_at: '2026-01-04T08:00' }] },
+    });
+    const baum = parseHtml(markupOf(healthHelpers.medLogHistoryMarkup()));
+    assert.equal(select(baum, '.health-medlog__row').length, 2, 'beide Eintraege stehen im Protokoll');
+    return select(baum, 'button[data-medlog-edit]').map((b) => b.getAttribute('data-medlog-edit'));
+  };
+  try {
+    assert.deepEqual(knoepfe(1, []), ['4', '5'], 'die eigenen Einnahmen sind korrigierbar');
+    assert.deepEqual(knoepfe(2, [2]), ['4', '5'], 'auch eine ausdruecklich betreute Person braucht den Korrekturknopf');
+    assert.deepEqual(knoepfe(3, [2]), [], 'ein unbeteiligtes Mitglied: das Protokoll nur lesen');
+  } finally {
+    healthHelpers.setCareForForTest([]);
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null, list: [], logsByMed: {} });
+    abraeumen();
+  }
 });
 
 test('canEditFor: eigene Daten, betreute Person und unbeteiligtes Mitglied (#1031, Option 2)', () => {
-  // Der Test oben beweist nur, dass die Aufrufstelle canEditFor() benutzt statt
-  // einer reinen Eigentuemerpruefung - er beweist nicht, dass canEditFor() selbst
-  // die drei Berechtigungsfaelle richtig unterscheidet. Das prueft dieser Test.
+  // Der Test oben misst das Protokoll; dieser die drei Faelle von canEditFor() selbst.
   const selfId = 1;
   const caredForId = 2;
   const unrelatedId = 3;
@@ -380,19 +394,19 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
   // G5-Gesundheit-P2-1). Einnehmen ist ein Abhaken mit feststehendem Ergebnis,
   // dafuer gibt es EIN Zeichen (R23 D7): `.check-ring`. Ueberspringen bleibt
   // Eintrag im Mehr-Knopf (R21, D10); der Name nennt das Medikament.
-  const dosis = (medicationId) => ({ medicationId, scheduleId: 2, scheduledAt: '2026-06-15T08:00', time: '08:00', dose_qty: 1 });
-  const med = (id, name) => ({ id, name, active: 1, prn: 0 });
-  const knoepfe = (html) => ({
+  const dosis = /** @param {number} medicationId */ (medicationId) => /** @type {Parameters<typeof healthHelpers.dueRowMarkup>[0]} */ ({ medicationId, scheduleId: 2, scheduledAt: '2026-06-15T08:00', time: '08:00', dose_qty: 1 });
+  const med = /** @param {number} id @param {string} name */ (id, name) => /** @type {Parameters<typeof healthHelpers.dueRowMarkup>[1]} */ ({ id, name, active: 1, prn: 0 });
+  const knoepfe = /** @param {string} html */ (html) => ({
     take: html.match(/<button[^>]*data-(?:ov-)?dose-take[^>]*>[\s\S]*?<\/button>/)?.[0],
     skip: html.match(/<button[^>]*data-(?:ov-)?dose-skip[^>]*>[\s\S]*?<\/button>/)?.[0],
     more: html.match(/<button[^>]*row-action--more[^>]*>/)?.[0],
   });
-  const label = (tag) => tag.match(/aria-label="([^"]*)"/)?.[1] ?? '';
+  const label = /** @param {string} tag */ (tag) => tag.match(/aria-label="([^"]*)"/)?.[1] ?? '';
   healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1 });
   try {
     const renderers = [
-      ['Medikamente', (d, m, l = null) => healthHelpers.dueRowMarkup(d, m, l)],
-      ['Uebersicht', (d, m, l = null) => healthHelpers.overviewDueRowMarkup(d, m, l, true)],
+      ['Medikamente', (d, m, l = null) => markupOf(healthHelpers.dueRowMarkup(d, m, l))],
+      ['Uebersicht', (d, m, l = null) => markupOf(healthHelpers.overviewDueRowMarkup(d, m, l, true))],
     ];
     for (const [wo, render] of renderers) {
       const html = render(dosis(1), med(1, 'Vitamin D3'));
@@ -407,7 +421,7 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
       assert.match(a.skip, /data-med-id="1"[\s\S]*data-scheduled-at="2026-06-15T08:00"/, `${wo}: der Eintrag traegt die Daten der Dosis`);
       assert.match(a.take, /data-med-id="1"[\s\S]*data-scheduled-at="2026-06-15T08:00"/, `${wo}: der Ring traegt die Daten der Dosis`);
       assert.notEqual(label(a.take), label(a.more), `${wo}: zwei Knoepfe, zwei Namen`);
-      assert.notEqual(label(a.take), label(b.take), `${wo}: zwei Medikamente, zwei Namen`);
+      assert.notEqual(label(a.take), label(/** @type {string} */ (b.take)), `${wo}: zwei Medikamente, zwei Namen`);
       // Eingenommen: der volle Ring als Zeichen, kein Knopf, kein Wort am Ende.
       const taken = render(dosis(1), med(1, 'Vitamin D3'), { id: 5, status: 'taken' });
       assert.match(taken, /<span class="health-dose__check check-ring check-ring--static check-ring--done" role="img"/, `${wo}: eingenommen = voller Ring`);
@@ -416,13 +430,25 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
   } finally {
     healthHelpers.setViewStateForTest('meds', { meId: null, personId: null });
   }
-  // Der Ring ist eine Zeilenregel der Gesundheit: Trefferflaeche --target-base.
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const { eachRule: eachRuleOf } = await import("./css-rules.js");
-  const rule = [...eachRuleOf(css)].find((r) => r.selector.trim() === '.health-dose__check');
-  assert.ok(rule, 'Regel .health-dose__check');
-  assert.match(rule.body, /width:\s*var\(--target-base\)/);
-  assert.match(rule.body, /height:\s*var\(--target-base\)/);
+  // Der Ring ist eine Zeilenregel der Gesundheit: Trefferflaeche --target-base, in beiden Renderern.
+  healthHelpers.setViewStateForTest('meds', { meId: 1, personId: 1 });
+  try {
+    const css = sheet('health.css');
+    for (const [wo, html] of [
+      ['Medikamente', markupOf(healthHelpers.dueRowMarkup(dosis(1), med(1, 'Vitamin D3'), null))],
+      ['Uebersicht', markupOf(healthHelpers.overviewDueRowMarkup(dosis(1), med(1, 'Vitamin D3'), null, true))],
+    ]) {
+      const ring = select(parseHtml(html), '.health-dose__check')[0];
+      for (const env of [PHONE, DESKTOP]) {
+        const ziel = px(css.resolve('var(--target-base)', ring, { env }));
+        assert.ok(ziel >= 24, `--target-base ist eine Trefferflaeche: ${ziel}`);
+        assert.equal(px(css.value(ring, 'width', { env })), ziel, `${wo}: Ring so breit wie --target-base`);
+        assert.equal(px(css.value(ring, 'height', { env })), ziel, `${wo}: Ring so hoch wie --target-base`);
+      }
+    }
+  } finally {
+    healthHelpers.setViewStateForTest('meds', { meId: null, personId: null });
+  }
 });
 
 // --------------------------------------------------------
@@ -435,13 +461,13 @@ test('R24 E10: Einnehmen ist der Abhak-Ring vor der Zeile, mit Namen, in beiden 
 // `formatTime` gibt sein Argument als Text zurueck; gelesen wird es ueber
 // `zonedTimeKey`, dieselbe Umrechnung wie im echten `formatTime`.
 
-const tzModule = await import('/utils/timezone.js');
+const tzModule = await import('/shared/timezone.js');
 
 function medLogTimes(logs) {
   healthHelpers.setViewStateForTest('meds', {
     list: [{ id: 1, name: 'Ibuprofen', active: 1 }], logsByMed: { 1: logs }, personId: 5, meId: 5,
   });
-  const html = healthHelpers.medLogHistoryMarkup();
+  const html = markupOf(healthHelpers.medLogHistoryMarkup());
   return [...html.matchAll(/health-medlog__time">([^<]*)</g)].map(([, label]) => {
     const [day, time] = label.split(' · ');
     return [tzModule.zonedDateKey(day), tzModule.zonedTimeKey(time)];
@@ -504,8 +530,8 @@ test('R16: Uebersicht und Medikamenten-Seite zeigen dieselbe Einnahmetreue ueber
   healthHelpers.setViewStateForTest('meds', { list: [{ id: 1, name: 'Ramipril', active: 1 }], personId: 5, meId: 5, ...shared });
   healthHelpers.setViewStateForTest('overview', { meds: [{ id: 1, name: 'Ramipril', active: 1 }], ...shared });
   try {
-    const page = healthHelpers.adherenceMarkup();
-    const overview = healthHelpers.overviewAdherenceMarkup();
+    const page = markupOf(healthHelpers.adherenceMarkup());
+    const overview = markupOf(healthHelpers.overviewAdherenceMarkup());
     const pagePct = page.match(/metric-card__value">(\d+)%/)?.[1];
     const overviewPct = overview.match(/health-overview__stat-value">(\d+)%/)?.[1];
     assert.equal(pagePct, '86', 'sechs von sieben');
@@ -539,13 +565,13 @@ test('R16: der CSV-Export steht im Kopf, nicht mehr als Karte in der Uebersicht'
   const abraeumen = installMiniDom();
   healthHelpers.setViewStateForTest('overview', { meds: [], vitals: [], members: [], personId: 5, meId: 5, exportRange: { from: '2026-07-08', to: '2026-10-05' } });
   try {
-    const grid = healthHelpers.overviewGridMarkup();
+    const grid = markupOf(healthHelpers.overviewGridMarkup());
     assert.doesNotMatch(grid, /health-overview__export|health\.export\.title/, 'keine Export-Karte im Raster');
     const tools = healthHelpers.healthToolsHtml();
     assert.match(tools, /data-action="health-export"/);
     assert.match(tools, /aria-label="health\.export\.title"/, 'der Knopf nennt, was er tut');
     // Der Dialog traegt, was die Karte trug: Zeitraum und je Bereich ein Download.
-    const dialog = healthHelpers.overviewExportMarkup();
+    const dialog = markupOf(healthHelpers.overviewExportMarkup());
     assert.match(dialog, /id="ov-export-from"[\s\S]*id="ov-export-to"/);
     assert.match(dialog, /href="\/api\/v1\/health\/export\/vitals\?user_id=5&amp;from=2026-07-08&amp;to=2026-10-05"/);
   } finally {
@@ -562,7 +588,7 @@ test('R16: mobil bleiben zwei Vitalkennzahlen, der Titel fuehrt zu allen', async
     vitals: [at('bp', 120, 1), at('weight', 70, 2), at('glucose', 95, 3), at('spo2', 98, 4), at('temp', 36.6, 5)],
   });
   try {
-    const html = healthHelpers.overviewVitalsMarkup();
+    const html = markupOf(healthHelpers.overviewVitalsMarkup());
     const cards = [...html.matchAll(/<button type="button" class="([^"]*)" data-vital-nav="([^"]+)"/g)].map((m) => ({ cls: m[1], type: m[2] }));
     const core = cards.filter((c) => !/health-overview__vital--extra/.test(c.cls));
     assert.equal(core.length, 2, 'zwei Kernwerte: eine Reihe im zweispaltigen Raster');
@@ -570,7 +596,7 @@ test('R16: mobil bleiben zwei Vitalkennzahlen, der Titel fuehrt zu allen', async
     assert.deepEqual(core.map((c) => c.type).sort(), ['spo2', 'temp']);
     assert.ok(cards.length > 2, 'die uebrigen stehen weiter im Baum - breit sind sie sichtbar');
 
-    const grid = healthHelpers.overviewGridMarkup();
+    const grid = markupOf(healthHelpers.overviewGridMarkup());
     assert.match(grid, /<h3 class="health-overview__card-title u-section-title"><button type="button" class="section-title-link" data-action="ov-go-vitals">/,
       'der Titel der Karte ist der Weg zu allen Werten');
   } finally {
@@ -582,36 +608,55 @@ test('R16: mobil bleiben zwei Vitalkennzahlen, der Titel fuehrt zu allen', async
     const { installMiniDom } = await import('./mini-dom.js');
     const raeumen = installMiniDom();
     try {
-      const phone = healthHelpers.overviewGridMarkup({ phone: true });
+      const phone = markupOf(healthHelpers.overviewGridMarkup({ phone: true }));
       const at = (needle) => { const i = phone.indexOf(needle); assert.ok(i > 0, `${needle} fehlt`); return i; };
       // R24 (G5 P2-7): am Telefon heisst die Karte „Zuletzt gemessen" - sie zeigt zwei Werte.
       assert.ok(at('health.overview.vitals.recentTitle') < at('health-overview__more-toggle'), 'die Vitalwerte stehen vor der Zeile');
       assert.ok(at('health-overview__more-toggle') < at('health.overview.adherence.title</h3>'), 'die Einnahmetreue liegt dahinter');
-      assert.match(phone, /health-overview__more-toggle"\s+aria-expanded="false" aria-controls="health-overview-more"/);
+      // Die Reihenfolge der Attribute ist frei (lit-html setzt gebundene nach den festen).
+      assert.match(phone, /health-overview__more-toggle"[^>]*\baria-expanded="false"/);
+      assert.match(phone, /health-overview__more-toggle"[^>]*\baria-controls="health-overview-more"/);
       assert.match(phone, /id="health-overview-more" hidden>/, 'eingeklappt beim ersten Blick');
       assert.match(phone, /health-vitals__more-names">health\.overview\.adherence\.title, health\.overview\.reminders\.title</,
         'die Zeile nennt, was hinter ihr liegt');
-      const wide = healthHelpers.overviewGridMarkup({ phone: false });
+      const wide = markupOf(healthHelpers.overviewGridMarkup({ phone: false }));
       assert.doesNotMatch(wide, /health-overview__more/, 'breit gibt es keine Zeile - dort stehen alle Karten');
       assert.ok(wide.indexOf('health.overview.adherence.title') < wide.indexOf('health.overview.vitals.title'), 'und in der bisherigen Reihenfolge');
     } finally { raeumen(); }
   }
-  const { eachRule } = await import('./css-rules.js');
-  const css = readFileSync(new URL('../public/styles/health.css', import.meta.url), 'utf8');
-  const hide = [...eachRule(css)].find((r) => /\.health-overview__vital--extra\b/.test(r.selector) && /display:\s*none/.test(r.body));
-  assert.ok(hide, 'die Extras werden per CSS verborgen');
-  assert.ok(hide.at.some((a) => /max-width:\s*639px/.test(a)), `nur unter der Telefon-Grenze, gefunden: ${JSON.stringify(hide.at)}`);
+  // Die Extras verbirgt die Kaskade unter der Telefon-Grenze; die Kernwerte bleiben.
+  const raeumen = installMiniDom();
+  healthHelpers.setViewStateForTest('overview', {
+    vitals: [at('bp', 120, 1), at('weight', 70, 2), at('glucose', 95, 3), at('spo2', 98, 4), at('temp', 36.6, 5)],
+  });
+  try {
+    const css = sheet('health.css');
+    const karten = select(parseHtml(markupOf(healthHelpers.overviewVitalsMarkup())), '[data-vital-nav]');
+    const extras = karten.filter((k) => k.classList.contains('health-overview__vital--extra'));
+    const kern = karten.filter((k) => !extras.includes(k));
+    assert.ok(extras.length && kern.length, 'beide Sorten gezeichnet');
+    for (const k of extras) {
+      assert.equal(css.value(k, 'display', { env: PHONE }), 'none', 'mobil verborgen');
+      assert.notEqual(css.value(k, 'display', { env: DESKTOP }), 'none', 'breit sichtbar');
+      assert.notEqual(css.value(k, 'display', { env: { ...PHONE, viewport: 640 } }), 'none', 'ab 640px sichtbar');
+    }
+    for (const k of kern) assert.notEqual(css.value(k, 'display', { env: PHONE }), 'none', 'die zwei Kernwerte bleiben mobil');
+  } finally {
+    healthHelpers.setViewStateForTest('overview', { vitals: [] });
+    raeumen();
+  }
 });
 
 // R20 (Re-Critique 2026-10-17 a5 P2-8): ein neues Medikament bekam seinen
 // Einnahmeplan erst nach dem Speichern ("Speichere das Medikament, dann ..."),
 // und die drei Bestandsfelder standen immer offen (Dialog mobil 1082px).
 test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, der Bestand steht hinter "Weitere Einstellungen"', async () => {
-  const keep = { open: globalThis.__openModal, adv: globalThis.__advancedSection, api: globalThis.__apiStub, win: globalThis.window };
+  const keep = { open: globalThis.__openModal, api: globalThis.__apiStub, win: globalThis.window };
   const opened = [];
-  const sections = [];
   globalThis.__openModal = (opts) => { opened.push(opts); };
-  globalThis.__advancedSection = (inner, options) => { sections.push(options); return `<details>${inner}</details>`; };
+  // Der Aufklapper ist seit 2c die Vorlage advancedSectionTemplate (ui-parts.ts): sein
+  // Zustand steht im gezeichneten Rumpf, nicht mehr in einem Stub von modal.js.
+  const aufklapper = (/** @type {string} */ rumpf) => rumpf.match(/<details\b[^>]*>/)?.[0] ?? '';
   const posts = [];
   globalThis.__apiStub = {
     post: async (path, body) => { posts.push({ path, body }); return { data: path === '/health/medications' ? { id: 41 } : { id: posts.length } }; },
@@ -623,9 +668,10 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
   const field = (value = '') => ({ value, checked: false, style: {}, dataset: {}, disabled: false, addEventListener(type, fn) { listeners[type] = fn; } });
   let editorHtml = '';
   const addButton = { disabled: false, addEventListener(type, fn) { listeners.schedAdd = fn; } };
+  // Der Editor zeichnet per draw() (lit-html): die Attrappe nimmt den Baum und liest sein Markup.
   const host = {
-    replaceChildren() { editorHtml = ''; },
-    insertAdjacentHTML(_, html) { editorHtml += html; },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { editorHtml = nodesMarkup(nodes); },
     querySelector(sel) {
       if (sel === '#sched-time') return { value: '08:00' };
       if (sel === '#sched-dose') return { value: '1' };
@@ -651,9 +697,11 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
   try {
     healthHelpers.openMedModal(null);
     const opts = opened.at(-1);
-    assert.equal(sections.at(-1)?.open, false, 'ein neues Medikament ohne Bestand: der Aufklapper ist zu');
-    assert.match(opts.content, /<details>[\s\S]*id="med-stock"[\s\S]*id="med-note"[\s\S]*<\/details>/, 'Bestand und Notiz stehen im Aufklapper');
-    assert.ok(opts.content.indexOf('id="med-sched-editor"') < opts.content.indexOf('<details>'), 'der Einnahmeplan steht davor');
+    const rumpf = mountedMarkup(opts);
+    assert.match(aufklapper(rumpf), /class="form-advanced"/, 'Reichweite: der geteilte Aufklapper');
+    assert.doesNotMatch(aufklapper(rumpf), /\bopen\b/, 'ein neues Medikament ohne Bestand: der Aufklapper ist zu');
+    assert.match(rumpf, /<details\b[^>]*>[\s\S]*id="med-stock"[\s\S]*id="med-note"[\s\S]*<\/details>/, 'Bestand und Notiz stehen im Aufklapper');
+    assert.ok(rumpf.indexOf('id="med-sched-editor"') < rumpf.indexOf('<details'), 'der Einnahmeplan steht davor');
     opts.onSave(panel);
     assert.doesNotMatch(editorHtml, /newHint/, 'kein "erst speichern" mehr');
     assert.match(editorHtml, /data-action="sched-add"/, 'das Hinzufuegen steht schon vor dem Speichern bereit');
@@ -666,9 +714,9 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
     assert.deepEqual(posts[0].body.schedules, [{ time_of_day: '08:00', days_mask: posts[0].body.schedules[0].days_mask, dose_qty: 1 }]);
 
     healthHelpers.openMedModal({ id: 7, name: 'Vitamin D', stock_qty: 30 });
-    assert.equal(sections.at(-1)?.open, true, 'mit Bestand steht der Aufklapper offen');
+    assert.match(aufklapper(mountedMarkup(opened.at(-1))), /\bopen\b/, 'mit Bestand steht der Aufklapper offen');
   } finally {
-    for (const [k, v] of [['__openModal', keep.open], ['__advancedSection', keep.adv], ['__apiStub', keep.api], ['window', keep.win]]) {
+    for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['window', keep.win]]) {
       if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
     }
   }
@@ -680,10 +728,9 @@ test('R20: ein neues Medikament nimmt seinen Einnahmeplan im selben Dialog mit, 
 // Plan zurueck, und die Liste lud nicht nach. Jetzt geht alles in EINEM
 // Request, den der Server als Transaktion schreibt: scheitert er, steht nichts.
 test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehlschlag hinterlaesst nichts', async () => {
-  const keep = { open: globalThis.__openModal, adv: globalThis.__advancedSection, api: globalThis.__apiStub, win: globalThis.window, err: console.error };
+  const keep = { open: globalThis.__openModal, api: globalThis.__apiStub, win: globalThis.window, err: console.error };
   const opened = [];
   globalThis.__openModal = (opts) => { opened.push(opts); };
-  globalThis.__advancedSection = (inner) => inner;
   const calls = [];
   let failNext = true;
   globalThis.__apiStub = {
@@ -705,8 +752,8 @@ test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehl
   let time = '08:00';
   let draftRows = 0;
   const host = {
-    replaceChildren() {},
-    insertAdjacentHTML(_pos, html) { draftRows = (String(html).match(/data-sched-del="draft-/g) || []).length; },
+    ownerDocument: litDocument,
+    replaceChildren(/** @type {any[]} */ ...nodes) { draftRows = (nodesMarkup(nodes).match(/data-sched-del="draft-/g) || []).length; },
     querySelector(sel) {
       if (sel === '#sched-time') return { value: time };
       if (sel === '#sched-dose') return { value: '1' };
@@ -762,7 +809,7 @@ test('#2054: ein neues Medikament und sein Plan gehen in einem Request, ein Fehl
     assert.equal(calls[0].body.name, 'Ibuprofen');
   } finally {
     console.error = keep.err;
-    for (const [k, v] of [['__openModal', keep.open], ['__advancedSection', keep.adv], ['__apiStub', keep.api], ['window', keep.win]]) {
+    for (const [k, v] of [['__openModal', keep.open], ['__apiStub', keep.api], ['window', keep.win]]) {
       if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
     }
   }

@@ -4,6 +4,8 @@
  * Abhängigkeiten: tokens.css, layout.css
  */
 
+@layer legacy {
+
 /* ── Kein Rubber-Banding, kein Body-Scroll ──
  * overflow: hidden NUR auf body - NICHT auf html setzen.
  * iOS Safari Bug: overflow:hidden auf <html> clippt position:fixed-Elemente,
@@ -63,7 +65,7 @@ nav,
 /* ── Standalone-Modus: Status-Bar-Bereich berücksichtigen ── */
 @media (display-mode: standalone) {
   /* padding-top auf .app-shell (nicht body): So bleibt app-shell exakt so
-   * hoch wie das Fenster (hier 100lvh, layout.css, #2417) und überläuft den
+   * hoch wie das Fenster (100dvh, layout.css, #2390) und überläuft den
    * Viewport nicht - body-padding hätte .app-shell nach unten verschoben und
    * Scroll-Bleed verursacht. */
   .app-shell {
@@ -86,3 +88,4 @@ nav,
    * padding-bottom, darunter scrollt der Inhalt bis zum Rand.
    * Guard: test:mobile-chrome (3). */
 }
+} /* @layer legacy */

@@ -1,0 +1,553 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/budget/meta 200
+# GET /api/v1/family/members 200
+# GET /api/v1/preferences 200
+# GET /api/v1/split-expenses/dashboard 200
+# GET /api/v1/split-expenses/groups 200
+# GET /api/v1/split-expenses/groups/2/activity?limit=12 200
+# GET /api/v1/split-expenses/groups/2/balances 200
+# GET /api/v1/split-expenses/groups/2/expenses?limit=30 200
+# GET /api/v1/split-expenses/groups/2/members 200
+# GET /api/v1/split-expenses/groups/2/recurring 200
+# GET /api/v1/split-expenses/meta 200
+<main id="component-root">
+  <div class="app-page app-page--split split-page" data-composition="split">
+    <h2 class="sr-only">
+      Aufteilung
+    </h2>
+    <div class="split-layout">
+      <aside class="split-groups-panel">
+        <button aria-controls="split-groups-body" aria-expanded="false" class="split-group-switch" id="split-group-switch" type="button">
+          <span class="budget-tile split-group__avatar">
+            <i aria-hidden="true" data-lucide="home">
+            </i>
+          </span>
+          <span class="split-group__body">
+            <span class="sr-only">
+              Gruppen:
+            </span>
+            <span class="split-group__name">
+              golden.group
+            </span>
+            <span class="split-group__meta">
+              Haushalt · 3 Mitglieder
+            </span>
+          </span>
+          <i aria-hidden="true" class="icon-md split-group-switch__chevron" data-lucide="chevron-down">
+          </i>
+        </button>
+        <div class="split-groups-body" id="split-groups-body">
+          <div class="section-toolbar split-panel-head">
+            <h3 class="split-panel-title u-section-title">
+              Gruppen
+              <span class="list-group__count split-panel-count" id="split-group-count">
+                2
+              </span>
+            </h3>
+            <label class="page-search split-search" for="split-group-search">
+              <span class="page-search__label sr-only">
+                Gruppen durchsuchen
+              </span>
+              <span class="page-search__control">
+                <i aria-hidden="true" class="page-search__icon" data-lucide="search">
+                </i>
+                <input :value autocomplete="off" class="page-search__input" enterkeyhint="search" id="split-group-search" placeholder="Gruppen durchsuchen" spellcheck="false" type="search">
+                <button aria-label="Suche leeren" class="page-search__clear" data-page-search-clear hidden type="button">
+                  <i aria-hidden="true" data-lucide="x">
+                  </i>
+                </button>
+              </span>
+            </label>
+            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary btn--sm popover-menu__trigger split-section-tools" popovertarget="split-section-tools" title="Weitere Aktionen" type="button">
+              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+              </i>
+            </button>
+            <div class="popover-menu" id="split-section-tools" popover role="menu">
+              <button class="popover-menu__item" data-action="add-group" role="menuitem" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                </i>
+                <span>
+                  Neue Gruppe
+                </span>
+              </button>
+            </div>
+          </div>
+          <div aria-label="Status" class="has-seg-indicator segmented split-status-filter u-scroll-fade" id="split-status-filter" role="radiogroup">
+            <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+            </span>
+            <button aria-checked="true" class="is-active segmented__item" data-seg-active data-tab-id="active" role="radio" tabindex="0" type="button">
+              Aktiv
+            </button>
+            <button aria-checked="false" class="segmented__item" data-tab-id="archived" role="radio" tabindex="-1" type="button">
+              Archiviert
+            </button>
+          </div>
+          <p class="split-groups-total" id="split-groups-total">
+            <span class="split-groups-total__label">
+              Alle Gruppen
+            </span>
+            <span class="split-groups-total__part">
+              Du bekommst
+              <strong>
+                10,00 CHF · 20,00 €
+              </strong>
+            </span>
+          </p>
+          <div class="split-groups" id="split-groups">
+            <button class="split-group split-group--active" data-group-id="2" type="button">
+              <span class="budget-tile split-group__avatar">
+                <i aria-hidden="true" data-lucide="home">
+                </i>
+              </span>
+              <span class="split-group__body">
+                <span class="split-group__name">
+                  golden.group
+                </span>
+                <span class="split-group__meta">
+                  Haushalt · 3 Mitglieder
+                </span>
+              </span>
+            </button>
+            <button class="split-group" data-group-id="3" type="button">
+              <span class="budget-tile split-group__avatar">
+                <i aria-hidden="true" data-lucide="plane">
+                </i>
+              </span>
+              <span class="split-group__body">
+                <span class="split-group__name">
+                  golden.split.trip
+                </span>
+                <span class="split-group__meta">
+                  Reise · 3 Mitglieder
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
+      </aside>
+      <div class="split-main-column">
+        <div id="split-glance">
+          <div class="budget-glance row-carrier">
+            <div class="budget-glance__row budget-glance__row--static">
+              <span class="budget-glance__lead">
+                <span class="budget-glance__label">
+                  Du bekommst
+                </span>
+                <span class="budget-glance__value budget-glance__value--positive">
+                  10,00 CHF · 20,00 €
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <section class="budget-glance-details metric-grid" id="split-summary">
+          <div class="metric-card metric-card--positive">
+            <div class="metric-card__label">
+              golden.group: Du bekommst
+            </div>
+            <div class="metric-card__value">
+              10,00 CHF · 20,00 €
+            </div>
+          </div>
+        </section>
+        <div class="split-main" id="split-main">
+          <section class="split-group-header split-group-header--tools-only">
+            <div class="split-group-header__text">
+              <h3 class="split-group-name">
+                golden.group
+              </h3>
+              <p class="split-group-type">
+                Haushalt
+              </p>
+              <p class="split-group-desc">
+                Gemeinsame Familienausgaben und Salden.
+              </p>
+            </div>
+            <div class="split-header-actions">
+              <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary popover-menu__trigger split-group-tools" popovertarget="split-group-tools-menu" title="Weitere Aktionen" type="button">
+                <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                </i>
+              </button>
+              <div aria-label="Weitere Aktionen" class="popover-menu split-group-tools-menu" id="split-group-tools-menu" popover role="menu">
+                <button class="popover-menu__item" id="split-invite" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="user-plus">
+                  </i>
+                  <span>
+                    Mitglied hinzufügen
+                  </span>
+                </button>
+                <button class="popover-menu__item" id="split-edit-group" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+                  </i>
+                  <span>
+                    Gruppe bearbeiten
+                  </span>
+                </button>
+                <button class="popover-menu__item" id="split-archive-group" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="archive">
+                  </i>
+                  <span>
+                    Gruppe archivieren
+                  </span>
+                </button>
+                <div class="popover-menu__separator" role="separator">
+                </div>
+                <button class="popover-menu__item popover-menu__item--danger" id="split-delete-group" role="menuitem" type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+                  </i>
+                  <span>
+                    Gruppe löschen
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+          <div class="split-content-grid">
+            <section class="split-section split-section--balances">
+              <div class="split-section-head">
+                <div class="split-section-head__lead">
+                  <h4 class="split-section-title u-section-title">
+                    Salden
+                  </h4>
+                  <span>
+                    vereinfachte Schulden
+                  </span>
+                </div>
+                <div class="split-section-actions">
+                  <button class="btn btn--secondary btn--sm" id="split-settle">
+                    <i aria-hidden="true" class="icon-md" data-lucide="hand-coins">
+                    </i>
+                    Ausgleichen
+                  </button>
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen" class="btn btn--icon btn--secondary popover-menu__trigger split-group-tools" popovertarget="split-group-tools-menu" title="Weitere Aktionen" type="button">
+                    <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                    </i>
+                  </button>
+                </div>
+              </div>
+              <div id="split-balances">
+                <div class="row-carrier">
+                  <div class="split-debt">
+                    <span>
+                      member schuldet dir
+                    </span>
+                    <strong>
+                      10,00 CHF
+                    </strong>
+                  </div>
+                  <div class="split-debt">
+                    <span>
+                      member schuldet dir
+                    </span>
+                    <strong>
+                      10,00 €
+                    </strong>
+                  </div>
+                  <div class="split-debt">
+                    <span>
+                      child schuldet dir
+                    </span>
+                    <strong>
+                      10,00 €
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="split-section split-section--expenses">
+              <div class="split-section-head">
+                <h4 class="split-section-title u-section-title">
+                  Letzte Ausgaben
+                </h4>
+              </div>
+              <div id="split-expense-list">
+                <div class="row-carrier split-expense-rows" tabindex="-1">
+                  <button class="split-expense" data-expense-id="2" data-row-key="expense-2" type="button">
+                    <span aria-hidden="true" class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot">
+                    </span>
+                    <div class="split-expense__body">
+                      <strong>
+                        golden.expense.ticket
+                      </strong>
+                      <span>
+                        Bezahlt von: Admin · 11.03.
+                      </span>
+                    </div>
+                    <div class="split-expense__amount">
+                      20,00 CHF
+                    </div>
+                  </button>
+                  <button class="split-expense" data-expense-id="1" data-row-key="expense-1" type="button">
+                    <span aria-hidden="true" class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot">
+                    </span>
+                    <div class="split-expense__body">
+                      <strong>
+                        golden.expense.dinner
+                      </strong>
+                      <span>
+                        Bezahlt von: Admin · 11.03.
+                      </span>
+                    </div>
+                    <div class="split-expense__amount">
+                      30,00 €
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </section>
+            <section class="split-section split-section--totals">
+              <div class="split-section-head">
+                <div class="split-section-head__lead">
+                  <h4 class="split-section-title u-section-title">
+                    Bezahlt je Person
+                  </h4>
+                  <span>
+                    Ausgelegt, darunter der eigene Anteil
+                  </span>
+                </div>
+              </div>
+              <div class="row-carrier">
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      Admin
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 CHF
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    20,00 CHF
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      member
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 CHF
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    0,00 CHF
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      Admin
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 €
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    30,00 €
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      child
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 €
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    0,00 €
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <div class="split-expense__body">
+                    <strong>
+                      member
+                    </strong>
+                    <span>
+                      Eigener Anteil: 10,00 €
+                    </span>
+                  </div>
+                  <div class="split-expense__amount">
+                    <span class="sr-only">
+                      Bezahlt
+                    </span>
+                    0,00 €
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="split-section split-section--totals">
+              <div class="split-section-head">
+                <h4 class="split-section-title u-section-title">
+                  Nach Kategorie
+                </h4>
+              </div>
+              <div class="row-carrier">
+                <div class="split-expense split-total">
+                  <span aria-hidden="true" class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot">
+                  </span>
+                  <div class="split-expense__body">
+                    <strong>
+                      Ohne Kategorie
+                    </strong>
+                  </div>
+                  <div class="split-expense__amount">
+                    20,00 CHF
+                  </div>
+                </div>
+                <div class="split-expense split-total">
+                  <span aria-hidden="true" class="budget-entry__indicator budget-entry__indicator--expenses split-expense__dot">
+                  </span>
+                  <div class="split-expense__body">
+                    <strong>
+                      Ohne Kategorie
+                    </strong>
+                  </div>
+                  <div class="split-expense__amount">
+                    30,00 €
+                  </div>
+                </div>
+              </div>
+            </section>
+            <section class="split-section">
+              <div class="split-section-head">
+                <h4 class="split-section-title u-section-title">
+                  Wiederkehrend
+                </h4>
+                <button class="btn btn--secondary btn--sm split-recurring-add" data-recurring-add type="button">
+                  <i aria-hidden="true" class="icon-md" data-lucide="plus">
+                  </i>
+                  Wiederkehrende Ausgabe hinzufügen
+                </button>
+              </div>
+              <div id="split-recurring-list">
+                <div class="split-muted">
+                  Keine wiederkehrenden Ausgaben.
+                </div>
+              </div>
+            </section>
+            <section class="split-section">
+              <div class="split-section-head">
+                <h4 class="split-section-title u-section-title">
+                  Aktivität
+                </h4>
+              </div>
+              <div class="split-activity">
+                <div class="split-muted">
+                  Noch keine Aktivität.
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel modal-panel--sm">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        golden.expense.ticket
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <div class="detail-view__pane">
+        <div class="detail-view">
+          <div class="detail-view__rows">
+            <div class="detail-row detail-row--text">
+              <i aria-hidden="true" class="detail-row__icon" data-lucide="banknote">
+              </i>
+              <div class="detail-row__text">
+                <span class="detail-row__label">
+                  Betrag
+                </span>
+                <span class="detail-row__value">
+                  20,00 CHF
+                </span>
+              </div>
+            </div>
+            <div class="detail-row detail-row--text">
+              <i aria-hidden="true" class="detail-row__icon" data-lucide="user">
+              </i>
+              <div class="detail-row__text">
+                <span class="detail-row__label">
+                  Bezahlt von
+                </span>
+                <span class="detail-row__value">
+                  Admin
+                </span>
+              </div>
+            </div>
+            <div class="detail-row detail-row--text">
+              <i aria-hidden="true" class="detail-row__icon" data-lucide="calendar">
+              </i>
+              <div class="detail-row__text">
+                <span class="detail-row__label">
+                  Datum
+                </span>
+                <span class="detail-row__value">
+                  11.03.
+                </span>
+              </div>
+            </div>
+            <div class="detail-row detail-row--text">
+              <i aria-hidden="true" class="detail-row__icon" data-lucide="split">
+              </i>
+              <div class="detail-row__text">
+                <span class="detail-row__label">
+                  Aufteilung
+                </span>
+                <span class="detail-row__value">
+                  Gleich
+                </span>
+              </div>
+            </div>
+            <div class="detail-row detail-row--multiline detail-row--text">
+              <i aria-hidden="true" class="detail-row__icon" data-lucide="users">
+              </i>
+              <div class="detail-row__text">
+                <span class="detail-row__label">
+                  Teilnehmende
+                </span>
+                <span class="detail-row__value">
+                  Admin: 10,00 CHF member: 10,00 CHF
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="detail-view__footer modal-panel__footer modal-panel__footer--plain">
+      <button class="btn btn--primary" id="split-read-edit" title="Bearbeiten" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="pencil">
+        </i>
+        <span class="btn__label">
+          Bearbeiten
+        </span>
+      </button>
+    </div>
+  </div>
+</dialog>

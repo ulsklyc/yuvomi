@@ -315,8 +315,7 @@ const settleEverything = () => get()
 
 async function deliver({ send = async () => {} } = {}) {
   const heard = [];
-  await processDueNotifications({
-    database: get(),
+  await processDueNotifications(get(), {
     channelStore: createNotificationChannelStore({ db: get() }),
     pushService: { sendPushToUser: async () => 0 },
     providers: {

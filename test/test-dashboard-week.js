@@ -29,12 +29,12 @@ process.env.DB_PATH = ':memory:';
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'dashboard-week-test-secret';
 
 import test from 'node:test';
+import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { register } from 'node:module';
 import http from 'node:http';
 import Database from 'better-sqlite3-multiple-ciphers';
-import express from 'express';
 
 register('./test-browser-loader.mjs', import.meta.url);
 
@@ -46,8 +46,8 @@ const HOUSEHOLD = 'Europe/Berlin';
 
 /* Ueber DENSELBEN Spezifizierer, den dashboard.js benutzt - nur so trifft
  * `setDisplayTimeZone` den Zonen-Cache, aus dem die Seite liest. */
-const tz = await import('/utils/timezone.js');
-const { __test: dash } = await import('../public/pages/dashboard.js');
+const tz = await import('/shared/timezone.js');
+const { __test: dash } = await import('../public/pages/dashboard/index.ts');
 // Tolerant geladen: fehlt das Modul, sollen die Tests EINZELN rot werden und
 // nicht die ganze Datei beim Import - sonst waere Teil 1 nie gegen den
 // unveraenderten Stand gelaufen.
@@ -69,25 +69,25 @@ test('Vorbedingung: Browser und Haushalt liegen in verschiedenen Zonen', () => {
 test('eventOccurrenceDateKey liest einen synchronisierten Termin in der Haushaltszone', () => {
   withHouseholdZone(() => {
     // 23:30 in Berlin (CEST) - in Tokio bereits 06:30 am 25.
-    assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24T21:30:00Z' }), '2026-09-24');
+    assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24T21:30:00Z' })), '2026-09-24');
     // Mit Offset statt Z: dieselbe Frage, dieselbe Antwort.
-    assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24T23:30:00+02:00' }), '2026-09-24');
+    assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24T23:30:00+02:00' })), '2026-09-24');
     // Zonenlose Wanduhrzeit ist bereits die Antwort und wird nur gelesen.
-    assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24T23:30' }), '2026-09-24');
-    assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24' }), '2026-09-24');
+    assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24T23:30' })), '2026-09-24');
+    assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24' })), '2026-09-24');
   });
 });
 
 test('calendarEventRoute verlinkt den Tag der Haushaltszone', () => {
   withHouseholdZone(() => {
-    const route = dash.calendarEventRoute({ id: 7, start_datetime: '2026-09-24T21:30:00Z' });
+    const route = dash.calendarEventRoute(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ id: 7, start_datetime: '2026-09-24T21:30:00Z' }));
     assert.equal(new URLSearchParams(route.split('?')[1]).get('date'), '2026-09-24');
   });
 });
 
 test('Ohne gesetzte Haushaltszone bleibt es beim Browser (Verhalten vor #829)', () => {
   tz.setDisplayTimeZone(null);
-  assert.equal(dash.eventOccurrenceDateKey({ start_datetime: '2026-09-24T21:30:00Z' }), '2026-09-25');
+  assert.equal(dash.eventOccurrenceDateKey(/** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ start_datetime: '2026-09-24T21:30:00Z' })), '2026-09-25');
 });
 
 // --------------------------------------------------------------------------
@@ -228,7 +228,7 @@ function todayKeyInHousehold() {
 }
 
 test('2x1 zeigt den Wochenstreifen: sieben Tage, heute markiert, jeder Tag fuehrt in die Tagesansicht', () => {
-  const html = withHouseholdZone(() => dash.renderCalendarWidget({ upcomingEvents: [], weekEvents: [] }, '2x1'));
+  const html = withHouseholdZone(() => markupOf(dash.renderCalendarWidget({ upcomingEvents: [], weekEvents: [] }, '2x1')));
   const days = [...html.matchAll(/<a [^>]*class="week-strip__day[^"]*"[^>]*>/g)].map((m) => m[0]);
   assert.equal(days.length, 7, `sieben Tage erwartet, erhalten ${days.length}`);
   assert.equal(days.filter((d) => /aria-current="date"/.test(d)).length, 1, 'genau ein Tag ist heute');
@@ -241,7 +241,7 @@ test('2x1 zeigt den Wochenstreifen: sieben Tage, heute markiert, jeder Tag fuehr
 test('die anderen Groessen bleiben die Terminliste', () => {
   const events = [{ id: 1, title: 'Zahnarzt', start_datetime: `${todayKeyInHousehold()}T14:00` }];
   for (const size of ['1x1', '1x2', '2x2']) {
-    const html = withHouseholdZone(() => dash.renderCalendarWidget({ upcomingEvents: events, weekEvents: events }, size));
+    const html = withHouseholdZone(() => markupOf(dash.renderCalendarWidget({ upcomingEvents: events, weekEvents: events }, size)));
     assert.match(html, /event-item/, `${size}: Liste erwartet`);
     assert.doesNotMatch(html, /week-strip/, `${size}: kein Streifen`);
   }
@@ -249,28 +249,30 @@ test('die anderen Groessen bleiben die Terminliste', () => {
 
 test('ein Termin erscheint als Punkt an seinem Tag und nennt sich im Tagesnamen', () => {
   const today = todayKeyInHousehold();
-  const html = withHouseholdZone(() => dash.renderCalendarWidget({
+  const html = withHouseholdZone(() => markupOf(dash.renderCalendarWidget({
     upcomingEvents: [],
     weekEvents: [
-      { id: 1, title: 'Zahnarzt <b>', start_datetime: `${today}T14:00`, color: '#112233' },
-      { id: 2, title: 'Ferien', all_day: 1, start_datetime: today, end_datetime: today },
+      /** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ id: 1, title: 'Zahnarzt <b>', start_datetime: `${today}T14:00`, color: '#112233' }),
+      /** @type {import('../public/pages/dashboard/state.ts').OverviewEvent} */ ({ id: 2, title: 'Ferien', all_day: 1, start_datetime: today, end_datetime: today }),
     ],
-  }, '2x1'));
+  }, '2x1')));
   assert.match(html, /class="week-strip__dot"[^>]*style="--dot-color:#112233"/);
   assert.match(html, /class="week-strip__band[^"]*"/);
-  assert.doesNotMatch(html, /Zahnarzt <b>/, 'Titel laufen durch esc()');
+  // Der Titel ist ein gebundener Wert: er steht als Attributtext da, nie als Element.
+  assert.match(html, /title="Zahnarzt <b>, Ferien"/);
+  assert.doesNotMatch(html.replace(/="[^"]*"/g, '=""'), /<b>/, 'Titel werden gebunden, nie als Markup gelesen');
   // Die Anzahl steht im zugaenglichen Namen des Tages (Stub-t liefert Schluessel + Werte).
   assert.match(html, /dashboard\.weekDayEvents\{&quot;count&quot;:2\}/);
 });
 
 test('ohne Wochendaten (gesperrtes Modul, alte Antwort) bleibt der Streifen stehen, nur leer', () => {
-  const html = withHouseholdZone(() => dash.renderCalendarWidget({ upcomingEvents: [] }, '2x1'));
+  const html = withHouseholdZone(() => markupOf(dash.renderCalendarWidget({ upcomingEvents: [] }, '2x1')));
   assert.equal((html.match(/class="week-strip__day/g) ?? []).length, 7);
   assert.doesNotMatch(html, /week-strip__dot"/);
 });
 
 test('der Kalender kennt den Tag-Link: /calendar?date= ohne Termin oeffnet diesen Tag', async () => {
-  const { __test: cal } = await import('../public/pages/calendar.js');
+  const { __test: cal } = await import('../public/pages/calendar/index.ts');
   assert.equal(typeof cal.dayDeepLinkDate, 'function', 'der Kalender liest date nur zusammen mit open');
   assert.equal(cal.dayDeepLinkDate(new URLSearchParams('date=2026-09-24')), '2026-09-24');
   // Mit Termin bleibt es der bestehende Termin-Link (Vorkommen dieses Tages).
@@ -285,7 +287,7 @@ test('der Kalender kennt den Tag-Link: /calendar?date= ohne Termin oeffnet diese
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
-const { default: dashboardRouter } = await import('../server/routes/dashboard.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 const { todayKey: serverTodayKey, shiftDateKey, localToUTC } = await import('../server/utils/timezone.js');
 
 function buildMigratedDatabase(migrations) {
@@ -356,20 +358,23 @@ database.prepare(`
 
 let actor = ADMIN;
 let tokenScopes = null;
-const app = express();
-app.use((req, _res, next) => {
-  const user = database.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(actor);
-  req.authUserId = user.id;
-  req.authRole = user.role;
-  req.session = { userId: user.id, role: user.role };
-  req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(database, user));
-  req.authScopes = tokenScopes;
-  next();
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['dashboard'],
+  auth: (req, _res, next) => {
+    const user = database.prepare('SELECT id, role, family_role FROM users WHERE id = ?').get(actor);
+    req.authUserId = user.id;
+    req.authRole = user.role;
+    req.session = { userId: user.id, role: user.role };
+    req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(database, user));
+    req.authScopes = tokenScopes;
+    next();
+  },
 });
-app.use('/', dashboardRouter);
 const server = http.createServer(app);
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-const endpoint = `http://127.0.0.1:${server.address().port}/`;
+const endpoint = `http://127.0.0.1:${server.address().port}/api/v1/dashboard/`;
 
 test.after(async () => {
   await new Promise((resolve) => server.close(resolve));

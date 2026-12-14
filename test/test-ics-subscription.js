@@ -1,5 +1,4 @@
-import { DatabaseSync } from 'node:sqlite';
-import { MIGRATIONS_SQL } from '../server/db-schema-test.js';
+import { openSchemaDb } from './helpers/schema-db.js';
 import http from 'node:http';
 import { normalizeUrl, checkSSRF, isPrivateNetworkAllowed, fetchAndParse } from '../server/services/ics-subscription.js';
 
@@ -20,19 +19,7 @@ async function assertThrows(fn, msg) {
 }
 const ENV_FLAG = 'ICS_SUBSCRIPTION_ALLOW_PRIVATE_NETWORK';
 
-const db = new DatabaseSync(':memory:');
-db.exec('PRAGMA foreign_keys = ON;');
-
-db.exec(`CREATE TABLE users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL,
-  password_hash TEXT NOT NULL, avatar_color TEXT NOT NULL DEFAULT '#007AFF',
-  role TEXT NOT NULL DEFAULT 'member',
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-);`);
-db.exec(MIGRATIONS_SQL[10]);
-db.exec(MIGRATIONS_SQL[11]);
+const db = openSchemaDb(); // volles Schema aus der Baseline (test/helpers/schema-db.js)
 
 const uid1 = db.prepare(`INSERT INTO users (username,display_name,password_hash,role) VALUES ('admin','Admin','x','admin')`).run().lastInsertRowid;
 const uid2 = db.prepare(`INSERT INTO users (username,display_name,password_hash) VALUES ('maria','Maria','x')`).run().lastInsertRowid;
@@ -254,22 +241,26 @@ await (async () => {
 
   // Eigene, voll migrierte DB: der Upsert braucht den UNIQUE-Index aus
   // Migration 12, damit ON CONFLICT überhaupt greift. Hier better-sqlite3
-  // statt node:sqlite, weil syncOne() db.get().transaction() nutzt - die
-  // Methode gibt es nur im Produktionstreiber.
+  // statt node:sqlite, weil withTx() die transaction()-Methode des
+  // Produktionstreibers nutzt.
   const { default: Database } = await import('better-sqlite3-multiple-ciphers');
-  const syncDb = new Database(':memory:');
-  syncDb.pragma('foreign_keys = ON');
-  syncDb.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
-    version INTEGER PRIMARY KEY, description TEXT NOT NULL,
-    applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))`);
-  for (const m of MIGRATIONS) {
-    if (typeof m.up === 'function') m.up(syncDb); else syncDb.exec(m.up);
-    if (typeof m.afterUp === 'function') m.afterUp(syncDb);
-    syncDb.prepare('INSERT INTO schema_migrations (version, description) VALUES (?, ?)')
-      .run(m.version, m.description);
-  }
-  syncDb.prepare(`INSERT INTO users (username, display_name, password_hash, role)
-                  VALUES ('owner', 'Owner', 'x', 'admin')`).run();
+  const migratedDb = () => {
+    const d = new Database(':memory:');
+    d.pragma('foreign_keys = ON');
+    d.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY, description TEXT NOT NULL,
+      applied_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')))`);
+    for (const m of MIGRATIONS) {
+      if (typeof m.up === 'function') m.up(d); else d.exec(m.up);
+      if (typeof m.afterUp === 'function') m.afterUp(d);
+      d.prepare('INSERT INTO schema_migrations (version, description) VALUES (?, ?)')
+        .run(m.version, m.description);
+    }
+    d.prepare(`INSERT INTO users (username, display_name, password_hash, role)
+               VALUES ('owner', 'Owner', 'x', 'admin')`).run();
+    return d;
+  };
+  const syncDb = migratedDb();
 
   // Datum relativ zum Testlauf: syncOne() importiert nur das Fenster von sechs
   // Monaten zurück bis zwölf Monate voraus. Ein fest verdrahtetes Datum fiele
@@ -311,6 +302,25 @@ await (async () => {
         'SELECT COUNT(*) AS n FROM calendar_events WHERE subscription_id = ?'
       ).get(subId).n;
       assert(n === 1, `erwartet 1 Termin, waren ${n}`);
+    });
+
+    // 4S: jeder Lauf liest die Verbindung neu. Nach einem Restore (neue
+    // Datenbank hinter db.get()) schreibt der naechste Lauf in die neue.
+    await atest('Nach dem Wechsel der Datenbank schreibt der Sync in die neue', async () => {
+      const swapped = migratedDb();
+      try {
+        const swappedId = swapped.prepare(`
+          INSERT INTO ics_subscriptions (name, url, color, created_by)
+          VALUES ('Neu', ?, '#123456', 1)
+        `).run(`http://127.0.0.1:${port}/cal.ics`).lastInsertRowid;
+        dbModule._setTestDatabase(swapped);
+        await sync(swappedId);
+        const n = swapped.prepare('SELECT COUNT(*) AS n FROM calendar_events WHERE subscription_id = ?').get(swappedId).n;
+        assert(n === 1, `neue Datenbank hat ${n} Termine statt 1`);
+      } finally {
+        dbModule._setTestDatabase(syncDb);
+        swapped.close();
+      }
     });
 
     await atest('Zweiter Sync über unveränderte Daten fasst keine Zeile an', async () => {
@@ -416,7 +426,7 @@ await (async () => {
     try {
       let deadId;
       await atest('Anlegen meldet den gescheiterten ersten Abruf mit seinem Fall', async () => {
-        const out = await create(1, { name: 'Tot', url: deadUrl, color: '#123456', shared: 0 });
+        const out = await create(syncDb, 1, { name: 'Tot', url: deadUrl, color: '#123456', shared: 0 });
         deadId = out.sub.id;
         assert(out.syncError, 'syncError fehlt, der Abruffehler wurde geschluckt');
         assert(out.syncError.code === 'calendar_ics_http_status' && out.syncError.params?.status === 404,
@@ -431,21 +441,39 @@ await (async () => {
         await sync(deadId);
       });
 
+      // 4S: create() reicht seine Verbindung an den ersten Abruf weiter. Ein
+      // Fehler dort landete still in syncError; der Feed muss ankommen.
+      // Eine zweite Datenbank neben der von db.get(): Abo und Termin muessen
+      // in der uebergebenen landen, nichts in der globalen.
+      await atest('Anlegen holt den Feed ueber die eigene Verbindung', async () => {
+        const own = migratedDb();
+        try {
+          const before = syncDb.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+          const out = await create(own, 1, { name: 'Lebt', url: `http://127.0.0.1:${port}/cal.ics`, color: '#123456', shared: 0 });
+          assert(out.syncError === null, `syncError: ${JSON.stringify(out.syncError)}`);
+          const n = own.prepare('SELECT COUNT(*) AS n FROM calendar_events WHERE subscription_id = ?').get(out.sub.id).n;
+          assert(n === 1, `erwartet 1 Termin, waren ${n}`);
+          const after = syncDb.prepare('SELECT COUNT(*) AS n FROM calendar_events').get().n;
+          assert(after === before, `globale Datenbank bekam ${after - before} Termine`);
+        } finally {
+          own.close();
+        }
+      });
+
       // Die Antworten der Route: der Fall reist als reason/params, das Abo
       // steht trotzdem (201), der Knopf bekommt 400 statt 200.
       process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
-      const { default: express } = await import('express');
-      const { default: calendarRouter } = await import('../server/routes/calendar.js');
-      const app = express();
-      app.use(express.json());
-      app.use((req, _res, next) => {
-        req.authUserId = 1; req.authRole = 'admin'; req.session = { userId: 1, role: 'admin' };
-        next();
+      const { createCalendarApp } = await import('./calendar-app.js');
+      const app = await createCalendarApp({
+        mount: ['calendar'],
+        auth: (req, _res, next) => {
+          req.authUserId = 1; req.authRole = 'admin'; req.session = { userId: 1, role: 'admin' };
+          next();
+        },
       });
-      app.use('/calendar', calendarRouter);
       const api = app.listen(0, '127.0.0.1');
       await new Promise((r) => api.on('listening', r));
-      const base = `http://127.0.0.1:${api.address().port}/calendar`;
+      const base = `http://127.0.0.1:${api.address().port}/api/v1/calendar`;
       try {
         await atest('POST /subscriptions: 201 mit syncReason und syncParams', async () => {
           const res = await fetch(`${base}/subscriptions`, {
@@ -481,6 +509,23 @@ await (async () => {
             `Antwort: ${res.status} ${JSON.stringify(json)}`);
           assert(!json.syncError.includes(String(closedPort)) && !/ECONNREFUSED/.test(json.syncError),
             `Rohtext reist mit: ${json.syncError}`);
+        });
+        // 4S: Sync-Antwort und Loeschen laufen ueber die Verbindung der Route.
+        const liveId = syncDb.prepare(`
+          INSERT INTO ics_subscriptions (name, url, color, created_by)
+          VALUES ('Route', ?, '#123456', 1)
+        `).run(`http://127.0.0.1:${port}/cal.ics`).lastInsertRowid;
+        await atest('POST /subscriptions/:id/sync: 200 mit dem Abo und seinen Personen', async () => {
+          const res = await fetch(`${base}/subscriptions/${liveId}/sync`, { method: 'POST' });
+          const json = await res.json();
+          assert(res.status === 200 && json.data?.id === liveId && Array.isArray(json.data?.default_assignee_user_ids),
+            `Antwort: ${res.status} ${JSON.stringify(json)}`);
+        });
+        await atest('DELETE /subscriptions/:id: 204 und das Abo ist weg', async () => {
+          const res = await fetch(`${base}/subscriptions/${liveId}`, { method: 'DELETE' });
+          assert(res.status === 204, `Status ${res.status}`);
+          const row = syncDb.prepare('SELECT id FROM ics_subscriptions WHERE id = ?').get(liveId);
+          assert(!row, 'Abo steht noch');
         });
       } finally {
         await new Promise((r) => api.close(r));

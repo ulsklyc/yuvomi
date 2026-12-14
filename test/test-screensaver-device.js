@@ -229,7 +229,7 @@ test('the clock is the household time: the display zone and the 12h preference',
   // The real formatTime, not the loader's: same module graph as the page, so
   // setDisplayTimeZone() below is the zone it reads.
   const { formatTime } = await import('../public/i18n.js');
-  const { setDisplayTimeZone } = await import('../public/utils/timezone.js');
+  const { setDisplayTimeZone } = await import('../public/shared/timezone.js');
   setDisplayTimeZone('Asia/Kolkata');
   pageStorage.setItem('yuvomi-time-format', '12h');
   globalThis.__formatTime = formatTime;
@@ -605,7 +605,7 @@ test('without Immich the device sheet shows one row instead of three dead option
 // paint and by the modules afterwards, through the same function.
 
 const night = await import('../public/utils/night-hours.js');
-const { setDisplayTimeZone: setZone } = await import('../public/utils/timezone.js');
+const { setDisplayTimeZone: setZone } = await import('../public/shared/timezone.js');
 
 /** A `Date` whose `new Date()` is `iso` and whose DEVICE hour is always `deviceHour`. */
 function deviceClock(iso, deviceHour) {

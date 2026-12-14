@@ -47,7 +47,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { languages: ['de'], lan
 
 const i18n = await import('/i18n.js');
 await i18n.initI18n();
-const tz = await import('/utils/timezone.js');
+const tz = await import('/shared/timezone.js');
 const fmt = await import('/utils/date-format.js');
 
 const ZONE = process.env.TZ || 'UTC';
@@ -220,14 +220,14 @@ test('R23: kein rohes formatDate/toLocaleDateString ausserhalb der Datums-Bauste
     // Geburtsdatum: das Jahr IST die Aussage (oder fehlt bewusst).
     'public/utils/birth-date.js': Infinity,
     // Der Tageskopf der Wand: langer Wochentag + volles Datum, eine eigene Form.
-    'public/pages/dashboard.js': 1,
+    'public/pages/dashboard/clock.ts': 1,
   };
   const files = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       const full = path.join(dir, name);
       if (statSync(full).isDirectory()) { if (name !== 'vendor') walk(full); continue; }
-      if (name.endsWith('.js')) files.push(full);
+      if (/\.(js|ts)$/.test(name)) files.push(full);
     }
   };
   walk(path.join(root, 'public'));

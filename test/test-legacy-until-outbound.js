@@ -34,7 +34,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
 import { startFakeDavServer } from './caldav-fake-server.js';
 
 const ZONE = process.env.TZ;
@@ -46,7 +45,7 @@ const apple = await import('../server/services/apple-calendar.js');
 const { icsFieldsForEvent } = await import('../server/services/caldav-outbound.js');
 const { __test: feed } = await import('../server/services/ics-export.js');
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
-const { default: calendarRouter } = await import('../server/routes/calendar.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 
 db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')").run();
 
@@ -126,14 +125,14 @@ function setHousehold(zone) {
 /** Was jeder ausgehende Weg aus derselben Zeile macht: Name -> { rule, days }. */
 function outbound(event, zone) {
   const out = {};
-  const body = google.__test.localEventToGoogle(event, {}, zone);
+  const body = google.__test.localEventToGoogle(db, event, {}, zone);
   out.google = { rule: body.recurrence[0], days: () => googleDays(body) };
   const viaIcs = (ics) => {
     const rule = lineOf(ics, 'RRULE');
     return { rule, days: () => icsDays(lineOf(ics, 'DTSTART'), rule) };
   };
-  out.caldavCreate = viaIcs(caldavSync.__test.buildCalDAVICS(event, zone));
-  out.icloudCreate = viaIcs(apple.__test.buildICS(event, zone));
+  out.caldavCreate = viaIcs(caldavSync.__test.buildCalDAVICS(db, event, zone));
+  out.icloudCreate = viaIcs(apple.__test.buildICS(db, event, zone));
   const fields = icsFieldsForEvent(event, zone).fields;
   out.caldavUpdate = {
     rule: fields.RRULE,
@@ -261,22 +260,24 @@ test(`[${ZONE}] Gegenprobe: eine Ganztagsserie bleibt beim Datum`, () => {
     start_datetime: '2035-10-01', end_datetime: '2035-10-01', recurrence_rule: LEGACY,
   };
   assert.equal(untilOf(icsFieldsForEvent(event, 'America/Chicago').fields.RRULE), '20351010');
-  assert.equal(untilOf(google.__test.localEventToGoogle(event, {}, 'America/Chicago').recurrence[0]), '20351010');
+  assert.equal(untilOf(google.__test.localEventToGoogle(db, event, {}, 'America/Chicago').recurrence[0]), '20351010');
 });
 
 // ── 3. Der Rueckweg: das Echo der umgeschriebenen Regel ─────────────────────
 
-const app = express();
-app.use((req, _res, next) => {
-  req.authUserId = 1;
-  req.authRole = 'admin';
-  req.session = { userId: 1, role: 'admin' };
-  next();
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['calendar'],
+  auth: (req, _res, next) => {
+    req.authUserId = 1;
+    req.authRole = 'admin';
+    req.session = { userId: 1, role: 'admin' };
+    next();
+  },
 });
-app.use(express.json());
-app.use('/', calendarRouter);
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/calendar`)));
 test.after(() => { server.closeAllConnections?.(); server.close(); });
 
 const dav = await startFakeDavServer();
@@ -299,7 +300,7 @@ function reset() {
   ]) db.prepare(`DELETE FROM ${table}`).run();
   db.prepare("DELETE FROM sync_config WHERE key LIKE 'google_%'").run();
   setHousehold(ZONE);
-  apple.clearCredentials();
+  apple.clearCredentials(db);
   dav.reset();
 }
 
@@ -350,7 +351,7 @@ const PROVIDERS = {
     setup() {
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_access_token','a')").run();
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_refresh_token','r')").run();
-      google.__test.setCalendarEnabled('family', true, { name: 'Family' });
+      google.__test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
       this.calendar = fakeGoogle();
       this.target = { target_google_calendar_id: 'family' };
     },
@@ -391,7 +392,7 @@ const PROVIDERS = {
   iCloud: {
     setup() {
       this.url = dav.addCollection('icloud', { name: 'iCloud', components: ['VEVENT'] });
-      apple.saveCredentials(dav.url, 'u', 'p');
+      apple.saveCredentials(db, dav.url, 'u', 'p');
       this.target = {};
     },
     sync() { return apple.sync(); },

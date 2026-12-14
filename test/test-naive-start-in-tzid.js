@@ -35,7 +35,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
 
 const db = (await import('../server/db.js')).get();
 const { expandRecurringEvents } = await import('../server/services/calendar-events.js');
@@ -46,7 +45,7 @@ const { __test: caldav } = await import('../server/services/caldav-sync.js');
 const { __test: apple } = await import('../server/services/apple-calendar.js');
 const { icsSnapshot } = await import('../server/services/outbound-echo.js');
 const { storedDayDiffersFromSeriesDay } = await import('../server/utils/timezone.js');
-const { default: calendarRouter } = await import('../server/routes/calendar.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 const { resolveEventSearchRows } = await import('../server/services/search.js');
 const { __test: googleApi } = await import('../server/services/google-calendar.js');
 const { storedToInstantIso } = await import('../server/utils/timezone.js');
@@ -135,8 +134,8 @@ for (const c of CASES) {
     assert.equal(`DTSTART${fields.DTSTART.params}:${fields.DTSTART.value}`, DTSTART);
     assert.equal(`DTEND${fields.DTEND.params}:${fields.DTEND.value}`, DTEND);
     for (const [label, ics] of [
-      ['CalDAV-Neuanlage', caldav.buildCalDAVICS(rowFor(c), c.household)],
-      ['iCloud-Neuanlage', apple.buildICS(rowFor(c), c.household)],
+      ['CalDAV-Neuanlage', caldav.buildCalDAVICS(db, rowFor(c), c.household)],
+      ['iCloud-Neuanlage', apple.buildICS(db, rowFor(c), c.household)],
     ]) {
       assert.deepEqual(timeLines(ics), [DTSTART, DTEND], label);
       assert.match(String(ics), new RegExp(`TZID:${LA}`), `${label}: VTIMEZONE fehlt`);
@@ -168,17 +167,19 @@ test(`TZ=${process.env.TZ}: eine Monatsletzten-Serie beginnt am Ortsletzten der 
 
 // ── Der Bestandsfall ueber die echte Route ──────────────────────────────────
 
-const app = express();
-app.use((req, _res, next) => {
-  req.authUserId = 1;
-  req.authRole = 'admin';
-  req.session = { userId: 1, role: 'admin' };
-  next();
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['calendar'],
+  auth: (req, _res, next) => {
+    req.authUserId = 1;
+    req.authRole = 'admin';
+    req.session = { userId: 1, role: 'admin' };
+    next();
+  },
 });
-app.use(express.json());
-app.use('/', calendarRouter);
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/calendar`)));
 test.after(() => { server.closeAllConnections?.(); server.close(); });
 
 test(`TZ=${process.env.TZ}: PUT aus dem Formular schreibt Haushaltsziffern neben die tzid, der Kalender zeigt dieselbe Serie`, async () => {
@@ -205,7 +206,7 @@ test(`TZ=${process.env.TZ}: PUT aus dem Formular schreibt Haushaltsziffern neben
   // Nur der Titel hat sich geaendert: keine Marke (#1935) ...
   assert.equal(Number(row.series_authored), 0);
   // ... und ohne Ausrichtung kein Sende-Schnappschuss (#1956).
-  assert.equal(icsSnapshot(row, caldav.buildCalDAVICS(row, BERLIN), 'uid-1993', BERLIN), null);
+  assert.equal(icsSnapshot(row, caldav.buildCalDAVICS(db, row, BERLIN), 'uid-1993', BERLIN), null);
 
   const list = await (await fetch(`${baseUrl}/?from=2035-09-25&to=2035-10-20`)).json();
   const starts = list.data.filter((e) => Number(e.id) === id).map((e) => e.start_datetime);
@@ -263,7 +264,7 @@ test(`TZ=${process.env.TZ}: Google bekommt weiter die Haushaltsziffern, die Tage
   // Text ist nicht der Ortstag der Serie, also richtet der Google-Weg nicht
   // aus. Wer die Ziffern in der Prozesszone Los Angeles liest, sieht keinen
   // Unterschied und schiebt den Start auf den 30.11.
-  const body = googleApi.localEventToGoogle({
+  const body = googleApi.localEventToGoogle(db, {
     id: 9, title: 'G', all_day: 0, tzid: LA, series_authored: 1,
     start_datetime: '2035-11-01T05:30', end_datetime: '2035-11-01T06:00',
     recurrence_rule: 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3',
@@ -301,8 +302,8 @@ test(`TZ=${process.env.TZ}: ein eingelesener EINZELtermin mit tzid geht in deren
   const { DTSTART, DTEND } = icsFieldsForEvent(single, BERLIN).fields;
   assert.deepEqual(DTSTART, { value: '20351001T233000', params: `;TZID=${LA}` });
   assert.deepEqual(DTEND, { value: '20351001T234500', params: `;TZID=${LA}` });
-  assert.deepEqual(timeLines(caldav.buildCalDAVICS(single, BERLIN)), [`DTSTART;TZID=${LA}:20351001T233000`, `DTEND;TZID=${LA}:20351001T234500`]);
-  assert.deepEqual(timeLines(apple.buildICS(single, BERLIN)), [`DTSTART;TZID=${LA}:20351001T233000`, `DTEND;TZID=${LA}:20351001T234500`]);
+  assert.deepEqual(timeLines(caldav.buildCalDAVICS(db, single, BERLIN)), [`DTSTART;TZID=${LA}:20351001T233000`, `DTEND;TZID=${LA}:20351001T234500`]);
+  assert.deepEqual(timeLines(apple.buildICS(db, single, BERLIN)), [`DTSTART;TZID=${LA}:20351001T233000`, `DTEND;TZID=${LA}:20351001T234500`]);
 });
 
 test(`TZ=${process.env.TZ}: eine EXDATE des Anbieters trifft das Vorkommen, das sie meint`, () => {

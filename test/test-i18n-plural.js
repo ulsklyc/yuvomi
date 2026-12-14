@@ -9,6 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { pageSource } from './page-files.js';
 
 const LOCALE_DIR = new URL('../public/locales/', import.meta.url);
 const localeFile = (locale) => JSON.parse(readFileSync(new URL(`${locale}.json`, LOCALE_DIR), 'utf8'));
@@ -45,6 +46,14 @@ Object.defineProperty(global, 'navigator', {
 
 const { initI18n, setLocale, t } = await import('../public/i18n.js');
 await initI18n();
+
+test('Paperless tag editor interpolates the document name and selected count', async () => {
+  await setLocale('de');
+  assert.equal(t('documents.paperless.tags.title', { name: 'Hausakte' }), 'Tags: Hausakte');
+  assert.equal(t('documents.paperless.tags.selection', { count: 1 }), 'Ausgewählte Tags: 1');
+  await setLocale('en');
+  assert.equal(t('documents.paperless.tags.selection', { count: 2 }), 'Selected tags: 2');
+});
 
 test('Deutsch: Singular und Plural je nach count', async () => {
   await setLocale('de');
@@ -286,6 +295,7 @@ const PLURAL_EXCEPTIONS = {
   'schedule.overviewPeopleCount': 'PARENTHETICAL',
   // R23 S10: "Freie Tage: 9" - die Notiz der Schicht-Kennzahl.
   'schedule.freeDaysCount': 'PARENTHETICAL',
+  'documents.paperless.tags.selection': 'PARENTHETICAL', // Neutral count after the label.
 
   // --- numerusneutrale Abkuerzung ----------------------------------------
   'settings.calendarDurationMinutes': 'ABBREV',
@@ -437,8 +447,8 @@ test('jede _one-Variante traegt in JEDER Locale einen brauchbaren Wert (#1010)',
 const ONE_WITHOUT_COUNT = {
   // calendar.js periodArrowLabels/periodStepOf: 'days' ist 3 (Telefon-Woche) oder
   // 30 (Agenda); die Eins geht an calendar.prevDay/nextDay.
-  'calendar.prevDays': { counts: [3, 30], where: 'public/pages/calendar.js periodStepOf' },
-  'calendar.nextDays': { counts: [3, 30], where: 'public/pages/calendar.js periodStepOf' },
+  'calendar.prevDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
+  'calendar.nextDays': { counts: [3, 30], where: 'public/pages/calendar/dates.ts periodStepOf' },
   // dashboard.js: count ist die Konstante EXPIRY_SOON_DAYS = 7 (utils/pantry-status.js).
   'dashboard.pantryExpiringEmpty': { counts: [7], where: 'public/utils/pantry-status.js EXPIRY_SOON_DAYS' },
   // cron-label.js formatCronSchedule: `count < 1 || count > 23` -> null.
@@ -447,8 +457,8 @@ const ONE_WITHOUT_COUNT = {
   'settings.healthPreventionIntervalMonths': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
   'settings.healthPreventionIntervalYears': { min: 1, where: 'public/settings/pages/modules-health.js typeIntervalLabel' },
   // health-cycle.js: source 'history' erst ab MIN_HISTORY_GAPS Luecken, count = Perioden >= 2.
-  'health.cycle.stats.source.history': { min: 2, where: 'public/utils/health-cycle.js source/count' },
-  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/utils/health-cycle.js source/count' },
+  'health.cycle.stats.source.history': { min: 2, where: 'public/shared/health-cycle.js source/count' },
+  'health.cycle.stats.source.historyOther': { min: 2, where: 'public/shared/health-cycle.js source/count' },
   // server/db.js: cycle_length INTEGER NOT NULL CHECK (cycle_length BETWEEN 1 AND 366).
   'schedule.cycleDaysHint': { min: 1, max: 366, where: 'server/db.js shift_patterns.cycle_length CHECK' },
 };
@@ -673,7 +683,7 @@ test('Arabisch: die Tageszaehler waehlen Dual und many statt der few-Form', asyn
 // geteilte Helfer MIT der echten t() UND dass beide Aufrufer ihn nehmen - ein
 // Helfer, den niemand ruft, misst nichts.
 test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async () => {
-  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/utils/pantry-units.js');
+  const { pantryQuantityLabel, PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
   const fmt = (locale) => (n) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
   await setLocale('de');
   assert.equal(pantryQuantityLabel(6, 'can', { t, formatNumber: fmt('de') }), '6 Dosen');
@@ -681,12 +691,16 @@ test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async (
   assert.equal(pantryQuantityLabel(3, 'jar', { t, formatNumber: fmt('de') }), '3 Gläser');
   assert.equal(pantryQuantityLabel(1.5, 'pkg', { t, formatNumber: fmt('de') }), '1,5 Packungen');
   assert.equal(pantryQuantityLabel(250, 'g', { t, formatNumber: fmt('de') }), '250 g');
+  assert.equal(pantryQuantityLabel(3, 'roll', { t, formatNumber: fmt('de') }), '3 Rollen');
+  assert.equal(pantryQuantityLabel(1, 'tube', { t, formatNumber: fmt('de') }), '1 Tube');
   // Der Basisschluessel bleibt der Name der Einheit (Auswahlfeld ohne Menge).
   assert.equal(t('pantry.units.can'), 'Dose');
   // Unbekannte Einheit: Rohwert statt Schluessel.
   assert.equal(pantryQuantityLabel(2, 'Kiste', { t, formatNumber: fmt('de') }), '2 Kiste');
   await setLocale('en');
   assert.equal(pantryQuantityLabel(2, 'bottle', { t, formatNumber: fmt('en') }), '2 bottles');
+  assert.equal(pantryQuantityLabel(3, 'roll', { t, formatNumber: fmt('en') }), '3 rolls');
+  assert.equal(pantryQuantityLabel(2, 'box', { t, formatNumber: fmt('en') }), '2 boxes');
   await setLocale('pl');
   assert.equal(pantryQuantityLabel(2, 'can', { t, formatNumber: fmt('pl') }), '2 puszki');
   assert.equal(pantryQuantityLabel(5, 'can', { t, formatNumber: fmt('pl') }), '5 puszek');
@@ -696,6 +710,23 @@ test('Vorrat: die Einheit flektiert mit der Menge, auch in Bruchzahlen', async (
   const units = localeFile('de').pantry.units;
   for (const unit of PANTRY_UNITS.filter((u) => !['g', 'kg', 'ml', 'l'].includes(u))) {
     assert.ok(units[`${unit}_one`] && units[`${unit}_other`], `pantry.units.${unit}_one/_other fehlt`);
+  }
+});
+
+// #2607: Karton (box) hiess in ar/fr/hi/vi wie die Dose (can) - im Auswahlfeld
+// zwei gleiche Eintraege, und die Einkaufsmenge las das Wort als die erste.
+test('Vorrat: jede Einheit traegt in jeder Sprache einen eigenen Namen', async () => {
+  const { PANTRY_UNITS } = await import('../public/shared/pantry-units.js');
+  const dir = new URL('../public/locales/', import.meta.url);
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
+    const units = JSON.parse(readFileSync(new URL(file, dir), 'utf8')).pantry.units;
+    const seen = new Map();
+    for (const unit of PANTRY_UNITS) {
+      const name = String(units[unit] ?? '').toLocaleLowerCase();
+      assert.ok(name, `${file}: pantry.units.${unit} fehlt`);
+      assert.ok(!seen.has(name), `${file}: ${unit} heisst wie ${seen.get(name)} („${units[unit]}")`);
+      seen.set(name, unit);
+    }
   }
 });
 
@@ -712,7 +743,7 @@ test('Vorrat und Uebersicht setzen die Menge ueber den flektierenden Helfer', ()
     return src.slice(at, src.indexOf('\n}\n', at));
   };
   const pantry = strip(readFileSync(new URL('../public/pages/pantry.js', import.meta.url), 'utf8'));
-  const dashboard = strip(readFileSync(new URL('../public/pages/dashboard.js', import.meta.url), 'utf8'));
+  const dashboard = strip(pageSource('dashboard'));
   for (const [src, fn, file] of [[pantry, 'quantityText', 'pantry.js'], [pantry, 'shortfallText', 'pantry.js'],
     [dashboard, 'pantryQuantityText', 'dashboard.js']]) {
     const own = body(src, fn);

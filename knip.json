@@ -16,6 +16,7 @@
     "public/pages/**/*.js",
     "public/settings/pages/**/*.js",
     "test/test-*.js",
+    "test/page-golden/*.js",
     "test/*.mjs",
     "scripts/**/*.{js,mjs,ts}",
     "tools/**/*.{js,mjs}",
@@ -29,5 +30,6 @@
     "test/**/*.{js,mjs}"
   ],
   "ignore": ["public/vendor/**", "test/fixtures/lint/**"],
-  "ignoreDependencies": ["oxlint", "dependency-cruiser", "@swc/core", "knip"]
+  "ignoreDependencies": ["oxlint", "dependency-cruiser", "@swc/core", "knip"],
+  "ignoreBinaries": ["jq"]
 }

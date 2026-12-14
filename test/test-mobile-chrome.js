@@ -21,6 +21,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
+import { pageSourceFiles, pageSource, healthSource } from './page-files.js';
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const layoutCss = read('../public/styles/layout.css');
@@ -302,7 +303,7 @@ test('R14: der Desktop-Kopf hat EINE Steuerhoehe', () => {
 // wo DESIGN.md sie nennt. Regel statt Schreibweise: gesucht wird jede Regel,
 // die eine Bar- oder Werkzeugzeile eines Kopfs aufloest, egal wie sie heisst.
 const PERIOD_TITLE = 'page-toolbar--period-title';
-const PERIOD_TITLE_MODULES = ['pages/calendar.js'];
+const PERIOD_TITLE_MODULES = ['pages/calendar/index.ts'];
 
 test('R17 Z1: nur der markierte Zeitraum-Kopf loest seine Bar-Zeile in die Titelzeile auf', () => {
   const dissolving = [];
@@ -364,7 +365,7 @@ test('R17: der Kalenderkopf ist eingeklappt EINE Zeile, und was weicht, kommt im
   const reset = collapsed.find((r) => /\.cal-toolbar__today\[data-collapse-fold\]/.test(r.selector));
   assert.equal(reset && decl(reset.body, 'inset-inline'), '0', '"Heute" deckt eingeklappt das ganze Label - ein Tipp darauf springt zurueck');
 
-  const calendarJs = read('../public/pages/calendar.js');
+  const calendarJs = pageSource('calendar');
   assert.match(calendarJs, /id="cal-views-menu"[^>]*data-collapse-fold-menu/, 'das Ansichtsmenue nimmt die gefalteten Werkzeuge auf');
   // D1: die Suche ist ein Feld, kein Knopf - ein Stellvertreter im Menue koennte es nicht
   // oeffnen. Sie faltet deshalb nicht, sie bleibt als Lupe stehen.
@@ -389,7 +390,9 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
   for (const dir of ['pages', 'utils', 'components']) {
-    for (const f of readdirSync(new URL(`${dir}/`, pub)).filter((n) => n.endsWith('.js'))) {
+    // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
+    const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
+    for (const f of names) {
       if (readFileSync(new URL(`${dir}/${f}`, pub), 'utf8').includes(PERIOD_TITLE)) carriers.push(`${dir}/${f}`);
     }
   }
@@ -411,14 +414,16 @@ test('R17 Z1: die Variante steht nur im Markup der Module, die DESIGN.md nennt',
 // Messarbeit (Handoff/Messmatrix), nicht dieser Guard.
 const TITLE_TOOLS = 'page-toolbar--title-tools';
 const TITLE_TOOLS_MODULES = [
-  'pages/birthdays.js', 'pages/contacts.js', 'pages/documents.js', 'pages/health.js', 'pages/inventory.js', 'pages/notes.js', 'pages/tasks.js', 'pages/waste.js', 'settings/shell.js',
+  'pages/birthdays/shell.ts', 'pages/contacts/shell.ts', 'pages/documents/index.ts', 'pages/health/index.ts', 'pages/inventory/shell.ts', 'pages/notes/shell.ts', 'pages/tasks/views/skeleton.ts', 'pages/waste/shell.ts', 'settings/shell.js',
 ];
 
 test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben einer Bar-Zeile', () => {
   const pub = new URL('../public/', import.meta.url);
   const carriers = [];
   for (const dir of ['pages', 'utils', 'components', 'settings']) {
-    for (const f of readdirSync(new URL(`${dir}/`, pub)).filter((n) => n.endsWith('.js'))) {
+    // pages/ also holds folder pages (pages/calendar/index.ts and its parts).
+    const names = dir === 'pages' ? pageSourceFiles() : readdirSync(new URL(`${dir}/`, pub)).filter((n) => /\.(js|ts)$/.test(n));
+    for (const f of names) {
       if (`${dir}/${f}` === 'utils/page-layout.js') continue;
       const src = readFileSync(new URL(`${dir}/${f}`, pub), 'utf8');
       if (!src.includes(TITLE_TOOLS) && !/\btitleTools:\s*true\b/.test(src)) continue;
@@ -468,7 +473,7 @@ test('R16: Werkzeuge in der Titelzeile - nur markiert, nur mobil, nie neben eine
 // der Filter steht im "...", seine Zahl am "..." (Regel 3). Ab 390px bleibt der
 // Knopf. JE BREITE EIN WEG: dieselbe eine Abfrage schaltet beide.
 test('#2425: unter 390px steht der Aufgabenfilter im Menue, seine Zahl am "..."', () => {
-  const tasksPage = read('../public/pages/tasks.js');
+  const tasksPage = pageSource('tasks');
   const tasksCss = read('../public/styles/tasks.css');
   const css = rules(tasksCss);
   const NARROW = /^@container\s+tasks-page\s*\(width < 390px\)/;
@@ -510,11 +515,11 @@ test('#2425: unter 390px steht der Aufgabenfilter im Menue, seine Zahl am "..."'
 
   // Regel 3: die Zahl bleibt sichtbar und im Namen, sie zieht bei jeder
   // Aenderung mit, und im Verlauf gibt es keinen Filter und damit keine Zahl.
-  const sync = tasksPage.match(/function syncFilterMenu\(container\) \{[\s\S]*?\n\}/)?.[0] ?? '';
+  const sync = tasksPage.match(/function syncFilterMenu\(container(?:: \w+)?\) \{[\s\S]*?\n\}/)?.[0] ?? '';
   assert.ok(sync, 'syncFilterMenu fehlt');
   assert.match(sync, /common\.filtersActive/, 'Eintrag und "..." nennen die Zahl');
   assert.match(sync, /state\.viewMode === 'history'/, 'im Verlauf gibt es keinen Filter');
-  assert.match(tasksPage, /function renderFilters\(container\) \{[\s\S]{0,160}syncFilterMenu\(container\)/,
+  assert.match(tasksPage, /function renderFilters\(container(?:: \w+)?\) \{[\s\S]{0,160}syncFilterMenu\(container\)/,
     'renderFilters zieht das Menue mit');
   assert.doesNotMatch(tasksPage, /matchMedia[^\n]*3[89]\dpx/, 'die Schwelle steht nur in tasks.css');
   assert.match(sync, /getComputedStyle\(badge\)\.display/, 'der Name folgt der Abfrage aus tasks.css');
@@ -564,13 +569,10 @@ test('#2443: unter 390px falten Lupe und Werkzeug ins "...", eine Abfrage an der
   assert.equal(decl(direct?.body ?? '', 'display'), 'none', 'der Direktknopf weicht unter 390px');
 
   // Die drei Koepfe, die es gemessen brauchen. Nur-lesen hat kein Werkzeug, also
-  // nichts zu falten: dort bleibt die Lupe.
-  const birthdays = read('../public/pages/birthdays.js');
-  const notes = read('../public/pages/notes.js');
-  const documents = read('../public/pages/documents.js');
-  assert.match(birthdays, /app-page--fold-head/, 'Geburtstage: Seitenwurzel');
-  assert.match(birthdays, /foldSearch: Boolean\(tools\)/, 'Geburtstage: faltet nur mit Werkzeug');
-  assert.match(birthdays, /foldSearch: \{ input: 'birthdays-search'/, 'Geburtstage: Eintrag');
+  // nichts zu falten: dort bleibt die Lupe. Die Geburtstage misst die
+  // gezeichnete Seite: test-birthdays-page.js ('Seitenwurzel ...', 'Kopf ...').
+  const notes = pageSource('notes');
+  const documents = pageSource('documents');
   assert.match(notes, /notes-page app-page app-page--full app-page--fold-head/, 'Notizen: Seitenwurzel');
   assert.match(notes, /foldSearch: \{ input: 'notes-search'/, 'Notizen: Eintrag');
   assert.match(documents, /documents-page app-page app-page--full app-page--fold-head/, 'Dokumente: Seitenwurzel');
@@ -616,7 +618,7 @@ test('R16: die Kennzahl-Kurzzeile ist ein geteilter Baustein, und Inventar und H
   // statische Kurzzeile in jeder Breite (test:inventory-list-detail,
   // test:housekeeping-ui) - nichts klappt dort mehr auf.
   for (const file of ['../public/pages/housekeeping.js', '../public/pages/inventory.js']) {
-    const src = read(file);
+    const src = file.includes('housekeeping') ? pageSource('housekeeping') : pageSource('inventory');
     assert.match(src, /import \{ metricGlanceHtml \} from '\/utils\/metric-glance\.js';/, file);
     assert.match(src, /everywhere: true/, `${file}: die Zeile steht in jeder Breite`);
     assert.doesNotMatch(src, /wireMetricGlance|budget-glance-details/, `${file}: kein Aufklapper, keine Karten dahinter`);
@@ -825,8 +827,8 @@ test('R20 + R23: der Gesundheits-Bereichskopf ist einzeilig, die Person rechts w
     'neben dem Rueckweg kein Siegel');
   const face = all.filter((r) => r.at.some((a) => /max-width:\s*767px/.test(a)) && r.selector.includes('.health-toolbar__person'));
   assert.ok(face.some((r) => /health-person-switcher__name/.test(r.selector) && decl(r.body, 'display') === 'none'), 'am Telefon ist die Person ein Gesicht');
-  const js = read('../public/pages/health.js');
-  assert.match(js, /<h1 class="page-toolbar__title">\$\{esc\(t\('nav\.health'\)\)\}<\/h1>[\s\S]{0,400}<div class="health-toolbar__person" data-health-person-slot><\/div>/,
+  const js = healthSource();
+  assert.match(js, /<h1 class="page-toolbar__title">\$\{t\('nav\.health'\)\}<\/h1>[\s\S]{0,400}<div class="health-toolbar__person" data-health-person-slot><\/div>/,
     'der Slot steht nach dem Titel, in Lesereihenfolge');
 });
 
@@ -842,7 +844,7 @@ test('R20 + R23: der Gesundheits-Bereichskopf ist einzeilig, die Person rechts w
 const TABS_TITLE_MODULES = ['pages/housekeeping.js', 'pages/rewards.js'];
 test('R19/R21: Reiter in der Titelzeile ab 768px, darunter nennt der Kopf den Ort', () => {
   for (const f of TABS_TITLE_MODULES) {
-    assert.match(read(`../public/${f}`), /<header class="page-toolbar [^"]*\bpage-toolbar--tabs-title\b/, `${f}: der Kopf traegt die Variante`);
+    assert.match(pageSource(f.includes('housekeeping') ? 'housekeeping' : 'rewards'), /<header class="page-toolbar [^"]*\bpage-toolbar--tabs-title\b/, `${f}: der Kopf traegt die Variante`);
   }
   const own = rules(layoutCss).filter((r) => r.selector.includes('.page-toolbar--tabs-title'));
   const tabletOnly = (r) => r.at.some((a) => /min-width:\s*768px/.test(a) && /max-width:\s*1023px/.test(a));
@@ -1005,7 +1007,7 @@ test('R24: jeder mobile Kopf mit Bar-Zeile hat denselben Zeilenabstand wie der Z
 test('R24: das Werkzeugmenue eines Kopfs ist ueberall die Ellipse mit page-tools-btn', () => {
   const pages = new URL('../public/pages/', import.meta.url);
   const offenders = [];
-  for (const file of readdirSync(pages).filter((f) => f.endsWith('.js'))) {
+  for (const file of pageSourceFiles()) {
     const src = readFileSync(new URL(file, pages), 'utf8');
     for (const m of src.matchAll(/\bpopoverMenuHtml\(\{\s*id:\s*'([\w-]+-(?:page|tools)-menu)'/g)) {
       if (m[1] === 'dashboard-tools-menu') continue; // „Anpassen" der Uebersicht, kein Werkzeugmenue eines Modulkopfs
@@ -1013,7 +1015,7 @@ test('R24: das Werkzeugmenue eines Kopfs ist ueberall die Ellipse mit page-tools
     }
   }
   assert.deepEqual(offenders, [], 'Kopf-Menues nehmen pageToolsMenuHtml (Kennklasse page-tools-btn, Ellipse)');
-  const docs = read('../public/pages/documents.js');
+  const docs = pageSource('documents');
   const trigger = docs.match(/<button[^>]*documents-tools-btn[\s\S]*?<\/button>/)?.[0] ?? '';
   assert.match(trigger, /page-tools-btn/, 'Dokumente: Kennklasse des Kopf-Menues');
   assert.match(trigger, /data-lucide="ellipsis"/, 'Dokumente: die Ellipse, nicht die Sortierpfeile');

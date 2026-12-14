@@ -7,7 +7,7 @@
  *        gefragt, statt dass die Zone still nachgezogen wird: an ihr haengen
  *        der Tag der Server-Jobs, der ICS-Feed und die Uhrzeit, mit der Termine
  *        zu Google und Outlook gehen.
- * Abhaengigkeiten: ./timezone.js. `t` und `api` kommen herein, damit die
+ * Abhaengigkeiten: ../shared/timezone.js. `t` und `api` kommen herein, damit die
  *        Bedingung, die zwei Handlungen und die Bauform ohne Loader und ohne
  *        Browser pruefbar sind (test/test-household-zone-hint.js).
  *
@@ -27,7 +27,7 @@
  * Hinweis wieder hin (die veraltete Antwort ueberholt den Schreibvorgang).
  */
 
-import { browserTimeZone, isValidTimeZone, setDisplayTimeZone, zonedFields } from './timezone.js';
+import { browserTimeZone, isValidTimeZone, setDisplayTimeZone, zonedFields } from '../shared/timezone.js';
 
 const DAY_MS = 86_400_000;
 const QUARTER_MS = 900_000;
@@ -323,7 +323,7 @@ export function zoneHintButtons(el) {
  * @param {Function} deps.t
  * @param {{get:Function,put:Function}} deps.api
  * @param {boolean} [deps.wall]  Wandmodus: nie
- * @param {(message:string, type:string) => void} [deps.toast]
+ * @param {(message:string, type:'success'|'danger') => void} [deps.toast]
  * @param {(error:unknown) => string} [deps.sentence]  Satz der App zu einem gescheiterten Speichern;
  *   ohne ihn der allgemeine Satz der Einstellungen, nie der Text des Servers
  * @param {Node|null} [deps.before]  Kind von `host`, vor dem die Zeile steht

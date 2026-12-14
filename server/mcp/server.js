@@ -29,37 +29,29 @@ const router = express.Router();
 
 // POST: einzelne JSON-RPC-Nachricht → einzelne JSON-Antwort (oder 202 bei Notification).
 router.post('/', async (req, res) => {
-  try {
-    // hadNoBody: server/index.js setzt ohne Rumpf `{}` (#2209); das bleibt hier
-    // ein Parse-Error und wird keine Anfrage ohne Methode.
-    if (hadNoBody(req) || req.body === undefined || req.body === null || typeof req.body !== 'object') {
-      return res.status(400).json({
-        jsonrpc: '2.0', id: null,
-        error: { code: PARSE_ERROR, message: 'Parse error: expected a JSON-RPC 2.0 body.' },
-      });
-    }
-    // Wandtablett (#1208) und Ausgaben-Gast (#823) stecken in `actor.kind`:
-    // `/mcp` liegt bewusst ausserhalb der /api/v1-Gates, ohne sie erreichte
-    // ein Tablett hier Werkzeuge, die ihm die REST-Seite verweigert.
-    const actor = actorFromRequest(req);
-    const response = await handleMcpRequest(
-      db.get(),
-      actor,
-      req.body,
-      (err) => {
-        log.error('MCP tool error:', err);
-      },
-      { requestHeaders: req.headers },
-    );
-    if (response === null) return res.status(202).end();
-    return res.json(response);
-  } catch (err) {
-    log.error('MCP request error:', err);
-    return res.status(500).json({
+  // hadNoBody: server/index.js setzt ohne Rumpf `{}` (#2209); das bleibt hier
+  // ein Parse-Error und wird keine Anfrage ohne Methode.
+  if (hadNoBody(req) || req.body === undefined || req.body === null || typeof req.body !== 'object') {
+    return res.status(400).json({
       jsonrpc: '2.0', id: null,
-      error: { code: -32603, message: 'Internal error.' },
+      error: { code: PARSE_ERROR, message: 'Parse error: expected a JSON-RPC 2.0 body.' },
     });
   }
+  // Wandtablett (#1208) und Ausgaben-Gast (#823) stecken in `actor.kind`:
+  // `/mcp` liegt bewusst ausserhalb der /api/v1-Gates, ohne sie erreichte
+  // ein Tablett hier Werkzeuge, die ihm die REST-Seite verweigert.
+  const actor = actorFromRequest(req);
+  const response = await handleMcpRequest(
+    db.get(),
+    actor,
+    req.body,
+    (err) => {
+      log.error('MCP tool error:', err);
+    },
+    { requestHeaders: req.headers },
+  );
+  if (response === null) return res.status(202).end();
+  return res.json(response);
 });
 
 // Der stateless Endpoint bietet keinen server-initiierten SSE-Stream an.
@@ -69,5 +61,22 @@ router.get('/', (_req, res) => {
     error: { code: -32000, message: 'Method Not Allowed: use POST for MCP requests.' },
   });
 });
+
+/**
+ * Die Fehlerantwort dieses Endpunkts: JSON-RPC 2.0 statt der REST-Form des
+ * zentralen Fehlerhandlers, denn ein MCP-Client liest nur `error.code` und
+ * `error.message` des Protokolls. Ein unerwarteter Fehler ist `-32603`
+ * (Internal error), der Text samt Stack geht nur ins Log. Was die Werkzeuge
+ * selbst melden, beantwortet handleMcpRequest im Protokoll; hier kommt nur an,
+ * was davor oder daneben bricht.
+ */
+router.use(/** @type {(err: unknown, req: unknown, res: any, next: (err?: unknown) => void) => unknown} */ ((err, _req, res, next) => {
+  log.error('MCP request error:', err);
+  if (res.headersSent) return next(err);
+  return res.status(500).json({
+    jsonrpc: '2.0', id: null,
+    error: { code: -32603, message: 'Internal error.' },
+  });
+}));
 
 export default router;

@@ -14,10 +14,12 @@ process.env.DB_PATH = ':memory:';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import bcrypt from 'bcrypt';
+import crypto from 'node:crypto';
 
 const dbmod = await import('../server/db.js');
-const { default: splitRouter } = await import('../server/routes/split-expenses.js');
+const { default: splitRouter } = await import('../server/routes/split-expenses/index.ts');
+const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const db = dbmod.get();
 
 // --- Nutzer: Owner + In-Gruppen-Manager + einfaches Mitglied + Aussenstehender + System-Admin ---
@@ -38,6 +40,7 @@ function as(id, role = 'member') { actor = { id, role }; }
 
 const app = express();
 app.use(express.json());
+app.use(defaultEmptyBody);
 app.use((req, _res, next) => {
   req.authUserId = actor.id;
   req.authRole = actor.role;
@@ -50,9 +53,12 @@ app.use((req, _res, next) => {
   req.authScopes = actor.scopes ?? null;
   next();
 });
-app.use('/', splitRouter);
+// Der echte Praefix aus server/index.js samt zentralem Fehlerhandler: validateRequest()
+// liest die Operation aus `req.baseUrl` (#2810).
+app.use('/api/v1/split-expenses', splitRouter);
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/split-expenses`)));
 
 async function call(method, path, { actor: a, body } = {}) {
   if (a) actor = a;
@@ -65,6 +71,17 @@ async function call(method, path, { actor: a, body } = {}) {
   try { json = await res.json(); } catch { /* leer */ }
   return { status: res.status, body: json };
 }
+
+/**
+ * PUT /expenses/:id nimmt die ganze Ausgabe (#2810). Ergaenzt, was ein Rumpf
+ * dieser Datei weglaesst, um genau den Wert, fuer den das Weglassen bis v2.93
+ * stand: keine Notiz, kein Kurs, umgerechnet = eingegeben, `equal`, heute.
+ * @param {Record<string, any>} body
+ */
+const whole = (body) => ({
+  description: null, converted_amount: null, converted_currency: body.currency ?? 'EUR', exchange_snapshot: null,
+  split_method: 'equal', expense_date: '', ...body,
+});
 
 // Salden eines Nutzers in einer Gruppe abrufen (Map user_id -> net_minor).
 async function netByUser(groupId, viewer = { id: OWNER, role: 'member' }) {
@@ -180,7 +197,7 @@ test('Ausgabe-Autorisierung: fremdes Mitglied (nicht Ersteller/Manager) darf nic
 });
 
 test('loadExpense-Sichtbarkeit: Aussenstehender sieht Ausgabe nicht -> 404', async () => {
-  const r = await call('PUT', `/expenses/${EXPENSE}`, { actor: { id: OUTSIDER, role: 'member' }, body: { title: 'Y', amount: '1.00', currency: 'EUR' } });
+  const r = await call('PUT', `/expenses/${EXPENSE}`, { actor: { id: OUTSIDER, role: 'member' }, body: whole({ title: 'Y', amount: '1.00', currency: 'EUR' }) });
   assert.equal(r.status, 404);
 });
 
@@ -191,12 +208,12 @@ test('PUT /expenses/:id — Nicht-Mitglied als Zahler oder Beteiligter -> 400, S
   const before = await netByUser(GROUP);
   const payer = await call('PUT', `/expenses/${EXPENSE}`, {
     actor: { id: OWNER, role: 'member' },
-    body: { title: 'Einkauf', amount: '30.00', currency: 'EUR', split_method: 'equal', payer_id: OUTSIDER, participants: [OWNER, MGR], expense_date: '2026-05-10' },
+    body: whole({ title: 'Einkauf', amount: '30.00', currency: 'EUR', split_method: 'equal', payer_id: OUTSIDER, participants: [OWNER, MGR], expense_date: '2026-05-10' }),
   });
   assert.equal(payer.status, 400, `erwartet 400, bekommen ${payer.status}`);
   const participant = await call('PUT', `/expenses/${EXPENSE}`, {
     actor: { id: OWNER, role: 'member' },
-    body: { title: 'Einkauf', amount: '30.00', currency: 'EUR', split_method: 'equal', payer_id: OWNER, participants: [OWNER, OUTSIDER], expense_date: '2026-05-10' },
+    body: whole({ title: 'Einkauf', amount: '30.00', currency: 'EUR', split_method: 'equal', payer_id: OWNER, participants: [OWNER, OUTSIDER], expense_date: '2026-05-10' }),
   });
   assert.equal(participant.status, 400, `erwartet 400, bekommen ${participant.status}`);
   const after = await netByUser(GROUP);
@@ -210,7 +227,7 @@ test('PUT /expenses/:id — Nicht-Mitglied als Zahler oder Beteiligter -> 400, S
 test('Edit der Ausgabe auf 60.00: Salden verdoppeln sich, keine Ledger-Doppelbuchung', async () => {
   const r = await call('PUT', `/expenses/${EXPENSE}`, {
     actor: { id: OWNER, role: 'member' },
-    body: { title: 'Einkauf', amount: '60.00', currency: 'EUR', split_method: 'equal', payer_id: OWNER, participants: [OWNER, MGR, MEM], expense_date: '2026-05-10' },
+    body: whole({ title: 'Einkauf', amount: '60.00', currency: 'EUR', split_method: 'equal', payer_id: OWNER, participants: [OWNER, MGR, MEM], expense_date: '2026-05-10' }),
   });
   assert.equal(r.status, 200);
   const net = await netByUser(GROUP);
@@ -424,7 +441,7 @@ test('GET /groups/:id/expenses: Seiten ueber dieselbe Sekunde ohne Doppel und Lu
     // eslint-disable-next-line no-await-in-loop
     const e = await call('POST', `/groups/${gid}/expenses`, {
       actor: owner,
-      body: { title: `Gleiche Sekunde ${i}`, amount: '5.00', split_method: 'equal', category: 'other', payer_id: OWNER, participants: [OWNER], expense_date: '2026-04-02' },
+      body: { title: `Gleiche Sekunde ${i}`, amount: '5.00', split_method: 'equal', category: 'general', payer_id: OWNER, participants: [OWNER], expense_date: '2026-04-02' },
     });
     assert.equal(e.status, 201, JSON.stringify(e.body));
     ids.push(e.body.data.id);
@@ -453,7 +470,7 @@ test('GET /groups/:id/expenses: Cursor blaettert ohne Luecke, auch wenn zwischen
     // eslint-disable-next-line no-await-in-loop
     const e = await call('POST', `/groups/${gid}/expenses`, {
       actor: owner,
-      body: { title: `Cursor ${i}`, amount: '2.00', split_method: 'equal', category: 'other', payer_id: OWNER, participants: [OWNER], expense_date: '2026-04-04' },
+      body: { title: `Cursor ${i}`, amount: '2.00', split_method: 'equal', category: 'general', payer_id: OWNER, participants: [OWNER], expense_date: '2026-04-04' },
     });
     ids.push(e.body.data.id);
   }
@@ -496,7 +513,7 @@ test('GET /groups/:id/expenses: has_more ist bei genau `limit` Ausgaben false (k
     // eslint-disable-next-line no-await-in-loop
     const e = await call('POST', `/groups/${gid}/expenses`, {
       actor: owner,
-      body: { title: `Genau ${i}`, amount: '1.00', split_method: 'equal', category: 'other', payer_id: OWNER, participants: [OWNER], expense_date: '2026-04-03' },
+      body: { title: `Genau ${i}`, amount: '1.00', split_method: 'equal', category: 'general', payer_id: OWNER, participants: [OWNER], expense_date: '2026-04-03' },
     });
     assert.equal(e.status, 201);
   }
@@ -746,16 +763,16 @@ test('POST members via contact_id: zwei gleichzeitige Anfragen legen EINEN Gast 
 // Verwalterrecht, Kontakt -, muss NACH ihm noch einmal gelesen werden, in
 // derselben synchronen Transaktion wie das Schreiben. Sonst bleibt ein Gast
 // ohne Gruppe zurueck oder ein entzogenes Recht schreibt trotzdem.
-// Der Eingriff laeuft GENAU beim Start des Hashes: `bcrypt.hash` wird fuer
+// Der Eingriff laeuft GENAU beim Start des Hashes: `crypto.argon2` wird fuer
 // einen Aufruf umhuellt (server/utils/password.js liest die Methode erst beim
 // Aufruf vom geteilten Modulobjekt). Kein Timer - ein langsamer Runner liefe
 // sonst still vor der Vorpruefung in den Eingriff und maesse die Vorpruefung
 // statt der Neupruefung. Dass der Eingriff lief, prueft die Naht selbst.
 async function duringHash(action, request) {
-  const original = bcrypt.hash;
+  const original = crypto.argon2;
   let ran = false;
-  bcrypt.hash = function hashWithIntervention(...args) {
-    bcrypt.hash = original;
+  crypto.argon2 = function hashWithIntervention(...args) {
+    crypto.argon2 = original;
     ran = true;
     action();
     return original.apply(this, args);
@@ -763,7 +780,7 @@ async function duringHash(action, request) {
   try {
     return await request();
   } finally {
-    bcrypt.hash = original;
+    crypto.argon2 = original;
     assert.ok(ran, 'der Eingriff lief waehrend des Hashes');
   }
 }
@@ -999,7 +1016,7 @@ test('Gast mit Gruppe erreicht die fremde Ausgabe nicht per ID', async () => {
   const guest = { id: ORPHAN_ID, role: 'member' };
   const comment = await call('POST', `/expenses/${SIDE_EXPENSE}/comments`, { actor: guest, body: { comment: 'mitgelesen' } });
   assert.equal(comment.status, 404);
-  const put = await call('PUT', `/expenses/${SIDE_EXPENSE}`, { actor: guest, body: { title: 'umbenannt', amount: '1.00', currency: 'EUR' } });
+  const put = await call('PUT', `/expenses/${SIDE_EXPENSE}`, { actor: guest, body: whole({ title: 'umbenannt', amount: '1.00', currency: 'EUR' }) });
   assert.equal(put.status, 404);
   const del = await call('DELETE', `/expenses/${SIDE_EXPENSE}`, { actor: guest });
   assert.equal(del.status, 404);
@@ -1193,8 +1210,9 @@ test('POST /groups/:id/recurring: ungueltige Aufteilung -> 400, nichts gespeiche
     ['Beteiligte leer', await serie({ participants: [] }), /^participants must contain at least one member\.$/],
     ['Genau: Summe ungleich Betrag', await serie({ split_method: 'exact', splits: [{ user_id: OWNER, amount: '4.00' }, { user_id: MEM, amount: '5.00' }] }), /^Exact splits must add up to the expense amount\.$/],
     ['Genau: Anteil fehlt', await serie({ split_method: 'exact', splits: [{ user_id: OWNER, amount: '10.00' }] }), /^Each participant needs an exact split amount\.$/],
-    ['Genau: Betrag als Zahl', await serie({ split_method: 'exact', splits: [{ user_id: OWNER, amount: 4 }, { user_id: MEM, amount: 6 }] }), /^split amount must be sent as a decimal string/],
-    ['Genau: splits ist kein Array', await serie({ split_method: 'exact', splits: 'alles ich' }), /^Each participant needs an exact split amount\.$/],
+    // Seit #2810 die Absage des Schemas: ein Betrag als Zahl, `splits` als Text.
+    ['Genau: Betrag als Zahl', await serie({ split_method: 'exact', splits: [{ user_id: OWNER, amount: 4 }, { user_id: MEM, amount: 6 }] }), /^The request does not match the documented schema\.$/],
+    ['Genau: splits ist kein Array', await serie({ split_method: 'exact', splits: 'alles ich' }), /^The request does not match the documented schema\.$/],
     ['Prozent: Summe 90', await serie({ split_method: 'percentage', splits: [{ user_id: OWNER, percentage: '50' }, { user_id: MEM, percentage: '40' }] }), /^Percentages must add up to 100\.$/],
     ['Prozent: ohne splits', await serie({ split_method: 'percentage' }), /^Percentages must be decimal strings/],
     ['Anteile: 0', await serie({ split_method: 'shares', splits: [{ user_id: OWNER, shares: 0 }, { user_id: MEM, shares: 1 }] }), /^Shares must be positive integers\.$/],
@@ -1259,7 +1277,7 @@ test('Buchungslauf: eine faellige Serie bucht dieselben Ledger-Zeilen wie POST /
     assert.equal(e.status, 201, fall.title);
   }
 
-  assert.deepEqual(processDueRecurringExpenses('2026-01-31'), { generated: faelle.length, paused: 0, failed: 0 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-01-31'), { generated: faelle.length, paused: 0, failed: 0 });
 
   const zeilen = (where) => db.prepare(`
     SELECT e.title, l.group_id, l.source_type, l.user_id, l.counterparty_id, l.amount_minor, l.currency, l.memo, l.created_by
@@ -1279,7 +1297,7 @@ test('Buchungslauf: eine faellige Serie bucht dieselben Ledger-Zeilen wie POST /
   assert.deepEqual(anteile('e.recurring_rule_id IS NOT NULL'), anteile('e.recurring_rule_id IS NULL'));
 
   // Der Lauf hat den Termin weitergestellt und bucht denselben Tag nicht zweimal.
-  assert.deepEqual(processDueRecurringExpenses('2026-01-31'), { generated: 0, paused: 0, failed: 0 });
+  assert.deepEqual(processDueRecurringExpenses(db, '2026-01-31'), { generated: 0, paused: 0, failed: 0 });
 });
 
 // --------------------------------------------------------------------------
@@ -1325,7 +1343,7 @@ test('Buchungslauf: eine unbuchbare Bestandsserie pausiert sich, die gesunde dan
   const gesund = await serieIn(gid, { title: 'Gesund' });
 
   let ergebnis;
-  assert.doesNotThrow(() => { ergebnis = serienLauf('2026-03-10'); });
+  assert.doesNotThrow(() => { ergebnis = serienLauf(db, '2026-03-10'); });
   assert.deepEqual(ergebnis, { generated: 1, paused: 2, failed: 0 });
   assert.equal(gebucht(gesund), 1);
   assert.equal(serienStand(gesund).next_run_date, '2026-04-10');
@@ -1342,7 +1360,7 @@ test('Buchungslauf: eine unbuchbare Bestandsserie pausiert sich, die gesunde dan
   assert.equal(verlauf.body.data.filter((a) => a.type === 'recurring_auto_paused').length, 2);
 
   // Zweiter Lauf: nichts mehr faellig ausser nichts - er wirft nicht und schreibt keinen zweiten Eintrag.
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 0, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 0, paused: 0, failed: 0 });
   assert.equal(autoPausen(kaputt).length, 1);
 });
 
@@ -1354,7 +1372,7 @@ test('Buchungslauf: wer die Gruppe verlassen hat, wird nicht mehr gebucht - die 
   assert.equal((await call('DELETE', `/groups/${gid}/members/${MGR}`, { actor: { id: OWNER, role: 'member' } })).status, 200);
   const ledgerVorher = db.prepare('SELECT COUNT(*) AS n FROM expense_ledger_entries WHERE group_id = ?').get(gid).n;
 
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 2, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 2, failed: 0 });
   assert.equal(gebucht(bleibt), 1);
   for (const [id, title] of [[beteiligt, 'Beteiligter geht'], [zahlt, 'Zahler geht']]) {
     assert.equal(gebucht(id), 0, title);
@@ -1369,7 +1387,7 @@ test('Buchungslauf: wer die Gruppe verlassen hat, wird nicht mehr gebucht - die 
   // `missed: 'book'`: der Termin vom 10.03. liegt fuer die echte Uhr in der
   // Vergangenheit, und ohne die Angabe ueberspringt Fortsetzen ihn (#1647).
   assert.equal((await call('POST', `/recurring/${beteiligt}/pause`, { actor: { id: OWNER, role: 'member' }, body: { missed: 'book' } })).body.data.paused_at, null);
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(beteiligt), 1);
 });
 
@@ -1381,7 +1399,7 @@ test('Buchungslauf: das Konto eines Beteiligten ist geloescht - die Serie pausie
   const ohneIhn = await serieIn(gid, { title: 'Ohne', participants: [OWNER, MEM] });
   db.prepare('DELETE FROM users WHERE id = ?').run(weg);
 
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 1, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 1, failed: 0 });
   assert.equal(gebucht(ohneIhn), 1);
   assert.equal(gebucht(mitIhm), 0);
   assert.ok(serienStand(mitIhm).paused_at);
@@ -1401,13 +1419,13 @@ test('Buchungslauf: ein Programmierfehler pausiert keine Serie und haelt die nae
     return generateRecurringExpense(database, recurring);
   };
 
-  assert.deepEqual(serienLauf('2026-03-10', mitFehler), { generated: 1, paused: 0, failed: 1 });
+  assert.deepEqual(serienLauf(db, '2026-03-10', mitFehler), { generated: 1, paused: 0, failed: 1 });
   assert.equal(gebucht(danach), 1);
   assert.equal(gebucht(trifft), 0);
   assert.deepEqual(serienStand(trifft), { next_run_date: '2026-03-01', paused_at: null }, 'unpausiert, Termin unveraendert');
   assert.deepEqual(autoPausen(trifft), []);
   // Ohne den Fehler holt der naechste Lauf sie nach.
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(trifft), 1);
 });
 
@@ -1443,7 +1461,7 @@ const pausiert = async (gid, extra) => {
 const setzeFort = (id, body) => call('POST', `/recurring/${id}/pause`, { actor: { id: OWNER, role: 'member' }, body });
 const fortgesetzt = (id) => db.prepare("SELECT metadata FROM expense_activity WHERE type = 'recurring_resumed' AND entity_id = ? ORDER BY id").all(id).map((r) => JSON.parse(r.metadata));
 // Der Lauf, wie der Scheduler ihn faehrt: ohne Argument, "heute" aus der Zone.
-const stuendlich = (mal) => { let n = 0; for (let i = 0; i < mal; i += 1) n += serienLauf().generated; return n; };
+const stuendlich = (mal) => { let n = 0; for (let i = 0; i < mal; i += 1) n += serienLauf(db).generated; return n; };
 
 test('Fortsetzen: sechs versaeumte Monate werden uebersprungen, kein Lauf bucht die Vergangenheit', async (t) => {
   const gid = await serienGruppe('Fortsetzen-Sechs');
@@ -1532,7 +1550,7 @@ test('Fortsetzen: eine Monatsserie am 31. landet dort, wo der Lauf sie hingezaeh
       // Der Zwilling bucht alles bis gestern; sein naechster Termin ist der
       // erste, der nicht vergangen ist.
       let runden = 0;
-      while (serienLauf(gestern).generated) runden += 1;
+      while (serienLauf(db, gestern).generated) runden += 1;
       const r = await setzeFort(id);
       assert.equal(r.body.data.next_run_date, serienStand(zwilling).next_run_date, `${frequency} ab ${start}`);
       assert.ok(r.body.data.next_run_date >= haushaltsTag(db), `${frequency} ab ${start}: nicht vergangen`);
@@ -1580,7 +1598,10 @@ test('Fortsetzen: unbekannter Wert fuer missed -> 400 mit reason, nichts aendert
     for (const missed of ['all', '', 0, true, ['book'], { book: 1 }, 'BOOK']) {
       const r = await setzeFort(id, { missed });
       assert.equal(r.status, 400, JSON.stringify(missed));
-      assert.deepEqual(r.body, { error: 'missed must be "skip" or "book".', code: 400, reason: 'invalid_missed' });
+      // Seit #2810 die Absage des Schemas (`x-reason` am Feld), derselbe Grund.
+      assert.equal(r.body.error, 'The request does not match the documented schema.', JSON.stringify(missed));
+      assert.equal(r.body.reason, 'invalid_missed', JSON.stringify(missed));
+      assert.equal(r.body.fields[0].path, 'body/missed', JSON.stringify(missed));
     }
     assert.deepEqual(serienStand(id), vorher, 'weiter pausiert, Termin unveraendert');
     assert.deepEqual(fortgesetzt(id), []);
@@ -1639,7 +1660,7 @@ test('PUT /recurring/:id weist ab, was POST abweist - und laesst die Serie, wie 
 test('PUT /recurring/:id speichert die gepruefte Fassung; gebuchte Ausgaben bleiben, die naechste traegt die neuen Werte', async () => {
   const gid = await serienGruppe('Bearbeiten-Wirkung');
   const id = await serieIn(gid);
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 0, failed: 0 });
   const gebuchteVorher = db.prepare('SELECT id, title, amount_minor, payer_id, updated_at FROM expenses WHERE recurring_rule_id = ?').all(id);
   const ledgerVorher = db.prepare('SELECT * FROM expense_ledger_entries WHERE group_id = ? ORDER BY id').all(gid);
 
@@ -1670,7 +1691,7 @@ test('PUT /recurring/:id speichert die gepruefte Fassung; gebuchte Ausgaben blei
   assert.equal(verlauf.actor_id, OWNER);
   assert.deepEqual(verlauf.metadata, { title: 'Strom und Gas', amount_minor: 3000, currency: 'EUR', amount: '30.00' });
 
-  assert.deepEqual(serienLauf('2026-04-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-04-10'), { generated: 1, paused: 0, failed: 0 });
   const neu = db.prepare('SELECT id, title, amount_minor, payer_id, expense_date FROM expenses WHERE recurring_rule_id = ? ORDER BY id DESC LIMIT 1').get(id);
   assert.deepEqual({ ...neu, id: undefined }, { id: undefined, title: 'Strom und Gas', amount_minor: 3000, payer_id: MGR, expense_date: '2026-04-10' });
   assert.deepEqual(
@@ -1695,7 +1716,7 @@ test('PUT /recurring/:id: was fehlt, bleibt stehen - ein fehlendes Datum faellt 
 test('PUT /recurring/:id: der Ankertag folgt dem Datum nur, wenn Datum oder Rhythmus wechseln', async () => {
   const gid = await serienGruppe('Bearbeiten-Anker');
   const id = await serieIn(gid, { next_run_date: '2026-01-31' });
-  assert.deepEqual(serienLauf('2026-01-31'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-01-31'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(serienZeile(id).next_run_date, '2026-02-28');
   assert.equal(serienZeile(id).anchor_day, 31);
 
@@ -1703,7 +1724,7 @@ test('PUT /recurring/:id: der Ankertag folgt dem Datum nur, wenn Datum oder Rhyt
   const nurTitel = await call('PUT', `/recurring/${id}`, { actor: alsOwner, body: { ...GUELTIG, title: 'Miete', next_run_date: '2026-02-28' } });
   assert.equal(nurTitel.status, 200);
   assert.equal(nurTitel.body.data.anchor_day, 31, 'Anker bleibt der 31.');
-  assert.deepEqual(serienLauf('2026-02-28'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-02-28'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(serienZeile(id).next_run_date, '2026-03-31', 'die Serie kehrt auf den 31. zurueck');
 
   const verlegt = await call('PUT', `/recurring/${id}`, { actor: alsOwner, body: { ...GUELTIG, title: 'Miete', next_run_date: '2026-04-15' } });
@@ -1753,7 +1774,7 @@ test('DELETE /recurring/:id: gebuchte Ausgaben, Ledger und Salden bleiben; kein 
   const gid = await serienGruppe('Serie-Loeschen');
   const id = await serieIn(gid);
   const bleibt = await serieIn(gid, { title: 'Bleibt' });
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 2, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 2, paused: 0, failed: 0 });
   const ausgaben = () => db.prepare('SELECT * FROM expenses WHERE group_id = ? ORDER BY id').all(gid);
   const ledger = () => db.prepare('SELECT * FROM expense_ledger_entries WHERE group_id = ? ORDER BY id').all(gid);
   const [ausgabenVorher, ledgerVorher, saldenVorher] = [ausgaben(), ledger(), [...(await netByUser(gid))]];
@@ -1774,7 +1795,7 @@ test('DELETE /recurring/:id: gebuchte Ausgaben, Ledger und Salden bleiben; kein 
   assert.deepEqual(verlauf.metadata, { title: 'Strom', amount_minor: 900, currency: 'EUR', amount: '9.00' });
 
   // Der naechste Termin der geloeschten Serie entsteht nicht mehr.
-  assert.deepEqual(serienLauf('2026-04-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-04-10'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(id), 1);
   assert.equal((await call('DELETE', `/recurring/${id}`, { actor: alsOwner })).status, 404, 'zweites Loeschen');
 });
@@ -1790,7 +1811,7 @@ test('GET /groups/:id/recurring nennt, warum eine Serie nicht bucht - am heutige
   const grund = async () => Object.fromEntries((await serienListe(gid)).map((row) => [row.title, row.blocked_reason]));
   assert.deepEqual(await grund(), { Gesund: null, Austritt: 'not_a_member', Kaputt: 'split_invalid' });
   // Die Liste sagt dasselbe wie der Lauf.
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 2, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 2, failed: 0 });
   assert.deepEqual(autoPausen(austritt).map((a) => a.reason), ['not_a_member']);
   assert.deepEqual(autoPausen(kaputt).map((a) => a.reason), ['split_invalid']);
   const kaputteZeile = (await serienListe(gid)).find((row) => row.id === kaputt);
@@ -1804,7 +1825,7 @@ test('GET /groups/:id/recurring nennt, warum eine Serie nicht bucht - am heutige
     assert.ok(r.body.data.paused_at, 'Bearbeiten setzt nicht fort');
   }
   assert.equal((await call('POST', `/recurring/${austritt}/pause`, { actor: alsOwner, body: { missed: 'book' } })).body.data.paused_at, null);
-  assert.deepEqual(serienLauf('2026-03-10'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-03-10'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(austritt), 1, 'die reparierte Serie bucht wieder');
   void gesund;
 });
@@ -1828,7 +1849,7 @@ test('GET /groups/:id/recurring: eine pausierte Serie nennt, was Fortsetzen uebe
 // --------------------------------------------------------------------------
 // Nacharbeit aus dem Review von #1744.
 // --------------------------------------------------------------------------
-const lauf = (bis) => serienLauf(bis);
+const lauf = (bis) => serienLauf(db, bis);
 const unveraendert = (zeile) => { const { updated_at, ...rest } = zeile; return rest; };
 
 test('PUT /recurring/:id: ein schon gebuchter Termin laesst sich nicht noch einmal ausloesen', async () => {
@@ -2001,7 +2022,7 @@ function schreibRouten(gid, ids) {
     ['DELETE member', 'DELETE', `/groups/${gid}/members/${MEM}`, undefined, 'manage'],
     ['POST guests', 'POST', `/groups/${gid}/guests`, { display_name: 'Archivgast', password: 'ein-langes-passwort' }, 'manage'],
     ['POST expenses', 'POST', `/groups/${gid}/expenses`, expenseBody, 'any'],
-    ['PUT expense', 'PUT', `/expenses/${own(actor).expense}`, expenseBody, 'own'],
+    ['PUT expense', 'PUT', `/expenses/${own(actor).expense}`, whole(expenseBody), 'own'],
     ['DELETE expense', 'DELETE', `/expenses/${own(actor).expense}`, undefined, 'own'],
     ['POST comment', 'POST', `/expenses/${own(actor).expense}/comments`, { comment: 'Hallo' }, 'any'],
     ['POST settlements', 'POST', `/groups/${gid}/settlements`, { payer_id: MEM, payee_id: OWNER, amount: '1.00', currency: 'EUR' }, 'any'],
@@ -2044,7 +2065,7 @@ test('archivierte Gruppe: 404 und 403 gehen vor 409 - nichts ueber den Zustand v
   }
   // Das Mitglied an fremden Datensaetzen: 403, nicht 409.
   for (const [name, method, path, body] of [
-    ['PUT expense', 'PUT', `/expenses/${ids.owner.expense}`, { title: 'X', amount: '1.00', currency: 'EUR', payer_id: OWNER, participants: [OWNER, MEM] }],
+    ['PUT expense', 'PUT', `/expenses/${ids.owner.expense}`, whole({ title: 'X', amount: '1.00', currency: 'EUR', payer_id: OWNER, participants: [OWNER, MEM] })],
     ['DELETE expense', 'DELETE', `/expenses/${ids.owner.expense}`],
     ['reverse', 'POST', `/groups/${gid}/settlements/${ids.owner.settlement}/reverse`],
     ['PUT recurring', 'PUT', `/recurring/${ids.owner.series}`, { title: 'X' }],
@@ -2069,7 +2090,7 @@ test('archivierte Gruppe: Lesen bleibt, Wiederherstellen und erneutes Archiviere
   assert.equal((await call('POST', `/groups/${gid}/unarchive`, { actor: OWNER_ACTOR })).status, 200);
   const expense = { title: 'Wieder da', amount: '5.00', currency: 'EUR', payer_id: OWNER, participants: [OWNER, MEM], expense_date: '2026-03-06' };
   assert.equal((await call('POST', `/groups/${gid}/expenses`, { actor: MEM_ACTOR, body: expense })).status, 201);
-  assert.equal((await call('PUT', `/expenses/${ids.mem.expense}`, { actor: MEM_ACTOR, body: expense })).status, 200);
+  assert.equal((await call('PUT', `/expenses/${ids.mem.expense}`, { actor: MEM_ACTOR, body: whole(expense) })).status, 200);
   assert.equal((await call('POST', `/expenses/${ids.mem.expense}/comments`, { actor: MEM_ACTOR, body: { comment: 'Hallo' } })).status, 201);
   assert.equal((await call('POST', `/groups/${gid}/settlements`, { actor: MEM_ACTOR, body: { payer_id: MEM, payee_id: OWNER, amount: '1.00', currency: 'EUR' } })).status, 201);
   assert.equal((await call('PATCH', `/groups/${gid}`, { actor: OWNER_ACTOR, body: { name: 'Wieder aktiv' } })).status, 200);
@@ -2089,7 +2110,7 @@ test('Buchungslauf: eine archivierte Gruppe wird weder gebucht noch pausiert; Wi
 
   // Die Luecke: der Lauf sieht fuer die archivierte Gruppe nichts, auch nicht
   // die unbuchbare Serie, die er sonst pausierte; die aktive Gruppe laeuft.
-  assert.deepEqual(serienLauf('2026-06-15'), { generated: 1, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-06-15'), { generated: 1, paused: 0, failed: 0 });
   assert.equal(gebucht(daneben), 1);
   db.prepare('UPDATE recurring_expenses SET paused_at = ? WHERE id = ?').run('2026-06-15T00:00:00Z', daneben);
   for (const id of [serie, kaputt]) {
@@ -2097,7 +2118,7 @@ test('Buchungslauf: eine archivierte Gruppe wird weder gebucht noch pausiert; Wi
     assert.deepEqual(serienStand(id), { next_run_date: '2026-03-10', paused_at: null });
   }
   assert.deepEqual(autoPausen(kaputt), []);
-  assert.deepEqual(serienLauf('2026-06-15'), { generated: 0, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-06-15'), { generated: 0, paused: 0, failed: 0 });
 
   // Wiederherstellen am 15.06.: jede unpausierte Serie steht auf dem ersten
   // Termin ab heute, die pausierte bleibt, wie sie ist.
@@ -2111,13 +2132,13 @@ test('Buchungslauf: eine archivierte Gruppe wird weder gebucht noch pausiert; Wi
   assert.deepEqual(JSON.parse(eintrag.metadata), { skipped: 8 }, 'je Serie vier uebersprungene Termine (Maerz bis Juni)');
 
   // Die Luecke wird nie gebucht: am Tag davor nichts, am 10.07. genau ein Termin.
-  assert.deepEqual(serienLauf('2026-07-09'), { generated: 0, paused: 0, failed: 0 });
+  assert.deepEqual(serienLauf(db, '2026-07-09'), { generated: 0, paused: 0, failed: 0 });
   assert.equal(gebucht(serie), 0);
-  assert.deepEqual(serienLauf('2026-07-10'), { generated: 1, paused: 1, failed: 0 }, 'ein Termin der gesunden Serie, die kaputte pausiert erst jetzt');
+  assert.deepEqual(serienLauf(db, '2026-07-10'), { generated: 1, paused: 1, failed: 0 }, 'ein Termin der gesunden Serie, die kaputte pausiert erst jetzt');
   assert.equal(gebucht(serie), 1);
   assert.equal(db.prepare('SELECT expense_date FROM expenses WHERE recurring_rule_id = ?').get(serie).expense_date, '2026-07-10');
   assert.equal(serienStand(serie).next_run_date, '2026-08-10');
-  assert.equal(serienLauf('2026-07-10').generated, 0, 'kein zweiter Termin aus der Luecke');
+  assert.equal(serienLauf(db, '2026-07-10').generated, 0, 'kein zweiter Termin aus der Luecke');
 });
 
 test('POST /unarchive auf einer aktiven Gruppe: 200, Serien bleiben, wie sie sind', async (t) => {
@@ -2132,12 +2153,18 @@ test('POST /unarchive auf einer aktiven Gruppe: 200, Serien bleiben, wie sie sin
   assert.deepEqual(JSON.parse(eintrag.metadata || '{}'), {}, 'kein skipped bei einer Gruppe, die nicht archiviert war');
 });
 
-test('archivierte Gruppe: Mitglied und Gast antworten 409 noch vor der Body-Pruefung (kein 400)', async () => {
+// Seit #2810 steht die Pruefung des Schemas vor allem: ein Rumpf ausserhalb
+// des Schemas ist 400. Ein Rumpf in seiner Form, den erst der Handler ablehnt
+// (members ohne ID, ein Gast mit zu kurzem Passwort), trifft die 409 weiter zuerst.
+test('archivierte Gruppe: Mitglied und Gast antworten 409 noch vor der Body-Pruefung des Handlers (kein 400)', async () => {
   const { gid } = await archivGruppe('Archiv-Body');
   await call('POST', `/groups/${gid}/archive`, { actor: OWNER_ACTOR });
   const vorher = gruppenStand(gid);
-  for (const [name, path] of [['members', `/groups/${gid}/members`], ['guests', `/groups/${gid}/guests`]]) {
-    const r = await call('POST', path, { actor: OWNER_ACTOR, body: {} });
+  for (const [name, path, body] of /** @type {Array<[string, string, Record<string, unknown>]>} */ ([
+    ['members', `/groups/${gid}/members`, {}],
+    ['guests', `/groups/${gid}/guests`, { display_name: 'Gast', password: 'kurz' }],
+  ])) {
+    const r = await call('POST', path, { actor: OWNER_ACTOR, body });
     assert.equal(r.status, 409, `${name}: ${JSON.stringify(r.body)}`);
     assert.equal(r.body.reason, 'group_archived', name);
   }
@@ -2159,7 +2186,7 @@ async function summen(viewer = OWNER_A) {
 }
 
 test('setup Summen: Gruppe mit zwei Waehrungen, geloeschter Ausgabe, Ausgleich und 31 Kleinbetraegen', async () => {
-  const g = await call('POST', '/groups', { actor: OWNER_A, body: { name: 'Reise-Kasse', type: 'trip', default_currency: 'EUR' } });
+  const g = await call('POST', '/groups', { actor: OWNER_A, body: { name: 'Reise-Kasse', type: 'travel', default_currency: 'EUR' } });
   SUM_GROUP = g.body.data.id;
   await call('POST', `/groups/${SUM_GROUP}/members`, { actor: OWNER_A, body: { user_id: MGR, role: 'admin' } });
   await call('POST', `/groups/${SUM_GROUP}/members`, { actor: OWNER_A, body: { user_id: MEM, role: 'guest' } });
@@ -2230,7 +2257,7 @@ test('#1941: wer das Modul nur lesen darf, bekommt dieselben Summen', async () =
 });
 
 test('#1941: eine Gruppe ohne Ausgaben hat keine Summen', async () => {
-  const g = await call('POST', '/groups', { actor: OWNER_A, body: { name: 'Leer-Kasse', type: 'trip', default_currency: 'EUR' } });
+  const g = await call('POST', '/groups', { actor: OWNER_A, body: { name: 'Leer-Kasse', type: 'travel', default_currency: 'EUR' } });
   const r = await call('GET', `/groups/${g.body.data.id}/balances`, { actor: OWNER_A });
   assert.deepEqual(r.body.data.member_totals, []);
   assert.deepEqual(r.body.data.category_totals, []);
@@ -2249,17 +2276,19 @@ test('#1941: PUT ohne `category` laesst die Kategorie stehen, eine unbekannte fa
   });
   assert.equal(created.body.data.category, 'travel');
   const id = created.body.data.id;
-  const nurBetrag = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: { title: 'Zug', amount: '14.00', currency: 'EUR', split_method: 'equal' } });
+  const nurBetrag = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: whole({ title: 'Zug', amount: '14.00', currency: 'EUR', split_method: 'equal' }) });
   assert.equal(nurBetrag.status, 200, JSON.stringify(nurBetrag.body));
   assert.equal(nurBetrag.body.data.amount_minor, 1400);
   assert.equal(nurBetrag.body.data.category, 'travel', 'ein PUT ohne Kategorie setzte sie auf general zurueck');
-  const mitNull = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: { title: 'Zug', amount: '14.00', currency: 'EUR', category: null } });
+  const mitNull = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: whole({ title: 'Zug', amount: '14.00', currency: 'EUR', category: null }) });
   assert.equal(mitNull.body.data.category, 'travel', 'null heisst: nicht genannt');
-  const gewechselt = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: { title: 'Zug', amount: '14.00', currency: 'EUR', category: 'shopping' } });
+  const gewechselt = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: whole({ title: 'Zug', amount: '14.00', currency: 'EUR', category: 'shopping' }) });
   assert.equal(gewechselt.body.data.category, 'shopping');
-  const unbekannt = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: { title: 'Zug', amount: '14.00', currency: 'EUR', category: 'casino' } });
-  assert.equal(unbekannt.status, 200);
-  assert.equal(unbekannt.body.data.category, 'general', 'unbekannt faellt wie beim Anlegen auf general');
+  // Seit #2810 ist eine unbekannte Kategorie 400 statt still `general`, und nichts aendert sich.
+  const unbekannt = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: whole({ title: 'Zug', amount: '14.00', currency: 'EUR', category: 'casino' }) });
+  assert.equal(unbekannt.status, 400);
+  assert.deepEqual(unbekannt.body.fields, [{ path: 'body/category', rule: 'enum' }]);
+  assert.equal(db.prepare('SELECT category FROM expenses WHERE id = ?').get(id).category, 'shopping');
   assert.equal((await call('DELETE', `/expenses/${id}`, { actor: OWNER_A })).status, 200);
 });
 
@@ -2329,14 +2358,14 @@ test('POST/PUT /expenses: budget_category wird gespeichert, ein PUT ohne sie lae
   assert.equal(created.status, 201, JSON.stringify(created.body));
   assert.equal(created.body.data.budget_category, 'food');
   const id = created.body.data.id;
-  const kept = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: { ...base, amount: '7.00' } });
+  const kept = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: whole({ ...base, amount: '7.00' }) });
   assert.equal(kept.status, 200);
   assert.equal(kept.body.data.budget_category, 'food', 'nicht genannt heisst: bleibt');
-  const moved = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: { ...base, budget_category: 'leisure' } });
+  const moved = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: whole({ ...base, budget_category: 'leisure' }) });
   assert.equal(moved.body.data.budget_category, 'leisure');
-  const cleared = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: { ...base, budget_category: null } });
+  const cleared = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: whole({ ...base, budget_category: null }) });
   assert.equal(cleared.body.data.budget_category, null);
-  const income = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: { ...base, budget_category: 'Erwerbseinkommen' } });
+  const income = await call('PUT', `/expenses/${id}`, { actor: OWNER_A, body: whole({ ...base, budget_category: 'Erwerbseinkommen' }) });
   assert.equal(income.status, 400, 'eine Einnahme-Kategorie ist keine Ausgabe-Kategorie');
   const unknown = await call('POST', `/groups/${gid}/expenses`, { actor: OWNER_A, body: { ...base, title: 'Falsch', budget_category: 'casino' } });
   assert.equal(unknown.status, 400);
@@ -2396,7 +2425,7 @@ test('Serie: budget_category wird gespeichert, ein PUT ohne sie laesst sie stehe
 // Kategorie mitschickt.
 test('eine Budget-Kategorie, die nur Aufteilungs-Ausgaben oder Serien tragen, ist in Benutzung und laesst sich nicht loeschen', async () => {
   const { categoryInUseCount } = await import('../server/routes/budget/helpers.js');
-  const { default: catRouter } = await import('../server/routes/budget/categories.js');
+  const { createBudgetApp } = await import('./budget-app.js');
   const insertCategory = db.prepare("INSERT INTO budget_categories (key, name, type, sort_order) VALUES (?, ?, 'expense', 900)");
   insertCategory.run('split_only_expense', 'Nur Aufteilung');
   insertCategory.run('split_only_series', 'Nur Serie');
@@ -2415,15 +2444,16 @@ test('eine Budget-Kategorie, die nur Aufteilungs-Ausgaben oder Serien tragen, is
   assert.equal(categoryInUseCount(db, 'split_only_expense'), 1, 'die Ausgabe zaehlt');
   assert.equal(categoryInUseCount(db, 'split_only_series'), 1, 'die Serie zaehlt');
 
-  const budgetApp = express();
-  budgetApp.use(express.json());
-  budgetApp.use((req, _res, next) => { req.authUserId = OWNER; req.authRole = 'member'; req.session = { userId: OWNER, role: 'member' }; next(); });
-  budgetApp.use('/', catRouter);
+  // At its real prefix with the central error handler (#2810).
+  const budgetApp = await createBudgetApp({
+    mount: ['budget'],
+    auth: (req, _res, next) => { req.authUserId = OWNER; req.authRole = 'member'; req.session = { userId: OWNER, role: 'member' }; next(); },
+  });
   const budgetServer = budgetApp.listen(0, '127.0.0.1');
   await new Promise((r) => budgetServer.on('listening', r));
   try {
     for (const key of ['split_only_expense', 'split_only_series']) {
-      const res = await fetch(`http://127.0.0.1:${budgetServer.address().port}/categories/${key}`, { method: 'DELETE' });
+      const res = await fetch(`http://127.0.0.1:${budgetServer.address().port}/api/v1/budget/categories/${key}`, { method: 'DELETE' });
       assert.equal(res.status, 409, `${key} ist in Benutzung`);
       assert.equal((await res.json()).reason, 'category_in_use');
       assert.ok(db.prepare('SELECT 1 FROM budget_categories WHERE key = ?').get(key), `${key} steht noch`);
@@ -2449,7 +2479,7 @@ test('ein unveraenderter, inzwischen geloeschter Kategorie-Schluessel bricht das
   // Wie vor der Sperre (oder nach Migration 271): die Kategorie ist weg, die Ausgaben tragen sie noch.
   db.prepare("DELETE FROM budget_categories WHERE key = 'split_gone'").run();
 
-  const edited = await call('PUT', `/expenses/${expense.body.data.id}`, { actor: OWNER_A, body: { ...base, amount: '4.00', budget_category: 'split_gone' } });
+  const edited = await call('PUT', `/expenses/${expense.body.data.id}`, { actor: OWNER_A, body: whole({ ...base, amount: '4.00', budget_category: 'split_gone' }) });
   assert.equal(edited.status, 200, JSON.stringify(edited.body));
   assert.equal(edited.body.data.budget_category, 'split_gone', 'der Schluessel bleibt, wie er war');
   const editedSeries = await call('PUT', `/recurring/${series.body.data.id}`, { actor: OWNER_A, body: { ...seriesBase, amount: '10.00', budget_category: 'split_gone' } });
@@ -2460,7 +2490,7 @@ test('ein unveraenderter, inzwischen geloeschter Kategorie-Schluessel bricht das
   const freshSeries = await call('POST', `/groups/${gid}/recurring`, { actor: OWNER_A, body: { ...seriesBase, title: 'Neu', budget_category: 'split_gone' } });
   assert.equal(freshSeries.status, 400, 'eine neue Serie auch nicht');
   const other = await call('POST', `/groups/${gid}/expenses`, { actor: OWNER_A, body: { ...base, title: 'Zweite', budget_category: 'food' } });
-  const moved = await call('PUT', `/expenses/${other.body.data.id}`, { actor: OWNER_A, body: { ...base, budget_category: 'split_gone' } });
+  const moved = await call('PUT', `/expenses/${other.body.data.id}`, { actor: OWNER_A, body: whole({ ...base, budget_category: 'split_gone' }) });
   assert.equal(moved.status, 400, 'den geloeschten Schluessel neu waehlen bleibt verboten');
 });
 

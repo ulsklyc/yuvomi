@@ -3,6 +3,8 @@
  * Zweck: Bestandsliste mit Lagerort-Gruppen, Ablauf-Badges und Mengen-Stepper
  */
 
+@layer legacy {
+
 .pantry-page {
   /* Geteilter Küchen-Akzent, siehe --module-kitchen in tokens.css. */
   --module-accent: var(--module-kitchen);
@@ -513,6 +515,13 @@
   margin-inline-end: auto;
 }
 
+/* "Take an amount" (#1891) under Quantity and Unit, as wide as its word: a
+ * child of the dialog body, which is a flex column and would stretch it over
+ * the whole width like a field. */
+.pantry-form__take {
+  align-self: flex-start;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* .list-row bringt seine eigene reduced-motion-Rücknahme mit. */
   .pantry-stepper__btn {
@@ -528,3 +537,4 @@
 .pantry-swipe::after {
   display: none;
 }
+} /* @layer legacy */

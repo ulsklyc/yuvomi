@@ -18,13 +18,14 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { litDocument, mountedMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 globalThis.localStorage = globalThis.localStorage ?? { getItem: () => null, setItem() {}, removeItem() {} };
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
-const { __test: split } = await import('../public/pages/split-expenses.js');
+const { __test: split } = await import('../public/pages/split-expenses/index.ts');
 
 /** Ein Knoten: Wert, Attribute, Lauscher. Mehr braucht die Seite hier nicht. */
 function knoten(extra = {}) {
@@ -228,7 +229,7 @@ test('P2b: eine Zahlung prueft den Betrag ebenfalls vor dem Senden', async () =>
 /** Der Grund unter dem Betrag, nachdem das Feld verlassen wurde. */
 function grundNach(eingabe, currency = 'KRW') {
   const { panel, felder } = formular({ amount: eingabe, currency });
-  const gueltig = split.validateSplitForm(panel, { reveal: true });
+  const gueltig = split.validateSplitForm(/** @type {any} */ (panel), { reveal: true });
   const grund = felder['#split-amount-reason'];
   return { gueltig, gesperrt: felder['#split-save-expense'].disabled, text: grund.hidden ? '' : grund.textContent, felder, panel };
 }
@@ -265,18 +266,18 @@ test('P2c: der Grund erscheint erst nach dem Verlassen des Feldes und geht beim 
     const { panel, felder } = formular({ amount: '0', currency: 'KRW' });
     const grund = felder['#split-amount-reason'];
     // Beim Tippen: "0" ist der Anfang von "0.5" - gesperrt, aber noch still.
-    assert.equal(split.validateSplitForm(panel), false);
+    assert.equal(split.validateSplitForm(/** @type {any} */ (panel)), false);
     assert.notEqual(felder['#split-save-expense'].disabled, true, 'der Primaerknopf bleibt bedienbar (R24, D4)');
     assert.equal(grund.hidden, true, 'waehrend des Tippens kein Fehlertext');
-    split.validateSplitForm(panel, { reveal: true });
+    split.validateSplitForm(/** @type {any} */ (panel), { reveal: true });
     assert.equal(grund.hidden, false);
     // Steht er einmal da, folgt er der Eingabe ...
     felder['[name="amount"]'].value = '10,000';
-    split.validateSplitForm(panel);
+    split.validateSplitForm(/** @type {any} */ (panel));
     assert.match(grund.textContent, /^common\.amountGrouped/);
     // ... und verschwindet mit dem Fehler.
     felder['[name="amount"]'].value = '10000';
-    split.validateSplitForm(panel);
+    split.validateSplitForm(/** @type {any} */ (panel));
     assert.equal(grund.hidden, true);
     assert.equal(felder['[name="amount"]'].getAttribute('aria-invalid'), 'false');
   });
@@ -303,14 +304,14 @@ test('P2c / R24: das Absenden nennt den Grund unter dem Betrag, das Verlassen de
 
 test('P2c: das Markup traegt den Platz fuer den Grund', async () => {
   const { optionen } = await speichern(neueAusgabe, formular().panel);
-  assert.match(optionen.content, /<input[^>]*name="amount"[^>]*aria-describedby="split-amount-reason"/);
-  assert.match(optionen.content, /<p class="form-hint form-hint--danger" id="split-amount-reason" role="status" hidden><\/p>/);
+  assert.match(mountedMarkup(optionen), /<input[^>]*name="amount"[^>]*aria-describedby="split-amount-reason"/);
+  assert.match(mountedMarkup(optionen), /<p class="form-hint form-hint--danger" id="split-amount-reason" role="status" hidden><\/p>/);
 });
 
 test('P2d: die laufende Summe folgt Region und Waehrung', () => {
   const summe = (locale, opts) => unter(locale, () => {
     const { panel, felder } = formular(opts);
-    split.validateSplitForm(panel);
+    split.validateSplitForm(/** @type {any} */ (panel));
     return felder['#split-method-hint'].textContent;
   });
   const total = (text) => JSON.parse(text.slice(text.indexOf('splitExpenses.splitCurrentTotal') + 'splitExpenses.splitCurrentTotal'.length)).total;
@@ -335,7 +336,7 @@ test('P2d: die Summe der Standard-Aufteilung einer Gruppe ebenfalls', () => {
       })[sel] ?? null,
       querySelectorAll: (sel) => (sel === '.split-default-value' ? zeilen : []),
     };
-    split.updateGroupDefaults(panel);
+    split.updateGroupDefaults(/** @type {any} */ (panel));
     assert.equal(hint.textContent, 'splitExpenses.defaultSplitInvalid splitExpenses.splitCurrentTotal{"total":"33,5 %"}');
   });
 });
@@ -370,6 +371,47 @@ test('Genau-Anteile: negativ, 0 und leer bleiben am Feld, auch wenn die Summe st
   });
 });
 
+// Phase 4, Geteilte Ausgaben PR 3: loest den Text-Leser aus test-money-utils
+// ab ("jeder Speicherweg verlangt einen Betrag", `required: true` an jedem
+// Aufruf von rejectSplitAmount). `required` des Browsers nimmt ein Feld aus
+// Leerzeichen an; der Speicherweg haelt es auf. Bei Ausgabe und Serie greift
+// schon reportSplitProblem (keine Zahl > 0), bei der Zahlung und an einem
+// Genau-Anteil, dessen Summe sonst aufgeht, erst `required` des Speicherwegs.
+test('Jeder Speicherweg verlangt einen Betrag: leer oder nur Leerzeichen geht nicht an den Server', async () => {
+  const serie = () => split.openRecurringModal(null);
+  /** @type {[string, () => unknown, string][]} */
+  const wege = [
+    ['Ausgabe', neueAusgabe, '#split-expense-form'],
+    ['Serie', serie, '#split-recurring-form'],
+    ['Zahlung', split.openSettlementModal, '#split-settlement-form'],
+  ];
+  await unter('de', async () => {
+    for (const [name, oeffnen, formId] of wege) {
+      const gut = await speichern(oeffnen, formular({ amount: '12,50', formId }).panel);
+      assert.deepEqual(gut.gemeldet, [], `${name}: Positivfall ohne Meldung`);
+      for (const eingabe of ['', '   ']) {
+        const { panel, felder } = formular({ amount: eingabe, formId });
+        const { gesendet, gemeldet } = await speichern(oeffnen, panel);
+        assert.deepEqual(gesendet, [], `${name}: "${eingabe}" geht nicht an den Server`);
+        assert.equal(gemeldet.length, 1, `${name}: "${eingabe}" nennt einen Grund`);
+        if (name === 'Zahlung') {
+          assert.equal(gemeldet[0].input, felder['[name="amount"]'], `Zahlung: "${eingabe}" am Betrag`);
+          assert.equal(gemeldet[0].text, 'common.amountNotPositive');
+        }
+      }
+    }
+    for (const [name, oeffnen, formId] of wege.slice(0, 2)) {
+      for (const eingabe of ['', '  ']) {
+        const { panel, felder } = formular({ amount: '10', method: 'exact', teilnehmer: { 1: eingabe, 3: '10' }, formId });
+        const { gesendet, gemeldet } = await speichern(oeffnen, panel);
+        assert.deepEqual(gesendet, [], `${name}: Anteil "${eingabe}" geht nicht an den Server`);
+        assert.equal(gemeldet[0]?.input, /** @type {Record<string, unknown>} */ (felder)['[name="split_value_1"]'], `${name}: Anteil "${eingabe}" am Feld`);
+        assert.equal(gemeldet[0]?.text, 'common.amountNotPositive');
+      }
+    }
+  });
+});
+
 test('Bestandsschutz endet am Waehrungswechsel: 12.50 EUR, auf JPY umgestellt, bleibt am Feld', async () => {
   const bestand = (currency) => ({
     id: 5, title: 'Abendessen', amount: '12.50', currency, payer_id: 1, split_method: 'equal',
@@ -377,11 +419,11 @@ test('Bestandsschutz endet am Waehrungswechsel: 12.50 EUR, auf JPY umgestellt, b
   });
   await unter('en-US', async () => {
     // Unveraenderte Waehrung: der Altbetrag neben dem Raster bleibt speicherbar.
-    const alt = await speichern(() => split.openExpenseModal(bestand('JPY')), formular({ amount: '12.50', currency: 'JPY' }).panel, { currency: 'JPY' });
+    const alt = await speichern(() => split.openExpenseModal(/** @type {any} */ (bestand('JPY'))), formular({ amount: '12.50', currency: 'JPY' }).panel, { currency: 'JPY' });
     assert.equal(alt.gesendet[0]?.daten.amount, '12.50', 'Positivfall');
 
     const { panel, felder } = formular({ amount: '12.50', currency: 'JPY' });
-    const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(bestand('EUR')), panel);
+    const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(/** @type {any} */ (bestand('EUR'))), panel);
     assert.deepEqual(gesendet, []);
     assert.equal(gemeldet[0]?.input, felder['[name="amount"]']);
     assert.match(gemeldet[0]?.text ?? '', /^common\.amountPrecisionRequired\{"currency":"JPY"/);
@@ -413,14 +455,15 @@ async function geoeffnet(oeffnen, { currency = 'EUR', debts = [], panel = null, 
     delete globalThis.__openModal;
     Object.assign(split.state, vorherState);
   }
-  return optionen.content;
+  return mountedMarkup(optionen);
 }
 
 /** Der vorbelegte Wert eines Feldes im Markup. */
 function vorbelegt(content, name) {
-  const treffer = content.match(new RegExp(`<input[^>]*name="${name}"[^>]*\\svalue="([^"]*)"`));
+  // fake-dom schreibt ein leeres Attribut nackt (` value`).
+  const treffer = content.match(new RegExp(`<input[^>]*name="${name}"[^>]*\\svalue(?:="([^"]*)")?[\\s>]`));
   assert.ok(treffer, `Feld ${name} steht im Markup`);
-  return treffer[1];
+  return treffer[1] ?? '';
 }
 
 const bestandsAusgabe = (extra = {}) => ({
@@ -436,20 +479,20 @@ test('Bearbeiten belegt den Betrag in der Schreibweise der Region vor, nicht in 
   // Der Server liefert "12.50". Das Feld daneben zeigt als Platzhalter "0,00" -
   // und stand trotzdem mit Punkt da.
   await unter('de', async () => {
-    const content = await geoeffnet(() => split.openExpenseModal(bestandsAusgabe()));
+    const content = await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (bestandsAusgabe())));
     assert.match(content, /<input[^>]*name="amount"[^>]*placeholder="0,00"/, 'der Platzhalter macht die Schreibweise vor');
     assert.equal(vorbelegt(content, 'amount'), '12,50');
   });
   await unter('en-US', async () => {
-    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(bestandsAusgabe())), 'amount'), '12.50');
+    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (bestandsAusgabe()))), 'amount'), '12.50');
   });
   await unter('fa', async () => {
-    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(bestandsAusgabe())), 'amount'), '۱۲٫۵۰',
+    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (bestandsAusgabe()))), 'amount'), '۱۲٫۵۰',
       'bis in die Ziffern, wie der Platzhalter');
   });
   await unter('de', async () => {
     const yen = bestandsAusgabe({ amount: '1300', amount_minor: 1300, currency: 'JPY' });
-    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(yen), { currency: 'JPY' }), 'amount'), '1300');
+    assert.equal(vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (yen)), { currency: 'JPY' }), 'amount'), '1300');
   });
 });
 
@@ -457,9 +500,9 @@ test('Hin- und Rueckweg: der vorbelegte Betrag geht unveraendert wieder an den S
   for (const locale of ['de', 'en-US', 'fa', 'fr']) {
     await unter(locale, async () => {
       const ausgabe = bestandsAusgabe();
-      const feld = vorbelegt(await geoeffnet(() => split.openExpenseModal(ausgabe)), 'amount');
+      const feld = vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (ausgabe))), 'amount');
       // Genau dieser Text steht im Feld, wenn nur der Titel geaendert wird.
-      const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(ausgabe), formular({ amount: feld }).panel);
+      const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(/** @type {any} */ (ausgabe)), formular({ amount: feld }).panel);
       assert.deepEqual(gemeldet, [], `${locale}: "${feld}" wird nicht abgewiesen`);
       assert.equal(gesendet[0]?.pfad, '/split-expenses/expenses/5');
       assert.equal(gesendet[0]?.daten.amount, '12.50', `${locale}: "${feld}"`);
@@ -482,7 +525,7 @@ test('Die Uebergabe aus dem Budget belegt den Betrag ebenfalls in der Schreibwei
 
 test('Bearbeiten belegt auch die Genau-Betraege und Prozente in der Schreibweise der Region vor', async () => {
   await unter('de', async () => {
-    const genau = await geoeffnet(() => split.openExpenseModal(bestandsAusgabe({ split_method: 'exact' })));
+    const genau = await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (bestandsAusgabe({ split_method: 'exact' }))));
     assert.equal(vorbelegt(genau, 'split_value_1'), '6,25');
     assert.equal(vorbelegt(genau, 'split_value_3'), '6,25');
 
@@ -493,12 +536,12 @@ test('Bearbeiten belegt auch die Genau-Betraege und Prozente in der Schreibweise
         { user_id: 3, amount: '6.67', amount_minor: 667, currency: 'EUR' },
       ],
     });
-    const prozent = await geoeffnet(() => split.openExpenseModal(drittel));
+    const prozent = await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (drittel)));
     assert.equal(vorbelegt(prozent, 'split_value_1'), '33,3');
     assert.equal(vorbelegt(prozent, 'split_value_3'), '66,7');
     // Und die Formularpruefung liest sie wieder: die Summe ist 100.
     const { panel, felder } = formular({ amount: '10,00', method: 'percentage', teilnehmer: { 1: '33,3', 3: '66,7' } });
-    assert.equal(split.validateSplitForm(panel), true);
+    assert.equal(split.validateSplitForm(/** @type {any} */ (panel)), true);
     assert.equal(felder['#split-save-expense'].disabled, false);
   });
 });
@@ -531,8 +574,8 @@ test('Hin- und Rueckweg am Rand des Zahlenraums: unveraendert speichern zieht ke
   const gross = bestandsAusgabe({ amount: '90071992547409.91', amount_minor: 9007199254740991 });
   for (const locale of ['de', 'en-US', 'fa']) {
     await unter(locale, async () => {
-      const feld = vorbelegt(await geoeffnet(() => split.openExpenseModal(gross)), 'amount');
-      const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(gross), formular({ amount: feld }).panel);
+      const feld = vorbelegt(await geoeffnet(() => split.openExpenseModal(/** @type {any} */ (gross))), 'amount');
+      const { gesendet, gemeldet } = await speichern(() => split.openExpenseModal(/** @type {any} */ (gross)), formular({ amount: feld }).panel);
       assert.deepEqual(gemeldet, [], `${locale}: "${feld}"`);
       assert.equal(gesendet[0]?.daten.amount, '90071992547409.91', `${locale}: "${feld}"`);
     });
@@ -570,10 +613,10 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speicherweg schliesst nur mit dem
       // Der Seitentraeger, in den nach dem Speichern gezeichnet wird: jede
       // Stelle ein leerer Knoten, damit das Neuzeichnen bis zum Fokus durchlaeuft.
       const leer = {
-        hidden: false, removeAttribute() {}, setAttribute() {}, replaceChildren() {}, insertAdjacentHTML() {},
+        hidden: false, removeAttribute() {}, setAttribute() {}, ownerDocument: litDocument, replaceChildren() {}, insertAdjacentHTML() {},
         querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
       };
-      split.setContainerForTest({ querySelector: () => leer, querySelectorAll: () => [], isConnected: true });
+      split.setContainerForTest(/** @type {any} */ ({ querySelector: () => leer, querySelectorAll: () => [], isConnected: true }));
       // Das Neuzeichnen sucht den FAB im Dokument und baut Leerzustaende als Knoten.
       const miniDomAbraeumen = installMiniDom();
       try {
@@ -590,7 +633,7 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speicherweg schliesst nur mit dem
           `${label}: den Fokus traegt nur zurueck, wessen Dialog eben zuging - sonst gehoert er dem anderen Dialog`);
       } finally {
         miniDomAbraeumen();
-        split.setContainerForTest(null);
+        split.setContainerForTest(/** @type {any} */ (null));
         delete globalThis.__modalContextId;
         delete globalThis.__isOwnModalOpen;
         delete globalThis.__closeModal;
@@ -598,4 +641,185 @@ test('#1997: Erfolg nach Dialogwechsel - jeder Speicherweg schliesst nur mit dem
       }
     }
   }
+});
+
+/**
+ * Exakte Anteile einer umgerechneten Ausgabe (Codex P2 an #2841): bleiben Betrag
+ * und Waehrung beim Bearbeiten unveraendert, schickt der Dialog die gespeicherte
+ * Umrechnung zurueck (keptConversion), und der Server rechnet die Anteile gegen
+ * `converted_amount` in `converted_currency` (buildSplits). Die Pruefung des
+ * Dialogs muss dieselbe Summe verlangen, sonst bestehen 6 + 4 bei
+ * "10 USD -> 9 EUR" hier und scheitern dort mit 400. Aendert der Nutzer Betrag
+ * oder Waehrung, faellt die Umrechnung weg, und es gilt wieder die Eingabe -
+ * beim Tippen, nicht erst beim naechsten Oeffnen.
+ */
+// Die Helfer oben sind fuer die neue Ausgabe getypt; hier geht eine gespeicherte hinein.
+const offen = /** @type {any} */ (split.openExpenseModal);
+const oeffneMit = /** @type {any} */ (geoeffnet);
+const formularAny = /** @type {(o: any) => any} */ (formular);
+const umgerechnet = () => ({
+  id: 7, title: 'Taxi', amount: '10.00', amount_minor: 1000, currency: 'USD',
+  converted_amount: '9.00', converted_amount_minor: 900, converted_currency: 'EUR',
+  exchange_snapshot: '{"rate":"0.9"}', payer_id: 1, split_method: 'exact',
+  splits: [
+    { user_id: 1, amount: '5.40', amount_minor: 540, currency: 'EUR' },
+    { user_id: 3, amount: '3.60', amount_minor: 360, currency: 'EUR' },
+  ],
+  attachments: [],
+});
+
+test('Umgerechnete Ausgabe: exakte Anteile gelten in der umgerechneten Waehrung, wie beim Server', async () => {
+  await unter('de', async () => {
+    // Vorbelegt werden die gespeicherten Anteile - sie liegen in EUR.
+    const content = await oeffneMit(() => offen(umgerechnet()), { currency: 'USD' });
+    assert.equal(vorbelegt(content, 'split_value_1'), '5,40');
+    assert.equal(vorbelegt(content, 'split_value_3'), '3,60');
+
+    // Die Pruefung: 9 EUR gehen auf, 10 (der eingegebene Betrag) nicht.
+    for (const [a, b, gueltig] of /** @type {Array<[string, string, boolean]>} */ ([['5,40', '3,60', true], ['6,00', '4,00', false]])) {
+      const { panel, felder } = formularAny({ amount: '10,00', currency: 'USD', method: 'exact', teilnehmer: { 1: a, 3: b } });
+      let ergebnis = null;
+      await oeffneMit(() => offen(umgerechnet()), { currency: 'USD', panel, dabei: () => { ergebnis = split.validateSplitForm(panel); } });
+      assert.equal(ergebnis, gueltig, `${a} + ${b}`);
+      const hinweis = felder['#split-method-hint'].textContent;
+      assert.match(hinweis, /splitExpenses\.exactSharesConverted\{"currency":"EUR","amount":"10,00\s?\$"\}/, 'der Hinweis nennt die Waehrung der Anteile');
+      assert.match(hinweis, /splitCurrentTotal\{"total":"[^"]*€"\}/, 'die laufende Summe steht in EUR');
+      assert.equal(felder['[name="split_value_1"]'].placeholder, '0,00');
+    }
+
+    // Absenden: was aufgeht, geht mit der Umrechnung an den Server; was nur
+    // den eingegebenen Betrag trifft, bleibt am Feld.
+    const gut = await speichern(() => offen(umgerechnet()),
+      formularAny({ amount: '10,00', currency: 'USD', method: 'exact', teilnehmer: { 1: '5,40', 3: '3,60' } }).panel, { currency: 'USD' });
+    assert.equal(gut.gesendet.length, 1, 'Positivfall');
+    assert.equal(gut.gesendet[0].daten.converted_amount, '9.00');
+    assert.equal(gut.gesendet[0].daten.converted_currency, 'EUR');
+    assert.deepEqual(gut.gesendet[0].daten.splits, [{ user_id: 1, amount: '5.40' }, { user_id: 3, amount: '3.60' }]);
+    const falsch = await speichern(() => offen(umgerechnet()),
+      formularAny({ amount: '10,00', currency: 'USD', method: 'exact', teilnehmer: { 1: '6,00', 3: '4,00' } }).panel, { currency: 'USD' });
+    assert.deepEqual(falsch.gesendet, [], '6 + 4 geht nicht an den Server');
+  });
+});
+
+test('Umgerechnete Ausgabe: ein geaenderter Betrag oder eine andere Waehrung schaltet beim Tippen auf die Eingabe um', async () => {
+  await unter('de', async () => {
+    const { panel, felder } = formularAny({ amount: '10,00', currency: 'USD', method: 'exact', teilnehmer: { 1: '6,00', 3: '4,00' } });
+    /** @type {any[]} */
+    const schritte = [];
+    await oeffneMit(() => offen(umgerechnet()), {
+      currency: 'USD', panel,
+      dabei: async () => {
+        schritte.push(split.validateSplitForm(panel));
+        // Waehrung gewechselt: die Umrechnung faellt weg, 10 EUR gelten.
+        felder['[name="currency"]'].value = 'EUR';
+        await felder['[name="currency"]'].feuere('change');
+        schritte.push(felder['#split-method-hint'].textContent, split.validateSplitForm(panel));
+        // Zurueck auf USD: die gespeicherte Umrechnung gilt wieder.
+        felder['[name="currency"]'].value = 'USD';
+        await felder['[name="currency"]'].feuere('change');
+        schritte.push(felder['#split-method-hint'].textContent);
+        // Betrag geaendert (Eingabe-Ereignis): 10,50 gilt, nicht 9.
+        felder['[name="amount"]'].value = '10,50';
+        felder['[name="split_value_1"]'].value = '6,50';
+        await panel.feuere('input');
+        schritte.push(felder['#split-method-hint'].textContent, split.validateSplitForm(panel));
+      },
+    });
+    assert.equal(schritte[0], false, '6 + 4 gegen 9 EUR');
+    assert.doesNotMatch(schritte[1], /exactSharesConverted/, 'EUR statt USD: ohne Umrechnung kein Hinweis');
+    assert.equal(schritte[2], true, 'EUR statt USD: 6 + 4 gegen 10 EUR');
+    assert.match(schritte[3], /exactSharesConverted/, 'wieder USD: die Umrechnung gilt');
+    assert.doesNotMatch(schritte[4], /exactSharesConverted/, '10,50 USD: der Hinweis geht beim Tippen');
+    assert.equal(schritte[5], true, '10,50 USD: 6,50 + 4 gegen die Eingabe');
+  });
+});
+
+// Die Feldpruefung der Anteile laeuft in der Genauigkeit von converted_currency,
+// nicht von currency: 1500 JPY -> 9,00 EUR, Anteile 4,50 + 4,50 sind gueltige
+// EUR-Betraege, unter JPY (keine Nachkommastellen) waeren sie abgewiesen.
+test('Umgerechnete Ausgabe: die Anteile pruefen die Nachkommastellen der umgerechneten Waehrung', async () => {
+  const yen = () => ({
+    ...umgerechnet(), amount: '1500', amount_minor: 1500, currency: 'JPY',
+    splits: [
+      { user_id: 1, amount: '4.50', amount_minor: 450, currency: 'EUR' },
+      { user_id: 3, amount: '4.50', amount_minor: 450, currency: 'EUR' },
+    ],
+  });
+  await unter('de', async () => {
+    const { gesendet, gemeldet } = await speichern(() => offen(yen()),
+      formularAny({ amount: '1500', currency: 'JPY', method: 'exact', teilnehmer: { 1: '4,50', 3: '4,50' } }).panel, { currency: 'JPY' });
+    assert.deepEqual(gemeldet, [], 'kein Anteil am Feld abgewiesen');
+    assert.equal(gesendet.length, 1, 'die Ausgabe geht an den Server');
+    assert.deepEqual(gesendet[0].daten.splits, [{ user_id: 1, amount: '4.50' }, { user_id: 3, amount: '4.50' }]);
+    assert.equal(gesendet[0].daten.converted_currency, 'EUR');
+    // Gegenprobe: ohne Umrechnung (neue Ausgabe in JPY) gilt das Raster von JPY.
+    const neu = await speichern(() => offen(null),
+      formularAny({ amount: '9', currency: 'JPY', method: 'exact', teilnehmer: { 1: '4,50', 3: '4,50' } }).panel, { currency: 'JPY' });
+    assert.deepEqual(neu.gesendet, []);
+    assert.match(neu.gemeldet[0]?.text ?? '', /^common\.amountPrecisionRequired\{"currency":"JPY"/);
+  });
+});
+
+// COP, HUF, IDR und IRR zeigt der CLDR ohne Nachkommastellen, der Server
+// speichert sie mit zwei (CURRENCY_MINOR_UNITS in server/services/split-expenses.js).
+// Eine Umrechnung nach HUF traegt deshalb Nachkommastellen ("3581.47"), und
+// exakte Anteile muessen sie treffen koennen - mit der Genauigkeit, die der
+// Server fuehrt, abgelesen am Dezimaltext `converted_amount`, nicht am CLDR.
+test('Umgerechnete Ausgabe nach HUF: exakte Anteile pruefen die Stellen des Servers, nicht die des CLDR', async () => {
+  const forint = () => ({
+    ...umgerechnet(), converted_amount: '3581.47', converted_amount_minor: 358147, converted_currency: 'HUF',
+    splits: [
+      { user_id: 1, amount: '1790.74', amount_minor: 179074, currency: 'HUF' },
+      { user_id: 3, amount: '1790.73', amount_minor: 179073, currency: 'HUF' },
+    ],
+  });
+  await unter('de', async () => {
+    const { gesendet, gemeldet } = await speichern(() => offen(forint()),
+      formularAny({ amount: '10,00', currency: 'USD', method: 'exact', teilnehmer: { 1: '1790,74', 3: '1790,73' } }).panel, { currency: 'USD' });
+    assert.deepEqual(gemeldet.map((m) => m.text), [], 'kein Anteil am Feld abgewiesen');
+    assert.equal(gesendet.length, 1, 'die Ausgabe geht an den Server');
+    assert.deepEqual(gesendet[0].daten.splits, [{ user_id: 1, amount: '1790.74' }, { user_id: 3, amount: '1790.73' }]);
+    assert.equal(gesendet[0].daten.converted_amount, '3581.47');
+    assert.equal(gesendet[0].daten.converted_currency, 'HUF');
+
+    // Platzhalter aus derselben Quelle: zwei Stellen, nicht "0".
+    const { panel, felder } = formularAny({ amount: '10,00', currency: 'USD', method: 'exact', teilnehmer: { 1: '1790,74', 3: '1790,73' } });
+    await oeffneMit(() => offen(forint()), { currency: 'USD', panel, dabei: () => split.validateSplitForm(panel) });
+    assert.equal(felder['[name="split_value_1"]'].placeholder, '0,00');
+    // Die laufende Summe mit denselben Stellen: "3.581,47 HUF", nicht "3.581 HUF".
+    const summe = (/** @type {string} */ text) => JSON.parse(text.slice(text.indexOf('splitExpenses.splitCurrentTotal') + 'splitExpenses.splitCurrentTotal'.length)).total.replace(/\s/g, ' ');
+    assert.equal(summe(felder['#split-method-hint'].textContent), '3.581,47 HUF');
+
+    // Gegenprobe: ohne Umrechnung zeigt die Summe HUF wie der CLDR, ohne Stellen.
+    const ohne = formularAny({ amount: '3581', currency: 'HUF', method: 'exact', teilnehmer: { 1: '1790', 3: '1791' } });
+    await oeffneMit(() => offen(null), { currency: 'HUF', panel: ohne.panel, dabei: () => split.validateSplitForm(ohne.panel) });
+    assert.equal(summe(ohne.felder['#split-method-hint'].textContent), '3.581 HUF');
+
+    // Mehr Stellen als der Server fuehrt bleiben am Feld, der Satz nennt 0,01.
+    const zuGenau = await speichern(() => offen(forint()),
+      formularAny({ amount: '10,00', currency: 'USD', method: 'exact', teilnehmer: { 1: '1790,745', 3: '1790,725' } }).panel, { currency: 'USD' });
+    assert.deepEqual(zuGenau.gesendet, []);
+    assert.match(zuGenau.gemeldet[0]?.text ?? '', /^common\.amountPrecisionRequired\{"currency":"HUF","step":"0,01"\}/);
+
+    // Gegenprobe: eine neue HUF-Ausgabe folgt weiter dem Raster von HUF.
+    const neu = await speichern(() => offen(null),
+      formularAny({ amount: '3581,47', currency: 'HUF', method: 'exact', teilnehmer: { 1: '1790,74', 3: '1790,73' } }).panel, { currency: 'HUF' });
+    assert.deepEqual(neu.gesendet, []);
+    assert.match(neu.gemeldet[0]?.text ?? '', /^common\.amountPrecisionRequired\{"currency":"HUF"/);
+  });
+});
+
+test('Umgerechnete Ausgabe: neue Ausgaben und andere Aufteilungen bleiben, wie sie waren', async () => {
+  await unter('de', async () => {
+    const neu = formularAny({ amount: '10,00', currency: 'USD', method: 'exact', teilnehmer: { 1: '6,00', 3: '4,00' } });
+    let neuOk = null;
+    await oeffneMit(() => offen(null), { currency: 'USD', panel: neu.panel, dabei: () => { neuOk = split.validateSplitForm(neu.panel); } });
+    assert.equal(neuOk, true, 'neue Ausgabe: gegen die Eingabe');
+    assert.doesNotMatch(neu.felder['#split-method-hint'].textContent, /exactSharesConverted/);
+    const prozent = formularAny({ amount: '10,00', currency: 'USD', method: 'percentage', teilnehmer: { 1: '60', 3: '40' } });
+    let prozentOk = null;
+    await oeffneMit(() => offen(umgerechnet()), { currency: 'USD', panel: prozent.panel, dabei: () => { prozentOk = split.validateSplitForm(prozent.panel); } });
+    assert.equal(prozentOk, true, 'Prozent bleibt');
+    assert.doesNotMatch(prozent.felder['#split-method-hint'].textContent, /exactSharesConverted/);
+  });
 });

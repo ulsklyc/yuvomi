@@ -9,6 +9,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, existsSync } from 'node:fs';
+import { pageSource } from './page-files.js';
+import { markupOf } from './lit-markup.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -364,7 +366,7 @@ test('makeSortable: reicht group und sort an SortableJS durch', () => {
 // --------------------------------------------------------
 
 test('tasks: das Board zieht ueber den Wrapper, nicht mehr ueber natives DnD', () => {
-  const source = read('../public/pages/tasks.js');
+  const source = pageSource('tasks');
   assert.match(source, /makeSortable\(zone, \{/, 'die Spalten haengen am Wrapper');
 
   // Die eigene Touch-Simulation war der Grund fuer #808: acht Pixel Weg und
@@ -377,7 +379,7 @@ test('tasks: das Board zieht ueber den Wrapper, nicht mehr ueber natives DnD', (
 });
 
 test('tasks: das Board bietet keine Reihenfolge an, die es nicht speichert', () => {
-  const source = read('../public/pages/tasks.js');
+  const source = pageSource('tasks');
   const call = callBlockOf(source, 'makeSortable(zone, {');
   assert.match(call, /sort:\s*false/,
     'innerhalb einer Spalte gibt es keinen Rang - eine umsortierte Karte bliebe sonst liegen, bis etwas anderes neu zeichnet');
@@ -387,19 +389,22 @@ test('tasks: das Board bietet keine Reihenfolge an, die es nicht speichert', () 
 });
 
 test('tasks: Drag-Ende und Weiterschalt-Knopf gehen denselben Weg', () => {
-  const source = read('../public/pages/tasks.js');
+  const source = pageSource('tasks');
   // Die Zusage aus dem Kopf von sortable.js. Zwei getrennte Wege, die dasselbe
   // zu tun behaupten, laufen auseinander, sobald einer einen Sonderfall bekommt -
   // und der Sonderfall steht hier schon: die vierte Spalte ist die Ablage, kein
   // Status (#688).
-  const drop = source.slice(source.indexOf('onEnd: (evt)'), source.indexOf('onEnd: (evt)') + 500);
+  // Das Brett (views/kanban.ts): sein onEnd oeffnet einen Block; das der Handordnung (reorder.ts) ruft nur persistTaskOrder.
+  const ende = source.search(/onEnd: \(evt(?:: \w+)?\) => \{/);
+  assert.ok(ende > -1, 'das onEnd des Bretts fehlt');
+  const drop = source.slice(ende, ende + 500);
   assert.match(drop, /runColumnMove\(/, 'der Drop laeuft durch runColumnMove');
   const clicks = source.slice(source.indexOf('function wireKanbanClicks'));
   assert.match(clicks, /runColumnMove\(/, 'der Knopf ebenfalls');
 });
 
 test('tasks: der Weiterschalt-Knopf wird nicht zum Griff (Review zu #808)', () => {
-  const source = read('../public/pages/tasks.js');
+  const source = pageSource('tasks');
   const call = callBlockOf(source, 'makeSortable(zone, {');
   // Der alte Touch-Handler nahm den Knopf ausdruecklich aus; beim Umstellen ging
   // die Zeile verloren. Ohne Filter kennt SortableJS nur `a` und `img`, also
@@ -431,17 +436,20 @@ test('sortable.js: Filtern heisst nicht ziehen, nicht: nicht bedienen', () => {
 test('Uebersicht: die Kacheln ziehen ueber den Wrapper, am Griff, nicht ueber natives DnD', async () => {
   const { register } = await import('node:module');
   register('./test-browser-loader.mjs', import.meta.url);
-  const { __test } = await import('../public/pages/dashboard.js');
-  const html = __test.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, '<div class="widget"></div>', { editing: true, index: 0, total: 2 });
+  const { __test } = await import('../public/pages/dashboard/index.ts');
+  const lit = await import('lit-html');
+  const html = markupOf(__test.renderWidgetWrapper({ id: 'notes', size: '1x1', visible: true }, lit.html`<div class="widget"></div>`, { editing: true, index: 0, total: 2 }));
   assert.doesNotMatch(html, /\bdraggable\b/, 'das DOM-Attribut schaltet natives Ziehen ein und nimmt SortableJS die Geste');
   const handles = html.match(/<button[^>]*data-widget-drag-handle[^>]*>/g) ?? [];
   assert.equal(handles.length, 1, 'genau ein Griff je Kachel');
   assert.match(handles[0], /aria-keyshortcuts="ArrowUp ArrowDown"/, 'der Griff ist zugleich der Tastaturweg');
 
-  const source = read('../public/pages/dashboard.js');
+  const source = pageSource('dashboard');
   assert.match(source, /import\('\/utils\/sortable\.js'\)/,
     'erst im Anpassen-Modus geladen - der Startgraph der Uebersicht bleibt ohne sortable.js');
-  const call = callBlockOf(source, 'makeSortable(grid, {');
+  // The typed source casts the loaded function before calling it.
+  const callHead = source.match(/makeSortable(?: as MakeSortable\))?\(grid, \{/)?.[0] ?? 'makeSortable(grid, {';
+  const call = callBlockOf(source, callHead);
   assert.match(call, /handle:\s*'\[data-widget-drag-handle\]'/, 'gezogen wird am Griff, nicht an der ganzen Kachel');
   assert.match(call, /draggable:\s*'\.widget-wrapper\[data-widget-id\]'/, 'nur Kacheln sind ziehbar');
   assert.match(call, /onEnd:\s*\(evt\)\s*=>\s*dropWidget\(evt\.item\)/, 'das Ablegen laeuft durch dropWidget');
@@ -451,7 +459,7 @@ test('Uebersicht: die Kacheln ziehen ueber den Wrapper, am Griff, nicht ueber na
 });
 
 test('Uebersicht: Ablegen, Hoch/Runter und Pfeiltaste gehen denselben Weg', () => {
-  const source = read('../public/pages/dashboard.js');
+  const source = pageSource('dashboard');
   // Die Zusage aus dem Kopf von sortable.js: Ziehen ist nie der einzige Weg,
   // und beide Wege rufen denselben Persistenz-Pfad.
   const body = (head) => {

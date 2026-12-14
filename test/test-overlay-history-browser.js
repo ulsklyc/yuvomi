@@ -117,7 +117,7 @@ async function openOccurrence() {
   const title = `History-Sonde ${seq}`;
   await page.evaluate(async (name) => {
     const { api } = await import('/api.js');
-    const { todayKey } = await import('/utils/timezone.js');
+    const { todayKey } = await import('/shared/timezone.js');
     const day = todayKey();
     await api.post('/calendar', {
       title: name, start_datetime: `${day}T09:00:00`, end_datetime: `${day}T10:00:00`, recurrence_rule: 'FREQ=DAILY',

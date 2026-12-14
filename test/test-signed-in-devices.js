@@ -260,7 +260,7 @@ test('der Passwort-Reset beendet Sitzung und Geraete, die Integration bleibt', a
   const { id, username, session } = await member();
   const { credential } = await device(session);
   const token = integrationToken(id);
-  const { token: resetToken } = passwordResetService.createToken(id);
+  const { token: resetToken } = passwordResetService.createToken(db, id);
 
   const res = await fetch(`${API}/auth/reset-password`, {
     method: 'POST',

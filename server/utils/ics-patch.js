@@ -32,7 +32,7 @@ const MANAGED_VEVENT = new Set([
 // RRULE, ihr Anker DTSTART und Yuvomis Marke X-YUVOMI-RRULE kamen mit #2350
 // dazu: eine wiederkehrende Aufgabe ging ohne ihre Regel hinaus. Ersetzt oder
 // entfernt wird jede nur, wenn der Aufrufer das Feld mitgibt - an einer fremden
-// Serie laesst icsFieldsForTask sie weg (caldav-todo-outbound.js).
+// Serie laesst icsFieldsForTask sie weg (caldav-todo-outbound/ics.js).
 const MANAGED_VTODO = new Set([
   'SUMMARY', 'DESCRIPTION', 'DUE', 'PRIORITY', 'STATUS', 'COMPLETED', 'PERCENT-COMPLETE',
   'CATEGORIES', 'RRULE', 'DTSTART', 'X-YUVOMI-RRULE',

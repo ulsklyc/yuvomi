@@ -44,7 +44,7 @@
 import {
   t, getLocale, getNumberFormat, formatDate, formatDayMonth, formatTime, timeSuffix,
 } from '/i18n.js';
-import { todayKey as householdToday, zonedDateKey } from '/utils/timezone.js';
+import { todayKey as householdToday, zonedDateKey } from '/shared/timezone.js';
 import { daysBetweenDateKeys, COUNTDOWN_EXACT_DAYS, COUNTDOWN_WEEKS_UNTIL, COUNTDOWN_MONTHS_UNTIL } from '/utils/countdown.js';
 
 const KEY = /^(\d{4})-(\d{2})-(\d{2})$/;

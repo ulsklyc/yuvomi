@@ -15,35 +15,16 @@
  * und weil sie nie abgerufen wurden, konnte auch kein Logeintrag sie erwähnen.
  *
  * Geprüft werden deshalb drei Ebenen: der Filter selbst, dass er überhaupt an
- * `fetchCalendarObjects` ankommt (ohne das wäre er wirkungslos), und ein
- * Regel-Guard darüber, dass kein zweiter CalDAV-Client an ihm vorbei entsteht.
+ * `fetchCalendarObjects` ankommt (ohne das wäre er wirkungslos); dass kein
+ * zweiter CalDAV-Client an ihm vorbei entsteht und createCalDAVClient() ihn
+ * anlegt, halten die Lint-Regeln CALDAV-CLIENT und CALDAV-WRAP (F16).
  * Dazu die Sichtbarkeit: was der Parser verwirft, muss er benennen.
  */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { withoutBlockComments } from './source-text.js';
 import { calendarObjectUrlFilter, withCalendarObjectUrlFilter } from '../server/utils/caldav-client.js';
 import { parseICS } from '../server/services/ics-parser.js';
-
-const SERVER_DIR = fileURLToPath(new URL('../server/', import.meta.url));
-const OWNER = 'utils/caldav-client.js';
-
-function jsFilesUnder(dir, prefix = '') {
-  const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules') continue;
-    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) out.push(...jsFilesUnder(join(dir, entry.name), rel));
-    // .ts too: phase 2 puts server code in TypeScript (server/authorize/, server/table-owners.ts).
-    else if (/\.(js|ts)$/.test(entry.name)) out.push(rel);
-  }
-  return out;
-}
-
 
 const COLLECTION = 'https://mail.example.org/dav/cal/haushalt/default/';
 
@@ -240,46 +221,6 @@ test('Objekt und Collection werden über den vollen Bezeichner getrennt, nicht n
   const keep = calendarObjectUrlFilter('https://mail.example.org/dav/calendar?collection=home');
   assert.ok(keep('https://mail.example.org/dav/calendar?object=NZtPkIOMoK'), 'Objekt am Query abgewiesen');
   assert.ok(!keep('https://mail.example.org/dav/calendar?collection=home'), 'Collection durchgelassen');
-});
-
-test('createCalDAVClient reicht seinen Client durch den Wrapper', () => {
-  // Der Wrapper ist nur so viel wert wie seine Anwendung: nimmt ihn jemand aus
-  // der Factory, greift tsdavs `.ics`-Default wieder, und jeder Test oben bliebe
-  // grün. Geprüft wird die QUELLE, weil `createDAVClient` beim Erzeugen schon
-  // die Account-Discovery fährt - netzfrei ist das nicht nachzustellen.
-  const src = withoutBlockComments(readFileSync(join(SERVER_DIR, OWNER), 'utf-8'));
-  const body = src.slice(src.indexOf('export async function createCalDAVClient'));
-  const end  = body.indexOf('\n}');
-  assert.ok(end > 0, 'createCalDAVClient nicht auffindbar');
-  assert.ok(
-    /withCalendarObjectUrlFilter\(/.test(body.slice(0, end)),
-    'createCalDAVClient gibt seinen Client nicht durch withCalendarObjectUrlFilter - tsdavs .ics-Default greift wieder',
-  );
-});
-
-// --------------------------------------------------------
-// 3. Regel-Guard: kein zweiter CalDAV-Client an der Factory vorbei
-//    Der Filter sitzt bewusst am Client. Wer sich seinen eigenen baut, umgeht
-//    ihn still - und genau still war der Fehler. Als Regel formuliert, nicht
-//    als Allowlist: eine neue Datei fällt damit von selbst auf.
-// --------------------------------------------------------
-
-test('Nur caldav-client.js erzeugt einen CalDAV-tsdav-Client', () => {
-  const offenders = jsFilesUnder(SERVER_DIR)
-    .filter((rel) => rel !== OWNER)
-    .filter((rel) => /defaultAccountType:\s*'caldav'/.test(readFileSync(join(SERVER_DIR, rel), 'utf-8')));
-  assert.ok(
-    offenders.length === 0,
-    `umgeht den urlFilter aus caldav-client.js: ${offenders.join(', ')} - Client über createCalDAVClient() beziehen`,
-  );
-});
-
-test('Der Guard misst überhaupt etwas', () => {
-  // Ohne diese Gegenprobe bliebe er auch dann grün, wenn die Schreibweise sich
-  // ändert und er ins Leere greift.
-  const owner = readFileSync(join(SERVER_DIR, OWNER), 'utf-8');
-  assert.ok(/defaultAccountType:\s*'caldav'/.test(owner), `${OWNER} trägt das gesuchte Muster nicht mehr`);
-  assert.ok(jsFilesUnder(SERVER_DIR).length > 20, 'Dateiliste unplausibel kurz');
 });
 
 // --------------------------------------------------------

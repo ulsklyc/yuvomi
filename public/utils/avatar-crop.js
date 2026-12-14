@@ -31,7 +31,8 @@ function injectStyles() {
   if (stylesInjected) return;
   stylesInjected = true;
   const style = document.createElement('style');
-  style.textContent = `
+  // In the legacy layer like every app stylesheet (phase 4, D1): an unlayered rule would beat them all.
+  style.textContent = `@layer legacy {
 .avatar-crop-dialog {
   /* Tafel, Grund und Bewegung: .dialog-surface (layout.css, D7). */
   max-width: 360px;
@@ -81,6 +82,7 @@ function injectStyles() {
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4) var(--space-4);
   border-top: 1px solid var(--color-border);
+}
 }
 `;
   document.head.appendChild(style);

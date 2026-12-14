@@ -42,6 +42,11 @@ function routerMounts() {
 /**
  * Importname -> Datei, fuer alles was aus server/ kommt.
  *
+ * BEIDE ENDUNGEN: ein Router, den ein Schnitt neu anlegt, ist `.ts` (Strang 4S,
+ * S-E6, z. B. `./routes/tasks/index.ts`). Ein Regex nur fuer `.js` liesse
+ * diesen ganzen Zweig still aus test:openapi-coverage, test:openapi-reasons und
+ * test:validate-request fallen - gemessen: openapi-reasons blieb dabei gruen.
+ *
  * BEIDE IMPORTFORMEN, und das ist kein Detail: der Auth-Router kommt als
  * `import { router as authRouter, ... } from './auth.js'`. Ein Regex, der nur
  * den Default-Import kennt, sieht ihn nicht - und dann faellt der GANZE
@@ -50,10 +55,10 @@ function routerMounts() {
  */
 function routerFiles() {
   const files = new Map();
-  for (const m of INDEX.matchAll(/import\s+(\w+)\s+from\s+'\.\/([\w./-]+\.js)'/g)) {
+  for (const m of INDEX.matchAll(/import\s+(\w+)\s+from\s+'\.\/([\w./-]+\.(?:js|ts))'/g)) {
     files.set(m[1], resolve(ROOT, 'server', m[2]));
   }
-  for (const m of INDEX.matchAll(/import\s+\{([^}]+)\}\s+from\s+'\.\/([\w./-]+\.js)'/g)) {
+  for (const m of INDEX.matchAll(/import\s+\{([^}]+)\}\s+from\s+'\.\/([\w./-]+\.(?:js|ts))'/g)) {
     for (const part of m[1].split(',')) {
       const alias = part.trim().split(/\s+as\s+/).pop().trim();
       if (alias && !files.has(alias)) files.set(alias, resolve(ROOT, 'server', m[2]));
@@ -71,7 +76,7 @@ function routerFiles() {
  */
 function directAppRoutes() {
   return [...INDEX.matchAll(/app\.(get|post|put|patch|delete)\(\s*'(\/api\/v1[^']*)'/g)]
-    .map((m) => ({ verb: m[1], path: m[2].replace(/:(\w+)/g, '{$1}'), file: 'server/index.js', body: '' }));
+    .map((m) => ({ verb: m[1], path: m[2].replace(/:(\w+)/g, '{$1}'), file: 'server/index.js', body: '', mount: '', pattern: m[2] }));
 }
 
 /**
@@ -94,7 +99,7 @@ function routerSources(entry, prefix = '', seen = new Map()) {
   const src = readFileSync(entry, 'utf8');
 
   const imports = new Map();
-  for (const m of src.matchAll(/import\s+(\w+)\s+from\s+'(\.[^']+\.js)'/g)) {
+  for (const m of src.matchAll(/import\s+(\w+)\s+from\s+'(\.[^']+\.(?:js|ts))'/g)) {
     imports.set(m[1], resolve(dirname(entry), m[2]));
   }
 
@@ -112,6 +117,19 @@ function routerSources(entry, prefix = '', seen = new Map()) {
   for (const [, file] of imports) {
     if (mounted.has(file)) continue;
     if (!file.includes(`${resolve(ROOT, 'server/routes')}${sep}`)) continue;
+    routerSources(file, prefix, seen);
+  }
+
+  // Die Routenmodule der Auth-Fassade (server/auth/routes/, #2810 Abschnitt G)
+  // legen ihre Routen ueber Builder auf den Router von server/auth.js: sie
+  // teilen dessen Praefix. Ebenso die Teile eines geschnittenen Routers unter
+  // server/routes/ (Strang 4S, S7: `registerGroupRoutes(router)` aus
+  // `./groups.ts`), die ihre Routen auf den EINEN Router des Ordners legen.
+  // Ohne diesen Zweig fielen die bewegten Routen still aus der Pruefung.
+  for (const m of src.matchAll(/import\s+\{[^}]+\}\s+from\s+'(\.[^']+\.ts)'/g)) {
+    const file = resolve(dirname(entry), m[1]);
+    if (!file.includes(`${resolve(ROOT, 'server/auth/routes')}${sep}`)
+      && !file.includes(`${resolve(ROOT, 'server/routes')}${sep}`)) continue;
     routerSources(file, prefix, seen);
   }
   return seen;
@@ -142,6 +160,9 @@ function routesIn(file, mount) {
     return {
       verb: m[1] === 'all' ? 'get' : m[1], path: full, file,
       body: handlerBody(src, m.index, matches[i + 1]?.index ?? src.length),
+      // Mount and pattern as Express sees them, unconverted: for test:validate-request,
+      // which resolves them the way the middleware does at runtime.
+      mount, pattern: m[2],
     };
   });
 }

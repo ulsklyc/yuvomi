@@ -12,6 +12,8 @@
  * ueberschreibt hier, weil es spaeter in der Kaskade steht.
  * -------------------------------------------------------- */
 
+@layer legacy {
+
 /* WOCHENTAG UND ZIFFER STEHEN NEBENEINANDER, auf jeder Breite (Critique
  * 2026-09-24). Gestapelt baute der Kopf mobil 71px - bei 3-Tage-Spalten von
  * ~110px Breite stand der Kuerzel mit 12px ueber einer 36px-Ziffer, und die
@@ -118,3 +120,4 @@
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset-inset);
 }
+} /* @layer legacy */

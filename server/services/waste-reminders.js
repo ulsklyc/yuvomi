@@ -25,17 +25,17 @@ import { actorForUser, authorize } from '../authorize/index.ts';
 import { createLogger } from '../logger.js';
 import { householdDisabledModules } from './household-modules.js';
 import { listTypes, getOccurrences } from './waste-store.js';
+import { sqlInList } from '../utils/sql-in-list.ts';
+import { withTx } from '../db/tx.ts';
 
 const log = createLogger('Waste');
 
 // A pickup rhythm is weekly/monthly, not daily like a shift - long enough to
 // comfortably cover a monthly rhythm plus the widest allowed lead time
-// (MAX_OFFSET_DAYS below), short enough that this stays "a few dozen rows,"
+// (MAX_OFFSET_DAYS in waste-fields.js, the bound the schema of the reminder
+// setting holds since #2810), short enough that this stays "a few dozen rows,"
 // not real storage (invariant #8 - every list has a measured work limit).
 const REMINDER_WINDOW_DAYS = 45;
-
-export const MIN_OFFSET_DAYS = 0;
-export const MAX_OFFSET_DAYS = 14;
 
 function toNaiveUTC(isoWithZ) {
   // reminders.remind_at is naive-UTC, HH:MM (no seconds) throughout this app
@@ -75,7 +75,8 @@ function dropAllForUser(database, userId) {
   const anchors = database.prepare('SELECT id FROM waste_reminder_entries WHERE user_id = ?').all(userId);
   if (anchors.length) {
     const ids = anchors.map((a) => a.id);
-    database.prepare(`DELETE FROM reminders WHERE entity_type = 'waste_pickup' AND entity_id IN (${ids.map(() => '?').join(',')})`).run(...ids);
+    const idList = sqlInList(ids);
+    database.prepare(`DELETE FROM reminders WHERE entity_type = 'waste_pickup' AND entity_id IN (${idList.sql})`).run(idList.param);
   }
   database.prepare('DELETE FROM waste_reminder_entries WHERE user_id = ?').run(userId);
 }
@@ -97,7 +98,7 @@ export const __test = { pickupReminderAt };
  * as much to a half-applied reminder sync.
  */
 export function syncWasteRemindersForUser(database, userId, now = new Date()) {
-  database.transaction(() => syncWasteRemindersForUserUnsafe(database, userId, now))();
+  withTx(database, () => syncWasteRemindersForUserUnsafe(database, userId, now));
 }
 
 function syncWasteRemindersForUserUnsafe(database, userId, now) {

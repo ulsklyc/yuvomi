@@ -262,7 +262,7 @@ export function setSelectionBulk(handle, spec) {
  *        die Adresse gehoert nicht zu dieser Seite - Zurueck/Vor dorthin
  *        zeichnet der Router); `href` baut die Adresse einer Auswahl. Mit
  *        `address` gilt `param` nicht.
- * @param {AbortSignal} [opts.signal]     Router-Signal; Abbruch baut ab.
+ * @param {AbortSignal|null} [opts.signal] Router-Signal; Abbruch baut ab.
  * @param {string} [opts.splitMedia]      Media Query, unter der die Spalte sicher fehlt
  *        (die Schwelle der Container-Abfrage als Fensterbreite); `isSplit()`
  *        fragt darunter die Box nicht ab.

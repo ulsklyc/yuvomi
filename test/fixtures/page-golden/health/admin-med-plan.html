@@ -1,0 +1,1292 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/family/members 200
+# GET /api/v1/health/activities 200
+# GET /api/v1/health/caregivers/me 200
+# GET /api/v1/health/cycle/logs?user_id=1 200
+# GET /api/v1/health/cycle/periods?user_id=1 200
+# GET /api/v1/health/cycle/settings 200
+# GET /api/v1/health/fasting/state 200
+# GET /api/v1/health/labs 200
+# GET /api/v1/health/medications?user_id=1&include=schedules,logs&logs_from=2026-02-10T00:00&logs_to=2026-03-11T23:59 200
+# GET /api/v1/health/medications?user_id=1&include=schedules,logs&logs_from=2026-02-11T00:00&logs_to=2026-03-11T23:59 200
+# GET /api/v1/health/nutrition/summary 200
+# GET /api/v1/health/prevention/due 200
+# GET /api/v1/health/visibility-defaults 200
+# GET /api/v1/health/vitals?user_id=1 200
+# GET /api/v1/preferences 200
+<main id="component-root">
+  <div class="app-page app-page--dashboard app-page--list-detail health-page" data-composition="dashboard">
+    <header class="health-toolbar page-toolbar page-toolbar--title-tools">
+      <a class="health-toolbar__back" hidden href="/health">
+        <i aria-hidden="true" class="health-toolbar__back-icon" data-lucide="chevron-left">
+        </i>
+        <span>
+          Gesundheit
+        </span>
+      </a>
+      <h1 class="page-toolbar__title">
+        Gesundheit
+      </h1>
+      <div class="health-toolbar__person" data-health-person-slot data-popover-menus="true">
+        <div class="health-person-switcher">
+          <button aria-expanded="false" aria-haspopup="menu" aria-label="Person: Admin · Ich" class="health-person-switcher__trigger popover-menu__trigger" popovertarget="health-person-menu-meds" type="button">
+            <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+              <span class="health-person-chip__initials">
+                A
+              </span>
+            </span>
+            <span class="health-person-switcher__name">
+              Admin · Ich
+            </span>
+            <i aria-hidden="true" class="health-person-switcher__chevron icon-sm" data-lucide="chevron-down">
+            </i>
+          </button>
+          <div aria-label="Person" class="popover-menu" id="health-person-menu-meds" popover role="menu">
+            <button aria-checked="true" class="popover-menu__item" data-person-id="1" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(219, 39, 119);">
+              </span>
+              <span>
+                Admin · Ich
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="4" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(124, 58, 237);">
+              </span>
+              <span>
+                caregiver
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="3" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(217, 119, 6);">
+              </span>
+              <span>
+                child
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="2" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(5, 150, 105);">
+              </span>
+              <span>
+                member
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="5" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(8, 145, 178);">
+              </span>
+              <span>
+                member_none
+              </span>
+            </button>
+            <button aria-checked="false" class="popover-menu__item" data-person-id="6" role="menuitemradio" type="button">
+              <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+              </i>
+              <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(220, 38, 38);">
+              </span>
+              <span>
+                member_read
+              </span>
+            </button>
+            <div class="popover-menu__separator" role="separator">
+            </div>
+            <a class="health-person-switcher__who popover-menu__item" data-health-who href="/settings/modules/health?option=settings.healthVisibilityTitle" role="menuitem">
+              <i aria-hidden="true" class="icon-md" data-lucide="eye">
+              </i>
+              <span>
+                Wer sieht das?
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="page-toolbar__actions">
+        <span class="health-toolbar__tools" id="health-tools">
+          <button aria-label="Export (CSV)" class="btn btn--icon btn--secondary page-tools-btn page-tools-btn--direct" data-action="health-export" title="Export (CSV)" type="button">
+            <i aria-hidden="true" class="icon-md" data-lucide="download">
+            </i>
+          </button>
+        </span>
+      </div>
+    </header>
+    <div class="health-split split-view">
+      <div class="health-browse page-scrollport split-view__list" data-scroll-port="health">
+        <section aria-labelledby="health-priority-title" class="health-priority-region">
+          <h2 class="sr-only" id="health-priority-title">
+            Heute
+          </h2>
+          <div class="health-priority" data-health-priority data-popover-menus="true">
+          </div>
+          <div aria-hidden="true" class="health-priority-skeleton" data-health-priority-skeleton>
+            <div class="health-priority-skeleton__card health-priority-skeleton__card--due skeleton-card">
+              <div class="skeleton skeleton-line skeleton-line--title">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--medium">
+              </div>
+              <div class="skeleton skeleton-line skeleton-line--full">
+              </div>
+            </div>
+          </div>
+        </section>
+        <nav aria-label="Gesundheit" class="health-areas">
+          <ul class="health-areas__group health-areas__overview row-divided" role="list">
+            <li>
+              <a class="health-area-row list-row" data-md-id="overview" href="/health">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="heart-pulse">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Übersicht
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="overview">
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+          </ul>
+          <h2 class="health-areas__title u-section-title" id="health-areas-title">
+            Alle Bereiche
+          </h2>
+          <ul aria-labelledby="health-areas-title" class="health-areas__group health-areas__list row-divided" role="list">
+            <li>
+              <a class="health-area-row list-row" data-md-id="vitals" href="/health/vitals">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="activity">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Vitalwerte
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="vitals">
+                    Blutdruck 118/77 mmHg
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="cycle" href="/health/cycle">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="droplet">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Zyklus
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="cycle">
+                    Zyklustag 10 · Fruchtbares Fenster
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="fasting" href="/health/fasting">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="timer">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Fasten
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="fasting">
+                    Fastenzeit: 1 Std.
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a aria-current="true" class="health-area-row is-selected list-row" data-md-id="meds" href="/health/meds">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="pill">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Medikamente
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="meds">
+                    goldkiwi medication a, goldkiwi medication b, goldkiwi medication c, goldkiwi medication d, goldkiwi medication e, goldkiwi medication f, goldkiwi medication g, medication.admin.family mxmedadmin, medication.admin.private mxmedadmin
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="prevention" href="/health/prevention">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="syringe">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Vorsorge
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="prevention">
+                    golden.dental · Fällig in 82 Tagen
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="labs" href="/health/labs">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="flask-conical">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Laborwerte
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="labs">
+                    19.02. · 2 auffällig
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="activity" href="/health/activity">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="dumbbell">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Aktivität
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="activity">
+                    matrix · 11.03.
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+            <li>
+              <a class="health-area-row list-row" data-md-id="nutrition" href="/health/nutrition">
+                <span aria-hidden="true" class="health-area-row__icon">
+                  <i data-lucide="salad">
+                  </i>
+                </span>
+                <span class="health-area-row__main list-row__main">
+                  <span class="health-area-row__name list-row__name">
+                    Nährwerte
+                  </span>
+                  <span class="health-area-row__status list-row__meta" data-health-area-status="nutrition">
+                    Heute: 350 kcal
+                  </span>
+                </span>
+                <i aria-hidden="true" class="health-area-row__chevron" data-lucide="chevron-right">
+                </i>
+              </a>
+            </li>
+          </ul>
+        </nav>
+        <div class="health-stage" data-health-stage>
+        </div>
+      </div>
+      <section aria-label="Gesundheit" class="split-view__detail" id="health-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty hidden>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="heart-pulse">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Bereich
+            </h2>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body>
+          <header class="health-detail-head split-view__detail-head">
+            <span aria-hidden="true" class="health-area-row__icon health-detail-head__seal" data-health-detail-seal data-icon="pill">
+              <i data-lucide="pill">
+              </i>
+            </span>
+            <p aria-hidden="true" class="health-detail-head__title split-view__detail-title" data-health-detail-title>
+              Medikamente
+            </p>
+          </header>
+          <div class="health-panels">
+            <section aria-labelledby="health-panel-title-overview" class="health-panel" data-health-panel="/health" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-overview">
+                Übersicht
+              </h2>
+              <div class="health-overview" data-overview-root data-popover-menus="true">
+                <div class="health-person-switcher">
+                  <button aria-expanded="false" aria-haspopup="menu" aria-label="Person auswählen: Admin · Ich" class="health-person-switcher__trigger popover-menu__trigger" popovertarget="health-person-menu-overview" type="button">
+                    <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(219, 39, 119); color: var(--color-text-on-accent);">
+                      <span class="health-person-chip__initials">
+                        A
+                      </span>
+                    </span>
+                    <span class="health-person-switcher__name">
+                      Admin · Ich
+                    </span>
+                    <i aria-hidden="true" class="health-person-switcher__chevron icon-sm" data-lucide="chevron-down">
+                    </i>
+                  </button>
+                  <div aria-label="Person auswählen" class="popover-menu" id="health-person-menu-overview" popover role="menu">
+                    <button aria-checked="true" class="popover-menu__item" data-person-id="1" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(219, 39, 119);">
+                      </span>
+                      <span>
+                        Admin · Ich
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="4" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(124, 58, 237);">
+                      </span>
+                      <span>
+                        caregiver
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="3" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(217, 119, 6);">
+                      </span>
+                      <span>
+                        child
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="2" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(5, 150, 105);">
+                      </span>
+                      <span>
+                        member
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="5" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(8, 145, 178);">
+                      </span>
+                      <span>
+                        member_none
+                      </span>
+                    </button>
+                    <button aria-checked="false" class="popover-menu__item" data-person-id="6" role="menuitemradio" type="button">
+                      <i aria-hidden="true" class="icon-md popover-menu__item-check popover-menu__item-check--hidden" data-lucide="check">
+                      </i>
+                      <span aria-hidden="true" class="health-person-chip__dot" style="background: rgb(220, 38, 38);">
+                      </span>
+                      <span>
+                        member_read
+                      </span>
+                    </button>
+                    <div class="popover-menu__separator" role="separator">
+                    </div>
+                    <a class="health-person-switcher__who popover-menu__item" data-health-who href="/settings/modules/health?option=settings.healthVisibilityTitle" role="menuitem">
+                      <i aria-hidden="true" class="icon-md" data-lucide="eye">
+                      </i>
+                      <span>
+                        Wer sieht das?
+                      </span>
+                    </a>
+                  </div>
+                </div>
+                <p class="health-brief" role="status">
+                  Seit der letzten Messung: Blutdruck -3/-2 mmHg und Gewicht -0,7 kg.
+                </p>
+                <div class="health-overview__grid">
+                  <section class="health-overview__card health-overview__card--due">
+                    <header class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="calendar-check">
+                      </i>
+                      <h3 class="health-overview__card-title u-section-title">
+                        Heute fällig
+                      </h3>
+                    </header>
+                    <div class="health-overview__card-body">
+                      <ul class="health-meds__due-list">
+                        <li class="health-dose health-dose--check list-row">
+                          <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
+                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                            </i>
+                          </span>
+                          <span class="health-dose__time">
+                            08:00
+                          </span>
+                          <span class="health-dose__name list-row__name">
+                            medication.admin.private mxmedadmin · 1×
+                          </span>
+                        </li>
+                        <li class="health-dose health-dose--check list-row">
+                          <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
+                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                            </i>
+                          </span>
+                          <span class="health-dose__time">
+                            12:00
+                          </span>
+                          <span class="health-dose__name list-row__name">
+                            medication.admin.private mxmedadmin · 1×
+                          </span>
+                        </li>
+                        <li class="health-dose health-dose--check list-row">
+                          <button aria-label="medication.admin.private mxmedadmin einnehmen" class="check-ring health-dose__check" data-dose="1" data-log-id data-med-id="1" data-ov-dose-take data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" type="button">
+                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                            </i>
+                          </button>
+                          <span class="health-dose__time">
+                            20:00
+                          </span>
+                          <span class="health-dose__name list-row__name">
+                            medication.admin.private mxmedadmin · 1×
+                          </span>
+                          <div class="health-dose__actions">
+                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für medication.admin.private mxmedadmin" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="ov-dose-menu-1-2026-03-11T2000" title="Weitere Aktionen für medication.admin.private mxmedadmin" type="button">
+                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                              </i>
+                            </button>
+                            <div class="popover-menu" id="ov-dose-menu-1-2026-03-11T2000" popover role="menu">
+                              <button class="popover-menu__item" data-action="skip-dose" data-dose="1" data-log-id data-med-id="1" data-ov-dose-skip data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" role="menuitem" type="button">
+                                <i aria-hidden="true" class="icon-md" data-lucide="skip-forward">
+                                </i>
+                                <span>
+                                  Überspringen
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        </li>
+                      </ul>
+                    </div>
+                  </section>
+                  <section class="health-overview__card">
+                    <header class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="trending-up">
+                      </i>
+                      <h3 class="health-overview__card-title u-section-title">
+                        Einnahmetreue
+                      </h3>
+                    </header>
+                    <div class="health-overview__card-body">
+                      <div class="health-overview__adherence">
+                        <div class="health-overview__stat">
+                          <span class="health-overview__stat-value">
+                            10%
+                          </span>
+                          <span class="health-overview__stat-label">
+                            Letzte 7 Tage
+                          </span>
+                          <div class="metric-card__progress">
+                            <span style="--fill: 0.1;">
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                  <section class="health-overview__card health-overview__card--vitals">
+                    <header class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="activity">
+                      </i>
+                      <h3 class="health-overview__card-title u-section-title">
+                        <button class="section-title-link" data-action="ov-go-vitals" type="button">
+                          Letzte Vitalwerte
+                          <i aria-hidden="true" data-lucide="chevron-right">
+                          </i>
+                        </button>
+                      </h3>
+                    </header>
+                    <div class="health-overview__card-body">
+                      <div class="health-overview__vitals-grid metric-rows">
+                        <button class="metric-card metric-card--inset metric-card--select" data-vital-nav="bp" type="button">
+                          <span class="metric-card__head">
+                            <i aria-hidden="true" class="metric-card__icon" data-lucide="heart-pulse">
+                            </i>
+                            <span class="metric-card__label">
+                              Blutdruck
+                            </span>
+                          </span>
+                          <span class="metric-card__body">
+                            <span class="metric-card__value">
+                              118/77
+                            </span>
+                            <span class="metric-card__unit">
+                              mmHg
+                            </span>
+                          </span>
+                          <svg aria-hidden="true" class="metric-card__spark" preserveAspectRatio="none" viewBox="0 0 100 26">
+                            <defs>
+                              <linearGradient id="metric-spark-bp" x1="0" x2="0" y1="0" y2="1">
+                                <stop class="metric-card__spark-from" offset="0">
+                                </stop>
+                                <stop class="metric-card__spark-to" offset="1">
+                                </stop>
+                              </linearGradient>
+                            </defs>
+                            <polygon class="metric-card__spark-area" fill="url(#metric-spark-bp)" points="3.0,26 3.0,3.0 26.5,8.7 50.0,13.0 73.5,18.7 97.0,23.0 97.0,26">
+                            </polygon>
+                            <polyline fill="none" points="3.0,3.0 26.5,8.7 50.0,13.0 73.5,18.7 97.0,23.0" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" vector-effect="non-scaling-stroke">
+                            </polyline>
+                            <line class="metric-card__spark-ring" vector-effect="non-scaling-stroke" x1="97.0" x2="97.0" y1="23.0" y2="23.0">
+                            </line>
+                            <line class="metric-card__spark-end" vector-effect="non-scaling-stroke" x1="97.0" x2="97.0" y1="23.0" y2="23.0">
+                            </line>
+                          </svg>
+                          <span class="metric-card__meta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                              </i>
+                              -3
+                            </span>
+                            <span>
+                              11.03.
+                            </span>
+                          </span>
+                        </button>
+                        <button class="health-overview__vital--extra metric-card metric-card--inset metric-card--select" data-vital-nav="glucose" type="button">
+                          <span class="metric-card__head">
+                            <i aria-hidden="true" class="metric-card__icon" data-lucide="droplet">
+                            </i>
+                            <span class="metric-card__label">
+                              Blutzucker
+                            </span>
+                          </span>
+                          <span class="metric-card__body">
+                            <span class="metric-card__value">
+                              96
+                            </span>
+                            <span class="metric-card__unit">
+                              mg/dL
+                            </span>
+                          </span>
+                          <span class="metric-card__meta">
+                            <span class="metric-card__trend">
+                            </span>
+                            <span>
+                              08.03.
+                            </span>
+                          </span>
+                        </button>
+                        <button class="metric-card metric-card--inset metric-card--select" data-vital-nav="weight" type="button">
+                          <span class="metric-card__head">
+                            <i aria-hidden="true" class="metric-card__icon" data-lucide="scale">
+                            </i>
+                            <span class="metric-card__label">
+                              Gewicht
+                            </span>
+                          </span>
+                          <span class="metric-card__body">
+                            <span class="metric-card__value">
+                              80,2
+                            </span>
+                            <span class="metric-card__unit">
+                              kg
+                            </span>
+                          </span>
+                          <svg aria-hidden="true" class="metric-card__spark" preserveAspectRatio="none" viewBox="0 0 100 26">
+                            <defs>
+                              <linearGradient id="metric-spark-weight" x1="0" x2="0" y1="0" y2="1">
+                                <stop class="metric-card__spark-from" offset="0">
+                                </stop>
+                                <stop class="metric-card__spark-to" offset="1">
+                                </stop>
+                              </linearGradient>
+                            </defs>
+                            <polygon class="metric-card__spark-area" fill="url(#metric-spark-weight)" points="3.0,26 3.0,3.0 50.0,11.3 97.0,23.0 97.0,26">
+                            </polygon>
+                            <polyline fill="none" points="3.0,3.0 50.0,11.3 97.0,23.0" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" vector-effect="non-scaling-stroke">
+                            </polyline>
+                            <line class="metric-card__spark-ring" vector-effect="non-scaling-stroke" x1="97.0" x2="97.0" y1="23.0" y2="23.0">
+                            </line>
+                            <line class="metric-card__spark-end" vector-effect="non-scaling-stroke" x1="97.0" x2="97.0" y1="23.0" y2="23.0">
+                            </line>
+                          </svg>
+                          <span class="metric-card__meta">
+                            <span class="metric-card__trend metric-card__trend--neutral">
+                              <i aria-hidden="true" class="icon-sm" data-lucide="trending-down">
+                              </i>
+                              -0,7
+                            </span>
+                            <span>
+                              10.03.
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                  <button class="health-overview__card health-overview__card--link" data-action="ov-go-cycle" type="button">
+                    <span class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="droplet">
+                      </i>
+                      <span class="health-overview__card-title u-section-title">
+                        Nächste Periode
+                      </span>
+                    </span>
+                    <span class="health-overview__card-body">
+                      <span class="health-overview__cycle-value">
+                        30.03.
+                      </span>
+                      <span class="health-overview__cycle-sub">
+                        in 19 Tagen
+                      </span>
+                    </span>
+                  </button>
+                  <section class="health-overview__card">
+                    <header class="health-overview__card-head">
+                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="bell">
+                      </i>
+                      <h3 class="health-overview__card-title u-section-title">
+                        Nächste Erinnerungen
+                      </h3>
+                    </header>
+                    <div class="health-overview__card-body">
+                      <ul class="health-overview__reminders-list">
+                        <li class="health-overview-reminder list-row">
+                          <span class="health-dose__time">
+                            20:00
+                          </span>
+                          <span class="health-dose__name list-row__name">
+                            medication.admin.private mxmedadmin · 1×
+                          </span>
+                        </li>
+                      </ul>
+                    </div>
+                  </section>
+                </div>
+                <p class="health-disclaimer">
+                  Nur zur persönlichen Dokumentation. Kein Ersatz für ärztliche Beratung, Diagnose oder Behandlung.
+                </p>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-vitals" class="health-panel" data-health-panel="/health/vitals" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-vitals">
+                Vitalwerte
+              </h2>
+              <div class="health-vitals" data-vitals-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-cycle" class="health-panel" data-health-panel="/health/cycle" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-cycle">
+                Zyklus
+              </h2>
+              <div class="health-cycle" data-cycle-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-fasting" class="health-panel" data-health-panel="/health/fasting" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-fasting">
+                Fasten
+              </h2>
+              <div class="health-fasting" data-fasting-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-meds" class="health-panel" data-health-panel="/health/meds">
+              <h2 class="health-panel__title sr-only" id="health-panel-title-meds">
+                Medikamente
+              </h2>
+              <div class="health-meds" data-meds-root data-popover-menus="true">
+                <div class="health-meds__toolbar">
+                  <h3 class="health-meds__section-title u-section-title">
+                    Heute fällig
+                  </h3>
+                </div>
+                <div class="health-meds__due">
+                  <ul class="health-meds__due-list">
+                    <li class="health-dose health-dose--check list-row">
+                      <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
+                        <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                        </i>
+                      </span>
+                      <span class="health-dose__time">
+                        08:00
+                      </span>
+                      <span class="health-dose__name list-row__name">
+                        medication.admin.private mxmedadmin · 1×
+                      </span>
+                    </li>
+                    <li class="health-dose health-dose--check list-row">
+                      <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
+                        <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                        </i>
+                      </span>
+                      <span class="health-dose__time">
+                        12:00
+                      </span>
+                      <span class="health-dose__name list-row__name">
+                        medication.admin.private mxmedadmin · 1×
+                      </span>
+                    </li>
+                    <li class="health-dose health-dose--check list-row">
+                      <button aria-label="medication.admin.private mxmedadmin einnehmen" class="check-ring health-dose__check" data-dose="1" data-dose-take data-log-id data-med-id="1" data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" type="button">
+                        <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                        </i>
+                      </button>
+                      <span class="health-dose__time">
+                        20:00
+                      </span>
+                      <span class="health-dose__name list-row__name">
+                        medication.admin.private mxmedadmin · 1×
+                      </span>
+                      <div class="health-dose__actions">
+                        <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für medication.admin.private mxmedadmin" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="meds-dose-menu-1-2026-03-11T2000" title="Weitere Aktionen für medication.admin.private mxmedadmin" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                          </i>
+                        </button>
+                        <div class="popover-menu" id="meds-dose-menu-1-2026-03-11T2000" popover role="menu">
+                          <button class="popover-menu__item" data-action="skip-dose" data-dose="1" data-dose-skip data-log-id data-med-id="1" data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" role="menuitem" type="button">
+                            <i aria-hidden="true" class="icon-md" data-lucide="skip-forward">
+                            </i>
+                            <span>
+                              Überspringen
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+                <div class="health-meds__adherence-wrap">
+                  <div class="metric-card">
+                    <div class="metric-card__meta">
+                      <span class="metric-card__label">
+                        Einnahmetreue
+                      </span>
+                      <span>
+                        Letzte 7 Tage
+                      </span>
+                    </div>
+                    <div class="metric-card__value">
+                      10%
+                    </div>
+                    <div aria-label="Einnahmetreue" aria-valuemax="100" aria-valuemin="0" aria-valuenow="10" aria-valuetext="10%" class="metric-card__progress" role="progressbar">
+                      <span style="--fill: 0.1;">
+                      </span>
+                    </div>
+                    <div class="metric-card__note">
+                      2 von 21 genommen
+                    </div>
+                  </div>
+                  <details class="health-medlog">
+                    <summary>
+                      <span>
+                        Einnahmeprotokoll
+                      </span>
+                      <i aria-hidden="true" class="health-medlog__chevron" data-lucide="chevron-down">
+                      </i>
+                    </summary>
+                    <ul class="health-medlog__list">
+                      <li class="health-medlog__row">
+                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:02" class="health-medlog__edit" data-medlog-edit="4" type="button">
+                          <i aria-hidden="true" data-lucide="check">
+                          </i>
+                          <span class="health-medlog__med">
+                            medication.admin.private mxmedadmin
+                          </span>
+                          <span class="health-medlog__time">
+                            11.03. · 12:02
+                          </span>
+                          <span class="health-medlog__status">
+                            Genommen
+                          </span>
+                        </button>
+                      </li>
+                      <li class="health-medlog__row is-muted">
+                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 12:00" class="health-medlog__edit" data-medlog-edit="3" type="button">
+                          <i aria-hidden="true" data-lucide="circle-slash">
+                          </i>
+                          <span class="health-medlog__med">
+                            medication.admin.private mxmedadmin
+                          </span>
+                          <span class="health-medlog__time">
+                            11.03. · 12:00
+                          </span>
+                          <span class="health-medlog__status">
+                            Übersprungen
+                          </span>
+                        </button>
+                      </li>
+                      <li class="health-medlog__row">
+                        <button aria-label="Eintrag korrigieren: medication.admin.private mxmedadmin, 11.03. · 08:05" class="health-medlog__edit" data-medlog-edit="1" type="button">
+                          <i aria-hidden="true" data-lucide="check">
+                          </i>
+                          <span class="health-medlog__med">
+                            medication.admin.private mxmedadmin
+                          </span>
+                          <span class="health-medlog__time">
+                            11.03. · 08:05
+                          </span>
+                          <span class="health-medlog__status">
+                            Genommen
+                          </span>
+                        </button>
+                      </li>
+                    </ul>
+                  </details>
+                </div>
+                <h3 class="health-meds__section-title u-section-title">
+                  Alle Medikamente
+                </h3>
+                <div class="health-meds__list" id="health-meds-list">
+                  <button class="health-med-card" data-med-edit="11" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        goldkiwi medication a
+                      </span>
+                      <span class="health-med-card__badges">
+                      </span>
+                    </div>
+                  </button>
+                  <button class="health-med-card" data-med-edit="12" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        goldkiwi medication b
+                      </span>
+                      <span class="health-med-card__badges">
+                      </span>
+                    </div>
+                  </button>
+                  <button class="health-med-card" data-med-edit="13" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        goldkiwi medication c
+                      </span>
+                      <span class="health-med-card__badges">
+                      </span>
+                    </div>
+                  </button>
+                  <button class="health-med-card" data-med-edit="14" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        goldkiwi medication d
+                      </span>
+                      <span class="health-med-card__badges">
+                      </span>
+                    </div>
+                  </button>
+                  <button class="health-med-card" data-med-edit="15" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        goldkiwi medication e
+                      </span>
+                      <span class="health-med-card__badges">
+                      </span>
+                    </div>
+                  </button>
+                  <button class="health-med-card" data-med-edit="16" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        goldkiwi medication f
+                      </span>
+                      <span class="health-med-card__badges">
+                      </span>
+                    </div>
+                  </button>
+                  <button class="health-med-card" data-med-edit="17" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        goldkiwi medication g
+                      </span>
+                      <span class="health-med-card__badges">
+                      </span>
+                    </div>
+                  </button>
+                  <button class="health-med-card" data-med-edit="2" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        medication.admin.family mxmedadmin
+                      </span>
+                      <span class="health-med-card__badges">
+                      </span>
+                    </div>
+                  </button>
+                  <button class="health-med-card" data-med-edit="1" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        medication.admin.private mxmedadmin
+                      </span>
+                      <span class="health-med-card__badges">
+                      </span>
+                    </div>
+                  </button>
+                  <button class="health-med-card is-inactive" data-med-edit="18" type="button">
+                    <div class="health-med-card__head">
+                      <span class="health-med-card__name">
+                        goldkiwi medication 0
+                      </span>
+                      <span class="health-med-card__badges">
+                        <span class="health-med-badge--muted tag">
+                          Inaktiv
+                        </span>
+                      </span>
+                    </div>
+                    <div class="health-med-card__stock is-warn">
+                      <i aria-hidden="true" data-lucide="package">
+                      </i>
+                      <span>
+                        Bestand: 0
+                      </span>
+                      <span class="health-med-card__refill">
+                        <i aria-hidden="true" data-lucide="alert-triangle">
+                        </i>
+                        Leer
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-prevention" class="health-panel" data-health-panel="/health/prevention" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-prevention">
+                Vorsorge &amp; Impfungen
+              </h2>
+              <div class="health-prevention" data-prevention-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-labs" class="health-panel" data-health-panel="/health/labs" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-labs">
+                Laborwerte
+              </h2>
+              <div class="health-labs" data-labs-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-activity" class="health-panel" data-health-panel="/health/activity" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-activity">
+                Aktivität
+              </h2>
+              <div class="health-activity" data-activity-root>
+              </div>
+            </section>
+            <section aria-labelledby="health-panel-title-nutrition" class="health-panel" data-health-panel="/health/nutrition" hidden>
+              <h2 class="health-panel__title sr-only" id="health-panel-title-nutrition">
+                Nährwerte
+              </h2>
+              <div class="health-nutrition" data-nutrition-root>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </div>
+    <button aria-label="Medikament hinzufügen" class="page-fab" data-dock-label="Medikament" id="health-fab" style type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+    <div aria-label="Schnell erfassen" class="health-capture-menu popover-menu" data-popover-menus="true" id="health-capture-menu" popover role="menu">
+      <button class="popover-menu__item" data-action="ov-add-vital" role="menuitem" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="heart-pulse">
+        </i>
+        <span>
+          Messwert
+        </span>
+      </button>
+      <button class="popover-menu__item" data-action="ov-add-activity" role="menuitem" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="dumbbell">
+        </i>
+        <span>
+          Training
+        </span>
+      </button>
+      <button class="popover-menu__item" data-action="ov-go-meds" role="menuitem" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="pill">
+        </i>
+        <span>
+          Einnahme
+        </span>
+      </button>
+      <button class="popover-menu__item" data-action="ov-go-cycle" role="menuitem" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="droplet">
+        </i>
+        <span>
+          Zyklus
+        </span>
+      </button>
+    </div>
+  </div>
+</main>
+<dialog aria-labelledby="shared-modal-title" class="modal-overlay" id="shared-modal-overlay" open>
+  <div aria-hidden="true" class="modal-overlay__scrim">
+  </div>
+  <div class="modal-panel">
+    <div class="modal-panel__header">
+      <h2 class="modal-panel__title" id="shared-modal-title">
+        Medikament bearbeiten
+      </h2>
+      <div class="modal-panel__header-actions">
+        <button aria-label="Schließen" class="modal-panel__close" data-action="close-modal">
+          <i aria-hidden="true" class="icon-md" data-lucide="x">
+          </i>
+        </button>
+      </div>
+    </div>
+    <div class="modal-panel__body">
+      <form class="form-stack" id="med-form" novalidate>
+        <div class="form-field">
+          <label class="form-label" for="med-name">
+            Name
+            <span aria-hidden="true" class="required-marker">
+              *
+            </span>
+          </label>
+          <input :value="medication.admin.private mxmedadmin" class="form-input" id="med-name" maxlength="200" required type="text">
+        </div>
+        <div class="form-pair">
+          <div class="form-field">
+            <label class="form-label" for="med-dosage">
+              Dosis
+            </label>
+            <input :value class="form-input" id="med-dosage" maxlength="100" type="text">
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="med-form-field">
+              Form
+            </label>
+            <input :value class="form-input" id="med-form-field" maxlength="30" type="text">
+          </div>
+        </div>
+        <div class="form-rows">
+          <label class="toggle-row toggle-row--switch">
+            <span class="toggle-row__label">
+              Aktiv
+            </span>
+            <span class="toggle">
+              <input :checked id="med-active" role="switch" type="checkbox">
+              <span aria-hidden="true" class="toggle__track">
+              </span>
+            </span>
+          </label>
+          <label class="toggle-row toggle-row--switch">
+            <span class="toggle-row__label">
+              Bei Bedarf
+            </span>
+            <span class="toggle">
+              <input id="med-prn" role="switch" type="checkbox">
+              <span aria-hidden="true" class="toggle__track">
+              </span>
+            </span>
+          </label>
+        </div>
+        <div class="modal-grid modal-grid--2" id="med-prn-fields" style="display: none;">
+          <div class="form-field">
+            <label class="form-label" for="med-interval">
+              Mindestabstand (Stunden)
+            </label>
+            <input :value class="form-input" id="med-interval" inputmode="decimal" max="672" min="0.01" step="any" type="number">
+            <p class="form-hint">
+              Daraus und aus der letzten Einnahme entsteht der Countdown.
+            </p>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="med-prn-dose">
+              Dosis je Einnahme
+            </label>
+            <input :value class="form-input" id="med-prn-dose" inputmode="decimal" min="0" step="any" type="number">
+            <p class="form-hint">
+              Wird bei jeder Bedarfsdosis vom Bestand abgezogen.
+            </p>
+          </div>
+        </div>
+        <div class="health-sched">
+          <span class="form-label">
+            Einnahmeplan
+          </span>
+          <div id="med-sched-editor">
+            <ul class="health-sched-list">
+              <li class="health-sched-row" data-schedule-id="1">
+                <span class="health-sched-row__time">
+                  08:00
+                </span>
+                <span class="health-sched-row__days">
+                  Täglich · 1×
+                </span>
+                <button aria-label="08:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="1" type="button">
+                  <i aria-hidden="true" data-lucide="trash-2">
+                  </i>
+                </button>
+              </li>
+              <li class="health-sched-row" data-schedule-id="6">
+                <span class="health-sched-row__time">
+                  12:00
+                </span>
+                <span class="health-sched-row__days">
+                  Täglich · 1×
+                </span>
+                <button aria-label="12:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="6" type="button">
+                  <i aria-hidden="true" data-lucide="trash-2">
+                  </i>
+                </button>
+              </li>
+              <li class="health-sched-row" data-schedule-id="5">
+                <span class="health-sched-row__time">
+                  13:00
+                </span>
+                <span class="health-sched-row__days">
+                  Täglich · 1×
+                </span>
+                <button aria-label="13:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="5" type="button">
+                  <i aria-hidden="true" data-lucide="trash-2">
+                  </i>
+                </button>
+              </li>
+              <li class="health-sched-row" data-schedule-id="2">
+                <span class="health-sched-row__time">
+                  20:00
+                </span>
+                <span class="health-sched-row__days">
+                  Täglich · 1×
+                </span>
+                <button aria-label="20:00, Täglich löschen" class="row-action row-action--danger" data-sched-del="2" type="button">
+                  <i aria-hidden="true" data-lucide="trash-2">
+                  </i>
+                </button>
+              </li>
+            </ul>
+            <div class="health-sched-add">
+              <div class="form-pair">
+                <div class="form-field">
+                  <label class="form-label" for="sched-time">
+                    Uhrzeit
+                  </label>
+                  <yuvomi-datepicker id="sched-time" type="time" value="08:00">
+                  </yuvomi-datepicker>
+                </div>
+                <div class="form-field">
+                  <label class="form-label" for="sched-dose">
+                    Dosis
+                  </label>
+                  <input :value class="form-input" id="sched-dose" inputmode="decimal" min="0" step="any" type="number">
+                </div>
+              </div>
+              <div class="form-field">
+                <span class="form-label">
+                  Wochentage
+                </span>
+                <div class="health-weekday-toggle" id="sched-days">
+                  <button aria-pressed="true" class="health-weekday is-active" data-day="0" type="button">
+                    Mo
+                  </button>
+                  <button aria-pressed="true" class="health-weekday is-active" data-day="1" type="button">
+                    Di
+                  </button>
+                  <button aria-pressed="true" class="health-weekday is-active" data-day="2" type="button">
+                    Mi
+                  </button>
+                  <button aria-pressed="true" class="health-weekday is-active" data-day="3" type="button">
+                    Do
+                  </button>
+                  <button aria-pressed="true" class="health-weekday is-active" data-day="4" type="button">
+                    Fr
+                  </button>
+                  <button aria-pressed="true" class="health-weekday is-active" data-day="5" type="button">
+                    Sa
+                  </button>
+                  <button aria-pressed="true" class="health-weekday is-active" data-day="6" type="button">
+                    So
+                  </button>
+                </div>
+              </div>
+              <button class="btn btn--secondary btn--sm" data-action="sched-add" type="button">
+                <i aria-hidden="true" data-lucide="plus">
+                </i>
+                Zeitfenster hinzufügen
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="med-visibility">
+            Sichtbarkeit
+          </label>
+          <select class="form-input" id="med-visibility">
+            <option :selected value="private">
+              Privat
+            </option>
+            <option value="family">
+              Familie
+            </option>
+          </select>
+        </div>
+        <details class="form-advanced">
+          <summary class="form-advanced__summary">
+            <span class="form-advanced__label">
+              <span>
+                Weitere Angaben
+              </span>
+              <span class="form-advanced__hint">
+                Bestand, Nachfüll-Schwelle, Notiz
+              </span>
+            </span>
+            <i aria-hidden="true" class="form-advanced__chevron" data-lucide="chevron-down">
+            </i>
+          </summary>
+          <div class="form-advanced__body">
+            <div class="modal-grid modal-grid--3">
+              <div class="form-field">
+                <label class="form-label" for="med-stock">
+                  Bestand
+                </label>
+                <input :value class="form-input" id="med-stock" inputmode="decimal" min="0" step="any" type="number">
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="med-stock-unit">
+                  Einheit
+                </label>
+                <input :value class="form-input" id="med-stock-unit" maxlength="30" type="text">
+              </div>
+              <div class="form-field">
+                <label class="form-label" for="med-refill">
+                  Nachfüll-Schwelle
+                </label>
+                <input :value class="form-input" id="med-refill" inputmode="decimal" min="0" step="any" type="number">
+              </div>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="med-note">
+                Notiz
+              </label>
+              <textarea :value class="form-input" id="med-note" maxlength="5000" rows="2">
+              </textarea>
+            </div>
+          </div>
+        </details>
+      </form>
+    </div>
+    <div class="modal-panel__footer modal-panel__footer--has-delete modal-panel__footer--one-row modal-panel__footer--plain">
+      <button aria-label="medication.admin.private mxmedadmin löschen" class="btn btn--danger-outline modal-panel__delete" data-action="med-delete" form="med-form" type="button">
+        <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
+        </i>
+        <span class="modal-panel__delete-label">
+          Löschen
+        </span>
+      </button>
+      <button class="btn btn--secondary" data-action="cancel" form="med-form" type="button">
+        Abbrechen
+      </button>
+      <button class="btn btn--primary" form="med-form" type="submit">
+        Speichern
+      </button>
+    </div>
+  </div>
+</dialog>

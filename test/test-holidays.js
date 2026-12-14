@@ -175,19 +175,19 @@ beforeEach(() => { resetState(); __setFetchImpl(null); });
 
 test('getForRange: [] when no country configured', () => {
   setConfig({ holiday_show_public: '1' });
-  assert.deepEqual(getForRange('2026-01-01', '2026-12-31'), []);
+  assert.deepEqual(getForRange(db, '2026-01-01', '2026-12-31'), []);
 });
 
 test('getForRange: [] when both layers disabled', () => {
   setConfig({ holiday_country: 'DE', holiday_show_public: '0', holiday_show_school: '0' });
   seedHoliday({ type: 'public', start: '2026-01-01', end: '2026-01-01' });
-  assert.deepEqual(getForRange('2026-01-01', '2026-12-31'), []);
+  assert.deepEqual(getForRange(db, '2026-01-01', '2026-12-31'), []);
 });
 
 test('getForRange: returns public holiday with configured public color', () => {
   setConfig({ holiday_country: 'DE', holiday_show_public: '1', holiday_public_color: '#AA0000' });
   seedHoliday({ type: 'public', start: '2026-01-01', end: '2026-01-01', name: 'Neujahr' });
-  const rows = getForRange('2026-01-01', '2026-01-31');
+  const rows = getForRange(db, '2026-01-01', '2026-01-31');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].type, 'public');
   assert.equal(rows[0].name, 'Neujahr');
@@ -198,7 +198,7 @@ test('getForRange: school holiday uses the school color, not the public one', ()
   setConfig({ holiday_country: 'DE', holiday_show_school: '1',
     holiday_public_color: '#AA0000', holiday_school_color: '#00AA00' });
   seedHoliday({ type: 'school', start: '2026-07-20', end: '2026-08-30', name: 'Sommerferien' });
-  const rows = getForRange('2026-08-01', '2026-08-10');
+  const rows = getForRange(db, '2026-08-01', '2026-08-10');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].color, '#00AA00');
 });
@@ -209,7 +209,7 @@ test('getForRange: date overlap – includes spanning ranges, excludes outside o
   seedHoliday({ type: 'public', start: '2026-01-01', end: '2026-01-06', name: 'Spanning' });   // overlaps start edge
   seedHoliday({ type: 'public', start: '2026-06-15', end: '2026-06-15', name: 'Inside' });      // inside
   seedHoliday({ type: 'public', start: '2027-01-01', end: '2027-01-01', name: 'After' });        // after
-  const names = getForRange('2026-01-05', '2026-12-31').map((r) => r.name).sort();
+  const names = getForRange(db, '2026-01-05', '2026-12-31').map((r) => r.name).sort();
   assert.deepEqual(names, ['Inside', 'Spanning']);
 });
 
@@ -217,7 +217,7 @@ test('getForRange: type toggle hides school when only public is enabled', () => 
   setConfig({ holiday_country: 'DE', holiday_show_public: '1', holiday_show_school: '0' });
   seedHoliday({ type: 'public', start: '2026-05-01', end: '2026-05-01', name: 'Labour Day' });
   seedHoliday({ type: 'school', start: '2026-05-01', end: '2026-05-10', name: 'May break' });
-  const rows = getForRange('2026-05-01', '2026-05-31');
+  const rows = getForRange(db, '2026-05-01', '2026-05-31');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].type, 'public');
 });
@@ -227,7 +227,7 @@ test('getForRange: subdivision – national + matching region shown, other regio
   seedHoliday({ type: 'public', subdivision: null,    start: '2026-10-03', end: '2026-10-03', name: 'National' });
   seedHoliday({ type: 'public', subdivision: 'DE-BY', start: '2026-11-01', end: '2026-11-01', name: 'Bavaria only' });
   seedHoliday({ type: 'public', subdivision: 'DE-BW', start: '2026-11-01', end: '2026-11-01', name: 'BW only' });
-  const names = getForRange('2026-01-01', '2026-12-31').map((r) => r.name).sort();
+  const names = getForRange(db, '2026-01-01', '2026-12-31').map((r) => r.name).sort();
   assert.deepEqual(names, ['Bavaria only', 'National']);
 });
 
@@ -239,7 +239,7 @@ test('getForRange: collapses identical holidays left over from an old scope – 
   seedHoliday({ type: 'public', subdivision: null,    start: '2026-01-01', end: '2026-01-01', name: 'Neujahr' });
   seedHoliday({ type: 'public', subdivision: 'DE-SH', start: '2026-01-01', end: '2026-01-01', name: 'Neujahr' });
   seedHoliday({ type: 'public', subdivision: '',      start: '2026-01-01', end: '2026-01-01', name: 'Neujahr' });
-  const rows = getForRange('2026-01-01', '2026-12-31');
+  const rows = getForRange(db, '2026-01-01', '2026-12-31');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].name, 'Neujahr');
 });
@@ -255,7 +255,7 @@ test('getForRange: collapses overlapping same-name school variants into one unio
   seedHoliday({ type: 'school', country: 'CH', subdivision: 'CH-BE',
     start: '2026-07-06', end: '2026-08-14', name: 'Sommerferien' });
 
-  const rows = getForRange('2026-07-01', '2026-08-31');
+  const rows = getForRange(db, '2026-07-01', '2026-08-31');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].name, 'Sommerferien');
   assert.equal(rows[0].start_date, '2026-07-04'); // frühester Start
@@ -268,7 +268,7 @@ test('getForRange: keeps non-overlapping same-name entries separate (movable day
   setConfig({ holiday_country: 'CH', holiday_show_school: '1' });
   seedHoliday({ type: 'school', country: 'CH', start: '2026-03-02', end: '2026-03-02', name: 'Ferientag' });
   seedHoliday({ type: 'school', country: 'CH', start: '2026-06-15', end: '2026-06-15', name: 'Ferientag' });
-  const rows = getForRange('2026-01-01', '2026-12-31');
+  const rows = getForRange(db, '2026-01-01', '2026-12-31');
   assert.equal(rows.length, 2);
   assert.deepEqual(rows.map((r) => r.start_date), ['2026-03-02', '2026-06-15']);
 });
@@ -286,7 +286,7 @@ test('getForRange: configured group shows only that regime, not the union (#434,
   seedHoliday({ type: 'school', country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-EO',
     start: '2026-07-06', end: '2026-08-14', name: 'Sommerferien' });
 
-  const rows = getForRange('2026-07-01', '2026-08-31');
+  const rows = getForRange(db, '2026-07-01', '2026-08-31');
   assert.equal(rows.length, 1);
   assert.equal(rows[0].end_date, '2026-08-09'); // nur das VS-Regime
 });
@@ -300,7 +300,7 @@ test('getForRange: configured group still shows group-less rows (public holidays
     start: '2026-08-01', end: '2026-08-01', name: 'Bundesfeier' });
   seedHoliday({ type: 'school', country: 'CH', subdivision: 'CH-BE', group: 'CH-BE-VS',
     start: '2026-01-31', end: '2026-02-08', name: 'Februarwoche' }); // nur VS
-  const names = getForRange('2026-01-01', '2026-12-31').map((r) => r.name).sort();
+  const names = getForRange(db, '2026-01-01', '2026-12-31').map((r) => r.name).sort();
   assert.deepEqual(names, ['Bundesfeier']); // Februarwoche (VS) ausgeblendet
 });
 
@@ -365,7 +365,7 @@ test('getForRange: a group of another country filters nothing (PR #1186)', () =>
   setConfig({ holiday_country: 'DE', holiday_group: 'BE-FR', holiday_show_school: '1' });
   seedHoliday({ type: 'school', country: 'DE', group: 'DE-MV-ABS', start: '2026-07-13', end: '2026-08-22', name: 'Sommerferien MV' });
   seedHoliday({ type: 'school', country: 'DE', start: '2026-07-30', end: '2026-09-12', name: 'Sommerferien BY' });
-  const names = getForRange('2026-07-01', '2026-09-30').map((r) => r.name).sort();
+  const names = getForRange(db, '2026-07-01', '2026-09-30').map((r) => r.name).sort();
   assert.deepEqual(names, ['Sommerferien BY', 'Sommerferien MV'], 'die belgische Gruppe filtert deutsche Ferien nicht leer');
 });
 
@@ -382,7 +382,7 @@ test('getForRange: Belgium - a country-level group without a subdivision shows o
   seedHoliday({ type: 'public', country: 'BE', start: '2026-07-21', end: '2026-07-21', name: 'Fete nationale' });
   seedHoliday({ type: 'school', country: 'BE', group: 'BE-FR', start: '2026-07-04', end: '2026-08-23', name: 'Vacances d ete' });
   seedHoliday({ type: 'school', country: 'BE', group: 'BE-NL', start: '2026-07-01', end: '2026-08-31', name: 'Zomervakantie' });
-  const names = getForRange('2026-07-01', '2026-08-31').map((r) => r.name).sort();
+  const names = getForRange(db, '2026-07-01', '2026-08-31').map((r) => r.name).sort();
   assert.deepEqual(names, ['Fete nationale', 'Vacances d ete']);
 });
 

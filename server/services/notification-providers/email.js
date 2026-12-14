@@ -4,7 +4,7 @@
  * Abhaengigkeiten: server/services/email.js, public/utils/html.js
  */
 import { emailService as defaultEmailService } from '../email.js';
-import { esc } from '../../../public/utils/html-escape.js';
+import { esc } from '../../../public/shared/html-escape.js';
 import { NotificationProviderError } from './provider-error.js';
 
 /**
@@ -82,28 +82,42 @@ export const emailProvider = {
    * Wer den Kanal ohne SMTP anlegt, erfaehrt das sonst erst durch einen
    * Testversand - und die Test-Route meldet generisches „Internal error",
    * womit der eine Satz verloren geht, der hier weiterhilft.
+   *
+   * Der Aufrufer reicht die Verbindung seiner Arbeitseinheit durch; der Provider
+   * haelt keine.
+   * @param {import('../../authorize/index.ts').Database} db
+   * @param {{ emailService?: any }} [opts]
    */
-  isAvailable({ emailService = defaultEmailService } = {}) {
-    return emailService.isConfigured();
+  isAvailable(db, { emailService = defaultEmailService } = {}) {
+    return emailService.isConfigured(db);
   },
 
+  /**
+   * @param {{
+   *   db: import('../../authorize/index.ts').Database,
+   *   channel?: any, payload?: any, emailService?: any,
+   *   signal?: AbortSignal, env?: Record<string, string | undefined>,
+   * }} opts - `db` is the connection of the calling unit of work, read once
+   *   at the entry of this send and never held
+   */
   async send({
+    db,
     channel,
     payload,
     emailService = defaultEmailService,
     signal,
     env = process.env,
-  } = {}) {
+  }) {
     const to = String(channel?.config?.toAddress ?? '').trim();
     if (!to) throw new NotificationProviderError('Email notification channel has no recipient address.');
     // Der Grund gehoert in die Meldung: „nicht konfiguriert" ist im
     // Kanal-Testknopf eine Handlungsanweisung, ein generischer Fehler nicht.
-    if (!emailService.isConfigured()) {
+    if (!emailService.isConfigured(db)) {
       throw new NotificationProviderError('Email is not configured. Set up SMTP in Settings before using an email channel.');
     }
 
     const link = absoluteUrl(payload, env.BASE_URL);
-    const send = emailService.sendMail({
+    const send = emailService.sendMail(db, {
       to,
       subject: subjectFor(payload),
       text: renderText(payload, link),

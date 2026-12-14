@@ -6,7 +6,6 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import {
   applyPendingCalendarDeleteOverlay,
   beginOptimisticCalendarDelete,
@@ -486,33 +485,9 @@ test('a committed overlapping delete cannot be resurrected by another Undo', () 
   }
 });
 
-test('calendar page guards the complete range', () => {
-  const calendarPageSource = readFileSync(
-    new URL('../public/pages/calendar.js', import.meta.url),
-    'utf8',
-  );
-  function functionIndex(name, from = 0) {
-    const match = new RegExp(`(?:async\\s+)?function\\s+${name}\\s*\\(`)
-      .exec(calendarPageSource.slice(from));
-    return match ? from + match.index : -1;
-  }
-  function functionSource(name, nextName = null) {
-    const start = functionIndex(name);
-    const end = nextName ? functionIndex(nextName, start + 1) : calendarPageSource.length;
-    assert.notEqual(start, -1, `${name} must exist`);
-    if (nextName) assert.notEqual(end, -1, `${nextName} must follow ${name}`);
-    return calendarPageSource.slice(start, end);
-  }
-
-  const loadRange = functionSource('loadRange', 'openTaskFromCalendar');
-  assert.match(loadRange, /calendarLoads\.run/);
-  assert.match(loadRange, /isCurrent:/);
-  assert.match(loadRange, /state\.rangeFrom\s*=\s*from/);
-  assert.match(loadRange, /applyPendingCalendarDeleteOverlay/);
-
-  const reloadForView = functionSource('reloadForView');
-  assert.match(reloadForView, /calendarLoads\.invalidate\(\)/);
-});
+// The page's use of the coordinator (stale answers, rangeFrom, the pending-delete
+// overlay, reloadForView) is measured on loadRange() itself in
+// test:calendar-occurrence-scope.
 
 test('latest response applier ignores an obsolete request failure', async () => {
   const loads = createCalendarLoadCoordinator();
@@ -833,23 +808,6 @@ test('only the late re-renders go through keepFocus, the gesture render does not
     'Undo re-renders just as late and then puts focus back on the restored row');
 });
 
-test('every calendar delete passes the focus keeper to the scheduler (#1083)', () => {
-  const src = readFileSync(new URL('../public/pages/calendar.js', import.meta.url), 'utf8');
-  const calls = src.split('scheduleCalendarDeleteWithUndo({').slice(1)
-    .map((part) => part.slice(0, part.indexOf('\n  });')));
-  assert.ok(calls.length >= 3, `expected the three delete paths, found ${calls.length}`);
-  // Since R22-F the view hooks come from ONE place (deleteViewHooks): on the
-  // calendar page its own view, over another page (openEventById) the page
-  // below. Every call takes them from there, and the calendar branch keeps both.
-  for (const call of calls) {
-    assert.match(call, /\n\s*\.\.\.deleteViewHooks\(deleteScope\),/,
-      'every delete path takes the view hooks from deleteViewHooks()');
-  }
-  const hooks = src.slice(src.indexOf('function deleteViewHooks('), src.indexOf('async function deleteEvent('));
-  const hosted = hooks.slice(0, hooks.indexOf('let removed'));
-  assert.match(hosted, /\n\s*keepFocus: renderKeepingFocus,/,
-    'without it the default keeps no focus, and the commit render drops it to body');
-  assert.match(hosted, /\n\s*refocusAfterUndo: refocusAfterRender,/,
-    'without it a keyboard Undo leaves focus on body - the toast removed its button first');
-  assert.match(src, /import \{[^}]*\brenderKeepingFocus\b[^}]*\} from '\/components\/modal\.js'/);
-});
+// That every calendar delete path passes renderKeepingFocus and
+// refocusAfterRender is measured on the real delete in
+// test:calendar-occurrence-scope.

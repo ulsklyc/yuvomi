@@ -4,7 +4,7 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
-import { MIGRATIONS_SQL } from '../server/db-schema-test.js';
+import { openSchemaDb, withTransaction } from './helpers/schema-db.js';
 
 let passed = 0;
 let failed = 0;
@@ -28,21 +28,8 @@ function assert(condition, message) {
 // ─── Hilfsfunktion: Schema-DB aufbauen ───────────────────────────────────────
 
 function buildSchemaDb() {
-  const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = ON;');
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-      version     INTEGER PRIMARY KEY,
-      description TEXT NOT NULL,
-      applied_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-    );
-  `);
-  // MIGRATIONS_SQL[1] ist ein zusammengeführter Basis-Snapshot aller Tabellen
-  // bis v10 (kein sequentielles Replay — db-schema-test.js ist kein inkrementeller
-  // Migrations-Log). Migration 42 wird danach als echter Schritt angewendet.
-  db.exec(MIGRATIONS_SQL[1]);
-  if (MIGRATIONS_SQL[42]) db.exec(MIGRATIONS_SQL[42]);
-  return db;
+  // volles Schema aus der Baseline (test/helpers/schema-db.js)
+  return openSchemaDb();
 }
 
 console.log('\n[OIDC-Test] Migration v42 — Schema\n');
@@ -135,12 +122,12 @@ process.env.SESSION_SECRET = 'test-oidc-secret-minimum-32-chars-xx';
 process.env.SESSION_SECURE = 'false';
 
 const { _setTestDatabase } = await import('../server/db.js');
-const sessionDb = buildSchemaDb(); // schema_migrations + alle Migrationen; die sessions-Tabelle legt der BetterSQLiteStore-Konstruktor selbst per CREATE TABLE IF NOT EXISTS an
+const sessionDb = buildSchemaDb(); // volles Schema aus der Baseline (test/helpers/schema-db.js); die sessions-Tabelle legt der BetterSQLiteStore-Konstruktor selbst per CREATE TABLE IF NOT EXISTS an
 _setTestDatabase(sessionDb);
 
 const { findOrCreateOidcUser, assertSsoOnlyAllowed } = await import('../server/auth.js');
 
-function buildOidcTestDb() {
+function buildOidcTestDb({ withAdmin = false } = {}) {
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON;');
   // Minimales Schema für findOrCreateOidcUser-Tests
@@ -200,20 +187,14 @@ function buildOidcTestDb() {
     );
   `);
   // node:sqlite kennt kein `transaction()` wie better-sqlite3; findOrCreateOidcUser
-  // legt Konto und Kontakt in einer Transaktion an (#1357). Dieselbe Semantik:
-  // BEGIN, bei Wurf ROLLBACK und weiterwerfen.
-  db.transaction = (fn) => (...args) => {
-    db.exec('BEGIN');
-    try {
-      const out = fn(...args);
-      db.exec('COMMIT');
-      return out;
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
-  };
-  return db;
+  // legt Konto und Kontakt in einer Transaktion an (#1357). withTransaction()
+  // bildet es ueber withTx() nach (Commit, bei Wurf Rollback und weiterwerfen).
+  const wrapped = withTransaction(db);
+  // Der Administrator aus /setup: vor ihm legt SSO kein Konto an.
+  if (withAdmin) {
+    wrapped.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('setup-admin', 'Setup Admin', 'x', 'admin')").run();
+  }
+  return wrapped;
 }
 
 // Legt einen lokalen, noch nicht verknuepften Family-User samt Kontakt-E-Mail
@@ -232,7 +213,7 @@ function addLocalUserWithEmail(db, username, email, { password = false } = {}) {
 }
 
 test('legt neuen Nutzer aus OIDC-Userinfo an', () => {
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   const userinfo = { sub: 'new-sub-001', email: 'alice@example.com', name: 'Alice', preferred_username: 'alice' };
   const user = findOrCreateOidcUser(db, userinfo);
   assert(user.oidc_sub === 'new-sub-001', `Falscher oidc_sub: ${user.oidc_sub}`);
@@ -541,7 +522,7 @@ test('vergibt eindeutigen username bei Kollision', () => {
 });
 
 test('legt Nutzer ohne Name mit preferred_username als display_name an', () => {
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   const userinfo = { sub: 'no-name-sub', preferred_username: 'dana', email: 'dana@example.com' };
   const user = findOrCreateOidcUser(db, userinfo);
   assert(user.display_name === 'dana', `Falscher display_name: ${user.display_name}`);
@@ -643,25 +624,46 @@ test('der OIDC-Bereiniger laesst genau die Zeichen durch, die das Format erlaubt
   // sass: `sanitizeOidcUsername` filtert ueber eine NEGIERTE Zeichenklasse
   // (`[^a-zA-Z0-9._-]`). Laeuft die auseinander, erzeugt der Bereiniger genau
   // die Namen, die die Validierung danach ablehnt - und dieser Fall faellt in
-  // keinem Test auf, der nur die Validierung prueft.
-  const auth = readFileSync(new URL('../server/auth.js', import.meta.url), 'utf8');
-  const classes = [...auth.matchAll(/\[\^([^\]]+)\]\+?/g)]
-    .map((m) => m[1])
-    .filter((cls) => /a-zA-Z0-9/.test(cls));
-  assert(classes.length >= 1,
-    'Keine negierte Zeichenklasse in server/auth.js gefunden - sanitizeOidcUsername '
-    + 'filtert anders als beim Bau dieses Guards, der Guard gehoert nachgezogen.');
+  // keinem Test auf, der nur die Validierung prueft. Geprueft am Verhalten:
+  // jedes druckbare ASCII-Zeichen einmal mitten in einem preferred_username
+  // durch die echte Anlage geschickt. Ein Zeichen, das das Format erlaubt,
+  // bleibt stehen; jedes andere verschwindet aus dem Namen (Bindestrich, oder
+  // ganz, wenn es als Diakritikum zaehlt wie ^ und `).
+  // Seit #2428 legt SSO erst ein Konto an, wenn der erste Administrator existiert.
+  const db = buildOidcTestDb({ withAdmin: true });
+  const allowedChar = new RegExp(`^[${USERNAME_PATTERN.source.match(/\[([^\]]+)\]/)[1]}]$`);
+  const wrong = [];
+  for (let code = 0x20; code <= 0x7e; code++) {
+    const ch = String.fromCharCode(code);
+    const { username } = /** @type {any} */ (findOrCreateOidcUser(db, { sub: `char-${code}`, preferred_username: `ab${ch}cd` }));
+    // Ein zweiter Treffer auf denselben Namen bekommt ein Suffix: nur der Stamm zaehlt.
+    const stem = username.replace(/-\d+$/, '');
+    const ok = USERNAME_PATTERN.test(username)
+      && (allowedChar.test(ch) ? (username === `ab${ch}cd` || stem === `ab${ch}cd`) : !stem.slice(2, -2).includes(ch));
+    if (!ok) wrong.push(`${JSON.stringify(ch)} -> ${username}`);
+  }
+  assert(wrong.length === 0,
+    `Der Bereiniger weicht vom Format ab: ${wrong.join(', ')}. Ein Bereiniger, der mehr `
+    + 'durchlaesst als die Validierung annimmt, erzeugt Konten, die sich nicht mehr speichern '
+    + 'lassen (#653); einer, der weniger durchlaesst, verbiegt gueltige Namen.');
+});
 
-  const allowed = USERNAME_PATTERN.source.match(/\[([^\]]+)\]/)[1];
-  const mismatched = classes.filter((cls) => cls !== allowed);
-  assert(mismatched.length === 0,
-    `Der Bereiniger laesst "${mismatched.join('", "')}" durch, das Format erlaubt "${allowed}". `
-    + 'Ein Bereiniger, der mehr durchlaesst als die Validierung annimmt, erzeugt Konten, die '
-    + 'sich nicht mehr speichern lassen (#653).');
+test('der OIDC-Bereiniger fasst eine Folge von Bindestrichen zu einem zusammen', () => {
+  // Ein ersetztes Zeichen neben einem Bindestrich (`a -b`) oder zwei
+  // Bindestriche im Namen (`ab--cd`) ergeben genau einen Bindestrich. Haelt
+  // das heutige Verhalten fest (`.replace(/-{2,}/g, '-')` in
+  // server/auth/oidc-accounts.ts): der Zeichen-Test oben setzt nur ein
+  // einzelnes Zeichen ein und sieht diese Zeile nicht.
+  const db = buildOidcTestDb({ withAdmin: true });
+  const cases = [['a -b', 'a-b'], ['ab--cd', 'ab-cd'], ['ab - _cd', 'ab-_cd'], ['xy @@ zw', 'xy-zw']];
+  for (const [index, [raw, expected]] of cases.entries()) {
+    const { username } = /** @type {any} */ (findOrCreateOidcUser(db, { sub: `dash-${index}`, preferred_username: raw }));
+    assert(username === expected, `${JSON.stringify(raw)} -> ${username} statt ${expected}`);
+  }
 });
 
 test('nutzt die E-Mail NICHT als username-Fallback', () => {
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   const userinfo = { sub: 'synology-user-01', email: 'familie@example.com', name: 'Kind Eins' };
   const user = findOrCreateOidcUser(db, userinfo);
   assert(!user.username.includes('@'), `E-Mail als username übernommen: ${user.username}`);
@@ -669,7 +671,7 @@ test('nutzt die E-Mail NICHT als username-Fallback', () => {
 });
 
 test('geteilte Familien-E-Mail erzeugt getrennte, eindeutige Usernamen', () => {
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   const shared = 'familie@example.com';
   const first  = findOrCreateOidcUser(db, { sub: 'kind-eins', email: shared, name: 'Kind Eins' });
   const second = findOrCreateOidcUser(db, { sub: 'kind-zwei', email: shared, name: 'Kind Zwei' });
@@ -679,13 +681,13 @@ test('geteilte Familien-E-Mail erzeugt getrennte, eindeutige Usernamen', () => {
 });
 
 test('sub dient ohne oidc--Präfix als Fallback', () => {
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   const user = findOrCreateOidcUser(db, { sub: '550e8400-e29b-41d4-a716-446655440000' });
   assert(user.username === '550e8400-e29b-41d4-a716-446655440000', `Falscher username: ${user.username}`);
 });
 
 test('nutzt den non-standard username-Claim vor dem sub', () => {
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   const userinfo = { sub: 'daniel@LDAP-Domain', username: 'daniel', email: 'daniel@example.com' };
   const user = findOrCreateOidcUser(db, userinfo);
   assert(user.username === 'daniel', `Falscher username: ${user.username}`);
@@ -710,7 +712,7 @@ test('abgeleiteter username erfüllt immer das app-weite Format', () => {
 });
 
 test('transliteriert Diakritika statt sie zu Bindestrichen zu machen', () => {
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   const user = findOrCreateOidcUser(db, { sub: 'umlaut-sub', preferred_username: 'Björn Müller' });
   assert(user.username === 'Bjorn-Muller', `Falscher username: ${user.username}`);
 });
@@ -718,7 +720,7 @@ test('transliteriert Diakritika statt sie zu Bindestrichen zu machen', () => {
 // ─── oidc_provider aus dem iss-Claim (#653) ───────────────────────────────────
 
 test('speichert den iss-Claim als oidc_provider', () => {
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   process.env.OIDC_ISSUER = 'https://cname.example.com/';
   const user = findOrCreateOidcUser(db, { sub: 'iss-sub-01', iss: 'https://real-idp.example.com/', preferred_username: 'ida' });
   delete process.env.OIDC_ISSUER;
@@ -726,7 +728,7 @@ test('speichert den iss-Claim als oidc_provider', () => {
 });
 
 test('fällt ohne iss-Claim auf OIDC_ISSUER zurück', () => {
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   process.env.OIDC_ISSUER = 'https://idp.example.com/';
   const user = findOrCreateOidcUser(db, { sub: 'iss-sub-02', preferred_username: 'ivo' });
   delete process.env.OIDC_ISSUER;
@@ -767,10 +769,20 @@ function withSignup(value, fn) {
 test('ohne Schalter legt eine unbekannte Identitaet weiterhin ein Konto an', () => {
   // Der Default entscheidet ueber jede bestehende Installation: waere er
   // umgekehrt, spaerrte ein Update jeden SSO-Nutzer aus, der noch kein Konto hat.
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   const user = withSignup(undefined, () => findOrCreateOidcUser(db, { sub: 'default-on', preferred_username: 'dana' }));
   assert(user !== null, 'Der Default muss anlegen, sonst ist das Update ein Ausschluss');
   assert(user.oidc_sub === 'default-on', 'Und zwar mit dem validierten sub');
+});
+
+test('vor der Einrichtung legt SSO kein Konto an (der erste Account ist der Admin aus /setup)', () => {
+  // Sonst waere ein SSO-Mitglied das erste Konto, /setup gesperrt und der
+  // Haushalt ohne Administrator.
+  const db = buildOidcTestDb();
+  const user = withSignup(undefined, () => findOrCreateOidcUser(db, { sub: 'too-early', preferred_username: 'frank' }));
+  assert(user?.refused === 'setup_required', 'Der Callback braucht den Grund, um nach /setup zu leiten');
+  const row = /** @type {{n: number}} */ (db.prepare('SELECT count(*) AS n FROM users').get());
+  assert(row.n === 0, 'Es darf kein Konto entstehen');
 });
 
 test('OIDC_ALLOW_SIGNUP=false legt kein Konto fuer eine unbekannte Identitaet an', () => {
@@ -821,11 +833,10 @@ test('der abgewiesene Fall bekommt einen eigenen Grund, keine Sammelmeldung', ()
   // dieselbe Meldung ("SSO-Anmeldung fehlgeschlagen"). Fuer diesen Fall ist die
   // falsch - beim Anbieter hat alles funktioniert, hier fehlt das Konto - und
   // wer sie liest, sucht den Fehler bei seinem Passwort statt bei seinem Admin.
-  const auth  = readFileSync(new URL('../server/auth.js', import.meta.url), 'utf8');
+  // Dass der Callback diesen Grund nennt, prueft test-staff-sign-in.js am
+  // echten Callback ("SSO bei abgeschalteter Selbstanlage").
   const login = readFileSync(new URL('../public/pages/login.js', import.meta.url), 'utf8');
 
-  assert(auth.includes("'/login?error=oidc_signup_disabled'"),
-    'der Callback nennt den Grund nicht - dann kann die Anmeldeseite ihn nicht unterscheiden');
   assert(login.includes('oidc_signup_disabled') && login.includes('ssoNoAccount'),
     'die Anmeldeseite kennt den Grund nicht und zeigt weiter die Sammelmeldung');
 });
@@ -948,7 +959,7 @@ test('loest eine Verknuepfung, wenn ein Passwort gesetzt ist', () => {
 test('ein per SSO angelegtes Konto darf sich nicht aussperren', () => {
   // Es traegt kein Passwort, sondern den Platzhalter - ohne OIDC kaeme dort
   // niemand mehr hinein.
-  const db = buildOidcTestDb();
+  const db = buildOidcTestDb({ withAdmin: true });
   const user = findOrCreateOidcUser(db, { sub: 'sso-only', preferred_username: 'ssouser' });
   assert(user.password_hash === '$oidc$', 'Vorbedingung: kein echtes Passwort');
 

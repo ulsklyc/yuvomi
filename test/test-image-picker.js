@@ -23,7 +23,7 @@ const CROP_MODULE = path.join(PUBLIC_DIR, 'utils/avatar-crop.js');
 
 const cropSource = readFileSync(CROP_MODULE, 'utf8');
 
-/** Alle .js unter public/, ohne vendor (Fremdcode wird von Hand kopiert). */
+/** Alle .js und .ts unter public/, ohne vendor (Fremdcode wird von Hand kopiert). */
 function jsFiles(dir) {
   const out = [];
   for (const entry of readdirSync(dir)) {
@@ -31,7 +31,7 @@ function jsFiles(dir) {
     if (statSync(full).isDirectory()) {
       if (entry === 'vendor' || entry === 'locales') continue;
       out.push(...jsFiles(full));
-    } else if (entry.endsWith('.js')) {
+    } else if (/\.(js|ts)$/.test(entry)) {
       out.push(full);
     }
   }
@@ -40,6 +40,20 @@ function jsFiles(dir) {
 
 const FILES = jsFiles(PUBLIC_DIR);
 const rel = (f) => path.relative(ROOT, f);
+/**
+ * A file, or the whole folder page it is a part of (public/pages/<module>/, phase 4 E1): the field
+ * and its type check can stand in two parts of the page. Each folder page once, under its folder.
+ */
+const UNITS = (() => {
+  const units = new Map();
+  for (const file of FILES) {
+    const folder = /^(.*\/public\/pages\/[^/]+)\//.exec(file.split(path.sep).join('/'))?.[1];
+    const key = folder ? `${folder}/` : file;
+    if (!units.has(key)) units.set(key, []);
+    units.get(key).push(file);
+  }
+  return [...units].map(([unit, files]) => ({ unit, source: files.map((/** @type {any} */ f) => readFileSync(f, 'utf8')).join('\n') }));
+})();
 
 // ---------------------------------------------------------------------------
 // 1. Der Dialog bleibt privat
@@ -152,9 +166,8 @@ test('jedes reine Bildfeld neben einem Zuschnitt filtert dieselben Typen', () =>
 test('ein reines Bildfeld ohne Zuschnitt prüft Typ und Größe selbst', () => {
   let checked = 0;
 
-  for (const file of FILES) {
+  for (const { unit: file, source } of UNITS) {
     if (file === CROP_MODULE) continue;
-    const source = readFileSync(file, 'utf8');
     if (usesPicker(source)) continue;
     const lists = imageOnlyAcceptLists(source, file);
     if (!lists.length) continue;

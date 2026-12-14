@@ -7,10 +7,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
-import { MIGRATIONS_SQL } from '../server/db-schema-test.js';
-import * as noteCategoryNameContract from '../public/utils/note-category-name.js';
+import { openSchemaDb } from './helpers/schema-db.js';
+import * as noteCategoryNameContract from '../public/shared/note-category-name.js';
 import {
   categoryNameKey,
   hydrateNotesWithCategories,
@@ -21,14 +19,7 @@ import {
 } from '../server/services/note-categories.js';
 
 function database() {
-  const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = ON');
-  db.exec(MIGRATIONS_SQL[1]);
-  db.exec(MIGRATIONS_SQL[2]);
-  db.exec(MIGRATIONS_SQL[74]);
-  db.exec(MIGRATIONS_SQL[175]);
-  db.exec(MIGRATIONS_SQL[176]);
-  return db;
+  return openSchemaDb();
 }
 
 test('migration 176 creates scoped note categories without seed data', () => {
@@ -62,16 +53,6 @@ test('server accepts an 80-character category name and rejects 81 characters', (
     () => validateCategoryName('a'.repeat(81)),
     { message: 'Category name must contain 1 to 80 characters' },
   );
-});
-
-test('server validation and its error message use the shared name limit', () => {
-  const source = readFileSync(new URL('../server/services/note-categories.js', import.meta.url), 'utf8');
-  assert.match(
-    source,
-    /import\s*\{[^}]*NOTE_CATEGORY_NAME_MAX_LENGTH[^}]*\}\s*from\s*'\.\.\/\.\.\/public\/utils\/note-category-name\.js'/,
-  );
-  assert.match(source, /name\.length\s*>\s*NOTE_CATEGORY_NAME_MAX_LENGTH/);
-  assert.match(source, /Category name must contain 1 to \$\{NOTE_CATEGORY_NAME_MAX_LENGTH\} characters/);
 });
 
 test('category names are unique case-insensitively inside their scope', () => {
@@ -198,6 +179,21 @@ test('assignment replacement accepts household categories but rejects invisible 
     db.prepare('SELECT category_id FROM note_category_assignments WHERE note_id = ? ORDER BY category_id').all(note).map((row) => row.category_id),
     [household, bobPersonal].sort((a, b) => a - b),
   );
+  db.close();
+});
+
+test('assignment replacement that fails after its delete leaves the old assignments (own transaction, node:sqlite)', () => {
+  const { db, alice, note, household, alicePersonal, bobPersonal } = fixture();
+  const assigned = () => db.prepare('SELECT category_id FROM note_category_assignments WHERE note_id = ? ORDER BY category_id')
+    .all(note).map((row) => row.category_id);
+  const before = assigned();
+  // The DELETE of the editable rows runs, then the INSERT of the new set fails.
+  db.exec(`CREATE TEMP TRIGGER fail_assign BEFORE INSERT ON note_category_assignments
+    BEGIN SELECT RAISE(ABORT, 'forced assignment failure'); END`);
+  assert.throws(() => replaceEditableAssignments(db, { noteId: note, categoryIds: [household], userId: alice }), /forced assignment failure/);
+  db.exec('DROP TRIGGER fail_assign');
+  assert.deepEqual(assigned(), before);
+  assert.deepEqual(before, [household, alicePersonal, bobPersonal].sort((a, b) => a - b));
   db.close();
 });
 

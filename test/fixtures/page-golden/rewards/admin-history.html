@@ -1,0 +1,266 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/rewards/ledger 200
+# GET /api/v1/rewards/overview 200
+# GET /api/v1/rewards/redemptions?status=pending&kind=all 200
+<main id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard rewards-page" data-composition="dashboard">
+    <header class="page-toolbar page-toolbar--narrow page-toolbar--tabs-title rewards-toolbar">
+      <h1 class="page-toolbar__title" id="rewards-title">
+        Belohnungen
+      </h1>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Belohnungen" class="has-seg-indicator page-toolbar__bar rewards-tabs u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="rewards-content" aria-current="page" aria-selected="true" class="rw-tab sub-tab sub-tab--active" data-seg-active data-tab-id="overview" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Punkte
+          </span>
+        </button>
+        <button aria-controls="rewards-content" aria-selected="false" class="rw-tab sub-tab" data-tab-id="catalog" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Prämien
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="rewards-content" id="rewards-content">
+      <div class="rewards-content__inner">
+        <div class="page-columns">
+          <div class="page-columns__main">
+            <section aria-labelledby="rw-ledger-title" class="rw-ledger-view rw-section">
+              <button class="rw-back" data-rw-back type="button">
+                <i aria-hidden="true" data-lucide="chevron-left">
+                </i>
+                <span>
+                  Punkte
+                </span>
+              </button>
+              <h2 class="rw-section__title u-section-title" id="rw-ledger-title">
+                Verlauf
+              </h2>
+              <div aria-label="Nach Person filtern" class="page-chip-row rw-chips" data-person-chips="ledger-member" role="group">
+                <button aria-pressed="true" class="filter-chip filter-chip--active filter-chip--sm" data-filter="ledger-member" data-value type="button">
+                  <span>
+                    Alle
+                  </span>
+                </button>
+                <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="ledger-member" data-value="3" type="button">
+                  <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #D97706; color: var(--color-ink-on-bright);">
+                    CH
+                  </span>
+                  <span>
+                    child
+                  </span>
+                </button>
+                <button aria-pressed="false" class="filter-chip filter-chip--sm" data-filter="ledger-member" data-value="2" type="button">
+                  <span aria-hidden="true" class="filter-chip__swatch" style="--swatch-color: #059669; color: var(--color-ink-on-bright);">
+                    ME
+                  </span>
+                  <span>
+                    member
+                  </span>
+                </button>
+              </div>
+              <ul class="row-carrier rw-ledger">
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.tie-second
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +7
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.tie-first
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +6
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.zero
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--neg">
+                    −0
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--adjust">
+                    <i aria-hidden="true" data-lucide="sliders-horizontal">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.adjust
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +5
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--reversal">
+                    <i aria-hidden="true" data-lucide="undo-2">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      Aufgabe wieder geöffnet
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--neg">
+                    −4
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--earn">
+                    <i aria-hidden="true" data-lucide="check-circle">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      Aufgabe erledigt
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +4
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.bonus.1
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +10
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.bonus.2
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +11
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.bonus.3
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +12
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.bonus.4
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +13
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.bonus.5
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +14
+                  </span>
+                </li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button aria-label="Bonus vergeben" class="page-fab" data-dock-label="Bonus" id="rewards-fab" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

@@ -1,6 +1,6 @@
 /**
  * Tests: die Fehler der Aufgaben-Seite (#1909)
- * Module: server/routes/tasks.js; public/pages/tasks.js
+ * Module: server/routes/tasks/; public/pages/tasks.js
  *
  * Die Seite zeigte bei jedem gescheiterten Schreibweg `err.message` - den Text
  * des Servers ("Task not found.") oder den des Browsers, in jeder Sprache der
@@ -20,8 +20,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
-import express from 'express';
 import Database from 'better-sqlite3-multiple-ciphers';
 
 process.env.DB_PATH = ':memory:';
@@ -42,9 +40,9 @@ globalThis.window.yuvomi = {
 Object.defineProperty(globalThis, 'navigator', { value: { ...globalThis.navigator, onLine: true }, configurable: true, writable: true });
 
 const { MIGRATIONS, get, _setTestDatabase } = await import('../server/db.js');
-const { default: tasksRouter } = await import('../server/routes/tasks.js');
+const { createTasksApp } = await import('./tasks-app.js');
 const { setPermissions } = await import('../public/permissions.js');
-const { __test: tasks } = await import('../public/pages/tasks.js');
+const { __test: tasks } = await import('../public/pages/tasks/index.ts');
 const { CASE_MESSAGES, GONE_REASONS } = await import('../public/utils/friendly-error.js');
 
 // ---------------------------------------------------------------------------
@@ -73,15 +71,15 @@ test.after(() => db.close());
 const admin = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
   VALUES ('ada', 'Ada', '$2b$12$x', 'admin')`).run().lastInsertRowid;
 
-const app = express();
-app.use(express.json({ limit: '1mb' }));
-app.use((req, _res, next) => {
-  req.authUserId = admin;
-  req.authRole = 'admin';
-  req.session = { userId: admin, role: 'admin' };
-  next();
+const app = await createTasksApp({
+  auth: (req, _res, next) => {
+    req.authUserId = admin;
+    req.authRole = 'admin';
+    req.session = { userId: admin, role: 'admin' };
+    next();
+  },
+  jsonLimit: '1mb',
 });
-app.use('/api/v1/tasks', tasksRouter);
 const server = http.createServer(app);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 test.after(() => new Promise((r) => server.close(r)));
@@ -211,7 +209,7 @@ const FAELLE = [
 test('Personenwahl: der Fall wird sein Satz, nie der Text des Servers', async () => {
   tasks.state.users = [{ id: 3, display_name: 'Mia' }];
   for (const [err, expected] of FAELLE) {
-    const { calls } = await mit({ patch: async () => { throw err; } }, () => tasks.completeTaskFor(container(), 7, 3));
+    const { calls } = await mit({ patch: async () => { throw err; } }, () => tasks.completeTaskFor(/** @type {any} */ (container()), 7, 3));
     assert.deepEqual(messages(), [[expected, 'danger']], `${err.status} ${err.data.reason ?? ''}`);
     assertNoServerText();
     assert.ok(reloaded(calls), 'die Liste kommt frisch');
@@ -222,7 +220,7 @@ test('Personenwahl: der Fall wird sein Satz, nie der Text des Servers', async ()
 test('Rueckgaengig nach dem Abhaken: eine verschwundene Aufgabe sagt es und laedt die Liste, alles andere nur den Satz', async () => {
   for (const [err, expected] of FAELLE) {
     const { calls } = await mit({ patch: async () => { throw err; } }, async () => {
-      tasks.acknowledgeStatusToggle(container(), 7, 'done', { data: { id: 7 } });
+      tasks.acknowledgeStatusToggle(/** @type {any} */ (container()), 7, 'done', { data: { id: 7 } });
       const undo = toasts[0][2];
       toasts.length = 0;
       await undo();
@@ -238,7 +236,7 @@ test('Brett: ein gescheiterter Spaltenwechsel sagt den Satz der App', async () =
   tasks.state.viewMode = 'kanban';
   try {
     for (const [err, expected] of FAELLE) {
-      await mit({ patch: async () => { throw err; } }, () => tasks.runColumnMove({ id: 7, status: 'open', archived_at: null }, 'done', container()));
+      await mit({ patch: async () => { throw err; } }, () => tasks.runColumnMove(/** @type {any} */ ({ id: 7, status: 'open', archived_at: null }), 'done', /** @type {any} */ (container())));
       assert.deepEqual(messages(), [[expected, 'danger']], `${err.status}`);
       assertNoServerText();
     }
@@ -255,7 +253,7 @@ test('Reihenfolge zuruecksetzen: der Satz der App, und eine verschwundene Aufgab
       : null),
   };
   for (const [err, expected] of FAELLE) {
-    const { calls } = await mit({ post: async () => { throw err; } }, () => tasks.resetTaskOrder(group, container()));
+    const { calls } = await mit({ post: async () => { throw err; } }, () => tasks.resetTaskOrder(/** @type {any} */ (group), /** @type {any} */ (container())));
     if (!calls.some(([verb]) => verb === 'POST')) assert.fail('resetTaskOrder hat nicht gesendet - die Attrappe der Gruppe passt nicht mehr');
     const label = `${err.status} ${err.data.reason ?? ''}`;
     assert.deepEqual(messages(), [[expected, 'danger']], label);
@@ -282,7 +280,7 @@ test('Mehrere loeschen: eine schon geloeschte Aufgabe zaehlt als geloescht; alle
       globalThis.__undoStub = (o) => { opts = o; };
       tasks.state.selectedTaskIds = new Set([7, 8]);
       try {
-        await tasks.runBulkAction('delete', container());
+        await tasks.runBulkAction('delete', /** @type {any} */ (container()));
       } finally {
         delete globalThis.__undoStub;
       }
@@ -318,9 +316,9 @@ async function saveInEditForm(err, taskId = '7') {
     put: async () => { throw err; },
     post: async () => { throw err; },
   }, async () => {
-    globalThis.document = { getElementById: (id) => nodes[id] ?? null, documentElement: realDocument.documentElement, addEventListener() {} };
+    globalThis.document = /** @type {any} */ ({ getElementById: (/** @type {any} */ id) => nodes[id] ?? null, documentElement: realDocument.documentElement, addEventListener() {} });
     try {
-      await tasks.handleFormSubmit({ preventDefault() {}, target: form }, { container: null, onChanged: async () => { changed += 1; } });
+      await tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: /** @type {any} */ (form) }), { container: null, onChanged: async () => { changed += 1; } });
     } finally {
       globalThis.document = realDocument;
       delete globalThis.__rruleValues;
@@ -372,9 +370,9 @@ test('#1997: Erfolg nach Dialogwechsel - Aufgabe speichern und Schlagwort setzen
       start_date: '', due_date: '2030-06-15', due_time: '', points: '0',
     })) form[name] = feld(value);
     globalThis.__rruleValues = { is_recurring: 0, valid_until: true };
-    globalThis.document = { getElementById: (id) => nodes[id] ?? null, documentElement: realDocument.documentElement, addEventListener() {} };
+    globalThis.document = /** @type {any} */ ({ getElementById: (/** @type {any} */ id) => nodes[id] ?? null, documentElement: realDocument.documentElement, addEventListener() {} });
     try {
-      await tasks.handleFormSubmit({ preventDefault() {}, target: form }, { container: null, onChanged: async () => {} });
+      await tasks.handleFormSubmit(/** @type {any} */ ({ preventDefault() {}, target: /** @type {any} */ (form) }), { container: null, onChanged: async () => {} });
     } finally {
       globalThis.document = realDocument;
       delete globalThis.__rruleValues;
@@ -383,7 +381,7 @@ test('#1997: Erfolg nach Dialogwechsel - Aufgabe speichern und Schlagwort setzen
   const schlagwort = async () => {
     let opts = null;
     globalThis.__openModal = (o) => { opts = o; };
-    try { tasks.openBulkTagDialog([7, 8], 'add', container()); } finally { delete globalThis.__openModal; }
+    try { tasks.openBulkTagDialog([7, 8], 'add', /** @type {any} */ (container())); } finally { delete globalThis.__openModal; }
     assert.ok(opts, 'der Dialog wurde geoeffnet');
     const handlers = {};
     const form = { elements: { tag: feld('garten') }, addEventListener(type, fn) { handlers[type] = fn; } };
@@ -433,7 +431,24 @@ test('Abhaken scheitert: der Satz nennt die Aufgabe und ihren Stand - ein bekann
   } finally {
     tasks.state.tasks = vorher;
   }
-  const src = readFileSync(new URL('../public/pages/tasks.js', import.meta.url), 'utf8');
-  assert.equal([...src.matchAll(/showToast\(toggleFailedSentence\(err, (?:taskId|id), nextStatus\), 'danger'\)/g)].length, 2,
-    'Haken und Wisch sagen denselben Satz');
+});
+
+test('Phase 4 (2c): der Schlagwort-Dialog zeichnet seine Vorschlaege als Daten', async () => {
+  const { mountedMarkup } = await import('./lit-markup.js');
+  const { parseHtml, select } = await import('./fake-dom.js');
+  const tag = '"><img src=x onerror=alert(1)>';
+  const before = tasks.state.allTags;
+  tasks.state.allTags = [{ tag, count: 1 }, { tag: 'garten', count: 1 }];
+  /** @type {any} */
+  let opts = null;
+  /** @type {any} */ (globalThis).__openModal = (/** @type {any} */ o) => { opts = o; };
+  try { tasks.openBulkTagDialog([7, 8], 'add', /** @type {any} */ (container())); } finally {
+    delete (/** @type {any} */ (globalThis)).__openModal;
+    tasks.state.allTags = before;
+  }
+  const root = parseHtml(mountedMarkup(opts));
+  assert.equal(select(root, 'img').length, 0, 'ein Schlagwort wird kein Element');
+  assert.deepEqual(select(root, '#bulk-tag-suggestions option').map((o) => o.getAttribute('value')), [tag, 'garten']);
+  assert.equal(select(root, 'form#bulk-tag-form input#bulk-tag-input[name="tag"]').length, 1, 'das Feld, das das Absenden liest');
+  assert.match(select(root, '.task-field-hint')[0]?.textContent ?? '', /tasks\.bulkTagHint/);
 });

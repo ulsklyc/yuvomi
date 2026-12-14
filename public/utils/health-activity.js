@@ -12,7 +12,7 @@
  *        damit die Funktionen in Node ohne Browser-Umgebung getestet werden.
  */
 
-import { addLocalDays, parseLocalDateKey, startOfLocalWeekKey, todayKey } from '/utils/date.js';
+import { addLocalDays, parseLocalDateKey, startOfLocalWeekKey, todayKey } from '/shared/date.js';
 import { isRollingAnchor, stepVitalAnchor } from '/utils/health-vitals.js';
 
 // --------------------------------------------------------

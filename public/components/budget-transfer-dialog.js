@@ -4,7 +4,7 @@ import { t } from '/i18n.js';
 import { esc, REQUIRED_MARK } from '/utils/html.js';
 import { openModal, closeModal, reportFieldErrors, refocusAfterRender, captureModalContext, captureOpenContext, isModalContextCurrent, advancedSection } from '/components/modal.js';
 import { budgetCategoryLabel } from '/utils/category-labels.js';
-import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/utils/date.js';
+import { todayKey, monthPeriodKeys, defaultDateInPeriod } from '/shared/date.js';
 import { parseAmountInput, amountToInput } from '/utils/money.js';
 import { amountFieldHtml, setAmountUnit, amountFieldError } from '/utils/amount-field.js';
 import { budgetToggleHtml, budgetIntervalFieldsHtml, wireBudgetIntervalFields } from '/components/budget-recurrence-fields.js';
@@ -49,11 +49,12 @@ export function transferFieldsHtml({ transfer = null, accounts, categories, mont
     ${field('bt-category', 'budget.categoryLabel', `<select class="form-input" id="bt-category">${categoryOptions}</select>`)}
     <div class="form-group" id="bt-subcategory-group" hidden><label class="form-label" for="bt-subcategory">${t('budget.subcategoryLabel')}</label><select class="form-input" id="bt-subcategory"></select></div>
     ${budgetMode === 'personal' ? field('bt-visibility', 'budget.visibilityLabel', `<select class="form-input" id="bt-visibility">${['private', 'shared', 'shared_amount'].map(v => `<option value="${v}"${v === (transfer?.visibility ?? 'private') ? ' selected' : ''}>${t(`budget.visibility_${v}`)}</option>`).join('')}</select>`) : ''}
+    ${/* Wie im Buchungsdialog (#2534): eigene Zeile vor "Wiederkehrend", hinter "Weitere Angaben". */ ''}
+    <div class="form-group">${budgetToggleHtml('bt-confirm', 'budget.confirmFirstLabel', { checked: Boolean(recurring ? schedule?.recurrence_confirm : /** @type {any} */ (transfer)?.is_pending) })}</div>
     <div class="form-group">${budgetToggleHtml('bt-recurring', 'budget.recurringLabel', { checked: recurring, disabled: Boolean(transfer) })}</div>
     <div class="form-group" id="bt-recurrence"${recurring ? '' : ' hidden'}>
       ${budgetIntervalFieldsHtml('bt', schedule?.recurrence_interval ?? 'monthly', schedule?.recurrence_interval_count ?? 1)}
-      <div class="form-group">${budgetToggleHtml('bt-confirm', 'budget.confirmFirstLabel', { checked: Boolean(schedule?.recurrence_confirm) })}</div>
-    </div>`, { hint: t('budget.transferMoreDetailsHint'), open: recurring })}
+    </div>`, { hint: t('budget.transferMoreDetailsHint'), open: recurring || Boolean(/** @type {any} */ (transfer)?.is_pending) })}
 `;
 }
 
@@ -93,8 +94,9 @@ export function wireTransferForm(panel, { transfer = null, accounts = [], curren
   panel.querySelector('#bt-category').addEventListener('change', () => syncSubcategory());
   syncSubcategory(transfer?.subcategory ?? 'saving');
   const scope = panel.querySelector('#bt-scope');
+  const recurringTransfer = Boolean(/** @type {any} */ (transfer)?.is_recurring || /** @type {any} */ (transfer)?.recurrence_parent_id);
   const syncRecurrenceEditing = () => {
-    for (const id of ['interval', 'interval-count', 'confirm']) {
+    for (const id of ['interval', 'interval-count', ...(recurringTransfer ? ['confirm'] : [])]) {
       const input = panel.querySelector('#bt-' + id);
       if (input) input.disabled = Boolean(transfer) && scope?.value !== 'series';
     }
@@ -143,9 +145,12 @@ export function wireTransferForm(panel, { transfer = null, accounts = [], curren
     if (!body.title) body.title = transferTitle(accounts.find(a => a.id === body.from_account_id)?.name, accounts.find(a => a.id === body.to_account_id)?.name);
     if (panel.querySelector('#bt-visibility')) body.visibility = value('visibility');
     const suffix = panel.querySelector('#bt-scope')?.value === 'series' ? '/series' : '';
-    if (!transfer || suffix) Object.assign(body, { is_recurring: panel.querySelector('#bt-recurring').checked,
+    const isRecurring = panel.querySelector('#bt-recurring').checked;
+    const confirm = panel.querySelector('#bt-confirm').checked;
+    if (!isRecurring) Object.assign(body, { is_pending: confirm });
+    if (!transfer || suffix) Object.assign(body, { is_recurring: isRecurring,
       recurrence_interval: value('interval'), recurrence_interval_count: Number(value('interval-count')),
-      recurrence_confirm: panel.querySelector('#bt-confirm').checked });
+      recurrence_confirm: isRecurring && confirm });
     const context = captureModalContext();
     button.disabled = true;
     try {

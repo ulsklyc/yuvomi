@@ -1,0 +1,80 @@
+/**
+ * Module: OpenAPI component schemas - birthdays (strand 4S, S2)
+ * Purpose: the request and response schemas of this module, composed into
+ *          the document by server/openapi/schemas.js. Moved unchanged from
+ *          there; the document order is the order of this object.
+ */
+import { MAX_TEXT, MAX_TITLE } from '../../api/formats.ts';
+
+// Die Erinnerungsfelder spiegeln `validateReminder()` in
+// server/routes/birthdays.js; die Obergrenze ist 999 Wochen in Minuten.
+const BIRTHDAY_REMINDER_MAX_MINUTES = 999 * 10080;
+
+// WEIT mit Absicht (#2810): ein Wert, der genau dem gespeicherten entspricht,
+// geht unveraendert durch, auch ausserhalb der Regeln - das kann nur der
+// Handler pruefen, er kennt den Bestand. Das Frontend schickt Text.
+const reminderValue = { anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'null' }] };
+
+const birthdayInputProperties = {
+  name: { type: 'string', minLength: 1, maxLength: MAX_TITLE },
+  // Kein `format: date`: mit `year_unknown` ersetzt der Handler das Jahr, bevor
+  // er den Kalender prueft (ein 29.02. eines Gemeinjahres ist dann gueltig).
+  birth_date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The birth date `YYYY-MM-DD`. With `year_unknown` its year is a placeholder: the server stores 2000 (a leap year, so 29 February stays valid) whatever year is sent.' },
+  year_unknown: {
+    description: 'The year of birth is unknown (#2095): only day and month of `birth_date` count, and `next_age` is null. Responses carry it as 0 or 1; null counts as false. Omitted on update, the stored value stays; turning it off needs a `birth_date` with its real year in the same request.',
+    oneOf: [
+      { type: 'boolean' },
+      { type: 'integer', enum: [0, 1] },
+      { type: 'null' },
+    ],
+  },
+  name_day: { type: ['string', 'null'], pattern: '^\\s*(\\d{2}-\\d{2}\\s*)?$', description: 'Month and day (`MM-DD`), or null or "" to clear it.' },
+  notes: { type: ['string', 'null'], maxLength: MAX_TEXT },
+  photo_data: { type: ['string', 'null'], description: 'A base64 image data URL (png, jpeg, webp, gif), or null to remove it.' },
+  reminder_offset: {
+    ...reminderValue,
+    description: `Lead time before 12:00 on the birthday in the household time zone. Whole minutes from 0 to ${BIRTHDAY_REMINDER_MAX_MINUTES} as a number or digit string (\`"1440"\` = one day before), \`"custom"\` to use \`reminder_custom_amount\` and \`reminder_custom_unit\`, \`""\` for no reminder and no calendar event, or null for the day itself. On update, a value equal to the one already stored is accepted unchanged even if it lies outside these rules, so older records stay editable; the route checks the rules and answers 400.`,
+  },
+  reminder_custom_amount: {
+    ...reminderValue,
+    description: 'Amount for a custom lead time, a whole number 1-999 as a number or digit string. Empty or null means unset (counted as 1). The stored value is accepted unchanged on update.',
+  },
+  reminder_custom_unit: {
+    type: ['string', 'null'],
+    description: 'Unit for a custom lead time: `minutes`, `hours`, `days` or `weeks`. Empty or null means unset (counted as days). The stored value is accepted unchanged on update.',
+  },
+  contact_id: {
+    anyOf: [
+      { type: 'integer', minimum: 1 },
+      { type: 'null' },
+      { type: 'string', maxLength: 0 },
+    ],
+    description: 'Links the birthday to a contact of the household (Critique R22, D7), or null (or "") to unlink it. Linking needs read access to the `contacts` module as well (for API tokens `contacts:read`), otherwise 403. A contact can carry one birthday: one already linked elsewhere is refused with 409. Birthdays of household members cannot be linked. Linking does not copy or follow the contact\'s date. Omitted on update, the link stays; the value already stored is accepted unchanged.',
+  },
+};
+
+const birthdayUpdateProperties = {
+  ...birthdayInputProperties,
+  // null leaves name and date as they are; "" leaves the date as well.
+  name: { type: ['string', 'null'], minLength: 1, maxLength: MAX_TITLE },
+  birth_date: { ...birthdayInputProperties.birth_date, type: ['string', 'null'], pattern: '^(\\d{4}-\\d{2}-\\d{2})?$' },
+};
+
+export const birthdaysSchemas = {
+  BirthdayCreateInput: {
+    type: 'object',
+    required: ['name', 'birth_date'],
+    properties: birthdayInputProperties,
+  },
+  BirthdayUpdateInput: {
+    type: 'object',
+    properties: birthdayUpdateProperties,
+  },
+  BirthdayImportInput: {
+    type: 'object',
+    required: ['contact_ids'],
+    properties: {
+      contact_ids: { type: 'array', minItems: 1, maxItems: 500, items: { type: 'integer' }, description: 'The contacts to import, at most 500 per request.' },
+    },
+  },
+};

@@ -41,7 +41,7 @@ export const NAVIGATE_DEPS = Object.freeze([
   // Browser
   'location', 'history', 'window', 'document',
   // Verlassen-Schutz und Overlay-History
-  'hasLeaveGuard', 'mayLeave', 'whenHistorySettled', 'consumeOverlayMarker',
+  'hasLeaveGuard', 'mayLeave', 'whenHistorySettled', 'historyStepPending', 'consumeOverlayMarker', 'leaveModalRoute',
   // Sitzung
   'auth', 'syncPreferencesOnce', 'startSessionPolling', 'loadReminderStyles', 'initReminders', 'initPush',
   'armScreensaver', 'showSessionUnreachable', 'forgetSessionState', 'holdOfflineSession',
@@ -192,7 +192,9 @@ export function unlessAborted(promise, signal) {
 
 /**
  * @param {object} state - der geteilte Zustand, Felder wie in NAVIGATE_STATE
- * @param {object} deps - Abhaengigkeiten, Namen wie in NAVIGATE_DEPS
+ * @param {Record<string, any>} deps - Abhaengigkeiten, Namen wie in NAVIGATE_DEPS
+ *   (createNavigate prueft beim Aufruf, dass jede da ist; `object` liess tsc
+ *   jede einzelne als fehlende Eigenschaft melden)
  * @returns {(path: string, userOrPushState?: object|boolean, pushState?: boolean) => Promise<void>}
  */
 export function createNavigate(state, deps) {
@@ -204,7 +206,7 @@ export function createNavigate(state, deps) {
   const {
     ROUTES, allRoutes, unknownPathDetour, publicPathDetour, detourPaths, canAccessNavModule,
     location, history, window, document,
-    hasLeaveGuard, mayLeave, whenHistorySettled, consumeOverlayMarker,
+    hasLeaveGuard, mayLeave, whenHistorySettled, historyStepPending, consumeOverlayMarker, leaveModalRoute,
     auth, syncPreferencesOnce, startSessionPolling, loadReminderStyles, initReminders, initPush,
     armScreensaver, showSessionUnreachable, forgetSessionState, holdOfflineSession,
     rememberScrollPosition, scrollPositionFor, renderPage, adoptPageFab, updateNav, topLevelSection,
@@ -561,6 +563,22 @@ export function createNavigate(state, deps) {
         return;
       }
 
+      /* ERST LANDET DAS BACK() EINES EBEN GESCHLOSSENEN DIALOGS (#3161).
+       * Ein Tipp, der hinter einer laufenden Navigation wartet, bricht sie
+       * ab; mit ihr endet die alte Seite, und ihr Dialog gibt seinen
+       * History-Marker mit einem back() zurueck (utils/overlay-history.js).
+       * Das wirkt asynchron. Schriebe dieser Wechsel davor seinen Eintrag,
+       * truege das spaete back() die Adresse danach wieder auf die alte
+       * Seite, waehrend die neue gezeichnet wird (in CI gemessen: '/' ueber
+       * den Aufgaben). Gewartet wird nur, wenn ein eigener Schritt unterwegs
+       * ist; sonst bleibt der Wechsel ohne Pause. VOR dem Verbrauch von
+       * `replaceNextEntry`: wird dieser Wechsel beim Warten ueberholt, erbt
+       * der naechste die Ersetzung (Codex an #3167). */
+      if (pushState && historyStepPending()) {
+        await whenHistorySettled();
+        if (run.signal.aborted) return;
+      }
+
       // Nur die direkt folgende Navigation tritt an die Stelle einer ueberholten.
       const replaceEntry = replaceNextEntry;
       replaceNextEntry = false;
@@ -582,6 +600,12 @@ export function createNavigate(state, deps) {
         if (consumeOverlayMarker() || replaceEntry || isCurrentAddress(address, location)) history.replaceState({ path }, '', address);
         else history.pushState({ path }, '', address);
       }
+      // DIE ALTE SEITE IST AB HIER VERLASSEN, auch wenn ihr Signal erst nach dem
+      // Laden des Zielmoduls faellt (renderPage): Oeffnungswuensche, Kontexte
+      // und ein noch offener Dialog enden jetzt (components/modal.js). Nach
+      // consumeOverlayMarker(), das den Dialog mit seinem History-Eintrag
+      // schliesst; auch fuer Zurueck und Soft-Navigation.
+      leaveModalRoute();
 
       // Soft-Navigation innerhalb desselben Moduls (z. B. Settings-Blatt → Blatt
       // oder Browser-Zurück innerhalb der Einstellungen): Das bereits gerenderte

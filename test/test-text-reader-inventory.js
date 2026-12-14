@@ -48,6 +48,10 @@ function tree(suites = {}) {
     'test/css-rules.js': "import { readFileSync } from 'node:fs';\nexport function* eachRule(css) { yield css; }\n"
       + "export function globalHiddenRule() {\n  return readFileSync(new URL('../public/styles/a.css', import.meta.url), 'utf8');\n}\n",
     'test/source-text.js': 'export function withoutCommentsKeepingLines(src) { return src; }\n',
+    // A read helper one folder down, the way test/helpers/auth-sources.js reads the auth layer.
+    'test/helpers/sources.js': "import { readFileSync } from 'node:fs';\nimport { join } from 'node:path';\nimport { fileURLToPath } from 'node:url';\n"
+      + "const ROOT = fileURLToPath(new URL('../../', import.meta.url));\n"
+      + "export function readSources() {\n  return [{ path: 'server/x.js', text: readFileSync(join(ROOT, 'server', 'x.js'), 'utf8') }];\n}\n",
     // A helper that reads while it loads: a constant taken from the source.
     'test/harness.js': "import { readFileSync } from 'node:fs';\n"
       + "const DELAY = (() => Number(/b = (\\d+)/.exec(readFileSync(new URL('../public/pages/b.js', import.meta.url), 'utf8'))?.[1]))();\n"
@@ -161,6 +165,20 @@ test('a read helper from test/ counts where it is called, a text helper only wit
   assert.equal(fixture.wide, false);
   const stripped = measure(`${HEAD}import { withoutCommentsKeepingLines } from './source-text.js';\nconst src = withoutCommentsKeepingLines(readFileSync(new URL('../server/x.js', import.meta.url), 'utf8'));\n`);
   assert.deepEqual(stripped.targets, ['server/x.js']);
+});
+
+test('a read helper from test/helpers/ counts: called, spread, or through a dynamic import', () => {
+  // test-two-factor.js, test-cookie-secure-flag.js and test-session-sliding.js read
+  // the auth layer through test/helpers/auth-sources.js; before, the detector looked
+  // for helpers in test/ only and the suites' entries named server/auth.js by hand.
+  const called = measure("import { readSources } from './helpers/sources.js';\nfor (const { text } of readSources()) void text;\n");
+  assert.deepEqual(called.targets, ['server/x.js']);
+  const spread = measure("import { readSources } from './helpers/sources.js';\nconst all = [...readSources(), { path: 'y', text: '' }];\n");
+  assert.deepEqual(spread.targets, ['server/x.js'], 'a spread calls the helper');
+  const dynamic = measure("import test from 'node:test';\ntest('scan', async () => {\n  const { readSources } = await import('./helpers/sources.js');\n  const all = [...readSources()];\n});\n");
+  assert.deepEqual(dynamic.targets, ['server/x.js']);
+  const member = measure("import { readSources } from './helpers/sources.js';\nconst cache = { readSources: () => [] };\nconst none = cache.readSources();\n");
+  assert.equal(member.narrow, false, 'a method of the same name is no call of the helper');
 });
 
 test('a comment is no read', () => {
@@ -330,6 +348,34 @@ test('an entry without its suite, a target without its file and a wrong shape ar
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('--trace reports a stale target and --update --trace drops it, never the last one (#3224)', () => {
+  const root = tree({ 'test-reader.js': READER, 'test-second.js': READER, 'test-third.js': READER });
+  const traceFile = join(root, 'trace.tsv');
+  try {
+    const entry = { class: 'M', sBlocks: 1, targets: ['public/pages/a.js', 'public/pages/b.js', 'server/routes/'], fate: 'falls-with:public/pages/a.js' };
+    const quiet = { class: 'V', sBlocks: 0, targets: ['public/pages/a.js', 'public/styles/a.css'], fate: 'stays:executed' };
+    const moved = { class: 'V', sBlocks: 0, targets: ['public/pages/b.js'], fate: 'stays:executed' };
+    writeInventory(root, { ceiling: { sBlocks: 9, suites: 9 }, suites: { 'test-reader.js': entry, 'test-second.js': quiet, 'test-third.js': moved } });
+    // test-second.js is not in the trace: the run did not include it, so it keeps its unread target.
+    // test-reader.js reads public/pages/a.js as the detector sees it; the trace only has its walk below server/routes/.
+    writeFileSync(traceFile, 'test-reader.js\tserver/routes/y.js\n');
+    const cli = run(root, '--trace', traceFile);
+    assert.equal(cli.code, 1, 'a stale target fails the comparison');
+    assert.match(cli.out, /stale target  test-reader\.js: public\/pages\/b\.js/);
+    assert.equal(run(root, '--update', '--trace', traceFile).code, 0);
+    assert.deepEqual(readInventory(root).suites['test-reader.js']?.targets, ['public/pages/a.js', 'server/routes/'], 'only the unread target goes');
+    assert.deepEqual(readInventory(root).suites['test-second.js']?.targets, quiet.targets, 'a suite outside the trace is not judged');
+    assert.equal(run(root, '--trace', traceFile).code, 0, 'after the update the comparison is green');
+    // A traced suite none of whose targets is read keeps its last one, and the comparison still names it.
+    writeFileSync(traceFile, 'test-reader.js\tserver/routes/y.js\ntest-third.js\tserver/x.js\n');
+    run(root, '--update', '--trace', traceFile);
+    assert.deepEqual(readInventory(root).suites['test-third.js']?.targets, ['public/pages/b.js'], 'an entry keeps its last target, even a stale one');
+    assert.match(run(root, '--trace', traceFile).out, /0 without an entry, 1 with reads their targets do not cover, 1 with targets nothing reads/);
+    run(root, '--update');
+    assert.deepEqual(readInventory(root).suites['test-second.js']?.targets, quiet.targets, '--update without a trace leaves the targets alone');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('an entry the run-time trace found survives --update, and only "trace" marks one', () => {
   const root = tree({ 'test-walker.js': "import { readdirSync } from 'node:fs';\nconst walk = (dir) => readdirSync(dir);\nwalk(process.cwd());\n" });
   try {
@@ -368,9 +414,31 @@ test('a run-time trace is compared with the inventory: no entry, read not covere
     unlisted: [{ suite: 'test-new.js', paths: ['public/router.js'] }],
     uncovered: [{ suite: 'test-a.js', paths: ['server/routes/', 'server/routes/y.js'] }],
     silent: ['test-quiet.js'],
+    stale: [],
   });
   inv.suites['test-a.js']?.targets.push('server/');
   assert.deepEqual(traceGaps(inv, trace).uncovered, [], 'a directory target covers what the walk read below it');
+});
+
+test('a target that neither the trace nor the detector reads is stale; a suite the run did not include is not judged (#3224)', () => {
+  /** @type {import('../scripts/test-inventory.mjs').Inventory} */
+  const inv = {
+    ceiling: { sBlocks: 0, suites: 0 },
+    sections: {},
+    suites: {
+      'test-a.js': { class: 'V', sBlocks: 0, targets: ['public/a.js', 'public/gone/', 'public/gone/x.ts', 'public/seen.css', 'server/routes/'], fate: 'stays:executed' },
+      'test-quiet.js': { class: 'V', sBlocks: 0, targets: ['public/old/'], fate: 'stays:executed' },
+    },
+    wideOnly: {},
+  };
+  const trace = ['test-a.js\tpublic/a.js', 'test-a.js\tserver/routes/x.js', ''].join('\n');
+  /** @type {import('../scripts/test-inventory.mjs').Measured} */
+  const measured = { 'test-a.js': { narrow: true, wide: true, targets: ['public/seen.css'], blocks: 1, textBlocks: [], readLines: [] } };
+  assert.deepEqual(traceGaps(inv, trace, measured).stale, [{ suite: 'test-a.js', targets: ['public/gone/', 'public/gone/x.ts'] }],
+    'the read file, the directory read below and the detected read stay; the rest is stale');
+  assert.deepEqual(traceGaps(inv, trace).stale, [{ suite: 'test-a.js', targets: ['public/gone/', 'public/gone/x.ts', 'public/seen.css'] }],
+    'without a measurement only the trace counts');
+  assert.deepEqual(traceGaps(inv, '', measured).stale, [], 'no trace, no verdict');
 });
 
 test('the preload records what test code reads, one file per process, and nothing the app reads', () => {
@@ -446,6 +514,8 @@ test('the inventory is complete, sinking and names only files that exist', () =>
   assert.ok(diff.narrow.length > 0 && Object.keys(inv.suites).length >= diff.narrow.length,
     'the detector found no text reader - from here on this test checks nothing');
   assert.ok(diff.narrow.includes('test-frontend-audit.js'), 'the largest text reader is not detected any more');
+  assert.ok(scan(REPO)['test-two-factor.js']?.targets.includes('server/auth.js'),
+    'the scanner of test-two-factor.js reads through test/helpers/auth-sources.js and is not seen');
 });
 
 test('the inventory file is sorted, one line per suite', () => {

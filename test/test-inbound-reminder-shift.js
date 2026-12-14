@@ -43,6 +43,7 @@ import express from 'express';
 // Nach dem Setzen von DB_PATH: server/db.js verbindet BEIM IMPORT.
 const db = (await import('../server/db.js')).get();
 const { default: remindersRouter } = await import('../server/routes/reminders.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const { sync: caldavSync } = await import('../server/services/caldav-sync.js');
 const { sync: appleSync } = await import('../server/services/apple-calendar.js');
 const { sync: icsSync } = await import('../server/services/ics-subscription.js');
@@ -67,10 +68,13 @@ app.use((req, _res, next) => {
   req.session = { userId: actingUser, role: 'member' };
   next();
 });
-app.use('/', remindersRouter);
+// At its real prefix, with the central error handler: validateRequest() finds
+// its operation by the mount (#2810).
+app.use('/api/v1/reminders', remindersRouter);
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const apiServer = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((r) => apiServer.on('listening',
-  () => r(`http://127.0.0.1:${apiServer.address().port}`)));
+  () => r(`http://127.0.0.1:${apiServer.address().port}/api/v1/reminders`)));
 
 // Der Feed des ICS-Abos: was in `feed` steht, liefert der Server aus.
 let feed = '';
@@ -189,12 +193,12 @@ describe('#1377 - die Erinnerung wandert mit dem verschobenen Termin', () => {
   beforeEach(resetTables);
 
   it('Google: der zweite Sync mit verschobenem Start verschiebt remind_at', async () => {
-    google.upsertGoogleEvents([gTimed('gev-1', baseMs)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-1', baseMs)], null, '#4A90E2', {});
     const ev = eventBy('gev-1');
     assert.ok(ev, 'importiert');
     await setReminders(ev.id, [naive(baseMs - HOUR)]);
 
-    google.upsertGoogleEvents([gTimed('gev-1', baseMs + MOVE)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-1', baseMs + MOVE)], null, '#4A90E2', {});
     assert.equal(eventBy('gev-1').start_datetime, zulu(baseMs + MOVE), 'der Termin selbst ist verschoben');
     assert.deepEqual(remindersOf(ev.id).map((r) => r.remind_at), [naive(baseMs + MOVE - HOUR)],
       'eine Stunde vor dem NEUEN Beginn, nicht vor dem alten');
@@ -245,24 +249,24 @@ describe('#1377 - was beim Mitwandern gilt', () => {
   beforeEach(resetTables);
 
   it('ein unveraenderter Sync fasst die Erinnerung nicht an', async () => {
-    google.upsertGoogleEvents([gTimed('gev-2', baseMs)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-2', baseMs)], null, '#4A90E2', {});
     const ev = eventBy('gev-2');
     await setReminders(ev.id, [naive(baseMs - HOUR)]);
     db.prepare("UPDATE reminders SET remind_at = '2000-01-01T00:00:00' WHERE entity_id = ?").run(ev.id);
 
-    google.upsertGoogleEvents([gTimed('gev-2', baseMs, { summary: 'Zahnarzt (neu)' })], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-2', baseMs, { summary: 'Zahnarzt (neu)' })], null, '#4A90E2', {});
     assert.deepEqual(remindersOf(ev.id).map((r) => r.remind_at), ['2000-01-01T00:00:00'],
       'nur eine Startaenderung verschiebt - ein neuer Titel nicht');
   });
 
   it('mehrere Vorlaeufe und die geerbten Zeilen anderer wandern alle um dieselbe Differenz', async () => {
-    google.upsertGoogleEvents([gTimed('gev-3', baseMs)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-3', baseMs)], null, '#4A90E2', {});
     const ev = eventBy('gev-3');
     await setReminders(ev.id, [naive(baseMs - DAY), naive(baseMs - 15 * 60_000)]);
     db.prepare(`INSERT INTO reminders (entity_type, entity_id, remind_at, created_by, assigned_from)
       VALUES ('event', ?, ?, ?, ?)`).run(ev.id, naive(baseMs - HOUR), OWNER, ANNA);
 
-    google.upsertGoogleEvents([gTimed('gev-3', baseMs - MOVE)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-3', baseMs - MOVE)], null, '#4A90E2', {});
     assert.deepEqual(remindersOf(ev.id).map((r) => r.remind_at), [
       naive(baseMs - MOVE - DAY), naive(baseMs - MOVE - HOUR), naive(baseMs - MOVE - 15 * 60_000),
     ]);
@@ -275,11 +279,11 @@ describe('#1377 - was beim Mitwandern gilt', () => {
       id: 'gev-4', status: 'confirmed', summary: 'Ausflug',
       start: { date: start }, end: { date: dateKey(Date.parse(`${start}T00:00:00Z`) + DAY) },
     });
-    google.upsertGoogleEvents([allDay(day)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [allDay(day)], null, '#4A90E2', {});
     const ev = eventBy('gev-4');
     await setReminders(ev.id, [naive(baseMs - DAY)]);
 
-    google.upsertGoogleEvents([allDay(next)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [allDay(next)], null, '#4A90E2', {});
     assert.equal(eventBy('gev-4').start_datetime, next);
     assert.deepEqual(remindersOf(ev.id).map((r) => r.remind_at), [naive(baseMs + 2 * DAY)],
       'drei Tage spaeter, gleiche Uhrzeit');
@@ -287,29 +291,29 @@ describe('#1377 - was beim Mitwandern gilt', () => {
 
   it('Google-Serie: der verschobene Master nimmt die Erinnerung der Serie mit', async () => {
     const series = (startMs) => gTimed('gev-5', startMs, { recurrence: ['RRULE:FREQ=WEEKLY'] });
-    google.upsertGoogleEvents([series(baseMs)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [series(baseMs)], null, '#4A90E2', {});
     const ev = eventBy('gev-5');
     await setReminders(ev.id, [naive(baseMs - HOUR)]);
 
-    google.upsertGoogleEvents([series(baseMs + DAY)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [series(baseMs + DAY)], null, '#4A90E2', {});
     assert.deepEqual(remindersOf(ev.id).map((r) => r.remind_at), [naive(baseMs + DAY - HOUR)]);
   });
 
   it('eine schon zugestellte Erinnerung, die in die Zukunft wandert, meldet sich zur neuen Zeit wieder', async () => {
-    google.upsertGoogleEvents([gTimed('gev-6', baseMs)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-6', baseMs)], null, '#4A90E2', {});
     const ev = eventBy('gev-6');
     await setReminders(ev.id, [naive(baseMs - HOUR)]);
     db.prepare("UPDATE reminders SET pushed_at = '2026-01-01T00:00:00Z', dismissed = 1 WHERE entity_id = ?")
       .run(ev.id);
 
-    google.upsertGoogleEvents([gTimed('gev-6', baseMs + MOVE)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-6', baseMs + MOVE)], null, '#4A90E2', {});
     assert.deepEqual(remindersOf(ev.id), [
       { remind_at: naive(baseMs + MOVE - HOUR), pushed_at: null, dismissed: 0 },
     ], 'die neue Zeit ist neue Auskunft - wie beim Speichern im Dialog, der die Zeile frisch schreibt');
   });
 
   it('derselbe Zeitpunkt in anderer Schreibweise ist keine Verschiebung: der Zustellstand bleibt', async () => {
-    google.upsertGoogleEvents([gTimed('gev-9', baseMs)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-9', baseMs)], null, '#4A90E2', {});
     const ev = eventBy('gev-9');
     await setReminders(ev.id, [naive(baseMs - HOUR)]);
     db.prepare("UPDATE reminders SET pushed_at = '2026-01-01T00:00:00Z', dismissed = 1 WHERE entity_id = ?")
@@ -317,7 +321,7 @@ describe('#1377 - was beim Mitwandern gilt', () => {
 
     // 10:00Z als 12:00+02:00: ein anderer String, derselbe Beginn.
     const sameInstant = `${naive(baseMs + 2 * HOUR)}+02:00`;
-    google.upsertGoogleEvents([gTimed('gev-9', baseMs, {
+    google.upsertGoogleEvents(db, [gTimed('gev-9', baseMs, {
       start: { dateTime: sameInstant, timeZone: 'Europe/Berlin' },
     })], null, '#4A90E2', {});
     assert.notEqual(eventBy('gev-9').start_datetime, ev.start_datetime,
@@ -329,13 +333,13 @@ describe('#1377 - was beim Mitwandern gilt', () => {
 
   it('eine zugestellte Erinnerung, die in die Vergangenheit wandert, meldet sich nicht ein zweites Mal', async () => {
     const pastMs = Date.now() - 10 * DAY;
-    google.upsertGoogleEvents([gTimed('gev-7', baseMs)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-7', baseMs)], null, '#4A90E2', {});
     const ev = eventBy('gev-7');
     await setReminders(ev.id, [naive(baseMs - HOUR)]);
     db.prepare("UPDATE reminders SET pushed_at = '2026-01-01T00:00:00Z', dismissed = 1 WHERE entity_id = ?")
       .run(ev.id);
 
-    google.upsertGoogleEvents([gTimed('gev-7', pastMs)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-7', pastMs)], null, '#4A90E2', {});
     assert.deepEqual(remindersOf(ev.id), [
       { remind_at: naive(pastMs - HOUR), pushed_at: '2026-01-01T00:00:00Z', dismissed: 1 },
     ], 'verschoben wird sie trotzdem, ihr Zustellstand bleibt');
@@ -357,12 +361,12 @@ describe('#1377 - was beim Mitwandern gilt', () => {
   });
 
   it('eine wartende lokale Bearbeitung (outbound_dirty) laesst Termin und Erinnerung stehen', async () => {
-    google.upsertGoogleEvents([gTimed('gev-8', baseMs)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-8', baseMs)], null, '#4A90E2', {});
     const ev = eventBy('gev-8');
     await setReminders(ev.id, [naive(baseMs - HOUR)]);
     db.prepare('UPDATE calendar_events SET outbound_dirty = 1 WHERE id = ?').run(ev.id);
 
-    google.upsertGoogleEvents([gTimed('gev-8', baseMs + MOVE)], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [gTimed('gev-8', baseMs + MOVE)], null, '#4A90E2', {});
     assert.deepEqual(remindersOf(ev.id).map((r) => r.remind_at), [naive(baseMs - HOUR)]);
   });
 });
@@ -378,12 +382,12 @@ describe('#1377 - ueber die Zeitumstellung (Europe/Berlin)', () => {
       id: 'gev-dst-1', status: 'confirmed', summary: 'Ausflug',
       start: { date: start }, end: { date: end },
     });
-    google.upsertGoogleEvents([allDay('2026-10-23', '2026-10-24')], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [allDay('2026-10-23', '2026-10-24')], null, '#4A90E2', {});
     const ev = eventBy('gev-dst-1');
     // Am Vortag 09:00 Sommerzeit (CEST, UTC+2) - so schreibt es der Dialog.
     await setReminders(ev.id, ['2026-10-22T07:00:00']);
 
-    google.upsertGoogleEvents([allDay('2026-10-27', '2026-10-28')], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [allDay('2026-10-27', '2026-10-28')], null, '#4A90E2', {});
     assert.deepEqual(remindersOf(ev.id).map((r) => r.remind_at), ['2026-10-26T08:00:00'],
       'am neuen Vortag 09:00 Winterzeit (CET, UTC+1) - nicht 10:00, was vier volle Tage ergaeben');
   });
@@ -394,11 +398,11 @@ describe('#1377 - ueber die Zeitumstellung (Europe/Berlin)', () => {
       start: { dateTime, timeZone: 'Europe/Berlin' },
       end: { dateTime: dateTime.replace('T10:', 'T11:'), timeZone: 'Europe/Berlin' },
     });
-    google.upsertGoogleEvents([timed('2026-10-23T10:00:00+02:00')], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [timed('2026-10-23T10:00:00+02:00')], null, '#4A90E2', {});
     const ev = eventBy('gev-dst-2');
     await setReminders(ev.id, ['2026-10-23T07:00:00']); // 09:00 CEST
 
-    google.upsertGoogleEvents([timed('2026-10-27T10:00:00+01:00')], null, '#4A90E2', {});
+    google.upsertGoogleEvents(db, [timed('2026-10-27T10:00:00+01:00')], null, '#4A90E2', {});
     assert.deepEqual(remindersOf(ev.id).map((r) => r.remind_at), ['2026-10-27T08:00:00'],
       '09:00 CET: der Vorlauf bleibt 60 Minuten, die Uhrzeit folgt dem Termin');
   });

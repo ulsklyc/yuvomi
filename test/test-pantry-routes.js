@@ -20,7 +20,9 @@ import express from 'express';
 
 const dbmod = await import('../server/db.js');
 const { default: pantryRouter } = await import('../server/routes/pantry.js');
-const { default: shoppingRouter } = await import('../server/routes/shopping.js');
+const { default: shoppingRouter } = await import('../server/routes/shopping/index.ts');
+const { defaultEmptyBody } = await import('../server/middleware/empty-body.js');
+const { createErrorHandler } = await import('../server/middleware/error-handler.js');
 const db = dbmod.get();
 
 const USER = db.prepare(`
@@ -30,14 +32,18 @@ const USER = db.prepare(`
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
+app.use(defaultEmptyBody);
 app.use((req, _res, next) => {
   req.authUserId = USER;
   req.authRole = 'member';
   req.session = { userId: USER, role: 'member' };
   next();
 });
-app.use('/pantry', pantryRouter);
-app.use('/shopping', shoppingRouter);
+// At their real prefix: validateRequest() reads the operation from the mount (#2810).
+app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => { if (/^\/(pantry|shopping)(\/|\?|$)/.test(req.url)) req.url = `/api/v1${req.url}`; next(); });
+app.use('/api/v1/pantry', pantryRouter);
+app.use('/api/v1/shopping', shoppingRouter);
+app.use(createErrorHandler({ warn: () => {}, error: () => {} }));
 const server = app.listen(0, '127.0.0.1');
 const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
 test.after(() => server.close());
@@ -125,10 +131,14 @@ test('POST /pantry: ohne Menge → 1 (nicht 0), Default-Einheit pcs', async () =
   assert.equal(r.body.data.created_by, USER);
 });
 
-test('POST /pantry: unbekannte Einheit wird normalisiert statt abgelehnt', async () => {
+test('POST /pantry: unbekannte Einheit ist seit #2810 ein 400 (sie wurde still zu pcs)', async () => {
   const r = await call('POST', '/pantry', { name: 'Kaffee', unit: 'faesser' });
-  assert.equal(r.status, 201);
-  assert.equal(r.body.data.unit, 'pcs');
+  assert.equal(r.status, 400);
+  assert.deepEqual(r.body.fields, [{ path: 'body/unit', rule: 'enum' }]);
+  // Left out, the unit is still the default.
+  const without = await call('POST', '/pantry', { name: 'Kaffee' });
+  assert.equal(without.status, 201);
+  assert.equal(without.body.data.unit, 'pcs');
 });
 
 test('POST /pantry: Menge wird auf zwei Nachkommastellen gerundet', async () => {
@@ -404,8 +414,10 @@ test('D3 import-shopping/undo: stellt den Vorrat genau wieder her', async () => 
   const added = r.body.data.changes.filter((c) => c.kind === 'added');
   const again = await call('POST', '/pantry/import-shopping/undo', { changes: added });
   assert.deepEqual(again.body.data, { removed: 0, reduced: 0 }, 'eine geloeschte Charge wird still uebergangen');
+  // Entries that are not the server's own shape were skipped silently; since #2810 they are a 400.
   const junk = await call('POST', '/pantry/import-shopping/undo', { changes: [{ pantry_item_id: 'x', kind: 'added' }, { kind: 'nope' }] });
-  assert.deepEqual(junk.body.data, { removed: 0, reduced: 0 });
+  assert.equal(junk.status, 400);
+  assert.deepEqual(junk.body.fields, [{ path: 'body/changes/0/pantry_item_id', rule: 'type' }]);
 });
 
 test('POST /pantry/import-shopping: räumt die Einkaufsliste bewusst NICHT ab', async () => {
@@ -524,7 +536,8 @@ test('undo-transfer: unbekannte IDs werden uebergangen, leerer Body ist kein Feh
 
   const list = await call('POST', '/shopping', { name: 'Teilweise' });
   const added = await call('POST', `/shopping/${list.body.data.id}/items`, { name: 'Butter' });
-  const r = await call('POST', '/shopping/items/undo-transfer', { ids: [added.body.data.id, 999999, 'x'] });
+  // `'x'` stand hier bis #2810 mit drin; das Schema weist ihn jetzt ab.
+  const r = await call('POST', '/shopping/items/undo-transfer', { ids: [added.body.data.id, 999999] });
   assert.equal(r.body.data.removed, 1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM shopping_items WHERE list_id = ?').get(list.body.data.id).n, 0);
 });
@@ -653,7 +666,9 @@ test('DELETE /pantry/products/:id: behind the pantry write permission, like the 
     if (verdict === MODULE_ACCESS_READ_ONLY) return res.status(403).json({ code: 403, reason: 'module_read_only' });
     return next();
   });
-  gated.use('/pantry', pantryRouter);
+  // Behind the gate the router sits at its real prefix (#2810).
+  gated.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void} */ next) => { req.url = `/api/v1${req.url}`; next(); });
+  gated.use('/api/v1/pantry', pantryRouter);
   const gatedServer = gated.listen(0, '127.0.0.1');
   await new Promise((r) => gatedServer.on('listening', r));
   try {
@@ -721,7 +736,9 @@ test('write-through: min_quantity on a batch sets the minimum of its product, fo
 
   // A create without a number leaves the minimum of the product alone: null, '' or missing.
   await call('POST', '/pantry', { name: 'reis', quantity: 1, unit: 'kg', min_quantity: null });
-  await call('POST', '/pantry', { name: 'Reis', quantity: 1, unit: 'kg', min_quantity: '' });
+  // '' is no number since #2810: refused, and it changes nothing either.
+  const empty = await call('POST', '/pantry', { name: 'Reis', quantity: 1, unit: 'kg', min_quantity: '' });
+  assert.equal(empty.status, 400);
   assert.equal(productMin(a.id), 2, 'a new batch does not clear the minimum of its product');
   // ... a number sets it.
   await call('POST', '/pantry', { name: 'Reis', quantity: 1, unit: 'kg', min_quantity: 3 });
@@ -744,7 +761,10 @@ test('write-through: min_quantity on a batch sets the minimum of its product, fo
   const bad = await call('PATCH', `/pantry/${b.id}`, { min_quantity: -1 });
   assert.equal(bad.status, 400);
   assert.equal(productMin(a.id), 1);
-  await call('PATCH', `/pantry/${b.id}`, { min_quantity: '' });
+  // null clears (the documented form); '' is a 400 since #2810.
+  assert.equal((await call('PATCH', `/pantry/${b.id}`, { min_quantity: '' })).status, 400);
+  assert.equal(productMin(a.id), 1);
+  await call('PATCH', `/pantry/${b.id}`, { min_quantity: null });
   assert.equal(productMin(a.id), null);
   // The stepper (quantity only) never touches it.
   await call('PATCH', `/pantry/${b.id}`, { min_quantity: 2 });
@@ -820,4 +840,168 @@ test('Lagerorte nennen "gibt es schon", "gibt es nicht mehr" und "letzter Ort" (
   for (const id of ids.slice(1)) assert.equal((await call('DELETE', `/pantry/locations/${id}`)).status, 200);
   const last = await call('DELETE', `/pantry/locations/${ids[0]}`);
   assert.deepEqual([last.status, last.body?.reason], [400, 'pantry_location_last']);
+});
+
+test('POST/PATCH /pantry: Tube, Rolle, Karton und Portion werden gespeichert, nicht zu Stueck (#2607)', async () => {
+  for (const unit of ['tube', 'roll', 'box', 'portion']) {
+    const made = await call('POST', '/pantry', { name: `Einheit ${unit}`, quantity: 2, unit });
+    assert.equal(made.status, 201, `${unit}: ${JSON.stringify(made.body)}`);
+    assert.equal(made.body.data.unit, unit);
+  }
+  const roll = await call('POST', '/pantry', { name: 'Klopapier 2607', quantity: 4, unit: 'pcs' });
+  const moved = await call('PATCH', `/pantry/${roll.body.data.id}`, { unit: 'roll' });
+  assert.equal(moved.status, 200);
+  assert.equal(moved.body.data.unit, 'roll');
+});
+
+// --------------------------------------------------------------------------
+// #1891: take an amount - the server subtracts
+// --------------------------------------------------------------------------
+const { sessionModuleAccessRequirement, tokenAccessRequirement, tokenAllows } = await import('../server/scopes.js');
+const { moduleAccessVerdict, MODULE_ACCESS_READ_ONLY } = await import('../server/authorize/index.ts');
+
+async function butter(quantity = 250, extra = {}) {
+  return (await call('POST', '/pantry', { name: 'Butter', quantity, unit: 'g', ...extra })).body.data;
+}
+
+test('#1891: taking 30 from 250 leaves 220, and the answer says what was taken', async () => {
+  const item = await butter();
+  const r = await call('POST', `/pantry/${item.id}/take`, { amount: 30 });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.data.quantity, 220);
+  assert.equal(r.body.taken, 30);
+  assert.equal(r.body.data.id, item.id);
+  assert.equal(r.body.data.product_id, item.product_id, 'the batch stays in its product');
+  assert.equal(itemRow(item.id).quantity, 220);
+});
+
+test('#1891: the request carries the amount, so two takes sent from the same seen quantity both count', async () => {
+  const item = await butter();
+  // One after the other, each sent knowing 250: 190, not 220.
+  await call('POST', `/pantry/${item.id}/take`, { amount: 30 });
+  const second = await call('POST', `/pantry/${item.id}/take`, { amount: 30 });
+  assert.equal(second.body.data.quantity, 190);
+  // Sent together, both from what the page showed: both count again (the
+  // handler runs synchronously, so this proves the relative request, not a race).
+  const both = await Promise.all([
+    call('POST', `/pantry/${item.id}/take`, { amount: 40 }),
+    call('POST', `/pantry/${item.id}/take`, { amount: 50 }),
+  ]);
+  assert.deepEqual(both.map((r) => r.status), [200, 200]);
+  assert.equal(itemRow(item.id).quantity, 100);
+  // The PATCH of the stepper still sets the quantity as a whole.
+  const patched = await call('PATCH', `/pantry/${item.id}`, { quantity: 300 });
+  assert.equal(patched.body.data.quantity, 300);
+});
+
+test('#1891: more than is there sets the batch to 0 and says how much was really taken', async () => {
+  const item = await butter(20);
+  const r = await call('POST', `/pantry/${item.id}/take`, { amount: 30 });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.data.quantity, 0);
+  assert.equal(r.body.taken, 20);
+  // From an empty batch nothing is taken, and the batch stays (it is not deleted).
+  const empty = await call('POST', `/pantry/${item.id}/take`, { amount: 5 });
+  assert.equal(empty.status, 200);
+  assert.equal(empty.body.data.quantity, 0);
+  assert.equal(empty.body.taken, 0);
+  assert.ok(itemRow(item.id), 'the empty batch is still there');
+});
+
+test('#1891: the amount is in the unit of the batch and rounded like every quantity', async () => {
+  const flour = (await call('POST', '/pantry', { name: 'Mehl', quantity: 1.5, unit: 'kg' })).body.data;
+  const r = await call('POST', `/pantry/${flour.id}/take`, { amount: 0.25 });
+  assert.equal(r.body.data.quantity, 1.25, '0.25 kg, not 0.25 g: no conversion');
+  assert.equal(r.body.data.unit, 'kg');
+  const odd = await call('POST', `/pantry/${flour.id}/take`, { amount: 0.333 });
+  assert.equal(odd.body.taken, 0.33);
+  assert.equal(odd.body.data.quantity, 0.92);
+});
+
+test('#1891: the undo puts back what was taken, on top of a change made in between', async () => {
+  const item = await butter();
+  const took = await call('POST', `/pantry/${item.id}/take`, { amount: 30 });
+  assert.equal(took.body.data.quantity, 220);
+  // Someone steps the batch down in the window of the toast.
+  await call('PATCH', `/pantry/${item.id}`, { quantity: 120 });
+  const undo = await call('POST', `/pantry/${item.id}/take/undo`, { amount: took.body.taken });
+  assert.equal(undo.status, 200);
+  assert.equal(undo.body.data.quantity, 150, 'added, not written back as 250');
+  assert.equal(undo.body.taken, undefined, 'the undo answers with the item only');
+  // An undo of a take that hit 0 puts back only what was there.
+  const small = await butter(20);
+  const all = await call('POST', `/pantry/${small.id}/take`, { amount: 100 });
+  const back = await call('POST', `/pantry/${small.id}/take/undo`, { amount: all.body.taken });
+  assert.equal(back.body.data.quantity, 20);
+});
+
+test('#1891: the undo stops at the cap of every quantity, and says what the batch holds then', async () => {
+  const { MAX_PANTRY_QUANTITY } = await import('../public/shared/pantry-units.js');
+  const item = await butter(MAX_PANTRY_QUANTITY - 10);
+  const back = await call('POST', `/pantry/${item.id}/take/undo`, { amount: 100 });
+  assert.equal(back.status, 200);
+  assert.equal(back.body.data.quantity, MAX_PANTRY_QUANTITY, 'not 1,000,090');
+  assert.equal(itemRow(item.id).quantity, MAX_PANTRY_QUANTITY);
+  const took = await call('POST', `/pantry/${item.id}/take`, { amount: MAX_PANTRY_QUANTITY });
+  assert.deepEqual([took.body.data.quantity, took.body.taken], [0, MAX_PANTRY_QUANTITY]);
+});
+
+test('#1891: a take changes the total of the product in GET /pantry', async () => {
+  db.prepare('DELETE FROM pantry_items').run();
+  db.prepare('DELETE FROM pantry_products').run();
+  const fridge = await butter(250);
+  await butter(250, { expires_on: '2099-01-01' });
+  await call('POST', `/pantry/${fridge.id}/take`, { amount: 30 });
+  const list = await call('GET', '/pantry');
+  const product = list.body.products.find((/** @type {any} */ p) => p.id === fridge.product_id);
+  assert.equal(product.batch_count, 2);
+  assert.equal(product.total_quantity, 470);
+});
+
+test('#1891: 0, a negative amount and one that is not a number are refused, nothing changes', async () => {
+  const item = await butter();
+  for (const [body, field] of [
+    [{ amount: 0 }, { path: 'body/amount', rule: 'minimum' }],
+    [{ amount: -30 }, { path: 'body/amount', rule: 'minimum' }],
+    [{ amount: 0.001 }, { path: 'body/amount', rule: 'minimum' }],
+    [{ amount: 1_000_001 }, { path: 'body/amount', rule: 'maximum' }],
+    [{ amount: '30' }, { path: 'body/amount', rule: 'type' }],
+    [{ amount: null }, { path: 'body/amount', rule: 'type' }],
+    [{ amount: true }, { path: 'body/amount', rule: 'type' }],
+    [{}, { path: 'body/amount', rule: 'required' }],
+    [{ quantity: 30 }, { path: 'body/amount', rule: 'required' }],
+    [undefined, { path: 'body', rule: 'required' }],
+  ]) {
+    for (const route of [`/pantry/${item.id}/take`, `/pantry/${item.id}/take/undo`]) {
+      const r = await call('POST', route, body);
+      assert.equal(r.status, 400, `${route} ${JSON.stringify(body)}`);
+      assert.equal(r.body.reason, 'validation');
+      assert.equal(r.body.error, 'The request does not match the documented schema.', 'an English refusal');
+      assert.deepEqual(r.body.fields, [field], `${route} ${JSON.stringify(body)}`);
+    }
+  }
+  assert.equal(itemRow(item.id).quantity, 250, 'no refused request changed the batch');
+});
+
+test('#1891: an unknown batch is a 404, an id that is not plain digits a 400', async () => {
+  for (const route of ['/pantry/999999/take', '/pantry/999999/take/undo']) {
+    const r = await call('POST', route, { amount: 1 });
+    assert.deepEqual([r.status, r.body.error], [404, 'Item not found.'], route);
+  }
+  for (const id of ['abc', '1e2', '0x10']) {
+    const r = await call('POST', `/pantry/${id}/take`, { amount: 1 });
+    assert.equal(r.status, 400, id);
+    assert.deepEqual(r.body.fields, [{ path: 'path/itemId', rule: 'type' }], id);
+  }
+});
+
+test('#1891: take and undo are pantry writes, so pantry read gets 403 on both axes', () => {
+  for (const path of ['/pantry/5/take', '/pantry/5/take/undo']) {
+    const session = sessionModuleAccessRequirement(path, 'POST');
+    assert.deepEqual(session, { moduleKey: 'pantry', access: 'write' }, path);
+    assert.equal(moduleAccessVerdict({ pantry: 'read' }, session.moduleKey, session.access), MODULE_ACCESS_READ_ONLY, path);
+    const token = tokenAccessRequirement(path, 'POST');
+    assert.equal(tokenAllows(['pantry:read'], token.moduleKey, token.access), false, path);
+    assert.equal(tokenAllows(['pantry:write'], token.moduleKey, token.access), true, path);
+  }
 });

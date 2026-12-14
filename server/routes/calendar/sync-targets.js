@@ -17,6 +17,7 @@
  */
 
 import express from 'express';
+import { validateRequest } from '../../api/validate-request.ts';
 import { mayWriteModule } from '../../authorize/index.ts';
 import { refuseWhileRestoring } from '../../middleware/restore-gate.js';
 
@@ -24,6 +25,7 @@ import { createLogger } from '../../logger.js';
 import * as googleCalendar from '../../services/google-calendar.js';
 import * as caldavSync from '../../services/caldav-sync.js';
 import * as outlookCalendar from '../../services/outlook-calendar.js';
+import * as db from '../../db.js';
 
 const log = createLogger('Calendar');
 const router = express.Router();
@@ -44,11 +46,12 @@ function soleAssignee(ids) {
  * `defaultAssigneeUserId` traegt fuer Aufrufer der Altform die Person nur, wenn
  * es genau eine ist: ein aelterer Client liest es als "der Kalender genau dieser
  * Person", und ein gemeinsamer Kalender ist das fuer keine von beiden.
+ * @param {ReturnType<typeof db.get>} conn
  * @returns {Promise<Array<{id: string, summary: string, defaultAssigneeUserIds: number[], defaultAssigneeUserId: number|null}>>}
  */
-async function listGoogleTargets() {
-  if (!googleCalendar.getStatus().connected) return [];
-  const calendars = await googleCalendar.listCalendars();
+async function listGoogleTargets(conn) {
+  if (!googleCalendar.getStatus(conn).connected) return [];
+  const calendars = await googleCalendar.listCalendars(conn);
   return calendars
     .filter((cal) => cal.enabled && cal.writable)
     .map((cal) => ({
@@ -70,10 +73,10 @@ async function listGoogleTargets() {
  */
 async function listCaldavTargets() {
   const targets = [];
-  for (const account of caldavSync.listAccounts()) {
+  for (const account of caldavSync.listAccounts(db.get())) {
     // Ein Konto mit defekter Auswahl darf die uebrigen nicht mitreissen.
     try {
-      const calendars = await caldavSync.getCalendars(account.id);
+      const calendars = await caldavSync.getCalendars(db.get(), account.id);
       // Nur Kalender, die neue Termine annehmen (#1840): ein nur lesbar
       // geteilter wiese jeden Upload ab. Ohne Angabe des Servers wie bisher.
       for (const cal of calendars.filter((c) => c.enabled && c.writable !== false)) {
@@ -97,12 +100,13 @@ async function listCaldavTargets() {
  * Outlook-Ziele: alle aktivierten UND beschreibbaren Kalender je Konto, aus der
  * DB (kein Netzzugriff). Konten im Reauth-Zustand bleiben wählbar - der Push
  * holt nach dem Reconnect nach.
+ * @param {ReturnType<typeof db.get>} conn
  * @returns {Array<{accountId: number, accountName: string, calendarId: string, calendarName: string}>}
  */
-function listOutlookTargets() {
+function listOutlookTargets(conn) {
   const targets = [];
-  for (const account of outlookCalendar.listAccounts()) {
-    for (const cal of outlookCalendar.listCalendarSelection(account.id)) {
+  for (const account of outlookCalendar.listAccounts(conn)) {
+    for (const cal of outlookCalendar.listCalendarSelection(conn, account.id)) {
       if (!cal.enabled || !cal.canEdit) continue;
       targets.push({
         accountId: account.id,
@@ -128,35 +132,31 @@ function listOutlookTargets() {
  * Die Google-Liste kann das Token erneuern, und der `tokens`-Listener speichert
  * es nach dem Warten auf Google - deshalb `refuseWhileRestoring` (#1551).
  */
-router.get('/sync-targets', refuseWhileRestoring, async (req, res) => {
-  try {
-    // Dieselbe Erwaegung wie bei /tasks/sync-targets: die Liste fuellt das
-    // Ziel-Feld des Termindialogs und nennt dabei die angebundenen Konten mit
-    // ihren Kalender-URLs. Wer nicht schreiben darf, braucht sie nicht.
-    if (!mayWriteModule(req, 'calendar')) {
-      return res.status(403).json({ error: 'Write access to the calendar is required.', code: 403, reason: 'cross_module_access' });
-    }
-    const [google, caldav] = await Promise.all([
-      listGoogleTargets().catch((err) => {
-        log.warn('Sync targets: Google list failed:', err);
-        return [];
-      }),
-      listCaldavTargets().catch((err) => {
-        log.warn('Sync targets: CalDAV list failed:', err);
-        return [];
-      }),
-    ]);
-    let outlook = [];
-    try {
-      outlook = listOutlookTargets();
-    } catch (err) {
-      log.warn('Sync targets: Outlook list failed:', err);
-    }
-    res.json({ data: { google, caldav, outlook } });
-  } catch (err) {
-    log.error('Sync target list failed:', err);
-    res.status(500).json({ error: 'Failed to list sync targets.', code: 500 });
+router.get('/sync-targets', refuseWhileRestoring, validateRequest(), async (req, res) => {
+  // Dieselbe Erwaegung wie bei /tasks/sync-targets: die Liste fuellt das
+  // Ziel-Feld des Termindialogs und nennt dabei die angebundenen Konten mit
+  // ihren Kalender-URLs. Wer nicht schreiben darf, braucht sie nicht.
+  if (!mayWriteModule(req, 'calendar')) {
+    return res.status(403).json({ error: 'Write access to the calendar is required.', code: 403, reason: 'cross_module_access' });
   }
+  const conn = db.get();
+  const [google, caldav] = await Promise.all([
+    listGoogleTargets(conn).catch((err) => {
+      log.warn('Sync targets: Google list failed:', err);
+      return [];
+    }),
+    listCaldavTargets().catch((err) => {
+      log.warn('Sync targets: CalDAV list failed:', err);
+      return [];
+    }),
+  ]);
+  let outlook = [];
+  try {
+    outlook = listOutlookTargets(conn);
+  } catch (err) {
+    log.warn('Sync targets: Outlook list failed:', err);
+  }
+  res.json({ data: { google, caldav, outlook } });
 });
 
 export default router;

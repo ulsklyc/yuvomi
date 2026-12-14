@@ -11,6 +11,8 @@
  * lädt genau ein Seiten-CSS pro Seite, und diese Ansicht gehört mehreren.
  * ================================================================ */
 
+@layer legacy {
+
 /* --------------------------------------------------------
  * Lesekörper
  * -------------------------------------------------------- */
@@ -755,3 +757,4 @@
     padding-inline: var(--space-2);
   }
 }
+} /* @layer legacy */

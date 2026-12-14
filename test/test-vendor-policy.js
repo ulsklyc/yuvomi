@@ -28,9 +28,13 @@ const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url),
  * 115-124 und Safari 15.4-16 (Phase 1a E, Entscheidung Ulas 09.11.2026), nur
  * per dynamischem Import hinter der Probe (utils/popover-support.js,
  * test:old-browser-fallbacks).
+ * lit-html: der Renderer der Phase-3-Probe (#3037, Schnellzugriff-Verwaltung,
+ * components/quick-links-manager.ts). Seine einzige Abhaengigkeit
+ * @types/trusted-types ist nur ein Typpaket, landet in keinem Chunk und steht
+ * deshalb nicht hier.
  * @type {string[]}
  */
-const IMPORTED_PACKAGES = ['@oddbird/popover-polyfill'];
+const IMPORTED_PACKAGES = ['@oddbird/popover-polyfill', 'lit-html'];
 
 /**
  * Laufzeit-Helfer, die die Werkzeugkette selbst in die Chunks legt (Preload,
@@ -38,6 +42,14 @@ const IMPORTED_PACKAGES = ['@oddbird/popover-polyfill'];
  * (exakt) und dessen Lockfile-Eintraege.
  */
 const TOOLCHAIN_HELPERS = ['@oxc-project/runtime', 'rolldown', 'vite'];
+
+/**
+ * Server- und Pruefpakete, die nie im Bundle landen, aber trotzdem exakt
+ * gepinnt sein muessen (Phase 2 E, #2810): Ajv mit Formaten fuer die
+ * Schema-Pruefung, der OpenAPI-3.1-Validator fuer test:openapi-ajv.
+ * Getrennt von IMPORTED_PACKAGES, das allein den Frontend-Bundle beschreibt.
+ */
+const PINNED_SERVER_PACKAGES = ['@seriousme/openapi-schema-validator', 'ajv', 'ajv-formats'];
 
 /**
  * Verstoesse gegen die Pin-Regel: ein gebuendeltes Paket, das package.json
@@ -62,6 +74,14 @@ test('der Pruefer erkennt ein Caret und ein unbekanntes gebuendeltes Paket (Fixt
 test('.npmrc pinnt neue Abhaengigkeiten exakt', () => {
   const npmrc = readFileSync(new URL('../.npmrc', import.meta.url), 'utf8');
   assert.match(npmrc, /^save-exact=true$/m);
+});
+
+test('die Server- und Pruefpakete stehen in package.json und sind exakt gepinnt', () => {
+  const all = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
+  assert.deepEqual(PINNED_SERVER_PACKAGES.filter((name) => !(name in all)), [],
+    'diese gepinnten Server-/Pruefpakete fehlen in package.json');
+  assert.deepEqual(pinViolations(pkg, PINNED_SERVER_PACKAGES), [],
+    'ein Server-/Pruefpaket steht mit ^ oder ~ in package.json');
 });
 
 test('was der Build buendelt, ist bekannt und exakt gepinnt', () => {

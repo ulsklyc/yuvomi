@@ -1,0 +1,219 @@
+# GET /api/v1/auth/me 200
+# GET /api/v1/preferences 200
+# GET /api/v1/rewards/ledger?limit=6 200
+# GET /api/v1/rewards/money 200
+# GET /api/v1/rewards/overview 200
+# GET /api/v1/rewards/redemptions?kind=all 200
+<main id="component-root">
+  <div class="app-page app-page--columns app-page--dashboard rewards-page" data-composition="dashboard">
+    <header class="page-toolbar page-toolbar--narrow page-toolbar--tabs-title rewards-toolbar">
+      <h1 class="page-toolbar__title" id="rewards-title">
+        Belohnungen
+      </h1>
+      <div class="page-toolbar__actions">
+      </div>
+      <nav aria-label="Belohnungen" class="has-seg-indicator page-toolbar__bar rewards-tabs u-scroll-fade" role="tablist">
+        <span aria-hidden="true" class="seg-indicator" style="border-radius: measured; transform: translate(measured, measured); width: measured; height: measured;">
+        </span>
+        <button aria-controls="rewards-content" aria-current="page" aria-selected="true" class="rw-tab sub-tab sub-tab--active" data-seg-active data-tab-id="overview" role="tab" tabindex="0" type="button">
+          <span class="sub-tab__label">
+            Punkte
+          </span>
+        </button>
+        <button aria-controls="rewards-content" aria-selected="false" class="rw-tab sub-tab" data-tab-id="catalog" role="tab" tabindex="-1" type="button">
+          <span class="sub-tab__label">
+            Prämien
+          </span>
+        </button>
+      </nav>
+    </header>
+    <div class="rewards-content" data-popover-menus="true" id="rewards-content">
+      <div class="rewards-content__inner">
+        <div class="page-columns">
+          <div class="page-columns__main">
+            <section class="rw-section">
+              <div class="rw-section__head">
+                <h2 class="rw-section__title u-section-title">
+                  Punktestände
+                </h2>
+              </div>
+              <ul class="row-carrier rw-standings">
+                <li class="list-row rw-standing">
+                  <button aria-label="child, 78 Punkte. Details öffnen" class="rw-standing__id" data-member="3" type="button">
+                    <span aria-hidden="true" class="rw-avatar rw-avatar--initials" data-initials="CH" style="width: 40px; height: 40px; --rw-avatar-bg: #D97706; color: var(--color-ink-on-bright);">
+                    </span>
+                    <span class="rw-standing__idtext">
+                      <span class="rw-standing__name">
+                        child
+                      </span>
+                      <span class="rw-standing__points">
+                        <strong data-countup="78" data-from="78">
+                          78
+                        </strong>
+                        Punkte
+                      </span>
+                    </span>
+                  </button>
+                  <div class="rw-standing__progress">
+                    <div aria-label="Fortschritt zur nächsten Belohnung" aria-valuemax="100" aria-valuemin="0" aria-valuenow="100" aria-valuetext="Bereit zum Einlösen" class="rw-progress__track" role="progressbar">
+                      <div class="rw-progress__fill" style="--rw-progress: 1;">
+                      </div>
+                    </div>
+                    <p aria-hidden="true" class="rw-progress__label">
+                      Bereit zum Einlösen
+                    </p>
+                  </div>
+                </li>
+                <li class="list-row rw-standing">
+                  <button aria-label="member, 0 Punkte. Details öffnen" class="rw-standing__id" data-member="2" type="button">
+                    <span aria-hidden="true" class="rw-avatar rw-avatar--initials" data-initials="ME" style="width: 40px; height: 40px; --rw-avatar-bg: #059669; color: var(--color-ink-on-bright);">
+                    </span>
+                    <span class="rw-standing__idtext">
+                      <span class="rw-standing__name">
+                        member
+                      </span>
+                      <span class="rw-standing__points">
+                        <strong data-countup="0" data-from="0">
+                          0
+                        </strong>
+                        Punkte
+                      </span>
+                    </span>
+                  </button>
+                  <div class="rw-standing__progress">
+                    <div aria-label="Fortschritt zur nächsten Belohnung" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0" aria-valuetext="Noch 30 bis „golden.reward.ice-cream“" class="rw-progress__track" role="progressbar">
+                      <div class="rw-progress__fill" style="--rw-progress: 0;">
+                      </div>
+                    </div>
+                    <p aria-hidden="true" class="rw-progress__label">
+                      Noch 30 bis „golden.reward.ice-cream“
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <div class="page-columns__rail">
+            <section class="rw-recent rw-section">
+              <h2 class="rw-section__title u-section-title">
+                <button class="rw-section__more section-title-link" type="button">
+                  Verlauf
+                  <i aria-hidden="true" data-lucide="chevron-right">
+                  </i>
+                </button>
+              </h2>
+              <ul class="row-carrier rw-ledger">
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.tie-second
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +7
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.tie-first
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +6
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--bonus">
+                    <i aria-hidden="true" data-lucide="sparkles">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.zero
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--neg">
+                    −0
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--adjust">
+                    <i aria-hidden="true" data-lucide="sliders-horizontal">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      golden.credit.adjust
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +5
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--reversal">
+                    <i aria-hidden="true" data-lucide="undo-2">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      Aufgabe wieder geöffnet
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--neg">
+                    −4
+                  </span>
+                </li>
+                <li class="list-row rw-ledger-row">
+                  <span class="rw-ledger-row__icon rw-ledger-row__icon--earn">
+                    <i aria-hidden="true" data-lucide="check-circle">
+                    </i>
+                  </span>
+                  <div class="list-row__main">
+                    <p class="list-row__name rw-ledger-row__reason">
+                      Aufgabe erledigt
+                    </p>
+                    <p class="list-row__meta rw-ledger-row__meta">
+                      child · 11.03.
+                    </p>
+                  </div>
+                  <span class="rw-delta rw-delta--pos">
+                    +4
+                  </span>
+                </li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <button class="page-fab" data-dock-label="Prämie" hidden id="rewards-fab" style="display: none;" type="button">
+      <i aria-hidden="true" data-lucide="plus">
+      </i>
+    </button>
+  </div>
+</main>

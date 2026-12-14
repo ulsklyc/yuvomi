@@ -135,6 +135,9 @@ test('errorSentence: ein bekannter Fall bekommt seinen Satz, an jedem Status', a
   }
   // Der Fall aus dem Issue, ausgeschrieben.
   assert.equal(errorSentence(answer(400, 'Unknown list.', 'shopping_list_not_found')), 'shopping.errorListGone');
+  // Gleichzeitiges Bearbeiten (#2956, #2947): ein Satz der App, nicht der allgemeine.
+  assert.equal(errorSentence(answer(409, SERVER_TEXT, 'calendar_series_changed'), 'calendar.saveError'), 'calendar.errorSeriesChanged');
+  assert.equal(errorSentence(answer(409, SERVER_TEXT, 'caldav_account_changed'), 'settings.connectionFailed'), 'settings.caldavErrorAccountChanged');
   assert.equal(errorSentence(answer(409, 'Category already exists.', 'category_exists')), 'category.errorExists');
 });
 
@@ -188,6 +191,25 @@ test('429: errorSentence und unhandledErrorSentence sagen common.errorRateLimite
   }
 });
 
+// 413 HAT EINEN EIGENEN SATZ (#2973). Ein Reverse Proxy vor der App (nginx
+// laesst ohne client_max_body_size nur 1 MB durch) antwortet mit HTML, der
+// Rumpf ist dann `null`, und die Dokumente sagten "Unbekannter Fehler" - ohne
+// Hinweis, dass die Datei zu gross fuer eine Stelle unterwegs war. Ein Grund
+// mit eigenem Satz (etwa gravatar_too_large) bleibt bei diesem.
+test('413: errorSentence und unhandledErrorSentence sagen common.errorTooLarge, auch ohne Rumpf', async () => {
+  const { unhandledErrorSentence, errorSentence, errorSentenceWithDetail, CASE_MESSAGES } = await load();
+  const proxy = Object.assign(new Error('HTTP 413'), { status: 413, data: null });
+  assert.equal(errorSentence(proxy, 'common.unknownError'), 'common.errorTooLarge');
+  assert.equal(unhandledErrorSentence(proxy), 'common.errorTooLarge');
+  for (const reason of [undefined, 'some_future_reason', '__proto__', '']) {
+    const err = answer(413, 'Request body too large (max. 5 MB per file).', reason);
+    assert.equal(errorSentence(err, 'common.unknownError'), 'common.errorTooLarge', String(reason));
+    assert.equal(errorSentenceWithDetail(err, 'settings.frame'), 'common.errorTooLarge', String(reason));
+  }
+  const gravatar = CASE_MESSAGES.get('gravatar_too_large');
+  if (gravatar) assert.equal(errorSentence(answer(413, SERVER_TEXT, 'gravatar_too_large')), gravatar);
+});
+
 test('unhandledErrorSentence und errorSentence: ein bekannter Fall bekommt ueber beide denselben Satz', async () => {
   const { unhandledErrorSentence, errorSentence, CASE_MESSAGES, CASE_PARAMS, REFUSAL_MESSAGES } = await load();
   for (const [reason, key] of CASE_MESSAGES) {
@@ -230,11 +252,17 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     .map((m) => `reason: 'waste_import_${m[1]}'`).join('\n');
   // Die Gesundheit nennt ihre Faelle in den Routen selbst; dass eine ECHTE
   // Antwort sie traegt, misst test:health-errors.
+  // Der Einkauf, seit S7 ein Ordner mit einem Router.
+  const shoppingServer = readdirSync(new URL('../server/routes/shopping/', import.meta.url))
+    .map((name) => read(`../server/routes/shopping/${name}`)).join('\n');
   const healthServer = readdirSync(new URL('../server/routes/health/', import.meta.url))
     .map((name) => read(`../server/routes/health/${name}`)).join('\n');
   // Die Dokumente ebenso, dazu Verknuepfen und Senden an ein DMS; dass eine
   // ECHTE Antwort sie traegt, misst test:documents-errors.
-  const documentsServer = ['../server/routes/documents.js', '../server/routes/dms.js'].map(read).join('\n');
+  const documentsServer = [
+    ...readdirSync(new URL('../server/routes/documents/', import.meta.url)).map((name) => `../server/routes/documents/${name}`),
+    '../server/routes/dms.js',
+  ].map(read).join('\n');
   // Die Rezepte ebenso, dazu das Einplanen eines Rezepts in den Essensplan;
   // dass eine ECHTE Antwort sie traegt, misst test:recipes-errors.
   const recipesServer = ['../server/routes/recipes.js', '../server/routes/meals.js'].map(read).join('\n');
@@ -250,17 +278,21 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     '../server/routes/contacts.js', '../server/routes/birthdays.js',
     // Aufgaben (#1909); die echte Antwort misst test:tasks-errors, Teilaufgabe
     // und Kommentar test:task-detail-errors.
-    '../server/routes/tasks.js',
+    ...readdirSync(new URL('../server/routes/tasks/', import.meta.url)).map((name) => `../server/routes/tasks/${name}`),
     // Dienstplan (#1909); die echte Antwort misst test:task-detail-errors.
     '../server/routes/schedule.js', '../server/routes/schedule-extras.js',
     // Haushaltshilfe und Belohnungen (#1909); die echte Antwort messen
     // test:housekeeping-routes und test:rewards-routes.
-    '../server/routes/housekeeping.js', '../server/routes/rewards.js',
+    ...readdirSync(new URL('../server/routes/housekeeping/', import.meta.url)).map((name) => `../server/routes/housekeeping/${name}`),
+    '../server/routes/rewards.js',
     // Schnellzugriffe (#1909); die echte Antwort misst test:quick-links.
     '../server/routes/quick-links.js',
     // Rezeptdienste in den Kuechen-Einstellungen (#1909); die echte Antwort
     // misst test:recipe-provider-routes.
     '../server/routes/recipe-providers.js',
+    // Benachrichtigungskanaele: ein Ziel im privaten Netz beim Speichern und
+    // beim Testversand (#2837); die echte Antwort misst test:notifications.
+    '../server/routes/notifications.js',
     // Der Fall eines gescheiterten Abgleichs (#1909, Migration 255); gespeichert
     // und ausgeliefert misst ihn test:recipe-provider-routes, je Klasse
     // test:recipe-provider-adapter am echten Server.
@@ -273,7 +305,7 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     '../server/routes/calendar/local-calendars.js', '../server/services/local-calendars.js',
     // Termine speichern, zuruecksetzen, loeschen (#1909); die echte Antwort
     // misst test:calendar-routes.
-    '../server/routes/calendar/crud.js',
+    ...readdirSync(new URL('../server/routes/calendar/crud/', import.meta.url)).map((name) => `../server/routes/calendar/crud/${name}`),
     // Immich-Bildschirmschoner in den Admin-Einstellungen (#1909); die echte
     // Antwort misst test:screensaver.
     '../server/routes/screensaver.js',
@@ -284,7 +316,18 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // Toasts der Einstellungen (#1909). Abo-Quelle und Stichwort misst
     // test:sync-default-assignees bzw. test:tasks-errors, Outlook
     // test:calendar-routes, Mitglied entfernen test:user-deactivation.
-    '../server/routes/calendar/subscriptions.js', '../server/routes/calendar/outlook.js', '../server/auth.js',
+    '../server/routes/calendar/subscriptions.js', '../server/routes/calendar/outlook.js',
+    // Seit Abschnitt G stehen die SSO-only-Absagen in server/auth/users-shared.ts.
+    '../server/auth/users-shared.ts',
+    // Die Absagen von Anmeldung, Einrichtung, Reset, Einladungen und OIDC
+    // stehen seit G4 in den Routenmodulen, die von Passkeys, Zwei-Faktor,
+    // Geraeten und API-Tokens seit G5.
+    '../server/auth/routes/login.ts', '../server/auth/routes/reset.ts',
+    '../server/auth/routes/invites.ts', '../server/auth/routes/oidc.ts',
+    '../server/auth/routes/passkeys.ts', '../server/auth/routes/two-factor.ts',
+    '../server/auth/routes/devices.ts', '../server/auth/routes/api-tokens.ts',
+    // Kontenverwaltung und eigenes Konto seit G6.
+    '../server/auth/routes/users.ts', '../server/auth/routes/profile.ts',
     // Seite Wandtablets (#1909); die echte Antwort misst test:display-account.
     '../server/routes/displays.js',
     // Kalender-Sync und Kalender-Abos (#1909); die echte Antwort misst
@@ -300,8 +343,24 @@ test('jeder Fall hat seinen Satz in jeder Sprache, und der Server nennt ihn', ()
     // A WebDAV backup route failed on this server (#2622); the real answer
     // measures test:backup-routes.
     '../server/routes/backup.js',
-  ].map(read).join('\n').replace(/NoteCategoryInputError\([^)]*?,\s*\d+,\s*'([a-z_]+)'\)/g, "reason: '$1'");
-  const routes = `${read('../server/routes/shopping.js')}\n${healthServer}\n${documentsServer}\n${recipesServer}\n${subscriptionsServer}\n${restServer}\n${wasteServer.replace(/,\s*'([a-z_]+)'\s*[),]/g, ", reason: '$1')")}\n${importCodes}`;
+    // A kitchen handover whose undo would not fit into one request (#2810,
+    // follow-up 5b): the answer is built in the service; the real answers
+    // measure test:shopping-routes, test:meals-routes and test:recipes-routes.
+    '../server/services/kitchen-handover.js',
+  ].map(read).join('\n').replace(/NoteCategoryInputError\([^)]*?,\s*\d+,\s*'([a-z_]+)'\)/g, "reason: '$1'")
+    // A reason the request schema names (`x-reason`, #2810): since group 2A
+    // step (b) the address checks of the recipe providers stand only there.
+    // The real answer, with `fields`, measures test:recipe-provider-routes.
+    + `\n${read('../server/openapi/paths/recipeproviders.js').replace(/'x-reason': (?:\{ [a-zA-Z]+: )?'([a-z_]+)'/g, "reason: '$1'")}`
+    // A CalendarOccurrenceError carries its reason as `code`, and
+    // sendCalendarOccurrenceError sends it as `reason` (#2956); the real
+    // answer measures test:calendar-routes.
+    + `\n${read('../server/routes/calendar/crud/core.ts').replace(/code: '(calendar_series_changed)'/g, "reason: '$1'")}`
+    // Since group 4 step (b) the bounds and the time of a waste reminder
+    // setting are refused by the schema only; the real answer, with `fields`,
+    // measures test:waste-schedule-answers.
+    + `\n${read('../server/openapi/waste-inputs.js').replace(/'x-reason': (?:\{ [a-zA-Z]+: )?'([a-z_]+)'/g, "reason: '$1'")}`;
+  const routes = `${shoppingServer}\n${healthServer}\n${documentsServer}\n${recipesServer}\n${subscriptionsServer}\n${restServer}\n${wasteServer.replace(/,\s*'([a-z_]+)'\s*[),]/g, ", reason: '$1')")}\n${importCodes}`;
   return load().then(({ CASE_MESSAGES, REFUSAL_MESSAGES }) => {
     for (const [reason, key] of CASE_MESSAGES) {
       assert.equal(REFUSAL_MESSAGES.has(reason), false, `${reason} steht in beiden Listen`);
@@ -429,7 +488,8 @@ test('ein Fall, bei dem die Seite selbst nachlaedt, sagt in jeder Sprache nur, w
 // Sprache und in westlichen Ziffern.
 test('die Grenzen in den Abfuhr-Saetzen sind die des Servers', async () => {
   const { WEEKLY_INTERVAL_MAX, MONTHLY_INTERVAL_MAX } = await import('../server/services/waste-domain.js');
-  const reminders = readFileSync(new URL('../server/services/waste-reminders.js', import.meta.url), 'utf8');
+  // The bounds live in waste-fields.js since #2810 (read by the handler and the OpenAPI document).
+  const reminders = readFileSync(new URL('../server/services/waste-fields.js', import.meta.url), 'utf8');
   const bound = (name) => Number(reminders.match(new RegExp(`export const ${name} = (\\d+);`))[1]);
   const dir = new URL('../public/locales/', import.meta.url);
   const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
@@ -508,7 +568,7 @@ test('CASE_PARAMS: jeder Eintrag gehoert zu einem Fall, kein Name waehlt die Plu
   assert.ok(CASE_PARAMS.size >= 7);
   const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const server = ['../server/services/waste-import.js', '../server/services/waste-url-source.js', '../server/routes/waste/sources.js',
-    '../server/routes/health/cycle.js', '../server/routes/documents.js', '../server/routes/contacts.js',
+    '../server/routes/health/cycle.js', ...readdirSync(new URL('../server/routes/documents/', import.meta.url)).map((name) => `../server/routes/documents/${name}`), '../server/routes/contacts.js',
     '../server/routes/screensaver.js'].map(read).join('\n');
   for (const [reason, names] of CASE_PARAMS) {
     assert.ok(CASE_MESSAGES.has(reason), `${reason}: Zahlen ohne Satz`);

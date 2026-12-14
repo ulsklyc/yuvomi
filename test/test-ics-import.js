@@ -9,7 +9,6 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import test from 'node:test';
-import express from 'express';
 import Database from 'better-sqlite3-multiple-ciphers';
 
 process.env.DB_PATH = ':memory:';
@@ -18,7 +17,7 @@ process.env.SESSION_SECRET ||= 'test-secret-ics-import';
 const { MIGRATIONS, _setTestDatabase } = await import('../server/db.js');
 const { importToLocal, toLocalRRule } = await import('../server/services/ics-subscription.js');
 const { expandRecurringEvents, loadEventExceptions } = await import('../server/services/calendar-events.js');
-const { default: calendarRouter } = await import('../server/routes/calendar.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 
 // --------------------------------------------------------
 // Test-DB via vollständige Migrationskette
@@ -111,7 +110,7 @@ test('toLocalRRule result is compatible with the rrule() validator regex', async
   // and would have gone stale the moment the validator changed - from then on
   // this test would have been checking itself. The same duplicate existed in
   // test-rrule-ui.js and was closed the same way.
-  const { RRULE_RE } = await import('../server/middleware/validate.js');
+  const { RRULE_RE } = await import('../server/api/formats.ts');
   for (const r of [
     'RRULE:FREQ=WEEKLY;BYDAY=MO,WE;INTERVAL=2',
     'FREQ=WEEKLY;COUNT=5',
@@ -143,7 +142,7 @@ test('toLocalRRule: keeps BYMONTHDAY=-1, drops every other value (#960)', () => 
 // importToLocal (service, raw ICS text path)
 // --------------------------------------------------------
 test('importToLocal: inserts events as editable local events', async () => {
-  const res = await importToLocal(uid, { ics: SAMPLE_ICS });
+  const res = await importToLocal(db, uid, { ics: SAMPLE_ICS });
   assert.equal(res.total, 3);
   assert.equal(res.imported, 3);
   assert.equal(res.skipped, 0);
@@ -175,7 +174,7 @@ test('importToLocal: all-day event is stored as date-only all_day', () => {
 });
 
 test('importToLocal: re-import of the same feed is deduplicated per user', async () => {
-  const res = await importToLocal(uid, { ics: SAMPLE_ICS });
+  const res = await importToLocal(db, uid, { ics: SAMPLE_ICS });
   assert.equal(res.total, 3);
   assert.equal(res.imported, 0, 'all duplicates skipped');
   assert.equal(res.skipped, 3);
@@ -184,7 +183,7 @@ test('importToLocal: re-import of the same feed is deduplicated per user', async
 });
 
 test('importToLocal: another user can import the same feed independently', async () => {
-  const res = await importToLocal(otherUid, { ics: SAMPLE_ICS });
+  const res = await importToLocal(db, otherUid, { ics: SAMPLE_ICS });
   assert.equal(res.imported, 3);
   const n = db.prepare(`SELECT COUNT(*) c FROM calendar_events WHERE created_by = ?`).get(otherUid).c;
   assert.equal(n, 3);
@@ -201,35 +200,38 @@ test('importToLocal: targets the selected local calendar and deduplicates inside
     VALUES ('Imported work', '#123456', 0, 9, ?)
   `).run(uid).lastInsertRowid;
 
-  const first = await importToLocal(uid, { ics: SAMPLE_ICS, localCalendarId: targetId });
+  const first = await importToLocal(db, uid, { ics: SAMPLE_ICS, localCalendarId: targetId });
   assert.equal(first.imported, 3);
   assert.equal(
     db.prepare(`SELECT COUNT(*) AS c FROM calendar_events WHERE created_by = ? AND local_calendar_id = ?`).get(uid, targetId).c,
     3,
   );
 
-  const duplicate = await importToLocal(uid, { ics: SAMPLE_ICS, localCalendarId: targetId });
+  const duplicate = await importToLocal(db, uid, { ics: SAMPLE_ICS, localCalendarId: targetId });
   assert.equal(duplicate.imported, 0);
   assert.equal(duplicate.skipped, 3);
 });
 
 test('importToLocal: throws when neither ics nor url is provided', async () => {
-  await assert.rejects(() => importToLocal(uid, {}), /required/i);
+  await assert.rejects(() => importToLocal(db, uid, {}), /required/i);
 });
 
 // --------------------------------------------------------
 // POST /calendar/import route
 // --------------------------------------------------------
 let currentUid = uid;
-const app = express();
-app.use(express.json({ limit: '7mb' }));
-app.use((req, _res, next) => {
-  req.authUserId = currentUid;
-  req.user = { id: currentUid, role: 'admin' };
-  req.session = { userId: currentUid, role: 'admin' };
-  next();
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['calendar'],
+  jsonLimit: '7mb',
+  auth: (req, _res, next) => {
+    req.authUserId = currentUid;
+    req.user = { id: currentUid, role: 'admin' };
+    req.session = { userId: currentUid, role: 'admin' };
+    next();
+  },
 });
-app.use('/api/v1/calendar', calendarRouter);
 const server = http.createServer(app);
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const port = server.address().port;
@@ -319,7 +321,7 @@ test('#513: COUNT+EXDATE import stays finite (10 instances, 9 visible, none afte
   const reproUid = db.prepare(`INSERT INTO users (username, display_name, password_hash, role)
     VALUES ('repro', 'Repro', '$2b$12$x', 'member')`).run().lastInsertRowid;
 
-  await importToLocal(reproUid, { ics: REPRO_ICS });
+  await importToLocal(db, reproUid, { ics: REPRO_ICS });
   const master = db.prepare(
     `SELECT * FROM calendar_events WHERE created_by = ? AND external_calendar_id = 'yuvomi-count-reproduction@example.invalid'`,
   ).get(reproUid);

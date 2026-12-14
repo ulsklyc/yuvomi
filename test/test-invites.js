@@ -15,8 +15,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import express from 'express';
-import { DatabaseSync } from 'node:sqlite';
-import { MIGRATIONS_SQL } from '../server/db-schema-test.js';
+import { createAuthApp } from './auth-app.js';
+import { openSchemaDb } from './helpers/schema-db.js';
 
 const { createInviteService } = await import('../server/services/invites.js');
 
@@ -26,21 +26,17 @@ const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const AFTER_TTL = T0 + TTL_MS + 1;
 
 function makeDb() {
-  const db = new DatabaseSync(':memory:');
-  db.exec('PRAGMA foreign_keys = ON;');
-  db.exec(MIGRATIONS_SQL[1]);   // users
-  db.exec(MIGRATIONS_SQL[121]); // invites
-  db.exec(MIGRATIONS_SQL[171]); // invites.permissions (#869)
+  const db = openSchemaDb();
   db.prepare(`INSERT INTO users (id, username, display_name, password_hash)
     VALUES (1, 'alice', 'Alice', 'x'), (2, 'bob', 'Bob', 'x')`).run();
   return db;
 }
 
-const svcAt = (db, at) => createInviteService({ db, now: () => at });
+const svcAt = (at) => createInviteService({ now: () => at });
 
 test('createInvite speichert nur den Hash, nie den Klartext-Token', () => {
   const db = makeDb();
-  const { token, id } = svcAt(db, T0).createInvite({ createdBy: 1 });
+  const { token, id } = svcAt(T0).createInvite(db, { createdBy: 1 });
   const row = db.prepare('SELECT token_hash, expires_at FROM invites WHERE id = ?').get(id);
   assert.ok(token.length >= 40);
   assert.notEqual(row.token_hash, token);
@@ -50,7 +46,7 @@ test('createInvite speichert nur den Hash, nie den Klartext-Token', () => {
 
 test('createInvite übernimmt Rolle, Familienrolle und Einladenden', () => {
   const db = makeDb();
-  const { id } = svcAt(db, T0).createInvite({
+  const { id } = svcAt(T0).createInvite(db, {
     email: 'carl@test', username: 'carl', displayName: 'Carl',
     role: 'admin', familyRole: 'child', createdBy: 1,
   });
@@ -65,7 +61,7 @@ test('createInvite übernimmt Rolle, Familienrolle und Einladenden', () => {
 
 test('createInvite ohne Angaben fällt auf member/other zurück', () => {
   const db = makeDb();
-  const { id } = svcAt(db, T0).createInvite();
+  const { id } = svcAt(T0).createInvite(db);
   const row = db.prepare('SELECT role, family_role, created_by FROM invites WHERE id = ?').get(id);
   assert.equal(row.role, 'member');
   assert.equal(row.family_role, 'other');
@@ -74,56 +70,56 @@ test('createInvite ohne Angaben fällt auf member/other zurück', () => {
 
 test('verifyToken liefert die Einladung, ein unbekannter Token liefert null', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  const { token, id } = svc.createInvite({ username: 'carl', familyRole: 'child', createdBy: 1 });
-  const row = svc.verifyToken(token);
+  const svc = svcAt(T0);
+  const { token, id } = svc.createInvite(db, { username: 'carl', familyRole: 'child', createdBy: 1 });
+  const row = svc.verifyToken(db, token);
   assert.equal(row.id, id);
   assert.equal(row.username, 'carl');
   assert.equal(row.family_role, 'child');
-  assert.equal(svc.verifyToken('nope'), null);
-  assert.equal(svc.verifyToken(''), null);
-  assert.equal(svc.verifyToken(undefined), null);
+  assert.equal(svc.verifyToken(db, 'nope'), null);
+  assert.equal(svc.verifyToken(db, ''), null);
+  assert.equal(svc.verifyToken(db, undefined), null);
 });
 
 test('verifyToken gibt den token_hash nicht mit heraus', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  const { token } = svc.createInvite({ createdBy: 1 });
-  assert.equal('token_hash' in svc.verifyToken(token), false);
+  const svc = svcAt(T0);
+  const { token } = svc.createInvite(db, { createdBy: 1 });
+  assert.equal('token_hash' in svc.verifyToken(db, token), false);
 });
 
 test('verifyToken liefert null nach Ablauf der Gültigkeit', () => {
   const db = makeDb();
-  const { token } = svcAt(db, T0).createInvite({ createdBy: 1 });
-  assert.notEqual(svcAt(db, T0 + TTL_MS - 1).verifyToken(token), null);
-  assert.equal(svcAt(db, AFTER_TTL).verifyToken(token), null);
+  const { token } = svcAt(T0).createInvite(db, { createdBy: 1 });
+  assert.notEqual(svcAt(T0 + TTL_MS - 1).verifyToken(db, token), null);
+  assert.equal(svcAt(AFTER_TTL).verifyToken(db, token), null);
 });
 
 test('eine eingelöste Einladung ist kein zweites Mal einlösbar', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  const { token } = svc.createInvite({ createdBy: 1 });
-  assert.equal(svc.markAccepted(token, 2), 1);
-  assert.equal(svc.verifyToken(token), null);
+  const svc = svcAt(T0);
+  const { token } = svc.createInvite(db, { createdBy: 1 });
+  assert.equal(svc.markAccepted(db, token, 2), 1);
+  assert.equal(svc.verifyToken(db, token), null);
   // Der zweite Einlöseversuch trifft ins Leere: das WHERE deckt den Wettlauf ab.
-  assert.equal(svc.markAccepted(token, 2), 0);
+  assert.equal(svc.markAccepted(db, token, 2), 0);
 });
 
 test('markAccepted greift nach Ablauf nicht mehr, auch mit gültig geprüftem Token', () => {
   const db = makeDb();
-  const { token } = svcAt(db, T0).createInvite({ createdBy: 1 });
+  const { token } = svcAt(T0).createInvite(db, { createdBy: 1 });
   // Der Ablauf faellt zwischen verifyToken und markAccepted: beim Einloesen liegt
-  // dazwischen ein bcrypt-Hash von rund 300 ms.
-  assert.notEqual(svcAt(db, T0).verifyToken(token), null);
-  assert.equal(svcAt(db, AFTER_TTL).markAccepted(token, 2), 0);
+  // dazwischen ein Passwort-Hash (Argon2id, rund 20 ms).
+  assert.notEqual(svcAt(T0).verifyToken(db, token), null);
+  assert.equal(svcAt(AFTER_TTL).markAccepted(db, token, 2), 0);
   assert.equal(db.prepare('SELECT accepted_at FROM invites').get().accepted_at, null);
 });
 
 test('markAccepted löscht nicht, sondern hält die Spur wer wen eingeladen hat', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  const { token, id } = svc.createInvite({ createdBy: 1 });
-  svc.markAccepted(token, 2);
+  const svc = svcAt(T0);
+  const { token, id } = svc.createInvite(db, { createdBy: 1 });
+  svc.markAccepted(db, token, 2);
   const row = db.prepare('SELECT * FROM invites WHERE id = ?').get(id);
   assert.equal(row.created_by, 1);
   assert.equal(row.accepted_user_id, 2);
@@ -132,64 +128,64 @@ test('markAccepted löscht nicht, sondern hält die Spur wer wen eingeladen hat'
 
 test('eine widerrufene Einladung ist nicht mehr einlösbar und bleibt bestehen', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  const { token, id } = svc.createInvite({ createdBy: 1 });
-  assert.equal(svc.revoke(id), 1);
-  assert.equal(svc.verifyToken(token), null);
-  assert.equal(svc.markAccepted(token, 2), 0);
+  const svc = svcAt(T0);
+  const { token, id } = svc.createInvite(db, { createdBy: 1 });
+  assert.equal(svc.revoke(db, id), 1);
+  assert.equal(svc.verifyToken(db, token), null);
+  assert.equal(svc.markAccepted(db, token, 2), 0);
   const row = db.prepare('SELECT revoked_at FROM invites WHERE id = ?').get(id);
   assert.ok(row.revoked_at);
 });
 
 test('revoke greift weder bei eingelösten noch bei bereits widerrufenen Einladungen', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  const accepted = svc.createInvite({ createdBy: 1 });
-  svc.markAccepted(accepted.token, 2);
-  assert.equal(svc.revoke(accepted.id), 0);
+  const svc = svcAt(T0);
+  const accepted = svc.createInvite(db, { createdBy: 1 });
+  svc.markAccepted(db, accepted.token, 2);
+  assert.equal(svc.revoke(db, accepted.id), 0);
 
-  const open = svc.createInvite({ createdBy: 1 });
-  assert.equal(svc.revoke(open.id), 1);
-  assert.equal(svc.revoke(open.id), 0);
-  assert.equal(svc.revoke(9999), 0);
+  const open = svc.createInvite(db, { createdBy: 1 });
+  assert.equal(svc.revoke(db, open.id), 1);
+  assert.equal(svc.revoke(db, open.id), 0);
+  assert.equal(svc.revoke(db, 9999), 0);
 });
 
 test('listOpen liefert nie den token_hash mit', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  svc.createInvite({ username: 'carl', createdBy: 1 });
-  const [row] = svc.listOpen();
+  const svc = svcAt(T0);
+  svc.createInvite(db, { username: 'carl', createdBy: 1 });
+  const [row] = svc.listOpen(db);
   assert.equal(row.username, 'carl');
   assert.equal('token_hash' in row, false);
 });
 
 test('listOpen zeigt weder eingelöste noch widerrufene noch abgelaufene Einladungen', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  const accepted = svc.createInvite({ username: 'accepted', createdBy: 1 });
-  const revoked = svc.createInvite({ username: 'revoked', createdBy: 1 });
-  svc.createInvite({ username: 'open', createdBy: 1 });
-  svc.markAccepted(accepted.token, 2);
-  svc.revoke(revoked.id);
+  const svc = svcAt(T0);
+  const accepted = svc.createInvite(db, { username: 'accepted', createdBy: 1 });
+  const revoked = svc.createInvite(db, { username: 'revoked', createdBy: 1 });
+  svc.createInvite(db, { username: 'open', createdBy: 1 });
+  svc.markAccepted(db, accepted.token, 2);
+  svc.revoke(db, revoked.id);
 
-  assert.deepEqual(svc.listOpen().map((r) => r.username), ['open']);
+  assert.deepEqual(svc.listOpen(db).map((r) => r.username), ['open']);
   // Nach Ablauf ist auch die offene Einladung aus der Liste verschwunden.
-  assert.deepEqual(svcAt(db, AFTER_TTL).listOpen(), []);
+  assert.deepEqual(svcAt(AFTER_TTL).listOpen(db), []);
 });
 
 test('cleanupExpired räumt abgelaufene ab, eingelöste und widerrufene bleiben', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  const accepted = svc.createInvite({ username: 'accepted', createdBy: 1 });
-  const revoked = svc.createInvite({ username: 'revoked', createdBy: 1 });
-  svc.createInvite({ username: 'stale', createdBy: 1 });
-  svc.markAccepted(accepted.token, 2);
-  svc.revoke(revoked.id);
+  const svc = svcAt(T0);
+  const accepted = svc.createInvite(db, { username: 'accepted', createdBy: 1 });
+  const revoked = svc.createInvite(db, { username: 'revoked', createdBy: 1 });
+  svc.createInvite(db, { username: 'stale', createdBy: 1 });
+  svc.markAccepted(db, accepted.token, 2);
+  svc.revoke(db, revoked.id);
 
   // Nur die Einladung, die nie zu etwas geführt hat, verschwindet. Ein Widerruf
   // ist eine Entscheidung: revoke() löscht deshalb nicht, und der Aufräumjob
   // darf sie nicht nachträglich aufheben.
-  assert.equal(svcAt(db, AFTER_TTL).cleanupExpired(), 1);
+  assert.equal(svcAt(AFTER_TTL).cleanupExpired(db), 1);
   assert.deepEqual(
     db.prepare('SELECT username FROM invites ORDER BY id').all().map((r) => r.username),
     ['accepted', 'revoked']
@@ -198,9 +194,9 @@ test('cleanupExpired räumt abgelaufene ab, eingelöste und widerrufene bleiben'
 
 test('cleanupExpired lässt noch gültige Einladungen unangetastet', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  svc.createInvite({ createdBy: 1 });
-  assert.equal(svc.cleanupExpired(), 0);
+  const svc = svcAt(T0);
+  svc.createInvite(db, { createdBy: 1 });
+  assert.equal(svc.cleanupExpired(db), 0);
   assert.equal(db.prepare('SELECT COUNT(*) c FROM invites').get().c, 1);
 });
 
@@ -227,27 +223,29 @@ const sentMails = [];
 let actor = ADM;
 let mailConfigured = true;
 
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => {
-  req.session = { csrfToken: CSRF, ...(actor ? { userId: actor.id, role: actor.role } : {}) };
-  next();
-});
 const inviteRouter = express.Router();
 buildInviteRoutes(inviteRouter, {
   database: routeDb,
-  inviteService: createInviteService({ db: routeDb }),
+  inviteService: createInviteService(),
   emailService: {
     isConfigured: () => mailConfigured,
-    sendMail: async (mail) => { sentMails.push(mail); },
+    sendMail: async (/** @type {unknown} */ _db, mail) => { sentMails.push(mail); },
   },
   baseUrl: 'https://yuvomi.test',
   limiter: (_req, _res, next) => next(), // Rate-Limit im Test überbrücken
 });
-app.use('/auth', inviteRouter);
+// At the real prefix (test/auth-app.js); the paths below say `/auth/...`, the
+// base carries `/api/v1`.
+const app = await createAuthApp({
+  auth: (req, _res, next) => {
+    req.session = { csrfToken: CSRF, ...(actor ? { userId: actor.id, role: actor.role } : {}) };
+    next();
+  },
+  routers: [inviteRouter],
+});
 const server = app.listen(0, '127.0.0.1');
 const routeBase = await new Promise((r) =>
-  server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+  server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1`)));
 
 async function call(method, path, { actor: a, body, csrf = CSRF } = {}) {
   if (a !== undefined) actor = a;
@@ -369,8 +367,14 @@ test('GET /invites liefert nie token oder token_hash', async () => {
 });
 
 test('GET /invites/preview: Unsinn-Token liefert valid false statt 500', async () => {
+  // Ohne `token` weist seit #2810 (Gruppe 12a) das Dokument ab (der Parameter ist Pflicht).
   for (const query of ['?token=quatsch', '?token=', '']) {
     const res = await call('GET', `/auth/invites/preview${query}`, { actor: null });
+    if (query === '') {
+      assert.equal(res.status, 400);
+      assert.deepEqual(res.body.fields, [{ path: 'query/token', rule: 'required' }]);
+      continue;
+    }
     assert.equal(res.status, 200);
     assert.equal(res.body.data.valid, false);
   }
@@ -521,12 +525,25 @@ test('die öffentlichen Routen liegen vor dem globalen requireAuth der App', asy
   // Die Routen-Tests oben laufen gegen den Router allein. In server/index.js
   // hängt aber ein `app.use('/api/v1', requireAuth)` über allem - stünde der
   // auth-Router dahinter, gäbe /join für jeden Ausgeloggten nur noch 401.
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../server/index.js', import.meta.url), 'utf8');
-  const mounted = src.indexOf("app.use('/api/v1/auth', trackAdmittedWrite, authRouter)");
-  const guarded = src.indexOf("app.use('/api/v1', requireAuth)");
-  assert.ok(mounted > -1 && guarded > -1, 'Einhängepunkte in server/index.js nicht gefunden');
-  assert.ok(mounted < guarded, 'der auth-Router muss vor dem globalen requireAuth eingehängt sein');
+  // Deshalb hier die ganze App als eigener Prozess, ohne Sitzung gefragt.
+  const { startServerProcess } = await import('./helpers/server-process.js');
+  const server = await startServerProcess();
+  try {
+    const ask = (path, init) => fetch(`${server.baseUrl}/api/v1/auth${path}`, init);
+    const preview = await ask('/invites/preview?token=unbekannt-0123456789');
+    assert.equal(preview.status, 200, 'die Einladungs-Vorschau ist ohne Anmeldung erreichbar');
+    assert.deepEqual(await preview.json(), { data: { valid: false } }, 'und der Router selbst antwortet');
+    const accept = await ask('/invites/accept', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'unbekannt-0123456789', password: 'geheim12345' }),
+    });
+    assert.equal(accept.status, 400, 'das Annehmen einer Einladung ist ohne Anmeldung erreichbar');
+    assert.equal((await accept.json()).error, 'Invalid or expired token.', 'und der Router selbst prüft den Token');
+    // Gegenprobe: dieselbe App verlangt die Anmeldung, wo der Router sie selbst prüft.
+    assert.equal((await ask('/invites')).status, 401, 'die Einladungsliste bleibt hinter der Anmeldung');
+  } finally {
+    await server.stop();
+  }
 });
 
 // --- Startrechte (#869) ----------------------------------------------------
@@ -537,9 +554,9 @@ test('die öffentlichen Routen liegen vor dem globalen requireAuth der App', asy
 
 test('createInvite speichert das Startrechte-Set als Text, oder null', () => {
   const db = makeDb();
-  const svc = svcAt(db, T0);
-  const withPreset = svc.createInvite({ permissions: '{"modules":{"health":"none"}}' });
-  const without = svc.createInvite({});
+  const svc = svcAt(T0);
+  const withPreset = svc.createInvite(db, { permissions: '{"modules":{"health":"none"}}' });
+  const without = svc.createInvite(db, {});
   assert.equal(
     db.prepare('SELECT permissions FROM invites WHERE id = ?').get(withPreset.id).permissions,
     '{"modules":{"health":"none"}}',

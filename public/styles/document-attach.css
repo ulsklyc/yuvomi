@@ -12,6 +12,8 @@
  * beantwortet der Modulkopf darueber schon.
  * -------------------------------------------------------- */
 
+@layer legacy {
+
 .doc-attach__chips {
   display: flex;
   flex-wrap: wrap;
@@ -405,3 +407,4 @@ a.doc-attach__chip-name:focus-visible {
   background: var(--color-surface);
   font-weight: var(--font-weight-semibold);
 }
+} /* @layer legacy */

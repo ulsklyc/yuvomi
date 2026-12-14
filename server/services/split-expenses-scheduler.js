@@ -3,9 +3,9 @@
  * Purpose: Generate due recurring shared expenses idempotently.
  */
 
-import { isRestoreRunning } from '../utils/restore-state.js';
+import { runDbJob } from '../utils/db-job.ts';
 import { createLogger } from '../logger.js';
-import * as db from '../db.js';
+import { withTx } from '../db/tx.ts';
 import { buildSplits, insertExpenseLedger, membershipRefusal, SplitInputError } from './split-expenses.js';
 import { todayKey } from '../utils/timezone.js';
 import { addInterval, nextRunNotBefore } from '../utils/interval-date.js';
@@ -146,13 +146,13 @@ function unbookableReason(database, recurring) {
 // zeigt Serien nirgends sonst, ohne den Eintrag stuende er nur im Serverlog.
 // `actor_id` NULL: das war niemand, die App zeigt dafuer "System".
 function pauseUnbookable(database, recurring, reason) {
-  database.transaction(() => {
+  withTx(database, () => {
     // Der Grund ersetzt einen unerwarteten Fehlschlag von vorher (#1746): die
     // Zeile nennt dann ihn.
     const paused = database.prepare("UPDATE recurring_expenses SET paused_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), failed_at = NULL WHERE id = ? AND paused_at IS NULL").run(recurring.id);
     if (!paused.changes) return;
     insertActivity(database, recurring.group_id, null, 'recurring_auto_paused', 'recurring_expense', recurring.id, { title: recurring.title, reason });
-  })();
+  });
 }
 
 // Merkt sich den ersten unerwarteten Fehlschlag einer Serie (#1746). Die Serie
@@ -184,8 +184,13 @@ function rememberFailure(database, recurring) {
 //
 // `book` ist die Naht fuer den Test der Fehlerrichtung, sonst immer
 // generateRecurringExpense.
-function processDueRecurringExpenses(today = todayKey(db.get()), book = generateRecurringExpense) {
-  const database = db.get();
+/**
+ * @param {ReturnType<typeof import('../db.js').get>} database - die Verbindung des Laufs (S-E3): auch der Tag kommt aus ihr
+ * @param {string} [today] - der Tag des Laufs, sonst heute in der Haushaltszone
+ * @param {typeof generateRecurringExpense} [book]
+ */
+function processDueRecurringExpenses(database, today, book = generateRecurringExpense) {
+  const day = today ?? todayKey(database);
   const due = database.prepare(`
     SELECT r.*
     FROM recurring_expenses r
@@ -193,16 +198,16 @@ function processDueRecurringExpenses(today = todayKey(db.get()), book = generate
     WHERE r.paused_at IS NULL AND r.next_run_date <= ? AND g.status = 'active'
     ORDER BY r.next_run_date ASC, r.id ASC
     LIMIT 100
-  `).all(today);
+  `).all(day);
   const result = { generated: 0, paused: 0, failed: 0 };
   for (const recurring of due) {
     try {
-      database.transaction(() => {
+      withTx(database, () => {
         book(database, recurring);
         // Gebucht: ein Fehlschlag von vorher ist vorbei (#1746). In derselben
         // Transaktion, damit Buchung und Zustand der Zeile zusammen gelten.
         if (recurring.failed_at) database.prepare('UPDATE recurring_expenses SET failed_at = NULL WHERE id = ?').run(recurring.id);
-      })();
+      });
       result.generated += 1;
     } catch (err) {
       const reason = pauseReason(err);
@@ -226,17 +231,22 @@ function processDueRecurringExpenses(today = todayKey(db.get()), book = generate
   return result;
 }
 
-function startScheduler() {
-  setInterval(() => {
-    // Rein lokal und ohne await, aber waehrend eines Restores gesperrt: den
-    // Lauf auslassen statt am Riegel zu scheitern, der naechste holt nach.
-    if (isRestoreRunning()) return;
-    try {
-      processDueRecurringExpenses();
-    } catch (err) {
-      log.error('Recurring split expense generation failed:', err);
-    }
-  }, 60 * 60 * 1000).unref();
+/**
+ * Der Stundenlauf als Job: rein lokal und ohne await, aber waehrend eines
+ * Restores gesperrt - der Lauf faellt aus statt am Riegel zu scheitern, der
+ * naechste holt nach. Die Verbindung liest runDbJob einmal, nach dem Riegel.
+ * Der Timer hat kein eigenes catch: ein Fehler, auch beim Lesen der
+ * Verbindung, wird hier geloggt, und der Lauf liefert null.
+ */
+function runDueRecurringExpenses() {
+  return runDbJob((database) => processDueRecurringExpenses(database)).catch((err) => {
+    log.error('Recurring split expense generation failed:', err);
+    return null;
+  });
 }
 
-export { generateRecurringExpense, nextRunNotBefore, processDueRecurringExpenses, startScheduler, unbookableReason };
+function startScheduler() {
+  setInterval(runDueRecurringExpenses, 60 * 60 * 1000).unref();
+}
+
+export { generateRecurringExpense, nextRunNotBefore, processDueRecurringExpenses, runDueRecurringExpenses, startScheduler, unbookableReason };

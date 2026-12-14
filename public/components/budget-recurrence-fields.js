@@ -2,7 +2,7 @@
 import { t } from '/i18n.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { intervalUnitLabel } from '/rrule-ui.js';
-import { MAX_INTERVAL_COUNT } from '/utils/budget-recurrence.js';
+import { MAX_INTERVAL_COUNT } from '/shared/budget-recurrence.js';
 
 /** Ein Schalter der Budget-Dialoge: die Schalterzeile der Moduldialoge (R23, D8). */
 export function budgetToggleHtml(id, label, { checked = false, disabled = false } = {}) {

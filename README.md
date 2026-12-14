@@ -282,7 +282,7 @@ Yuvomi was renamed from **Oikos** to avoid a trademark conflict with an unrelate
 - **Built, and still readable** - Vite bundles the app and ships it with source maps; there is no framework, no runtime CDN and no telemetry, every third-party package is pinned and listed, and the same source gives the same bytes, so the release tarball can be rebuilt and compared ([the five guarantees](CONTRIBUTING.md#hard-constraints)).
 - **Feels like a native app** - built to Apple's interface guidelines: the system font, capsule buttons, grouped lists and spring motion, with WCAG AA contrast checked in light and dark.
 - **Privacy first** - fully self-hosted, optional SQLCipher AES-256 database encryption, zero telemetry.
-- **Sign-in for a whole household** - two-factor authentication, invite links, optional password reset by email and single sign-on with any OIDC provider; see [how safe access from outside is](#before-you-commit).
+- **Sign-in for a whole household** - two-factor authentication, [passkeys](docs/passkeys.md), invite links, optional password reset by email and single sign-on with any OIDC provider or Home Assistant; see [how safe access from outside is](#before-you-commit).
 - **Your language, detected automatically.** A separate household setting decides the language of entries Yuvomi creates itself, so an exported calendar speaks your household's language instead of English.
 - **Stack** - Node.js and Express with SQLite (SQLCipher), one container for Docker or Podman, a PWA on every phone.
 

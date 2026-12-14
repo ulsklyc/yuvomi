@@ -31,7 +31,6 @@ process.env.DB_PATH = ':memory:';
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
 import { startFakeDavServer } from './caldav-fake-server.js';
 
 const ZONE = process.env.TZ;
@@ -44,7 +43,7 @@ const db = dbmod.get();
 const google        = await import('../server/services/google-calendar.js');
 const caldavSync    = await import('../server/services/caldav-sync.js');
 const appleCalendar = await import('../server/services/apple-calendar.js');
-const { default: calendarRouter } = await import('../server/routes/calendar.js');
+const { createCalendarApp } = await import('./calendar-app.js');
 const { localToUTCPrecise, utcToWall } = await import('../server/utils/timezone.js');
 
 db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('admin','Admin','x','admin')").run();
@@ -54,17 +53,19 @@ test.after(() => dav.close());
 
 // ── Routen ──────────────────────────────────────────────────────────────────
 
-const app = express();
-app.use((req, _res, next) => {
-  req.authUserId = 1;
-  req.authRole = 'admin';
-  req.session = { userId: 1, role: 'admin' };
-  next();
+// createCalendarApp (test/calendar-app.js): echter Praefix, defaultEmptyBody und
+// der zentrale Fehlerhandler, wie validateRequest() sie braucht (#2810).
+const app = await createCalendarApp({
+  mount: ['calendar'],
+  auth: (req, _res, next) => {
+    req.authUserId = 1;
+    req.authRole = 'admin';
+    req.session = { userId: 1, role: 'admin' };
+    next();
+  },
 });
-app.use(express.json());
-app.use('/', calendarRouter);
 const server = app.listen(0, '127.0.0.1');
-const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}`)));
+const baseUrl = await new Promise((r) => server.on('listening', () => r(`http://127.0.0.1:${server.address().port}/api/v1/calendar`)));
 test.after(() => { server.closeAllConnections?.(); server.close(); });
 
 async function callRoute(method, path, body) {
@@ -97,7 +98,7 @@ function reset() {
   ]) db.prepare(`DELETE FROM ${table}`).run();
   db.prepare("DELETE FROM sync_config WHERE key LIKE 'google_%'").run();
   setHousehold(ZONE);
-  appleCalendar.clearCredentials();
+  appleCalendar.clearCredentials(db);
   dav.reset();
 }
 
@@ -237,7 +238,7 @@ const PROVIDERS = {
     setup() {
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_access_token','a')").run();
       db.prepare("INSERT OR REPLACE INTO sync_config (key, value) VALUES ('google_refresh_token','r')").run();
-      google.__test.setCalendarEnabled('family', true, { name: 'Family' });
+      google.__test.setCalendarEnabled(db, 'family', true, { name: 'Family' });
       this.calendar = fakeGoogle();
       this.target = { target_google_calendar_id: 'family' };
     },
@@ -377,7 +378,7 @@ const PROVIDERS = {
   iCloud: {
     setup() {
       this.url = dav.addCollection('icloud', { name: 'iCloud', components: ['VEVENT'] });
-      appleCalendar.saveCredentials(dav.url, 'u', 'p');
+      appleCalendar.saveCredentials(db, dav.url, 'u', 'p');
       this.target = {};
       this.firstSent = null;
       this.puts = () => dav.requests.filter((r) => r.method === 'PUT').length;
@@ -425,7 +426,7 @@ const CASES = [
   },
   {
     name: 'ganztaegig',
-    entered: { start_datetime: '2035-01-15', end_datetime: '2035-01-15', all_day: 1, recurrence_rule: LAST_DAY },
+    entered: { start_datetime: '2035-01-15', end_datetime: '2035-01-15', all_day: true, recurrence_rule: LAST_DAY },
     sent: '2035-01-31', sentEnd: '2035-01-31',
   },
   {
@@ -870,7 +871,7 @@ test(`Google [${ZONE}] voller Abruf (ohne syncToken): Echo, kein Schreibvorgang`
       BEGIN INSERT INTO echo_writes VALUES (NEW.id); END;
   `);
   try {
-    google.__test.recordSyncToken('family', null);
+    google.__test.recordSyncToken(db, 'family', null);
     await p.sync();
     assert.equal(p.calendar.inserts.length + p.calendar.patches.length, 1, 'Vorbedingung: nur der erste Upload');
     assertKept(s);
@@ -878,7 +879,7 @@ test(`Google [${ZONE}] voller Abruf (ohne syncToken): Echo, kein Schreibvorgang`
       'der volle Abruf schreibt die Zeile nicht');
     // Die Sonde selbst: eine echte Aenderung beim Anbieter zaehlt sie.
     p.renameAtProvider('Miete (neu)');
-    google.__test.recordSyncToken('family', null);
+    google.__test.recordSyncToken(db, 'family', null);
     await p.sync();
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM echo_writes WHERE id = ?').get(s.id).n, 1,
       'die Sonde zaehlt einen Schreibvorgang');

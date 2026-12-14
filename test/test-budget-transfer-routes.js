@@ -1,24 +1,25 @@
 /** Account transfers through the real router: currencies and atomic paired bookings. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import express from 'express';
+import { createBudgetApp } from './budget-app.js';
 
 process.env.SESSION_SECRET = 'transfer-route-test';
 process.env.DB_PATH = ':memory:';
 const dbmod = await import('../server/db.js');
-const { default: budgetRouter } = await import('../server/routes/budget.js');
 const db = dbmod.get();
 const initialCategories = db.prepare('SELECT * FROM budget_categories').all();
 const initialSubcategories = db.prepare('SELECT * FROM budget_subcategories').all();
 const user = Number(db.prepare("INSERT INTO users (username, display_name, password_hash, role) VALUES ('transfers', 'Transfers', 'x', 'member')").run().lastInsertRowid);
 
-const app = express();
-app.use(express.json());
-app.use((req, _res, next) => { req.authUserId = user; req.authRole = 'member'; req.session = { userId: user }; next(); });
-app.use('/', budgetRouter);
+// At their real prefix with the central error handler (#2810): validateRequest()
+// finds its operation by the mount and answers through next(err).
+const app = await createBudgetApp({
+  mount: ['budget'],
+  auth: (req, _res, next) => { req.authUserId = user; req.authRole = 'member'; req.session = { userId: user }; next(); },
+});
 const server = app.listen(0, '127.0.0.1');
 await new Promise(resolve => server.on('listening', resolve));
-const base = `http://127.0.0.1:${server.address().port}`;
+const base = `http://127.0.0.1:${server.address().port}/api/v1/budget`;
 test.after(() => server.close());
 test.afterEach(() => {
   db.exec('DROP TRIGGER IF EXISTS fail_transfer_link');
@@ -233,6 +234,43 @@ test('confirming a pending transfer instance corrects and books both legs only',
   assert.equal(summary.income, 0);
   assert.equal(summary.expenses, 0);
   assert.equal(summary.transfers, 135.25);
+});
+
+test('a single transfer can be saved as pending, confirmed across both legs, and toggled back on edit (#2534)', async () => {
+  const from = account();
+  const to = account();
+  const pending = await create(/** @type {any} */ ({ from_account_id: from, to_account_id: to, is_pending: true, date: '2045-06-10' }));
+  assert.equal(pending.is_pending, 1);
+  assertPair(row(pending.id), row(pending.transfer_entry_id));
+  assert.equal(row(pending.transfer_entry_id).is_pending, 1);
+
+  // Neither leg counts in summary.transfers or account balances while pending.
+  assert.equal((await call('GET', '/summary?month=2045-06')).body.data.transfers, 0);
+  const accountsBefore = (await call('GET', '/accounts')).body.data.accounts;
+  assert.equal(accountsBefore.find((/** @type {any} */ a) => a.id === from).projected_balance, 0);
+  assert.equal(accountsBefore.find((/** @type {any} */ a) => a.id === to).projected_balance, 0);
+
+  // Confirming one leg confirms both legs and books the transfer.
+  const confirmed = await call('PATCH', `/${pending.id}/confirm`, { amount: 120, date: '2045-06-12' });
+  assert.equal(confirmed.status, 200);
+  assertPair(row(pending.id), row(pending.transfer_entry_id));
+  assert.equal(row(pending.id).is_pending, 0);
+  assert.equal(row(pending.id).amount, -120);
+  assert.equal(row(pending.transfer_entry_id).amount, 120);
+  assert.equal((await call('GET', '/summary?month=2045-06')).body.data.transfers, 120);
+
+  // Editing either through PUT /transfers/:id or generic PUT /:id mirrors is_pending to the partner leg.
+  const backToPending = await call('PUT', `/transfers/${pending.id}`, { is_pending: true });
+  assert.equal(backToPending.status, 200);
+  assertPair(row(pending.id), row(pending.transfer_entry_id));
+  assert.equal(row(pending.id).is_pending, 1);
+  assert.equal((await call('GET', '/summary?month=2045-06')).body.data.transfers, 0);
+
+  const rebookedViaGeneric = await call('PUT', `/${pending.transfer_entry_id}`, { is_pending: 0 });
+  assert.equal(rebookedViaGeneric.status, 200);
+  assertPair(row(pending.id), row(pending.transfer_entry_id));
+  assert.equal(row(pending.id).is_pending, 0);
+  assert.equal((await call('GET', '/summary?month=2045-06')).body.data.transfers, 120);
 });
 
 test('a forced failure inside createTransfer rolls back both inserted legs and series', async () => {
