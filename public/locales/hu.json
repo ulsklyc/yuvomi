@@ -7145,7 +7145,7 @@
         "two_factor_disabled": "A kétlépcsős hitelesítés kikapcsolva.",
         "passkey_added": "Jelkulcs hozzáadva.",
         "passkey_removed": "Hozzáférési kulcs eltávolítva.",
-        "password_changed": "Jelszó sikeresen megváltoztatva.",
+        "password_changed": "Jelszó megváltoztatva.",
         "passkeys_removed": "Minden hozzáférési kulcs eltávolítva.",
         "password_removed": "Jelszó eltávolítva - bejelentkezés csak SSO-val.",
         "recovery_codes_regenerated": "Új helyreállítási kódok létrehozva.",

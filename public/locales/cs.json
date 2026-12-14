@@ -7336,7 +7336,7 @@
         "two_factor_disabled": "Dvoufaktorové ověřování bylo vypnuto.",
         "passkey_added": "Přístupový klíč byl přidán.",
         "passkey_removed": "Přístupový klíč odstraněn.",
-        "password_changed": "Heslo úspěšně změněno.",
+        "password_changed": "Heslo změněno.",
         "passkeys_removed": "Všechny přístupové klíče odstraněny.",
         "password_removed": "Heslo odstraněno - přihlášení pouze přes SSO.",
         "recovery_codes_regenerated": "Vygenerovány nové záložní kódy.",

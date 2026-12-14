@@ -7145,7 +7145,7 @@
         "two_factor_disabled": "Zwei-Faktor-Authentifizierung deaktiviert.",
         "passkey_added": "Passkey hinzugefügt.",
         "passkey_removed": "Passkey entfernt.",
-        "password_changed": "Passwort erfolgreich geändert.",
+        "password_changed": "Passwort geändert.",
         "passkeys_removed": "Alle Passkeys entfernt.",
         "password_removed": "Passwort entfernt - Anmeldung nur noch per SSO.",
         "recovery_codes_regenerated": "Neue Wiederherstellungscodes erzeugt.",

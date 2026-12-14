@@ -7145,7 +7145,7 @@
         "two_factor_disabled": "Se desactivó la autenticación de dos factores.",
         "passkey_added": "Clave de acceso añadida.",
         "passkey_removed": "Clave de acceso eliminada.",
-        "password_changed": "Contraseña cambiada correctamente.",
+        "password_changed": "Contraseña cambiada.",
         "passkeys_removed": "Todas las claves de acceso eliminadas.",
         "password_removed": "Contraseña eliminada - inicio de sesión solo con SSO.",
         "recovery_codes_regenerated": "Nuevos códigos de recuperación generados.",

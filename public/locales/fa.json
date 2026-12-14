@@ -7145,7 +7145,7 @@
         "two_factor_disabled": "احراز هویت دومرحله‌ای غیرفعال شد.",
         "passkey_added": "کلید عبور افزوده شد.",
         "passkey_removed": "کلید عبور حذف شد.",
-        "password_changed": "رمز عبور با موفقیت تغییر کرد.",
+        "password_changed": "رمز عبور تغییر کرد.",
         "passkeys_removed": "همه کلیدهای عبور حذف شدند.",
         "password_removed": "رمز عبور حذف شد - ورود فقط با SSO.",
         "recovery_codes_regenerated": "کدهای بازیابی جدید ایجاد شد.",

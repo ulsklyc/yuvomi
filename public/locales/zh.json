@@ -7145,7 +7145,7 @@
         "two_factor_disabled": "已停用双重验证。",
         "passkey_added": "已添加通行密钥。",
         "passkey_removed": "通行密钥已移除。",
-        "password_changed": "密码修改成功。",
+        "password_changed": "密码已修改。",
         "passkeys_removed": "已移除所有通行密钥。",
         "password_removed": "已移除密码 - 仅能通过 SSO 登录。",
         "recovery_codes_regenerated": "已生成新的恢复码。",

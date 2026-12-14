@@ -7145,7 +7145,7 @@
         "two_factor_disabled": "İki faktörlü kimlik doğrulama devre dışı bırakıldı.",
         "passkey_added": "Geçiş anahtarı eklendi.",
         "passkey_removed": "Geçiş anahtarı kaldırıldı.",
-        "password_changed": "Şifre başarıyla değiştirildi.",
+        "password_changed": "Şifre değiştirildi.",
         "passkeys_removed": "Tüm geçiş anahtarları kaldırıldı.",
         "password_removed": "Şifre kaldırıldı - yalnızca SSO ile giriş.",
         "recovery_codes_regenerated": "Yeni kurtarma kodları oluşturuldu.",

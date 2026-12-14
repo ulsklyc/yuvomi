@@ -7497,7 +7497,7 @@
         "two_factor_disabled": "Wyłączono uwierzytelnianie dwuskładnikowe.",
         "passkey_added": "Dodano klucz dostępu.",
         "passkey_removed": "Klucz dostępu usunięty.",
-        "password_changed": "Hasło zostało pomyślnie zmienione.",
+        "password_changed": "Hasło zostało zmienione.",
         "passkeys_removed": "Usunięto wszystkie klucze dostępu.",
         "password_removed": "Hasło usunięte - logowanie tylko przez SSO.",
         "recovery_codes_regenerated": "Wygenerowano nowe kody odzyskiwania.",

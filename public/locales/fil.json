@@ -7145,7 +7145,7 @@
         "two_factor_disabled": "Na-disable ang two-factor authentication.",
         "passkey_added": "Naidagdag ang passkey.",
         "passkey_removed": "Naalis na ang passkey.",
-        "password_changed": "Matagumpay na napalitan ang password.",
+        "password_changed": "Napalitan ang password.",
         "passkeys_removed": "Naalis na ang lahat ng passkey.",
         "password_removed": "Naalis na ang password - pag-sign in sa SSO lamang.",
         "recovery_codes_regenerated": "Nagawa ang mga bagong recovery code.",
