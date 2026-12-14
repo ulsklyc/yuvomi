@@ -1413,6 +1413,7 @@ function mountItems(listEl, container) {
   // kann das nicht - mit begrenzter Hoehe liefe Multicol seitlich ueber.
   // Mobil ist sie `display: contents` und aendert nichts.
   listEl.insertAdjacentHTML('beforeend', `<div class="items-lanes">${renderItems(fill.rows)}</div>`);
+  listEl.insertAdjacentHTML('beforeend', renderShoppingSummaryShell());
   // DIE SPALTEN SCHIEBEN AUF, WAS NICHT IN SICHT IST - erst nachdem jede
   // Kategorie einmal ganz gelegt ist und sich ihre Hoehe gemerkt hat
   // (shopping.css, `.items-lanes.is-sized`; Critique R22-F F2.2).
@@ -1680,8 +1681,8 @@ function renderItem(item) {
         ${renderItemCheck(item, isDone)}
         <div class="list-row__main">
           <div class="list-row__name">${esc(item.name)}${renderItemMeta(item)}</div>
-          ${item.quantity || item.tags?.length ? `<div class="list-row__meta">
-            ${item.quantity ? `<span class="shopping-item__quantity">${esc(item.quantity)}</span>` : ''}
+          ${renderItemDetailsMeta(item) || item.tags?.length ? `<div class="list-row__meta">
+            ${renderItemDetailsMeta(item)}
             ${renderItemTags(item.tags)}
           </div>` : ''}
         </div>
@@ -2679,6 +2680,7 @@ function updateItemRow(container, item) {
   const isDone = Boolean(checkedOf(item));
 
   row.dataset.swipeChecked = String(checkedOf(item));
+  renderShoppingSummary(container);
 
   row.querySelector('.shopping-item')?.classList.toggle('shopping-item--checked', isDone);
 
@@ -2742,22 +2744,15 @@ function refreshItemName(container, item) {
    * wenn beides fehlt. */
   const main = card.querySelector('.list-row__main');
   const metaEl = main?.querySelector('.list-row__meta');
-  const hasTags = !!item.tags?.length;
-  if (item.quantity || hasTags) {
+  const detailsMetaHtml = renderItemDetailsMeta(item);
+  const tagsHtml = renderItemTags(item.tags);
+
+  if (detailsMetaHtml || tagsHtml) {
     if (!metaEl) {
-      main?.insertAdjacentHTML('beforeend', `<div class="list-row__meta">
-        ${item.quantity ? `<span class="shopping-item__quantity">${esc(item.quantity)}</span>` : ''}
-        ${renderItemTags(item.tags)}
-      </div>`);
+      main?.insertAdjacentHTML('beforeend', `<div class="list-row__meta">${detailsMetaHtml}${tagsHtml}</div>`);
     } else {
-      const qtyEl = metaEl.querySelector('.shopping-item__quantity');
-      if (item.quantity && qtyEl) {
-        qtyEl.textContent = item.quantity;
-      } else if (item.quantity) {
-        metaEl.insertAdjacentHTML('afterbegin', `<span class="shopping-item__quantity">${esc(item.quantity)}</span>`);
-      } else {
-        qtyEl?.remove();
-      }
+      metaEl.replaceChildren();
+      metaEl.insertAdjacentHTML('beforeend', `${detailsMetaHtml}${tagsHtml}`);
     }
   } else {
     metaEl?.remove();
@@ -2789,6 +2784,143 @@ function refreshItemName(container, item) {
 function priceReadText(cents) {
   if (cents == null) return '';
   return formatMoney(Number(cents) / 10 ** currencyFractionDigits(state.currency), state.currency);
+}
+
+/**
+ * @typedef {object} ShoppingPriceItem
+ * @property {number|string|null} [price_cents]
+ * @property {number|string|null} [estimated_price_cents]
+ * @property {string|null} [quantity]
+ */
+
+/**
+ * Liefert den maßgeblichen Zeilenpreis eines Artikels in Cents (#1003):
+ * der tatsächliche Preis oder der Schätzpreis aus vorherigen Käufen, wie er ist.
+ * @param {ShoppingPriceItem} item
+ */
+function itemPriceCents(item) {
+  const price = item.price_cents ?? item.estimated_price_cents;
+  if (price == null) return null;
+  const cents = Number(price);
+  return Number.isFinite(cents) && cents > 0 ? cents : null;
+}
+
+/**
+ * Baut die kombinierte Metazeile aus Menge und Zeilenpreis (#1003):
+ * z.B. "3 · 30,00 €" in einheitlicher Typografie.
+ * @param {ShoppingPriceItem} item
+ */
+function renderItemDetailsMeta(item) {
+  const qtyText = String(item.quantity ?? '').trim();
+  const price = itemPriceCents(item);
+  let priceHtml = '';
+
+  if (price != null) {
+    const isEstimated = item.price_cents == null && item.estimated_price_cents != null;
+    const formatted = priceReadText(price);
+    if (isEstimated) {
+      priceHtml = `<span class="shopping-item__price shopping-item__price--estimated">${estimatedPriceHtml(formatted)}</span>`;
+    } else {
+      priceHtml = `<span class="shopping-item__price">${esc(formatted)}</span>`;
+    }
+  }
+
+  const parts = [];
+  if (qtyText) {
+    parts.push(`<span class="shopping-item__quantity">${esc(qtyText)}</span>`);
+  }
+  if (priceHtml) {
+    parts.push(priceHtml);
+  }
+
+  if (!parts.length) return '';
+  const separator = `<span class="shopping-item__dot" aria-hidden="true">${esc(t('shopping.metaSeparator'))}</span>`;
+  return `<span class="shopping-item__subtotal-group">${parts.join(separator)}</span>`;
+}
+
+/**
+ * Ein geschaetzter Betrag (#1003): sichtbar "~ 3,00 €", gesprochen
+ * "ungefaehr 3,00 €". Ein `aria-label` an einem rollenlosen `<span>` ist nach
+ * ARIA 1.2 verboten und wird von Screenreadern uebergangen - sie laesen
+ * "Tilde 3,00 €". Darum stehen Anzeige und Wortlaut getrennt.
+ * @param {string} formatted
+ */
+function estimatedPriceHtml(formatted) {
+  return `<span aria-hidden="true">${esc(t('shopping.estimatedPrice', { price: formatted }))}</span>`
+    + `<span class="sr-only">${esc(t('shopping.estimatedPriceAria', { price: formatted }))}</span>`;
+}
+
+/**
+ * Die Huelle der Summenzeile (#1003): drei benannte Werte, ausgeblendet, bis
+ * `renderShoppingSummary()` sie fuellt. Jeder Wert hat eine sichtbare und eine
+ * gesprochene Fassung (siehe `estimatedPriceHtml`).
+ */
+function renderShoppingSummaryShell() {
+  /** @param {string} key @param {string} part */
+  const item = (key, part) => `
+      <span class="shopping-price-summary__item">
+        <span class="shopping-price-summary__label">${esc(t(key))}</span>
+        <span class="shopping-price-summary__value" data-summary="${part}"><span class="shopping-price-summary__shown" aria-hidden="true"></span><span class="sr-only"></span></span>
+      </span>`;
+  const dot = `
+      <span class="shopping-price-summary__dot" aria-hidden="true">${esc(t('shopping.metaSeparator'))}</span>`;
+  return `
+    <div class="shopping-price-summary" id="shopping-price-summary" hidden>${item('shopping.summaryRemaining', 'pending')}${dot}${item('shopping.summaryPurchased', 'purchased')}${dot}${item('shopping.summaryTotal', 'total')}
+    </div>`;
+}
+
+/**
+ * Schreibt einen Summenwert: mit "~", sobald eine Schaetzung darin steckt.
+ * @param {Element|null} el
+ * @param {number} cents
+ * @param {boolean} estimated
+ */
+function setSummaryValue(el, cents, estimated) {
+  if (!el) return;
+  const formatted = priceReadText(cents);
+  const shown = el.querySelector('.shopping-price-summary__shown');
+  const spoken = el.querySelector('.sr-only');
+  if (shown) shown.textContent = estimated ? t('shopping.estimatedPrice', { price: formatted }) : formatted;
+  if (spoken) spoken.textContent = estimated ? t('shopping.estimatedPriceAria', { price: formatted }) : formatted;
+}
+
+/**
+ * Summenzeile fuer die Einkaufsliste (#1003): Ausstehend, Gekauft und Gesamt.
+ * Bleibt ausgeblendet (hidden), solange kein Artikel einen Preis oder
+ * Schaetzpreis hat, um die Oberflaeche sauber zu halten. Abgehakte Artikel
+ * zaehlen mit ihrem Schaetzpreis in "Im Einkaufswagen": der Wagen ist, was an
+ * der Kasse ansteht, und die Summe sprang sonst beim Abhaken nach unten.
+ * @param {Element} container
+ */
+function renderShoppingSummary(container) {
+  const root = /** @type {HTMLElement|null} */ (container.querySelector('#shopping-price-summary'));
+  if (!root) return;
+  let pending = 0;
+  let purchased = 0;
+  let pendingEstimated = false;
+  let purchasedEstimated = false;
+  /** @type {ShoppingPriceItem[]} */
+  const items = state.items;
+  for (const item of items) {
+    const price = itemPriceCents(item);
+    if (price == null) continue;
+    const estimated = item.price_cents == null && item.estimated_price_cents != null;
+    if (checkedOf(item)) {
+      purchased += price;
+      purchasedEstimated ||= estimated;
+    } else {
+      pending += price;
+      pendingEstimated ||= estimated;
+    }
+  }
+  if (pending === 0 && purchased === 0) {
+    root.hidden = true;
+    return;
+  }
+  root.hidden = false;
+  setSummaryValue(root.querySelector('[data-summary="pending"]'), pending, pendingEstimated);
+  setSummaryValue(root.querySelector('[data-summary="purchased"]'), purchased, purchasedEstimated);
+  setSummaryValue(root.querySelector('[data-summary="total"]'), pending + purchased, pendingEstimated || purchasedEstimated);
 }
 
 /**
@@ -3128,6 +3260,7 @@ function openItemDetails(itemId, container) {
           }
           const categoryChanged = data.data.category !== aktuell.category;
           Object.assign(aktuell, data.data);
+          renderShoppingSummary(container);
           // force: der Dirty-Guard vergleicht gegen den Snapshot vom Öffnen und
           // sähe die gerade gespeicherten Felder als ungespeicherte Änderungen.
           // Ohne das fragte Speichern „Änderungen verwerfen?" (Issue #625).
@@ -3204,6 +3337,7 @@ function updateItemsList(container) {
     }
   }
   updateCheckedActions(container);
+  renderShoppingSummary(container);
 }
 
 /**
@@ -5199,6 +5333,10 @@ function revealHighlightedItem(container, id) {
 }
 
 export const __test = {
+  itemPriceCents,
+  renderItemDetailsMeta,
+  renderShoppingSummary,
+  renderShoppingSummaryShell,
   revealHighlightedItem,
   shouldIgnoreShoppingRowToggle,
   // Mengen-Zerlegung fuer den Vorrats-Uebertrag: haengt an der Format-Locale,

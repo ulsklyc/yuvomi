@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   count in steps of one, show in every language with their plural, and a shopping quantity like
   "2 rolls" or "3 Rollen" is read as that unit when it moves to the pantry. For API clients,
   `unit` on the pantry endpoints additionally accepts `tube`, `roll`, `box` and `portion`.
+- **Shopping: price estimation and cost calculator** (part 2 of #1003). Open items without a
+  typed price show an estimate based on the last purchase of an item with the same name. One
+  quiet line at the end of the list shows what is still to buy, what is in the cart and the
+  total, updates as items are ticked off or priced, and stays hidden while no item has a price.
 
 ## [2.100.0] - 2026-12-13
 

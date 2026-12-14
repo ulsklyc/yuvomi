@@ -91,7 +91,7 @@ const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 /** @typedef {import('../public/pages/documents/types.ts').FamilyDocument} FamilyDocument */
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
 const { __test: notes } = await import('../public/pages/notes.js');
-const { __test: contacts } = await import('../public/pages/contacts.js');
+const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 // #1265 P2: Gesundheit (acht Tabs).
 const { __test: health } = await import('../public/pages/health/index.ts');
@@ -2095,7 +2095,7 @@ const kontakt = (over = {}) => ({
  */
 test('Kontaktzeile: das Mehr-Menue ist der Kanon-Baustein mit Menue-Semantik', () => {
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.match(html, /popovertarget="[^"]+" aria-haspopup="menu" aria-expanded="false"/,
       'der Ausloeser sagt, dass er ein Menue oeffnet, und ob es offen ist');
     assert.match(html, /class="popover-menu" id="[^"]+" popover role="menu"/,
@@ -2133,7 +2133,7 @@ test('Kontaktzeile: die lesenden Menue-Eintraege kommen an ihrem Ziel an', () =>
 
 test('Kontaktzeile mit Schreibrecht: das Menue fuehrt auch Loeschen', () => {
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.match(html, /data-action="delete"/);
   });
 });
@@ -2157,7 +2157,7 @@ test('Kontaktformular: E-Mail am verknuepften Kontakt eines ANDEREN ist nur-lese
   try {
     const linked = { ...kontakt({ family_user_id: 7 }), emails: [{ label: 'work', value: 'a@example.org' }], phones: [] };
     contacts.state.user = { id: 9, role: 'member' };
-    const fremd = contacts.buildContactForm({ mode: 'edit', contact: linked }).content;
+    const fremd = markupOf(contacts.buildContactForm({ mode: 'edit', contact: linked }).content);
     const gruppe = emailGruppe(fremd);
     assert.match(gruppe, /type="email"[^>]*readonly/);
     assert.match(gruppe, /id="cm-email-locked"/);
@@ -2168,12 +2168,12 @@ test('Kontaktformular: E-Mail am verknuepften Kontakt eines ANDEREN ist nur-lese
 
     for (const user of [{ id: 7, role: 'member' }, { id: 1, role: 'admin' }]) {
       contacts.state.user = user;
-      const offen = emailGruppe(contacts.buildContactForm({ mode: 'edit', contact: linked }).content);
+      const offen = emailGruppe(markupOf(contacts.buildContactForm({ mode: 'edit', contact: linked }).content));
       assert.doesNotMatch(offen, /readonly/, `gesperrt fuer ${JSON.stringify(user)}`);
       assert.match(offen, /data-mv-add/);
     }
     contacts.state.user = { id: 9, role: 'member' };
-    const unverknuepft = emailGruppe(contacts.buildContactForm({ mode: 'edit', contact: { ...linked, family_user_id: null } }).content);
+    const unverknuepft = emailGruppe(markupOf(contacts.buildContactForm({ mode: 'edit', contact: { ...linked, family_user_id: null } }).content));
     assert.doesNotMatch(unverknuepft, /readonly/);
   } finally {
     contacts.state.user = vorher;
@@ -2182,7 +2182,7 @@ test('Kontaktformular: E-Mail am verknuepften Kontakt eines ANDEREN ist nur-lese
 
 test('Kontaktzeile mit `contacts: read`: Loeschen weg, jeder Leseweg bleibt', () => {
   withAccess({ contacts: 'read' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.doesNotMatch(html, /data-action="delete"/,
       'der eine schreibende Eintrag des Menues');
 
@@ -2206,7 +2206,7 @@ test('Kontakte-Kopf mit `contacts: read`: Kategorien, Auswahl und Import fallen 
   // Seit der Kopfregel mobil (2026-09-26) stehen die drei als Eintraege im
   // EINEN Werkzeugmenue - geprueft wird dieselbe Frage an ihrem neuen Ort.
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.toolbarActionsHtml();
+    const html = markupOf(contacts.toolbarActionsHtml());
     assert.match(html, /data-action="manage-categories"/);
     assert.match(html, /data-action="select-mode"/);
     assert.match(html, /data-action="import-vcard"/);
@@ -2214,7 +2214,7 @@ test('Kontakte-Kopf mit `contacts: read`: Kategorien, Auswahl und Import fallen 
     assert.match(html, /page-tools-btn/);
   });
   withAccess({ contacts: 'read' }, () => {
-    const html = contacts.toolbarActionsHtml();
+    const html = markupOf(contacts.toolbarActionsHtml());
     assert.doesNotMatch(html, /manage-categories/,
       'der Kategorie-Verwalter legt an und loescht - keine CSS-Regel hat ihn je erfasst');
     assert.doesNotMatch(html, /select-mode|contacts-select-cancel/,
@@ -2233,14 +2233,14 @@ test('Kontakte-Kopf mit `contacts: read`: Kategorien, Auswahl und Import fallen 
 
 test('Leere Kontaktliste mit `contacts: read`: kein Anlegen-CTA, Filter-Reset bleibt', () => {
   withAccess({ contacts: 'write' }, () => {
-    assert.match(contacts.contactsEmptyStateHtml(false), /data-action="empty-cta"/);
+    assert.match(markupOf(contacts.contactsEmptyStateHtml(false)), /data-action="empty-cta"/);
   });
   withAccess({ contacts: 'read' }, () => {
-    const leer = contacts.contactsEmptyStateHtml(false);
+    const leer = markupOf(contacts.contactsEmptyStateHtml(false));
     assert.doesNotMatch(leer, /empty-cta/);
     assert.match(leer, /contacts\.emptyTitle/);
     // „Zuruecksetzen" ist ein Filter, kein Schreibweg - und bleibt.
-    assert.match(contacts.contactsEmptyStateHtml(true), /data-action="reset-filters"/);
+    assert.match(markupOf(contacts.contactsEmptyStateHtml(true)), /data-action="reset-filters"/);
   });
 });
 
@@ -2266,8 +2266,13 @@ function detailOptionen(fn) {
   return letzte;
 }
 
-test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen, alles Lesen', () => {
+test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen, alles Lesen', async () => {
   const ids = (opts) => opts.actions.map((a) => a.id);
+  // Die Karte zeichnet mit lit-html, auch wenn der Einzelabruf sie nachliefert
+  // (ready -> refresh): das Dokument von lit bleibt, bis das durch ist.
+  const eigenes = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try {
 
   const schreibend = withAccess({ contacts: 'write' }, () => (
     detailOptionen(() => contacts.openContactDetail(kontakt()))
@@ -2290,6 +2295,11 @@ test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen
   assert.ok(ids(lesend).includes('contact-detail-export'));
   assert.equal(lesend.title, 'Dr. Meier');
   assert.ok(lesend.sections.length > 0);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    if (eigenes) Object.defineProperty(globalThis, 'document', eigenes);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
 });
 
 // -------------------------------------------------------------------------
@@ -3231,7 +3241,7 @@ test('Leerzustaende bei `read`: kein Satz, der zu einem fehlenden Knopf schickt'
   Object.assign(notes.state, { notes: [], filterQuery: '', filterCreator: '', filterCategoryIds: [] });
   birthdays.state.query = '';
   const seiten = [
-    ['contacts', 'calendar', () => contacts.contactsEmptyStateHtml(false), 'contacts'],
+    ['contacts', 'calendar', () => markupOf(contacts.contactsEmptyStateHtml(false)), 'contacts'],
     ['notes', 'calendar', () => notes.notesEmptyStateHtml(false), 'notes'],
     ['calendar', 'contacts', () => markupOf(birthdays.emptyStateHtml()), 'birthdays'],
   ];
@@ -5575,7 +5585,7 @@ test('Dokument-Betrachter: Bearbeiten nur mit Schreibrecht auf die Dokumente', (
 
 test('Kanon R5: Kontaktzeile nennt die Person an Anrufen und am Mehr-Menue', () => {
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.match(html, /href="tel:[^"]*"[^>]*aria-label="contacts\.callNamed\{&quot;name&quot;:&quot;Dr\. Meier&quot;\}"/,
       'zwoelf Zeilen, die alle "Anrufen" heissen, sind fuer den Screenreader eine');
     assert.match(html, /contact-more-menu__trigger popover-menu__trigger"[^>]*aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Dr\. Meier&quot;\}"/);
@@ -5773,14 +5783,14 @@ test('R8 H14: Kontakt-Auswahl ist ein Knopf mit Auswahlkreis und Objektnamen, ke
   try {
     contacts.state.selectMode = true;
     contacts.state.selected = new Set([7]);
-    const an = contacts.renderContactItem({ id: 7, name: 'Ada Lovelace' });
+    const an = markupOf(contacts.renderContactItem({ id: 7, name: 'Ada Lovelace' }));
     assert.doesNotMatch(an, /type="checkbox"/, 'die native Checkbox ist weg');
     assert.match(an, /<button type="button" class="select-circle select-circle--on" data-select="7"\s+aria-pressed="true" aria-label="contacts\.selectNamed\{&quot;name&quot;:&quot;Ada Lovelace&quot;\}"/);
     assert.match(an, /<div class="contact-item__open list-row__main--interactive contact-item__select">/,
       'die Zeile bleibt Trefflaeche, ist aber kein Knopf mit aria-label, der Name und Nummer verschluckt');
-    const aus = contacts.renderContactItem({ id: 8, name: 'Grace' });
+    const aus = markupOf(contacts.renderContactItem({ id: 8, name: 'Grace' }));
     assert.match(aus, /<button type="button" class="select-circle" data-select="8"\s+aria-pressed="false"/);
-    assert.match(contacts.renderContactItem({ id: 9, name: 'Papa', family_user_id: 3 }), /data-select="9"[^>]*disabled>/,
+    assert.match(markupOf(contacts.renderContactItem({ id: 9, name: 'Papa', family_user_id: 3 })), /data-select="9"[^>]*disabled>/,
       'Familien-Kontakte sind einzeln nicht loeschbar und damit nicht waehlbar');
 
     // Der Tipp als Programm: Menge, aria-pressed, Kreis und Zeile gehen zusammen.

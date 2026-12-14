@@ -30,6 +30,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mountedMarkup } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -43,7 +44,7 @@ globalThis.window.matchMedia = globalThis.window.matchMedia
 const { openTransferDialog } = await import('../public/components/budget-transfer-dialog.js');
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
-const { __test: contacts } = await import('../public/pages/contacts.js');
+const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
 const { __test: inventory } = await import('../public/pages/inventory/index.ts');
 const { __test: pantry } = await import('../public/pages/pantry.js');
 const { __test: recipes } = await import('../public/pages/recipes.js');
@@ -294,7 +295,7 @@ test('#1997: Kontakt A, dann B gewaehlt - offen ist B, wer auch zuerst antwortet
     oeffneB: () => contacts.openContactModal({ mode: 'edit', contact: bo }),
     antwortA: { data: ada },
     antwortB: { data: bo },
-    istB: (opts) => String(opts.content).includes('Zweitname') && !String(opts.content).includes('Lovelace'),
+    istB: (opts) => mountedMarkup(opts).includes('Zweitname') && !mountedMarkup(opts).includes('Lovelace'),
   });
 });
 
