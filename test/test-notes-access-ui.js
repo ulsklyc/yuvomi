@@ -8,6 +8,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { markupOf } from './lit-markup.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -17,7 +18,14 @@ test.after(() => cleanup?.());
 
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { renderMarkdownLight } = await import('../public/utils/html.js');
-const { __test: notes } = await import('../public/pages/notes.js');
+const { __test: page } = await import('../public/pages/notes/index.ts');
+// The renderers return lit-html templates (phase 4, 2c): read as the markup they draw.
+const notes = {
+  ...page,
+  renderNoteCard: (/** @type {any} */ a, /** @type {any} */ b = undefined) => markupOf(page.renderNoteCard(a, b)),
+  renderAccessMarks: (/** @type {any} */ a) => markupOf(page.renderAccessMarks(a)),
+  renderAccessFields: (/** @type {any} */ a) => markupOf(page.renderAccessFields(a)),
+};
 
 const AUTHOR = 7;
 const OTHER = 8;

@@ -44,7 +44,7 @@ function makeMemoryStorage() {
 }
 globalThis.localStorage = makeMemoryStorage();
 
-const { __test: shopping } = await import('../public/pages/shopping.js');
+const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 
 const CATEGORIES = [
   { id: 1, name: 'Obst', icon: 'apple', sort_order: 0 },

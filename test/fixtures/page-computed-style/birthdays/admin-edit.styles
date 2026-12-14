@@ -405,6 +405,8 @@ main#component-root
           flex-grow: 1
           align-items: start
           column-gap: 24px
+          grid-template-columns: clamp(480px, 40%, 520px) minmax(0px, 1fr)
+          grid-template-rows: minmax(0px, 1fr)
           div.birthdays-split__list.split-view__list
             box-sizing: border-box
             div#birthdays-list.birthdays-list.row-carrier
@@ -6426,6 +6428,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                   box-sizing: border-box
                   row-gap: 8px
                   column-gap: 8px
+                  grid-template-columns: minmax(0px, 1fr) minmax(88px, 0.55fr)
                   user-select: text
                   select#bd-birth-date-month.birth-date-field__select.form-input
                     min-height: 40px
@@ -7052,6 +7055,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 align-items: center
                 row-gap: 8px
                 column-gap: 8px
+                grid-template-columns: minmax(0px, 1fr) minmax(96px, 0.55fr) auto
                 user-select: text
                 select#bd-name-day-month.birthday-modal__select.form-input
                   display: block
@@ -7495,6 +7499,7 @@ dialog#shared-modal-overlay.modal-overlay.modal-overlay--docked
                 align-items: stretch
                 row-gap: 12px
                 column-gap: 12px
+                grid-template-columns: repeat(2, minmax(0px, 1fr))
                 user-select: text
                 div.form-group
                   display: flex

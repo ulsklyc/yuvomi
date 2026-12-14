@@ -192,6 +192,7 @@ main#component-root
           align-items: start
           row-gap: 32px
           column-gap: 24px
+          grid-template-columns: minmax(0px, 720px)
           div.page-columns__main
             display: flex
             box-sizing: border-box
@@ -415,6 +416,7 @@ main#component-root
                   align-items: center
                   row-gap: 8px
                   column-gap: 12px
+                  grid-template-columns: auto minmax(0px, 1fr)
                   span.rw-avatar.rw-avatar--initials
                     display: flex
                     box-sizing: border-box
@@ -620,6 +622,7 @@ main#component-root
                   align-items: center
                   row-gap: 8px
                   column-gap: 12px
+                  grid-template-columns: auto minmax(0px, 1fr)
                   span.rw-avatar.rw-avatar--initials
                     display: flex
                     box-sizing: border-box
@@ -832,6 +835,7 @@ main#component-root
                   align-items: center
                   row-gap: 8px
                   column-gap: 12px
+                  grid-template-columns: auto minmax(0px, 1fr)
                   span.rw-avatar.rw-avatar--initials
                     display: flex
                     box-sizing: border-box
@@ -1254,6 +1258,7 @@ main#component-root
                   align-items: center
                   row-gap: 8px
                   column-gap: 16px
+                  grid-template-columns: minmax(0px, 1fr) auto
                   button.rw-standing__id
                     display: flex
                     position: relative
@@ -1451,6 +1456,7 @@ main#component-root
                   align-items: center
                   row-gap: 8px
                   column-gap: 16px
+                  grid-template-columns: minmax(0px, 1fr) auto
                   button.rw-standing__id
                     display: flex
                     position: relative

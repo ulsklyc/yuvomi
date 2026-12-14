@@ -2,7 +2,7 @@
 # GET /api/v1/birthdays 200
 # GET /api/v1/preferences 200
 <main data-popover-menus="true" id="component-root">
-  <div class="app-page app-page--fold-head app-page--list-detail app-page--reading birthdays-page" data-composition="reading" style="--birthdays-head-block: measured; --birthdays-detail-top: measured;">
+  <div class="app-page app-page--fold-head app-page--list-detail app-page--reading birthdays-page" data-composition="reading" style="--birthdays-head-block: measured;">
     <div class="birthdays-toolbar page-toolbar page-toolbar--fold-search page-toolbar--narrow page-toolbar--title-tools page-toolbar--wrap">
       <h1 class="page-toolbar__title">
         Geburtstage
@@ -56,7 +56,7 @@
               <h2 class="birthdays-month list-group__title">
                 März 2026
               </h2>
-              <div class="swipe-row swipe-row--hint" data-swipe-id="1">
+              <div class="swipe-row" data-swipe-id="1">
                 <div aria-hidden="true" class="swipe-reveal swipe-reveal--edit swipe-reveal--leading">
                   <i class="icon-md" data-lucide="pencil">
                   </i>
@@ -71,13 +71,13 @@
                     Löschen
                   </span>
                 </div>
-                <article class="birthday-item birthday-item--today is-selected list-row" data-id="1" data-md-id="1">
+                <article class="birthday-item birthday-item--today list-row" data-id="1" data-md-id="1">
                   <div class="birthday-item__media">
                     <span class="birthday-avatar birthday-avatar--fallback">
                       GA
                     </span>
                   </div>
-                  <button aria-current="true" class="list-row__main list-row__main--interactive" data-md-focus data-open="1" type="button">
+                  <button class="list-row__main list-row__main--interactive" data-md-focus data-open="1" type="button">
                     <strong class="birthday-item__name list-row__name">
                       goldkiwi birthday a
                       <svg aria-hidden="true" class="birthday-cake" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24">
@@ -901,7 +901,7 @@
             </div>
           </div>
           <section aria-label="Geburtstagsdetails" class="split-view__detail" id="birthdays-detail" tabindex="-1">
-            <div class="split-view__empty" data-md-empty hidden>
+            <div class="split-view__empty" data-md-empty>
               <div class="empty-state split-view__empty-state">
                 <i aria-hidden="true" class="empty-state__icon" data-lucide="cake">
                 </i>
@@ -913,80 +913,7 @@
                 </p>
               </div>
             </div>
-            <div class="split-view__detail-body" data-md-body>
-              <div class="detail-view--in-pane detail-view__pane">
-                <header class="split-view__detail-head">
-                  <h2 class="split-view__detail-title">
-                    goldkiwi birthday a
-                  </h2>
-                </header>
-                <div class="detail-view">
-                  <div class="detail-head detail-head--media">
-                    <div class="detail-head__media">
-                      <div class="birthday-pane__photo">
-                        <span class="birthday-avatar birthday-avatar--fallback birthday-avatar--pane">
-                          GA
-                        </span>
-                      </div>
-                    </div>
-                    <p class="detail-head__subtitle">
-                      <span>
-                        Nächster Geburtstag am Mi, 11.03.
-                      </span>
-                    </p>
-                    <p class="detail-head__facts">
-                      <span class="detail-head__fact">
-                        wird 76
-                      </span>
-                      <span class="detail-head__fact">
-                        Heute
-                      </span>
-                    </p>
-                  </div>
-                  <div class="detail-view__rows">
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="cake">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Geburtsdatum
-                        </span>
-                        <span class="detail-row__value">
-                          11.03.1950
-                        </span>
-                      </div>
-                    </div>
-                    <div class="detail-row detail-row--text">
-                      <i aria-hidden="true" class="detail-row__icon" data-lucide="bell">
-                      </i>
-                      <div class="detail-row__text">
-                        <span class="detail-row__label">
-                          Erinnern
-                        </span>
-                        <span class="detail-row__value">
-                          Am Tag selbst
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="detail-view__footer split-view__detail-footer">
-                  <button class="btn btn--danger-outline detail-view__action--start" id="birthday-detail-delete" title="Löschen" type="button">
-                    <i aria-hidden="true" class="icon-md" data-lucide="trash-2">
-                    </i>
-                    <span class="btn__label">
-                      Löschen
-                    </span>
-                  </button>
-                  <button class="btn btn--primary" id="detail-pane-edit" title="Bearbeiten" type="button">
-                    <i aria-hidden="true" class="icon-md" data-lucide="pencil">
-                    </i>
-                    <span class="btn__label">
-                      Bearbeiten
-                    </span>
-                  </button>
-                </div>
-              </div>
+            <div class="split-view__detail-body" data-md-body hidden>
             </div>
           </section>
         </div>

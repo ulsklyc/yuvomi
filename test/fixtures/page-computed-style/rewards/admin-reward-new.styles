@@ -211,6 +211,7 @@ main#component-root
             min-height: auto
             row-gap: 16px
             column-gap: 16px
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))
             article.rw-reward-card
               display: flex
               box-sizing: border-box
@@ -629,6 +630,7 @@ dialog#shared-modal-overlay.modal-overlay
           align-items: stretch
           row-gap: 12px
           column-gap: 12px
+          grid-template-columns: repeat(2, minmax(0px, 1fr))
           user-select: text
           div.form-group
             display: flex

@@ -118,11 +118,78 @@
     </header>
     <div class="health-split split-view">
       <div class="health-browse page-scrollport split-view__list" data-scroll-port="health">
-        <section aria-labelledby="health-priority-title" class="health-priority-region" data-health-priority-pending>
+        <section aria-labelledby="health-priority-title" class="health-priority-region">
           <h2 class="sr-only" id="health-priority-title">
             Heute
           </h2>
           <div class="health-priority" data-health-priority data-popover-menus="true">
+            <p class="health-brief" role="status">
+              Seit der letzten Messung: Blutdruck -3/-2 mmHg und Gewicht -0,7 kg.
+            </p>
+            <section class="health-overview__card health-overview__card--due">
+              <header class="health-overview__card-head">
+                <i aria-hidden="true" class="health-overview__card-icon" data-lucide="calendar-check">
+                </i>
+                <h3 class="health-overview__card-title u-section-title">
+                  Heute fällig
+                </h3>
+              </header>
+              <div class="health-overview__card-body">
+                <ul class="health-meds__due-list">
+                  <li class="health-dose health-dose--check list-row">
+                    <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
+                      <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                      </i>
+                    </span>
+                    <span class="health-dose__time">
+                      08:00
+                    </span>
+                    <span class="health-dose__name list-row__name">
+                      medication.admin.private mxmedadmin · 1×
+                    </span>
+                  </li>
+                  <li class="health-dose health-dose--check list-row">
+                    <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
+                      <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                      </i>
+                    </span>
+                    <span class="health-dose__time">
+                      12:00
+                    </span>
+                    <span class="health-dose__name list-row__name">
+                      medication.admin.private mxmedadmin · 1×
+                    </span>
+                  </li>
+                  <li class="health-dose health-dose--check list-row">
+                    <button aria-label="medication.admin.private mxmedadmin einnehmen" class="check-ring health-dose__check" data-dose="1" data-log-id data-med-id="1" data-ov-dose-take data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" type="button">
+                      <i aria-hidden="true" class="check-ring__check" data-lucide="check">
+                      </i>
+                    </button>
+                    <span class="health-dose__time">
+                      20:00
+                    </span>
+                    <span class="health-dose__name list-row__name">
+                      medication.admin.private mxmedadmin · 1×
+                    </span>
+                    <div class="health-dose__actions">
+                      <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für medication.admin.private mxmedadmin" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="ov-dose-menu-1-2026-03-11T2000" title="Weitere Aktionen für medication.admin.private mxmedadmin" type="button">
+                        <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
+                        </i>
+                      </button>
+                      <div class="popover-menu" id="ov-dose-menu-1-2026-03-11T2000" popover role="menu">
+                        <button class="popover-menu__item" data-action="skip-dose" data-dose="1" data-log-id data-med-id="1" data-ov-dose-skip data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" role="menuitem" type="button">
+                          <i aria-hidden="true" class="icon-md" data-lucide="skip-forward">
+                          </i>
+                          <span>
+                            Überspringen
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                </ul>
+              </div>
+            </section>
           </div>
           <div aria-hidden="true" class="health-priority-skeleton" data-health-priority-skeleton>
             <div class="health-priority-skeleton__card health-priority-skeleton__card--due skeleton-card">
@@ -138,7 +205,7 @@
         <nav aria-label="Gesundheit" class="health-areas">
           <ul class="health-areas__group health-areas__overview row-divided" role="list">
             <li>
-              <a aria-current="true" class="health-area-row is-selected list-row" data-md-id="overview" href="/health">
+              <a class="health-area-row list-row" data-md-id="overview" href="/health">
                 <span aria-hidden="true" class="health-area-row__icon">
                   <i data-lucide="heart-pulse">
                   </i>
@@ -306,102 +373,13 @@
           </ul>
         </nav>
         <div class="health-stage" data-health-stage>
-        </div>
-      </div>
-      <section aria-label="Gesundheit" class="split-view__detail" id="health-detail" tabindex="-1">
-        <div class="split-view__empty" data-md-empty hidden>
-          <div class="empty-state split-view__empty-state">
-            <i aria-hidden="true" class="empty-state__icon" data-lucide="heart-pulse">
-            </i>
-            <h2 class="empty-state__title">
-              Wähle einen Bereich
-            </h2>
-          </div>
-        </div>
-        <div class="split-view__detail-body" data-md-body>
-          <header class="health-detail-head split-view__detail-head" hidden>
-            <span aria-hidden="true" class="health-area-row__icon health-detail-head__seal" data-health-detail-seal data-icon="heart-pulse">
-              <i data-lucide="heart-pulse">
-              </i>
-            </span>
-            <p aria-hidden="true" class="health-detail-head__title split-view__detail-title" data-health-detail-title>
-              Übersicht
-            </p>
-          </header>
           <div class="health-panels">
             <section aria-labelledby="health-panel-title-overview" class="health-panel" data-health-panel="/health">
               <h2 class="health-panel__title sr-only" id="health-panel-title-overview">
                 Übersicht
               </h2>
               <div class="health-overview" data-overview-root data-popover-menus="true">
-                <p class="health-brief" role="status">
-                  Seit der letzten Messung: Blutdruck -3/-2 mmHg und Gewicht -0,7 kg.
-                </p>
                 <div class="health-overview__grid">
-                  <section class="health-overview__card health-overview__card--due">
-                    <header class="health-overview__card-head">
-                      <i aria-hidden="true" class="health-overview__card-icon" data-lucide="calendar-check">
-                      </i>
-                      <h3 class="health-overview__card-title u-section-title">
-                        Heute fällig
-                      </h3>
-                    </header>
-                    <div class="health-overview__card-body">
-                      <ul class="health-meds__due-list">
-                        <li class="health-dose health-dose--check list-row">
-                          <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
-                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
-                            </i>
-                          </span>
-                          <span class="health-dose__time">
-                            08:00
-                          </span>
-                          <span class="health-dose__name list-row__name">
-                            medication.admin.private mxmedadmin · 1×
-                          </span>
-                        </li>
-                        <li class="health-dose health-dose--check list-row">
-                          <span aria-label="Genommen" class="check-ring check-ring--done check-ring--static health-dose__check" role="img">
-                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
-                            </i>
-                          </span>
-                          <span class="health-dose__time">
-                            12:00
-                          </span>
-                          <span class="health-dose__name list-row__name">
-                            medication.admin.private mxmedadmin · 1×
-                          </span>
-                        </li>
-                        <li class="health-dose health-dose--check list-row">
-                          <button aria-label="medication.admin.private mxmedadmin einnehmen" class="check-ring health-dose__check" data-dose="1" data-log-id data-med-id="1" data-ov-dose-take data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" type="button">
-                            <i aria-hidden="true" class="check-ring__check" data-lucide="check">
-                            </i>
-                          </button>
-                          <span class="health-dose__time">
-                            20:00
-                          </span>
-                          <span class="health-dose__name list-row__name">
-                            medication.admin.private mxmedadmin · 1×
-                          </span>
-                          <div class="health-dose__actions">
-                            <button aria-expanded="false" aria-haspopup="menu" aria-label="Weitere Aktionen für medication.admin.private mxmedadmin" class="popover-menu__trigger row-action row-action--more row-action--slim" popovertarget="ov-dose-menu-1-2026-03-11T2000" title="Weitere Aktionen für medication.admin.private mxmedadmin" type="button">
-                              <i aria-hidden="true" class="icon-md" data-lucide="ellipsis">
-                              </i>
-                            </button>
-                            <div class="popover-menu" id="ov-dose-menu-1-2026-03-11T2000" popover role="menu">
-                              <button class="popover-menu__item" data-action="skip-dose" data-dose="1" data-log-id data-med-id="1" data-ov-dose-skip data-schedule-id="2" data-scheduled-at="2026-03-11T20:00" role="menuitem" type="button">
-                                <i aria-hidden="true" class="icon-md" data-lucide="skip-forward">
-                                </i>
-                                <span>
-                                  Überspringen
-                                </span>
-                              </button>
-                            </div>
-                          </div>
-                        </li>
-                      </ul>
-                    </div>
-                  </section>
                   <section class="health-overview__card health-overview__card--vitals">
                     <header class="health-overview__card-head">
                       <i aria-hidden="true" class="health-overview__card-icon" data-lucide="activity">
@@ -675,6 +653,19 @@
               </div>
             </section>
           </div>
+        </div>
+      </div>
+      <section aria-label="Gesundheit" class="split-view__detail" id="health-detail" tabindex="-1">
+        <div class="split-view__empty" data-md-empty>
+          <div class="empty-state split-view__empty-state">
+            <i aria-hidden="true" class="empty-state__icon" data-lucide="heart-pulse">
+            </i>
+            <h2 class="empty-state__title">
+              Wähle einen Bereich
+            </h2>
+          </div>
+        </div>
+        <div class="split-view__detail-body" data-md-body hidden>
         </div>
       </section>
     </div>

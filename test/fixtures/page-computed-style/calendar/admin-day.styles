@@ -979,6 +979,8 @@ main#component-root
           flex-grow: 1
           flex-basis: 0%
           column-gap: 24px
+          grid-template-columns: minmax(0px, 1fr) 360px
+          grid-template-rows: minmax(0px, 1fr)
           div.day-view
             display: flex
             box-sizing: border-box
@@ -1006,6 +1008,7 @@ main#component-root
               border-bottom-style: solid
               border-bottom-color: rgb(237, 234, 227)
               flex-shrink: 0
+              grid-template-columns: 64px 1fr
               div.calendar-all-day-label
                 box-sizing: border-box
                 min-width: auto

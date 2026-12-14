@@ -362,6 +362,7 @@ main#component-root
         align-items: start
         row-gap: 12px
         column-gap: 24px
+        grid-template-columns: minmax(0px, 720px) minmax(360px, 1fr)
         div.page-columns__main
           display: flex
           box-sizing: border-box
@@ -6715,6 +6716,7 @@ dialog#shared-modal-overlay.modal-overlay
           min-height: auto
           row-gap: 4px
           column-gap: 4px
+          grid-template-columns: repeat(7, minmax(0px, 1fr))
           user-select: text
           button.filter-chip
             display: flex

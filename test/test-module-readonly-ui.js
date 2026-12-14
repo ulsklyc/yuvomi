@@ -90,8 +90,12 @@ const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 /** @typedef {import('../public/pages/calendar/series-scope.ts').AttachmentState} AttachmentState */
 /** @typedef {import('../public/pages/documents/types.ts').FamilyDocument} FamilyDocument */
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
-const { __test: notes } = await import('../public/pages/notes.js');
-const { __test: contacts } = await import('../public/pages/contacts.js');
+const { __test: notes } = await import('../public/pages/notes/index.ts');
+// Die Notizseite zeichnet seit Phase 4 mit lit-html: ihre Bausteine liefern Templates, die Faelle lesen das Markup.
+const notesCard = (/** @type {any} */ note, /** @type {any} */ opts = undefined) => markupOf(notes.renderNoteCard(note, opts));
+const notesPin = (/** @type {any} */ note) => markupOf(notes.pinMarkup(note));
+const notesEmpty = (/** @type {boolean} */ searching) => markupOf(notes.notesEmptyStateHtml(searching));
+const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
 const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 // #1265 P2: Gesundheit (acht Tabs).
 const { __test: health } = await import('../public/pages/health/index.ts');
@@ -1830,7 +1834,7 @@ function mitEchtemMarkdown(fn) {
 
 test('Notizkarte mit Schreibrecht: Nadel, Loeschen und das antippbare Kaestchen', () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'write' }, () => {
-    const html = notes.renderNoteCard(notiz());
+    const html = notesCard(notiz());
     assert.match(html, /data-action="pin"/);
     assert.match(html, /data-action="delete"/);
     assert.match(html, /data-action="open"/);
@@ -1842,13 +1846,13 @@ test('Notizkarte mit Schreibrecht: Nadel, Loeschen und das antippbare Kaestchen'
 
 test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, ohne neue Optik', async () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'read' }, () => {
-    const html = notes.renderNoteCard(notiz({ title: 'Einkauf' }));
+    const html = notesCard(notiz({ title: 'Einkauf' }));
     assert.match(html, /<h2 class="note-card__title">Einkauf<\/h2>/,
       'ohne Gruppenkoepfe steht die Notiz direkt unter dem Seitentitel (h1)');
     assert.doesNotMatch(html, /<div class="note-card__title">/, 'ein `div` findet die Ueberschriften-Navigation nicht');
-    assert.match(notes.renderNoteCard(notiz({ title: 'Einkauf' }), { headingLevel: 3 }), /<h3 class="note-card__title">/,
+    assert.match(notesCard(notiz({ title: 'Einkauf' }), { headingLevel: 3 }), /<h3 class="note-card__title">/,
       'unter "Angeheftet"/"Weitere" (h2) eine Ebene tiefer');
-    assert.doesNotMatch(notes.renderNoteCard(notiz({ title: '' })), /note-card__title/, 'ohne Titel keine leere Ueberschrift');
+    assert.doesNotMatch(notesCard(notiz({ title: '' })), /note-card__title/, 'ohne Titel keine leere Ueberschrift');
   }));
   // Die Optik haengt an der Klasse, nicht am Element: die Rolle setzt die
   // Groesse, sonst griffe die UA-Groesse eines h2.
@@ -1858,13 +1862,13 @@ test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, oh
     && /font-size\s*:/.test(r.body)), '.note-card__title bringt seine Schriftgroesse selbst mit');
   // Der Aufruf mit `map()` reichte den Index als zweites Argument durch - die
   // Ebene kommt deshalb als benanntes Objekt, und das Raster ruft sie so auf.
-  const src = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const src = pageSource('notes');
   assert.doesNotMatch(src, /\.map\(renderNoteCard\)/, 'map() darf renderNoteCard keinen Index als Optionen geben');
 });
 
 test('Notizkarte mit `notes: read`: das Kaestchen wird zum Zustandszeichen', () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'read' }, () => {
-    const html = notes.renderNoteCard(notiz());
+    const html = notesCard(notiz());
 
     // Zustand ANZEIGEN: das Kaestchen bleibt - als span mit role="img", dessen
     // Beschriftung den Zustand nennt, nicht als gesperrter Knopf.
@@ -1894,20 +1898,20 @@ test('Notizkarte mit `notes: read`: das Kaestchen wird zum Zustandszeichen', () 
 
 test('Nadel bei `notes: read`: gesetzt bleibt als Zeichen, nicht gesetzt faellt weg', () => {
   withAccess({ notes: 'read' }, () => {
-    const angepinnt = notes.pinMarkup(notiz({ pinned: 1 }));
+    const angepinnt = notesPin(notiz({ pinned: 1 }));
     assert.match(angepinnt, /<span class="note-card__pin note-card__pin--static" role="img"/);
     assert.match(angepinnt, /aria-label="notes\.pinnedState"/,
       'die Beschriftung nennt den ZUSTAND, nicht „Anpinnen aufheben"');
     assert.doesNotMatch(angepinnt, /notes\.unpinAction/);
     assert.doesNotMatch(angepinnt, /<button/);
 
-    assert.equal(notes.pinMarkup(notiz({ pinned: 0 })), '',
+    assert.equal(notesPin(notiz({ pinned: 0 })), '',
       'ein leerer Schalter ist kein Zustand, den man anzeigen koennte');
   });
   // Und mit Schreibrecht ist beides ein Knopf.
   withAccess({ notes: 'write' }, () => {
-    assert.match(notes.pinMarkup(notiz({ pinned: 1 })), /<button class="note-card__pin" data-action="pin"/);
-    assert.match(notes.pinMarkup(notiz({ pinned: 0 })), /<button class="note-card__pin" data-action="pin"/);
+    assert.match(notesPin(notiz({ pinned: 1 })), /<button class="note-card__pin" data-action="pin"/);
+    assert.match(notesPin(notiz({ pinned: 0 })), /<button class="note-card__pin" data-action="pin"/);
   });
 });
 
@@ -1929,10 +1933,10 @@ test('Leere Pinnwand mit `notes: read`: kein Anlegen-CTA, der den FAB klickt', (
   Object.assign(notes.state, { notes: [], filterQuery: '', filterCreator: '', filterCategoryIds: [] });
   try {
     withAccess({ notes: 'write' }, () => {
-      assert.match(notes.notesEmptyStateHtml(false), /id="empty-cta-notes"/);
+      assert.match(notesEmpty(false), /id="empty-cta-notes"/);
     });
     withAccess({ notes: 'read' }, () => {
-      const html = notes.notesEmptyStateHtml(false);
+      const html = notesEmpty(false);
       assert.doesNotMatch(html, /empty-cta-notes/,
         'der CTA klickt den FAB, und .click() erreicht auch ein display:none-Element');
       assert.match(html, /notes\.emptyTitle/, 'der Leerzustand selbst bleibt - er erklaert ja etwas');
@@ -2008,7 +2012,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
   // Und die Seite ruft es auch: NACH dem Laden der Notizen, sonst suchte der
   // Link in einer leeren Liste.
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/pages/notes/index.ts', import.meta.url), 'utf8');
   const render = src.slice(src.indexOf('export async function render('));
   const loaded = render.indexOf('state.notes = notesRes.data');
   // Der Aufruf steht als EIGENE Anweisung auf der Ebene von render() - ein
@@ -2095,7 +2099,7 @@ const kontakt = (over = {}) => ({
  */
 test('Kontaktzeile: das Mehr-Menue ist der Kanon-Baustein mit Menue-Semantik', () => {
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.match(html, /popovertarget="[^"]+" aria-haspopup="menu" aria-expanded="false"/,
       'der Ausloeser sagt, dass er ein Menue oeffnet, und ob es offen ist');
     assert.match(html, /class="popover-menu" id="[^"]+" popover role="menu"/,
@@ -2133,7 +2137,7 @@ test('Kontaktzeile: die lesenden Menue-Eintraege kommen an ihrem Ziel an', () =>
 
 test('Kontaktzeile mit Schreibrecht: das Menue fuehrt auch Loeschen', () => {
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.match(html, /data-action="delete"/);
   });
 });
@@ -2157,7 +2161,7 @@ test('Kontaktformular: E-Mail am verknuepften Kontakt eines ANDEREN ist nur-lese
   try {
     const linked = { ...kontakt({ family_user_id: 7 }), emails: [{ label: 'work', value: 'a@example.org' }], phones: [] };
     contacts.state.user = { id: 9, role: 'member' };
-    const fremd = contacts.buildContactForm({ mode: 'edit', contact: linked }).content;
+    const fremd = markupOf(contacts.buildContactForm({ mode: 'edit', contact: linked }).content);
     const gruppe = emailGruppe(fremd);
     assert.match(gruppe, /type="email"[^>]*readonly/);
     assert.match(gruppe, /id="cm-email-locked"/);
@@ -2168,12 +2172,12 @@ test('Kontaktformular: E-Mail am verknuepften Kontakt eines ANDEREN ist nur-lese
 
     for (const user of [{ id: 7, role: 'member' }, { id: 1, role: 'admin' }]) {
       contacts.state.user = user;
-      const offen = emailGruppe(contacts.buildContactForm({ mode: 'edit', contact: linked }).content);
+      const offen = emailGruppe(markupOf(contacts.buildContactForm({ mode: 'edit', contact: linked }).content));
       assert.doesNotMatch(offen, /readonly/, `gesperrt fuer ${JSON.stringify(user)}`);
       assert.match(offen, /data-mv-add/);
     }
     contacts.state.user = { id: 9, role: 'member' };
-    const unverknuepft = emailGruppe(contacts.buildContactForm({ mode: 'edit', contact: { ...linked, family_user_id: null } }).content);
+    const unverknuepft = emailGruppe(markupOf(contacts.buildContactForm({ mode: 'edit', contact: { ...linked, family_user_id: null } }).content));
     assert.doesNotMatch(unverknuepft, /readonly/);
   } finally {
     contacts.state.user = vorher;
@@ -2182,7 +2186,7 @@ test('Kontaktformular: E-Mail am verknuepften Kontakt eines ANDEREN ist nur-lese
 
 test('Kontaktzeile mit `contacts: read`: Loeschen weg, jeder Leseweg bleibt', () => {
   withAccess({ contacts: 'read' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.doesNotMatch(html, /data-action="delete"/,
       'der eine schreibende Eintrag des Menues');
 
@@ -2206,7 +2210,7 @@ test('Kontakte-Kopf mit `contacts: read`: Kategorien, Auswahl und Import fallen 
   // Seit der Kopfregel mobil (2026-09-26) stehen die drei als Eintraege im
   // EINEN Werkzeugmenue - geprueft wird dieselbe Frage an ihrem neuen Ort.
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.toolbarActionsHtml();
+    const html = markupOf(contacts.toolbarActionsHtml());
     assert.match(html, /data-action="manage-categories"/);
     assert.match(html, /data-action="select-mode"/);
     assert.match(html, /data-action="import-vcard"/);
@@ -2214,7 +2218,7 @@ test('Kontakte-Kopf mit `contacts: read`: Kategorien, Auswahl und Import fallen 
     assert.match(html, /page-tools-btn/);
   });
   withAccess({ contacts: 'read' }, () => {
-    const html = contacts.toolbarActionsHtml();
+    const html = markupOf(contacts.toolbarActionsHtml());
     assert.doesNotMatch(html, /manage-categories/,
       'der Kategorie-Verwalter legt an und loescht - keine CSS-Regel hat ihn je erfasst');
     assert.doesNotMatch(html, /select-mode|contacts-select-cancel/,
@@ -2233,14 +2237,14 @@ test('Kontakte-Kopf mit `contacts: read`: Kategorien, Auswahl und Import fallen 
 
 test('Leere Kontaktliste mit `contacts: read`: kein Anlegen-CTA, Filter-Reset bleibt', () => {
   withAccess({ contacts: 'write' }, () => {
-    assert.match(contacts.contactsEmptyStateHtml(false), /data-action="empty-cta"/);
+    assert.match(markupOf(contacts.contactsEmptyStateHtml(false)), /data-action="empty-cta"/);
   });
   withAccess({ contacts: 'read' }, () => {
-    const leer = contacts.contactsEmptyStateHtml(false);
+    const leer = markupOf(contacts.contactsEmptyStateHtml(false));
     assert.doesNotMatch(leer, /empty-cta/);
     assert.match(leer, /contacts\.emptyTitle/);
     // „Zuruecksetzen" ist ein Filter, kein Schreibweg - und bleibt.
-    assert.match(contacts.contactsEmptyStateHtml(true), /data-action="reset-filters"/);
+    assert.match(markupOf(contacts.contactsEmptyStateHtml(true)), /data-action="reset-filters"/);
   });
 });
 
@@ -2266,8 +2270,13 @@ function detailOptionen(fn) {
   return letzte;
 }
 
-test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen, alles Lesen', () => {
+test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen, alles Lesen', async () => {
   const ids = (opts) => opts.actions.map((a) => a.id);
+  // Die Karte zeichnet mit lit-html, auch wenn der Einzelabruf sie nachliefert
+  // (ready -> refresh): das Dokument von lit bleibt, bis das durch ist.
+  const eigenes = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try {
 
   const schreibend = withAccess({ contacts: 'write' }, () => (
     detailOptionen(() => contacts.openContactDetail(kontakt()))
@@ -2290,6 +2299,11 @@ test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen
   assert.ok(ids(lesend).includes('contact-detail-export'));
   assert.equal(lesend.title, 'Dr. Meier');
   assert.ok(lesend.sections.length > 0);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    if (eigenes) Object.defineProperty(globalThis, 'document', eigenes);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
 });
 
 // -------------------------------------------------------------------------
@@ -3231,8 +3245,8 @@ test('Leerzustaende bei `read`: kein Satz, der zu einem fehlenden Knopf schickt'
   Object.assign(notes.state, { notes: [], filterQuery: '', filterCreator: '', filterCategoryIds: [] });
   birthdays.state.query = '';
   const seiten = [
-    ['contacts', 'calendar', () => contacts.contactsEmptyStateHtml(false), 'contacts'],
-    ['notes', 'calendar', () => notes.notesEmptyStateHtml(false), 'notes'],
+    ['contacts', 'calendar', () => markupOf(contacts.contactsEmptyStateHtml(false)), 'contacts'],
+    ['notes', 'calendar', () => notesEmpty(false), 'notes'],
     ['calendar', 'contacts', () => markupOf(birthdays.emptyStateHtml()), 'birthdays'],
   ];
   try {
@@ -5575,7 +5589,7 @@ test('Dokument-Betrachter: Bearbeiten nur mit Schreibrecht auf die Dokumente', (
 
 test('Kanon R5: Kontaktzeile nennt die Person an Anrufen und am Mehr-Menue', () => {
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.match(html, /href="tel:[^"]*"[^>]*aria-label="contacts\.callNamed\{&quot;name&quot;:&quot;Dr\. Meier&quot;\}"/,
       'zwoelf Zeilen, die alle "Anrufen" heissen, sind fuer den Screenreader eine');
     assert.match(html, /contact-more-menu__trigger popover-menu__trigger"[^>]*aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Dr\. Meier&quot;\}"/);
@@ -5709,7 +5723,7 @@ test('Kanon R5: der Lesedialog einer Notiz fuehrt "Bearbeiten" als Primaerknopf,
 
 test('Kanon R5: Notizkarte nennt die Notiz an Oeffnen und Loeschen', () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'write' }, () => {
-    const html = notes.renderNoteCard(notiz({ title: '' }));
+    const html = notesCard(notiz({ title: '' }));
     // Ohne Titel nennt sie die erste Zeile, ohne Markdown-Zeichen.
     assert.match(html, /class="note-card__open"[^>]*aria-label="notes\.openNamed\{&quot;name&quot;:&quot;Milch&quot;\}"/);
     // Seit D6 (Critique 2026-10-16) loescht die Karte ueber ihren Mehr-Knopf:
@@ -5773,14 +5787,14 @@ test('R8 H14: Kontakt-Auswahl ist ein Knopf mit Auswahlkreis und Objektnamen, ke
   try {
     contacts.state.selectMode = true;
     contacts.state.selected = new Set([7]);
-    const an = contacts.renderContactItem({ id: 7, name: 'Ada Lovelace' });
+    const an = markupOf(contacts.renderContactItem({ id: 7, name: 'Ada Lovelace' }));
     assert.doesNotMatch(an, /type="checkbox"/, 'die native Checkbox ist weg');
     assert.match(an, /<button type="button" class="select-circle select-circle--on" data-select="7"\s+aria-pressed="true" aria-label="contacts\.selectNamed\{&quot;name&quot;:&quot;Ada Lovelace&quot;\}"/);
     assert.match(an, /<div class="contact-item__open list-row__main--interactive contact-item__select">/,
       'die Zeile bleibt Trefflaeche, ist aber kein Knopf mit aria-label, der Name und Nummer verschluckt');
-    const aus = contacts.renderContactItem({ id: 8, name: 'Grace' });
+    const aus = markupOf(contacts.renderContactItem({ id: 8, name: 'Grace' }));
     assert.match(aus, /<button type="button" class="select-circle" data-select="8"\s+aria-pressed="false"/);
-    assert.match(contacts.renderContactItem({ id: 9, name: 'Papa', family_user_id: 3 }), /data-select="9"[^>]*disabled>/,
+    assert.match(markupOf(contacts.renderContactItem({ id: 9, name: 'Papa', family_user_id: 3 })), /data-select="9"[^>]*disabled>/,
       'Familien-Kontakte sind einzeln nicht loeschbar und damit nicht waehlbar');
 
     // Der Tipp als Programm: Menge, aria-pressed, Kreis und Zeile gehen zusammen.

@@ -54,7 +54,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   },
 });
 
-const { __test: shopping } = await import('../public/pages/shopping.js');
+const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 
 const item = (over = {}) => ({
   id: 10, list_id: 1, name: 'Milch', quantity: '1', category: 'Sonstiges', is_checked: 0,
