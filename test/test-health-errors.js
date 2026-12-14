@@ -800,13 +800,13 @@ test('Dosis-Eintrag: der Dialog bucht am Stand des Servers, nicht am Schnappschu
   const medId = med.body.data.id;
   const stock = () => db.prepare('SELECT stock_qty FROM medications WHERE id = ?').get(medId).stock_qty;
   const durchreichen = {
-    patch: async (path, body) => {
+    patch: async (/** @type {string} */ path, /** @type {object} */ body) => {
       const res = await call('PATCH', path.replace(/^\/health/, ''), body);
       if (res.status >= 400) throw Object.assign(new Error('PATCH'), { status: res.status, data: res.body });
       return res.body;
     },
   };
-  const zeige = (row) => page.setViewStateForTest('meds', { list: [{ id: medId, name: 'Schnappschuss' }], logsByMed: { [medId]: [row] } });
+  const zeige = (/** @type {object} */ row) => page.setViewStateForTest('meds', { list: [{ id: medId, name: 'Schnappschuss' }], logsByMed: { [medId]: [row] } });
   try {
     // 1. Offen als "genommen", ein anderer Tab nimmt zurueck, hier wird "genommen" gespeichert.
     const log = await call('POST', `/medications/${medId}/logs`, { status: 'taken', dose_qty: 1, stock_deduct: 1, taken_at: '2026-01-05T08:00' });
