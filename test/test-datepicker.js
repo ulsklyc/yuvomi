@@ -104,6 +104,10 @@ test('Esc und eine fertige Wahl geben den Fokus dorthin zurueck, woher das Blatt
   assert(/const target = this\._returnTo;\s*this\._closePopover\(\);\s*target\?\.focus\(\);/.test(comp), '_returnFocus muss das Ziel VOR dem Schliessen lesen');
   assert(!/this\._closePopover\(\); this\._activeSub\?\.trigger\.focus\(\)/.test(comp), 'Esc darf _activeSub nicht nach dem Schliessen lesen');
 });
+test('CSS: "Eintippen" ist am Finger der einzige Weg zur Tastatur und hat die Zielgroesse', () => {
+  assert(/\.ydp-textbtn--type\s*\{[^}]*min-block-size:\s*var\(--target-base\)/.test(css),
+    '"Eintippen" steht frei und braucht --target-base in mindestens einer Achse (tokens.css, Zielgroessen-Regel)');
+});
 test('CSS: Spalten rasten ein und messen ihre Zeilen selbst', () => {
   assert(/\.ydp-time__list\s*\{[^}]*position:\s*relative/.test(css), 'Liste ist offsetParent ihrer Zeilen');
   assert(/\.ydp-time__list\s*\{[^}]*scroll-snap-type:\s*y proximity/.test(css), 'Spalten rasten ein (proximity)');

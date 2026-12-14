@@ -328,6 +328,14 @@ yuvomi-datepicker {
   justify-content: center;
 }
 
+/* "Eintippen" ist am Finger der einzige Weg zur Tastatur und steht frei: er
+ * traegt die Zielgroesse der Geraetewelt in der Hoehe (tokens.css,
+ * --target-base); in kurzen Sprachen (ar, zh) waere er sonst 38x29. */
+.ydp-textbtn--type {
+  min-block-size: var(--target-base);
+  min-inline-size: var(--target-base);
+}
+
 .ydp-textbtn:hover {
   background: var(--color-surface-hover);
 }
