@@ -1,0 +1,99 @@
+/**
+ * Modul: Aus dem Vorrat nehmen in der Oberflaeche (#3288)
+ * Zweck: `POST /recipes/:id/take-from-pantry` bucht ab - geht die Antwort
+ *        verloren, weiss der Browser nicht, ob abgebucht wurde. Ein zweiter
+ *        Tipp darf dann nicht noch einmal abziehen. Darum geht jeder Versuch
+ *        mit einem `Idempotency-Key` raus (server/middleware/idempotency.js),
+ *        nach der Regel der Einzelabbuchung in public/pages/pantry.js (#1891):
+ *          - derselbe Schluessel, solange der Ausgang offen ist (Netz, 5xx,
+ *            408/429, 409 `idempotency_in_progress`);
+ *          - ein neuer nach bekanntem Ergebnis (Erfolg oder klare Absage)
+ *            und fuer andere Mengen (andere Portionen).
+ *        Gemessen am echten Handler: was zaehlt, ist der Header am Aufruf.
+ *
+ * Ausführen: npm run test:recipe-take-from-pantry-ui
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
+globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
+globalThis.window = globalThis.window ?? {};
+globalThis.window.yuvomi = { showToast() {}, ...globalThis.window.yuvomi };
+
+const { installMiniDom } = await import('./mini-dom.js');
+installMiniDom();
+
+const { setPermissions, clearPermissions } = await import('../public/permissions.js');
+const { __test: recipes } = await import('../public/pages/recipes.js');
+
+const RECIPE = {
+  id: 7,
+  servings: 2,
+  ingredients: [
+    { id: 71, name: 'Mehl', quantity: '200 g', pantry_product_id: 3 },
+    { id: 72, name: 'Eier', quantity: '2', pantry_product_id: 4 },
+  ],
+};
+
+const fail = (/** @type {number} */ status, /** @type {any} */ data = {}) => () => {
+  throw Object.assign(new Error('x'), { status, data });
+};
+const ok = () => ({ data: { taken: [], skipped: [], changes: [] } });
+
+test('#3288: every take goes out with an Idempotency-Key - kept while the outcome is open, new after a known result or other servings', async () => {
+  setPermissions({ admin: false, modules: { meals: 'write', pantry: 'write' }, widgets: {}, capabilities: {} });
+  /** @type {Array<{ path: string, body: any, key: string | undefined }>} */
+  const sent = [];
+  /** @type {Array<() => any>} */
+  const answers = [];
+  const before = globalThis.__apiStub;
+  globalThis.__apiStub = {
+    post: async (/** @type {string} */ path, /** @type {any} */ body, /** @type {any} */ opts) => {
+      sent.push({ path, body, key: opts?.headers?.['Idempotency-Key'] });
+      return answers.shift()?.();
+    },
+    get: async () => ({ data: [] }),
+  };
+  recipes.setContainerForTest(document.createElement('div'));
+  const take = () => recipes.takeRecipeFromPantry(RECIPE, null);
+  try {
+    answers.push(fail(0), fail(503), fail(429), fail(409, { reason: 'idempotency_in_progress' }), ok);
+    for (let i = 0; i < 5; i += 1) await take();
+    assert.equal(sent.length, 5);
+    assert.ok(sent.every((s) => s.path === `/recipes/${RECIPE.id}/take-from-pantry`));
+    const first = sent[0].key;
+    assert.match(String(first), /^[0-9a-f]{32}$/, 'a key goes with the first take');
+    assert.deepEqual(sent.map((s) => s.key), [first, first, first, first, first],
+      'network, 5xx, 429 and "still running": the same key, so a take that was booked is not booked again');
+
+    // Booked and answered: the next tap is a new take (cooked again).
+    answers.push(ok);
+    await take();
+    assert.notEqual(sent[5].key, first, 'a known result frees the key');
+
+    // A clear refusal booked nothing: a new tap is a new take.
+    const beforeRefusal = sent[5].key;
+    answers.push(fail(0), fail(403), ok);
+    await take();
+    assert.notEqual(sent[6].key, beforeRefusal);
+    const open = sent[6].key;
+    await take();
+    assert.equal(sent[7].key, open, 'open outcome: same key');
+    await take();
+    assert.notEqual(sent[8].key, open, 'after the 403 a new key');
+
+    // Other servings after an open outcome are other quantities: another take.
+    answers.push(fail(0), ok);
+    await take();
+    const unscaled = sent[9].key;
+    recipes.state.servingsChoice.set(RECIPE.id, 4);
+    await take();
+    assert.deepEqual(sent[10].body.quantities, ['400 g', '4']);
+    assert.notEqual(sent[10].key, unscaled, 'another amount is another take, with its own key');
+  } finally {
+    recipes.state.servingsChoice.delete(RECIPE.id);
+    globalThis.__apiStub = before;
+    clearPermissions();
+  }
+});

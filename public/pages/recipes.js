@@ -2601,4 +2601,7 @@ export const __test = {
   pantryChoices,
   pantrySelectOptionsHtml,
   applyHouseholdMatch,
+  // #3288: aus dem Vorrat nehmen, mit einem Idempotency-Key je Versuch
+  // (test-recipe-take-from-pantry-ui.js).
+  takeRecipeFromPantry,
 };

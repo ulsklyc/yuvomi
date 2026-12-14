@@ -19,6 +19,7 @@ import express from 'express';
 const dbmod = await import('../server/db.js');
 const { default: recipesRouter } = await import('../server/routes/recipes.js');
 const { default: pantryRouter } = await import('../server/routes/pantry.js');
+const { default: idempotencyMiddleware } = await import('../server/middleware/idempotency.js');
 const { resolvePermissions, buildSessionModuleAccess } = await import('../server/authorize/index.ts');
 const { ingredientMatchKey } = await import('../public/shared/ingredient-match-key.js');
 const { pantryUnitFromText, ingredientAmountInPantryUnit } = await import('../public/shared/pantry-units.js');
@@ -44,6 +45,8 @@ app.use((/** @type {any} */ req, /** @type {any} */ _res, /** @type {() => void}
   req.sessionModuleAccess = buildSessionModuleAccess(resolvePermissions(db, user));
   next();
 });
+// Wie server/index.js: die Idempotenz gilt fuer ganz /api/v1, nach der Anmeldung.
+app.use('/api/v1', idempotencyMiddleware);
 app.use('/api/v1/recipes', recipesRouter);
 app.use('/api/v1/pantry', pantryRouter);
 const server = app.listen(0, '127.0.0.1');
@@ -54,16 +57,20 @@ test.after(() => { server.close(); });
  * @param {string} method
  * @param {string} path
  * @param {unknown} [body]
+ * @param {Record<string, string>} [extraHeaders]
  */
-async function call(method, path, body) {
+async function call(method, path, body, extraHeaders = {}) {
+  /** @type {Record<string, string>} */
+  const headers = { ...extraHeaders };
+  if (body) headers['Content-Type'] = 'application/json';
   const res = await fetch(`${baseUrl}/api/v1${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
   let json = null;
   try { json = await res.json(); } catch { /* leer */ }
-  return { status: res.status, body: json };
+  return { status: res.status, body: json, headers: res.headers };
 }
 
 /** @param {Record<string, string>} modules */
@@ -227,6 +234,28 @@ test('a match names a product: its batches are taken, the one that expires first
   assert.equal(undo.status, 200, JSON.stringify(undo.body));
   assert.equal(qty(sooner), 300);
   assert.equal(qty(later), 500);
+});
+
+test('#3288: a retry with the same Idempotency-Key answers the first take and takes nothing again', async () => {
+  asMember({});
+  const pasta = seedPantry('Spaghetti', 500, 'g');
+  const recipeId = seedRecipe([{ name: 'Spaghetti', quantity: '200 g', pantry: pasta }]);
+  const key = { 'Idempotency-Key': 'take-3288-retry' };
+
+  const first = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {}, key);
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.equal(qty(pasta), 300);
+
+  // Die Antwort ging verloren, der Browser schickt denselben Versuch noch einmal.
+  const retry = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {}, key);
+  assert.equal(retry.status, 200, JSON.stringify(retry.body));
+  assert.equal(retry.headers.get('idempotent-replayed'), 'true');
+  assert.deepEqual(retry.body, first.body, 'the first answer, with the changes the undo needs');
+  assert.equal(qty(pasta), 300, 'taken once, not twice');
+
+  const undo = await call('POST', '/pantry/take/undo', { changes: retry.body.data.changes });
+  assert.equal(undo.status, 200, JSON.stringify(undo.body));
+  assert.equal(qty(pasta), 500);
 });
 
 test('scaled quantities replace the stored ones, and need their ingredient ids', async () => {
