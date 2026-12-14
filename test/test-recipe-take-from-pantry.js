@@ -236,6 +236,37 @@ test('a match names a product: its batches are taken, the one that expires first
   assert.equal(qty(later), 500);
 });
 
+test('a product short across all its batches: every batch at 0, and the ingredient is short', async () => {
+  asMember({});
+  const a = seedPantry('Kichererbsen', 1, 'can', '2027-02-01');
+  const b = seedPantry('Kichererbsen', 1, 'can');
+  const recipeId = seedRecipe([{ name: 'Kichererbsen', quantity: '3 Dosen', pantry: a }]);
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(qty(a), 0);
+  assert.equal(qty(b), 0);
+  const [entry] = res.body.data.taken;
+  assert.equal(entry.short, true);
+  assert.equal(entry.quantity_taken, 2);
+  assert.equal(entry.remaining, 0);
+});
+
+test('a batch whose unit is not the product\'s is left alone, never converted by guess', async () => {
+  asMember({});
+  const own = seedPantry('Linsen', 300, 'g', '2027-03-01');
+  // Nach assignPantryProduct kann es das nicht geben (Name UND Einheit machen
+  // das Produkt); eine Zeile von Hand oder aus alter Zeit soll trotzdem nicht
+  // als Gramm gelesen werden.
+  const foreign = seedPantry('Linsen', 5, 'pcs', '2027-01-01');
+  db.prepare('UPDATE pantry_items SET product_id = (SELECT product_id FROM pantry_items WHERE id = ?) WHERE id = ?').run(own, foreign);
+  const recipeId = seedRecipe([{ name: 'Linsen', quantity: '200 g', pantry: own }]);
+  const res = await call('POST', `/recipes/${recipeId}/take-from-pantry`, {});
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(qty(foreign), 5, 'the batch in another unit is untouched');
+  assert.equal(qty(own), 100);
+  assert.equal(res.body.data.taken[0].remaining, 100, 'remaining counts the product\'s unit only');
+});
+
 test('#3288: a retry with the same Idempotency-Key answers the first take and takes nothing again', async () => {
   asMember({});
   const pasta = seedPantry('Spaghetti', 500, 'g');

@@ -116,8 +116,12 @@ const round2 = (/** @type {number} */ n) => Math.round(n * 100) / 100;
  */
 export function takeIngredientsFromPantry(database, ingredients) {
   const readProduct = database.prepare('SELECT id, name, unit FROM pantry_products WHERE id = ?');
+  // Nur Chargen in der Einheit des Produkts: eine andere wird nicht geraten
+  // umgerechnet, sondern bleibt stehen (nach assignPantryProduct gibt es sie
+  // nicht, eine Zeile von Hand oder aus alter Zeit soll trotzdem nicht als
+  // fremde Einheit gelesen werden).
   const readBatches = database.prepare(`
-    SELECT * FROM pantry_items WHERE product_id = ?
+    SELECT * FROM pantry_items WHERE product_id = ? AND unit = ?
     ORDER BY CASE WHEN expires_on IS NULL THEN 1 ELSE 0 END, expires_on ASC, id ASC
   `);
   const write = database.prepare('UPDATE pantry_items SET quantity = ? WHERE id = ?');
@@ -148,7 +152,7 @@ export function takeIngredientsFromPantry(database, ingredients) {
     }
 
     /** @type {any[]} */
-    const batches = readBatches.all(product.id);
+    const batches = readBatches.all(product.id, product.unit);
     let open = round2(need.amount);
     let quantityTaken = 0;
     let remaining = 0;
