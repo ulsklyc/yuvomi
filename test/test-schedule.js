@@ -3896,16 +3896,18 @@ test('#3130: die Feldzeile bricht per Container-Query in zwei Zeilen, Griff + Na
 });
 
 // #3130, Folge: DIE SCHWELLE. Die Desktop-Liste hat 486px, mit einer 17px-
-// Scrollbar im Dialogkoerper 469px - auch dort bleibt die Zeile einzeilig.
-// 30rem (480px) kippte sie dort in zwei Zeilen. Nach unten haelt die
-// Messung: Griff, Schalter samt Label, drei Knoepfe und Abstaende brauchen
-// einzeilig 401px bei 18px Grundschrift (fr, laengstes Label); bei 420px
-// blieben dem Namen 19px, dort ist die Zeile darum schon ein Raster. Die
-// Schwelle liegt dazwischen (schedule.css: 440px, in px, weil Dialog und
-// Knoepfe px sind und nur das Label mit der Grundschrift waechst).
+// Scrollbar im Dialogkoerper 469px - auch dort bleibt die Zeile einzeilig;
+// 30rem (480px) kippte sie dort in zwei Zeilen. Griff, Schalter samt Label,
+// drei Knoepfe und Abstaende brauchen einzeilig 387px bei 16px Grundschrift,
+// 401px bei 18px, 414px bei 20px, 439px bei 24px (fr, Maus; gemessen in
+// Chrome, nicht hier). Die Schwelle hat darum einen px-Teil fuer 16px und
+// einen rem-Teil, der mit der Grundschrift waechst (schedule.css). `rem` in
+// der Umgebung rechnet die Query-Laengen mit dieser Grundschrift
+// (test/css-cascade.js). Eine Container-Query fragt die Breite der Liste,
+// nicht das Fenster: DESKTOP steht hier nur als Umgebung.
 test('#3130: die Feldzeile bleibt im Desktop-Dialog mit Scrollbar einzeilig und bricht, bevor der Name verschwindet', async () => {
   const { __test } = await import('../public/pages/schedule.js');
-  const { elementOf, parseHtml, sheet, PHONE, DESKTOP } = await import('./css-cascade.js');
+  const { elementOf, parseHtml, sheet, DESKTOP } = await import('./css-cascade.js');
   const css = sheet('schedule.css');
   const state = /** @type {{ customFields: Array<{ id: number, name: string }> }} */ (/** @type {unknown} */ (__test.scheduleState()));
   const savedFields = state.customFields;
@@ -3913,10 +3915,13 @@ test('#3130: die Feldzeile bleibt im Desktop-Dialog mit Scrollbar einzeilig und 
   try {
     const editor = parseHtml(__test.shiftTypeFieldsEditor({ id: 5, fields: [{ id: 11, name: 'Station', show_in_overlay: 1 }] }));
     const row = elementOf(editor, '.schedule-type-field-row');
-    const at = (/** @type {number} */ width, /** @type {import('./css-cascade.js').CssEnv} */ base) => css.value(row, 'display', { env: { ...base, containers: { 'schedule-type-fields': width } } });
-    assert.notEqual(at(469, DESKTOP), 'grid', 'Desktop-Dialog mit 17px-Scrollbar: einzeilig');
-    assert.notEqual(at(486, DESKTOP), 'grid', 'Desktop-Dialog ohne Scrollbar: einzeilig');
-    assert.equal(at(420, PHONE), 'grid', 'bei 420px bliebe dem Namen einzeilig kaum Platz: zwei Zeilen');
+    const at = (/** @type {number} */ width, /** @type {number} */ rem) => css.value(row, 'display', { env: { ...DESKTOP, rem, containers: { 'schedule-type-fields': width } } });
+    assert.notEqual(at(469, 16), 'grid', '16px Grundschrift, Desktop-Dialog mit 17px-Scrollbar: einzeilig');
+    assert.equal(at(420, 16), 'grid', '16px, 420px: dem Namen bliebe einzeilig kaum Platz (33px)');
+    assert.notEqual(at(469, 18), 'grid', '18px, Desktop-Dialog mit Scrollbar: einzeilig (68px fuer den Namen)');
+    assert.equal(at(440, 18), 'grid', '18px, 440px: einzeilig blieben 39px, darum zwei Zeilen');
+    assert.equal(at(486, 20), 'grid', '20px, Desktop-Dialog: der rem-Teil (25rem = 500px) gibt dem Namen die eigene Zeile');
+    assert.equal(at(486, 24), 'grid', '24px, Desktop-Dialog: einzeilig blieben 47px, ohne rem-Teil liefe der Name in den Schalter');
   } finally {
     state.customFields = savedFields;
   }

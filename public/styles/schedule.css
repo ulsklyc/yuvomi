@@ -260,26 +260,33 @@
   font-size: var(--text-2xs);
 }
 
-/* #3130: AUF SCHMALEN SCHIRMEN ZWEI ZEILEN. Griff + Name + Schalter + drei
- * 48px-Knoepfe brauchen rund 370px plus den Namen; im Dialog eines 360px-
- * Telefons hat die Liste 302px, und alles schob sich ineinander. Darunter wird
- * die Zeile ein Raster: oben Griff und Name ueber die volle Breite, darunter
- * Schalter, Pfeile und x - in DOM- und damit Fokusreihenfolge. Gemessen bei
- * 360px: zwei Zeilen, Name 262px breit. Die erste Fassung (`flex: 1 1 100%`
- * am Namen) brach in vier Zeilen, der Griff stand allein.
+/* #3130: AUF SCHMALEN SCHIRMEN ZWEI ZEILEN. Griff, Name, Schalter samt Label
+ * und drei Knoepfe (44px mit Maus, 48px bei Touch) passen im Dialog eines
+ * 360px-Telefons (Liste 302px) nicht in eine Reihe, alles schob sich
+ * ineinander. Darunter wird die Zeile ein Raster: oben Griff und Name ueber
+ * die volle Breite, darunter Schalter, Pfeile und x - in DOM- und damit
+ * Fokusreihenfolge. Gemessen bei 360px: zwei Zeilen, Name 262px breit. Die
+ * erste Fassung (`flex: 1 1 100%` am Namen) brach in vier Zeilen, der Griff
+ * stand allein.
  * Ein komponenteninterner Umbruch ist eine Container-Query, kein neuer
  * Viewport-Breakpoint (DESIGN.md, Breakpoints). Der Container ist
  * `.schedule-type-fields-rows` (oben).
- * DIE SCHWELLE IN PX, NICHT REM. Dialog (520px), Innenabstand, Knoepfe (44px)
- * und Abstaende sind px; mit der Grundschrift waechst nur das Label. Gemessen
- * ohne den Namen: einzeilig 387px bei 16px Grundschrift, 401px bei 18px (fr,
- * das laengste Label). Die Desktop-Liste hat 486px, mit 17px Scrollbar 469px.
- * 30rem kippte schon bei 16px mit Scrollbar (480 > 469) in zwei Zeilen; eine
- * rem-Schwelle, die bei 18px unter 469 bleibt (<= 26rem), liesse bei 16px
- * knapp darueber kaum Platz fuer den Namen (26rem = 416px - 387 = 29px).
- * 440px: 29px Reserve zur Liste mit Scrollbar, knapp darueber noch rund 40px
- * fuer den Namen in jeder Sprache und Grundschrift, ohne Ueberlauf. */
-@container schedule-type-fields (max-width: 440px) {
+ * DIE SCHWELLE HAT EINEN PX- UND EINEN REM-TEIL. Dialog (520px), Knoepfe und
+ * Abstaende sind px, mit der Grundschrift waechst nur das Label (rund 7px je
+ * 1px Grundschrift). Gemessen ohne den Namen, mit Maus und dem laengsten
+ * Label (fr): einzeilig 387px bei 16px Grundschrift, 401px bei 18px, 414px
+ * bei 20px, 439px bei 24px; mit Touch-Knoepfen je 12px mehr. Die Desktop-
+ * Liste hat 486px, mit 17px Scrollbar 469px.
+ * - 440px traegt 16px Grundschrift: Desktop mit Scrollbar einzeilig (29px
+ *   Reserve), knapp darueber 54px fuer den Namen (Touch 42px).
+ * - 25rem traegt jede groessere: bei 18px kippt die Zeile ab 450px (Desktop
+ *   mit Scrollbar bleibt einzeilig, knapp darueber 50px, Touch 38px), ab 20px
+ *   ist auch der Desktop-Dialog ein Raster (knapp ueber der Schwelle bleiben
+ *   bei 20px 87px, bei 24px 162px, Touch je 12px weniger).
+ * 30rem allein (bis #3130-Folge) kippte den Desktop schon bei 16px mit
+ * Scrollbar; 440px allein liess bei 24px Grundschrift keinen Platz fuer den
+ * Namen. */
+@container schedule-type-fields (max-width: 440px) or (max-width: 25rem) {
   .schedule-type-field-row {
     display: grid;
     grid-template-columns: auto 1fr auto auto auto;
