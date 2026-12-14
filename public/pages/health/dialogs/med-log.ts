@@ -105,10 +105,15 @@ export function openMedLogModal(logId: number) {
         }
         // Bestand wandert mit dem Statuswechsel (#3176), wie beim Abhaken
         // selbst: nur der tatsaechliche Wechsel bucht, in derselben Anfrage.
+        // Ob es ein Wechsel IST, entscheidet der Server am aktuellen Stand der
+        // Zeile, nicht der Dialog an seinem Schnappschuss vom Oeffnen: hat ein
+        // anderer Tab den Eintrag inzwischen geaendert, fehlte sonst der Betrag
+        // zu einem echten Wechsel (Codex-Review zu #3232). Der Betrag geht
+        // deshalb immer mit; bleibt der Stand gleich, bucht der Server nichts.
         const dose = entry.dose_qty != null && Number.isFinite(entry.dose_qty) ? entry.dose_qty : null;
         if (dose != null) {
-          if (status === 'taken' && entry.status !== 'taken') body.stock_deduct = dose;
-          else if (status !== 'taken' && entry.status === 'taken') body.stock_credit = dose;
+          if (status === 'taken') body.stock_deduct = dose;
+          else body.stock_credit = dose;
         }
         submitBtn.disabled = true;
         try {
