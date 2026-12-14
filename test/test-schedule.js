@@ -3857,22 +3857,40 @@ test('R24 S12: Extra ohne Schichttyp meldet sich beim Absenden am Hinweis, statt
 // Griff allein, Name, Schalter + Pfeile, x allein. Jetzt zwei Zeilen: Griff +
 // Name, darunter Schalter + Pfeile + x - in DOM- und damit Fokusreihenfolge.
 // Ein komponenteninterner Umbruch ist eine Container-Query (DESIGN.md,
-// Breakpoints), kein neuer Viewport-Breakpoint.
+// Breakpoints), kein neuer Viewport-Breakpoint. Gefragt wird die Kaskade an
+// der Zeile, die die echte shiftTypeFieldsEditor() schreibt (test/css-cascade.js),
+// nicht die Schreibweise des Blatts: 302px ist die Liste im Dialog eines
+// 360px-Telefons, 486px die im Desktop-Dialog.
 test('#3130: die Feldzeile bricht per Container-Query in zwei Zeilen, Griff + Name oben', async () => {
-  const { eachRule } = await import('./css-rules.js');
-  const rules = [...eachRule(readFileSync(new URL('../public/styles/schedule.css', import.meta.url), 'utf8'))];
-  /** @param {string} sel @param {boolean} inContainer */
-  const find = (sel, inContainer) => rules.filter((r) => r.selector.split(',').map((s) => s.trim()).includes(sel)
-    && (inContainer ? r.at.some((a) => /^@container\b/.test(a)) : r.at.length === 0));
-  const host = find('.schedule-type-fields-rows', false)[0];
-  assert.match(host?.body ?? '', /container:\s*schedule-type-fields\s*\/\s*inline-size/, 'die Liste ist der Container der Zeilen');
-  const row = find('.schedule-type-field-row', true)[0];
-  assert.ok(row, 'eine Container-Regel fuer .schedule-type-field-row');
-  assert.match(row.at.join(' '), /@container schedule-type-fields \(max-width:/);
-  assert.match(row.body, /display:\s*grid/);
-  assert.match(row.body, /grid-template-columns:\s*auto 1fr auto auto auto/, 'Spalten: Griff, Rest, drei Knoepfe');
-  assert.match(find('.schedule-type-field-row__name', true)[0]?.body ?? '', /grid-column:\s*2 \/ -1/, 'der Name nimmt die ganze erste Zeile neben dem Griff');
-  assert.match(find('.schedule-type-field-row__overlay', true)[0]?.body ?? '', /grid-column:\s*1 \/ 3/, 'der Schalter beginnt die zweite Zeile, die Knoepfe folgen');
-  const viewport = rules.filter((r) => r.at.some((a) => /^@media\b/.test(a)) && /\.schedule-type-field-row/.test(r.selector));
-  assert.deepEqual(viewport.map((r) => r.selector.trim()), [], 'kein Viewport-Breakpoint fuer die Feldzeile');
+  const { __test } = await import('../public/pages/schedule.js');
+  const { elementOf, parseHtml, sheet, PHONE, DESKTOP } = await import('./css-cascade.js');
+  const css = sheet('schedule.css');
+  const state = /** @type {{ customFields: Array<{ id: number, name: string }> }} */ (/** @type {unknown} */ (__test.scheduleState()));
+  const savedFields = state.customFields;
+  state.customFields = [{ id: 11, name: 'Station' }];
+  try {
+    const editor = parseHtml(__test.shiftTypeFieldsEditor({ id: 5, fields: [{ id: 11, name: 'Station', show_in_overlay: 1 }] }));
+    const list = elementOf(editor, '.schedule-type-fields-rows');
+    assert.equal(css.value(list, 'container-name', { env: PHONE }), 'schedule-type-fields', 'die Liste ist der benannte Container der Zeilen');
+    assert.equal(css.value(list, 'container-type', { env: PHONE }), 'inline-size');
+    const row = elementOf(list, '.schedule-type-field-row');
+    // Die Raster-Platzierung unten ergibt nur mit genau diesen sechs Kindern in
+    // dieser Reihenfolge zwei Reihen; ein siebtes Kind oeffnet eine dritte.
+    assert.deepEqual(row.children.map((c) => c.getAttribute('data-direction') ?? c.getAttribute('data-action') ?? String(c.getAttribute('class')).split(' ').at(-1)),
+      ['schedule-type-field-row__handle', 'schedule-type-field-row__name', 'schedule-type-field-row__overlay', 'up', 'down', 'remove-type-field'],
+      'Griff, Name, Schalter, hoch, runter, entfernen');
+    const phone = { env: { ...PHONE, containers: { 'schedule-type-fields': 302 } } };
+    assert.equal(css.value(row, 'display', phone), 'grid', 'schmal ist die Zeile ein Raster');
+    assert.equal(css.value(row, 'grid-template-columns', phone), 'auto 1fr auto auto auto', 'Spalten: Griff, Rest, drei Knoepfe');
+    const name = elementOf(row, '.schedule-type-field-row__name');
+    assert.deepEqual([css.value(name, 'grid-column-start', phone), css.value(name, 'grid-column-end', phone)], ['2', '-1'], 'der Name nimmt die erste Reihe neben dem Griff');
+    const overlay = elementOf(row, '.schedule-type-field-row__overlay');
+    assert.deepEqual([css.value(overlay, 'grid-column-start', phone), css.value(overlay, 'grid-column-end', phone)], ['1', '3'], 'der Schalter beginnt die zweite Reihe, die Knoepfe folgen');
+    const desktop = { env: { ...DESKTOP, containers: { 'schedule-type-fields': 486 } } };
+    assert.notEqual(css.value(row, 'display', desktop), 'grid', 'der Desktop-Dialog bleibt einzeilig');
+    // Kein Viewport-Breakpoint: ein schmales Fenster allein macht noch kein Raster.
+    assert.notEqual(css.value(row, 'display', { env: { ...PHONE, viewport: 320 } }), 'grid', 'nur die Breite der Liste schaltet um, nicht die des Fensters');
+  } finally {
+    state.customFields = savedFields;
+  }
 });
