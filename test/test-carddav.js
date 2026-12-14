@@ -4029,6 +4029,44 @@ describe('Migration: Bestandsfotos ohne data-Praefix (#2128)', () => {
     mdb.close();
   });
 
+  // Codex-Review zu #2128: ein `.all()` ueber die Fotos laedt den ganzen
+  // Base64-Bestand auf einmal in den Heap - 1000 Fotos zu 1 MiB sind ~1,3 GiB,
+  // und die Migration laeuft synchron vor dem Start. Gesammelt werden nur die
+  // ids, jedes Foto kommt einzeln (Vorbild: Migration 0067).
+  it('laedt die Fotos einzeln, nie alle auf einmal', () => {
+    const mdb = new Database(':memory:');
+    mdb.exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, photo TEXT)');
+    const insert = mdb.prepare('INSERT INTO contacts (id, photo) VALUES (?, ?)');
+    for (let id = 1; id <= 3; id += 1) insert.run(id, PNG);
+    /** @type {string[]} */
+    const bulkWithPhoto = [];
+    const watched = new Proxy(mdb, {
+      get(target, prop) {
+        if (prop !== 'prepare') return Reflect.get(target, prop).bind?.(target) ?? Reflect.get(target, prop);
+        return (/** @type {string} */ sql) => {
+          const stmt = target.prepare(sql);
+          return new Proxy(stmt, {
+            get(st, key) {
+              const value = Reflect.get(st, key);
+              if (key !== 'all' && key !== 'iterate') return typeof value === 'function' ? value.bind(st) : value;
+              return (/** @type {unknown[]} */ ...args) => {
+                const result = value.apply(st, args);
+                const rows = key === 'all' ? result : [...result];
+                if (rows.some((/** @type {Record<string, unknown>} */ r) => r && Object.hasOwn(r, 'photo'))) bulkWithPhoto.push(sql);
+                return key === 'all' ? rows : rows[Symbol.iterator]();
+              };
+            },
+          });
+        };
+      },
+    });
+    up(watched);
+    assert.deepEqual(bulkWithPhoto, [], `keine Sammelabfrage darf die Fotos tragen: ${bulkWithPhoto.join(' | ')}`);
+    const after = /** @type {Array<{ photo: string }>} */ (mdb.prepare('SELECT photo FROM contacts').all());
+    assert.ok(after.every((r) => r.photo === `data:image/png;base64,${PNG}`), 'jede Zeile ist trotzdem normalisiert');
+    mdb.close();
+  });
+
   it('tut nichts, wenn die Tabelle keine Foto-Spalte hat', () => {
     const mdb = new Database(':memory:');
     mdb.exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT)');

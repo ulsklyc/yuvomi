@@ -21,10 +21,14 @@ export default {
       if (!cols.some((c) => c.name === 'photo')) return;
 
       // Nur die ohne Praefix; `LIKE 'data:%'` ist bereits normalisiert.
-      const rows = database.prepare(
-        "SELECT id, photo FROM contacts WHERE photo IS NOT NULL AND photo <> '' AND photo NOT LIKE 'data:%'",
-      ).all() as Array<{ id: number, photo: string }>;
-      if (!rows.length) return;
+      // NUR DIE IDS AUF EINMAL, JEDES FOTO EINZELN (Vorbild 0067): ein `.all()`
+      // ueber die Fotos legte den ganzen Base64-Bestand in den Heap - 1000
+      // Fotos zu 1 MiB sind ~1,3 GiB, synchron vor dem Start.
+      const ids = (database.prepare(
+        "SELECT id FROM contacts WHERE photo IS NOT NULL AND photo <> '' AND photo NOT LIKE 'data:%'",
+      ).all() as Array<{ id: number }>).map((row) => row.id);
+      if (!ids.length) return;
+      const read = database.prepare('SELECT photo FROM contacts WHERE id = ?');
 
       // Dieselbe Reihenfolge und dieselben Signaturen wie
       // PHOTO_MIMES/decodeStoredPhoto in routes/contacts.js.
@@ -37,15 +41,17 @@ export default {
       ];
 
       const update = database.prepare('UPDATE contacts SET photo = ? WHERE id = ?');
-      for (const row of rows) {
-        const raw = String(row.photo).replace(/\s/g, '');
+      for (const id of ids) {
+        const photo = (read.get(id) as { photo: string | null } | undefined)?.photo;
+        if (!photo) continue;
+        const raw = String(photo).replace(/\s/g, '');
         if (!/^[A-Za-z0-9+/=]+$/.test(raw)) continue;
         let buffer: Buffer;
         try { buffer = Buffer.from(raw, 'base64'); } catch { continue; }
         if (!buffer.length) continue;
         const hit = SIGS.find(([, test]) => test(buffer));
         if (!hit) continue;
-        update.run(`data:${hit[0]};base64,${raw}`, row.id);
+        update.run(`data:${hit[0]};base64,${raw}`, id);
       }
     },
   };
