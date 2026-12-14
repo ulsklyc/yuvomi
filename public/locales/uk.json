@@ -7497,6 +7497,12 @@
         "two_factor_disabled": "Двофакторну автентифікацію вимкнено.",
         "passkey_added": "Ключ доступу додано.",
         "passkey_removed": "Ключ доступу видалено.",
-        "password_changed": "Пароль успішно змінено."
+        "password_changed": "Пароль успішно змінено.",
+        "passkeys_removed": "Усі ключі доступу видалено.",
+        "password_removed": "Пароль видалено - вхід лише через SSO.",
+        "recovery_codes_regenerated": "Створено нові коди відновлення.",
+        "oidc_linked": "Вхід через SSO приєднано.",
+        "oidc_unlinked": "Приєднання SSO скасовано.",
+        "byAdmin": "Адміністратором"
     }
 }

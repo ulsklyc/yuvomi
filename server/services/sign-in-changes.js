@@ -17,8 +17,31 @@ const platforms = [
 ];
 
 /** @typedef {import('../authorize/index.ts').Database} Database */
-/** @typedef {'passkey_added'|'passkey_removed'|'password_changed'|'two_factor_enabled'|'two_factor_disabled'} ChangeKind */
-/** @typedef {{kind: ChangeKind, device: string|null, changed_at: string}} SignInChange */
+/**
+ * Every way a sign-in method of an account changes (#3002 takeover: complete,
+ * a notice with gaps gives false comfort). `passkeys_removed` is all passkeys
+ * at once (admin emergency sign-out, a new password, SSO-only);
+ * `password_removed` is the switch to SSO-only.
+ * @typedef {'passkey_added'|'passkey_removed'|'passkeys_removed'|'password_changed'|'password_removed'
+ *   |'two_factor_enabled'|'two_factor_disabled'|'recovery_codes_regenerated'|'oidc_linked'|'oidc_unlinked'} ChangeKind
+ */
+/**
+ * Who made the change: the account holder or an administrator. An admin's
+ * change carries the admin's device and shows as "by an administrator", never
+ * as one of the member's own devices.
+ * @typedef {'self'|'admin'} ChangeActor
+ */
+/** @typedef {{kind: ChangeKind, actor: ChangeActor, device: string|null, changed_at: string}} SignInChange */
+
+/**
+ * The actor of a change made through a request for `userId`.
+ * @param {number} userId the account that changes
+ * @param {number|undefined} authUserId who is signed in
+ * @returns {ChangeActor}
+ */
+export function actorFor(userId, authUserId) {
+  return userId === authUserId ? 'self' : 'admin';
+}
 
 /**
  * Store only a broad device label inferred from the request. Call inside the
@@ -27,10 +50,11 @@ const platforms = [
  * @param {number} userId
  * @param {ChangeKind} kind
  * @param {string|undefined} userAgent
+ * @param {ChangeActor} [actor]
  */
-export function recordSignInChange(database, userId, kind, userAgent) {
+export function recordSignInChange(database, userId, kind, userAgent, actor = 'self') {
   const device = platforms.find(([pattern]) => pattern.test(userAgent ?? ''))?.[1] ?? null;
-  database.prepare('INSERT INTO sign_in_changes (user_id, kind, device) VALUES (?, ?, ?)').run(userId, kind, device);
+  database.prepare('INSERT INTO sign_in_changes (user_id, kind, actor, device) VALUES (?, ?, ?, ?)').run(userId, kind, actor, device);
   database.prepare(`
     DELETE FROM sign_in_changes WHERE user_id = ? AND id IN (
       SELECT id FROM sign_in_changes WHERE user_id = ? ORDER BY id DESC LIMIT -1 OFFSET ?
@@ -45,7 +69,7 @@ export function recordSignInChange(database, userId, kind, userAgent) {
  */
 export function listSignInChanges(database, userId) {
   return /** @type {SignInChange[]} */ (database.prepare(`
-    SELECT kind, device, changed_at FROM sign_in_changes WHERE user_id = ? ORDER BY id DESC LIMIT ?
+    SELECT kind, actor, device, changed_at FROM sign_in_changes WHERE user_id = ? ORDER BY id DESC LIMIT ?
   `).all(userId, HISTORY_LIMIT));
 }
 

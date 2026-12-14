@@ -24,6 +24,8 @@ import { validateRequest } from '../../api/validate-request.ts';
 import { DEVICE_ID_PATTERN, DEVICE_NAME_MAX, DEVICE_PLATFORM_PATTERN } from '../../services/auth-fields.js';
 import { API_TOKEN_PREFIX, apiTokenUsableSql, hashApiToken } from '../tokens.ts';
 import { canSignIn, invalidateUserSessions } from '../users-shared.ts';
+import * as passkeys from '../../services/passkeys.js';
+import { actorFor, recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
 import { requireBrowserSession, requireSignInSession } from '../require-auth.ts';
 
 type Middleware = (req: any, res: any, next: (err?: unknown) => void) => void;
@@ -274,7 +276,19 @@ export function buildDeviceRoutes(targetRouter: TargetRouter, { requireAuth, dev
     if (!db.get().prepare('SELECT 1 FROM users WHERE id = ?').get(id)) {
       return res.status(404).json({ error: 'User not found.', code: 404 });
     }
-    invalidateUserSessions(id, id === req.authUserId ? req.sessionID : null, db.get(), true);
+    // Die Notabmeldung nimmt alle Passkeys mit: das steht im Verlauf des
+    // Mitglieds als Handlung eines Admins (#3002, Uebernahme).
+    const database = db.get();
+    const removedPasskeys = withTx(database, () => {
+      const had = passkeys.count(database, id);
+      invalidateUserSessions(id, id === req.authUserId ? req.sessionID : null, database, true);
+      if (had > 0) recordSignInChange(database, id, 'passkeys_removed', req.get('User-Agent'), actorFor(id, req.authUserId));
+      return had;
+    });
     res.json({ ok: true });
+    if (removedPasskeys > 0) {
+      const fingerprint = id === req.authUserId ? req.get('X-Push-Subscription-Fingerprint') : undefined;
+      sendSignInChangePush(database, id, 'passkeys_removed', fingerprint);
+    }
   });
 }

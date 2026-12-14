@@ -7145,6 +7145,12 @@
         "two_factor_disabled": "Tvåfaktorsautentisering inaktiverades.",
         "passkey_added": "Nyckel tillagd.",
         "passkey_removed": "Passkey borttagen.",
-        "password_changed": "Lösenordet har ändrats."
+        "password_changed": "Lösenordet har ändrats.",
+        "passkeys_removed": "Alla passkeys borttagna.",
+        "password_removed": "Lösenord borttaget - inloggning endast via SSO.",
+        "recovery_codes_regenerated": "Nya återställningskoder skapade.",
+        "oidc_linked": "SSO-inloggning kopplad.",
+        "oidc_unlinked": "SSO-koppling borttagen.",
+        "byAdmin": "Av en administratör"
     }
 }

@@ -7675,6 +7675,12 @@
         "two_factor_disabled": "تم إيقاف المصادقة الثنائية.",
         "passkey_added": "تمت إضافة مفتاح المرور.",
         "passkey_removed": "تمت إزالة مفتاح المرور.",
-        "password_changed": "تم تغيير كلمة المرور بنجاح."
+        "password_changed": "تم تغيير كلمة المرور بنجاح.",
+        "passkeys_removed": "تمت إزالة جميع مفاتيح المرور.",
+        "password_removed": "تمت إزالة كلمة المرور - تسجيل الدخول عبر SSO فقط.",
+        "recovery_codes_regenerated": "تم إنشاء رموز استرداد جديدة.",
+        "oidc_linked": "تم ربط تسجيل الدخول عبر SSO.",
+        "oidc_unlinked": "تم إلغاء ربط SSO.",
+        "byAdmin": "بواسطة مسؤول"
     }
 }

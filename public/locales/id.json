@@ -7145,6 +7145,12 @@
         "two_factor_disabled": "Autentikasi dua faktor dinonaktifkan.",
         "passkey_added": "Kunci sandi ditambahkan.",
         "passkey_removed": "Kunci sandi dihapus.",
-        "password_changed": "Kata sandi berhasil diubah."
+        "password_changed": "Kata sandi berhasil diubah.",
+        "passkeys_removed": "Semua kunci sandi dihapus.",
+        "password_removed": "Kata sandi dihapus - masuk hanya dengan SSO.",
+        "recovery_codes_regenerated": "Kode pemulihan baru dibuat.",
+        "oidc_linked": "Masuk dengan SSO ditautkan.",
+        "oidc_unlinked": "Tautan SSO diputuskan.",
+        "byAdmin": "Oleh administrator"
     }
 }

@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { createPasswordResetService } from '../server/services/password-reset.js';
 import passkeysMigration from '../server/migrations/0285.ts';
-import signInChangesMigration from '../server/migrations/0288.ts';
+import signInChangesMigration from '../server/migrations/0290.ts';
 
 process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-secret';
 

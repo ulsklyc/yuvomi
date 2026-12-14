@@ -7145,6 +7145,12 @@
         "two_factor_disabled": "Autenticação de dois fatores desativada.",
         "passkey_added": "Chave de acesso adicionada.",
         "passkey_removed": "Chave de acesso removida.",
-        "password_changed": "Senha alterada com sucesso."
+        "password_changed": "Senha alterada com sucesso.",
+        "passkeys_removed": "Todas as chaves de acesso removidas.",
+        "password_removed": "Senha removida - início de sessão apenas com SSO.",
+        "recovery_codes_regenerated": "Novos códigos de recuperação gerados.",
+        "oidc_linked": "Início de sessão com SSO associado.",
+        "oidc_unlinked": "Associação SSO removida.",
+        "byAdmin": "Por um administrador"
     }
 }

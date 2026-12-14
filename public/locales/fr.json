@@ -7145,6 +7145,12 @@
         "two_factor_disabled": "Authentification à deux facteurs désactivée.",
         "passkey_added": "Clé d'accès ajoutée.",
         "passkey_removed": "Clé d’accès supprimée.",
-        "password_changed": "Mot de passe modifié avec succès."
+        "password_changed": "Mot de passe modifié avec succès.",
+        "passkeys_removed": "Toutes les clés d'accès supprimées.",
+        "password_removed": "Mot de passe supprimé - connexion uniquement par SSO.",
+        "recovery_codes_regenerated": "Nouveaux codes de récupération générés.",
+        "oidc_linked": "Connexion SSO associée.",
+        "oidc_unlinked": "Association SSO supprimée.",
+        "byAdmin": "Par un administrateur"
     }
 }

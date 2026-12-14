@@ -7497,6 +7497,12 @@
         "two_factor_disabled": "Двухфакторная аутентификация отключена.",
         "passkey_added": "Ключ доступа добавлен.",
         "passkey_removed": "Ключ доступа удалён.",
-        "password_changed": "Пароль успешно изменён."
+        "password_changed": "Пароль успешно изменён.",
+        "passkeys_removed": "Все ключи доступа удалены.",
+        "password_removed": "Пароль удалён - вход только через SSO.",
+        "recovery_codes_regenerated": "Созданы новые коды восстановления.",
+        "oidc_linked": "Вход через SSO связан.",
+        "oidc_unlinked": "Связь с SSO удалена.",
+        "byAdmin": "Администратором"
     }
 }

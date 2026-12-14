@@ -7145,6 +7145,12 @@
         "two_factor_disabled": "Tweefactorauthenticatie uitgeschakeld.",
         "passkey_added": "Passkey toegevoegd.",
         "passkey_removed": "Passkey verwijderd.",
-        "password_changed": "Wachtwoord succesvol gewijzigd."
+        "password_changed": "Wachtwoord succesvol gewijzigd.",
+        "passkeys_removed": "Alle passkeys verwijderd.",
+        "password_removed": "Wachtwoord verwijderd - alleen aanmelden via SSO.",
+        "recovery_codes_regenerated": "Nieuwe herstelcodes gegenereerd.",
+        "oidc_linked": "SSO-aanmelding gekoppeld.",
+        "oidc_unlinked": "SSO-koppeling verwijderd.",
+        "byAdmin": "Door een beheerder"
     }
 }

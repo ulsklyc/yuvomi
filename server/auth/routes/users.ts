@@ -25,7 +25,8 @@ import { applyChildStartPermissions } from '../../authorize/index.ts';
 import { isAdminRequest, requireAdmin } from '../../middleware/require-admin.js';
 import { gateRefusalNow } from '../../middleware/gate-now.js';
 import { validateRequest } from '../../api/validate-request.ts';
-import { recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
+import { actorFor, recordSignInChange, sendSignInChangePush } from '../../services/sign-in-changes.js';
+import * as passkeys from '../../services/passkeys.js';
 import { DISPLAY_NAME_MAX } from '../../services/auth-fields.js';
 import {
   adminUserRow, assertAdminWouldRemain, assertSsoAdminWouldRemain, assertSsoOnlyAllowed, avatarColors,
@@ -446,6 +447,7 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
       // (#2612). A better-sqlite3 transaction is synchronous and cannot hold an
       // `await`, so check and write can never be split again by a yield point.
       const database = db.get();
+      const notices: import('../../services/sign-in-changes.js').ChangeKind[] = [];
       const refusal = withTx(database, () => {
         // Das Recht gilt am Schreiben, nicht am Eingang (#2626, wie POST /users
         // #2947): wer waehrend des Hashens die Administratorrolle verlor oder
@@ -469,14 +471,30 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
         WHERE id = ?
       `).run(username, displayName, avatarColor || '#007AFF', avatarData ?? null, nextRole, familyRole, userId);
 
+        // LUECKENLOS IM VERLAUF DES MITGLIEDS (#3002, Uebernahme): neues Passwort,
+        // "Nur SSO" (Passwort weg), die Passkeys, die dabei fallen, und die
+        // Home-Assistant-Bindung. Was ein Admin fuer ein anderes Konto tut, traegt
+        // den Akteur "admin" und das Geraet des Admins.
+        const actor = actorFor(userId, req.authUserId);
+        const userAgent = req.get('User-Agent');
         if (newPasswordHash) {
+          const hadPasskeys = passkeys.count(database, userId) > 0;
           database.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(newPasswordHash, userId);
           invalidateUserSessions(userId, req.sessionID, database, true);
+          if (hadPasskeys) recordSignInChange(database, userId, 'passkeys_removed', userAgent, actor);
+          const kind = passwordChanged ? 'password_changed' : 'password_removed';
+          recordSignInChange(database, userId, kind, userAgent, actor);
+          notices.push(kind);
         }
-        if (passwordChanged) recordSignInChange(database, userId, 'password_changed', req.get('User-Agent'));
         if (haLinkChange !== undefined) {
           db.get().prepare('UPDATE users SET oidc_sub = ?, oidc_provider = ? WHERE id = ?')
             .run(haLinkChange, haLinkChange ? homeAssistantProviderKey() : null, userId);
+          const before = linkedRow?.oidc_sub ?? null;
+          if ((haLinkChange || null) !== before) {
+            const kind = haLinkChange ? 'oidc_linked' : 'oidc_unlinked';
+            recordSignInChange(database, userId, kind, userAgent, actor);
+            notices.push(kind);
+          }
         }
 
         syncFamilyMemberArtifacts(db.get(), userId, {
@@ -515,10 +533,8 @@ export function buildUserUpdateRoute(targetRouter: TargetRouter, { requireAuth }
 
       const updated = adminUserRow(userId);
       res.json({ user: publicUser(updated) });
-      if (passwordChanged) {
-        const fingerprint = userId === req.authUserId ? req.get('X-Push-Subscription-Fingerprint') : undefined;
-        sendSignInChangePush(database, userId, 'password_changed', fingerprint);
-      }
+      const fingerprint = userId === req.authUserId ? req.get('X-Push-Subscription-Fingerprint') : undefined;
+      for (const kind of notices) sendSignInChangePush(database, userId, kind, fingerprint);
     } catch (err: any) {
       if (err.message && err.message.includes('UNIQUE constraint')) {
         return res.status(409).json({ error: 'Username is already taken.', code: 409, reason: 'members_username_taken' });

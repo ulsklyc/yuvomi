@@ -7145,6 +7145,12 @@
         "two_factor_disabled": "Na-disable ang two-factor authentication.",
         "passkey_added": "Naidagdag ang passkey.",
         "passkey_removed": "Naalis na ang passkey.",
-        "password_changed": "Matagumpay na napalitan ang password."
+        "password_changed": "Matagumpay na napalitan ang password.",
+        "passkeys_removed": "Naalis na ang lahat ng passkey.",
+        "password_removed": "Naalis na ang password - pag-sign in sa SSO lamang.",
+        "recovery_codes_regenerated": "Nagawa ang mga bagong recovery code.",
+        "oidc_linked": "Naka-link ang pag-sign in sa SSO.",
+        "oidc_unlinked": "Naalis ang link ng SSO.",
+        "byAdmin": "Ng isang administrator"
     }
 }

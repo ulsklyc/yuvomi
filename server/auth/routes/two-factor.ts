@@ -231,8 +231,16 @@ export function buildTwoFactorRoutes(targetRouter: TargetRouter, { requireAuth, 
       return res.status(400).json({ error: 'Invalid code.', code: 400, reason: 'invalid_code' });
     }
 
-    const { recovery_codes: codes } = twoFactor.regenerateRecoveryCodes(db.get(), req.authUserId);
+    // Ein neuer Satz ist ein neuer Weg ins Konto: er steht im Verlauf und geht
+    // an die anderen Geraete (#3002, Uebernahme).
+    const database = db.get();
+    const { recovery_codes: codes } = withTx(database, () => {
+      const fresh = twoFactor.regenerateRecoveryCodes(database, req.authUserId);
+      recordSignInChange(database, req.authUserId, 'recovery_codes_regenerated', req.get('User-Agent'));
+      return fresh;
+    });
     res.json({ data: { recovery_codes: codes } });
+    sendSignInChangePush(database, req.authUserId, 'recovery_codes_regenerated', req.get('X-Push-Subscription-Fingerprint'));
   });
 
   /**

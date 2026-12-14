@@ -534,8 +534,13 @@ test('the four credential-recovery paths revoke planted passkeys and pending enr
       assert.equal(passkeys.list(database, person.id).length, 0, action);
       assert.equal(database.prepare('SELECT count(*) AS n FROM passkey_challenges WHERE user_id = ?').get(person.id).n, 0);
       assert.equal(passkeys.list(database, other.id).length, 1, 'another member keeps their credential');
-      const passwordChanges = database.prepare('SELECT kind FROM sign_in_changes WHERE user_id = ?');
-      assert.deepEqual(passwordChanges.all(person.id), action === 'admin-emergency' ? [] : [{ kind: 'password_changed' }]);
+      // #3002 (Uebernahme): lueckenlos. Wo die Passkeys mit fallen, steht das
+      // eigens im Verlauf; was ein Admin ausloest, traegt den Akteur "admin".
+      const byActor = action.startsWith('admin') ? 'admin' : 'self';
+      const changes = database.prepare('SELECT kind, actor FROM sign_in_changes WHERE user_id = ? ORDER BY id');
+      assert.deepEqual(changes.all(person.id).map((/** @type {any} */ row) => ({ ...row })), action === 'admin-emergency'
+        ? [{ kind: 'passkeys_removed', actor: 'admin' }]
+        : [{ kind: 'passkeys_removed', actor: byActor }, { kind: 'password_changed', actor: byActor }], action);
       if (actor.id !== person.id) {
         assert.deepEqual((await route('/me/sign-in-changes')).data.data, [], 'an admin only sees their own history');
       }
@@ -543,6 +548,36 @@ test('the four credential-recovery paths revoke planted passkeys and pending enr
       await assert.rejects(passkeys.finishAuthentication(database, `recovered-${action}`, assertion(options, own.device, own.handle)));
       if (action !== 'password-reset') assert.equal((await call('/__test/proof')).data.userId, actor.id);
     } finally { await close(); }
+  }
+});
+
+// #3002 (Uebernahme): "Nur SSO" nimmt Passwort und Passkeys - beides steht im
+// Verlauf des Mitglieds, als Handlung eines Admins.
+test('#3002: switching a member to SSO-only records the removed password and passkeys as an admin change', async () => {
+  const { hashPassword } = await import('../server/utils/password.js');
+  const password = 'Sso-switch-password-123!'; const hash = await hashPassword(password);
+  const { route, close } = await httpFixture();
+  const person = user(); const admin = user();
+  database.prepare('UPDATE users SET password_hash = ? WHERE id IN (?, ?)').run(hash, person.id, admin.id);
+  database.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(admin.id);
+  await enroll(person);
+  // "Nur SSO" verlangt einen eingerichteten Anbieter (sonst kaeme niemand hinein).
+  const oidcEnv = { OIDC_ISSUER: 'https://idp.example.test', OIDC_CLIENT_ID: 'yuvomi', OIDC_CLIENT_SECRET: 'secret', OIDC_REDIRECT_URI: 'https://yuvomi.example.test/api/v1/auth/oidc/callback' };
+  /** @type {Record<string, string|undefined>} */
+  const savedEnv = {};
+  for (const [key, value] of Object.entries(oidcEnv)) { savedEnv[key] = process.env[key]; process.env[key] = value; }
+  try {
+    assert.equal((await route('/login', 'POST', {username:admin.username, password})).status, 200);
+    const response = await route(`/users/${person.id}`, 'PATCH', {sso_only:true, email:`sso-${person.id}@example.test`});
+    assert.equal(response.status, 200, JSON.stringify(response.data));
+    const rows = database.prepare('SELECT kind, actor FROM sign_in_changes WHERE user_id = ? ORDER BY id').all(person.id);
+    assert.deepEqual(rows.map((/** @type {any} */ row) => ({ ...row })), [
+      { kind: 'passkeys_removed', actor: 'admin' },
+      { kind: 'password_removed', actor: 'admin' },
+    ]);
+  } finally {
+    for (const [key, value] of Object.entries(savedEnv)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
+    await close();
   }
 });
 
@@ -989,7 +1024,8 @@ test('history and push reflect only committed changes for the affected account',
     const history = (await owner.route('/me/sign-in-changes')).data.data;
     assert.deepEqual(history.map(row => row.kind), ['two_factor_disabled', 'two_factor_enabled', 'passkey_removed', 'passkey_added']);
     for (const row of history) {
-      assert.deepEqual(Object.keys(row).sort(), ['changed_at', 'device', 'kind']);
+      assert.deepEqual(Object.keys(row).sort(), ['actor', 'changed_at', 'device', 'kind']);
+      assert.equal(row.actor, 'self');
       assert.equal(row.device, 'Android');
       assert.ok(Number.isFinite(Date.parse(row.changed_at)));
     }

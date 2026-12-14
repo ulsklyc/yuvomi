@@ -692,7 +692,7 @@
 ["schemas FamilyMemberReorderInput","86f5e15c5cfdad90e653bc834818216d91354b39dd9a3ca417c617f6b4527048"],
 ["schemas FamilyMembersResponse","6303ead3d99e42edeb146a88f0bbd8b2bc7ab2456a325413cf24cb66adfbe9aa"],
 ["schemas ScreensaverConfigInput","0867ee1b4ddc3dac4e406db8dc45832e8302cec5344827b282a72403c40afebe"],
-["schemas SignInChangesResponse","422e19be444c43d637fc109bf0dd08a885ac17239bb348031693fc6ce2e3c351"],
+["schemas SignInChangesResponse","4e3b8d60f061e4c6a8c1f98dc4130f1ca0d2808cb375898acafdbf6345028679"],
 ["schemas PasskeyOptionsRequest","51da7ceec6376f5f1caac4b422cfa832718adde8bb2de8fda7940d2aff2b043f"],
 ["schemas PasskeyCredential","5ab3d79286b5d2316f7075a9bd1ea84ae6cd07c9c5ad6a3802daf34db1a46fe4"],
 ["schemas PasskeyLoginRequest","137de442e3f8d1393c5cbc5f098e493edc5cc12fd925ca4defe383744f9a245b"],

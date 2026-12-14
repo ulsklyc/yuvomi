@@ -7145,6 +7145,12 @@
         "two_factor_disabled": "二要素認証が無効になりました。",
         "passkey_added": "パスキーを追加しました。",
         "passkey_removed": "パスキーを削除しました。",
-        "password_changed": "パスワードを変更しました。"
+        "password_changed": "パスワードを変更しました。",
+        "passkeys_removed": "すべてのパスキーを削除しました。",
+        "password_removed": "パスワードを削除しました - SSO のみでサインインできます。",
+        "recovery_codes_regenerated": "新しいリカバリーコードを生成しました。",
+        "oidc_linked": "SSO サインインを連携しました。",
+        "oidc_unlinked": "SSO の連携を解除しました。",
+        "byAdmin": "管理者による"
     }
 }

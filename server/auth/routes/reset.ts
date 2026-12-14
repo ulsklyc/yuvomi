@@ -270,8 +270,10 @@ export function createResetRoutes({ passwordResetLimiter }: { passwordResetLimit
       const written = withTx(current, () => {
         if (!resetService.redeemToken(current, token)) return false;
         if (!accountAcceptsReset(current, userId)) return false;
-        passkeys.revokeAll(current, userId);
+        const removedPasskeys = passkeys.revokeAll(current, userId);
         current.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
+        // Lueckenlos (#3002): dass die Passkeys mit fielen, steht eigens im Verlauf.
+        if (removedPasskeys > 0) recordSignInChange(current, userId, 'passkeys_removed', req.get('User-Agent'));
         recordSignInChange(current, userId, 'password_changed', req.get('User-Agent'));
         return true;
       });

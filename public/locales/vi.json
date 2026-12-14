@@ -7145,6 +7145,12 @@
         "two_factor_disabled": "Đã tắt xác thực hai yếu tố.",
         "passkey_added": "Đã thêm khóa truy cập.",
         "passkey_removed": "Đã xóa khóa truy cập.",
-        "password_changed": "Thay đổi mật khẩu thành công."
+        "password_changed": "Thay đổi mật khẩu thành công.",
+        "passkeys_removed": "Đã xóa tất cả khóa truy cập.",
+        "password_removed": "Đã xóa mật khẩu - chỉ đăng nhập bằng SSO.",
+        "recovery_codes_regenerated": "Đã tạo mã khôi phục mới.",
+        "oidc_linked": "Đã liên kết đăng nhập SSO.",
+        "oidc_unlinked": "Đã hủy liên kết SSO.",
+        "byAdmin": "Bởi quản trị viên"
     }
 }

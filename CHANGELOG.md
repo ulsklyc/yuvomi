@@ -8,8 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **See recent changes to your sign-in methods.** Account settings list passkey changes,
-  password changes and two-factor changes. Other browsers with push enabled get a notice.
+- **See recent changes to your sign-in methods (#2577).** Account settings list every change to
+  how you sign in: passkeys, password, two-factor and recovery codes, and SSO links, including
+  changes an administrator made for you, which show as such. Other browsers with push enabled
+  get a notice.
 - **Stock: four more units, tube, roll, box and portion (#2607).** Toothpaste, kitchen roll,
   a box of tea and a portion of frozen soup no longer have to be counted as pieces. The units
   count in steps of one, show in every language with their plural, and a shopping quantity like

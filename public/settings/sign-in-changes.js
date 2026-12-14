@@ -16,12 +16,16 @@ export async function renderSignInChanges(container) {
   if (!container) return;
   let content;
   try {
-    /** @type {{data: {kind: string, device: string|null, changed_at: string}[]}} */
+    /** @type {{data: {kind: string, actor: 'self'|'admin', device: string|null, changed_at: string}[]}} */
     const { data } = await api.get('/auth/me/sign-in-changes');
     content = data.length
       ? `<div class="row-carrier settings-group">${data.map(change => settingRowHtml({
         label: t(`signInChanges.${change.kind}`),
-        description: `${dateTimeText(new Date(change.changed_at))} · ${change.device || t('signInChanges.unknownDevice')}`,
+        // Was ein Admin fuer dieses Konto getan hat, steht nicht unter einem der
+        // eigenen Geraete (#3002, Uebernahme): das Geraet war das des Admins.
+        description: `${dateTimeText(new Date(change.changed_at))} · ${change.actor === 'admin'
+          ? t('signInChanges.byAdmin')
+          : (change.device || t('signInChanges.unknownDevice'))}`,
       })).join('')}</div>`
       : `<p class="form-hint">${esc(t('signInChanges.empty'))}</p>`;
   } catch {

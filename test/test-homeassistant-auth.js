@@ -519,6 +519,12 @@ test('Admin-Bindung: eine geaenderte oder geloeste HA-ID beendet die Sitzungen d
   const unlinked = await adminRequest('PATCH', `/users/${noah}`, { homeassistant_user_id: null });
   assert.equal(unlinked.status, 200);
   assert.equal(await whoami(viaNew), null, 'die Sitzung der geloesten Bindung ist beendet');
+
+  // #3002 (Uebernahme): die Bindung ist ein Anmeldeweg. Gewechselt und geloest
+  // steht im Verlauf von Noah als Handlung eines Admins; unveraendert nichts.
+  const history = database.prepare('SELECT kind, actor FROM sign_in_changes WHERE user_id = ? ORDER BY id').all(noah)
+    .map((/** @type {any} */ row) => ({ ...row }));
+  assert.deepEqual(history, [{ kind: 'oidc_linked', actor: 'admin' }, { kind: 'oidc_unlinked', actor: 'admin' }]);
 });
 
 test('Ein fehlgeschlagener Widerruf in Home Assistant wird gemeldet, die Anmeldung klappt trotzdem', async () => {
