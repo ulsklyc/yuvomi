@@ -3970,3 +3970,55 @@ describe('CardDAV: one run per account, the selection holds at the write (#2943)
     assert.deepStrictEqual(uids(), [], 'nothing from the switched-off address book');
   });
 });
+
+describe('Migration: Bestandsfotos ohne data-Praefix (#2128)', () => {
+  // Die Migration fasst Bestandsdaten an: jedes vor #2128 synchronisierte Foto
+  // liegt als nackte Base64-Zeichen da. Sie findet sich ueber ihre Beschreibung,
+  // weil die Nummer erst beim Merge feststeht.
+  const migration = MIGRATIONS.find((m) => String(m.description).includes('#2128'));
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]).toString('base64');
+  const GIF = Buffer.from('GIF89a\x01\x00\x01\x00', 'binary').toString('base64');
+
+  it('setzt den erkannten Typ davor, laesst Fertiges und Unbekanntes stehen und ist wiederholbar', () => {
+    assert.ok(migration && typeof migration.up === 'function', 'Migration fuer #2128 fehlt');
+    const mdb = new Database(':memory:');
+    mdb.exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, photo TEXT)');
+    const rows = {
+      1: PNG, // nackt, PNG trotz frueherem image/jpeg-Etikett
+      2: JPEG,
+      3: `${GIF.slice(0, 8)}\n${GIF.slice(8)}`, // umbrochen wie in alten vCards
+      4: `data:image/png;base64,${PNG}`, // schon normalisiert
+      5: Buffer.from('kein Bild, nur Text').toString('base64'), // unbekannte Bytes
+      6: 'nicht base64 %%%',
+      7: null,
+    };
+    const insert = mdb.prepare('INSERT INTO contacts (id, photo) VALUES (?, ?)');
+    for (const [id, photo] of Object.entries(rows)) insert.run(Number(id), photo);
+
+    migration.up(mdb);
+    const read = () => Object.fromEntries(
+      /** @type {Array<{ id: number, photo: string | null }>} */ (mdb.prepare('SELECT id, photo FROM contacts').all())
+        .map((r) => [r.id, r.photo]),
+    );
+    const after = read();
+    assert.equal(after[1], `data:image/png;base64,${PNG}`);
+    assert.equal(after[2], `data:image/jpeg;base64,${JPEG}`);
+    assert.equal(after[3], `data:image/gif;base64,${GIF}`, 'Zeilenumbrueche fallen weg');
+    assert.equal(after[4], rows[4], 'eine data-URL bleibt unberuehrt');
+    assert.equal(after[5], rows[5], 'unbekannte Bytes bleiben stehen (kein Datenverlust)');
+    assert.equal(after[6], rows[6]);
+    assert.equal(after[7], null);
+
+    migration.up(mdb);
+    assert.deepEqual(read(), after, 'ein zweiter Lauf aendert nichts');
+    mdb.close();
+  });
+
+  it('tut nichts, wenn die Tabelle keine Foto-Spalte hat', () => {
+    const mdb = new Database(':memory:');
+    mdb.exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT)');
+    assert.doesNotThrow(() => migration?.up(mdb));
+    mdb.close();
+  });
+});
