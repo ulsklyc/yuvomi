@@ -7,8 +7,8 @@
 
 import type { acknowledgeOwnChange } from './live.ts';
 import type { deleteItemUndoable, toggleShoppingItem } from './item-actions.ts';
-import type { openPantryTransfer, pantryTransferOffered } from './dialogs/pantry-transfer.ts';
-import type { refreshItemName, shown, updateItemsList } from './views/placement.ts';
+import type { openPantryTransfer } from './dialogs/pantry-transfer.ts';
+import type { refreshItemName, updateItemsList } from './views/placement.ts';
 import type { render } from './index.ts';
 import type { reportError } from './errors.ts';
 import type { switchList, updateListCounter } from './data.ts';
@@ -114,11 +114,9 @@ export interface ShopHooks {
   acknowledgeOwnChange: typeof acknowledgeOwnChange | null;
   deleteItemUndoable: typeof deleteItemUndoable | null;
   openPantryTransfer: typeof openPantryTransfer | null;
-  pantryTransferOffered: typeof pantryTransferOffered | null;
   refreshItemName: typeof refreshItemName | null;
   render: typeof render | null;
   reportError: typeof reportError | null;
-  shown: typeof shown | null;
   switchList: typeof switchList | null;
   toggleShoppingItem: typeof toggleShoppingItem | null;
   updateItemsList: typeof updateItemsList | null;

@@ -7,10 +7,11 @@ import { scheduleUndoableDelete } from '/utils/ux.js';
 import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { formSwitchRowHtml } from '/settings/components.js';
-import { openModal, closeModal, captureModalContext, captureOpenContext, isModalContextCurrent } from '/components/modal.js';
+import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
 import { refreshKitchenBadges } from '/utils/kitchen-tabs.js';
 import { mayTransferShoppingToPantry } from '/utils/kitchen-transfer.js';
 import { PANTRY_UNITS } from '/shared/pantry-units.js';
+import { showToast } from '/utils/toast-show.js';
 import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { pantryUnitWords, pantryTransferPreset } from '../quantity.ts';
@@ -42,7 +43,7 @@ export async function openPantryTransfer(container: HTMLElement) {
 
   // Kommt die Antwort erst, nachdem der Nutzer einen anderen Dialog geoeffnet
   // oder die Seite verlassen hat, geht dieser Dialog nicht mehr auf (#1997).
-  const context = captureOpenContext();
+  const wish = beginModalOpen();
   // Bestand UND Orte in einem Aufruf: die Vorbelegung braucht beides.
   let pantry: { items: any[]; locations: { id: number | string; name: string }[] };
   try {
@@ -54,7 +55,7 @@ export async function openPantryTransfer(container: HTMLElement) {
   }
 
   const { locationLabel } = await import('/utils/pantry-locations.js');
-  if (!isModalContextCurrent(context)) return;
+  if (wish.aborted) return;
 
   const { locations } = pantry;
   const fallbackLocationId = locations.length ? String(locations[0].id) : '';
@@ -151,7 +152,7 @@ export async function openPantryTransfer(container: HTMLElement) {
           // Der Vorrats-Tab zeigt jetzt eine andere Zahl.
           refreshKitchenBadges();
           if (!stored) {
-            window.yuvomi.showToast(t('shopping.toPantryNothing'), 'info');
+            showToast(t('shopping.toPantryNothing'), 'info');
             return;
           }
           // Der Toast nennt den Ort, wenn ALLES an einen ging - sonst den Vorrat.
@@ -188,13 +189,4 @@ export async function openPantryTransfer(container: HTMLElement) {
       });
     },
   });
-}
-
-/**
- * Steht der Weg „In den Vorrat" auf dieser Seite? Der Vorrat muss eingeschaltet
- * sein und der Betrachter dort schreiben duerfen (#1265). Die Kapsel und der
- * Hinweis im Leerzustand fragen beide hier.
- */
-export function pantryTransferOffered() {
-  return !window.yuvomi?.isModuleDisabled?.('pantry') && mayTransferShoppingToPantry();
 }

@@ -14,14 +14,14 @@ import { destroyItemSortables } from './views/reorder.ts';
 import { resetPillMachine } from './bulk.ts';
 import { syncQuickAddDisclosure } from './views/quick-add.ts';
 import { renderListContent } from './views/list.ts';
-import { resetPlacementHold, shown, refreshItemName, updateItemsList, revealHighlightedItem } from './views/placement.ts';
+import { resetPlacementHold, refreshItemName, updateItemsList, revealHighlightedItem } from './views/placement.ts';
 import { updateListCounter, switchList, loadPageData } from './data.ts';
 import { acknowledgeOwnChange, wireLiveUpdates } from './live.ts';
 import { openCategoryManager } from './dialogs/managers.ts';
 import { reportError } from './errors.ts';
 import { toggleShoppingItem, deleteItemUndoable } from './item-actions.ts';
 import { wireListContentEvents } from './events.ts';
-import { openPantryTransfer, pantryTransferOffered } from './dialogs/pantry-transfer.ts';
+import { openPantryTransfer } from './dialogs/pantry-transfer.ts';
 
 // --------------------------------------------------------
 // Haupt-Render
@@ -165,11 +165,9 @@ export { __test } from './test-hooks.ts';
 shopHooks.acknowledgeOwnChange = acknowledgeOwnChange;
 shopHooks.deleteItemUndoable = deleteItemUndoable;
 shopHooks.openPantryTransfer = openPantryTransfer;
-shopHooks.pantryTransferOffered = pantryTransferOffered;
 shopHooks.refreshItemName = refreshItemName;
 shopHooks.render = render;
 shopHooks.reportError = reportError;
-shopHooks.shown = shown;
 shopHooks.switchList = switchList;
 shopHooks.toggleShoppingItem = toggleShoppingItem;
 shopHooks.updateItemsList = updateItemsList;

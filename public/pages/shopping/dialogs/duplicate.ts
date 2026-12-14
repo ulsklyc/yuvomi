@@ -7,10 +7,11 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { formSwitchRowHtml } from '/settings/components.js';
 import { openModal, closeModal, captureModalContext, reportFieldError, refocusAfterRender } from '/components/modal.js';
-import { shopHooks, state } from '../state.ts';
+import { state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { readOnly } from '../access.ts';
 import { switchList } from '../data.ts';
+import { reportError } from '../errors.ts';
 
 /**
  * Liste duplizieren (#1103) - "der Einkauf letzte Woche war gut, das meiste
@@ -73,7 +74,7 @@ export async function openDuplicateListDialog(container: HTMLElement) {
           await switchList(data.data.id, container);
           refocusAfterRender();
         } catch (err) {
-          shopHooks.reportError!(err, container, 'shopping.duplicateError');
+          reportError(err, container, 'shopping.duplicateError');
           btn.disabled = false;
         }
       });

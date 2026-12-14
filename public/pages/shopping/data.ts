@@ -5,6 +5,7 @@
 import { api } from '/api.js';
 import { t } from '/i18n.js';
 import { clearBulkPill } from '/utils/bulk-pill.js';
+import { showToast } from '/utils/toast-show.js';
 import { shopState, shopHooks, state } from './state.ts';
 import { intents, pendingRemovals, settledAt, _appliedLoad, beginLoad, endLoad, removalHides, clearItems, checkedOf, settleIntents } from './sync.ts';
 import { loadTickedOpen, loadCollapsedCategories } from './storage.ts';
@@ -52,7 +53,7 @@ export function itemMovedAway(container: HTMLElement, moved: ShoppingItem, fromL
   renderTabs(container);
 
   const target = state.lists.find((l) => l.id === moved.list_id);
-  window.yuvomi.showToast(t('shopping.itemMovedToast', { name: moved.name, list: target?.name ?? '' }), 'info');
+  showToast(t('shopping.itemMovedToast', { name: moved.name, list: target?.name ?? '' }), 'info');
 
   // DIE BUCHUNG OBEN IST EINE ANNAHME, DER SERVER DIE WAHRHEIT. Landet eine
   // Live-Auffrischung zwischen dem Schreiben des Umzugs und seiner Antwort,

@@ -11,7 +11,7 @@ import { mayImportMealPlan } from '/utils/kitchen-transfer.js';
 import { pageToolsMenuHtml } from '/utils/popover-menu.js';
 import { shopState, shopHooks, state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
-import { readOnly, readOnlyBlocks } from '../access.ts';
+import { readOnly, readOnlyBlocks, pantryTransferOffered } from '../access.ts';
 
 // --------------------------------------------------------
 // Render-Bausteine
@@ -37,7 +37,7 @@ export function listToolsItems() {
   const checkedGroup = checkedCount ? [{
     group: t('shopping.checkedHint', { count: checkedCount }),
     items: [
-      ...(shopHooks.pantryTransferOffered!()
+      ...(pantryTransferOffered()
         ? [{ action: 'checked-to-pantry', label: t('shopping.toPantry'), icon: 'archive' }]
         : []),
       { action: 'clear-checked', label: t('shopping.clearChecked', { count: checkedCount }), icon: 'list-x', danger: true },

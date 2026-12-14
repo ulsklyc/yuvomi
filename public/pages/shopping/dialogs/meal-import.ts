@@ -10,10 +10,12 @@ import { addLocalDays, todayKey } from '/shared/date.js';
 import { mayImportMealPlan, announceTransfer, transferMessage } from '/utils/kitchen-transfer.js';
 import { errorSentence } from '/utils/friendly-error.js';
 import { reloadAfterSave } from '/utils/reload-after-save.js';
+import { showToast } from '/utils/toast-show.js';
 import { shopHooks, state } from '../state.ts';
 import { renderTabs } from '../views/tabs.ts';
 import { renderListContent } from '../views/list.ts';
 import { loadLists, loadItems } from '../data.ts';
+import { reportError } from '../errors.ts';
 
 export function openMealPlanImport(container: HTMLElement) {
   if (!state.activeListId) return;
@@ -109,7 +111,7 @@ export function openMealPlanImport(container: HTMLElement) {
           }
           if (!data.data.added) {
             closeModal({ force: true, context: modalContext });
-            window.yuvomi.showToast(t('kitchen.transferAllPresent'), 'info');
+            showToast(t('kitchen.transferAllPresent'), 'info');
             return;
           }
           await reloadAfterSave(() => Promise.all([loadLists(), loadItems(state.activeListId)]));
@@ -139,7 +141,7 @@ export function openMealPlanImport(container: HTMLElement) {
             },
           });
         } catch (err) {
-          shopHooks.reportError!(err, container);
+          reportError(err, container);
         }
       });
     },

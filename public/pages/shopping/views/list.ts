@@ -11,7 +11,7 @@ import { mountEmptyState, mountLoadError } from '/utils/empty-state.js';
 import { shopState, shopHooks, state } from '../state.ts';
 import { listSections } from '../model.ts';
 import { saveTickedOpen, categoryStorageKey, saveCollapsedCategories, pruneCollapsedCategories } from '../storage.ts';
-import { readOnly } from '../access.ts';
+import { readOnly, pantryTransferOffered } from '../access.ts';
 import { renderShoppingSummaryShell } from './summary.ts';
 import { renderItem } from './item-row.ts';
 import { wireSwipeGestures } from './reorder.ts';
@@ -222,7 +222,7 @@ export function mountItems(listEl: HTMLElement, container: HTMLElement) {
       icon: 'shopping-cart',
       title: t('shopping.emptyList'),
       description: ro ? undefined : t('shopping.emptyListDescription'),
-      hint: ro || !shopHooks.pantryTransferOffered!() ? undefined : t('emptyHint.shopping'),
+      hint: ro || !pantryTransferOffered() ? undefined : t('emptyHint.shopping'),
       // KEIN KNOPF (R23 D14, Critique G3 P2): er klickte nur den FAB, und
       // ueber der leeren Liste steht die Schnelleingabe - zwei Wege genuegen.
     });

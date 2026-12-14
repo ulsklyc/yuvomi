@@ -8,10 +8,10 @@ import { t } from '/i18n.js';
 import { promptModal, confirmModal, refocusAfterRender } from '/components/modal.js';
 import { installPopoverMenus } from '/utils/popover-menu.js';
 import { isAlreadyDeleted } from '/utils/friendly-error.js';
-import { shopState, shopHooks, state } from './state.ts';
+import { shopState, state } from './state.ts';
 import { clearItems, checkedOf } from './sync.ts';
 import { tickedOpenStorageKey, collapsedCategoriesStorageKey } from './storage.ts';
-import { readOnly, readOnlyBlocks, shouldIgnoreShoppingRowToggle } from './access.ts';
+import { readOnly, readOnlyBlocks, shouldIgnoreShoppingRowToggle, pantryTransferOffered } from './access.ts';
 import { renderTabs } from './views/tabs.ts';
 import { clearCheckedUndoable } from './bulk.ts';
 import { toggleCategoryCollapse, toggleTickedSection, renderListContent } from './views/list.ts';
@@ -22,6 +22,7 @@ import { openDuplicateListDialog } from './dialogs/duplicate.ts';
 import { openStoreManager, openCategoryManager } from './dialogs/managers.ts';
 import { reportError, reloadAfterGone } from './errors.ts';
 import { openSendListDialog } from './dialogs/send.ts';
+import { openPantryTransfer } from './dialogs/pantry-transfer.ts';
 import { toggleShoppingItem, deleteItemUndoable } from './item-actions.ts';
 
 export function wireListContentEvents(container: HTMLElement) {
@@ -125,7 +126,7 @@ export function wireListContentEvents(container: HTMLElement) {
     // (Critique 2026-08-13, P0) - hier als Dialog, weil ein Menue keine
     // zweite Stufe in sich traegt.
     if (action === 'checked-to-pantry') {
-      if (shopHooks.pantryTransferOffered!()) await shopHooks.openPantryTransfer!(container);
+      if (pantryTransferOffered()) await openPantryTransfer(container);
     }
 
     if (action === 'clear-checked') {

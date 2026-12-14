@@ -8,9 +8,11 @@ import { t } from '/i18n.js';
 import { esc } from '/utils/html.js';
 import { DEFAULT_CATEGORY_NAME, categoryLabel } from '/utils/shopping-categories.js';
 import { findPageFab } from '/utils/fab.js';
+import { showToast, feedbackScope } from '/utils/toast-show.js';
 import { shopState, shopHooks, state } from '../state.ts';
 import { checkedOf } from '../sync.ts';
 import { byRank } from '../model.ts';
+import { shown } from '../access.ts';
 import { renderTabs } from './tabs.ts';
 import type { ShoppingItem } from '../types.ts';
 
@@ -344,7 +346,7 @@ function announceAddedOutOfSight(container: HTMLElement, item: ShoppingItem) {
   // Ohne Zeile und Traeger laesst sich nichts sagen (kein Toast auf Verdacht).
   if (!row || !port || typeof row.getBoundingClientRect !== 'function') return;
   let inSight = false;
-  if (shopHooks.shown!(row)) {
+  if (shown(row)) {
     const r = row.getBoundingClientRect();
     const p = port.getBoundingClientRect();
     const vv = window.visualViewport;
@@ -352,7 +354,7 @@ function announceAddedOutOfSight(container: HTMLElement, item: ShoppingItem) {
     inSight = r.top >= p.top && r.bottom <= bottom;
   }
   if (inSight) return;
-  window.yuvomi?.showToast?.(t('shopping.itemAddedToast', {
+  showToast(t('shopping.itemAddedToast', {
     name: item.name, category: categoryLabel(item.category),
   }), 'info');
 }
@@ -395,7 +397,7 @@ export function wireQuickAdd(container: HTMLElement) {
     submitting = true;
     // Die Quittung des Zurueckholens kommt nach der Anfrage - nie im
     // naechsten Modul (Modul-Marke, R24).
-    const scope = window.yuvomi?.feedbackScope?.() ?? null;
+    const scope = feedbackScope();
     try {
       // Steht der Name abgehakt auf dieser Liste, kommt DIESE Zeile zurueck
       // (#1816) - gewaehlt aus dem Vorschlag oder von Hand getippt, verglichen
@@ -408,7 +410,7 @@ export function wireQuickAdd(container: HTMLElement) {
         if (!back) return;
         // Die Zeile taucht irgendwo in der Liste auf, nicht unter dem Feld:
         // ein Satz sagt, was aus der Eingabe geworden ist.
-        window.yuvomi.showToast(t('shopping.itemBackToast', { name: revive.name }), 'info', 3000, null, { scope });
+        showToast(t('shopping.itemBackToast', { name: revive.name }), 'info', 3000, null, { scope });
       } else {
         const data = await api.post(`/shopping/${state.activeListId}/items`, { name, quantity, category });
         shopHooks.acknowledgeOwnChange!(data);

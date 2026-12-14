@@ -10,7 +10,7 @@ import { t } from '/i18n.js';
 import { shopState, state } from '../state.ts';
 import { checkedOf, heldRows } from '../sync.ts';
 import { placementOf } from '../model.ts';
-import { readOnly } from '../access.ts';
+import { readOnly, shown } from '../access.ts';
 import { renderShoppingSummary } from './summary.ts';
 import { renderItemMeta, renderItemTags, itemStateLabel, renderItemDetailsMeta } from './item-row.ts';
 import { destroyItemSortables, refreshHandleLabels, wireItemReorder, wireSwipeGestures } from './reorder.ts';
@@ -115,11 +115,6 @@ function previewGroupCounts(listEl: HTMLElement, moves: { row: HTMLElement; to: 
     const text = String(stay + arrive);
     if (countEl.textContent !== text) countEl.textContent = text;
   });
-}
-
-/** Steht das Element im Bild - weder selbst noch ueber einen Vorfahren `hidden`? */
-export function shown(el: HTMLElement | null | undefined) {
-  return Boolean(el) && !el!.closest<HTMLElement>('[hidden]');
 }
 
 /**

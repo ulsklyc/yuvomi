@@ -12,13 +12,16 @@ import { openModal, closeModal, captureModalContext, reportFieldError, advancedS
 import { categoryLabel } from '/utils/shopping-categories.js';
 import { amountPlaceholder, centsToAmountInput, amountInputToCents } from '/utils/money.js';
 import { amountFieldError } from '/utils/amount-field.js';
-import { shopState, shopHooks, state } from '../state.ts';
+import { shopState, state } from '../state.ts';
 import { priceReadText } from '../prices.ts';
 import { readOnly } from '../access.ts';
 import { renderShoppingSummary } from '../views/summary.ts';
 import { storeName } from '../views/item-row.ts';
 import { updateItemRow, refreshItemName, updateItemsList } from '../views/placement.ts';
 import { itemMovedAway } from '../data.ts';
+import { acknowledgeOwnChange } from '../live.ts';
+import { reportError } from '../errors.ts';
+import { deleteItemUndoable } from '../item-actions.ts';
 import type { ShoppingItem } from '../types.ts';
 
 /**
@@ -266,7 +269,7 @@ export function openItemDetails(itemId: number, container: HTMLElement) {
         // force: getippte, ungespeicherte Aenderungen gehen mit dem Artikel -
         // eine Rueckfrage "Verwerfen?" vor dem Loeschen fragte das Falsche.
         closeModal({ force: true });
-        shopHooks.deleteItemUndoable!(item.id, container);
+        deleteItemUndoable(item.id, container);
       });
 
       urlEl?.addEventListener('input', () => {
@@ -334,7 +337,7 @@ export function openItemDetails(itemId: number, container: HTMLElement) {
           const targetListId = Number(panel.querySelector('#item-details-list')?.value) || fromListId;
           if (targetListId !== fromListId) payload.list_id = targetListId;
           const data = await api.patch(`/shopping/items/${item.id}`, payload);
-          shopHooks.acknowledgeOwnChange!(data);
+          acknowledgeOwnChange(data);
           // Umgezogen ist er, wenn die Antwort die erbetene Liste traegt.
           if (payload.list_id !== undefined && data.data.list_id === payload.list_id) {
             closeModal({ force: true, context: modalContext });
@@ -374,7 +377,7 @@ export function openItemDetails(itemId: number, container: HTMLElement) {
             refreshItemName(container, aktuell);
           }
         } catch (err) {
-          shopHooks.reportError!(err, container);
+          reportError(err, container);
         }
       });
     },
