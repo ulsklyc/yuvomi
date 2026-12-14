@@ -4961,6 +4961,16 @@ function openBudgetModal({ mode, entry = null, initialType = '', period = null }
       panel.querySelector('#bm-recurring').addEventListener('change', (e) => {
         panel.querySelector('#bm-recurrence-options').hidden = !e.target.checked;
         panel.querySelector('#bm-confirm-first-hint').textContent = confirmFirstHint(e.target.checked);
+        // Ein Schalter, zwei Felder: bei einer Serie recurrence_confirm, bei
+        // einer Einzelbuchung is_pending. Beim Bearbeiten zeigt er nach dem
+        // Wechsel den gespeicherten Stand des NEUEN Modus. Sonst schickte das
+        // Ende einer bestaetigungspflichtigen Serie den Haken als is_pending: 1,
+        // und ihre schon gebuchte erste Zahlung fiele aus allen Summen (#2534).
+        if (isEdit) {
+          const stored = /** @type {any} */ (entry);
+          panel.querySelector('#bm-confirm-first').checked = Boolean(
+            e.target.checked ? stored?.is_recurring && stored?.recurrence_confirm : stored?.is_pending);
+        }
       });
 
       /* Der Hilfetext gehoert zur gewaehlten Stufe, nicht zum Feld: die drei

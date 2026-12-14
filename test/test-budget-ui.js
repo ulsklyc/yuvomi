@@ -7562,6 +7562,64 @@ test('der Schalter reist je nach „Wiederkehrend" als is_pending oder recurrenc
   }
 });
 
+/* DAS ENDE EINER SERIE BUCHTE IHRE ERSTE ZAHLUNG AUS (Codex-Befund an #2986).
+ * Eine Serie mit "Erst nach Bestaetigung buchen" oeffnet mit angehaktem
+ * Schalter, er traegt dort recurrence_confirm. Wer "Wiederkehrend" abwaehlt,
+ * um die Serie zu beenden, schickte denselben Haken als is_pending: 1, und der
+ * PUT speichert ihn. Die schon gebuchte erste Zahlung fiel still aus Summen und
+ * Kontostaenden. Beim Wechsel zeigt der Schalter den gespeicherten Stand des
+ * neuen Modus, nicht den des alten. */
+test('wer eine bestaetigungspflichtige Serie beendet, laesst die erste Buchung gebucht (#2534)', async () => {
+  const s = budgetUi.state;
+  const g = /** @type {any} */ (globalThis);
+  const zuvor = { ...s };
+  Object.assign(s, {
+    month: '2026-06', activeTab: 'budget', budgetMode: 'shared', currency: 'EUR', entries: [], accounts: [], members: [], loans: [],
+    meta: { expenseCategories: [{ key: 'misc', name: 'Sonstiges' }], incomeCategories: [], subcategories: {} },
+  });
+  const vorherToast = g.window.yuvomi.showToast;
+  g.window.yuvomi.showToast = () => {};
+  budgetUi.updateTabsForTest({ classList: { toggle() {} }, querySelector: () => null });
+  /** @type {Array<[string, any]>} */
+  const gesendet = [];
+  g.__apiStub = {
+    get: async () => ({ data: [] }),
+    post: async () => ({ data: {} }),
+    put: async (/** @type {string} */ path, /** @type {any} */ body) => { gesendet.push([path, body]); return { data: { id: 31 } }; },
+    patch: async () => ({ data: {} }), delete: async () => ({ data: {} }),
+  };
+  g.__closeModal = () => {};
+  g.__modalContextId = () => 'x';
+  try {
+    /** @type {any} */
+    const entry = BUDGET_BUCHUNG({ id: 31, is_recurring: 1, recurrence_confirm: 1, is_pending: 0 });
+    /** @type {any} */
+    let opts = null;
+    g.__openModal = (/** @type {any} */ o) => { opts = o; };
+    budgetUi.openBudgetModal({ mode: 'edit', entry });
+    delete g.__openModal;
+    // Der Schalter steht, wie die Serie ihn oeffnet, auf an; abgewaehlt wird nur "Wiederkehrend".
+    const { panel, ausloesen } = attrappenPanel({ ...BUDGET_BUCHUNG_WERTE, '#bm-recurring': { checked: false }, '#bm-confirm-first': { checked: true } });
+    opts.onSave(panel);
+    ausloesen('#bm-recurring', 'change');
+    assert.equal(panel.querySelector('#bm-confirm-first').checked, false, 'der Schalter zeigt den Stand der gebuchten ersten Zahlung');
+    await ausloesen('#bm-save');
+    /** @type {any} */
+    const body = gesendet.find(([path]) => path === '/budget/31')?.[1];
+    assert.ok(body, `PUT /budget/31 ging raus (${JSON.stringify(gesendet.map(([p]) => p))})`);
+    assert.equal(body.is_recurring, 0, 'die Serie endet');
+    assert.equal(body.is_pending, 0, 'die erste Zahlung bleibt gebucht');
+    // Zurueck auf "Wiederkehrend": die Serie traegt ihre Bestaetigungspflicht wieder.
+    /** @type {any} */ (panel.querySelector('#bm-recurring')).checked = true;
+    ausloesen('#bm-recurring', 'change');
+    assert.equal(panel.querySelector('#bm-confirm-first').checked, true, 'die Serie zeigt wieder ihre Bestaetigungspflicht');
+  } finally {
+    delete g.__apiStub; delete g.__closeModal; delete g.__modalContextId; delete g.__openModal;
+    g.window.yuvomi.showToast = vorherToast;
+    Object.assign(s, zuvor);
+  }
+});
+
 // --------------------------------------------------------
 // D8 (Critique R21): Rot nur fuer echte Ueberziehung oder Fehler
 // --------------------------------------------------------
