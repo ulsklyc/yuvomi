@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getSupportedLocales } from '../public/i18n.js';
 import { readFileSync, existsSync } from 'node:fs';
-import { pageSource, tasksSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 import { markupOf } from './lit-markup.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -366,7 +366,7 @@ test('makeSortable: reicht group und sort an SortableJS durch', () => {
 // --------------------------------------------------------
 
 test('tasks: das Board zieht ueber den Wrapper, nicht mehr ueber natives DnD', () => {
-  const source = tasksSource();
+  const source = pageSource('tasks');
   assert.match(source, /makeSortable\(zone, \{/, 'die Spalten haengen am Wrapper');
 
   // Die eigene Touch-Simulation war der Grund fuer #808: acht Pixel Weg und
@@ -379,7 +379,7 @@ test('tasks: das Board zieht ueber den Wrapper, nicht mehr ueber natives DnD', (
 });
 
 test('tasks: das Board bietet keine Reihenfolge an, die es nicht speichert', () => {
-  const source = tasksSource();
+  const source = pageSource('tasks');
   const call = callBlockOf(source, 'makeSortable(zone, {');
   assert.match(call, /sort:\s*false/,
     'innerhalb einer Spalte gibt es keinen Rang - eine umsortierte Karte bliebe sonst liegen, bis etwas anderes neu zeichnet');
@@ -389,19 +389,22 @@ test('tasks: das Board bietet keine Reihenfolge an, die es nicht speichert', () 
 });
 
 test('tasks: Drag-Ende und Weiterschalt-Knopf gehen denselben Weg', () => {
-  const source = tasksSource();
+  const source = pageSource('tasks');
   // Die Zusage aus dem Kopf von sortable.js. Zwei getrennte Wege, die dasselbe
   // zu tun behaupten, laufen auseinander, sobald einer einen Sonderfall bekommt -
   // und der Sonderfall steht hier schon: die vierte Spalte ist die Ablage, kein
   // Status (#688).
-  const drop = source.slice(source.indexOf('onEnd: (evt)'), source.indexOf('onEnd: (evt)') + 500);
+  // Das Brett (views/kanban.ts): sein onEnd oeffnet einen Block; das der Handordnung (reorder.ts) ruft nur persistTaskOrder.
+  const ende = source.search(/onEnd: \(evt(?:: \w+)?\) => \{/);
+  assert.ok(ende > -1, 'das onEnd des Bretts fehlt');
+  const drop = source.slice(ende, ende + 500);
   assert.match(drop, /runColumnMove\(/, 'der Drop laeuft durch runColumnMove');
   const clicks = source.slice(source.indexOf('function wireKanbanClicks'));
   assert.match(clicks, /runColumnMove\(/, 'der Knopf ebenfalls');
 });
 
 test('tasks: der Weiterschalt-Knopf wird nicht zum Griff (Review zu #808)', () => {
-  const source = tasksSource();
+  const source = pageSource('tasks');
   const call = callBlockOf(source, 'makeSortable(zone, {');
   // Der alte Touch-Handler nahm den Knopf ausdruecklich aus; beim Umstellen ging
   // die Zeile verloren. Ohne Filter kennt SortableJS nur `a` und `img`, also

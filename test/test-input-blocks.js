@@ -15,6 +15,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { pageSource } from './page-files.js';
+import { birthdayEditor } from './birthdays-harness.js';
+import { select } from './fake-dom.js';
 
 const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
 const { intervalSentenceHtml } = await import('../public/utils/interval-sentence.js');
@@ -115,21 +117,50 @@ test('Schichtart: Beginn und Ende in EINER Zeile, das Symbol ohne durchgestriche
 // R24, Critique G1-Geburtstage-P3-1 (Hinweis-Ort): „Jeder Geburtstag wird
 // automatisch zum Kalender ... hinzugefuegt" stand unter dem Aufklapper ueber
 // dem Fuss - nach dem Ausfuellen. Jetzt ist er der Hinweis des Datumsfelds.
-test('Geburtstag: der Kalender-Hinweis steht am Datum, nicht ueber dem Fuss', () => {
-  const bd = read('pages/birthdays.js');
-  const field = bd.slice(bd.indexOf("id: 'bd-birth-date',"), bd.indexOf('})}', bd.indexOf("id: 'bd-birth-date',")));
-  assert.match(field, /hint: t\('birthdays\.calendarHint'\)/, 'der Hinweis des Datumsfelds');
-  assert.doesNotMatch(bd, /birthday-modal__hint/, 'kein zweiter Ort ueber dem Fuss');
+test('Geburtstag: der Kalender-Hinweis steht am Datum, nicht ueber dem Fuss', async () => {
+  const editor = await birthdayEditor();
+  assert.ok(editor, 'der Editor geht auf');
+  const hints = select(editor.root, '.form-hint').filter((el) => el.textContent.includes('birthdays.calendarHint'));
+  assert.equal(hints.length, 1, 'der Hinweis steht genau einmal');
+  const group = hints[0].closest('.form-group');
+  assert.ok(group && select(group, '#bd-birth-date').length === 1, 'als Hinweis des Datumsfelds');
+  assert.equal(select(editor.root, '.birthday-modal__hint').length, 0, 'kein zweiter Ort ueber dem Fuss');
+  assert.equal(select(editor.root, 'details.form-advanced').filter((el) => el.textContent.includes('birthdays.calendarHint')).length, 0,
+    'nicht unter dem Aufklapper');
 });
 
 test('Bild: das Vorschaubild ist der EINE Knopf, das Abzeichen sagt "aenderbar", Entfernen nur als Text mit Bild', async () => {
   const { mediaPickerBadgeHtml } = await import('../public/utils/media-picker.js');
   assert.equal(mediaPickerBadgeHtml(), '<span class="media-picker__badge" aria-hidden="true"><i data-lucide="pencil"></i></span>');
-  const bd = read('pages/birthdays.js');
-  const editor = bd.slice(bd.indexOf('<div class="birthday-modal__photo-wrap">'), bd.indexOf('<div class="birthday-modal__fields">'));
-  assert.match(editor, /<span class="media-picker">\s*<button type="button" class="birthday-avatar-editor" id="birthday-preview"[\s\S]*?<\/button>\s*\$\{mediaPickerBadgeHtml\(\)\}\s*<\/span>/);
-  assert.doesNotMatch(bd, /bd-photo-edit|birthday-modal__photo-action/, 'kein zweiter Knopf mit demselben Stift');
-  assert.match(editor, /class="btn btn--ghost btn--sm media-picker__remove" id="bd-remove-photo"\$\{photoData \? '' : ' hidden'\}>\$\{t\('birthdays\.removePhoto'\)\}<\/button>/);
+  /** @param {string | null} photo */
+  const photoWrap = async (photo) => {
+    const opened = await birthdayEditor({ mode: 'edit', birthday: { id: 9, name: 'Oma Erna', birth_date: '1950-04-03', photo_data: photo } });
+    assert.ok(opened, 'der Editor geht auf');
+    const [wrap] = select(opened.root, '.birthday-modal__photo-wrap');
+    assert.ok(wrap, 'der Bildbereich steht');
+    return { root: opened.root, wrap };
+  };
+  const { root, wrap } = await photoWrap(null);
+  const [picker] = select(wrap, '.media-picker');
+  assert.ok(picker, 'Bild und Abzeichen stehen in einem media-picker');
+  const [preview, badgeEl, ...rest] = picker.children;
+  assert.equal(rest.length, 0, 'nichts weiter im media-picker');
+  assert.equal(preview?.tagName, 'BUTTON', 'das Vorschaubild ist der Knopf');
+  assert.equal(preview.getAttribute('id'), 'birthday-preview');
+  assert.equal(preview.getAttribute('type'), 'button');
+  assert.ok(preview.classList.contains('birthday-avatar-editor'));
+  assert.equal(badgeEl?.outerHTML, mediaPickerBadgeHtml(), 'daneben das geteilte Abzeichen');
+  assert.equal(select(root, '#bd-photo-edit, .birthday-modal__photo-action').length, 0, 'kein zweiter Knopf mit demselben Stift');
+  assert.equal(select(root, 'button').filter((b) => select(b, '[data-lucide="pencil"]').length).length, 0,
+    'der Stift ist kein Knopf');
+  const [remove] = select(wrap, '#bd-remove-photo');
+  assert.ok(remove, 'Entfernen steht im Bildbereich');
+  assert.equal(remove.tagName, 'BUTTON');
+  assert.equal(remove.getAttribute('type'), 'button');
+  assert.deepEqual([...remove.classList].sort(), ['btn', 'btn--ghost', 'btn--sm', 'media-picker__remove'], 'ein leiser Textknopf');
+  assert.equal(remove.textContent, 'birthdays.removePhoto', 'nur Text, kein Symbol');
+  assert.ok(remove.hasAttribute('hidden'), 'ohne Bild kein Entfernen');
+  assert.ok(!select((await photoWrap('data:image/png;base64,AAAA')).wrap, '#bd-remove-photo')[0]?.hasAttribute('hidden'), 'mit Bild steht es');
   const { eachRule } = await import('./css-rules.js');
   const layout = [...eachRule(readFileSync(new URL('../public/styles/layout.css', import.meta.url), 'utf8'))].filter((r) => !r.at.length);
   const badge = layout.find((r) => r.selector.trim() === '.media-picker__badge');
@@ -138,7 +169,7 @@ test('Bild: das Vorschaubild ist der EINE Knopf, das Abzeichen sagt "aenderbar",
 });
 
 test('Kontakte: "+ Telefonnummer hinzufuegen" ist eine leise Zeilenaktion an der Feldkante, "Jahr unbekannt" ein Schalter', async () => {
-  const src = read('pages/contacts.js');
+  const src = pageSource('contacts');
   assert.match(src, /class="btn btn--ghost btn--sm contact-mv-add" data-mv-add/);
   const { eachRule } = await import('./css-rules.js');
   const add = [...eachRule(readFileSync(new URL('../public/styles/contacts.css', import.meta.url), 'utf8'))].find((r) => r.selector.trim() === '.contact-mv-add');

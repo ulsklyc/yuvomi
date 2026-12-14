@@ -45,7 +45,7 @@ installMiniDom();
 const { setPermissions, clearPermissions } = await import('../public/permissions.js');
 const { __test: meals } = await import('../public/pages/meals/index.ts');
 const { __test: recipes } = await import('../public/pages/recipes.js');
-const { __test: shopping } = await import('../public/pages/shopping.js');
+const { __test: shopping } = await import('../public/pages/shopping/index.ts');
 
 /** Rechte setzen, `fn` fahren (auch async) und danach sicher aufraeumen. */
 async function withAccess(modules, fn) {

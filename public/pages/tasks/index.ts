@@ -37,7 +37,7 @@ import { openTaskView, openTaskSheet, mountTaskSplit } from './master-detail.ts'
 import { wireTaskList } from './list-events.ts';
 import { renderTaskList } from './views/list.ts';
 import { draw } from '/utils/lit-draw.ts';
-import { pageSkeletonHtml } from './views/skeleton.ts';
+import { pageSkeleton } from './views/skeleton.ts';
 
 export { __test } from './test-hooks.ts';
 
@@ -293,7 +293,7 @@ export async function render(container: HTMLElement, { user, signal }: { user?: 
   const isHistory = state.viewMode === 'history';
 
   // Initiales Skeleton (all values are from i18n keys or hardcoded constants, no user data)
-  draw(container, pageSkeletonHtml({ isKanban, isHistory }));
+  draw(container, pageSkeleton({ isKanban, isHistory }));
 
   if (window.lucide) window.lucide.createIcons({ el: container });
   // Schon das Skelett steht in der Spaltenform, nicht erst die Liste.

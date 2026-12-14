@@ -401,7 +401,7 @@ function passes(method, mount, pattern, { params = {}, body } = {}) {
  * @type {Array<[string, string, string, string, { params?: Record<string, string>, body?: unknown }]>}
  */
 const FRONTEND_CALLS = [
-  // public/pages/notes.js, note editor (create/edit), with and without the access fields
+  // public/pages/notes/dialogs/note-editor.ts, note editor (create/edit), with and without the access fields
   ['notes.js create', 'POST', '/api/v1/notes', '/', { body: { title: null, content: 'Milch', color: '#FFEB3B', pinned: 0, category_ids: [] } }],
   ['notes.js create full', 'POST', '/api/v1/notes', '/', { body: { title: 'Einkauf', content: '- [ ] Milch', color: '#81D4FA', pinned: 1, category_ids: [1, 2], visibility: 'private', locked: 1 } }],
   ['notes.js edit', 'PUT', '/api/v1/notes', '/:id', { params: { id: '4' }, body: { title: null, content: 'x', color: '#FFEB3B', pinned: 0, category_ids: [3], visibility: 'all', locked: 0 } }],

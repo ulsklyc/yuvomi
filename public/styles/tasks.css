@@ -1650,7 +1650,7 @@
   }
 
   /* DIE LEERE ABLAGE IST NUR IHR KOPF BREIT (Critique R24, G2-Aufgaben-P3-1;
-   * tasks.js `kanbanBoardHtml`). Drei arbeitende Spalten teilen sich den Rest,
+   * tasks.js `kanbanBoard`). Drei arbeitende Spalten teilen sich den Rest,
    * die Ablage bleibt Ablegeziel ("Hierher ziehen" erscheint beim Ziehen). */
   .kanban-board:has(> .kanban-col--vacant) {
     grid-template-columns: repeat(3, minmax(0, 1fr)) max-content;

@@ -164,6 +164,7 @@ export const TABLE_OWNERS: Readonly<Record<string, Owner>> = Object.freeze({
   outlook_event_links: 'calendar',
   pantry_items: 'pantry',
   pantry_locations: 'pantry',
+  pantry_product_matches: 'pantry',
   pantry_products: 'pantry',
   paperless_live_settings: 'documents',
   paperless_user_tokens: 'documents',

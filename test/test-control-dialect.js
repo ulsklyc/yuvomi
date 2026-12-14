@@ -61,7 +61,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { eachRule } from './css-rules.js';
-import { pageSourceFiles, pageSource, tasksSource } from './page-files.js';
+import { pageSourceFiles, pageSource } from './page-files.js';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(REPO, 'public');
@@ -1078,15 +1078,18 @@ export function scanEditAutofocus(src) {
 export function scanAdvancedHint(src, file = '') {
   if (file === 'public/components/modal.js') return [];
   const found = [];
-  const re = /\badvancedSection\(/g;
+  // Seit 2c auch die lit-Zwillinge advancedSectionMarkup (utils/fold-markup.ts)
+  // und advancedSectionTemplate (pages/health/ui-parts.ts), #3251.
+  const re = /\badvancedSection(?:Markup|Template)?\(/g;
   let m;
   while ((m = re.exec(src))) {
     if (inComment(src, m.index)) continue;
     const before = src.slice(Math.max(0, m.index - 30), m.index);
+    if (/\bfunction\s+$/.test(before)) continue;
     if (/import\s*\{[^}]*$|,\s*$/.test(before) && !/\$\{\s*$/.test(before)) continue;
     const args = callArgs(src, m.index + m[0].length - 1);
     if (/\b(?:hint|label)\s*:/.test(args)) continue;
-    found.push({ line: lineOf(src, m.index), what: 'advancedSection ohne hint' });
+    found.push({ line: lineOf(src, m.index), what: `${m[0].slice(0, -1)} ohne hint` });
   }
   return found;
 }
@@ -1294,6 +1297,10 @@ function importedSources(src, file, byFile) {
     else if (spec.startsWith('.')) target = join(file, '..', spec).split(sep).join('/');
     if (target && byFile.has(target)) out.push(byFile.get(target));
   }
+  // A folder page (public/pages/<module>/, phase 4 E1) is one page cut into parts: the listener in the
+  // shell and the markup in a view were one file before the cut, so the siblings count as imported.
+  const dir = /^public\/pages\/[^/]+\//.exec(file)?.[0];
+  if (dir) for (const [other, src2] of byFile) if (other !== file && other.startsWith(dir)) out.push(src2);
   return out;
 }
 
@@ -1713,6 +1720,16 @@ test('Scanner: Dialogregeln - edit-autofocus, advanced-hint, primary-disabled, p
     \${advancedSection(fieldsHtml, { hint: t('x.topics'), open })}
     \${advancedSection(list, { label: t('x.fold') })}`;
   assert.deepEqual(scanAdvancedHint(adv, 'public/pages/x.js').map((h) => h.line), [2]);
+  // Die lit-Zwillinge seit 2c (#3251): fold-markup und health/ui-parts zeichnen
+  // denselben Falz als Vorlage. Ihre Definitionen sind kein Aufruf.
+  const lit = `import { advancedSectionMarkup } from '/utils/fold-markup.ts';
+    \${advancedSectionMarkup(html\`<p></p>\`, { open })}
+    \${advancedSectionMarkup(fields, { hint: t('x.topics') })}
+    cond ? advancedSectionTemplate(inner, { open: true }) : nothing
+    \${advancedSectionTemplate(inner, { label: t('x.fold') })}
+    export function advancedSectionMarkup(inner: unknown, { label, open = false, hint = '' }: { label?: string } = {}) {}
+    export function advancedSectionTemplate(inner: unknown, { label, open = false, hint = '' }: { label?: string } = {}) {}`;
+  assert.deepEqual(scanAdvancedHint(lit, 'public/pages/x/dialogs/y.ts').map((h) => h.line), [2, 4], 'beide Zwillinge, ohne ihre Definitionen');
   const prim = `saveBtn.disabled = true;
     saveBtn.disabled = false;
     save.disabled = !valid;
@@ -2114,7 +2131,7 @@ const PENDING = {
   // Einladung widerrufen) ebenso.
   'row-danger-visible': {
     'public/components/task-detail.js': 1,
-    'public/pages/contacts.js': 1,
+    'public/pages/contacts/dialogs/form-parts.ts': 1,
     'public/pages/health/dialogs/lab.ts': 1,
     'public/pages/health/dialogs/med.ts': 1,
     'public/pages/health/views/fasting.ts': 1,
@@ -2343,15 +2360,17 @@ test('R22 D20: die Formular-Fuesse von Notizen, Kontakten und Geburtstagen trage
   // das `style="margin-inline-end:auto"` je Modul war ein Rest davon. Die
   // drei Module dieses Schritts sind frei; die uebrigen (Budget, Abos,
   // Gesundheit, Entsorgung, Schnelllinks) folgen in ihren Schritten.
+  // Geburtstage, Kontakte und Notizen sind seit Phase 4 Ordnerseiten: JS_PAGES fasst sie je als einen Eintrag.
+  const PAGES = /pages\/(birthdays|contacts|notes)\/$/;
   const offenders = [];
-  for (const { file, src } of JS) {
-    if (!/pages\/(notes|contacts|birthdays)\.js$/.test(file)) continue;
+  for (const { file, src } of JS_PAGES) {
+    if (!PAGES.test(file)) continue;
     src.split('\n').forEach((line, i) => {
       if (/<button[^>]*(?:modal-delete|cm-delete|bd-delete)[^>]*style="/.test(line)
         || /btn--danger-outline"[^>]*style="/.test(line)) offenders.push(`${file}:${i + 1}`);
     });
   }
-  assert.equal(JS.filter(({ file }) => /pages\/(notes|contacts|birthdays)\.js$/.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
+  assert.equal(JS_PAGES.filter(({ file }) => PAGES.test(file)).length, 3, 'Vorbedingung: der Scanner sieht die drei Seiten');
   assert.deepEqual(offenders, []);
 });
 
@@ -2439,8 +2458,8 @@ test('R24 Loeschen: EINE Form app-weit - `btn--danger-outline` mit Wort, kein `d
     .flatMap((f) => [...eachRule(readFileSync(new URL(`../public/styles/${f}`, import.meta.url), 'utf8'))].map((r) => r.selector));
   assert.ok(!css.some((sel) => /\.btn--danger-ghost\b/.test(sel)), 'keine Regel fuer `.btn--danger-ghost`');
   // Der Notiz-Lesedialog schaltet das Gewicht nicht mehr um.
-  const notes = JS.find(({ file }) => file.endsWith('pages/notes.js')).src;
-  const sync = notes.slice(notes.indexOf('function syncFooter(view)'), notes.indexOf('function animatePane('));
+  const notes = JS.find(({ file }) => file === 'public/pages/notes/dialogs/note-editor.ts').src;
+  const sync = notes.slice(notes.indexOf('function syncFooter(view'), notes.indexOf('function animatePane('));
   assert.doesNotMatch(sync, /classList\.toggle\('btn--danger/);
   assert.match(notes, /<button type="button" class="btn btn--danger-outline" id="note-modal-delete">/);
 });
@@ -2681,7 +2700,7 @@ const rulesOf = (rel) => [...eachRule(readPub(rel))];
 const fnBody = (src, start, end) => src.slice(src.indexOf(start), src.indexOf(end, src.indexOf(start) + start.length));
 
 test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und Koerper tauschen zusammen', () => {
-  const tasks = tasksSource();
+  const tasks = pageSource('tasks');
   const set = fnBody(tasks, 'function setViewMode(', '\n}\n');
   assert.doesNotMatch(set, /style\.opacity\s*=\s*'0\.4'/, 'kein Dimmen der alten Ansicht (blasses Zwischenbild, Critique G2)');
   assert.doesNotMatch(set, /requestAnimationFrame/, 'kein Aufbau ein Bild spaeter');
@@ -2689,11 +2708,11 @@ test('R23 D13: Kanban-Wechsel ohne Zwischenbild - alte Ansicht bleibt, Kopf und 
   assert.ok(syncBeforeSwap > set.indexOf('const swap = '), 'syncViewChrome laeuft nur im Tausch, nicht vor dem Laden');
   assert.match(set, /syncViewToggle\(container\)/, 'das Segment antwortet sofort');
   assert.match(set, /loadHistory\(container, \{ beforeRender: swap \}\)/, 'der Verlauf tauscht im selben Task, in dem er zeichnet');
-  assert.match(set, /if \(!swap\(\)\) return;\s*renderTaskList\(container\)/, 'Liste und Brett zeichnen direkt nach dem Tausch');
+  assert.match(set, /if \(!swap\(\)\) return;\s*(?:taskHooks\.)?renderTaskList!?\(container\)/, 'Liste und Brett zeichnen direkt nach dem Tausch');
 });
 
 test('R23 D13 / R24: der Kopf der Aufgaben behaelt seine Form - der Filter haelt im Verlauf nur seinen Platz, angedockter FAB unsichtbar statt weg', () => {
-  const chrome = fnBody(tasksSource(), 'function syncViewChrome(', '\n}\n');
+  const chrome = fnBody(pageSource('tasks'), 'function syncViewChrome(', '\n}\n');
   assert.doesNotMatch(chrome, /filterBtn\.hidden\s*=\s*isHistory/, 'der Filterknopf verschwand im Verlauf und schob Segment und Menue');
   // R24 (G2-Aufgaben-P3-3): nicht mehr ausgegraut (ein totes Werkzeug ohne
   // Grund), sondern unsichtbar mit gehaltenem Platz.
@@ -2727,7 +2746,7 @@ test('R23 D13: Einkauf - die Spaltenzuordnung friert beim Laden ein und folgt be
   const css = rulesOf('styles/shopping.css').find((r) => r.selector.includes('.items-lanes.is-frozen > .list-group[data-lane-break]'));
   assert.ok(css && /break-before:\s*column/.test(css.body), 'der eingefrorene Umbruch fehlt');
   assert.ok(css.at.some((a) => /shopping-surface \(min-width: 60rem\)/.test(a)), 'nur in den Spalten');
-  const js = readPub('pages/shopping.js');
+  const js = pageSource('shopping');
   const mount = fnBody(js, 'function mountItems(', '\n}\n');
   assert.match(mount, /applyLaneFreeze\(lanes\)/, 'jeder Neubau setzt den gemerkten Umbruch wieder');
   assert.match(mount, /afterNextPaint\(\)\.then\(\(\) => \{[\s\S]*freezeLanes\(lanes\)/, 'gemessen wird nach dem ersten Bild');
@@ -2743,10 +2762,10 @@ test('R23 D13: am Finger steht der Griff nur im Sortiermodus (Aufgaben, Einkauf)
   assert.match(r.body, /display:\s*none/);
   const item = rulesOf('styles/layout.css').find((x) => x.selector.includes('[data-action="sort-mode"]'));
   assert.ok(item && item.at.some((a) => /hover:\s*hover/.test(a)), 'am Zeiger hat der Menueeintrag keine Wirkung und fehlt');
-  assert.match(tasksSource(), /action: 'sort-mode'/);
-  assert.match(readPub('pages/shopping.js'), /action: 'sort-mode'/);
-  assert.match(readPub('pages/shopping.js'), /action === 'sort-mode'/);
-  assert.match(tasksSource(), /case 'sort-mode':/);
+  assert.match(pageSource('tasks'), /action: 'sort-mode'/);
+  assert.match(pageSource('shopping'), /action: 'sort-mode'/);
+  assert.match(pageSource('shopping'), /action === 'sort-mode'/);
+  assert.match(pageSource('tasks'), /case 'sort-mode':/);
 });
 
 test('R23 D13: Wochenplan - Rezepte als Leiste unter dem Plan, unter 72rem der Typ als Zeilenkopf und sieben Tage ab 128px', () => {
@@ -2809,7 +2828,7 @@ test('R23 D13: Aufteilung mobil - die offene Gruppensuche nimmt die zweite Zeile
 });
 
 test('R23 D13: Einkauf - Quick-Add meldet einen Artikel ausserhalb des Bilds, die Listenleiste traegt den Anriss', () => {
-  const js = readPub('pages/shopping.js');
+  const js = pageSource('shopping');
   assert.match(fnBody(js, 'function announceAddedOutOfSight(', '\n}\n'), /if \(inSight\) return;/, 'kein Toast je Artikel, wenn die Zeile im Bild steht');
   assert.match(js, /announceAddedOutOfSight\(container, data\.data\)/);
   assert.match(fnBody(js, 'function renderTabs(', '\n}\n'), /wireScrollFade\(bar\)/);
@@ -2908,7 +2927,7 @@ test('R24 G2-Aufgaben-P2-3 / G3-Einkauf-P3-2: die Kapseln der Sammel-Pille messe
 });
 
 test('R24 G2-Belohnungen-P2-1: eine Anfrage traegt EINE sichtbare Handlung, nie gefuellt; Ablehnen steht im Mehr', () => {
-  const src = jsOf('public/pages/rewards.js');
+  const src = pageSource('rewards');
   const fn = src.slice(src.indexOf('const rows = state.redemptions.map('), src.indexOf('DER KOPF STEHT AUF DEM GRUND'));
   assert.match(fn, /<button class="btn btn--secondary btn--sm" type="button" data-decide="fulfill"/);
   assert.doesNotMatch(fn, /btn--primary/, 'kein Primaerknopf in der Zeile - der Primaer ist der FAB');
@@ -2920,7 +2939,7 @@ test('R24 G5-Kontakte-P3-2 / G3-Rezepte-P3-3: Seltenes steht im Mehr-Menue des F
   const view = jsOf('public/components/detail-view.js');
   assert.match(view, /function footerMoreMenuEl\(actions, close\)/);
   assert.match(view, /if \(action\.more && folds\)/, 'nur falten, wenn daneben noch etwas steht');
-  assert.match(jsOf('public/pages/contacts.js'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);
+  assert.match(pageSource('contacts'), /id: 'contact-detail-export',[\s\S]{0,200}more: true/);
   assert.match(jsOf('public/pages/recipes.js'), /id: 'recipe-detail-duplicate'[^}]*more: true/);
 });
 
@@ -2939,8 +2958,8 @@ test('R24 G0-Shell-P3-3: EIN Etikett (`.tag`) fuer Aufgaben-Tags, Einkaufs-Etike
   assert.match(tag[0].body, /border-radius:\s*var\(--radius-full\)/);
   const uses = [
     ['public/pages/tasks/views/card.ts', /class="tag task-tag task-tag--filter"/],
-    ['public/pages/shopping.js', /class="tag list-row__tag"/],
-    ['public/pages/notes.js', /class="tag note-category-badge/],
+    ['public/pages/shopping/views/item-row.ts', /class="tag list-row__tag"/],
+    ['public/pages/notes/views/read.ts', /class="tag note-category-badge/],
     ['public/pages/dashboard/tiles/notes.ts', /class="tag note-item__category"/],
     ['public/pages/health/views/meds.ts', /<span class="tag">/],
   ];
@@ -2983,7 +3002,7 @@ test('R24 S9: "Diese Woche geplant" steht nur, wenn nicht alle Rezepte geplant s
 });
 
 test('R24 S9: der Artikel-Dialog des Einkaufs faltet Preis, Laden, Link, Notiz und holt keine Tastatur', () => {
-  const shopping = readPub('pages/shopping.js');
+  const shopping = pageSource('shopping');
   const start = shopping.indexOf('function openItemDetails(');
   const body = shopping.slice(start, shopping.indexOf('\nfunction ', start + 10));
   assert.match(body, /initialFocus: 'edit'/, 'Bearbeiten holt am Finger keine Tastatur');

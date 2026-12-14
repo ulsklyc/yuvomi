@@ -60,7 +60,9 @@ import { readFileSync } from 'node:fs';
 import { eachRule } from './css-rules.js';
 import { parseHtml, select } from './fake-dom.js';
 import { litDocument, markupOf, mountedMarkup, nodesMarkup } from './lit-markup.js';
-import { pageSource, tasksSource } from './page-files.js';
+import { pageSource } from './page-files.js';
+import { getLocale } from '../public/i18n.js';
+import { stylesheet, elementOf, token, DESKTOP } from './css-cascade.js';
 
 // Die Seiten ziehen Web Components mit, die zur Ladezeit von HTMLElement
 // ableiten. Node kennt das Global nicht; ein leerer Platzhalter reicht, weil
@@ -80,16 +82,21 @@ const { canEditTaskDefinition } = await import('../public/utils/task-fields.js')
 const { __test: detail } = await import('../public/components/task-detail.js');
 const { renderMarkdownLight } = await import('../public/utils/html.js');
 const { __test: tasks } = await import('../public/pages/tasks/index.ts');
-const { __test: rewards } = await import('../public/pages/rewards.js');
+// The test hooks take partial rows on purpose, as they did when the page was untyped JS; the parts themselves are typed.
+const { __test: rewards } = /** @type {{ __test: any }} */ (await import('../public/pages/rewards/index.ts'));
 const { __test: calendar } = await import('../public/pages/calendar/index.ts');
 /** @typedef {import('../public/pages/calendar/event-form.ts').CalendarEventDetail} CalendarEventDetail */
 /** @typedef {import('../public/pages/calendar/series-scope.ts').ApiErrorLike} ApiErrorLike */
 /** @typedef {import('../public/pages/calendar/series-scope.ts').AttachmentState} AttachmentState */
 /** @typedef {import('../public/pages/documents/types.ts').FamilyDocument} FamilyDocument */
 // #1265 P1: Pinnwand, Kontakte, Geburtstage.
-const { __test: notes } = await import('../public/pages/notes.js');
-const { __test: contacts } = await import('../public/pages/contacts.js');
-const { __test: birthdays } = await import('../public/pages/birthdays.js');
+const { __test: notes } = await import('../public/pages/notes/index.ts');
+// Die Notizseite zeichnet seit Phase 4 mit lit-html: ihre Bausteine liefern Templates, die Faelle lesen das Markup.
+const notesCard = (/** @type {any} */ note, /** @type {any} */ opts = undefined) => markupOf(notes.renderNoteCard(note, opts));
+const notesPin = (/** @type {any} */ note) => markupOf(notes.pinMarkup(note));
+const notesEmpty = (/** @type {boolean} */ searching) => markupOf(notes.notesEmptyStateHtml(searching));
+const { __test: contacts } = /** @type {{ __test: any }} */ (await import('../public/pages/contacts/index.ts'));
+const { __test: birthdays } = await import('../public/pages/birthdays/index.ts');
 // #1265 P2: Gesundheit (acht Tabs).
 const { __test: health } = await import('../public/pages/health/index.ts');
 const { prnListMarkup } = await import('../public/pages/health/views/meds-doses.ts');
@@ -309,32 +316,9 @@ test('Leere Aufgabenliste mit `tasks: read`: kein Anlegen-CTA', () => {
 // Aufgaben: der Wachposten im delegierten Handler
 // -------------------------------------------------------------------------
 
-test('READ_SAFE_ACTIONS der Aufgabenliste enthält nur lesende Aktionen', () => {
-  const src = tasksSource();
-  const start = src.indexOf("const READ_SAFE_ACTIONS = new Set([");
-  assert.ok(start > -1, 'die Positivliste muss es geben - eine Denylist sagt zu unbekannten Aktionen ja');
-  const body = src.slice(start, src.indexOf(']);', start));
-  // Die zwei Zustandsknöpfe stehen bewusst NICHT darin: sie bleiben sichtbar,
-  // sind aber `disabled` - und ein per Devtools wiederbelebter Knopf findet
-  // dort denselben Riegel.
-  for (const schreibend of ['toggle-status', 'toggle-subtask', 'edit-task', 'archive-task', 'add-subtask', 'pick-doer']) {
-    assert.ok(!body.includes(`'${schreibend}'`), `${schreibend} schreibt und darf nicht freigestellt sein`);
-  }
-  assert.match(body, /'open-task'/);
-  assert.match(body, /'toggle-subtasks'/);
-});
-
-test('der Riegel in wireTaskList() steht VOR der ersten Aktion', () => {
-  const src = tasksSource();
-  const fn = src.slice(src.indexOf('function wireTaskList(container) {'));
-  const riegel = fn.indexOf('if (readOnly() && !erlaubt) return;');
-  const ersteAktion = fn.indexOf("if (action === 'toggle-status')");
-  assert.ok(riegel > -1, 'ohne Riegel ist die Markup-Unterdrückung die einzige Verteidigungslinie');
-  assert.ok(riegel < ersteAktion, 'ein Riegel hinter der ersten Aktion ist keiner');
-  // Die Display-Ausnahme hängt am Riegel, nicht an READ_SAFE_ACTIONS: dort
-  // stünde sie auch für einen Menschen mit `tasks: read` offen.
-  assert.match(fn.slice(0, riegel), /actingAsDisplay\(\) && DISPLAY_WRITE_ACTIONS\.has\(action\)/);
-});
+// Die Positivliste und der Riegel davor werden am Handler gemessen: eingeschobene
+// Knoepfe jeder schreibenden Aktion, angetippt mit Leserecht, samt Display-Ausnahme
+// (test:tasks-page, "Riegel: ...").
 
 // -------------------------------------------------------------------------
 // Das Zustandszeichen darf nicht animieren
@@ -409,7 +393,6 @@ function effektiverWert(css, klassen, eigenschaft, zustand = '') {
   return treffer;
 }
 
-const TASKS_CSS = readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
 
 test('der Kaskadenloeser selbst: spaetere Regel gewinnt bei gleicher Spezifitaet', () => {
   // Ohne diese Probe misst der Test unten vielleicht gar nichts. Genau dieser
@@ -440,33 +423,10 @@ test('der Kaskadenloeser selbst: Zustands-Suffix und :not() zaehlen mit', () => 
 
 // R18: die Quittung haengt gar nicht mehr am Stylesheet. `acknowledgeCheck`
 // (utils/ux.js) startet sie im Klick-Handler des Knopfs; das Zeichen ist ein
-// `span` ohne `data-action` und erreicht den Handler nie. Damit gilt die
-// Zusicherung staerker als vorher: KEINE Kombination der Zustandsklassen traegt
-// eine Animation - weder das Zeichen noch der bedienbare Knopf, der sie frueher
-// bei jedem Neuzeichnen mitspielte. (Blattuebergreifend: test:motion.)
-const ANIMIERT_NICHT = [null, 'none'];
-const TASKS_JS = tasksSource();
-
-test('eine erledigte Aufgabe im Zustandszeichen animiert nicht', () => {
-  assert.ok(ANIMIERT_NICHT.includes(
-    effektiverWert(TASKS_CSS, ['task-status-btn', 'task-status-btn--done', 'task-status-btn--static'], 'animation'),
-  ), 'die Quittung gehoert einer Beruehrung - hier hat niemand etwas beruehrt');
-  assert.ok(ANIMIERT_NICHT.includes(
-    effektiverWert(TASKS_CSS, ['task-status-btn', 'task-status-btn--done'], 'animation'),
-  ), 'auch der Knopf traegt sie nicht als Zustand: sie liefe bei jedem Neuzeichnen');
-  // Der bedienbare Knopf behaelt seine Quittung - im Handler.
-  assert.match(TASKS_JS, /const settled = acknowledgeCheck\(target, \{ checked: nextStatus === 'done' \}\);/);
-});
-
-test('dieselbe Zusicherung fuer die Teilaufgabe (#1209 und #467 teilen sich das Zeichen)', () => {
-  assert.ok(ANIMIERT_NICHT.includes(
-    effektiverWert(TASKS_CSS, ['subtask-item__checkbox', 'subtask-item__checkbox--done', 'subtask-item__checkbox--static'], 'animation'),
-  ));
-  assert.ok(ANIMIERT_NICHT.includes(
-    effektiverWert(TASKS_CSS, ['subtask-item__checkbox', 'subtask-item__checkbox--done'], 'animation'),
-  ));
-  assert.match(TASKS_JS, /const settled = acknowledgeCheck\(target, \{ checked: subtaskDone \}\);/);
-});
+// `span` ohne `data-action` und erreicht den Handler nie. KEINE Kombination der
+// Zustandsklassen traegt eine Animation - gemessen an jeder gezeichneten Form
+// (Knopf, Zeichen mit Leserecht und am Display, erledigt und offen) in
+// test:display-task-entry-points, der Start im Handler in test:tasks-page.
 
 // -------------------------------------------------------------------------
 // Und das Zeichen reagiert auf Ueberfahren gar nicht
@@ -479,25 +439,31 @@ test('dieselbe Zusicherung fuer die Teilaufgabe (#1209 und #467 teilen sich das 
 // statt gegen es anzuschreiben (Review zu PR #1252).
 // -------------------------------------------------------------------------
 
+/** Die Aufgabenkaskade in Ladereihenfolge (index.html: list-row.css vor dem Seitenblatt). */
+const AUFGABEN_KASKADE = stylesheet('../public/styles/tasks.css', ['list-row.css', 'tasks.css']
+  .map((f) => readFileSync(new URL(`../public/styles/${f}`, import.meta.url), 'utf8')).join('\n'));
+/** Was am gezeichneten Element gilt, ruhend oder unter dem Zeiger. */
+const ringFarbe = (/** @type {any} */ el, zeiger = false) => AUFGABEN_KASKADE.value(el, 'border-color',
+  { env: DESKTOP, pseudo: 'after', state: zeiger ? new Map([[el, new Set(['hover'])]]) : undefined });
+/** Die Karte, gezeichnet mit dem gegebenen Aufgabenrecht (je Aufruf frisch: die Kaskade merkt sich Werte je Element). */
+const karteMit = (/** @type {string} */ recht, /** @type {any} */ aufgabe) => withAccess({ tasks: recht }, () => markupOf(tasks.renderTaskCard(aufgabe)));
+
 test('das Zustandszeichen reagiert nicht auf Ueberfahren, und der Ring behaelt seine Farbe', () => {
   // Der Ring samt Einladung steht seit R16 geteilt in list-row.css
   // (`.check-ring`), der Zustand weiter in tasks.css - gemessen wird die
-  // Kaskade in Ladereihenfolge (index.html: list-row.css vor dem Seiten-CSS).
-  const KASKADE = `${readFileSync(new URL('../public/styles/list-row.css', import.meta.url), 'utf8')}\n${TASKS_CSS}`;
-  for (const [name, klassen, ruhend] of [
-    ['erledigt', ['task-status-btn', 'task-status-btn--done', 'task-status-btn--static', 'check-ring', 'check-ring--static'], 'var(--color-success)'],
-    ['in Arbeit', ['task-status-btn', 'task-status-btn--in_progress', 'task-status-btn--static', 'check-ring', 'check-ring--static'], 'var(--color-warning)'],
-  ]) {
-    assert.equal(effektiverWert(KASKADE, klassen, 'border-color', ':hover::after'), null,
-      `${name}: keine Hover-Regel darf das Zeichen treffen`);
-    assert.equal(effektiverWert(KASKADE, klassen, 'border-color', '::after'), ruhend,
-      `${name}: der Ring behaelt die Farbe, die den Zustand traegt`);
+  // Kaskade am gezeichneten Zeichen (Leserecht) und am Knopf (Schreibrecht).
+  for (const [name, status, ruhend] of [['erledigt', 'done', token('--color-success')], ['in Arbeit', 'in_progress', token('--color-warning')]]) {
+    const aufgabe = { id: 7, title: 'Tisch decken', status, visibility: 'all', subtasks: [] };
+    const zeichen = elementOf(karteMit('read', aufgabe), 'span.task-status-btn--static');
+    assert.equal(ringFarbe(zeichen), ruhend, `${name}: der Ring traegt die Farbe des Zustands`);
+    assert.equal(ringFarbe(elementOf(karteMit('read', aufgabe), 'span.task-status-btn--static'), true), ruhend,
+      `${name}: unter dem Zeiger behaelt das Zeichen sie - keine Hover-Regel trifft es`);
   }
   // Der bedienbare Knopf behaelt seine Hover-Reaktion.
-  assert.match(
-    effektiverWert(KASKADE, ['task-status-btn', 'task-status-btn--done', 'check-ring'], 'border-color', ':hover::after') ?? '',
-    /module-accent/,
-  );
+  const aufgabe = { id: 7, title: 'Tisch decken', status: 'done', visibility: 'all', subtasks: [] };
+  const knopf = elementOf(karteMit('write', aufgabe), 'button.task-status-btn');
+  assert.notEqual(ringFarbe(knopf, true), ringFarbe(elementOf(karteMit('write', aufgabe), 'button.task-status-btn')),
+    'der Knopf laedt unter dem Zeiger ein');
 });
 
 test('und an der Zeile der Leseansicht - dort war es nur noch nicht schaedlich', () => {
@@ -517,16 +483,13 @@ test('und an der Zeile der Leseansicht - dort war es nur noch nicht schaedlich',
 });
 
 test('dasselbe an der Teilaufgabe - dort seit #1209', () => {
-  // Seit R23 (D7) traegt die Teilaufgabe denselben Ring (`.check-ring--sm`):
-  // die Regeln stehen in list-row.css, also misst der Test die Kaskade.
-  const KASKADE = `${readFileSync(new URL('../public/styles/list-row.css', import.meta.url), 'utf8')}\n${TASKS_CSS}`;
-  const zeichen = ['subtask-item__checkbox', 'subtask-item__checkbox--static', 'check-ring', 'check-ring--sm', 'check-ring--done', 'check-ring--static'];
-  assert.equal(effektiverWert(KASKADE, zeichen, 'border-color', ':hover::after'), null);
-  assert.equal(effektiverWert(KASKADE, zeichen, 'border-color', '::after'), 'var(--color-success)');
-  assert.match(
-    effektiverWert(KASKADE, ['subtask-item__checkbox', 'check-ring', 'check-ring--sm', 'check-ring--done'], 'border-color', ':hover::after') ?? '',
-    /module-accent/,
-  );
+  // Seit R23 (D7) traegt die Teilaufgabe denselben Ring (`.check-ring--sm`).
+  const aufgabe = { id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', subtasks: [{ id: 71, title: 'Teller', status: 'done' }], subtask_total: 1, subtask_done: 1 };
+  const zeichen = () => elementOf(karteMit('read', aufgabe), '.subtask-item__checkbox--static');
+  assert.equal(ringFarbe(zeichen()), token('--color-success'));
+  assert.equal(ringFarbe(zeichen(), true), token('--color-success'), 'unter dem Zeiger bleibt der Zustand');
+  const knopf = () => elementOf(karteMit('write', aufgabe), 'button.subtask-item__checkbox');
+  assert.notEqual(ringFarbe(knopf(), true), ringFarbe(knopf()), 'der bedienbare Knopf laedt ein');
 });
 
 // -------------------------------------------------------------------------
@@ -678,12 +641,12 @@ test('am Tablett bleibt der Einloese-Knopf, wo der Server ihn erlaubt', () => {
   try {
     withAccess({ rewards: 'read' }, () => {
       rewards.state.displayPeople = [{ id: 3, can_redeem: 1 }];
-      assert.match(rewards.renderStandingRow(mitglied()), /rw-redeem-open/,
+      assert.match(markupOf(rewards.renderStandingRow(mitglied())), /rw-redeem-open/,
         'die Antwort kommt von /displays/people (can_redeem), nicht aus einer zweiten Regel hier');
 
       // Und sie folgt dem Server auch in die andere Richtung.
       rewards.state.displayPeople = [{ id: 3, can_redeem: 0 }];
-      assert.doesNotMatch(rewards.renderStandingRow(mitglied()), /rw-redeem-open/,
+      assert.doesNotMatch(markupOf(rewards.renderStandingRow(mitglied())), /rw-redeem-open/,
         'wem der Server das Einloesen verwehrt, dem bietet das Tablett es nicht an');
     });
   } finally {
@@ -711,10 +674,10 @@ function mitBelohnungsstand(fn) {
 test('Punktestandzeile mit `rewards: read`: Saldo bleibt, Einlösen verschwindet', () => {
   mitBelohnungsstand(() => {
     withAccess({ rewards: 'write' }, () => {
-      assert.match(rewards.renderStandingRow(mitglied()), /rw-redeem-open/);
+      assert.match(markupOf(rewards.renderStandingRow(mitglied())), /rw-redeem-open/);
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderStandingRow(mitglied());
+      const html = markupOf(rewards.renderStandingRow(mitglied()));
       assert.doesNotMatch(html, /rw-redeem-open/,
         'der Server hat für /rewards/redemptions keine Ausnahme wie /schedule/preferences - der POST endet im 403');
       // Die Auskunft selbst bleibt vollständig.
@@ -730,12 +693,12 @@ test('Prämienkarte mit `rewards: read`: weder bearbeiten noch einlösen', () =>
   mitBelohnungsstand(() => {
     const praemie = { id: 11, name: 'Kinoabend', cost: 100, is_active: 1 };
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderRewardCard(praemie);
+      const html = markupOf(rewards.renderRewardCard(praemie));
       assert.match(html, /data-edit="11"/);
       assert.match(html, /data-redeem-item="11"/);
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderRewardCard(praemie);
+      const html = markupOf(rewards.renderRewardCard(praemie));
       assert.doesNotMatch(html, /data-edit="11"/);
       assert.doesNotMatch(html, /data-redeem-item="11"/);
       assert.match(html, /Kinoabend/, 'was es gibt und was es kostet, bleibt lesbar');
@@ -747,12 +710,12 @@ test('Prämienkarte mit `rewards: read`: weder bearbeiten noch einlösen', () =>
 test('Offene Anfragen mit `rewards: read`: die Liste bleibt, die Entscheidung fällt weg', () => {
   mitBelohnungsstand(() => {
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderPendingPanel();
+      const html = markupOf(rewards.renderPendingPanel());
       assert.match(html, /data-decide="fulfill"/);
       assert.match(html, /data-decide="reject"/);
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderPendingPanel();
+      const html = markupOf(rewards.renderPendingPanel());
       assert.doesNotMatch(html, /data-decide=/,
         'genehmigen, ablehnen und abbrechen sind reine Handlungen');
       assert.doesNotMatch(html, /rw-pending__actions/,
@@ -766,10 +729,10 @@ test('Offene Anfragen mit `rewards: read`: die Liste bleibt, die Entscheidung f�
 test('Ersteinrichtung mit `rewards: read`: keine Aufforderung, die ins 403 führt', () => {
   mitBelohnungsstand(() => {
     withAccess({ rewards: 'write' }, () => {
-      assert.match(rewards.renderSetupHints(), /data-setup="participants"/);
+      assert.match(markupOf(rewards.renderSetupHints()), /data-setup="participants"/);
     });
     withAccess({ rewards: 'read' }, () => {
-      assert.equal(rewards.renderSetupHints(), '',
+      assert.equal(markupOf(rewards.renderSetupHints()), '',
         'alle drei Schritte legen etwas an');
     });
   });
@@ -810,13 +773,13 @@ function mitTaschengeld(fn, { role = 'member', me = 3, former = false } = {}) {
 test('Taschengeld mit `rewards: read`: der Stand bleibt, Abheben und Einzahlen verschwinden', () => {
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderMoneySection();
+      const html = markupOf(rewards.renderMoneySection());
       assert.match(html, /data-money-request="withdrawal"/);
       assert.match(html, /data-money-request="deposit"/);
       assert.doesNotMatch(html, /data-money-book|data-money-plan|rw-money-setup/, 'ein Kind bucht nicht und plant nicht');
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderMoneySection();
+      const html = markupOf(rewards.renderMoneySection());
       assert.doesNotMatch(html, /data-money-request=/, 'der POST endete im 403 - wie beim Einloesen');
       assert.doesNotMatch(html, /rw-standing__actions/, 'der leere Behaelter geht mit');
       assert.match(html, /Emma/);
@@ -832,7 +795,7 @@ test('Taschengeld: das eigene Konto traegt die Anfrage-Knoepfe, ein fremdes nie'
   // haengt an ihm trotzdem kein Knopf: die Anfrage gilt immer der eigenen Person.
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
-      assert.doesNotMatch(rewards.renderMoneySection(), /data-money-request=|data-money-book=/);
+      assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /data-money-request=|data-money-book=/);
     });
   }, { me: 9 });
 });
@@ -840,14 +803,14 @@ test('Taschengeld: das eigene Konto traegt die Anfrage-Knoepfe, ein fremdes nie'
 test('Taschengeld fuer Eltern: buchen, planen, einrichten - und mit `rewards: read` nichts davon', () => {
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderMoneySection();
+      const html = markupOf(rewards.renderMoneySection());
       assert.match(html, /data-money-book="3"/);
       assert.match(html, /data-money-plan="3"/);
       assert.match(html, /rw-money-setup/, 'Leo hat noch kein Konto');
       assert.doesNotMatch(html, /data-money-request=/, 'Eltern buchen direkt, sie stellen keine Anfrage');
     });
     withAccess({ rewards: 'read' }, () => {
-      const html = rewards.renderMoneySection();
+      const html = markupOf(rewards.renderMoneySection());
       assert.doesNotMatch(html, /data-money-book|data-money-plan|rw-money-setup/);
       assert.match(html, /77[.,]31/);
     });
@@ -861,7 +824,7 @@ test('Taschengeld: ein ehemaliges Konto traegt das Zeichen und genau eine Handlu
   try {
     mitTaschengeld(() => {
       withAccess({ rewards: 'write' }, () => {
-        const html = rewards.renderMoneySection();
+        const html = markupOf(rewards.renderMoneySection());
         assert.match(html, /settings\.memberFormerBadge/, 'als ehemalig gekennzeichnet');
         assert.match(html, /data-money-book="3"/, 'abbuchen geht');
         assert.match(html, /rewards\.money\.debit/);
@@ -873,11 +836,11 @@ test('Taschengeld: ein ehemaliges Konto traegt das Zeichen und genau eine Handlu
         assert.equal(dialoge.length, 0, 'der Plan-Dialog oeffnet fuer ein ehemaliges Konto nicht');
         rewards.openMoneyBookModal(3);
         assert.equal(dialoge.length, 1);
-        assert.match(dialoge[0].content, /type="hidden" id="rw-money-direction" value="debit"/, 'der Dialog bucht nur ab');
-        assert.doesNotMatch(dialoge[0].content, /value="credit"/);
+        assert.match(mountedMarkup(dialoge[0]), /type="hidden" id="rw-money-direction" value="debit"/, 'der Dialog bucht nur ab');
+        assert.doesNotMatch(mountedMarkup(dialoge[0]), /value="credit"/);
       });
       withAccess({ rewards: 'read' }, () => {
-        const html = rewards.renderMoneySection();
+        const html = markupOf(rewards.renderMoneySection());
         assert.doesNotMatch(html, /data-money-book/, 'nur-lesen: auch das Auszahlen ist eine Handlung');
         assert.match(html, /settings\.memberFormerBadge/);
       });
@@ -886,8 +849,8 @@ test('Taschengeld: ein ehemaliges Konto traegt das Zeichen und genau eine Handlu
     mitTaschengeld(() => withAccess({ rewards: 'write' }, () => {
       dialoge.length = 0;
       rewards.openMoneyBookModal(3);
-      assert.match(dialoge[0].content, /value="credit"/);
-      assert.doesNotMatch(rewards.renderMoneySection(), /settings\.memberFormerBadge/);
+      assert.match(mountedMarkup(dialoge[0]), /value="credit"/);
+      assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /settings\.memberFormerBadge/);
     }), { role: 'admin', me: 1 });
   } finally {
     globalThis.__openModal = vorher;
@@ -904,18 +867,18 @@ test('Taschengeld: Konto eroeffnen ist ein eigener Dialog, und schliessen laesst
         // Eroeffnen: die Mitglieder ohne Konto, kein Betrag, kein Plan.
         rewards.openMoneyAccountModal();
         assert.equal(dialoge.length, 1);
-        assert.match(dialoge[0].content, /id="rw-account-member"/);
-        assert.match(dialoge[0].content, /<option value="4">Leo<\/option>/);
-        assert.match(dialoge[0].content, /rewards\.money\.openAccount/);
-        assert.doesNotMatch(dialoge[0].content, /rw-money-amount|rw-plan-frequency/, 'ein Konto braucht weder Betrag noch Plan');
+        assert.match(mountedMarkup(dialoge[0]), /id="rw-account-member"/);
+        assert.match(mountedMarkup(dialoge[0]), /<option value="4">Leo<\/option>/);
+        assert.match(mountedMarkup(dialoge[0]), /rewards\.money\.openAccount/);
+        assert.doesNotMatch(mountedMarkup(dialoge[0]), /rw-money-amount|rw-plan-frequency/, 'ein Konto braucht weder Betrag noch Plan');
 
         // Schliessen: nur am leeren Konto.
-        assert.doesNotMatch(rewards.renderMoneySection(), /data-money-close/, 'mit Guthaben und Plan: kein Schliessen');
+        assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /data-money-close/, 'mit Guthaben und Plan: kein Schliessen');
         rewards.state.money.accounts[0] = { ...rewards.state.money.accounts[0], balance_minor: 0, plan: null, closable: true };
-        assert.match(rewards.renderMoneySection(), /data-money-close="3"/);
+        assert.match(markupOf(rewards.renderMoneySection()), /data-money-close="3"/);
       });
       withAccess({ rewards: 'read' }, () => {
-        assert.doesNotMatch(rewards.renderMoneySection(), /data-money-close|rw-money-setup/, 'nur-lesen: weder eroeffnen noch schliessen');
+        assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /data-money-close|rw-money-setup/, 'nur-lesen: weder eroeffnen noch schliessen');
         dialoge.length = 0;
         rewards.openMoneyAccountModal();
         assert.equal(dialoge.length, 0);
@@ -939,7 +902,7 @@ test('Taschengeld: Konto eroeffnen ist ein eigener Dialog, und schliessen laesst
     // Das Kind selbst schliesst nichts und eroeffnet nichts.
     mitTaschengeld(() => withAccess({ rewards: 'write' }, () => {
       rewards.state.money.accounts[0] = { ...rewards.state.money.accounts[0], balance_minor: 0, plan: null, closable: true };
-      assert.doesNotMatch(rewards.renderMoneySection(), /data-money-close|rw-money-setup/);
+      assert.doesNotMatch(markupOf(rewards.renderMoneySection()), /data-money-close|rw-money-setup/);
       dialoge.length = 0;
       rewards.openMoneyAccountModal();
       assert.equal(dialoge.length, 0);
@@ -953,9 +916,9 @@ test('Taschengeld: ohne Antwort oder ohne Konto steht kein leerer Abschnitt da',
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
       rewards.state.money = null;
-      assert.equal(rewards.renderMoneySection(), '', 'ohne Antwort: kein Abschnitt (auch am Wandtablett)');
+      assert.equal(markupOf(rewards.renderMoneySection()), '', 'ohne Antwort: kein Abschnitt (auch am Wandtablett)');
       rewards.state.money = { currency: 'EUR', minor_unit: 2, accounts: [], candidates: [] };
-      assert.equal(rewards.renderMoneySection(), '', 'ein Kind ohne Konto sieht keine Ueberschrift ueber nichts');
+      assert.equal(markupOf(rewards.renderMoneySection()), '', 'ein Kind ohne Konto sieht keine Ueberschrift ueber nichts');
     });
   });
 });
@@ -965,21 +928,21 @@ test('Taschengeld ohne Konto: wer eines eroeffnen kann, liest im selben Traeger,
     withAccess({ rewards: 'write' }, () => {
       const kandidaten = [{ id: 4, display_name: 'Leo' }];
       rewards.state.money = { currency: 'EUR', minor_unit: 2, accounts: [], candidates: kandidaten };
-      const leer = rewards.renderMoneySection();
+      const leer = markupOf(rewards.renderMoneySection());
       assert.match(leer, /<ul class="row-carrier rw-standings"><li class="list-row rw-money-empty"><p class="list-row__meta">rewards\.money\.empty<\/p><\/li><\/ul>/,
         'ein Satz im Zeilentraeger, kein nacktes Ende unter der Ueberschrift');
       assert.match(leer, /rw-money-setup/, 'die Handlung steht weiter im Kopf');
       // Mit einem Konto sieht der Abschnitt aus wie bisher: keine Erklaerung mehr.
       rewards.state.money = { currency: 'EUR', minor_unit: 2, candidates: kandidaten,
         accounts: [{ id: 3, display_name: 'Emma', balance_minor: 100, former: false, currency: 'EUR', minor_unit: 2, plan: null }] };
-      const voll = rewards.renderMoneySection();
+      const voll = markupOf(rewards.renderMoneySection());
       assert.doesNotMatch(voll, /rw-money-empty|rewards\.money\.empty/);
       assert.match(voll, /rw-standing/);
     });
     // nur-lesen: weder Handlung noch Satz - der Abschnitt entfaellt ganz
     withAccess({ rewards: 'read' }, () => {
       rewards.state.money = { currency: 'EUR', minor_unit: 2, accounts: [], candidates: [{ id: 4, display_name: 'Leo' }] };
-      assert.equal(rewards.renderMoneySection(), '');
+      assert.equal(markupOf(rewards.renderMoneySection()), '');
     });
   }, { role: 'admin' });
 });
@@ -987,7 +950,7 @@ test('Taschengeld ohne Konto: wer eines eroeffnen kann, liest im selben Traeger,
 test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur-lesen ohne Entscheidung', () => {
   mitTaschengeld(() => {
     withAccess({ rewards: 'write' }, () => {
-      const html = rewards.renderPendingPanel();
+      const html = markupOf(rewards.renderPendingPanel());
       assert.match(html, /rewards\.money\.ledgerWithdrawal/, 'der Titel ist die Art der Anfrage, nicht der Marker aus der Datenbank');
       assert.match(html, /4[.,]21/);
       assert.doesNotMatch(html, /rewards\.pointsUnit/, '421 Cent sind keine 421 Punkte');
@@ -995,7 +958,7 @@ test('eine Geld-Anfrage in der Liste: Betrag in Geld, nicht in Punkten - und nur
       assert.match(html, /data-decide="fulfill"/);
     });
     withAccess({ rewards: 'read' }, () => {
-      assert.doesNotMatch(rewards.renderPendingPanel(), /data-decide=/);
+      assert.doesNotMatch(markupOf(rewards.renderPendingPanel()), /data-decide=/);
     });
   }, { role: 'admin', me: 1 });
 });
@@ -1121,9 +1084,9 @@ test('Taschengeld: der Plan-Dialog selbst belegt das Feld mit dem Betrag, den de
         dialoge.length = 0;
         rewards.openMoneyPlanModal(3);
         assert.equal(dialoge.length, 1, `${currency}: der Dialog oeffnet`);
-        const value = dialoge[0].content.match(/id="rw-money-amount"[^>]*value="([^"]*)"/)?.[1];
+        const value = mountedMarkup(dialoge[0]).match(/id="rw-money-amount"[^>]*value="([^"]*)"/)?.[1];
         assert.equal(value, shown, `${currency}: ${stored} kleinste Einheiten stehen als "${shown}" im Feld`);
-        assert.match(dialoge[0].content, new RegExp(`\\(${currency}\\)`), `${currency}: das Feld nennt die Waehrung des Kontos, nicht die des Haushalts`);
+        assert.match(mountedMarkup(dialoge[0]), new RegExp(`\\(${currency}\\)`), `${currency}: das Feld nennt die Waehrung des Kontos, nicht die des Haushalts`);
       }
     });
   } finally {
@@ -1202,9 +1165,9 @@ test('Geldbuchungen im Verlauf: was sie waren, steht in ihren Feldern', () => {
     assert.equal(rewards.moneyRowKind({ delta: -1234, type: 'redeem', request_kind: 'withdrawal' }), 'withdrawal');
     assert.equal(rewards.moneyRowKind({ delta: 300, type: 'bonus' }), 'credit');
     assert.equal(rewards.moneyRowKind({ delta: -300, type: 'adjust' }), 'debit');
-    const html = rewards.moneyLedgerRowHtml({ delta: -1234, currency: 'EUR', minor_unit: 2, type: 'redeem', request_kind: 'withdrawal', reason: '<b>Kino</b>', created_at: '2026-10-06T10:00:00Z' });
+    const html = markupOf(rewards.moneyLedgerRowHtml({ delta: -1234, currency: 'EUR', minor_unit: 2, type: 'redeem', request_kind: 'withdrawal', reason: '<b>Kino</b>', created_at: '2026-10-06T10:00:00Z' }));
     // Eine Zeile aus der Zeit vor einem Neuanfang traegt ihre eigene Waehrung.
-    assert.match(rewards.moneyLedgerRowHtml({ delta: 500, currency: 'KWD', minor_unit: 3, type: 'bonus', created_at: '2026-10-06T10:00:00Z' }), /0[.,]500/);
+    assert.match(markupOf(rewards.moneyLedgerRowHtml({ delta: 500, currency: 'KWD', minor_unit: 3, type: 'bonus', created_at: '2026-10-06T10:00:00Z' })), /0[.,]500/);
     assert.match(html, /12[.,]34/);
     assert.match(html, /rw-delta--neg/);
     assert.doesNotMatch(html, /<b>Kino<\/b>/, 'die Notiz des Kindes laeuft durch esc()');
@@ -1871,7 +1834,7 @@ function mitEchtemMarkdown(fn) {
 
 test('Notizkarte mit Schreibrecht: Nadel, Loeschen und das antippbare Kaestchen', () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'write' }, () => {
-    const html = notes.renderNoteCard(notiz());
+    const html = notesCard(notiz());
     assert.match(html, /data-action="pin"/);
     assert.match(html, /data-action="delete"/);
     assert.match(html, /data-action="open"/);
@@ -1883,13 +1846,13 @@ test('Notizkarte mit Schreibrecht: Nadel, Loeschen und das antippbare Kaestchen'
 
 test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, ohne neue Optik', async () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'read' }, () => {
-    const html = notes.renderNoteCard(notiz({ title: 'Einkauf' }));
+    const html = notesCard(notiz({ title: 'Einkauf' }));
     assert.match(html, /<h2 class="note-card__title">Einkauf<\/h2>/,
       'ohne Gruppenkoepfe steht die Notiz direkt unter dem Seitentitel (h1)');
     assert.doesNotMatch(html, /<div class="note-card__title">/, 'ein `div` findet die Ueberschriften-Navigation nicht');
-    assert.match(notes.renderNoteCard(notiz({ title: 'Einkauf' }), { headingLevel: 3 }), /<h3 class="note-card__title">/,
+    assert.match(notesCard(notiz({ title: 'Einkauf' }), { headingLevel: 3 }), /<h3 class="note-card__title">/,
       'unter "Angeheftet"/"Weitere" (h2) eine Ebene tiefer');
-    assert.doesNotMatch(notes.renderNoteCard(notiz({ title: '' })), /note-card__title/, 'ohne Titel keine leere Ueberschrift');
+    assert.doesNotMatch(notesCard(notiz({ title: '' })), /note-card__title/, 'ohne Titel keine leere Ueberschrift');
   }));
   // Die Optik haengt an der Klasse, nicht am Element: die Rolle setzt die
   // Groesse, sonst griffe die UA-Groesse eines h2.
@@ -1899,13 +1862,13 @@ test('R8 H15: der Notiztitel ist eine echte Ueberschrift der passenden Ebene, oh
     && /font-size\s*:/.test(r.body)), '.note-card__title bringt seine Schriftgroesse selbst mit');
   // Der Aufruf mit `map()` reichte den Index als zweites Argument durch - die
   // Ebene kommt deshalb als benanntes Objekt, und das Raster ruft sie so auf.
-  const src = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const src = pageSource('notes');
   assert.doesNotMatch(src, /\.map\(renderNoteCard\)/, 'map() darf renderNoteCard keinen Index als Optionen geben');
 });
 
 test('Notizkarte mit `notes: read`: das Kaestchen wird zum Zustandszeichen', () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'read' }, () => {
-    const html = notes.renderNoteCard(notiz());
+    const html = notesCard(notiz());
 
     // Zustand ANZEIGEN: das Kaestchen bleibt - als span mit role="img", dessen
     // Beschriftung den Zustand nennt, nicht als gesperrter Knopf.
@@ -1935,20 +1898,20 @@ test('Notizkarte mit `notes: read`: das Kaestchen wird zum Zustandszeichen', () 
 
 test('Nadel bei `notes: read`: gesetzt bleibt als Zeichen, nicht gesetzt faellt weg', () => {
   withAccess({ notes: 'read' }, () => {
-    const angepinnt = notes.pinMarkup(notiz({ pinned: 1 }));
+    const angepinnt = notesPin(notiz({ pinned: 1 }));
     assert.match(angepinnt, /<span class="note-card__pin note-card__pin--static" role="img"/);
     assert.match(angepinnt, /aria-label="notes\.pinnedState"/,
       'die Beschriftung nennt den ZUSTAND, nicht „Anpinnen aufheben"');
     assert.doesNotMatch(angepinnt, /notes\.unpinAction/);
     assert.doesNotMatch(angepinnt, /<button/);
 
-    assert.equal(notes.pinMarkup(notiz({ pinned: 0 })), '',
+    assert.equal(notesPin(notiz({ pinned: 0 })), '',
       'ein leerer Schalter ist kein Zustand, den man anzeigen koennte');
   });
   // Und mit Schreibrecht ist beides ein Knopf.
   withAccess({ notes: 'write' }, () => {
-    assert.match(notes.pinMarkup(notiz({ pinned: 1 })), /<button class="note-card__pin" data-action="pin"/);
-    assert.match(notes.pinMarkup(notiz({ pinned: 0 })), /<button class="note-card__pin" data-action="pin"/);
+    assert.match(notesPin(notiz({ pinned: 1 })), /<button class="note-card__pin" data-action="pin"/);
+    assert.match(notesPin(notiz({ pinned: 0 })), /<button class="note-card__pin" data-action="pin"/);
   });
 });
 
@@ -1970,10 +1933,10 @@ test('Leere Pinnwand mit `notes: read`: kein Anlegen-CTA, der den FAB klickt', (
   Object.assign(notes.state, { notes: [], filterQuery: '', filterCreator: '', filterCategoryIds: [] });
   try {
     withAccess({ notes: 'write' }, () => {
-      assert.match(notes.notesEmptyStateHtml(false), /id="empty-cta-notes"/);
+      assert.match(notesEmpty(false), /id="empty-cta-notes"/);
     });
     withAccess({ notes: 'read' }, () => {
-      const html = notes.notesEmptyStateHtml(false);
+      const html = notesEmpty(false);
       assert.doesNotMatch(html, /empty-cta-notes/,
         'der CTA klickt den FAB, und .click() erreicht auch ein display:none-Element');
       assert.match(html, /notes\.emptyTitle/, 'der Leerzustand selbst bleibt - er erklaert ja etwas');
@@ -1985,7 +1948,9 @@ test('Leere Pinnwand mit `notes: read`: kein Anlegen-CTA, der den FAB klickt', (
 function modalOptionen(fn) {
   const vorher = globalThis.__openModal;
   let letzte = null;
-  globalThis.__openModal = (opts) => { letzte = opts; };
+  // Ein Dialog, der mit `mount` zeichnet (lit-html), liefert sein Markup als
+  // `content` mit - so lesen die Faelle beide Bauarten gleich.
+  globalThis.__openModal = (opts) => { letzte = typeof opts?.mount === 'function' ? { ...opts, content: mountedMarkup(opts) } : opts; };
   try { fn(); } finally {
     if (vorher === undefined) delete globalThis.__openModal;
     else globalThis.__openModal = vorher;
@@ -2047,7 +2012,7 @@ test('#1821 Notizen: `?open=<id>` oeffnet die Notiz und verlaesst danach die Adr
   // Und die Seite ruft es auch: NACH dem Laden der Notizen, sonst suchte der
   // Link in einer leeren Liste.
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/notes.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../public/pages/notes/index.ts', import.meta.url), 'utf8');
   const render = src.slice(src.indexOf('export async function render('));
   const loaded = render.indexOf('state.notes = notesRes.data');
   // Der Aufruf steht als EIGENE Anweisung auf der Ebene von render() - ein
@@ -2078,17 +2043,10 @@ test('#1821 Geburtstage: `?open=` oeffnet unter der Spaltenschwelle das Leseblat
   assert.deepEqual(run('?open=404'), { result: false, steps: [['clear', { history: 'replace' }]] });
   assert.equal(birthdays.openBirthdayFromQueryNarrow(null, find, { loc: /** @type {Location} */ (/** @type {unknown} */ ({ search: '?open=9' })), openSheet() {} }), false);
 
-  // Die Seite ruft es nach dem Einhaengen, als eigene Anweisung, und laesst
-  // den Baustein unter der Schwelle NICHT selbst einloesen (sonst ginge das
-  // Blatt zweimal auf und der Parameter bliebe stehen).
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
-  const mount = src.slice(src.indexOf('function mountBirthdaysDetail(signal) {'));
-  const body = mount.slice(0, mount.indexOf('\n}\n'));
-  const mounted = body.indexOf('_md = mountMasterDetail({');
-  const called = body.search(/^ {2}openBirthdayFromQueryNarrow\(_md, find\);$/m);
-  assert.ok(mounted > 0 && called > mounted);
-  assert.doesNotMatch(body.replace(/^\s*\/\/.*$/gm, ''), /deepLinkNarrow/);
+  // Dass die Seite es nach dem Einhaengen ruft und den Baustein unter der
+  // Schwelle NICHT selbst einloesen laesst (sonst ginge das Blatt zweimal auf
+  // und der Parameter bliebe stehen), misst die gezeichnete Seite:
+  // test-birthdays-page.js ('`?open=` schmal ...').
 });
 
 test('Notiz-Dialog mit `notes: read`: Leseansicht, kein Editor, keine Fusszeile', () => {
@@ -2141,7 +2099,7 @@ const kontakt = (over = {}) => ({
  */
 test('Kontaktzeile: das Mehr-Menue ist der Kanon-Baustein mit Menue-Semantik', () => {
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.match(html, /popovertarget="[^"]+" aria-haspopup="menu" aria-expanded="false"/,
       'der Ausloeser sagt, dass er ein Menue oeffnet, und ob es offen ist');
     assert.match(html, /class="popover-menu" id="[^"]+" popover role="menu"/,
@@ -2179,7 +2137,7 @@ test('Kontaktzeile: die lesenden Menue-Eintraege kommen an ihrem Ziel an', () =>
 
 test('Kontaktzeile mit Schreibrecht: das Menue fuehrt auch Loeschen', () => {
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.match(html, /data-action="delete"/);
   });
 });
@@ -2203,7 +2161,7 @@ test('Kontaktformular: E-Mail am verknuepften Kontakt eines ANDEREN ist nur-lese
   try {
     const linked = { ...kontakt({ family_user_id: 7 }), emails: [{ label: 'work', value: 'a@example.org' }], phones: [] };
     contacts.state.user = { id: 9, role: 'member' };
-    const fremd = contacts.buildContactForm({ mode: 'edit', contact: linked }).content;
+    const fremd = markupOf(contacts.buildContactForm({ mode: 'edit', contact: linked }).content);
     const gruppe = emailGruppe(fremd);
     assert.match(gruppe, /type="email"[^>]*readonly/);
     assert.match(gruppe, /id="cm-email-locked"/);
@@ -2214,12 +2172,12 @@ test('Kontaktformular: E-Mail am verknuepften Kontakt eines ANDEREN ist nur-lese
 
     for (const user of [{ id: 7, role: 'member' }, { id: 1, role: 'admin' }]) {
       contacts.state.user = user;
-      const offen = emailGruppe(contacts.buildContactForm({ mode: 'edit', contact: linked }).content);
+      const offen = emailGruppe(markupOf(contacts.buildContactForm({ mode: 'edit', contact: linked }).content));
       assert.doesNotMatch(offen, /readonly/, `gesperrt fuer ${JSON.stringify(user)}`);
       assert.match(offen, /data-mv-add/);
     }
     contacts.state.user = { id: 9, role: 'member' };
-    const unverknuepft = emailGruppe(contacts.buildContactForm({ mode: 'edit', contact: { ...linked, family_user_id: null } }).content);
+    const unverknuepft = emailGruppe(markupOf(contacts.buildContactForm({ mode: 'edit', contact: { ...linked, family_user_id: null } }).content));
     assert.doesNotMatch(unverknuepft, /readonly/);
   } finally {
     contacts.state.user = vorher;
@@ -2228,7 +2186,7 @@ test('Kontaktformular: E-Mail am verknuepften Kontakt eines ANDEREN ist nur-lese
 
 test('Kontaktzeile mit `contacts: read`: Loeschen weg, jeder Leseweg bleibt', () => {
   withAccess({ contacts: 'read' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.doesNotMatch(html, /data-action="delete"/,
       'der eine schreibende Eintrag des Menues');
 
@@ -2252,7 +2210,7 @@ test('Kontakte-Kopf mit `contacts: read`: Kategorien, Auswahl und Import fallen 
   // Seit der Kopfregel mobil (2026-09-26) stehen die drei als Eintraege im
   // EINEN Werkzeugmenue - geprueft wird dieselbe Frage an ihrem neuen Ort.
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.toolbarActionsHtml();
+    const html = markupOf(contacts.toolbarActionsHtml());
     assert.match(html, /data-action="manage-categories"/);
     assert.match(html, /data-action="select-mode"/);
     assert.match(html, /data-action="import-vcard"/);
@@ -2260,7 +2218,7 @@ test('Kontakte-Kopf mit `contacts: read`: Kategorien, Auswahl und Import fallen 
     assert.match(html, /page-tools-btn/);
   });
   withAccess({ contacts: 'read' }, () => {
-    const html = contacts.toolbarActionsHtml();
+    const html = markupOf(contacts.toolbarActionsHtml());
     assert.doesNotMatch(html, /manage-categories/,
       'der Kategorie-Verwalter legt an und loescht - keine CSS-Regel hat ihn je erfasst');
     assert.doesNotMatch(html, /select-mode|contacts-select-cancel/,
@@ -2279,18 +2237,28 @@ test('Kontakte-Kopf mit `contacts: read`: Kategorien, Auswahl und Import fallen 
 
 test('Leere Kontaktliste mit `contacts: read`: kein Anlegen-CTA, Filter-Reset bleibt', () => {
   withAccess({ contacts: 'write' }, () => {
-    assert.match(contacts.contactsEmptyStateHtml(false), /data-action="empty-cta"/);
+    assert.match(markupOf(contacts.contactsEmptyStateHtml(false)), /data-action="empty-cta"/);
   });
   withAccess({ contacts: 'read' }, () => {
-    const leer = contacts.contactsEmptyStateHtml(false);
+    const leer = markupOf(contacts.contactsEmptyStateHtml(false));
     assert.doesNotMatch(leer, /empty-cta/);
     assert.match(leer, /contacts\.emptyTitle/);
     // „Zuruecksetzen" ist ein Filter, kein Schreibweg - und bleibt.
-    assert.match(contacts.contactsEmptyStateHtml(true), /data-action="reset-filters"/);
+    assert.match(markupOf(contacts.contactsEmptyStateHtml(true)), /data-action="reset-filters"/);
   });
 });
 
 /** Faengt die Optionen ab, mit denen eine Seite `openDetailView` ruft. */
+/** Wer den Geburtstagskopf zeichnet (draw, lit-html), braucht dessen Dokument statt des Suiten-`document`. */
+function mitLitDokument(fn) {
+  const eigenes = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try { return fn(); } finally {
+    if (eigenes) Object.defineProperty(globalThis, 'document', eigenes);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
+}
+
 function detailOptionen(fn) {
   const vorher = globalThis.__openDetailView;
   let letzte = null;
@@ -2302,8 +2270,13 @@ function detailOptionen(fn) {
   return letzte;
 }
 
-test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen, alles Lesen', () => {
+test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen, alles Lesen', async () => {
   const ids = (opts) => opts.actions.map((a) => a.id);
+  // Die Karte zeichnet mit lit-html, auch wenn der Einzelabruf sie nachliefert
+  // (ready -> refresh): das Dokument von lit bleibt, bis das durch ist.
+  const eigenes = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { value: litDocument, configurable: true, writable: true });
+  try {
 
   const schreibend = withAccess({ contacts: 'write' }, () => (
     detailOptionen(() => contacts.openContactDetail(kontakt()))
@@ -2326,6 +2299,11 @@ test('Kontakt-Detailansicht mit `contacts: read`: kein Bearbeiten, kein Loeschen
   assert.ok(ids(lesend).includes('contact-detail-export'));
   assert.equal(lesend.title, 'Dr. Meier');
   assert.ok(lesend.sections.length > 0);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    if (eigenes) Object.defineProperty(globalThis, 'document', eigenes);
+    else delete (/** @type {any} */ (globalThis)).document;
+  }
 });
 
 // -------------------------------------------------------------------------
@@ -2465,7 +2443,7 @@ test('Geburtstage fragen `calendar`, nicht `birthdays` - sonst faellt die Frage 
 
 test('Geburtstagszeile mit Schreibrecht: zwei Knoepfe und zwei Wischflaechen', () => {
   withAccess({ calendar: 'write' }, () => {
-    const html = birthdays.birthdayItemHtml(geburtstag());
+    const html = markupOf(birthdays.birthdayItemHtml(geburtstag()));
     assert.match(html, /data-action="edit"/);
     assert.match(html, /data-action="delete"/);
     assert.match(html, /swipe-reveal--edit/);
@@ -2476,7 +2454,7 @@ test('Geburtstagszeile mit Schreibrecht: zwei Knoepfe und zwei Wischflaechen', (
 
 test('Geburtstagszeile mit `calendar: read`: beide Handlungen weg, die Auskunft bleibt', () => {
   withAccess({ calendar: 'read' }, () => {
-    const html = birthdays.birthdayItemHtml(geburtstag());
+    const html = markupOf(birthdays.birthdayItemHtml(geburtstag()));
     assert.doesNotMatch(html, /data-action="edit"/);
     assert.doesNotMatch(html, /data-action="delete"/);
     assert.doesNotMatch(html, /swipe-reveal/,
@@ -2606,10 +2584,10 @@ test('Leere Geburtstagsliste mit `calendar: read`: kein Anlegen-CTA', () => {
   birthdays.state.query = '';
   try {
     withAccess({ calendar: 'write' }, () => {
-      assert.match(birthdays.emptyStateHtml(), /id="birthdays-empty-cta"/);
+      assert.match(markupOf(birthdays.emptyStateHtml()), /id="birthdays-empty-cta"/);
     });
     withAccess({ calendar: 'read' }, () => {
-      const html = birthdays.emptyStateHtml();
+      const html = markupOf(birthdays.emptyStateHtml());
       assert.doesNotMatch(html, /birthdays-empty-cta/);
       assert.match(html, /birthdays\.emptyTitle/);
     });
@@ -2641,23 +2619,24 @@ function mitGeburtstagen(liste, fn) {
 
 test('Geburtstagszeile: die Textspalte ist fuer Lesende UND Schreibende der Weg zum Eintrag (H8)', () => {
   withAccess({ calendar: 'write' }, () => {
-    const html = birthdays.birthdayItemHtml(geburtstag());
+    const html = markupOf(birthdays.birthdayItemHtml(geburtstag()));
     // Bis R8 blieb die Spalte mit Schreibrecht ein `div`: ein Tipp auf die
     // Zeile tat nichts, waehrend der Wisch-Chevron Navigation versprach.
     // `data-md-focus` (R10): im Split landet der Pfeiltasten-Fokus auf diesem
     // Knopf - weitere Attribute aendern nichts an der Regel.
-    assert.match(html, /<button type="button" class="list-row__main list-row__main--interactive" data-open="9"[^>]*>/,
+    // Reihenfolgefrei: lit-html setzt gebundene Attribute (data-open) hinter die festen.
+    assert.match(html, /<button (?=[^>]*\btype="button")(?=[^>]*\bclass="list-row__main list-row__main--interactive")(?=[^>]*\bdata-open="9")[^>]*>/,
       'mit Schreibrecht ist die Hauptspalte ein Knopf, der den Editor oeffnet');
     assert.doesNotMatch(html, /<div class="list-row__main">/);
     assert.doesNotMatch(html, /swipe-row--static/, 'Schreibende behalten die Geste und ihren Chevron');
   });
   withAccess({ calendar: 'read' }, () => {
-    assert.match(birthdays.birthdayItemHtml(geburtstag()), /class="swipe-row swipe-row--static"/,
+    assert.match(markupOf(birthdays.birthdayItemHtml(geburtstag())), /class="swipe-row swipe-row--static"/,
       'Nur-Lesende sehen keinen Chevron, der eine Geste verspricht');
   });
   withAccess({ calendar: 'read' }, () => {
-    const html = birthdays.birthdayItemHtml(geburtstag());
-    const knopf = /<button type="button" class="list-row__main list-row__main--interactive" data-open="9"[^>]*>([\s\S]*?)<\/button>/.exec(html);
+    const html = markupOf(birthdays.birthdayItemHtml(geburtstag()));
+    const knopf = /<button (?=[^>]*\btype="button")(?=[^>]*\bclass="list-row__main list-row__main--interactive")(?=[^>]*\bdata-open="9")[^>]*>([\s\S]*?)<\/button>/.exec(html);
     assert.ok(knopf, 'ohne diesen Knopf oeffnet bei `read` gar nichts - und die Notiz ist auf dem Telefon ausgeblendet');
     assert.match(knopf[1], /Oma Erna/, 'der Knopf traegt die Zeile selbst, nicht eine leere Flaeche');
     assert.doesNotMatch(knopf[1], /<div/, 'in einem `button` steht nur Phrasing-Inhalt');
@@ -2670,7 +2649,7 @@ test('R17 E7: ein Tipp auf die Geburtstagszeile oeffnet das Leseblatt, Bearbeite
   const eintrag = geburtstag();
   let blatt = null;
   const editor = mitGeburtstagen([eintrag], () => withAccess({ calendar: 'write' }, () => modalOptionen(() => {
-    blatt = detailOptionen(() => birthdays.onListClick(klickAuf({ '[data-open]': { dataset: { open: '9' } } })));
+    blatt = detailOptionen(() => mitLitDokument(() => birthdays.onListClick(klickAuf({ '[data-open]': { dataset: { open: '9' } } }))));
   })));
   assert.ok(blatt, 'der Tipp oeffnet die geteilte Leseansicht (openDetailView)');
   assert.equal(editor, null, 'und NICHT den Editor - kein Formular, keine Tastatur');
@@ -2686,7 +2665,7 @@ test('R17 E7: ein Tipp auf die Geburtstagszeile oeffnet das Leseblatt, Bearbeite
   const geschlossen = [];
   let offen = null;
   const vorher = globalThis.__openModal;
-  globalThis.__openModal = (opts) => { offen = opts; };
+  globalThis.__openModal = (opts) => { offen = { ...opts, content: mountedMarkup(opts) }; };
   try {
     await blatt.actions[1].onClick({ close: async (o) => { geschlossen.push(o); } });
   } finally {
@@ -2777,8 +2756,9 @@ function leseErinnerung(html) {
 function auswahlAusMarkup(html, id) {
   const block = new RegExp(`<select[^>]*id="${id}"[^>]*>([\\s\\S]*?)</select>`).exec(html);
   assert.ok(block, `keine Auswahl #${id} im Markup`);
-  const optionen = [...block[1].matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)<\/option>/g)]
-    .map(([, value, attrs, label]) => ({ value, selected: /\bselected\b/.test(attrs), label }));
+  // fake-dom schreibt ein leeres Attribut nackt (`<option value>`, lit-html).
+  const optionen = [...block[1].matchAll(/<option value(?:="([^"]*)")?([^>]*)>([^<]*)<\/option>/g)]
+    .map(([, value = '', attrs, label]) => ({ value, selected: /\bselected\b/.test(attrs), label }));
   assert.ok(optionen.length, `#${id} ohne Optionen - der Leser passt nicht mehr zum Markup`);
   return { optionen, gewaehlt: optionen.find((o) => o.selected) ?? optionen[0] };
 }
@@ -2884,6 +2864,43 @@ async function geburtstagSpeichern(eintrag, { mode = 'edit', bedienen = async ()
 }
 
 const ERINNERUNGSFELDER = ['reminder_offset', 'reminder_custom_amount', 'reminder_custom_unit'];
+
+// Folge auf #2364: "Bild entfernen" verschwindet unter dem Fokus. Der Fokus
+// gehoert danach an "Bild waehlen" (#birthday-preview) daneben - der Handler
+// rief einen nie deklarierten Namen und warf, der Fokus fiel auf BODY.
+test('Bild entfernen: der Fokus geht an "Bild waehlen", nicht an BODY', async () => {
+  /** @type {string | null} */
+  let fokus = null;
+  const { body } = await geburtstagSpeichern(geburtstag({ photo_data: 'data:image/png;base64,AAAA' }), {
+    // Der Helfer leitet `bedienen` aus seinem Vorgabewert ab (ohne Parameter).
+    bedienen: /** @type {any} */ (/** @param {Record<string, any>} el */ async (el) => {
+      el['#birthday-preview'].focus = () => { fokus = '#birthday-preview'; };
+      el['#bd-remove-photo'].focus = () => { fokus = '#bd-remove-photo'; };
+      // Die Vorschau zeichnet mit lit-html (draw): dafuer gilt dessen Dokument.
+      await mitLitDokument(() => el['#bd-remove-photo'].feuern('click'));
+      assert.equal(el['#bd-remove-photo'].hidden, true, 'ohne Bild verschwindet der Knopf');
+    }),
+  });
+  assert.equal(fokus, '#birthday-preview', 'der Fokus landet auf dem Bildwaehler daneben');
+  assert.equal(body.photo_data, null, 'das Bild ist wirklich weg');
+});
+
+// Der Knopf folgt dem Bild, nicht nur dem Entfernen: tippt jemand den Namen,
+// zeichnet die Vorschau neu und mit ihr der Knopf (renderPreview).
+test('Bild entfernen: der Knopf folgt dem Bild, auch beim Tippen des Namens', async () => {
+  for (const [photo, hidden] of [['data:image/png;base64,AAAA', false], [null, true]]) {
+    /** @type {boolean | null} */
+    let gesehen = null;
+    await geburtstagSpeichern(geburtstag({ photo_data: photo }), {
+      bedienen: /** @type {any} */ (/** @param {Record<string, any>} el */ async (el) => {
+        el['#bd-remove-photo'].hidden = !hidden;
+        await mitLitDokument(() => el['#bd-name'].feuern('input'));
+        gesehen = el['#bd-remove-photo'].hidden;
+      }),
+    });
+    assert.equal(gesehen, hidden, `${photo ? 'mit' : 'ohne'} Bild: hidden=${hidden}`);
+  }
+});
 
 // #2095: "Jahr unbekannt" im Editor. Angehakt gehen Monat und Tag mit dem
 // Platzhalterjahr und der Marke an den Server, nie ein erfundenes Jahr; ohne
@@ -3016,22 +3033,15 @@ test('Editor und Leseansicht nennen fuer jeden gespeicherten Wert dieselbe Erinn
 });
 
 test('„Weitere Einstellungen" klappt fuer `null` auf wie fuer \'0\' - beide heissen „Am Tag selbst"', () => {
-  // Die Entscheidung trifft der Aufrufer; der Loader-Stub reicht die Optionen
-  // von `advancedSection()` nur mit diesem Haken heraus.
+  // Die Entscheidung trifft der Aufrufer; die Falte (`advancedSectionMarkup`,
+  // utils/fold-markup.ts) traegt sie als `open` am <details>.
   const aufgeklappt = (over) => {
-    let optionen = null;
-    const vorher = globalThis.__advancedSection;
-    globalThis.__advancedSection = (inner, opts) => { optionen = opts; return String(inner); };
-    try {
-      withAccess({ calendar: 'write' }, () => modalOptionen(() => birthdays.openBirthdayModal({
-        mode: 'edit', birthday: geburtstag({ notes: null, name_day: null, ...over }),
-      })));
-    } finally {
-      if (vorher === undefined) delete globalThis.__advancedSection;
-      else globalThis.__advancedSection = vorher;
-    }
-    assert.ok(optionen, 'der Editor baut „Weitere Einstellungen" ueber advancedSection()');
-    return optionen.open;
+    const html = withAccess({ calendar: 'write' }, () => modalOptionen(() => birthdays.openBirthdayModal({
+      mode: 'edit', birthday: geburtstag({ notes: null, name_day: null, ...over }),
+    }))).content;
+    const falte = /<details class="form-advanced"[^>]*>/.exec(html)?.[0];
+    assert.ok(falte, 'der Editor baut „Weitere Einstellungen" als Falte');
+    return /\bopen\b/.test(falte);
   };
 
   assert.equal(aufgeklappt({ reminder_offset: '0' }), true, '„Am Tag selbst" weicht von der Vorgabe ab');
@@ -3138,10 +3148,14 @@ test('Ein Wert, den der Editor nicht anbietet, steht als eigene Option da, wie e
   assert.equal(auswahlAusMarkup(geburtstagsEditor(geburtstag({ reminder_offset: 'abc' })), 'bd-reminder-offset').gewaehlt.value, '0');
 
   // Der gespeicherte Wert steht jetzt im Markup, und die API nimmt jeden Text:
-  // er geht durch esc() wie jeder Nutzerwert.
-  const roh = geburtstagsEditor(geburtstag({ reminder_offset: '5"><img src=x onerror=alert(1)>' }));
-  assert.doesNotMatch(roh, /<img src=x/);
-  assert.match(roh, /value="5&quot;&gt;&lt;img/);
+  // lit-html bindet ihn als Attribut (setAttribute), er wird nie Markup. Der
+  // Serialisierer maskiert im Attribut nur `&` und `"` - deshalb der Baum.
+  const angriff = '5"><img src=x onerror=alert(1)>';
+  const roh = geburtstagsEditor(geburtstag({ reminder_offset: angriff }));
+  const baum = parseHtml(roh);
+  assert.equal(select(baum, 'img').length, 0, 'kein eingeschleustes Element');
+  assert.ok(select(baum, '#bd-reminder-offset option').some((o) => o.getAttribute('value') === angriff),
+    'der Wert steht unveraendert als Attribut der Option');
 });
 
 test('Ein unbekannter Wert bleibt beim Speichern ohne Wahl stehen, „Keine" schaltet ihn ab', async () => {
@@ -3231,9 +3245,9 @@ test('Leerzustaende bei `read`: kein Satz, der zu einem fehlenden Knopf schickt'
   Object.assign(notes.state, { notes: [], filterQuery: '', filterCreator: '', filterCategoryIds: [] });
   birthdays.state.query = '';
   const seiten = [
-    ['contacts', 'calendar', () => contacts.contactsEmptyStateHtml(false), 'contacts'],
-    ['notes', 'calendar', () => notes.notesEmptyStateHtml(false), 'notes'],
-    ['calendar', 'contacts', () => birthdays.emptyStateHtml(), 'birthdays'],
+    ['contacts', 'calendar', () => markupOf(contacts.contactsEmptyStateHtml(false)), 'contacts'],
+    ['notes', 'calendar', () => notesEmpty(false), 'notes'],
+    ['calendar', 'contacts', () => markupOf(birthdays.emptyStateHtml()), 'birthdays'],
   ];
   try {
     for (const [modul, anderes, leer, ns] of seiten) {
@@ -5575,7 +5589,7 @@ test('Dokument-Betrachter: Bearbeiten nur mit Schreibrecht auf die Dokumente', (
 
 test('Kanon R5: Kontaktzeile nennt die Person an Anrufen und am Mehr-Menue', () => {
   withAccess({ contacts: 'write' }, () => {
-    const html = contacts.renderContactItem(kontakt());
+    const html = markupOf(contacts.renderContactItem(kontakt()));
     assert.match(html, /href="tel:[^"]*"[^>]*aria-label="contacts\.callNamed\{&quot;name&quot;:&quot;Dr\. Meier&quot;\}"/,
       'zwoelf Zeilen, die alle "Anrufen" heissen, sind fuer den Screenreader eine');
     assert.match(html, /contact-more-menu__trigger popover-menu__trigger"[^>]*aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Dr\. Meier&quot;\}"/);
@@ -5584,10 +5598,10 @@ test('Kanon R5: Kontaktzeile nennt die Person an Anrufen und am Mehr-Menue', () 
 
 test('Kanon R5: Geburtstagszeile nennt die Person an Bearbeiten und Loeschen', () => {
   withAccess({ calendar: 'write' }, () => {
-    const html = birthdays.birthdayItemHtml({
+    const html = markupOf(birthdays.birthdayItemHtml({
       id: 5, name: 'Oma Ingrid', birth_date: '1955-03-01', next_birthday: '2027-03-01',
       days_until: 156, age_next: 72,
-    });
+    }));
     // Seit R18 (2026-10-07) traegt die Zeile EINEN Mehr-Knopf; er nennt die
     // Person, Bearbeiten und Loeschen sind seine Eintraege mit Wort.
     assert.match(html, /class="row-action row-action--more popover-menu__trigger"[^>]*aria-label="common\.moreActionsNamed\{&quot;name&quot;:&quot;Oma Ingrid&quot;\}"/);
@@ -5709,7 +5723,7 @@ test('Kanon R5: der Lesedialog einer Notiz fuehrt "Bearbeiten" als Primaerknopf,
 
 test('Kanon R5: Notizkarte nennt die Notiz an Oeffnen und Loeschen', () => {
   mitEchtemMarkdown(() => withAccess({ notes: 'write' }, () => {
-    const html = notes.renderNoteCard(notiz({ title: '' }));
+    const html = notesCard(notiz({ title: '' }));
     // Ohne Titel nennt sie die erste Zeile, ohne Markdown-Zeichen.
     assert.match(html, /class="note-card__open"[^>]*aria-label="notes\.openNamed\{&quot;name&quot;:&quot;Milch&quot;\}"/);
     // Seit D6 (Critique 2026-10-16) loescht die Karte ueber ihren Mehr-Knopf:
@@ -5730,20 +5744,19 @@ test('Kanon R5: die Geburtstagsdialoge tragen den Modulton selbst - sie haengen 
   assert.ok(setzt('.bd-import'), '.bd-import setzt --module-accent');
 });
 
-test('Kanon R5: der Kanban-Statusknopf trifft auf --target-base, obwohl er 24px zeigt', async () => {
-  const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../public/styles/tasks.css', import.meta.url), 'utf8');
-  const regeln = [...eachRule(css)];
-  const knopf = regeln.find((r) => r.selector === '.kanban-card__status-btn');
-  const flaeche = regeln.find((r) => r.selector === '.kanban-card__status-btn::before');
-  assert.ok(knopf && /position:\s*relative/.test(knopf.body), 'der Knopf ist Bezugsrahmen seines ::before');
-  assert.doesNotMatch(knopf.body, /overflow\s*:/, 'overflow am Knopf clippte das eigene ::before (die Falle am Budget-Titel)');
-  assert.ok(flaeche, 'ohne ::before ist die 24px-Box die ganze Trefferflaeche');
-  assert.match(flaeche.body, /content:\s*''/);
-  assert.match(flaeche.body, /position:\s*absolute/);
+test('Kanon R5: der Kanban-Statusknopf trifft auf --target-base, obwohl er 24px zeigt', () => {
+  const knopf = () => elementOf(withAccess({ tasks: 'write' }, () => markupOf(tasks.renderKanbanCard({ id: 7, title: 'Tisch decken', status: 'open', visibility: 'all', subtasks: [] }))),
+    'button.kanban-card__status-btn');
+  const gilt = (/** @type {string} */ prop, /** @type {any} */ opts = {}) => AUFGABEN_KASKADE.value(knopf(), prop, { env: DESKTOP, ...opts });
+  assert.equal(gilt('position'), 'relative', 'der Knopf ist Bezugsrahmen seines ::before');
+  for (const prop of ['overflow', 'overflow-x', 'overflow-y']) {
+    assert.ok([null, 'visible'].includes(gilt(prop)), `${prop} am Knopf clippte das eigene ::before (die Falle am Budget-Titel)`);
+  }
+  assert.equal(gilt('content', { pseudo: 'before' }), "''", 'ohne ::before ist die 24px-Box die ganze Trefferflaeche');
+  assert.equal(gilt('position', { pseudo: 'before' }), 'absolute');
   // Senkrecht auf --target-base; waagerecht etwas ueber die Kapsel hinaus,
   // seit sie ihr Verb traegt (R24, G2-Aufgaben-P3-4) und breiter als hoch ist.
-  assert.match(flaeche.body, /inset-block:\s*calc\(\(100% - var\(--target-base\)\) \/ 2\)/);
+  assert.equal(gilt('inset-block', { pseudo: 'before' }), `calc((100% - ${token('--target-base')}) / 2)`);
 });
 
 // -------------------------------------------------------------------------
@@ -5774,14 +5787,14 @@ test('R8 H14: Kontakt-Auswahl ist ein Knopf mit Auswahlkreis und Objektnamen, ke
   try {
     contacts.state.selectMode = true;
     contacts.state.selected = new Set([7]);
-    const an = contacts.renderContactItem({ id: 7, name: 'Ada Lovelace' });
+    const an = markupOf(contacts.renderContactItem({ id: 7, name: 'Ada Lovelace' }));
     assert.doesNotMatch(an, /type="checkbox"/, 'die native Checkbox ist weg');
     assert.match(an, /<button type="button" class="select-circle select-circle--on" data-select="7"\s+aria-pressed="true" aria-label="contacts\.selectNamed\{&quot;name&quot;:&quot;Ada Lovelace&quot;\}"/);
     assert.match(an, /<div class="contact-item__open list-row__main--interactive contact-item__select">/,
       'die Zeile bleibt Trefflaeche, ist aber kein Knopf mit aria-label, der Name und Nummer verschluckt');
-    const aus = contacts.renderContactItem({ id: 8, name: 'Grace' });
+    const aus = markupOf(contacts.renderContactItem({ id: 8, name: 'Grace' }));
     assert.match(aus, /<button type="button" class="select-circle" data-select="8"\s+aria-pressed="false"/);
-    assert.match(contacts.renderContactItem({ id: 9, name: 'Papa', family_user_id: 3 }), /data-select="9"[^>]*disabled>/,
+    assert.match(markupOf(contacts.renderContactItem({ id: 9, name: 'Papa', family_user_id: 3 })), /data-select="9"[^>]*disabled>/,
       'Familien-Kontakte sind einzeln nicht loeschbar und damit nicht waehlbar');
 
     // Der Tipp als Programm: Menge, aria-pressed, Kreis und Zeile gehen zusammen.
@@ -5867,8 +5880,8 @@ test('D7: der Dialog verknuepft nur mit Kontakte-Sicht und nie einen Mitglieder-
   withAccess({ calendar: 'write', contacts: 'none' }, () => {
     assert.equal(birthdays.mayLinkContacts({ id: 1 }), false, 'ohne Kontakte nur "Keiner" und ein 403');
   });
-  const html = birthdays.contactLinkFieldHtml({ id: 1, contact_id: 7, contact_name: 'Mike <M>' });
-  assert.match(html, /<option value="7" selected>Mike &lt;M&gt;<\/option>/, 'der verknuepfte steht sofort, mit esc()');
+  const html = markupOf(birthdays.contactLinkFieldHtml({ id: 1, contact_id: 7, contact_name: 'Mike <M>' }));
+  assert.match(html, /<option (?=[^>]*\bvalue="7")(?=[^>]*\bselected\b)[^>]*>Mike &lt;M&gt;<\/option>/, 'der verknuepfte steht sofort, maskiert');
   assert.match(html, /aria-describedby="bd-contact-hint"/);
 });
 
@@ -5886,19 +5899,35 @@ test('D7: der Hinweis "Ein Kontakt heisst genauso" nur mit Schreibrecht und nur 
 });
 
 test('D7/a3 Klein: das Datum im Detailkopf traegt sein Etikett', () => {
-  const head = birthdays.birthdayDetailHead({ id: 1, name: 'Mike', next_birthday: '2026-11-02', next_age: 41, days_until: 10 });
+  const head = mitLitDokument(() => birthdays.birthdayDetailHead({ id: 1, name: 'Mike', next_birthday: '2026-11-02', next_age: 41, days_until: 10 }));
   assert.match(head.subtitle, /^birthdays\.nextBirthdayOn/, 'zwei Daten untereinander, eins davon ohne Namen');
 });
 
 // R23 S10 (Critique G1 P3): "Weitere Angaben" im Geburtstag nennt seinen
 // Inhalt, und der Import aus den Kontakten traegt das Zeichen der Kontakte.
 test('R23: Geburtstag - der Aufklapper sagt, was drin ist; der Import zeigt das Kontakte-Zeichen', () => {
-  const src = readFileSync(new URL('../public/pages/birthdays.js', import.meta.url), 'utf8');
-  assert.match(src, /hint: birthdayAdvancedTopics\(mayLinkContacts\(birthday\)\)/);
-  const fn = src.slice(src.indexOf('function birthdayAdvancedTopics('), src.indexOf('function birthdayPreviewHtml('));
-  for (const key of ['newLabel.contacts', 'birthdays.nameDayLabel', 'birthdays.notesLabel', 'reminders.sectionTitle']) assert.ok(fn.includes(`t('${key}')`), key);
-  assert.match(fn, /new Intl\.ListFormat\(getLocale\(\)/);
-  assert.match(src, /\{ action: 'import-contacts', label: t\('birthdays\.importButton'\), icon: 'book-user' \}/);
+  const themen = ['birthdays.nameDayLabel', 'birthdays.notesLabel', 'reminders.sectionTitle'];
+  /** @param {Record<string, string>} rechte */
+  const hinweis = (rechte) => {
+    const offen = withAccess(rechte, () => modalOptionen(() => birthdays.openBirthdayModal({ mode: 'create', birthday: null })));
+    assert.ok(offen, 'mit Schreibrecht geht der Editor auf');
+    const treffer = select(parseHtml(offen.content), 'details.form-advanced .form-advanced__hint');
+    assert.equal(treffer.length, 1, 'der Aufklapper traegt genau einen Hinweis');
+    return treffer[0].textContent;
+  };
+  const liste = (/** @type {string[]} */ teile) => new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' }).format(teile);
+  assert.equal(hinweis({ calendar: 'write', contacts: 'read' }), liste(['newLabel.contacts', ...themen]),
+    'mit Kontakte-Sicht: der Kontakt zuerst, als Satz der Sprache verbunden');
+  assert.equal(hinweis({ calendar: 'write', contacts: 'none' }), liste(themen), 'ohne Kontakte-Sicht kein Kontakt im Hinweis');
+
+  const menue = withAccess({ calendar: 'write', contacts: 'read' }, () => parseHtml(birthdays.importActionHtml()));
+  const eintraege = select(menue, '[data-action="import-contacts"]');
+  // Breit steht er als Direktknopf, unter 390px im "..." (pageToolsMenuHtml).
+  assert.ok(eintraege.length > 0, 'der Import steht im Werkzeug');
+  for (const eintrag of eintraege) {
+    assert.equal(select(eintrag, '[data-lucide="book-user"]').length, 1, 'mit dem Zeichen der Kontakte');
+    assert.match(eintrag.textContent + (eintrag.getAttribute('aria-label') ?? ''), /birthdays\.importButton/, 'und seinem Namen');
+  }
 });
 
 // R23 G5-P2 (Ulas 25.10.): heisst ein Kontakt anders, hat aber denselben
@@ -5906,8 +5935,8 @@ test('R23: Geburtstag - der Aufklapper sagt, was drin ist; der Import zeigt das 
 // an. Die Zeile fragt jetzt "Mit X verknuepfen?" und hat keinen Haken.
 test('R23 G5-P2: Importzeile mit Vorschlag fragt "Mit X verknuepfen?" statt anzulegen', () => {
   const plain = { id: 4, name: 'Tante Ingrid', birthday: '1961-09-17', birthday_year_unknown: false, already_imported: false };
-  assert.match(birthdays.importCandidateRowHtml(plain), /type="checkbox" value="4"/, 'ohne Vorschlag: der Haken');
-  const html = birthdays.importCandidateRowHtml({ ...plain, suggested_birthday_id: 31, suggested_birthday_name: 'Ingrid <b>' });
+  assert.match(markupOf(birthdays.importCandidateRowHtml(plain)), /type="checkbox" value="4"/, 'ohne Vorschlag: der Haken');
+  const html = markupOf(birthdays.importCandidateRowHtml({ ...plain, suggested_birthday_id: 31, suggested_birthday_name: 'Ingrid <b>' }));
   assert.doesNotMatch(html, /type="checkbox"/, 'kein Haken, der eine zweite Zeile anlegt');
   assert.match(html, /data-import-link="31" data-contact-id="4"/);
   assert.match(html, /birthdays\.importLinkSuggest/);

@@ -278,6 +278,7 @@ main#component-root
         align-items: start
         row-gap: 16px
         column-gap: 24px
+        grid-template-columns: minmax(0px, 720px) minmax(360px, 1fr)
         div.page-columns__main
           display: flex
           box-sizing: border-box
@@ -360,6 +361,7 @@ main#component-root
                   align-items: center
                   row-gap: 12px
                   column-gap: 12px
+                  grid-template-columns: 48px 1fr auto
                   cursor: pointer
                   div.housekeeping-avatar
                     display: grid
@@ -725,6 +727,7 @@ dialog#shared-modal-overlay.modal-overlay
           align-items: center
           row-gap: 16px
           column-gap: 16px
+          grid-template-columns: auto 1fr
           user-select: text
           button#housekeeping-avatar-btn.housekeeping-avatar.housekeeping-avatar--lg
             display: grid
@@ -894,6 +897,7 @@ dialog#shared-modal-overlay.modal-overlay
           align-items: end
           row-gap: 12px
           column-gap: 12px
+          grid-template-columns: repeat(3, minmax(0px, 1fr))
           user-select: text
           label.housekeeping-field
             display: grid
@@ -1177,6 +1181,7 @@ dialog#shared-modal-overlay.modal-overlay
               align-items: end
               row-gap: 12px
               column-gap: 12px
+              grid-template-columns: minmax(0px, 1fr) minmax(0px, 1fr)
               user-select: text
               label.housekeeping-field
                 display: grid
@@ -1288,6 +1293,7 @@ dialog#shared-modal-overlay.modal-overlay
                   box-sizing: border-box
                   row-gap: 8px
                   column-gap: 8px
+                  grid-template-columns: minmax(0px, 1fr) minmax(88px, 0.55fr)
                   user-select: text
                   select#housekeeping-worker-birth-date-month.birth-date-field__select.form-input
                     min-height: 48px

@@ -210,6 +210,27 @@ export abstract class ElementAttributes extends Directive {
   }
 }
 
+class ImageSource extends ElementAttributes {
+  override render(_url: string): unknown {
+    return nothing;
+  }
+
+  protected attributes([url]: unknown[]) {
+    return { src: String(url) };
+  }
+}
+
+/**
+ * The `src` of an uploaded picture on an `<img>` that carries its own class
+ * and alt text (`<img class="avatar" ${imageSource(url)} alt=${name}>`): the
+ * picture is a `data:` URL, which `safeUrl()` refuses for a URL binding
+ * (LIT-URL); for an image it is no script. `namedImage()`/`lazyImage()` build
+ * the whole node and set no class. The argument is a string, so `sameMarkup`
+ * compares it. (subscriptions/common.ts keeps a local copy until its next
+ * window.)
+ */
+export const imageSource = directive(ImageSource);
+
 /** True for a value that draws nothing: `nothing`, null, undefined. */
 export function isEmptyMarkup(value: Markup | null | undefined) {
   return value == null || value === nothing;

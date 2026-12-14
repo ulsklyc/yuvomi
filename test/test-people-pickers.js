@@ -23,7 +23,7 @@
 import test from 'node:test';
 import { markupOf } from './lit-markup.js';
 import assert from 'node:assert/strict';
-import { pageSource, tasksSource } from './page-files.js';
+import { pageSource } from './page-files.js';
 
 globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
@@ -742,18 +742,13 @@ test('personChipsHtml: Alle vorn als Text, je Person Scheibe + Vorname, der Nach
   }
 });
 
-test('R24: Aufgaben-Verlauf, Filterblatt, Belohnungen und Kalender bauen ihre Personen mit personChipsHtml', async () => {
-  const { readFileSync } = await import('node:fs');
-  const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
-  const tasksSrc = tasksSource();
-  assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'history-user'[\s\S]{0,300}className: 'page-chip-row history-people'/, 'Verlauf');
-  assert.match(tasksSrc, /personChipsHtml\(\{\s*filter: 'assigned_to'/, 'Filterblatt');
-  assert.doesNotMatch(tasksSrc, /group-toggle history-people|history-people__mark|data-history-user/, 'kein Umschalter-Dialekt mehr im Verlauf');
-  assert.match(read('pages/rewards.js'), /personChipsHtml\(\{\s*filter: 'ledger-member'/, 'Belohnungen');
+test('R24: Kalender und Notizen bauen ihre Personen mit personChipsHtml', () => {
+  // Aufgaben-Verlauf und Filterblatt misst test:tasks-page, den Verlauf der
+  // Belohnungen test:rewards-page an der gezeichneten Seite.
   assert.match(pageSource('calendar'), /personChipsHtml\(\{\s*filter: 'person'/, 'Kalender');
   // S10 (G4-Notizen-P3-2): der Verfasserfilter der Notizen war die vierte
   // Form - Namen-Chips ohne Scheibe, von Hand gebaut.
-  const notesSrc = read('pages/notes.js');
+  const notesSrc = pageSource('notes');
   assert.match(notesSrc, /personChipsHtml\(\{\s*filter: 'creator'[\s\S]{0,400}className: 'notes-filter-group'/, 'Notizen');
   assert.doesNotMatch(notesSrc, /dataset\.creator|\[data-creator\]/, 'kein handgebauter Namen-Chip mehr');
 });

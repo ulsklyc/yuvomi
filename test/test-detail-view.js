@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { isPrecachedSource } from './dist-build.js';
-import { pageSourceFiles, overviewBuildSource, pageSource, tasksSource } from './page-files.js';
+import { pageSourceFiles, overviewBuildSource, pageSource } from './page-files.js';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
@@ -41,10 +41,10 @@ const modalJs    = () => read('public/components/modal.js');
 // Since phase 4, B3 the focus helpers live here; modal.js re-exports them.
 const dialogFocusTs = () => read('public/components/dialog-focus.ts');
 const calendarJs = async () => pageSource('calendar');
-const tasksJs    = () => tasksSource();
+const tasksJs    = () => pageSource('tasks');
 const taskDetailJs = () => read('public/components/task-detail.js');
 const dashboardJs  = () => overviewBuildSource();
-const contactsJs = () => read('public/pages/contacts.js');
+const contactsJs = () => pageSource('contacts');
 const rruleJs    = () => read('public/rrule-ui.js');
 
 // Die neuen Keys, gruppiert nach ihrem Namensraum in den Locale-Dateien.
@@ -141,7 +141,7 @@ test('die Module mit Leseansicht nutzen genau diese Abbrechen-API (#738)', async
   for (const [name, src] of [
     ['tasks.js', await tasksJs()],
     ['recipes.js', await read('public/pages/recipes.js')],
-    ['shopping.js', await read('public/pages/shopping.js')],
+    ['shopping.js', await pageSource('shopping')],
   ]) {
     assert.match(src, /data-action="close-modal"/, `${name} baut sein Abbrechen über die geteilte API`);
   }
@@ -467,9 +467,9 @@ test('jeder Weg zu einer bestehenden Aufgabe führt in die Detailansicht', async
   // Verlauf in Liste + Detail (#1550): ein Verlaufseintrag hat keinen eigenen
   // Aufruf mehr, er geht durch denselben Baustein (`openHistoryEntry` ->
   // `taskMd.open`, darunter `openTaskSheet`) - daher einer weniger.
-  const detailCalls = [...src.matchAll(/^\s+openTaskView\(task, reminder, container\);$/gm)];
+  const detailCalls = [...src.matchAll(/^\s+(?:taskHooks\.)?openTaskView!?\(task, reminder, container\);$/gm)];
   assert.equal(detailCalls.length, 3, 'Kanban, Wischen und openTaskSheet (Listenzeile/Stift/Deep-Link/Verlauf)');
-  assert.match(src, /function openHistoryEntry\(id, trigger, container\) \{\n  if \(taskMd\) taskMd\.open\(id, trigger\);\n  else openTaskSheet\(id, container\);/,
+  assert.match(src, /function openHistoryEntry\(id[^,]*, trigger[^,]*, container[^)]*\) \{\n  if \((?:taskState\.)?taskMd\) (?:taskState\.)?taskMd\.open\(id, trigger\);\n  else (?:taskHooks\.)?openTaskSheet!?\(id, container\);/,
     'der Verlauf fuehrt ueber den Baustein bzw. openTaskSheet in dieselbe Ansicht');
   assert.match(src, /openTaskView\(task, reminder, container, \{ pane: body \}\)/,
     'die Detailspalte zeigt dieselbe Leseansicht, nicht eine eigene');
@@ -489,7 +489,7 @@ test('die Wisch-Geste heißt Ansehen, nicht Bearbeiten', async () => {
 
 test('die Aufgaben-Verdrahtung ist zweigeteilt und behält die Tag-Reihenfolge', async () => {
   const src = await tasksJs();
-  assert.match(src, /function wireTaskForm\(panel, \{ task = null, container = null, onChanged = \(\) => loadTasks\(container\) \}\)/);
+  assert.match(src, /function wireTaskForm\(panel(?:: \w+)?, \{ task = null, container = null, onChanged = \(\) => loadTasks\(container\) \}/);
 
   // modalTags ist ein Working-Set, das renderTagChips direkt nach dem Rendern
   // liest - es muss VOR renderModalContent gesetzt werden. Der Mount-Block
@@ -827,7 +827,7 @@ test('Fußzeilen-Aktionen schließen die Detailansicht mit force', async () => {
   const pages = [
     ['calendar.js', await calendarJs()],
     ['tasks.js',    await tasksJs()],
-    ['contacts.js', await contactsJs()],
+    ['contacts', await contactsJs()],
   ];
   for (const [name, src] of pages) {
     const lines = src.split('\n');
@@ -884,7 +884,7 @@ test('der Wechsel ins Formular wartet auf die nachgeladenen Mehrfachwerte', asyn
   const body = fn.slice(0, fn.indexOf('\n}\n'));
   assert.match(body, /const ready = fetchFullContact\(/, 'Einzelabruf als ready-Promise');
   assert.match(body, /\bready,/, 'ready wird an edit übergeben');
-  assert.match(body, /mount: \(panel, pane\)/, 'Formular entsteht erst beim Wechsel');
+  assert.match(body, /mount: \(panel(?:: HTMLElement)?, pane(?:: HTMLElement)?\)/, 'Formular entsteht erst beim Wechsel');
   assert.match(body, /buildContactForm\(\{ mode: 'edit', contact: full \}\)/,
     'das Formular bekommt den nachgeladenen Kontakt, nicht den Listeneintrag');
 });
@@ -1237,11 +1237,11 @@ test('R19: im Formular einer Leseansicht fuehrt Abbrechen zurueck, der Kopf trae
     'vor dem delegierten close-modal der Seite, und nur im Formular');
   assert.match(form, /label: t\('common\.back'\),\s*onClick: \(\) => switchToDetail\(panel, opts, state\),\s*hidden: Boolean\(state\.formCancel\),/,
     'mit Abbrechen im Fuss kein Kopf-Zurueck');
-  const tasks = tasksSource();
+  const tasks = pageSource('tasks');
   assert.match(tasks, /const countdownTucked = !task\?\.countdown;/);
   // 2c: the form is a lit template, its empty branch `nothing` instead of ''.
-  assert.match(tasks, /\$\{countdownTucked \? nothing : countdownHtml\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
-  assert.match(tasks, /\$\{countdownTucked \? html`<div class="task-form__tucked">\$\{countdownHtml\}<\/div>` : nothing\}/, 'ausgeschaltet hinter dem Aufklapper');
+  assert.match(tasks, /\$\{countdownTucked \? nothing : countdownField\}/, 'ein gesetzter Countdown bleibt im Hauptteil');
+  assert.match(tasks, /\$\{countdownTucked \? html`<div class="task-form__tucked">\$\{countdownField\}<\/div>` : nothing\}/, 'ausgeschaltet hinter dem Aufklapper');
   assert.match(tasks, /countdown \? t\('dashboard\.countdownTitle'\) : null,/, 'und die Zeile des Aufklappers nennt ihn');
 });
 
@@ -1278,7 +1278,7 @@ test('R19: Bearbeiten ist ueberall der eine Primaerknopf am Ende des Fusses', as
   assert.match(src, /if \(action\.dock\) dockNextModal\(btn\.closest\('\.split-view__detail'\)\)/, 'das Formular legt sich weiter in die Spalte');
   assert.doesNotMatch(src, /opts\.edit\??\.primary/, 'keine Option mehr, die Bearbeiten zuruecknimmt');
   for (const page of ['inventory', 'contacts', 'calendar']) {
-    const js = page === 'calendar' || page === 'inventory' ? pageSource(page) : readFileSync(new URL(`../public/pages/${page}.js`, import.meta.url), 'utf8');
+    const js = pageSource(page);
     assert.doesNotMatch(js, /^\s*primary: true,$/m, `${page}: tote Option edit.primary`);
   }
   // Die Aufgabe auf dem Telefon: mit Bearbeiten am Ende bleibt der Fuss EINE
@@ -1333,7 +1333,7 @@ test('externalHref laesst nur http(s) als Linkziel durch', async () => {
 });
 
 test('Kontakt-Website und Rezept-URL laufen durch externalHref', async () => {
-  const contacts = await read('public/pages/contacts.js');
+  const contacts = await pageSource('contacts');
   assert.match(contacts, /externalHref\(contact\.website\)/, 'contacts.js: Website');
   assert.doesNotMatch(contacts, /href: contact\.website\b/, 'contacts.js: roher Wert als href');
   const recipes = await read('public/pages/recipes.js');

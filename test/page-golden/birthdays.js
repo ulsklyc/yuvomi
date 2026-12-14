@@ -88,7 +88,7 @@ const LIST = '/api/v1/birthdays';
 
 /** @type {import('../page-golden-pages.js').PageSpec} */
 export const spec = {
-  module: '/pages/birthdays.js',
+  module: '/pages/birthdays/index.js',
   style: '/styles/birthdays.css',
   states: {
     // The desktop selects the first birthday itself: today's, with its cake, in the pane.
