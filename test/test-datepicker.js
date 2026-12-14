@@ -75,6 +75,10 @@ test('Am Finger geht das Blatt ohne Tastatur auf (je Tipp entschieden)', () => {
   assert(/sub\.input\.addEventListener\('pointerdown'[\s\S]*?e\.preventDefault\(\); \/\/ kein Fokus/.test(comp),
     'Finger-Tipp darf das Feld nicht fokussieren');
 });
+test('Eine abgebrochene Finger-Geste (pointercancel) zaehlt nicht als Tipp', () => {
+  assert(/sub\.input\.addEventListener\('pointercancel', \(\) => \{ tap = false; \}\)/.test(comp),
+    'pointercancel muss den Finger-Tipp zuruecksetzen, sonst oeffnet ein spaeterer Klick das Blatt als Tipp');
+});
 test('Getipptes zieht das offene Blatt mit und das Feld wird nicht umgeschrieben', () => {
   assert(inputHandler, 'input-Handler nicht gefunden');
   assert(/this\._syncPopover\(sub\)/.test(inputHandler), 'input muss das Blatt nachziehen');
@@ -439,6 +443,12 @@ test('Keine Locale hat überschüssige datepicker-Keys', () => {
     eq(c.values.hour, [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 'Stunden');
     eq(c.selected, { hour: 6, minute: 30, period: 1 }, '18:30 = 6 PM');
     eq(mod.timeColumns('00:05', { use12h: true }).selected, { hour: 12, minute: 5, period: 0 }, '00:05 = 12 AM');
+  });
+  test('timeColumns: der Tastaturfokus steht ohne Wert auf der sichtbaren laufenden Stunde', () => {
+    eq(mod.timeColumns('', { nowHour: 9 }).focus, { hour: 9, minute: 0 }, '24h ohne Wert');
+    eq(mod.timeColumns('', { use12h: true, nowHour: 15 }).focus, { hour: 3, minute: 0, period: 1 }, '12h ohne Wert');
+    eq(mod.timeColumns('18:07', { nowHour: 9 }).focus, { hour: 18, minute: 7 }, 'mit Wert die Markierung');
+    eq(mod.timeColumns('', { nowHour: 9 }).selected, { hour: null, minute: null }, 'gewaehlt bleibt nichts');
   });
   test('pickTime: Stunde und Minute setzen ihren Teil, ohne Wert gilt die laufende Stunde', () => {
     assert(mod.pickTime('', 'hour', 18, { nowHour: 9 }) === '18:00', 'Stunde ohne Wert');

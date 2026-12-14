@@ -104,10 +104,13 @@ const timeOf = (iso) => {
 /**
  * Werte und Markierung der Spalten fuer einen ISO-Wert ('HH:MM' oder '').
  * Minuten im Raster `step`; eine Minute ausserhalb (18:07) kommt dazu.
+ * `focus` ist die Zeile, die den Tastaturfokus traegt: die Markierung, ohne
+ * Wert die laufende Stunde (`nowHour`, 0-23) - dorthin rollt die Spalte, also
+ * muss auch der Fokus dort stehen, nicht auf einer unsichtbaren 00.
  * @param {string} iso
- * @param {{ use12h?: boolean, step?: number }} [opts]
+ * @param {{ use12h?: boolean, step?: number, nowHour?: number }} [opts]
  */
-function timeColumns(iso, { use12h = false, step = 5 } = {}) {
+function timeColumns(iso, { use12h = false, step = 5, nowHour = 0 } = {}) {
   const cur = timeOf(iso);
   const minutes = [];
   for (let m = 0; m < 60; m += Math.max(1, step)) minutes.push(m);
@@ -127,7 +130,13 @@ function timeColumns(iso, { use12h = false, step = 5 } = {}) {
     values.period = [0, 1];
     selected.period = cur ? (cur.h >= 12 ? 1 : 0) : null;
   }
-  return { parts: Object.keys(values), values, selected };
+  /** @type {Record<string, number>} */
+  const focus = {
+    hour: selected.hour ?? (use12h ? (nowHour % 12 || 12) : nowHour),
+    minute: selected.minute ?? minutes[0],
+  };
+  if (use12h) focus.period = selected.period ?? (nowHour >= 12 ? 1 : 0);
+  return { parts: Object.keys(values), values, selected, focus };
 }
 
 /**
@@ -346,6 +355,8 @@ class YuvomiDatepicker extends HTMLElement {
       if (!tap || this._activeSub === sub || this.hasAttribute('disabled') || !this._supportsPopover()) return;
       e.preventDefault(); // kein Fokus, also keine Tastatur
     });
+    // Eine abgebrochene Geste (Scrollen, das auf dem Feld begann) ist kein Tipp.
+    sub.input.addEventListener('pointercancel', () => { tap = false; });
     sub.input.addEventListener('click', () => {
       const byTap = tap;
       tap = false;
@@ -800,10 +811,10 @@ class YuvomiDatepicker extends HTMLElement {
   /** @param {HTMLElement} el @param {DpSub} sub */
   _syncTimeColumns(el, sub) {
     const use12h = getTimeFormat() === '12h';
-    const { values, selected: sel } = timeColumns(sub.iso, {
-      use12h, step: Number(this.getAttribute('step')) || 5,
+    // Die laufende Stunde IM HAUSHALT (Anzeigezone), nicht die Uhr des Geraets.
+    const { values, selected: sel, focus } = timeColumns(sub.iso, {
+      use12h, step: Number(this.getAttribute('step')) || 5, nowHour: nowFields()?.hour ?? 0,
     });
-    const cur = timeOf(sub.iso);
     /** @param {string} part @param {number} v */
     const label = (part, v) => (part === 'period' ? (v ? 'PM' : 'AM')
       : part === 'hour' && use12h ? String(v) : pad2(v));
@@ -823,18 +834,15 @@ class YuvomiDatepicker extends HTMLElement {
         if (v === sel[part]) opt.setAttribute('aria-selected', 'true');
         list.appendChild(opt);
       });
-      const target = /** @type {HTMLElement|null} */ (list.querySelector('[aria-selected="true"]') || list.firstElementChild);
+      // Fokuszeile (Markierung, ohne Wert die laufende Stunde) traegt den
+      // Tabstopp und steht in der Mitte der Spalte, ohne die Seite zu bewegen
+      // (scrollIntoView rollte auch den Dialog darunter). Gewaehlt ist ohne
+      // Wert nichts.
+      const target = /** @type {HTMLElement|null} */ (list.querySelector(`[data-value="${focus[part]}"]`)
+        || list.firstElementChild);
       if (target) target.tabIndex = 0;
       if (hadFocus) target?.focus({ preventScroll: true });
-      // Die Markierung in die Mitte der Spalte, ohne die Seite zu bewegen
-      // (scrollIntoView rollte auch den Dialog darunter). Ohne Wert steht die
-      // Stunden-Spalte bei der laufenden Stunde statt bei 00, gewaehlt ist nichts.
-      // Die laufende Stunde IM HAUSHALT (Anzeigezone), nicht die Uhr des Geraets.
-      const hourNow = nowFields()?.hour ?? 0;
-      const nowHour = use12h ? (hourNow % 12 || 12) : hourNow;
-      const mark = /** @type {HTMLElement|null} */ (list.querySelector('[aria-selected="true"]')
-        || (part === 'hour' && !cur ? list.querySelector(`[data-value="${nowHour}"]`) : null));
-      if (mark) list.scrollTop = mark.offsetTop - (list.clientHeight - mark.offsetHeight) / 2;
+      if (target) list.scrollTop = target.offsetTop - (list.clientHeight - target.offsetHeight) / 2;
     });
   }
 
