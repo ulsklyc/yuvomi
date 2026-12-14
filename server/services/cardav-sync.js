@@ -279,7 +279,9 @@ function parseVCard(vCardText) {
         // vCard 3: ENCODING=BASE64 → normalise to data URL.
         if (params.some(p => p.toUpperCase().includes('ENCODING=BASE64') || p.toUpperCase().includes('ENCODING=B'))) {
           vcard.photo = `data:${photoMimeFromType(params)};base64,${value}`;
-        } else if (/^data:image\/[a-z]+;base64,/i.test(value)) {
+        } else if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(value)) {
+          // Dieselbe Allowlist wie vCard 3 (photoMimeFromType): SVG, bmp oder
+          // heic werden nicht gespeichert.
           // vCard 4: PHOTO:data:image/jpeg;base64,…
           vcard.photo = value;
         }

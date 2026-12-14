@@ -263,12 +263,13 @@ app.use('/api/', (req, res, next) => {
 // BILDER ZAEHLEN NICHT INS ALLGEMEINE BUDGET (#2048). Eine Rezeptliste mit 500
 // gespiegelten Rezepten war ein Bildabruf je Zeile; schon das Durchscrollen
 // verbrauchte die 300 Anfragen, und danach antwortete JEDE Route 429 - die App
-// stand, obwohl nur Vorschaubilder geladen wurden. Die drei Bildrouten lesen
-// nur, schreiben nichts und liegen hinter derselben Anmeldung wie der Rest;
+// stand, obwohl nur Vorschaubilder geladen wurden. Die Bildrouten (seit #2128
+// auch das Kontaktfoto, ein Abruf je Listenzeile) lesen nur, schreiben nichts
+// und liegen hinter derselben Anmeldung wie der Rest;
 // sie bekommen deshalb einen eigenen, groesseren Topf (`imageLimiter`). Ein
 // 429 dort kostet ein Vorschaubild (der Platzhalter springt ein), nie die
 // Navigation. Die Anmelde-Limiter in server/auth.js bleiben, wie sie sind.
-const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar)\/?$/i;
+const IMAGE_READ_PATH = /^\/v1\/(?:recipes\/\d+\/(?:image|provider-thumbnail)|people\/\d+\/avatar|contacts\/\d+\/photo)\/?$/i;
 function isImageRead(req) {
   return (req.method === 'GET' || req.method === 'HEAD') && IMAGE_READ_PATH.test(req.path);
 }

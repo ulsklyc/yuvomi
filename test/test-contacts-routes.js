@@ -695,6 +695,26 @@ try {
     assert(item?.has_photo === 1, 'die Liste nennt das Foto weiter - nur das Bild selbst fehlt');
   });
 
+  await asyncTest('der Content-Type kommt nur aus der Allowlist, nie aus dem Spaltenwert (#2128)', async () => {
+    // Ein SVG aus derselben Origin waere ein Skript-Traeger; der Leser darf den
+    // deklarierten Typ einer data-URL nicht ungeprueft in den Kopf schreiben.
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>').toString('base64');
+    const created = await jsend(base, 'POST', { name: 'SVG-Foto' });
+    const id = created.body.data.id;
+    db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(`data:image/svg+xml;base64,${svg}`, id);
+    const res = await fetch(`${base}/${id}/photo`);
+    assert(res.status === 422, `Status ${res.status}, Content-Type ${res.headers.get('content-type')} - SVG darf nie ausgeliefert werden`);
+
+    // Ein falsches Etikett (PNG-Bytes als jpeg, wie ein vCard ohne TYPE=) wird
+    // an der Signatur erkannt statt abgewiesen.
+    const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const mislabeled = (await jsend(base, 'POST', { name: 'Falsches Etikett' })).body.data.id;
+    db.get().prepare('UPDATE contacts SET photo = ? WHERE id = ?').run(`data:image/jpeg;base64,${PNG_B64}`, mislabeled);
+    const res2 = await fetch(`${base}/${mislabeled}/photo`);
+    assert(res2.status === 200 && res2.headers.get('content-type') === 'image/png',
+      `Status ${res2.status}, Content-Type ${res2.headers.get('content-type')} - der Typ kommt aus den Bytes`);
+  });
+
   await asyncTest('der ETag ist ein Inhalts-Hash, nicht die Laenge (#2128)', async () => {
     // Vorher war der ETag die Bytelaenge: zwei verschiedene Bilder gleicher
     // Groesse galten als dasselbe, und `If-None-Match` beantwortete das eine

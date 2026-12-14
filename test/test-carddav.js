@@ -588,6 +588,18 @@ END:VCARD`;
       assert.strictEqual(parseVCard(card('TYPE=heic')).photo, `data:image/jpeg;base64,${PNG_B64}`);
     });
 
+    it('laesst nur Bildtypen der Allowlist durch, auch in vCard 4 (#2128)', () => {
+      const v4 = (/** @type {string} */ mime) => `BEGIN:VCARD
+VERSION:4.0
+UID:urn:uuid:photo-allow
+FN:Allowlist
+PHOTO:data:${mime};base64,${PNG_B64}
+END:VCARD`;
+      assert.equal(parseVCard(v4('image/svg+xml')).photo, null, 'SVG wird nie gespeichert');
+      assert.equal(parseVCard(v4('image/bmp')).photo, null, 'bmp steht nicht auf der Allowlist');
+      assert.strictEqual(parseVCard(v4('image/png')).photo, `data:image/png;base64,${PNG_B64}`);
+    });
+
     it('should parse basic vCard with FN and UID', () => {
       const vCardText = `BEGIN:VCARD
 VERSION:3.0

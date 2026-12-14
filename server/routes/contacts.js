@@ -128,7 +128,7 @@ function validateContactPhoto(val) {
  * `contacts.photo` (`vcard.photo = value`, ohne `data:`-Praefix). Jedes Foto,
  * das vor diesem Change synchronisiert wurde, liegt also OHNE Praefix da -
  * und `maybeUpdate()` schreibt eine belegte Spalte nie neu, die Zeilen heilen
- * sich auch beim naechsten Sync nicht. Migration 278 raeumt sie auf; dieser
+ * sich auch beim naechsten Sync nicht. Migration 289 raeumt sie auf; dieser
  * Leser nimmt trotzdem beide Formen an, denn eine Zeile, deren Typ die
  * Migration nicht bestimmen konnte, darf die Anzeige nicht mit einem 500
  * beantworten.
@@ -144,12 +144,19 @@ function decodeStoredPhoto(stored) {
   const s = String(stored ?? '').trim();
   if (!s) return null;
 
-  const asDataUrl = s.match(/^data:(image\/[a-z+]+);base64,([\s\S]+)$/i);
+  // DER KOPF KOMMT NUR AUS DER ALLOWLIST (PHOTO_MIMES), nie aus dem
+  // Spaltenwert: ein `data:image/svg+xml` aus derselben Origin waere ein
+  // Skript-Traeger. Ein Etikett ausserhalb der Liste wird verworfen, und ein
+  // falsches (PNG-Bytes als jpeg, wie ein vCard ohne `TYPE=` sie hinterlaesst)
+  // weicht der Signatur der Bytes.
+  const asDataUrl = s.match(/^data:(image\/[a-z+.-]+);base64,([\s\S]+)$/i);
   if (asDataUrl) {
-    const mime = asDataUrl[1].toLowerCase();
+    const declared = asDataUrl[1].toLowerCase().replace(/^image\/jpg$/, 'image/jpeg');
+    if (!PHOTO_MIMES.includes(declared)) return null;
     const buffer = Buffer.from(asDataUrl[2].replace(/\s/g, ''), 'base64');
     if (!buffer.length) return null;
-    return contentMatchesMime(buffer, mime) ? { mime, buffer } : null;
+    const mime = PHOTO_MIMES.find((candidate) => contentMatchesMime(buffer, candidate));
+    return mime ? { mime, buffer } : null;
   }
 
   // Die nackte Form: nur Base64-Zeichen, und die Bytes muessen ein Bild sein.
