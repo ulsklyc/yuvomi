@@ -66,6 +66,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `pantryProductId` is refused with 400. Read `pantry_product_id` and send
   `pantryProductId` instead.
 
+### Fixed
+- **The MCP tool `list_tasks` without a `status` argument now leaves out done tasks** (#3082).
+  It is documented as "open by default", but the query let every status through and cut the
+  result at 100 rows, oldest due date first. Done tasks are not archived automatically, so a
+  household with more than 100 of them filled the whole limit, and an open task due today could
+  drop out of the answer entirely. `status: "done"` still lists them.
+
 ## [2.100.0] - 2026-12-13
 
 ### Added
