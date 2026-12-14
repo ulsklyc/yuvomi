@@ -33,7 +33,7 @@ import { esc } from '/utils/html.js';
 import { overlayHost } from '/utils/overlay-host.js';
 import { todayKey, weekdayOrder, weekStartIndex, startOfLocalWeekKey, parseLocalDateKey } from '/shared/date.js';
 import { swapContent } from '/utils/content-swap.js';
-import { nowFields } from '/utils/timezone.js';
+import { nowFields } from '/shared/timezone.js';
 import { holdUntilStyled, warmStyle } from '/utils/component-style.js';
 
 // Das Blatt steht nicht mehr in index.html (Critique R19): im Leerlauf nach
