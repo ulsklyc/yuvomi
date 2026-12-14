@@ -406,13 +406,47 @@ export function acquireInstallLock() {
  * Die geprueften Felder der Datei, samt `installedBy` (Nutzer-Id). Fuer den
  * Service; eine Antwort bekommt die Form aus readInstallMeta().
  */
-export async function readInstallRecord(basePath) {
+/**
+ * Die Datei roh, mit denselben Grenzen fuer jeden Leser: eine echte Datei, hoechstens
+ * INSTALL_META_MAX_BYTES, ein Objekt mit bekannter Quelle. Sonst null; wirft nie.
+ * @param {string} basePath
+ * @returns {Promise<Record<string, unknown>|null>}
+ */
+async function readRawInstallFile(basePath) {
   try {
     const file = path.join(basePath, INSTALL_META_FILE);
     const stat = await fs.lstat(file);
     if (!stat.isFile() || stat.size > INSTALL_META_MAX_BYTES) return null;
     const raw = JSON.parse(await fs.readFile(file, 'utf8'));
     if (!raw || typeof raw !== 'object' || !INSTALL_SOURCES.has(raw.source)) return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Der Commit, den ein Admin in DIESER Fassung eingeschaltet hat (#2064), sonst
+ * null. `approved` allein sagt das nicht: Ausschalten schreibt ebenfalls
+ * `approved: false`, und eine nie freigegebene Fassung traegt denselben Wert.
+ * writeInstallApproval() schreibt `approvedCommit` beim Einschalten, und ein
+ * Ersetzen schreibt eine neue Datei ohne das Feld - so kann es nur den Commit
+ * der installierten Fassung nennen. Bleibt intern (keine Antwort traegt es):
+ * es entscheidet nur, wo GitHubs Vergleich nach einem Ersetzen beginnt.
+ * @param {string} basePath
+ * @returns {Promise<string|null>}
+ */
+export async function readApprovedCommit(basePath) {
+  const raw = await readRawInstallFile(basePath);
+  if (raw?.source !== 'github') return null;
+  const commit = normalizeCommitSha(raw.commit);
+  return commit && normalizeCommitSha(raw.approvedCommit) === commit ? commit : null;
+}
+
+export async function readInstallRecord(basePath) {
+  try {
+    const raw = await readRawInstallFile(basePath);
+    if (!raw) return null;
     const str = (v, max) => (typeof v === 'string' && v ? v.slice(0, max) : null);
     // Einen Commit kennt nur eine Installation von GitHub (#2064). Ein ZIP traegt
     // keinen, auch wenn jemand das Feld von Hand in die Datei schreibt.
@@ -466,6 +500,14 @@ export async function writeInstallApproval(basePath, approved) {
   const raw = JSON.parse(await fs.readFile(file, 'utf8'));
   if (!raw || typeof raw !== 'object') throw new Error('install record is not an object.');
   raw.approved = approved === true;
+  // Wo der Vergleich nach dem naechsten Ersetzen beginnt (#2064): beim Commit,
+  // den ein Admin hier eingeschaltet hat. Ausschalten laesst das Feld stehen,
+  // denn die Pruefung dieser Fassung bleibt gueltig.
+  if (approved === true) {
+    const commit = raw.source === 'github' ? normalizeCommitSha(raw.commit) : null;
+    if (commit) raw.approvedCommit = commit;
+    else delete raw.approvedCommit;
+  }
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   await fsOps.writeFile(tmp, JSON.stringify(raw, null, 2), { flag: 'wx', mode: 0o644 });
   try {

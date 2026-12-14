@@ -50,6 +50,7 @@ import {
   loadModuleDir,
   moduleFolderPath,
   normalizeCommitSha,
+  readApprovedCommit,
   readInstallMeta,
   readInstallRecord,
   setModuleDisabledFlag,
@@ -658,14 +659,17 @@ async function writeStaged(stageDir, keep, meta) {
  * a ZIP on either side or an older record without a commit gives null: the
  * compare view across two repositories shows nothing the admin could review.
  *
- * Normally the base is the installed commit. While the installed version is
- * not approved and carries a `previousCommit` of its own, that one stays the
- * base: approved A, replaced by B, replaced by C before anyone switched B on,
- * is A...C, not B...C - nobody reviewed B. The same holds for B again (A...B
- * stays) and for a way back to A (nothing to compare). Switching a module off
- * also writes `approved: false`, so after a disable the range can reach back
- * further than needed; it never leaves out what changed. Never throws; a
- * target that is no module folder is refused later in installFilesUnlocked.
+ * The base is the installed commit only if an admin switched that version on
+ * at some point: it is approved now, or its record carries `approvedCommit`
+ * (written on approval, kept by a disable, so approved B switched off and
+ * replaced by C is B...C). A version nobody switched on passes on its own
+ * `previousCommit`: approved A, replaced by B, replaced by C before anyone
+ * switched B on, is A...C, not B...C - nobody reviewed B. The same holds for B
+ * again (A...B stays) and for a way back to A (nothing to compare). A version
+ * that was never switched on and has no base of its own gives null: A
+ * installed, never approved, replaced by B shows no A...B, which would claim a
+ * review of A that never happened. Never throws; a target that is no module
+ * folder is refused later in installFilesUnlocked.
  *
  * @param {string} target  modules/<id>
  * @param {{ source: string, url?: string, commit?: string }} incoming  the record about to be staged
@@ -678,8 +682,9 @@ async function replacedCommit(target, incoming) {
   const installed = await readInstallMeta(target);
   if (installed?.source !== 'github' || !installed.commit || !installed.url) return null;
   if (installed.url.toLowerCase() !== incoming.url.toLowerCase()) return null;
-  const base = installed.approved !== true && installed.previousCommit ? installed.previousCommit : installed.commit;
-  return base === incoming.commit ? null : base;
+  const reviewed = installed.approved === true || (await readApprovedCommit(target)) === installed.commit;
+  const base = reviewed ? installed.commit : (installed.previousCommit ?? null);
+  return !base || base === incoming.commit ? null : base;
 }
 
 /**

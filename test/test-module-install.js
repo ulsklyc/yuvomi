@@ -1679,7 +1679,9 @@ test('#2064: Ersetzen aus demselben Repository merkt sich den alten Commit, sons
     assert.equal(record().commit, shaA, 'der Commit steht zur Installationszeit in der Datei');
     assert.equal('previousCommit' in record(), false);
 
-    // Derselbe Ort, ein anderer Commit: der alte steht daneben, auch nach der Freigabe.
+    // Derselbe Ort, ein anderer Commit: der alte steht daneben, auch nach der
+    // Freigabe. Basis ist nur eine freigegebene Fassung (siehe den Test dazu).
+    await modulesSvc.setModuleEnabled(db, 'cmp-mod', true);
     installed = await fromGithub('o/cmp', shaB);
     assert.equal(installed.commit, shaB);
     assert.equal(installed.previousCommit, shaA, 'der Commit vor dem Ersetzen');
@@ -1698,6 +1700,7 @@ test('#2064: Ersetzen aus demselben Repository merkt sich den alten Commit, sons
     assert.equal('previousCommit' in record(), false);
 
     // GitHub unterscheidet Gross und Klein in owner/repo nicht.
+    await modulesSvc.setModuleEnabled(db, 'cmp-mod', true);
     installed = await fromGithub('O/Cmp', shaA);
     assert.equal(installed.url, 'https://github.com/O/Cmp');
     assert.equal(installed.previousCommit, shaB, 'O/Cmp ist o/cmp');
@@ -1764,6 +1767,39 @@ test('#2064: vor der Freigabe bleibt die Basis des Vergleichs die zuletzt freige
   } finally {
     github.__setGithubRequestForTests(null);
     fs.rmSync(path.join(MODULES_DIR, 'base-mod'), { recursive: true, force: true });
+  }
+});
+
+// Review zur Uebernahme von #2064: eine Fassung, die nie jemand eingeschaltet
+// hat, ist keine Basis. A neu, nie freigegeben, dann B: A...B taete so, als sei
+// A geprueft, und wer nur den Vergleich liest, schaltet Code ein, den niemand
+// angesehen hat. Ohne Freigabe also kein Vergleich. Eine Fassung, die
+// freigegeben und danach ausgeschaltet wurde, bleibt dagegen die Basis: das
+// Ausschalten schreibt `approved: false`, nimmt die Pruefung aber nicht zurueck.
+test('#2064: nur eine je freigegebene Fassung ist Basis des Vergleichs', async () => {
+  const [shaA, shaB, shaC] = ['d6', 'e7', 'f8'].map((p) => p.repeat(20));
+  let comment = '';
+  github.__setGithubRequestForTests(async (/** @type {string} */ url) => (url.endsWith('/repos/o/never/zipball/main')
+    ? fakeResponse(200, /** @type {any} */ ({ body: makeZip(moduleFiles('never-mod'), { comment }) }))
+    : fakeResponse(404)));
+  const replace = async (/** @type {string} */ sha) => {
+    comment = sha;
+    const r = await call('POST', '/install/github', /** @type {any} */ ({ json: { url: 'o/never', ref: 'main', overwrite: true } }));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.data.install.previousCommit, recordOf('never-mod').previousCommit, 'Antwort und Datei sagen dasselbe');
+    return r.body.data.install.previousCommit;
+  };
+  try {
+    assert.equal(await replace(shaA), undefined, 'neu: nichts zu vergleichen');
+    assert.equal(await replace(shaB), undefined, 'A nie freigegeben: kein Vergleich A...B');
+
+    await modulesSvc.setModuleEnabled(db, 'never-mod', true);
+    await modulesSvc.setModuleEnabled(db, 'never-mod', false);
+    assert.equal(recordOf('never-mod').approved, false, 'Ausschalten schreibt approved: false');
+    assert.equal(await replace(shaC), shaB, 'B freigegeben und wieder ausgeschaltet: B bleibt Basis, B...C');
+  } finally {
+    github.__setGithubRequestForTests(null);
+    fs.rmSync(path.join(MODULES_DIR, 'never-mod'), { recursive: true, force: true });
   }
 });
 
