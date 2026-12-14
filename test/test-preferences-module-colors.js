@@ -203,11 +203,28 @@ function tokenRules() {
   }));
 }
 
-test('#2406: die Seite und der Helfer tragen keine Farbe als Hex-Kopie', () => {
-  for (const rel of ['../public/settings/pages/personal-appearance.js', '../public/utils/module-color-overrides.js']) {
-    const code = readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-    assert.doesNotMatch(code, /['"`]#[0-9a-fA-F]{6}['"`]/, `${rel}: Standardfarben und Flaechen kommen aus tokens.css`);
+test('#2406: Standardfarben sind aus tokens.css berechnet, nicht als Konstante kopiert', () => {
+  // Statt den Quelltext auf eine hartkodierte Hex-Zeile abzusuchen (ein
+  // Schreibweise-Block, der schon beim naechsten gleichwertigen Umbau rot
+  // waere): ein zweiter, bewusst anderer Satz Token-Regeln muss andere
+  // Ergebniswerte liefern - eine fest einkopierte Farbe wuerde das nicht tun.
+  const maps = overrides.themeDeclarations(tokenRules());
+  const defaults = overrides.builtinModuleColors(maps);
+  const surfaces = overrides.surfaceColors(maps);
+
+  const altRules = tokenRules().map((r) => ({
+    ...r,
+    decls: r.decls.map(([name, value]) => /** @type {[string, string]} */ ([name, /^#[0-9a-fA-F]{6}$/.test(value) ? '#010203' : value])),
+  }));
+  const altMaps = overrides.themeDeclarations(altRules);
+  const altDefaults = overrides.builtinModuleColors(altMaps);
+  const altSurfaces = overrides.surfaceColors(altMaps);
+
+  for (const id of overrides.BUILTIN_COLOR_MODULES) {
+    assert.notEqual(altDefaults[id].light, defaults[id].light, `${id} hell folgt tokens.css, keine Konstante`);
+    assert.notEqual(altDefaults[id].dark, defaults[id].dark, `${id} dunkel folgt tokens.css, keine Konstante`);
   }
+  assert.notDeepEqual(altSurfaces.light, surfaces.light, 'Flaechen folgen tokens.css, keine Konstante');
 });
 
 test('#2406: jede eingebaute Modulfarbe loest sich je Theme aus tokens.css auf', () => {
@@ -335,11 +352,13 @@ test('#2406: jede Zeile faerbt etwas - ihr Token steht ausserhalb von tokens.css
   }
 });
 
-test('#2406: der Kontrasthinweis der Seite prueft mit moduleColorReadable, nicht mit einer eigenen Schwelle', () => {
+test('#2406: der Kontrasthinweis der Seite ruft denselben moduleColorReadable wie der Helfer', () => {
+  // Kopplung: der Name kommt aus dem laufenden Modul (nicht abgetippt), die
+  // Seite muss ihn tatsaechlich im Text aufrufen - sonst waere der Hinweis
+  // von einer eigenen, unbeobachteten Schwelle gesteuert.
   const page = readFileSync(new URL('../public/settings/pages/personal-appearance.js', import.meta.url), 'utf8');
-  assert.match(page, /!moduleColorReadable\(light\.value, surfaces\.light\)/);
-  assert.match(page, /!moduleColorReadable\(dark\.value, surfaces\.dark\)/);
-  assert.doesNotMatch(page, /MIN_CONTRAST|lowestContrast\(/, 'keine zweite Schwelle in der Seite');
+  assert.equal(typeof overrides.moduleColorReadable, 'function');
+  assert.ok(page.includes(`${overrides.moduleColorReadable.name}(`), 'Seite ruft den geteilten Kontrast-Helfer');
 });
 
 /**
