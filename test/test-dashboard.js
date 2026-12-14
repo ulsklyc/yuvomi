@@ -1345,7 +1345,7 @@ test('Today-Meals-Widget rendert nur sichtbare Mahlzeit-Typen', async () => {
 // --------------------------------------------------------
 // Tests: Dringende Aufgaben
 // --------------------------------------------------------
-const deadline48h = new Date(Date.now() + 48 * 3600000).toISOString().slice(0, 10);
+const deadline48h = toLocalDateKey(new Date(Date.now() + 48 * 3600000));
 
 test('Dringende Aufgaben: nur high/urgent mit Fälligkeit ≤ 48h und nicht done', () => {
   const tasks = db.prepare(`
