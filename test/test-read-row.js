@@ -190,16 +190,31 @@ test('Einkauf bei `shopping: read`: der Info-Knopf heisst „Details anzeigen" s
 
 test('Einkauf: die Leseansicht escaped Text selbst, nur der Link ist benanntes Markup', () => {
   einkaufZustand();
-  const ansicht = (over) => withAccess({ shopping: 'read' }, () => shopping.itemReadHtml(artikel(over)));
+  const ansicht = (over) => withAccess({ shopping: 'read' }, () => markupOf(shopping.itemReadMarkup(artikel(over))));
 
   const voll = ansicht({ notes: '<i>bio</i>', url: 'https://example.org/?a=1&b=2' });
   assert.match(voll, /&lt;i&gt;bio&lt;\/i&gt;/, 'Nutzerdaten laufen durch esc()');
   assert.doesNotMatch(voll, /&amp;lt;/, 'und nur EINMAL - der Aufrufer escaped nicht mehr vor');
-  assert.match(voll, /<a class="item-details__link" href="https:\/\/example\.org\/\?a=1&amp;b=2"/, 'der Link bleibt ein Link');
-  assert.ok(voll.includes(readRowHtml({ icon: 'align-left', label: 'shopping.notesLabel', value: '<i>bio</i>', multiline: true })),
+  assert.match(voll, /<a(?=[^>]*\sclass="item-details__link")(?=[^>]*\shref="https:\/\/example\.org\/\?a=1&amp;b=2")[^>]*>/, 'der Link bleibt ein Link');
+  // markupOf() laesst den Leerraum zwischen den Tags weg, der Baustein schreibt ihn.
+  assert.ok(voll.includes(readRowHtml({ icon: 'align-left', label: 'shopping.notesLabel', value: '<i>bio</i>', multiline: true }).replace(/>\s+</g, '><').trim()),
     'dieselben Zeichen wie der Baustein - keine eigene Kopie');
   // Eine Notiz aus Leerraum ist kein Wert: die Kopie pruefte `!valueHtml` und zeichnete die Zeile.
   assert.equal(zeilen(ansicht({ notes: '   ', url: 'https://example.org/?a=1&b=2' })), zeilen(voll) - 1);
+});
+
+test('Einkauf: die Link-Zeile (linkReadRow) ist der Zwilling des Bausteins readRowHtml', () => {
+  einkaufZustand();
+  // Beide durch denselben Serialisierer: der Baustein als Fremd-Markup geparst.
+  const flach = (/** @type {string} */ markup) => markupOf(html`${foreign(markup)}`);
+  // Ohne http(s) ist der Wert Text: dann muss der Zwilling Knoten fuer Knoten der Baustein sein.
+  for (const url of ['ftp://a.example/<b>&c', 'nur Text "x"']) {
+    assert.equal(markupOf(shopping.linkReadRow(url)),
+      flach(readRowHtml({ icon: 'link', label: 'shopping.urlLabel', value: url })), url);
+  }
+  // Leer zeichnet keine Zeile, wie der Baustein bei leerem Wert.
+  assert.equal(markupOf(shopping.linkReadRow('')), '');
+  assert.equal(readRowHtml({ icon: 'link', label: 'shopping.urlLabel', value: '' }), '');
 });
 
 // --------------------------------------------------------

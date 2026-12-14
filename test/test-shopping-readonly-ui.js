@@ -36,7 +36,7 @@ globalThis.HTMLElement = globalThis.HTMLElement ?? class {};
 globalThis.customElements = globalThis.customElements ?? { define() {}, get() {} };
 
 const { installMiniDom, MiniElement, MiniText } = await import('./mini-dom.js');
-const { litDocument, markupOf, nodesMarkup } = await import('./lit-markup.js');
+const { litDocument, markupOf, mountedMarkup, nodesMarkup } = await import('./lit-markup.js');
 installMiniDom();
 // The page draws with lit-html (utils/lit-draw.ts): it renders into a fragment of
 // the target's ownerDocument and hands that fragment over. A mini-dom element
@@ -118,7 +118,8 @@ async function aufrufe(fn, antworten = {}) {
 function modalMitschnitt(fn) {
   const geoeffnet = [];
   const zuvor = globalThis.__openModal;
-  globalThis.__openModal = (opts) => { geoeffnet.push(opts); };
+  // Ein Dialog, der mit `mount` zeichnet (lit-html), liefert sein Markup als `content` mit.
+  globalThis.__openModal = (opts) => { geoeffnet.push({ ...opts, content: mountedMarkup(opts) }); };
   try {
     fn();
   } finally {
@@ -238,22 +239,22 @@ test('Leseansicht-Knopf folgt dem Datensatz: nur, wo Preis, Laden, Link oder Not
 
 test('Leseansicht zeigt alles, was der Editor zeigt, und keine Eingabe', () => {
   zustand();
-  const html = shopping.itemReadHtml(artikel({
+  const html = markupOf(shopping.itemReadMarkup(artikel({
     price_cents: 129, store_id: 9, url: 'https://example.org/milch', notes: 'laktosefrei',
-  }));
+  })));
   for (const wert of ['2 l', 'Sonstiges', 'Wochenmarkt', 'laktosefrei',
     'href="https://example.org/milch"', 'shopping.priceLabel']) {
     assert.ok(html.includes(wert), `${wert} fehlt in der Leseansicht`);
   }
   assert.doesNotMatch(html, /<(input|textarea|select|button|form)\b/, 'Leseansicht, kein gesperrtes Formular');
-  const leer = shopping.itemReadHtml(artikel({ quantity: null }));
+  const leer = markupOf(shopping.itemReadMarkup(artikel({ quantity: null })));
   assert.doesNotMatch(leer, /shopping\.itemQtyLabel|shopping\.priceLabel|shopping\.storeLabel|shopping\.urlLabel|shopping\.notesLabel/,
     'ein leeres Feld bekommt keine Zeile');
 });
 
 test('Leseansicht: ein Link ohne http(s) wird nicht zum Link', () => {
   zustand();
-  const html = shopping.itemReadHtml(artikel({ url: 'javascript:alert(1)' }));
+  const html = markupOf(shopping.itemReadMarkup(artikel({ url: 'javascript:alert(1)' })));
   assert.doesNotMatch(html, /href=/);
   assert.match(html, /javascript:alert\(1\)/, 'der Wert steht trotzdem da - als Text');
 });
@@ -1087,7 +1088,7 @@ test('Deep-Link ?highlight=: ein abgehakter Treffer klappt den Abschnitt "Abgeha
 
 test('Leseansicht: die Notiz geht durch esc()', () => {
   zustand();
-  const html = shopping.itemReadHtml(artikel({ notes: '<img src=x onerror=alert(1)>' }));
+  const html = markupOf(shopping.itemReadMarkup(artikel({ notes: '<img src=x onerror=alert(1)>' })));
   assert.doesNotMatch(html, /<img/);
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
@@ -1102,7 +1103,7 @@ async function inDenVorrat(offen, bestaetigt, ausgang = 'frist') {
   zustand({ items: [artikel({ is_checked: 1 })] });
   let opts;
   const zuvor = globalThis.__openModal;
-  globalThis.__openModal = (o) => { opts = o; };
+  globalThis.__openModal = (o) => { opts = { ...o, content: mountedMarkup(o) }; };
   try {
     await withAccess(offen, () => aufrufe(() => shopping.openPantryTransfer(container())));
   } finally {

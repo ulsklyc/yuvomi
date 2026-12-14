@@ -2,9 +2,10 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
 import { showToast } from '/utils/toast-show.js';
 import { openModal, closeModal, captureModalContext, beginModalOpen } from '/components/modal.js';
 import { state } from '../state.ts';
@@ -69,21 +70,23 @@ export async function openSendListDialog(container: HTMLElement) {
     return;
   }
 
-  openModal({
-    title: t('shopping.sendListTitle'),
-    content: `
-      <p class="form-hint">${esc(t('shopping.sendListDescription', { count: openCount }))}</p>
+  const view = html`
+      <p class="form-hint">${t('shopping.sendListDescription', { count: openCount })}</p>
       <div class="form-group">
-        <label class="form-label" for="send-list-recipient">${esc(t('shopping.sendListRecipient'))}</label>
+        <label class="form-label" for="send-list-recipient">${t('shopping.sendListRecipient')}</label>
         <select id="send-list-recipient" class="form-input">
-          ${members.map((m) => `<option value="${m.id}">${esc(m.display_name)}</option>`).join('')}
+          ${members.map((m) => html`<option value="${m.id}">${m.display_name}</option>`)}
         </select>
       </div>
-      <p class="form-hint">${esc(t('shopping.sendListSnapshotHint'))}</p>
+      <p class="form-hint">${t('shopping.sendListSnapshotHint')}</p>
       <div class="modal-panel__footer modal-panel__footer--plain">
-        <button type="button" class="btn btn--secondary" data-action="close-modal">${esc(t('common.cancel'))}</button>
-        <button type="button" class="btn btn--primary" id="send-list-confirm">${esc(t('shopping.sendListSubmit'))}</button>
-      </div>`,
+        <button type="button" class="btn btn--secondary" data-action="close-modal">${t('common.cancel')}</button>
+        <button type="button" class="btn btn--primary" id="send-list-confirm">${t('shopping.sendListSubmit')}</button>
+      </div>`;
+
+  openModal({
+    title: t('shopping.sendListTitle'),
+    mount: (body: HTMLElement) => draw(body, view),
     onSave(panel) {
       panel.querySelector('#send-list-confirm').addEventListener('click', async (event: any) => {
         const btn = event.currentTarget;

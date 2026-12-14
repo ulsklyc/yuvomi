@@ -18,7 +18,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pageSource } from './page-files.js';
-import { markupOf } from './lit-markup.js';
+import { markupOf, mountedMarkup } from './lit-markup.js';
 
 global.HTMLElement = class HTMLElement {};
 global.customElements = { define() {}, get() { return undefined; } };
@@ -2247,7 +2247,7 @@ test('Artikeldialog: Loeschen steht links im Fuss und geht den Weg mit Rueckgaen
   globalThis.__closeModal = (...args) => { closed.push(args[0] ?? {}); };
   try {
     __test.openItemDetails(10, makeNullContainer());
-    const footer = /<div class="modal-panel__footer[^"]*">([\s\S]*?)<\/div>/.exec(opts.content)?.[1] ?? '';
+    const footer = /<div class="modal-panel__footer[^"]*">([\s\S]*?)<\/div>/.exec(mountedMarkup(/** @type {any} */ (opts)))?.[1] ?? '';
     const del = footer.indexOf('id="item-details-delete"');
     assert.ok(del >= 0, 'der Fuss traegt einen Loeschen-Knopf');
     assert.match(footer, /class="btn btn--danger-outline" id="item-details-delete"/, 'Kanon: btn--danger-outline wie Mahlzeit');

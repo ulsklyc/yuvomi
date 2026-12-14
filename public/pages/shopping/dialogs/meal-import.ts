@@ -2,9 +2,10 @@
  * Part of the shopping page; the entry and the order of the layers: shopping/index.ts.
  */
 
+import { html } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { esc } from '/utils/html.js';
+import { draw } from '/utils/lit-draw.ts';
 import { openModal, closeModal, captureModalContext } from '/components/modal.js';
 import { addLocalDays, todayKey } from '/shared/date.js';
 import { mayImportMealPlan, announceTransfer, transferMessage } from '/utils/kitchen-transfer.js';
@@ -24,18 +25,15 @@ export function openMealPlanImport(container: HTMLElement) {
   const today = todayKey();
   const defaultTo = addLocalDays(today, 6);
 
-  openModal({
-    title: t('shopping.importMealsTitle'),
-    size: 'sm',
-    content: `
+  const view = html`
       <form id="shopping-import-meals-form" class="shopping-import-meals-form" novalidate autocomplete="off">
         <div class="form-group">
           <label class="form-label" for="shopping-import-from">${t('calendar.fromLabel')}</label>
-          <yuvomi-datepicker type="date" id="shopping-import-from" value="${esc(today)}"></yuvomi-datepicker>
+          <yuvomi-datepicker type="date" id="shopping-import-from" value="${today}"></yuvomi-datepicker>
         </div>
         <div class="form-group">
           <label class="form-label" for="shopping-import-to">${t('calendar.toLabel')}</label>
-          <yuvomi-datepicker type="date" id="shopping-import-to" value="${esc(defaultTo)}"></yuvomi-datepicker>
+          <yuvomi-datepicker type="date" id="shopping-import-to" value="${defaultTo}"></yuvomi-datepicker>
         </div>
         <p class="form-hint" id="shopping-import-preview" role="status" aria-live="polite"></p>
         <div class="modal-panel__footer modal-panel__footer--plain">
@@ -47,7 +45,12 @@ export function openMealPlanImport(container: HTMLElement) {
                grauer Knopf schweigt. -->
           <button type="submit" class="btn btn--primary" id="shopping-import-submit">${t('common.apply')}</button>
         </div>
-      </form>`,
+      </form>`;
+
+  openModal({
+    title: t('shopping.importMealsTitle'),
+    size: 'sm',
+    mount: (body: HTMLElement) => draw(body, view),
     onSave: (panel) => {
       const form = panel.querySelector('#shopping-import-meals-form');
       const cancelBtn = panel.querySelector('#shopping-import-cancel');

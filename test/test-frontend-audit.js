@@ -6510,8 +6510,11 @@ test('die beiden Küchen-Editoren sind derselbe Dialog', () => {
   for (const [name, src] of [['shopping', shopping], ['pantry', pantry]]) {
     assert.ok(src.includes("t('common.editItem')"), `${name}.js muss den geteilten Dialog-Titel nutzen`);
   }
-  const detailsStart = shopping.indexOf('function openItemDetails');
-  const details = shopping.slice(detailsStart, shopping.indexOf('\n}\n', detailsStart) + 2);
+  // Seit Phase 4 (2c) ist der Dialog geteilt: Vorlage, Oeffnen, Verdrahten,
+  // Speichern - der Leser nimmt den ganzen Lauf.
+  const detailsStart = shopping.indexOf('function itemEditMarkup(');
+  const details = shopping.slice(detailsStart, shopping.indexOf('\n}\n', shopping.indexOf('function saveItemDetails(', detailsStart)) + 2);
+  assert.match(details, /function openItemDetails\(/, 'der Lauf reicht vom Formular ueber das Oeffnen bis zum Speichern');
   assert.doesNotMatch(details, /title: item\.name/,
     'der Datenwert ist kein Dialogtitel - er sagt nicht, was der Dialog tut');
 
