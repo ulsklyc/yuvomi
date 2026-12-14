@@ -1578,6 +1578,7 @@
         "intervalYearly": "Anual",
         "confirmFirstLabel": "Registrar solo tras confirmar",
         "confirmFirstHint": "Cada apunte generado espera tu confirmación. Hasta entonces aparece en la lista pero no suma en ningún total; al confirmar puedes ajustar importe y fecha.",
+        "confirmFirstHintSingle": "Este movimiento espera tu confirmación. Hasta entonces aparece en la lista, pero no cuenta en ningún total; puedes ajustar el importe y la fecha al confirmarlo.",
         "pendingBadge": "Previsto",
         "upcomingLabel": "Aún no ha ocurrido",
         "expectedSubscriptionOpen": "Ver en Suscripciones",

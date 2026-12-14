@@ -1597,6 +1597,7 @@
         "intervalYearly": "Tahunan",
         "confirmFirstLabel": "Catat hanya setelah dikonfirmasi",
         "confirmFirstHint": "Setiap transaksi yang dibuat menunggu konfirmasi Anda. Sampai saat itu ia tampil di daftar tetapi tidak dihitung dalam total mana pun - jumlah dan tanggal dapat disesuaikan saat konfirmasi.",
+        "confirmFirstHintSingle": "Entri ini menunggu konfirmasimu. Sampai saat itu entri tampil di daftar, tetapi tidak dihitung dalam total apa pun - jumlah dan tanggal bisa kamu sesuaikan saat mengonfirmasi.",
         "pendingBadge": "Diharapkan",
         "upcomingLabel": "Belum terjadi",
         "expectedSubscriptionOpen": "Lihat di Langganan",

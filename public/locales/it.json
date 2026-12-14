@@ -1578,6 +1578,7 @@
         "intervalYearly": "Annuale",
         "confirmFirstLabel": "Registra solo dopo conferma",
         "confirmFirstHint": "Ogni movimento generato attende la tua conferma. Fino ad allora compare nell'elenco ma non conta in nessun totale - importo e data si possono correggere al momento della conferma.",
+        "confirmFirstHintSingle": "Questa registrazione attende la tua conferma. Fino ad allora compare nell’elenco, ma non rientra in nessun totale - puoi modificare importo e data al momento della conferma.",
         "pendingBadge": "Previsto",
         "upcomingLabel": "Non ancora avvenuto",
         "expectedSubscriptionOpen": "Vedi in Abbonamenti",
